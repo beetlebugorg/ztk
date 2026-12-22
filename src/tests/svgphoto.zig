@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
+const Watchdog = @import("../testing.zig").Watchdog;
 const t = std.testing;
 
 test "svg photo: -data, -scale, -scaletowidth, and the pixels" {
@@ -102,4 +103,22 @@ test "photo: Tk_PhotoExpand grows only a side with no set size, as in Tk (ztk#23
     try image.setSize(h.app, a, 8, 2);
     try image.expand(h.app, a, 9, 9);
     try t.expectEqualStrings("8 2", try h.eval("list [image width a] [image height a]"));
+}
+
+test "svg photo: the time of a stroke follows its own pixels" {
+    var dog: Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // 1,000 points at 2048 by 2048. With the whole image for each segment,
+    // this ran for more than a minute.
+    _ = try h.eval(
+        \\set pts {}
+        \\for {set i 0} {$i < 1000} {incr i} {lappend pts [expr {$i/10.0}],[expr {45 + $i%2*10}]}
+        \\set dots [string repeat {<rect x="1" y="1" width="1" height="1" fill="blue"/>} 200]
+        \\image create photo a -data "<svg width='2048' height='2048' viewBox='0 0 100 100'><polyline fill='none' stroke='red' points='$pts'/>$dots</svg>"
+    );
+    try t.expectEqualStrings("{255 0 0} 0 1 {0 0 255} 1", try h.eval("list [a get 1024 1024] [a transparency get 1024 1024] [a transparency get 1024 800] [a get 30 30] [a transparency get 50 30]"));
 }
