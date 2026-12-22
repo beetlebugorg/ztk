@@ -71,14 +71,21 @@ pub const Set = struct {
     }
 
     fn find(s: *const Set, name: []const u8) ?usize {
-        var buf: [32]u8 = undefined;
-        for (s.list.items, 0..) |g, i| {
-            const n = std.fmt.bufPrint(&buf, "guide{d}", .{g.number}) catch continue;
-            if (std.mem.eql(u8, n, name)) return i;
-        }
+        const number = numberOf(name) orelse return null;
+        for (s.list.items, 0..) |g, i| if (g.number == number) return i;
         return null;
     }
 };
+
+/// The number in the name of a guide, or null for a text that `nameOf`
+/// does not give, such as `guide01` or `guide+1`.
+fn numberOf(name: []const u8) ?u64 {
+    if (!std.mem.startsWith(u8, name, "guide")) return null;
+    const digits = name["guide".len..];
+    if (digits.len == 0 or digits[0] == '0') return null;
+    for (digits) |c| if (!std.ascii.isDigit(c)) return null;
+    return std.fmt.parseInt(u64, digits, 10) catch null;
+}
 
 /// The name of a guide, in the arena `a`.
 pub fn nameOf(a: std.mem.Allocator, g: Guide) ![]const u8 {
@@ -94,10 +101,11 @@ fn layerOf(w: *Widget) ?*layers.Layer {
     return null;
 }
 
-/// True when the layer of the guides is hidden.
+/// True when the layer that shows the guides is hidden. A layer that is
+/// back at `-space canvas` never shows them, so it hides none.
 pub fn hidden(w: *Widget) bool {
     const l = layerOf(w) orelse return false;
-    return !l.visible;
+    return !l.visible and l.screen;
 }
 
 /// The id of the layer to draw the guides in now, or null for no paint.

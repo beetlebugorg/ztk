@@ -3024,6 +3024,10 @@ test "canvas: the options of a guide, and errors that change nothing (ztk#1274)"
         .{ "create", one },
         .{ "create -through {1 2}", one },
         .{ "cget guide2 -x", "guide \"guide2\" does not exist" },
+        .{ "cget guide01 -x", "guide \"guide01\" does not exist" },
+        .{ "cget guide+1 -x", "guide \"guide+1\" does not exist" },
+        .{ "cget guide -x", "guide \"guide\" does not exist" },
+        .{ "cget guide99999999999999999999 -x", "guide \"guide99999999999999999999\" does not exist" },
         .{ "layer nosuch", "layer \"nosuch\" doesn't exist" },
         .{ "layer default", "the layer \"default\" of the guides needs -space screen" },
         .{ "flip guide1", "bad guide command \"flip\": must be cget, configure, create, delete, layer, or names" },
@@ -3082,4 +3086,75 @@ test "canvas: snap to the points and the edges of an artboard (ztk#1274)" {
     try t.expectEqualStrings("x 150.0 y 40.0 item {} kind center distance 2.0 guides {{150.0 0.0 150.0 200.0}} name page", try h.eval(".c snap 152 40 -smart center"));
     try t.expectEqualStrings("", try h.eval(".c snap 152 40 -smart center -targets {}"));
     try t.expectEqualStrings("gap -2.0", try h.eval(".c create rectangle 10 10 110 60; .c create rectangle 200 10 260 60; .c artboard create narrow -box {150 0 1000 90}; set d [.c snap 0 0 -box {352 20 402 50} -smart gap]; list [dict get $d kind] [dict get $d dx]"));
+}
+
+test "canvas: two lines each within the radius, and the end of an edge (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -grid 30; .c guide create -x 100; .c guide create -y 50; proc at args {set d [.c snap {*}$args]; lmap k {x y kind name} {dict get $d $k}}; proc by args {set d [.c snap 0 0 {*}$args]; list [dict get $d dx] [dict get $d dy]}");
+    // The crossing is 9.9 away: each line counts on its own axis, before the grid.
+    try t.expectEqualStrings("100.0 50.0 guide guide1", try h.eval("at 93 43"));
+    try t.expectEqualStrings("6.0 7.0", try h.eval("by -box {94 43 134 83}"));
+    // Two points of the box: the left edge at x 100, the low edge at y 50.
+    try t.expectEqualStrings("6.0 -7.0", try h.eval("by -box {94 17 134 57}"));
+    // With no second line in the radius, the free axis of a box takes the grid.
+    try t.expectEqualStrings("6.0 -2.0", try h.eval("by -box {94 72 134 112}"));
+    // The second line comes before a smart guide too.
+    try t.expectEqualStrings("100.0 50.0 guide guide1", try h.eval(".c create rectangle 200 44 240 144; at 93 43 -smart edge"));
+    // The order of -all: the line, the smart guide, and the grid.
+    try t.expectEqualStrings("guide edge grid", try h.eval(".c create rectangle 200 175 240 200; lmap d [.c snap 103 178 -smart edge -all] {dict get $d kind}"));
+    // An edge ends at its corner: the grid at y 210 is past it, and 140 is not.
+    _ = try h.eval(".c delete all; .c guide delete guide1 guide2; .c configure -grid 70; .c artboard create page -box {0 0 300 200}");
+    try t.expectEqualStrings("x 300.0 y 191.0 item {} kind artboard distance 3.0 guides {{300.0 0.0 300.0 200.0}} name page", try h.eval(".c snap 297 191"));
+    try t.expectEqualStrings("300.0 140.0 artboard page", try h.eval("at 297 142"));
+}
+
+test "canvas: the whole dictionary of a line for a moving box (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c guide create -x 100");
+    // A guide draws itself, so it gives no line in `guides`.
+    try t.expectEqualStrings("x 100.0 y 20.0 item {} kind guide distance 3.0 guides {} dx 3.0 dy 0.0 name guide1", try h.eval(".c snap 0 0 -box {97 20 117 40}"));
+    _ = try h.eval(".c guide delete guide1; .c artboard create page -box {0 0 300 200}");
+    try t.expectEqualStrings("x 300.0 y 60.0 item {} kind artboard distance 3.0 guides {{300.0 0.0 300.0 200.0}} dx 3.0 dy 0.0 name page", try h.eval(".c snap 0 0 -box {280 60 297 80}"));
+    // The line reaches the whole box past the corner of the artboard.
+    try t.expectEqualStrings("{{300.0 0.0 300.0 230.0}}", try h.eval("dict get [.c snap 0 0 -box {280 150 297 230}] guides"));
+    // Two edges give two lines, and an edge with a guide gives its own.
+    try t.expectEqualStrings("{{300.0 0.0 300.0 200.0} {0.0 200.0 300.0 200.0}}", try h.eval("dict get [.c snap 294 193] guides"));
+    try t.expectEqualStrings("{{300.0 0.0 300.0 200.0}}", try h.eval(".c guide create -y 80; dict get [.c snap 298 77] guides"));
+}
+
+test "canvas: a guide layer that is no screen layer hides no guide (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c guide create -x 20; .c layer create marks -space screen; .c guide layer marks; .c layer configure marks -visible 0");
+    try t.expectEqualStrings("", try h.eval(".c snap 21 90"));
+    try t.expectEqualStrings("guide", try h.eval(".c layer configure marks -space canvas; dict get [.c snap 21 90] kind"));
+}
+
+test "canvas: a guide at scale 2 is two device pixels wide (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.setScale(h.win, 2);
+    _ = try h.eval("canvas .c -width 80 -height 60 -highlightthickness 0 -borderwidth 0 -background #ffffff; pack .c; .c layer create marks -space screen; .c guide layer marks; .c guide create -x 20; .c guide create -y 40; update");
+    try h.update();
+    try t.expectEqualStrings("0 1 1 0 0 1 1 0", try h.eval("image create photo s -data [ztk::snapshot .c]; lmap {x y} {39 20 40 20 41 20 42 20 100 79 100 80 100 81 100 82} {expr {[s get $x $y] ne {255 255 255}}}"));
+    // The radius stays in window pixels.
+    try t.expectEqualStrings("1 0", try h.eval("list [expr {[.c snap 27 10 -targets guide] ne {}}] [expr {[.c snap 29 10 -targets guide] ne {}}]"));
+}
+
+test "canvas: a snap and a paint with the most guides (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // 1,000 guides, the limit: the work of a snap is at most three tests of
+    // each guide for each of the nine points of the box.
+    _ = try h.eval("canvas .c -width 80 -height 60; pack .c; .c layer create marks -space screen; .c guide layer marks; for {set i 0} {$i < 500} {incr i} {.c guide create -x [expr {$i * 100}]; .c guide create -y [expr {$i * 100}]}; update");
+    try t.expectEqualStrings("40000.0 7000.0 guide801", try h.eval("set d [.c snap 40003 6993]; list [dict get $d x] [dict get $d y] [dict get $d name]"));
+    try t.expectEqualStrings("-3.0 -4.0", try h.eval("set d [.c snap 0 0 -box {40003 6994 40023 7014}]; list [dict get $d dx] [dict get $d dy]"));
+    try t.expectEqualStrings("999 {} 49900.0", try h.eval(".c guide delete guide801; list [llength [.c guide names]] [.c snap 40003 6950] [.c guide cget guide1000 -y]"));
 }

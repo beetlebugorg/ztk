@@ -29,10 +29,12 @@
 //! center of an artboard count as the points of an item. A guide and an
 //! edge of an artboard are lines (`draw/lineguide.zig`): they rank after
 //! the points and before the smart guides, and a line along one axis
-//! leaves the other axis to a smart guide, or else to the grid. `-smart
-//! edge` and `-smart center` line up with the artboards as well. The
-//! result has an empty `item`, and the name in `name`. `-exclude`, `-tags`,
-//! and `-unlocked` count only for items.
+//! leaves the other axis to the nearest line on that axis, then to a smart
+//! guide, then to the grid, each within the end of an edge. For an edge,
+//! `guides` has its line, as a smart guide gives it; a guide is a line of
+//! its own and gives none. `-smart edge` and `-smart center` line up with
+//! the artboards as well. The result has an empty `item`, and the name in
+//! `name`. `-exclude`, `-tags`, and `-unlocked` count only for items.
 //!
 //! `-smart LIST` (ztk#1273) turns on the smart guides of
 //! `draw/smartguide.zig`: `edge`, `center`, `gap`, `size`, and `angle`,
@@ -407,7 +409,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         try lines.append(a, l);
     };
     for (boards.items) |bi| try lines.appendSlice(a, &lineguide.edges(d.artboards.map.values()[bi].box, bi));
-    const line: ?Value = if (lineguide.solve(lines.items, sources.items, r)) |h| try lineDict(it, w, lines.items[h.line], h, boxes.items, if (use_smart) query else null, grid, with_d) else null;
+    const line: ?Value = if (lineguide.solve(lines.items, sources.items, r)) |h| try lineDict(it, w, lines.items, sources.items, h, boxes.items, query, grid) else null;
     // A guide on one axis leaves the other axis to the grid.
     if (sg) |*s| if (grid) |gh| for (0..2) |ax| if (!s.axes[ax]) {
         s.d[ax] = gh.d[ax];
@@ -453,33 +455,64 @@ fn touches(b: [4]f64, area: [4]f64) bool {
     return b[0] <= area[2] and b[2] >= area[0] and b[1] <= area[3] and b[3] >= area[1];
 }
 
+/// The line of an edge of an artboard for the feedback, in the form of a
+/// smart guide: through the edge and the moved point or box `now`. Null
+/// for a guide, which is a line of its own.
+fn edgeLine(l: lineguide.Line, now: [4]f64) ?smartguide.Guide {
+    const s = l.seg orelse return null;
+    const free: usize = l.free orelse return null;
+    return smartguide.across(1 - free, l.p[1 - free], @min(s[0], now[free]), @max(s[1], now[free + 2]));
+}
+
 /// The dictionary of a snap to a guide or to an edge of an artboard. A line
-/// along one axis leaves the other axis to the smart guides of `query`,
-/// or else to the grid.
-fn lineDict(it: *ztcl.Interp, w: *Widget, l: lineguide.Line, h: lineguide.Hit, boxes: []const [4]f64, query: ?smartguide.Query, grid: ?Hit, with_d: bool) ztcl.Error!Value {
+/// along one axis leaves the other axis to the nearest line on that axis,
+/// then to the smart guides of `query`, then to the grid. No move goes past
+/// the end of an edge.
+fn lineDict(it: *ztcl.Interp, w: *Widget, lines: []const lineguide.Line, sources: []const P, h: lineguide.Hit, boxes: []const [4]f64, query: smartguide.Query, grid: ?Hit) ztcl.Error!Value {
     const a = it.alloc();
+    const l = lines[h.line];
     var p = h.p;
     var d = h.d;
-    var guides: []const smartguide.Guide = &.{};
-    if (!h.both) if (l.free) |free| {
+    var other = h.other;
+    var smart: []const smartguide.Guide = &.{};
+    if (other == null) if (l.free) |free| {
         const ax: usize = free;
-        var more: f64 = if (grid) |g| g.d[ax] else 0;
-        if (query) |base| {
+        if (lineguide.second(lines, sources, h, query.r)) |s| {
+            other = s.line;
+            p[ax] = s.to;
+            d[ax] += s.move;
+        } else {
+            var more: ?f64 = null;
             // The query after the move to the line, on the free axis only.
-            var qr = base;
-            qr.q = .{ base.q[0] + d[0], base.q[1] + d[1] };
-            if (base.box) |b| qr.box = .{ b[0] + d[0], b[1] + d[1], b[2] + d[0], b[3] + d[1] };
+            var qr = query;
+            qr.q = .{ query.q[0] + d[0], query.q[1] + d[1] };
+            if (query.box) |b| qr.box = .{ b[0] + d[0], b[1] + d[1], b[2] + d[0], b[3] + d[1] };
             qr.axes = .{ ax == 0, ax == 1 };
-            if (smartguide.solve(a, boxes, qr) catch return error.OutOfMemory) |s| {
+            if (smartguide.solve(a, boxes, qr) catch return error.OutOfMemory) |s| if (l.holds(moved(p, ax, s.d[ax]))) {
                 more = s.d[ax];
-                guides = s.guides;
-            }
+                smart = s.guides;
+            };
+            if (more == null) if (grid) |g| if (l.holds(moved(p, ax, g.d[ax]))) {
+                more = g.d[ax];
+            };
+            p = moved(p, ax, more orelse 0);
+            d = moved(d, ax, more orelse 0);
         }
-        p[ax] += more;
-        d[ax] += more;
     };
+    const now: [4]f64 = if (query.box) |b| .{ b[0] + d[0], b[1] + d[1], b[2] + d[0], b[3] + d[1] } else .{ p[0], p[1], p[0], p[1] };
+    var guides: std.ArrayListUnmanaged(smartguide.Guide) = .empty;
+    if (edgeLine(l, now)) |g| try guides.append(a, g);
+    if (other) |i| if (edgeLine(lines[i], now)) |g| try guides.append(a, g);
+    try guides.appendSlice(a, smart);
     const name = if (l.board) try boardName(it, w, l.owner) else try guide.nameOf(a, canvas.dataOf(w).guides.list.items[l.owner]);
-    return dictOf(it, p, .{ .str = "" }, if (l.board) "artboard" else "guide", std.math.hypot(d[0], d[1]), try guideLines(it, guides), if (with_d) d else null, name);
+    return dictOf(it, p, .{ .str = "" }, if (l.board) "artboard" else "guide", std.math.hypot(d[0], d[1]), try guideLines(it, guides.items), if (query.box != null) d else null, name);
+}
+
+/// The point after a move along one axis.
+fn moved(p: P, ax: usize, by: f64) P {
+    var out = p;
+    out[ax] += by;
+    return out;
 }
 
 /// The line, the smart guide, and the grid, in that order, for `-all`.

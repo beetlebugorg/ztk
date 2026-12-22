@@ -14,8 +14,14 @@
 //! the nearest point of the line. Of the sources, the one with the nearest
 //! line wins, then a crossing, then the smaller move. The nine points of a
 //! box have each pair of its x and y coordinates, so a box that is near a
-//! vertical and a horizontal line meets both. The time grows with the
-//! count of the lines, as each source tests each line two times.
+//! vertical and a horizontal line meets both.
+//!
+//! `second` takes a snap to a vertical or a horizontal line further, along
+//! its free axis: to the nearest other line within the radius on that
+//! axis. So two lines that are each within the radius both count, also
+//! when their crossing is outside it. A move that leaves the range of an
+//! edge does not count. The time grows with the count of the lines: each
+//! source tests each line at most three times.
 //!
 //! `clip` gives the part of a line in a box, to draw it.
 //!
@@ -46,7 +52,7 @@ pub const Line = struct {
     }
 
     /// True when the point q of the line is in the range of the edge.
-    fn holds(l: Line, q: P) bool {
+    pub fn holds(l: Line, q: P) bool {
         const s = l.seg orelse return true;
         const f = l.free orelse return true;
         return q[f] >= s[0] and q[f] <= s[1];
@@ -106,8 +112,8 @@ pub const Hit = struct {
     line: usize,
     /// The distance to that line.
     off: f64,
-    /// True for a crossing of two lines: no axis is free.
-    both: bool,
+    /// The index of the other line of a crossing: no axis is free.
+    other: ?usize = null,
     dist: f64,
 };
 
@@ -117,7 +123,7 @@ fn length(d: P) f64 {
 
 fn better(a: Hit, b: Hit) bool {
     if (a.off != b.off) return a.off < b.off;
-    if (a.both != b.both) return a.both;
+    if ((a.other != null) != (b.other != null)) return a.other != null;
     return a.dist < b.dist;
 }
 
@@ -133,7 +139,7 @@ pub fn solve(lines: []const Line, sources: []const P, r: f64) ?Hit {
             const off = length(d);
             if (!(off <= r) or !l.holds(p)) continue;
             if (near) |n| if (off >= n.off) continue;
-            near = .{ .p = p, .d = d, .line = i, .off = off, .both = false, .dist = off };
+            near = .{ .p = p, .d = d, .line = i, .off = off, .dist = off };
         }
         var hit = near orelse continue;
         for (lines, 0..) |l, i| {
@@ -141,14 +147,47 @@ pub fn solve(lines: []const Line, sources: []const P, r: f64) ?Hit {
             const p = crossing(lines[hit.line], l) orelse continue;
             const d: P = .{ p[0] - src[0], p[1] - src[1] };
             const dist = length(d);
-            if (!(dist <= r) or (hit.both and dist >= hit.dist)) continue;
+            if (!(dist <= r) or (hit.other != null and dist >= hit.dist)) continue;
             if (!l.holds(p) or !lines[hit.line].holds(p)) continue;
             hit.p = p;
             hit.d = d;
-            hit.both = true;
+            hit.other = i;
             hit.dist = dist;
         }
         if (best == null or better(hit, best.?)) best = hit;
+    }
+    return best;
+}
+
+/// A further move along the free axis of the line of a hit.
+pub const Second = struct {
+    line: usize,
+    /// The move, and the place of the hit after it, on the free axis.
+    move: f64,
+    to: f64,
+};
+
+/// The nearest line within `r` of a source point along the free axis of the
+/// line of `h`, after the move of `h`. Null when that line has no free axis.
+pub fn second(lines: []const Line, sources: []const P, h: Hit, r: f64) ?Second {
+    const first = lines[h.line];
+    const ax: usize = first.free orelse return null;
+    var best: ?Second = null;
+    for (sources) |src| {
+        const s: P = .{ src[0] + h.d[0], src[1] + h.d[1] };
+        const way = if (ax == 1) vertical(s[0]) else horizontal(s[1]);
+        for (lines, 0..) |l, i| {
+            if (i == h.line) continue;
+            const q = crossing(way, l) orelse continue;
+            const move = q[ax] - s[ax];
+            if (!(@abs(move) <= r) or !l.holds(q)) continue;
+            if (best) |b| if (@abs(move) >= @abs(b.move)) continue;
+            var p = h.p;
+            // The source of the hit gets the coordinate of the line itself.
+            p[ax] = if (s[ax] == h.p[ax]) q[ax] else h.p[ax] + move;
+            if (!first.holds(p)) continue;
+            best = .{ .line = i, .move = move, .to = p[ax] };
+        }
     }
     return best;
 }
@@ -184,10 +223,10 @@ test "lineguide: a point goes to a line, and to the crossing of two" {
     const lines = [_]Line{ vertical(100), horizontal(50) };
     const one = solve(&lines, &.{.{ 103, 80 }}, 5).?;
     try tt.expectEqual(P{ 100, 80 }, one.p);
-    try tt.expect(!one.both);
+    try tt.expect(one.other == null);
     const two = solve(&lines, &.{.{ 103, 49 }}, 5).?;
     try tt.expectEqual(P{ 100, 50 }, two.p);
-    try tt.expect(two.both);
+    try tt.expectEqual(@as(?usize, 0), two.other);
     // The nearest line is the horizontal one.
     try tt.expectEqual(@as(usize, 1), two.line);
     try tt.expect(solve(&lines, &.{.{ 106, 56 }}, 5) == null);
@@ -204,7 +243,7 @@ test "lineguide: an angled line, its crossing, and its part in a box" {
     const x = solve(&.{ l, vertical(50) }, &.{.{ 52, 50 }}, 5).?;
     try tt.expectEqual(@as(f64, 50), x.p[0]);
     try tt.expectApproxEqAbs(@as(f64, 50), x.p[1], 1e-9);
-    try tt.expect(x.both);
+    try tt.expect(x.other != null);
     const part = clip(l, .{ 0, 0, 60, 200 }).?;
     for ([_]f64{ 0, 100, 60, 40 }, [_]f64{ part[0][0], part[0][1], part[1][0], part[1][1] }) |want, got| try tt.expectApproxEqAbs(want, got, 1e-9);
     try tt.expect(clip(l, .{ 200, 200, 300, 300 }) == null);
@@ -223,4 +262,28 @@ test "lineguide: an edge ends at its corners, and a box meets two lines" {
     const nine = [_]P{ .{ 101, 20 }, .{ 111, 20 }, .{ 121, 20 }, .{ 101, 34 }, .{ 111, 34 }, .{ 121, 34 }, .{ 101, 48 }, .{ 111, 48 }, .{ 121, 48 } };
     const h = solve(&.{ vertical(100), horizontal(50) }, &nine, 5).?;
     try tt.expectEqual(P{ -1, 2 }, h.d);
+}
+
+test "lineguide: two lines each within the radius, with the crossing outside it" {
+    const lines = [_]Line{ vertical(100), horizontal(50) };
+    const src = [_]P{.{ 93, 43 }};
+    const h = solve(&lines, &src, 8).?;
+    try tt.expect(h.other == null);
+    const s = second(&lines, &src, h, 8).?;
+    try tt.expectEqual(@as(usize, 1), s.line);
+    try tt.expectEqual([2]f64{ 7, 50 }, [2]f64{ s.move, s.to });
+    try tt.expect(second(&lines, &.{.{ 93, 41 }}, solve(&lines, &.{.{ 93, 41 }}, 8).?, 8) == null);
+    // An angled line crosses the free axis too, and it has none itself.
+    const slant = [_]Line{ vertical(100), angled(45, .{ 0, 100 }) };
+    const near = [_]P{.{ 99, 7 }};
+    const on = solve(slant[0..1], &near, 8).?;
+    try tt.expectApproxEqAbs(@as(f64, 0), second(&slant, &near, on, 8).?.to, 1e-9);
+    try tt.expect(second(slant[1..], &near, solve(slant[1..], &near, 8).?, 8) == null);
+    // The end of an edge: the move to y 202 would leave the edge at x 100.
+    var page = edges(.{ 0, 0, 100, 200 }, 0);
+    page[2] = horizontal(202);
+    const low = [_]P{.{ 99, 193.5 }};
+    try tt.expectEqual(@as(f64, 200), second(&page, &low, solve(&page, &low, 3).?, 8.6).?.to);
+    page[3] = horizontal(202);
+    try tt.expect(second(&page, &low, solve(&page, &low, 3).?, 8.6) == null);
 }

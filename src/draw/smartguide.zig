@@ -88,7 +88,7 @@ fn consider(best: *?AxisHit, h: AxisHit, r: f64) void {
 
 /// A line across axis `ax` at the coordinate `at` of that axis, from lo
 /// to hi on the other axis.
-fn across(ax: usize, at: f64, lo: f64, hi: f64) Guide {
+pub fn across(ax: usize, at: f64, lo: f64, hi: f64) Guide {
     return if (ax == 0) .{ at, lo, at, hi } else .{ lo, at, hi, at };
 }
 

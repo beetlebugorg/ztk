@@ -37,6 +37,94 @@ foreach {text color} {"Fix the login bug" #fde68a "Write the release notes" #bfd
 - `image create photo` reads PNG, GIF, PPM, JPEG, and WebP data from `-data` or a file in the folder of the script. It reads HEIC (HEIF), the photos of an iPhone, through the decoder of the system on macOS, iOS, Android 11 and later, and Windows with the HEIF Image Extensions and HEVC Video Extensions of the Microsoft Store, with the rotation of the photo applied. On Linux, on Windows with no such extensions, and on Android 10, a HEIC file is an error, unless ztk was built with `-Dheif`, which compiles in libheif and libde265 (LGPL-3.0) for these cases ([Dependencies](../references/dependencies.md)).
 - `image create photo` reads SVG too, with a reader of ztk: the subset of icons, such as the images of Tablelist. It draws `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, and `path` (each command, with the curves and the arcs), with fills, strokes, opacity, `transform`, `viewBox`, and the properties of a `g`; gradients, text, masks, and filters are not drawn. `-format {svg -scale S}` sets the size, as Tk 9 has it, with `-dpi`, `-scaletowidth`, and `-scaletoheight` too. The size is the `width` and `height` of the file in px at 96 dpi, else its `viewBox`.
 
+## Guides and artboards
+
+An artboard is a page under the items, and a guide is a line that points and boxes snap to. The guides draw in a layer with `-space screen`. This example makes a page with two guides, moves one of them, and takes away a third guide and a second page.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+canvas .c -width 320 -height 200
+pack .c
+.c artboard create page -box {20 20 300 180}
+.c artboard create draft -box {0 0 40 40}
+.c create rectangle 40 40 120 90 -fill #bfdbfe
+.c layer create marks -space screen
+.c guide layer marks
+set center [.c guide create -x 150]
+.c guide configure $center -x 160
+.c guide create -angle 45 -through {160 100}
+set extra [.c guide create -y 60]
+.c guide delete $extra
+.c artboard delete draft
+set guides [.c guide names]
+set pages [.c artboard names]
+```
+
+<!-- tab: Zig -->
+
+```zig
+const c = (try ztk.Canvas.create(&ui, ui.root(), .{ .width = 320, .height = 200 })).widget;
+try c.pack(.{});
+try c.canvasArtboardCreate(.{ .name = "page", .box = "20 20 300 180" });
+try c.canvasArtboardCreate(.{ .name = "draft", .box = "0 0 40 40" });
+_ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "40 40 120 90", .fill = "#bfdbfe" });
+_ = try ui.call(&.{ .{ .str = c.path }, .{ .str = "layer" }, .{ .str = "create" }, .{ .str = "marks" }, .{ .str = "-space" }, .{ .str = "screen" } });
+try c.canvasSetGuideLayer("marks");
+const center = try c.canvasGuideCreate(.{ .x = 150 });
+try c.canvasSetGuide(.{ .name = center, .x = 160 });
+_ = try c.canvasGuideCreate(.{ .angle = 45, .through = "160 100" });
+const extra = try c.canvasGuideCreate(.{ .y = 60 });
+try c.canvasGuideDelete(extra);
+try c.canvasArtboardDelete("draft");
+const guides = try c.canvasGuideNames();
+const pages = try c.canvasArtboardNames();
+```
+
+<!-- tab: Go -->
+
+```go
+c, _ := ztk.NewCanvas(ztk.Root(), ztk.CanvasOptions{Width: ztk.Ptr(320), Height: ztk.Ptr(200)})
+c.Pack(ztk.Pack{})
+c.CanvasArtboardCreate("page", ztk.CanvasArtboard{Box: ztk.Ptr("20 20 300 180")})
+c.CanvasArtboardCreate("draft", ztk.CanvasArtboard{Box: ztk.Ptr("0 0 40 40")})
+c.CanvasCreateItem("rectangle", "40 40 120 90", ztk.CanvasItem{Fill: ztk.Ptr("#bfdbfe")})
+ztk.Eval(c.Path, "layer", "create", "marks", "-space", "screen")
+c.CanvasSetGuideLayer("marks")
+center, _ := c.CanvasGuideCreate(ztk.CanvasGuide{X: ztk.Ptr(150.0)})
+c.CanvasSetGuide(center, ztk.CanvasSetGuide{X: ztk.Ptr(160.0)})
+c.CanvasGuideCreate(ztk.CanvasGuide{Angle: ztk.Ptr(45.0), Through: ztk.Ptr("160 100")})
+extra, _ := c.CanvasGuideCreate(ztk.CanvasGuide{Y: ztk.Ptr(60.0)})
+c.CanvasGuideDelete(extra)
+c.CanvasArtboardDelete("draft")
+guides, _ := c.CanvasGuideNames()
+pages, _ := c.CanvasArtboardNames()
+```
+
+<!-- tab: Rust -->
+
+```rust
+let c = ztk.canvas(&ztk.root(), CanvasOptions { width: Some(320), height: Some(200), ..Default::default() })?.w.clone();
+c.pack(Pack::default())?;
+c.canvas_artboard_create("page", CanvasArtboard { r#box: Some("20 20 300 180".into()), ..Default::default() })?;
+c.canvas_artboard_create("draft", CanvasArtboard { r#box: Some("0 0 40 40".into()), ..Default::default() })?;
+c.canvas_create_item("rectangle", "40 40 120 90", CanvasItem { fill: Some("#bfdbfe".into()), ..Default::default() })?;
+ztk.eval(&[c.path.as_str(), "layer", "create", "marks", "-space", "screen"])?;
+c.canvas_set_guide_layer("marks")?;
+let center = c.canvas_guide_create(CanvasGuide { x: Some(150.0), ..Default::default() })?;
+c.canvas_set_guide(&center, CanvasSetGuide { x: Some(160.0), ..Default::default() })?;
+c.canvas_guide_create(CanvasGuide { angle: Some(45.0), through: Some("160 100".into()), ..Default::default() })?;
+let extra = c.canvas_guide_create(CanvasGuide { y: Some(60.0), ..Default::default() })?;
+c.canvas_guide_delete(&extra)?;
+c.canvas_artboard_delete("draft")?;
+let guides = c.canvas_guide_names()?;
+let pages = c.canvas_artboard_names()?;
+```
+
+<!-- end tabs -->
+
 ## Showcase: the spreadsheet
 
 ![A spreadsheet with a menu bar, a formula bar, number formats, and a grid of costs by quarter with totals and error cells](../site/shots/spreadsheet-light.png)

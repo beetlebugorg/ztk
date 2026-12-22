@@ -1491,10 +1491,10 @@ command canvas {
             - `crossing`: the crossings of the outlines of two items. `nearest`: the nearest point of an outline.
             - `baseline`: the nearest point of the base line of a line of a text.
             - `grid`: with the canvas option `-grid`, the nearest point of the grid, at any distance. It has an empty `item`.
-            - `guide`: the nearest guide of `guide`, or the crossing of two guides.
+            - `guide`: the nearest guide of `guide`, or two guides that are each within the radius.
             - `artboard`: the corners, the middles of the edges, the center, and the edges of a visible artboard.
 
-            The best target is the nearest point of an item or of an artboard. With none, it is a guide or an edge of an artboard, then a smart guide, then the grid, then the nearest point of an outline (`nearest`). A vertical or horizontal guide or edge moves one axis, and the smart guides or the grid move the other one. The result is a dictionary with `x`, `y`, `item`, `kind`, `distance`, and `guides`, or an empty string with no target. For a guide or an artboard, `item` is empty and the dictionary also has `name`. Shapes use their `-transform`.
+            The best target is the nearest point of an item or of an artboard. With none, it is a guide or an edge of an artboard, then a smart guide, then the grid, then the nearest point of an outline (`nearest`). A vertical or horizontal guide or edge moves one axis. The nearest other guide or edge within the radius moves the other axis; with none, a smart guide, then the grid, moves it, but never past the end of an edge. The result is a dictionary with `x`, `y`, `item`, `kind`, `distance`, and `guides`, or an empty string with no target. For a guide or an artboard, `item` is empty and the dictionary also has `name`. For an edge of an artboard, `guides` has the line of the edge through the point or the box. A guide is a line of its own, so it adds no line to `guides`. Shapes use their `-transform`.
 
             `-exclude` takes items away, and `-tags` keeps only the items that match. Hidden items and disabled items are no target, unless `-visible 0` or `-unlocked 0`. `-visible 0` also takes the hidden artboards and the guides of a hidden layer. `-exclude` and `-tags` do not change the guides, the artboards, and the grid; `-targets` leaves them out. The handles of `ztk::canvas` are never a target. With `-box`, the corners, the middles of the edges, and the center of a moving box look for the targets, and the result also has `dx` and `dy`, the move that snaps the box. `-all` gives each candidate in the order of the best, as a list of dictionaries.
 
@@ -1528,8 +1528,8 @@ command canvas {
             canvas .sp
             .sp artboard create page -box {0 0 300 200}
             set s [.sp snap 297 77]
-            list [dict get $s x] [dict get $s y] [dict get $s kind] [dict get $s name]
-        } {300.0 77.0 artboard page}
+            list [dict get $s x] [dict get $s y] [dict get $s kind] [dict get $s name] [dict get $s guides]
+        } {300.0 77.0 artboard page {{300.0 0.0 300.0 200.0}}}
         error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, grid, guide, or artboard} NONE
         error {canvas .sn3; .sn3 snap 1 1 -size 2} {bad option "-size": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible} {TCL LOOKUP INDEX option -size}
         error {canvas .sn4; .sn4 snap 1 1 -smart corner} {bad smart guide "corner": must be edge, center, gap, size, or angle} NONE
@@ -1633,7 +1633,7 @@ command canvas {
             - `create` makes a guide and gives its name, such as `guide1`. `-x` gives a vertical guide, `-y` a horizontal one, and `-angle` with `-through` a guide through a point at an angle in degrees counterclockwise. A canvas has at most 1,000 guides.
             - `configure` gives the options as a list of pairs, gives one option, or moves the guide. `-x`, `-y`, or `-angle` with `-through` can also change the kind of the guide. `cget` gives one option, which is empty when the kind of the guide does not have it.
             - `names` gives the guides in the order of their creation. `delete` deletes each guide of the names, and a name with no guide is no error.
-            - `layer` names the layer that the guides draw in, which must have `-space screen`. With no word it gives the name, or an empty string, and with an empty word the guides stop drawing. The guides draw only with such a layer: as thin lines in the text color of the canvas at about a third of its strength, one pixel wide at each zoom, over the items of the canvas and under the items of the layer. While the layer is hidden, the guides are no target. A locked layer changes nothing for them.
+            - `layer` names the layer that the guides draw in, which must have `-space screen`. With no word it gives the name, or an empty string, and with an empty word the guides stop drawing. The guides draw only with such a layer: as thin lines in the text color of the canvas at about a third of its strength, one pixel wide at each zoom, over the items of the canvas and under the items of the layer. While the layer is hidden, the guides are no target. A layer that is back at `-space canvas` does not draw the guides, and its `-visible` changes nothing for them. A locked layer changes nothing for them.
 
             `history` and `changes` do not record the guides, and `image`, `svg`, `pdf`, and `postscript` do not draw them.
         }
@@ -1646,6 +1646,13 @@ command canvas {
             set s [.gu snap 103 49]
             list [.gu guide names] [dict get $s x] [dict get $s y] [dict get $s kind] [dict get $s name]
         } {{guide1 guide2} 100.0 50.0 guide guide2}
+        example {
+            canvas .gu6 -grid 30
+            .gu6 guide create -x 100
+            .gu6 guide create -y 50
+            set s [.gu6 snap 93 43]
+            list [dict get $s x] [dict get $s y] [dict get $s guides]
+        } {100.0 50.0 {}}
         example {
             canvas .gu2
             .gu2 layer create marks -space screen
