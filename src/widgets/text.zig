@@ -1293,6 +1293,8 @@ fn rangeLess(_: void, x: Range, y: Range) bool {
 
 fn cmdDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} delete index1 ?index2 ...?\"", .{w.path});
+    // As in Tk, a disabled text reads no index.
+    if (disabled(w)) return Value.empty;
     const d = data(w);
     const a = it.alloc();
     var ranges: std.ArrayList(Range) = .empty;
@@ -1302,7 +1304,6 @@ fn cmdDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
         const z = if (i + 1 < argv.len) try getIndex(w, it, argv[i + 1]) else d.buf.forward(p, 1);
         if (p.lt(z)) try ranges.append(a, .{ .a = p, .z = z });
     }
-    if (disabled(w)) return Value.empty;
     std.mem.sort(Range, ranges.items, {}, rangeLess);
     // Merge the ranges that overlap, then delete from the last range, so
     // that the positions of the earlier ranges stay valid.

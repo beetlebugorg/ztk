@@ -340,9 +340,10 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
         7, 8 => {
             const word = if (which == 7) "nextrange" else "prevrange";
             if (args.len != 2 and args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag {s} tagName index1 ?index2?\"", .{ path, word });
+            // As in Tk, an unknown tag gives no error for a bad index.
+            const tag = d.buf.tags.find(try it.str(args[0])) orelse return Value.empty;
             const p = try text.getIndex(w, it, args[1]);
             const limit: ?Pos = if (args.len == 3) try text.getIndex(w, it, args[2]) else null;
-            const tag = d.buf.tags.find(try it.str(args[0])) orelse return Value.empty;
             var found: ?tags_mod.Range = null;
             if (which == 7) {
                 const z = limit orelse d.buf.end();
