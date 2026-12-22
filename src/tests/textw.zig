@@ -1281,3 +1281,21 @@ test "textw: the -create script runs at the global level (ztk#2503)" {
         .{ "list $lev [.t window cget 1.0 -window]", "{0 :: 0} .t.f" },
     });
 }
+
+test "textw: edit modified counts the edits of undo and redo (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; proc M {} {.t edit modified}; .t insert 1.0 abc");
+    try expectEvals(&h, &.{
+        .{ "list [M] [.t edit undo; M] [.t edit redo; M]", "1 0 1" },
+        .{ ".t edit modified 0; .t insert end x; .t edit separator; .t insert end y; list [.t edit undo; M] [.t edit undo; M] [.t edit undo; M] [.t edit redo; M]", "1 0 1 0" },
+        .{ ".t edit undo; .t insert end z; list [M] [.t edit undo; M]", "1 1" },
+        .{ ".t edit modified 1; .t insert end q; .t edit undo; M", "1" },
+        .{ ".t edit reset; .t edit modified 0; frame .f; .t window create 1.0 -window .f; image create photo im; .t image create 1.0 -image im; M", "0" },
+        .{ ".t delete 1.0; M", "1" },
+        // The delete had only an embed: its undo inserts an empty text.
+        .{ ".t delete 1.0 end; .t insert end abc; .t edit reset; .t image create 1.0 -image im; .t edit modified 0; .t delete 1.0; list [M] [.t edit undo; M] [.t edit redo; M] [.t edit undo; M] [.t get 1.0 end-1c]", "1 1 1 1 bc" },
+        .{ ".t edit reset; frame .f; .t window create 1.0 -window .f; .t edit modified 0; .t delete 1.0; list [M] [.t edit undo; M]", "1 1" },
+    });
+}
