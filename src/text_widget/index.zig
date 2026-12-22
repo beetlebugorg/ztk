@@ -279,7 +279,9 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
                 w = w[7..];
             }
             if (disp and c.display != null and (prefixOf(w, "linestart", 5) or prefixOf(w, "lineend", 5))) {
-                if (p.line < buf.lineCount()) p = c.display.?(c.ptr, if (prefixOf(w, "linestart", 5)) .linestart else .lineend, p, 0);
+                // The end of a view with `-endline` is the start of a line that
+                // the view does not show: it stays.
+                if (p.line < buf.lineCount() or buf.stop == null) p = c.display.?(c.ptr, if (prefixOf(w, "linestart", 5)) .linestart else .lineend, p, 0);
             } else if (prefixOf(w, "linestart", 5)) {
                 if (p.line < buf.lineCount()) p.ch = 0;
             } else if (prefixOf(w, "lineend", 5)) {

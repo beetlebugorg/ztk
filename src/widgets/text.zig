@@ -770,7 +770,8 @@ fn displayMove(ptr: *anyopaque, op: index.Display, p: Pos, n: i64) Pos {
     const d = data(w);
     return switch (op) {
         .linestart => textview.displayEdge(w, p, false),
-        .lineend => textview.displayEdge(w, p, true),
+        // `end` is on the last display line, as in Tk.
+        .lineend => if (p.line >= d.buf.lineCount()) d.buf.last() else textview.displayEdge(w, p, true),
         .lines => blk: {
             if (n == 0) break :blk p;
             // A view with no line has only its start.
