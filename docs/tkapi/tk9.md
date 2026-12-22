@@ -382,7 +382,7 @@ void Tk_ClipDrawableToRect(Display *display, Drawable d, int x, int y,
         int width, int height);
 ```
 
-Clips the drawing on D to a rectangle. A WIDTH and a HEIGHT of -1 take the clip away. Only Tk on macOS has it: the library of Tk on X11 does not export it, and a program that calls it does not link. For this reason the example does not call it.
+Clips the drawing on D to a rectangle. A WIDTH and a HEIGHT of -1 take the clip away. Only Tk on macOS has it: the library of Tk on X11 does not export it, and a program that calls it does not link. Through the stubs, slot 284 of the table of Tk 9.1 on X11 is NULL. For this reason the example does not call it.
 
 **Memory.** None.
 
