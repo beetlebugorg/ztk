@@ -386,7 +386,8 @@ const Pen = struct {
                 if (c[0] != c[c.len - 2] or c[1] != c[c.len - 1]) try cl.appendSlice(gpa, c[0..2]);
                 return p.smoothPath(cl.items, true);
             }
-            return p.smoothPath(c, false);
+            // A line that ends at its first point is a closed curve.
+            return p.smoothPath(c, c[0] == c[c.len - 2] and c[1] == c[c.len - 1]);
         }
         var pts: std.ArrayListUnmanaged([2]f64) = .empty;
         defer pts.deinit(gpa);
