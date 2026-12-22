@@ -14,6 +14,8 @@
 //! - A text is one text command for each line, on the base line of the
 //!   line, with the shift of `-justify`. `-angle` turns it about its point.
 //!   A text with `-spans` is one text command for each span of each line.
+//!   A text along a path is a text path for each line in SVG, and a text
+//!   for each cluster in PDF (`alongexport.zig`).
 //! - An image is the photo, stretched to the box of the item.
 //! - A picture item is its picture at its point.
 //! - A window item and a bitmap item are left out.
@@ -48,24 +50,28 @@ const extent = @import("extent.zig");
 const pathitem = @import("pathitem.zig");
 const paintlist = @import("paintlist.zig");
 
-fn rgba(c: geom.Color) [4]f32 {
+/// The writer of the picture: only SVG has text on a path.
+pub const Form = enum { svg, pdf };
+
+pub fn rgba(c: geom.Color) [4]f32 {
     return .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
 }
 
 /// Puts each shown item of the canvas into `pic`, in canvas units.
-pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture) !void {
+/// `form` tells the file format, for a text along a path.
+pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, form: Form) !void {
     const d = dataOf(w);
     var iter = d.order.iterator();
     while (iter.next()) |item| {
         if (effState(w, item) == .hidden) continue;
         const t = item.style.attr.transform;
         if (t) |m| try pic.push(gpa, .{ .transform = .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] } });
-        try one(w, gpa, pic, item);
+        try one(w, gpa, pic, item, form);
         if (t != null) try pic.pop(gpa);
     }
 }
 
-fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !void {
+fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, form: Form) !void {
     const a = &item.style.attr;
     const black: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
     const col = colorsOf(w, item, black);
@@ -113,7 +119,10 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !vo
             };
             if (item.type == .line and a.arrow != .none) if (col.fill) |c| try arrows(gpa, pic, item.coords(), a, col.width, c);
         },
-        .text => try text(w, gpa, pic, item, col),
+        .text => if (a.along.len > 0)
+            try @import("alongexport.zig").text(w, gpa, pic, item, col, form)
+        else
+            try text(w, gpa, pic, item, col),
         .image => {
             const name = if (effState(w, item) == .disabled and a.disabled_image.len > 0) a.disabled_image else a.image;
             if (name.len == 0) return;
@@ -287,9 +296,9 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
 
 /// The items in a picture `outer` that draws them with the area at 0 0.
 /// `inner` holds the items; both belong to the caller.
-fn areaPicture(w: *Widget, it: *ztcl.Interp, a: Area, inner: *draw.Picture, outer: *draw.Picture) ztcl.Error!void {
+fn areaPicture(w: *Widget, it: *ztcl.Interp, a: Area, inner: *draw.Picture, outer: *draw.Picture, form: Form) ztcl.Error!void {
     const gpa = w.app.gpa;
-    picture(w, gpa, inner) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the canvas could not be drawn: {s}", .{@errorName(e)});
+    picture(w, gpa, inner, form) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the canvas could not be drawn: {s}", .{@errorName(e)});
     try outer.picture(gpa, .{ .ptr = inner }, draw.Mat.translate(-a.x, -a.y));
 }
 
@@ -304,7 +313,7 @@ pub fn svgCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!
     defer inner.deinit(gpa);
     var outer: draw.Picture = .{};
     defer outer.deinit(gpa);
-    try areaPicture(w, it, a, &inner, &outer);
+    try areaPicture(w, it, a, &inner, &outer, .svg);
     const out = try @import("../drawcmd.zig").svgText(w.app, it.alloc(), &outer, a.w, a.h);
     return .{ .str = out };
 }
@@ -320,7 +329,7 @@ pub fn pdfCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!
     defer inner.deinit(gpa);
     var outer: draw.Picture = .{};
     defer outer.deinit(gpa);
-    try areaPicture(w, it, a, &inner, &outer);
+    try areaPicture(w, it, a, &inner, &outer, .pdf);
     const bytes = try @import("../drawcmd.zig").pdfBytes(w.app, it, &outer, a.w, a.h);
     const data = try ztcl.value.newBytes(it.alloc(), bytes);
     if (a.file) |f| {

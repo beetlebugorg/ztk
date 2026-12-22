@@ -110,6 +110,7 @@ fn bulkCreate(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Valu
         try d.order.append(gpa, item);
         try @import("layers.zig").placeNew(w, item);
         try d.store.bind(gpa, item);
+        @import("along.zig").placed(w, item);
         last_id = id;
     }
     canvas.changed(w);

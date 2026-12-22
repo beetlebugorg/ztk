@@ -20,6 +20,7 @@ const App = @import("../app.zig").App;
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const canvas = @import("canvas.zig");
+const along = @import("along.zig");
 const ItemT = @import("canvas.zig").ItemT;
 const changed = @import("canvas.zig").changed;
 const dataOf = @import("canvas.zig").dataOf;
@@ -397,6 +398,7 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
     var probe = item.style.attr;
     var styled = false;
     var shaped = true;
+    var along_changed = false;
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {
         const name = try it.str(pairs[k]);
@@ -404,6 +406,8 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
         if (k + 1 >= pairs.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const text = try it.str(pairs[k + 1]);
         if (items.parse(&probe, opts[i].field, text, w.app.scaling, nc.names(), &buf)) |m| return failAttr(it, opts[i].field, text, m);
+        // A tag expression with an error fails here, as in `find withtag`.
+        if (opts[i].field == .along and probe.along.len > 0) _ = try @import("search.zig").search(w, it, .{ .str = probe.along });
     }
     k = 0;
     while (k < pairs.len) : (k += 2) {
@@ -452,9 +456,11 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
         // The private style has the parse of its other options: only this
         // one changes, from the text that the style now owns.
         _ = items.parse(&item.style.attr, opts[i].field, keep, w.app.scaling, nc.names(), &buf);
+        if (opts[i].field == .along) along_changed = true;
         styled = true;
         if (!keepsShape(opts[i].field)) shaped = false;
     }
+    if (along_changed) along.refChanged(w, item);
     if (styled) restyle(w, item, shaped) else reparse(w, item);
     if (item.type == .text) item.exm().insert = @min(item.ex().insert, charLen(item.style.attr.text));
 }
@@ -501,6 +507,7 @@ pub fn setTags(w: *Widget, item: *ItemT, names: []const []const u8) !void {
     try d.tag_index.change(gpa, item, item.tagNames(), names);
     d.tagsets.release(gpa, item.tags);
     item.tags = new;
+    along.retagged(w, item);
 }
 
 pub fn findOpt(it: *ztcl.Interp, opts: []const items.Opt, name: []const u8) ztcl.Error!usize {
@@ -739,6 +746,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     errdefer {
         // The canvas lets go of the window that `-window` gave it.
         if (item.ex().win) |c| unmanage(c);
+        along.gone(w, item);
         dropCoords(w, item);
         d.styles.release(gpa, item.style);
         d.tag_index.removeItem(gpa, item, item.tagNames());
@@ -770,6 +778,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     try @import("layers.zig").placeNew(w, item);
     try d.store.bind(gpa, item);
     if (item.type == .window) d.windows += 1;
+    along.placed(w, item);
     canvas.testDamage(w, item);
     changed(w);
     return .{ .int = item.id };
@@ -798,6 +807,7 @@ pub fn deleteItem(w: *Widget, item: *ItemT) void {
     if (item.type == .image) image_mod.testUse(w.app, item.style.attr.image, "free");
     canvas.testDamage(w, item);
     const gpa = w.app.gpa;
+    along.gone(w, item);
     if (d.current == item) d.current = null;
     if (d.focus_item == item) d.focus_item = null;
     if (d.sel_item == item) d.sel_item = null;
@@ -878,6 +888,7 @@ fn failAttr(it: *ztcl.Interp, field: items.Field, text: []const u8, m: []const u
         const bad = m[head.len .. m.len - 1];
         const code8: ?[]const u8 = switch (field) {
             .width, .active_width, .disabled_width => if (items.parseDist(text, 1) != null) "TK VALUE PIXELS" else "TK VALUE FRACTIONAL_PIXELS",
+            .along_offset, .along_normal => "TK VALUE PIXELS",
             else => null,
         };
         return options.failPixels(it, code8, bad, false);
