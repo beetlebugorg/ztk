@@ -938,7 +938,7 @@ fn valueOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error!Value {
 /// `text` lives as long as the result.
 fn numberOr(w: *const Widget, it: *ztcl.Interp, sp: Spec, text: []const u8) ztcl.Error!Value {
     if (isText(w, it, sp)) return .{ .str = text };
-    return typed(it, sp.type, text) orelse .{ .str = text };
+    return try typed(it, sp.type, text) orelse .{ .str = text };
 }
 
 /// True for the word `-all` of `configure -all`, in a class with no
@@ -1025,25 +1025,31 @@ fn badWord(text: []const u8, words: []const []const u8) []const u8 {
 /// that the number gives back with no change is a number, so the string
 /// form stays the same: `5` is an int, `1c` and `1.50` stay text. A
 /// boolean is the int 0 or 1, as Tk keeps it.
-fn typed(it: *ztcl.Interp, t: Type, text: []const u8) ?ztcl.Value {
+fn typed(it: *ztcl.Interp, t: Type, text: []const u8) ztcl.Error!?Value {
     switch (t) {
         .boolean => return if (text.len == 1 and (text[0] == '0' or text[0] == '1')) .{ .int = text[0] - '0' } else null,
-        .int, .pixels => {
-            const n = std.fmt.parseInt(i64, text, 10) catch return null;
-            var buf: [24]u8 = undefined;
-            const back = std.fmt.bufPrint(&buf, "{d}", .{n}) catch return null;
-            if (!std.mem.eql(u8, back, text)) return null;
-            return .{ .int = n };
-        },
-        .double => {
-            const d = std.fmt.parseFloat(f64, text) catch return null;
-            const v: ztcl.Value = .{ .double = d };
-            const back = v.toStr(it.alloc()) catch return null;
-            if (!std.mem.eql(u8, back, text)) return null;
-            return v;
-        },
+        .int => return intOf(text),
+        // A fractional distance is a double, as `-padx 2.5` in Tk.
+        .pixels => return intOf(text) orelse try doubleOf(it, text),
+        // A `ttk` widget keeps the text of the script, which can be an
+        // integer, and so do the defaults of Tk 8.6.
+        .double => return try doubleOf(it, text) orelse intOf(text),
         else => return null,
     }
+}
+
+/// `text` as an int, when the int has the same string form.
+fn intOf(text: []const u8) ?Value {
+    const n = std.fmt.parseInt(i64, text, 10) catch return null;
+    var buf: [24]u8 = undefined;
+    const back = std.fmt.bufPrint(&buf, "{d}", .{n}) catch return null;
+    return if (std.mem.eql(u8, back, text)) .{ .int = n } else null;
+}
+
+/// `text` as a double, when the double has the same string form.
+fn doubleOf(it: *ztcl.Interp, text: []const u8) error{OutOfMemory}!?Value {
+    const v: Value = .{ .double = std.fmt.parseFloat(f64, text) catch return null };
+    return if (std.mem.eql(u8, try v.toStr(it.alloc()), text)) v else null;
 }
 
 pub fn apply(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value) ztcl.Error!void {
