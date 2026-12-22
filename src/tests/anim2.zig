@@ -542,3 +542,21 @@ test "anim2: a script that a value of an animation runs can cancel and start ani
     try t.expectEqualStrings("200 1", try h.eval("list [expr {int([.p cget -maximum])}] [expr {[ztk::animate info] eq $other}]"));
     try t.expectEqualStrings("9", try h.eval(".m39 cget -padx"));
 }
+
+test "anim2: the animations of a widget end with it" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .f; label .f.l -text X; label .k -text X; pack .f .f.l .k; update
+        \\ztk::animate .f.l -padx 50 -duration 5000
+        \\set id [ztk::animate .k -padx 50 -duration 5000]
+        \\ztk::animate pause [ztk::animate .f.l -pady 50 -duration 5000]
+    );
+    // The memory of the widget is free after the command.
+    _ = try h.eval("destroy .f");
+    try t.expectEqualStrings("1", try h.eval("expr {[ztk::animate info] eq $id}"));
+    h.head.advance(30);
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval("expr {[ztk::animate info] eq $id}"));
+}
