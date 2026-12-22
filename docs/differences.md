@@ -111,6 +111,8 @@ Each platform has a native backend of its own, with no toolkit library between z
 - A `panedwindow` that is smaller than its panes, with no pane that can stretch, cuts the last pane at its end. Over a sash, the pointer shape changes with no change of `-cursor`.
 - The row of tabs of a `ttk::notebook` has the height of the theme, so the place of a page differs from `wish`. `-image` and `-compound` of a tab are stored with no effect.
 - A window run of `ztk` asks the user at the first use of a command of a capability that is off, such as `socket` or `exec`, and the command runs when the user allows it ([Security](../SECURITY.md#asking-at-the-first-use)). An `unknown` of the script does not get those names. A bundled app, `--headless`, and a child interpreter get the error `invalid command name`.
+- `search -regexp` of a text can give other matches than Tk when the pattern matches over the end of a line and the search has `-backwards` or `-strictlimits`. With `-strictlimits`, ztk drops a match that ends after the stop index, where Tk can give a shorter match from the same start.
+- `<<Selection>>` of a text comes in the order of the `after idle` scripts. Tk sends it after the `after idle` scripts that wait at that time.
 
 ## Absent by design
 
