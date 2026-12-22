@@ -478,3 +478,27 @@ test "options: a list that a widget keeps does not change with the variable of t
     _ = try h.eval("label .m -text [list a b]; .m configure -text [list a b]; destroy .m");
     try t.expectEqual(n, h.it.held.list.items.len);
 }
+
+test "options: an option that Tk reads as a list is a list (ztk#885)" {
+    try expectKinds(&.{
+        .{ "ttk::button", "-padding", "string cat 3", "list 3", "list 3" },
+        .{ "ttk::frame", "-padding", "expr 1+2", "list 3", "list 3" },
+        .{ "ttk::label", "-padding", "string cat {1 2}", "list 1 2", "list 1 2" },
+        .{ "ttk::label", "-padding", "", "text ", "text " },
+        // The string form of the script stays.
+        .{ "ttk::label", "-padding", "string cat {1  2}", "text 1  2", "text 1  2" },
+        .{ "ttk::combobox", "-values", "string cat {a {b c}}", "list a {b c}", "list a {b c}" },
+        .{ "ttk::combobox", "-values", "expr 1+2", "list 3", "list 3" },
+        .{ "ttk::combobox", "-values", "", "text ", "text " },
+        .{ "spinbox", "-values", "list a b", "text a b", "list a b" },
+        .{ "text", "-tabs", "string cat {10 20}", "list 10 20", "list 10 20" },
+        .{ "ttk::treeview", "-columns", "string cat {a b}", "list a b", "list a b" },
+        .{ "ttk::treeview", "-columns", "", "text ", "list " },
+        // Tk has a list with the text `#all` here. A list of ztcl has no
+        // text of its own and gives `{#all}`, so the value stays text.
+        .{ "ttk::treeview", "-displaycolumns", "", "text #all", "text #all" },
+        .{ "ttk::treeview", "-show", "", "list tree headings", "list tree headings" },
+        .{ "ttk::button", "-image", "image create photo im1", "list im1", "list im1" },
+        .{ "button", "-image", "image create photo im1", "text im1", "text im1" },
+    });
+}

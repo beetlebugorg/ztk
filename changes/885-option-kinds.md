@@ -3,6 +3,7 @@
   fractional distance and for a floating-point option such as `-from`,
   as Tk does. An option that Tk keeps as an object, such as `-onvalue`,
   `-value`, and `-text`, gives back the double or the list of the
-  script. The list of `configure` has the same types as `cget`. Python's
-  `tkinter` reads these types, so `widget["exportselection"]` is an
-  `int`.
+  script. A list option, such as `-values` and `-padding` of a `ttk`
+  widget, is a list. The list of `configure` has the same types as
+  `cget`. Python's `tkinter` reads these types, so
+  `widget["exportselection"]` is an `int`.
