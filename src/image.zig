@@ -2033,7 +2033,7 @@ fn clampSide(v: i64, most: u32) u32 {
 fn growFor(app: *App, it: *ztcl.Interp, p: *Photo, x2: i64, y2: i64, pw: u32, ph: u32) ztcl.Error!void {
     const most_w = @max(grow_side, p.width, pw);
     const most_h = @max(grow_side, p.height, ph);
-    if ((p.set_w == 0 and x2 > most_w) or (p.set_h == 0 and y2 > most_h)) return it.fail("not enough free memory for image buffer", .{});
+    if ((p.set_w == 0 and x2 > most_w) or (p.set_h == 0 and y2 > most_h)) return it.fail("not enough free memory for image buffer: this photo grows to at most {d} by {d} pixels", .{ most_w, most_h });
     const w: u32 = if (p.set_w > 0) p.set_w else @max(p.width, clampSide(x2, most_w));
     const h: u32 = if (p.set_h > 0) p.set_h else @max(p.height, clampSide(y2, most_h));
     try p.resize(pixelGpa(app), w, h);

@@ -1056,7 +1056,7 @@ test "photo: a photo of more than 8192 pixels on a side keeps its size and its p
     const want2 = "10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3}";
     try t.expectEqualStrings(want2, try h.eval(whole));
     // A part that does not fit is an error, and the photo stays as it is.
-    const full = "not enough free memory for image buffer";
+    const full = "not enough free memory for image buffer: this photo grows to at most 10000 by 8192 pixels";
     _ = try h.eval("image create photo q");
     for ([_][]const u8{ "q copy p -to 1 0", "q copy p -zoom 2", "q read f -to 1 0", "q put $ppm -to 1 0" }) |c| {
         try t.expectEqualStrings(full, try h.evalError(c));
