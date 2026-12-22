@@ -1,0 +1,1 @@
+- **`wm forget` in a Map or Configure binding** (ztk#2501): the frame of the window ends with no crash.
