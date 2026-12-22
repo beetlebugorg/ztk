@@ -216,6 +216,45 @@ test "callback: event generate -warp ends when the binding destroys the widget" 
     , "0");
 }
 
+// wish 9.1.0 sends Enter for the deleted item, and it can crash.
+// `wish` 9.1.0 also sends <Enter> of the deleted item B, so its log is
+// `leaveA enterB`. ztk sends no event for an item that is gone.
+test "callback: a tag Leave binding that deletes the next item of a treeview" {
+    try expectScript(true,
+        \\ttk::treeview .t -height 5
+        \\pack .t
+        \\.t insert {} end -id A -text itemA -tags ta
+        \\.t insert {} end -id B -text itemB -tags tb
+        \\set log {}
+        \\.t tag bind ta <Leave> {lappend log leaveA; %W delete B}
+        \\.t tag bind tb <Enter> {lappend log enterB}
+        \\update
+        \\lassign [.t bbox A] x y w h
+        \\incr x 5
+        \\incr y 5
+        \\event generate .t <Motion> -x $x -y $y
+        \\event generate .t <Motion> -x $x -y [expr {$y + $h}]
+        \\update
+        \\event generate .t <Motion> -x $x -y $y
+        \\list $log [.t children {}]
+    , "leaveA A");
+}
+
+test "callback: a tag binding of a treeview that deletes its own item" {
+    try expectScript(true,
+        \\ttk::treeview .t -height 5
+        \\pack .t
+        \\.t insert {} end -id A -text itemA -tags {firsttagname secondtagname thirdtagname}
+        \\set log {}
+        \\.t tag bind firsttagname <Motion> {lappend log 1; .t delete A; set z [string repeat Q 40]}
+        \\.t tag bind thirdtagname <Motion> {lappend log 3}
+        \\update
+        \\lassign [.t bbox A] x y
+        \\event generate .t <Motion> -x [expr {$x + 5}] -y [expr {$y + 5}]
+        \\list $log [.t children {}]
+    , "{1 3} {}");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
