@@ -571,9 +571,13 @@ fn loadVar(w: *Widget, text: []const u8) ztcl.Error!void {
     rowsChanged(w);
 }
 
-fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
+/// Links the variable of `-listvariable`. A trace of the read or of the
+/// write can configure the option again or destroy the widget: the name
+/// is a copy, and the link of the inner `configure` stays.
+fn linkVariable(w: *Widget, opt: usize) ztcl.Error!void {
     const d = data(w);
     const it = w.app.it;
+    const name = try it.alloc().dupe(u8, w.opts[opt].text);
     const gpa = w.app.gpa;
     const new_name: []u8 = if (name.len > 0) try widget.globalVar(gpa, name) else &.{};
     defer if (new_name.len > 0) gpa.free(new_name);
@@ -582,6 +586,7 @@ fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
     var text: ?[]const u8 = null;
     if (new_name.len > 0) {
         text = varlink.read(w, new_name);
+        if (!w.live() or !std.mem.eql(u8, w.opts[opt].text, name)) return;
         if (text) |t| {
             _ = it.list(.{ .str = t }) catch |e| {
                 if (e != error.TclError) return e;
@@ -590,10 +595,11 @@ fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
             };
         } else {
             try writeTo(w, new_name);
+            if (!w.live() or !std.mem.eql(u8, w.opts[opt].text, name)) return;
         }
     }
     try varlink.renameOps(w, &d.var_name, name, trace_command, trace_ops);
-    if (!w.alive() or d.var_name.len == 0) return;
+    if (!w.live() or d.var_name.len == 0) return;
     if (text) |t| try loadVar(w, t);
 }
 
@@ -606,7 +612,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
         if (!w.alive()) return;
         const name = w.class.specs[i].name;
         if (std.mem.eql(u8, name, "-listvariable")) {
-            try linkVariable(w, w.opts[i].text);
+            try linkVariable(w, i);
         } else if (std.mem.eql(u8, name, "-exportselection")) {
             try exportSel(w);
         } else if (std.mem.eql(u8, name, "-state")) {
