@@ -3,12 +3,14 @@ name: CI
 # A pull request and a push to main run two jobs: Quick check (a build
 # that runs one script, and the unit tests) and Repository check (the
 # checks of the repository and of the docs). Linux ok is the check of
-# those two. The full set runs each hour on main, when main has a new
+# those two. The full set runs each day on main, when main has a new
 # commit since the last scheduled run, and on a manual run.
 # The build jobs skip their steps until the repository has a build.zig.
 on:
-  # CI runs only on request: the release agent starts a full run of
-  # main each hour, and a person can start one at any time.
+  # CI does not run on a push. A full run of main starts each day at a
+  # quiet hour, and a person can start one at any time.
+  schedule:
+    - cron: "0 6 * * *"
   workflow_dispatch:
     inputs:
       full:
@@ -85,7 +87,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           command -v tclsh > /dev/null || sudo apt-get install -y -qq tcl > /dev/null
-          # The hourly run: no job when the last scheduled run had the same
+          # The daily run: no job when the last scheduled run had the same
           # commit of main.
           if [ "$EVENT" = schedule ]; then
             last=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -e schedule -L 5 --json databaseId,headSha \
@@ -821,7 +823,7 @@ jobs:
           path: ${{ runner.temp }}/tksuite*.tsv
           if-no-files-found: ignore
 
-  # A failure of the scheduled full run opens an issue, so it is fixed
+  # A failure of a full run of main opens an issue, so it is fixed
   # in the next batch of work.
   bindings:
     needs: changes
@@ -873,19 +875,32 @@ jobs:
 
   report:
     name: Report a failure of the full run
-    if: failure() && github.event_name == 'schedule'
-    needs: [check, docs, test, test-ios, test-macos, cross-macos-window, test-windows, cross, wasm, bindings, famous-apps, tksuite]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) }}
+    needs: [changes, check, docs, test, test-arm, test-ios, test-macos, pixel-macos, cross-macos-window, cross-macos-run, test-windows, cross, wasm, bindings, famous-apps, tksuite]
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     permissions:
       issues: write
     steps:
-      - name: Open an issue
+      # One issue for each failed job. While it is open, a later failure
+      # of the same job is a comment on it. A job that passes its
+      # timeout-minutes ends as cancelled.
+      - name: Open an issue or comment on the open one
         env:
           GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh issue create -R "${{ github.repository }}" \
-            --title "The full CI run failed on $(date -u +%Y-%m-%d)" \
-            --body "The scheduled full run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 1000 --json number,title > "$RUNNER_TEMP/open.json"
+          for job in $(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key' <<< "$NEEDS"); do
+            title="The full CI run fails: job $job"
+            body="The job \`$job\` failed in the full run of $GITHUB_SHA: $RUN"
+            n=$(jq -r --arg t "$title" '[.[] | select(.title == $t)][0].number // empty' "$RUNNER_TEMP/open.json")
+            if [ -n "$n" ]; then
+              gh issue comment "$n" -R "$GITHUB_REPOSITORY" --body "$body"
+            else
+              gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+            fi
+          done
 
   # The build of a pull request and of a push to main: a build that runs
   # one script, and the unit tests. Test (Linux) runs in the full set.
