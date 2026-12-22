@@ -1123,6 +1123,25 @@ fn listTris(tris: *[mesh_tris]Tri, idx: []const u32, pts: []const [6]f32, y0: i3
     return n;
 }
 
+/// The triangles of a tile, read from the mesh once: each band of the
+/// tile and each row with too many for a band list them from here, in
+/// the order of the mesh, so the sums are the same.
+const pool_tris = 2048;
+
+/// `listTris` over the triangles of POOL.
+fn listPool(tris: *[mesh_tris]Tri, pool: []const Tri, y0: i32, y1: i32) ?usize {
+    const fy0: f32 = @floatFromInt(y0);
+    const fy1: f32 = @floatFromInt(y1);
+    var n: usize = 0;
+    for (pool) |tri| {
+        if (tri.top >= fy1 or tri.bot <= fy0) continue;
+        if (n == tris.len) return null;
+        tris[n] = tri;
+        n += 1;
+    }
+    return n;
+}
+
 /// The rows of a mesh in B, from the triangles of LIST, or from the mesh
 /// when LIST is null.
 fn drawMeshRows(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, b: [4]i32, list: ?[]const Tri) void {
@@ -1204,13 +1223,32 @@ pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) ?[4]i32
     const bw: usize = @intCast(b[2] - b[0]);
     var tris: [mesh_tris]Tri = undefined;
     var cells: [mesh_cols + 2]f32 = undefined;
+    // A mesh of more triangles than a band holds: the triangles at the
+    // tile go to a pool once, else each band and row reads the mesh again.
+    var pool_buf: [pool_tris]Tri = undefined;
+    const pool: ?[]const Tri = if (count / 3 > mesh_tris) blk: {
+        var k: usize = 0;
+        const fx0: f32 = @floatFromInt(b[0]);
+        const fx1: f32 = @floatFromInt(b[2]);
+        const fy0: f32 = @floatFromInt(b[1]);
+        const fy1: f32 = @floatFromInt(b[3]);
+        var t: usize = 0;
+        while (t + 2 < idx.len) : (t += 3) {
+            const tri = triOf(idx, pts, t) orelse continue;
+            if (tri.top >= fy1 or tri.bot <= fy0 or tri.left >= fx1 or tri.right <= fx0) continue;
+            if (k == pool_buf.len) break :blk null;
+            pool_buf[k] = tri;
+            k += 1;
+        }
+        break :blk pool_buf[0..k];
+    } else null;
     var y0 = b[1];
     while (y0 < b[3]) {
         var y1 = b[3];
-        var n: ?usize = listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
+        var n: ?usize = if (pool) |pl| listPool(&tris, pl, y0, y1) else listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
         while (n == null and y1 - y0 > 1) {
             y1 = y0 + @divTrunc(y1 - y0 + 1, 2);
-            n = listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
+            n = if (pool) |pl| listPool(&tris, pl, y0, y1) else listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
         }
         const list: ?[]const Tri = if (n) |k| tris[0..k] else null;
         if (list) |l| {
@@ -1223,7 +1261,9 @@ pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) ?[4]i32
                 continue;
             }
         }
-        const tcount = if (list) |l| l.len else idx.len / 3;
+        // A row with too many triangles for a band reads the pool.
+        const src: ?[]const Tri = list orelse pool;
+        const tcount = if (src) |l| l.len else idx.len / 3;
         var x0 = b[0];
         while (x0 < b[2]) : (x0 += mesh_cols) {
             const x1 = @min(x0 + mesh_cols, b[2]);
@@ -1237,7 +1277,7 @@ pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) ?[4]i32
                 var lo: f32 = std.math.inf(f32);
                 var hi: f32 = -std.math.inf(f32);
                 for (0..tcount) |k| {
-                    const tri = if (list) |l| l[k] else triOf(idx, pts, k * 3) orelse continue;
+                    const tri = if (src) |l| l[k] else triOf(idx, pts, k * 3) orelse continue;
                     if (tri.top >= fy + 1 or tri.bot <= fy or tri.right <= fx0 or tri.left >= fx0 + @as(f32, @floatFromInt(w))) continue;
                     inline for (.{ .{ 0, 1 }, .{ 1, 2 }, .{ 2, 0 } }) |e| {
                         if (meshEdge(&cells, w, fx0, fy, tri.p[e[0]], tri.p[e[1]])) |x| {
