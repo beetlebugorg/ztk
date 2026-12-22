@@ -72,6 +72,7 @@ pub fn roleNumber(role: []const u8, password: bool) u32 {
         .{ "terminal", 60 },
         .{ "canvas", 6 },
         .{ "separator", 50 },
+        .{ "image", 27 },
     };
     if (password and std.mem.eql(u8, role, "text field")) return 40;
     for (map) |m| if (std.mem.eql(u8, m[0], role)) return m[1];
@@ -101,6 +102,7 @@ fn roleName(n: u32) []const u8 {
         60 => "terminal",
         6 => "canvas",
         50 => "separator",
+        27 => "image",
         40 => "password text",
         75 => "application",
         else => "unknown",
@@ -126,7 +128,7 @@ const State = struct {
 };
 
 fn focusableRole(role: []const u8) bool {
-    const no = [_][]const u8{ "window", "label", "group", "separator", "progress bar", "scroll bar", "canvas" };
+    const no = [_][]const u8{ "window", "label", "group", "separator", "progress bar", "scroll bar", "canvas", "image" };
     for (no) |r| if (std.mem.eql(u8, r, role)) return false;
     return true;
 }
@@ -779,7 +781,10 @@ pub const Bridge = struct {
         if (eq(prop, "Name")) {
             w.variant("s");
             w.string(if (node.parent == null and node.name.len == 0) b.frameTitle(k) else node.name);
-        } else if (eq(prop, "Description") or eq(prop, "AccessibleId") or eq(prop, "HelpText")) {
+        } else if (eq(prop, "Description")) {
+            w.variant("s");
+            w.string(node.description);
+        } else if (eq(prop, "AccessibleId") or eq(prop, "HelpText")) {
             w.variant("s");
             w.string("");
         } else if (eq(prop, "Locale")) {
