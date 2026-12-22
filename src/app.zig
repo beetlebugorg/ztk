@@ -440,6 +440,9 @@ pub const App = struct {
     /// Runs an event of a native view: set by `native/command.zig` when
     /// the backend has native views, so the core imports no command file.
     on_native: ?*const fn (app: *App, handle: u32, kind: event.NativeEvent) void = null,
+    /// Shares the items of a sheet that has a file, in place of the
+    /// backend: the web build sets it (`web.zig`).
+    share_file_host: ?*const fn (items: platform_mod.ShareItems) platform_mod.ShareResult = null,
     /// The open share sheet of `ztk::share::sheet` (ztk#903).
     share: @import("share.zig").State = .{},
     /// The hooks of `ztk::game`: set by `game/game.zig` at the first call

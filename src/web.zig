@@ -287,6 +287,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     var pl = head.platform();
     pl.file_dialogs = .{ .open = false, .save = false };
     app = ztk.App.init(gpa, &it, .{ .platform = pl, .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .font_last_resort = @import("platform/webtext.zig").backend(), .host_mac = host_mac }) catch return false;
+    app.share_file_host = webShare;
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
     app.style_root = gpa.dupe(u8, "web") catch null;
@@ -1667,6 +1668,10 @@ fn result(a: std.mem.Allocator, paths: []const []const u8) ?plat.FileDialogResul
 // allows it only after an input of the user, as a click that runs the
 // script. The page gives the end of the promise with `ztk_share_end`:
 // `done`, or `cancelled` for an `AbortError` and for each other error.
+//
+// A file of the sheet is a file in memory (ztk#903). The page downloads
+// it when the browser has no `navigator.share` or cannot share the file
+// (`navigator.canShare`), and gives the end `shown`.
 
 /// True when the page has `navigator.share`: set before `ztk_init`.
 var share_on = false;
@@ -1676,21 +1681,35 @@ export fn ztk_share_has(on: bool) void {
     share_on = on;
 }
 
-/// Calls `navigator.share` with the text and the link. Gives 0 when the
-/// page called it, and 1 when the browser refuses the data
+/// Calls `navigator.share` with the text, the link, and a file. A
+/// `name_len` of 0 is no file. Gives 0 when the page called it or
+/// downloaded the file, and 1 when the browser refuses the data
 /// (`navigator.canShare`). The end comes later with `ztk_share_end`.
-extern "env" fn ztk_share(text_ptr: [*]const u8, text_len: usize, url_ptr: [*]const u8, url_len: usize) i32;
+extern "env" fn ztk_share(text_ptr: [*]const u8, text_len: usize, url_ptr: [*]const u8, url_len: usize, name_ptr: [*]const u8, name_len: usize, data_ptr: [*]const u8, data_len: usize) i32;
 
 fn webShare(items: @import("platform/platform.zig").ShareItems) @import("platform/platform.zig").ShareResult {
-    // The page has no file of the host to give the browser.
-    if (items.file.len > 0) return .no_file;
-    return if (ztk_share(items.text.ptr, items.text.len, items.url.ptr, items.url.len) == 0) .ok else .failed;
+    var name: []const u8 = "";
+    var data: []const u8 = "";
+    if (items.file.len > 0) {
+        const fs = mem_fs orelse return .no_file;
+        const e = memfs.get(fs, std.mem.trimStart(u8, items.file, "/")) orelse return .failed;
+        // A browser shares no folder.
+        if (e.dir) return .failed;
+        name = std.fs.path.basenamePosix(items.file);
+        data = e.data;
+    }
+    return if (ztk_share(items.text.ptr, items.text.len, items.url.ptr, items.url.len, name.ptr, name.len, data.ptr, data.len) == 0) .ok else .failed;
 }
 
-/// The end of `navigator.share`: 0 for done, 1 for cancelled.
+/// The end of `navigator.share`: 0 for done, 1 for cancelled, and 2 for
+/// a file that the page downloaded.
 export fn ztk_share_end(status: i32) void {
     if (!ready) return;
-    head.shareAnswer(if (status == 0) .done else .cancelled, "");
+    head.shareAnswer(switch (status) {
+        0 => .done,
+        2 => .shown,
+        else => .cancelled,
+    }, "");
 }
 
 // The views of `ztk::webview` (src/webview/web.zig): iframes of the page.

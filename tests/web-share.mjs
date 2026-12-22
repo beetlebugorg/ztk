@@ -10,7 +10,12 @@
 //    activation of the click (the browser needs it).
 // 2. The end of the promise gives `done` to -command.
 // 3. An AbortError gives `cancelled`.
-// 4. With no navigator.share, `ztk::has share::sheet` gives 0.
+// 4. A file in memory goes to navigator.share with its name, its type,
+//    and its bytes (ztk#903).
+// 5. A file that navigator.canShare refuses is downloaded, and gives
+//    `shown`. A folder is an error.
+// 6. With no navigator.share, `ztk::has share::sheet` gives 0, a text is
+//    an error, and a file is downloaded.
 //
 // Use: node tests/web-share.mjs <browser> <profile dir> <url of a page of zig-out/web> [flag ...]
 import { spawn } from "node:child_process";
@@ -61,6 +66,10 @@ await send("Page.enable");
 // The fake share sheet: it keeps the data and the activation of the
 // call, and ends as window.shareEnd says.
 await send("Page.addScriptToEvaluateOnNewDocument", { source: `
+  window.downloads = [];
+  HTMLAnchorElement.prototype.click = function () {
+    if (this.download) window.downloads.push(fetch(this.href).then((r) => r.text()).then((text) => ({ name: this.download, text })));
+  };
   if (location.search.includes("noshare")) {
     delete Navigator.prototype.share;
     delete Navigator.prototype.canShare;
@@ -68,10 +77,10 @@ await send("Page.addScriptToEvaluateOnNewDocument", { source: `
     window.shareCalls = [];
     window.shareEnd = "done";
     Navigator.prototype.share = function (data) {
-      window.shareCalls.push({ data, active: navigator.userActivation ? navigator.userActivation.isActive : null });
+      window.shareCalls.push({ data, active: navigator.userActivation ? navigator.userActivation.isActive : null, files: data.files });
       return window.shareEnd === "abort" ? Promise.reject(new DOMException("closed", "AbortError")) : Promise.resolve();
     };
-    Navigator.prototype.canShare = function () { return true; };
+    Navigator.prototype.canShare = function (data) { return !data.files || data.files.every((f) => f.type !== "application/octet-stream"); };
   }
 ` });
 const load = async (u) => {
@@ -88,7 +97,7 @@ const mount = () => value(`import("./ztk.js").then(async (z) => {
   const el = document.createElement("div");
   el.style.cssText = "position:fixed;left:0;top:0;z-index:1000;";
   document.body.appendChild(el);
-  window.app = await z.mount(el, { size: [300, 200], script: ${JSON.stringify(script)} });
+  window.app = await z.mount(el, { size: [300, 200], allow: ["file"], script: ${JSON.stringify(script)} });
   return "ok";
 }).catch((e) => "error: " + e.message)`);
 const tcl = (s) => value(`window.app.eval(${JSON.stringify(s)}).result`);
@@ -125,9 +134,39 @@ const got2 = await ends(2);
 expect("an AbortError gives cancelled", got2 === "{status done service {}} {status cancelled service {}}", got2);
 
 // 4.
+const put = (name) => tcl(`set f [open ${name} w]; puts -nonewline $f "caf\u00e9 1"; close $f`);
+await value(`window.shareEnd = "done"`);
+await put("/appdata/note.txt");
+await tcl("ztk::share::sheet show -file /appdata/note.txt -text With -command {lappend ::ends}");
+const got3 = await ends(3);
+const shared = await value(`(async () => { const c = window.shareCalls.at(-1), f = c.files?.[0]; return { n: c.files?.length, name: f?.name, type: f?.type, bytes: await f?.text(), text: c.data.text }; })()`);
+expect("a file goes to navigator.share with its name, type, and bytes", shared?.n === 1 && shared.name === "note.txt" && shared.type === "text/plain" && shared.bytes === "caf\u00e9 1" && shared.text === "With", shared);
+expect("the end of the file gives done", got3.endsWith("{status done service {}}"), got3);
+
+// 5.
+await put("/appdata/data.bin");
+await tcl("ztk::share::sheet show -file /appdata/data.bin -command {lappend ::ends}");
+const got4 = await ends(4);
+const down = await value("Promise.all(window.downloads)");
+expect("a file that the browser cannot share is downloaded", down?.length === 1 && down[0].name === "data.bin" && down[0].text === "caf\u00e9 1", down);
+expect("the download gives shown", got4.endsWith("{status shown service {}}"), got4);
+const folder = await tcl("catch {ztk::share::sheet show -file /appdata} e; set e");
+expect("a folder is an error", folder === "the system did not show the share sheet", folder);
+const none = await tcl("catch {ztk::share::sheet show -file /appdata/none.txt} e; set e");
+expect("a file that is not there is an error", none === 'no file "/appdata/none.txt"', none);
+
+// 6.
 await load(url + (url.includes("?") ? "&" : "?") + "noshare");
 expect("an app mounts with no navigator.share", (await mount()) === "ok");
 expect("ztk::has share::sheet gives 0", (await tcl("ztk::has share::sheet")) === "0", await tcl("ztk::has share::sheet"));
+await tcl("set ::ends {}");
+const text = await tcl("catch {ztk::share::sheet show -text x} e; set e");
+expect("a text with no navigator.share is an error", text === "this platform has no share sheet", text);
+await put("/appdata/note.txt");
+await tcl("ztk::share::sheet show -file /appdata/note.txt -command {lappend ::ends}");
+const got5 = await ends(1);
+const down2 = await value("Promise.all(window.downloads)");
+expect("a file with no navigator.share is downloaded", down2?.length === 1 && down2[0].name === "note.txt" && got5 === "{status shown service {}}", { down2, got5 });
 
 clearTimeout(timer);
 child.kill();

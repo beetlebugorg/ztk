@@ -63,14 +63,9 @@ pub fn cmdSheet(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             items.url = val;
         } else if (std.mem.eql(u8, opt, "-file")) {
             if (val.len == 0) continue;
-            // The web build has no file system and no share sheet.
-            if (comptime @import("builtin").cpu.arch.isWasm())
-                return it.failCode("ZTK SHARE SHEET FILE", "this platform cannot share a file yet", .{});
             if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0)
                 return it.failCode("ZTK SHARE SHEET FILE", "ztk::share::sheet -file needs the file commands", .{});
-            // The web build has no files of a host: the backend gives
-            // no_file.
-            items.file = if (comptime @import("builtin").cpu.arch.isWasm()) val else try scriptpaths.toHost(it, val);
+            items.file = try scriptpaths.toHost(it, val);
         } else if (std.mem.eql(u8, opt, "-parent")) {
             parent = val;
         } else if (std.mem.eql(u8, opt, "-command")) {
@@ -82,7 +77,10 @@ pub fn cmdSheet(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     if (items.text.len == 0 and items.url.len == 0 and items.file.len == 0)
         return it.failCode("ZTK SHARE SHEET EMPTY", "nothing to share: give -text, -url, or -file", .{});
     const w = app.lookup(parent) orelse return @import("options.zig").badWindow(it, parent);
-    if (!app.platform.hasShare())
+    // The web build shares a file of its memory, or downloads it when the
+    // browser has no share sheet, so it needs no sheet of the backend.
+    const file_host = if (items.file.len > 0) app.share_file_host else null;
+    if (file_host == null and !app.platform.hasShare())
         return it.failCode("ZTK SHARE SHEET UNSUPPORTED", "this platform has no share sheet", .{});
     if (app.share.open)
         return it.failCode("ZTK SHARE SHEET BUSY", "a share sheet is open", .{});
@@ -92,7 +90,7 @@ pub fn cmdSheet(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     // The backend can answer at once, so the state is set first.
     app.share.deinit(app.gpa);
     app.share = .{ .open = true, .command = copy };
-    switch (app.platform.shareShow(app.winOf(w.toplevel()), anchor, items)) {
+    switch (if (file_host) |f| f(items) else app.platform.shareShow(app.winOf(w.toplevel()), anchor, items)) {
         .ok => {},
         .failed => {
             app.share.deinit(app.gpa);

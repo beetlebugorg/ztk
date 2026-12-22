@@ -409,6 +409,15 @@ export function fontBytes(url) {
 
 // The limit "none" of ztk_set_limits: the maximum of u64.
 const NO_LIMIT = 0xffffffffffffffffn;
+
+// The media types of the files that a browser can share, by the end of
+// the name. Each other file has application/octet-stream.
+const SHARE_TYPES = {
+  txt: "text/plain", text: "text/plain", csv: "text/csv", htm: "text/html", html: "text/html", css: "text/css", pdf: "application/pdf",
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", avif: "image/avif", bmp: "image/bmp", ico: "image/x-icon", tif: "image/tiff", tiff: "image/tiff",
+  mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac", weba: "audio/webm",
+  mp4: "video/mp4", m4v: "video/mp4", mpg: "video/mpeg", mpeg: "video/mpeg", ogv: "video/ogg", webm: "video/webm",
+};
 const bigLimit = (n) => (n == null ? NO_LIMIT : BigInt(Math.max(0, Math.floor(Number(n)))));
 
 // A module that links the command `dom` of ztcl (ztk#1404) imports
@@ -1156,14 +1165,28 @@ export async function start(firstCanvas, options = {}) {
     });
   };
   // The share sheet of ztk::share::sheet (ztk#1004): navigator.share,
-  // with the end of its promise for the module.
+  // with the end of its promise for the module. A file goes to the sheet
+  // when the browser can share its type, and is downloaded when it cannot
+  // or has no sheet (ztk#903).
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-  const share = (tp, tn, up, un) => {
+  const share = (tp, tn, up, un, np, nn, dp, dn) => {
     const data = {};
+    const end = (status) => { ex.ztk_share_end(status); wake(); };
     if (tn) data.text = dec.decode(new Uint8Array(ex.memory.buffer, tp, tn));
     if (un) data.url = dec.decode(new Uint8Array(ex.memory.buffer, up, un));
+    if (nn) {
+      const name = dec.decode(new Uint8Array(ex.memory.buffer, np, nn));
+      // A copy: the memory of the module can grow or change before the end.
+      const bytes = new Uint8Array(ex.memory.buffer, dp, dn).slice();
+      data.files = [new File([bytes], name, { type: SHARE_TYPES[name.slice(name.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream" })];
+      if (!canShare || typeof navigator.canShare !== "function" || !navigator.canShare(data)) {
+        if (typeof document === "undefined") return 1;
+        download(name, bytes);
+        Promise.resolve().then(() => end(2));
+        return 0;
+      }
+    }
     if (typeof navigator.canShare === "function" && !navigator.canShare(data)) return 1;
-    const end = (status) => { ex.ztk_share_end(status); wake(); };
     navigator.share(data).then(() => end(0), (e) => {
       if (!e || e.name !== "AbortError") log("ztk: navigator.share: " + e);
       end(1);
