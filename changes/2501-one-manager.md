@@ -1,0 +1,1 @@
+- **`ttk::notebook`, `text`, and `canvas` windows** (ztk#2501): a window that goes into a second widget of the same kind leaves the first one, as in Tk.
