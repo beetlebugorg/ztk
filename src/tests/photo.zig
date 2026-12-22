@@ -107,8 +107,9 @@ test "photo: a rectangle far past the photo fills only the photo, in a short tim
     _ = try h.eval("p put blue -to 9223372036854775806 1 9223372036854775807 2");
     _ = try h.eval("p put {{green green} {green green}} -to 9223372036854775807 9223372036854775807");
     try t.expectEqualStrings("{255 0 0} {255 0 0}", try h.eval("list [p get 0 0] [p get 3 2]"));
-    // A negative start fills from the edge of the photo.
-    _ = try h.eval("p put blue -to -9223372036854775807 -5 2 1");
+    // A negative start is an error, as in wish 8.6.16 and 9.1.0.
+    try t.expectEqualStrings("value(s) for the -to option must be non-negative", try h.evalError("p put blue -to -5 -5 2 1"));
+    _ = try h.eval("p put blue -to 0 0 2 1");
     try t.expectEqualStrings("{0 0 255} {0 0 255} {255 0 0} {255 0 0}", try h.eval("list [p get 0 0] [p get 1 0] [p get 2 0] [p get 0 1]"));
     // The block form of the C API with a region of the largest size.
     const image = @import("../image.zig");
@@ -720,4 +721,41 @@ test "photo: put of image data with clear pixels replaces the pixels (#2502)" {
         _ = try h.eval("image create photo s; s put {{red blue}}; s transparency set 1 0 1; set png [s data -format png]; image create photo d; d put {{white white}}; d put $png");
         try t.expectEqualStrings("0 1 {255 0 0}", try h.eval("list [d transparency get 0 0] [d transparency get 1 0] [d get 0 0]"));
     }
+}
+
+test "photo: put fills, clips, and checks its region at Tk 8.6 (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v8_6);
+    _ = try h.eval(
+        \\proc new {} { image create photo i; i put {{black white black} {black black black}} }
+        \\set data {{red blue} {white black} {#0f0 #123}}
+        \\new
+    );
+    // The pixels and the errors of wish 8.6.16.
+    try expectAll(&h, &.{
+        .{ "i put $data -to 0 0 5 1; i data -from 0 0 5 1", "{#ff0000 #0000ff #ff0000 #0000ff #ff0000}" },
+        .{ "new; i put $data -to 3 3 0 0; i data", "{#ff0000 #0000ff #ff0000} {#ffffff #000000 #ffffff} {#00ff00 #112233 #00ff00}" },
+        .{ "new; i put $data -to 1 1 2 2; i data", "{#000000 #ffffff #000000} {#000000 #ff0000 #000000}" },
+        .{ "new; i put $data -to 2 2 2 4; i data", "{#000000 #ffffff #000000} {#000000 #000000 #000000}" },
+        .{ "new; i put red -to 1 1 3; list [image width i] [image height i] [i get 2 2]", "3 3 {255 0 0}" },
+        .{ "new; i put red -t 1; i data", "{#000000 #ffffff #000000} {#000000 #ff0000 #000000}" },
+        .{ "new; i put red -to 0x2 1; i get 2 1", "255 0 0" },
+        .{ "new; i put {}; i data", "{#000000 #ffffff #000000} {#000000 #000000 #000000}" },
+    });
+    try expectErrors(&h, &.{
+        .{ "i put red -to", "the \"-to\" option requires one to four integer values" },
+        .{ "i put red -to x", "the \"-to\" option requires one to four integer values" },
+        .{ "i put red -to -1 -1", "value(s) for the -to option must be non-negative" },
+        .{ "i put red -to 1.5 1", "expected integer but got \"1.5\"" },
+        .{ "i put red -to 1 2 3 4 5", "wrong # args: should be \"i put data ?-option value ...?\"" },
+        .{ "i put red -bogus", "unrecognized option \"-bogus\": must be -format, or -to" },
+        .{ "i put red -format {}", "image format \"\" is not supported" },
+        .{ "i put {{red bogus}}", "can't parse color \"bogus\"" },
+        .{ "i put {{red} {red blue}}", "all elements of color list must have the same number of elements" },
+        .{ "i put \"\\{\"", "unmatched open brace in list" },
+    });
+    // A bad color changes no pixel.
+    try t.expectEqualStrings("{#000000 #ffffff #000000} {#000000 #000000 #000000}", try h.eval("i data"));
 }
