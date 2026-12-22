@@ -49,6 +49,7 @@ const spans_mod = @import("spans.zig");
 const tagindex_mod = @import("tagindex.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const spatial_mod = @import("spatial.zig");
+const along_mod = @import("along.zig");
 const paints_mod = @import("paints.zig");
 const App = @import("../app.zig").App;
 const Spec = options.Spec;
@@ -79,9 +80,12 @@ const pick = @import("events.zig").pick;
 const reportViews = @import("view.zig").reportViews;
 const shownOrigin = @import("view.zig").shownOrigin;
 const changes_mod = @import("changes.zig");
-/// The subcommands, with `CANVAS changes` recording what they change.
+/// The subcommands, with `CANVAS changes` recording what they change. The
+/// work for the texts along a path counts against the compute limit.
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!?ztcl.Value {
-    return changes_mod.around(w, it, argv, @import("subcommands.zig").subcommand);
+    const r = try changes_mod.around(w, it, argv, @import("subcommands.zig").subcommand);
+    if (w.alive() and w.data != null) try along_mod.charge(w, it);
+    return r;
 }
 const syncViews = @import("view.zig").syncViews;
 const textLayout = @import("extent.zig").textLayout;
@@ -245,6 +249,9 @@ pub const Extra = struct {
     /// The segments of a path item (`pathdata.zig`). Their points are
     /// the coordinates of the item: `pathSegs` gives them in step.
     segs: []pathdata.Seg = &.{},
+    /// The group of a text with `-along` (`along.zig`), from its first
+    /// layout.
+    along: ?*along_mod.Cache = null,
 };
 
 const no_extra: Extra = .{};
@@ -303,6 +310,7 @@ pub const ItemT = struct {
                 c.free(gpa);
                 gpa.destroy(c);
             }
+            if (e.along) |c| gpa.destroy(c);
             gpa.free(e.segs);
             gpa.destroy(e);
         }
@@ -455,6 +463,8 @@ pub const Data = struct {
     /// The boxes of the items, for the paint, `pick`, and `find`
     /// (`spatial.zig`).
     spatial: spatial_mod.State(ItemT) = .{},
+    /// The texts along a path, and their base items (`along.zig`).
+    along: along_mod.State = .{},
     /// The named paints of `CANVAS paint` (`paints.zig`), by name. The
     /// map owns each name and each paint.
     paints: std.StringArrayHashMapUnmanaged(*paints_mod.Paint) = .empty,
@@ -584,7 +594,7 @@ fn isLoose(item: *const ItemT) bool {
 /// node, and it paints with new glyphs at rest: a pinch rasterizes no
 /// glyph at each frame (ztk#2385).
 fn keepsSize(item: *const ItemT) bool {
-    return isLoose(item) and !(item.type == .text and item.style.attr.angle == 0);
+    return isLoose(item) and !(item.type == .text and (item.style.attr.angle == 0 or along_mod.on(item)));
 }
 
 /// Notes a change of the zoom: the retained paint draws scaled until the
@@ -647,6 +657,7 @@ pub fn deinit(w: *Widget) void {
     d.tagsets.deinit(gpa);
     d.tag_index.deinit(gpa);
     d.spatial.deinit(gpa);
+    d.along.deinit(gpa);
     for (d.paints.keys(), d.paints.values()) |k, v| {
         v.deinit(gpa);
         gpa.destroy(v);

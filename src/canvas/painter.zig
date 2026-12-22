@@ -430,7 +430,7 @@ pub const Painter = struct {
     /// A mask with its origin moved from canvas units, or from the
     /// logical pixels of the window for `#x,y`, to device pixels; a cell
     /// of the pattern is one pixel of the canvas.
-    fn deviceMask(p: *Painter, mask: path.Mask) path.Mask {
+    pub fn deviceMask(p: *Painter, mask: path.Mask) path.Mask {
         var m = mask;
         // A window point is in logical pixels, which the zoom does not scale.
         const s: f32 = p.b.scale;
@@ -441,7 +441,7 @@ pub const Painter = struct {
         return m;
     }
 
-    fn fillShape(p: *Painter, s: *const path.Shape, c: geom.Color, mask: ?path.Mask) !void {
+    pub fn fillShape(p: *Painter, s: *const path.Shape, c: geom.Color, mask: ?path.Mask) !void {
         const mk = mask orelse return p.meshFill(s, colorF(c));
         const m = p.deviceMask(mk);
         if (try p.stippleMesh(s, colorF(c), m)) return;
@@ -1789,7 +1789,7 @@ pub const Painter = struct {
     /// text, turned: each device pixel of the turned box samples the image
     /// at its center (bilinear), and a run of pixels of one coverage in a
     /// row is one quad.
-    fn turnedImage(p: *Painter, t: Turn, bm: raster.Bitmap, ix: f64, iy: f64, c: geom.Color, mask: ?path.Mask) !void {
+    pub fn turnedImage(p: *Painter, t: Turn, bm: raster.Bitmap, ix: f64, iy: f64, c: geom.Color, mask: ?path.Mask) !void {
         const bw: f64 = @floatFromInt(bm.width);
         const bh: f64 = @floatFromInt(bm.height);
         var x0: f64 = std.math.inf(f64);
@@ -1840,6 +1840,7 @@ pub const Painter = struct {
     }
 
     fn text(p: *Painter, it: *ItemT, col: Colors) !void {
+        if (it.style.attr.along.len > 0) return @import("alongpaint.zig").text(p, it, col);
         const w = p.w;
         const app = w.app;
         const c = it.coords();
@@ -1933,7 +1934,7 @@ pub const Painter = struct {
 
 /// The state of a text item at an angle while it paints: the anchor in
 /// device pixels and the turn.
-const Turn = struct {
+pub const Turn = struct {
     /// Device points of the level text to device points of the screen,
     /// and back.
     m: xform.Mat,

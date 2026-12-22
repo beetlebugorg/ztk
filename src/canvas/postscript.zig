@@ -16,6 +16,7 @@ const options = @import("../options.zig");
 const widget = @import("../widget.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
+const alongexport = @import("alongexport.zig");
 const canvas = @import("canvas.zig");
 const spans = @import("spans.zig");
 const painter = @import("painter.zig");
@@ -674,6 +675,39 @@ const Pen = struct {
         if (col.fill == null and !styled) return;
         if (!styled) {
             try p.font(canvas.itemFontDesc(w, item_), a.font, col.fill.?, p.optText(item_, "-fill"));
+        }
+        if (a.along.len > 0) {
+            // Each cluster in its own space on the path (ztk#1260), in the
+            // font and the color of its span.
+            var us = (try alongexport.Units.init(w, item_, col)) orelse return;
+            defer us.deinit(w.app.gpa);
+            var last: ?*const spans.Piece = null;
+            while (try us.next(w.app.gpa)) |u| {
+                if (u.piece) |s| if (last != s) {
+                    last = s;
+                    const fd = @import("../fontcmd.zig").parse(w.app, s.font, w.style.font) orelse w.style.font;
+                    try p.font(fd, s.font, u.color, s.fill orelse p.optText(item_, "-fill"));
+                };
+                try p.out.put("gsave [");
+                for (u.m) |v| {
+                    try p.out.n(v);
+                    try p.out.put(" ");
+                }
+                try p.out.put("] concat ");
+                if (u.str.len > 0) {
+                    try p.out.str(u.str);
+                    try p.out.put(" ");
+                    try p.out.pt(0, u.y);
+                    try p.out.put("0.5 ztkShow ");
+                }
+                if (u.underline) {
+                    try p.out.pt(-u.half, u.y + 1);
+                    try p.out.pt(2 * u.half, 1);
+                    try p.out.put("rectfill ");
+                }
+                try p.out.put("grestore\n");
+            }
+            return;
         }
         const turned = a.angle != 0;
         if (turned) {

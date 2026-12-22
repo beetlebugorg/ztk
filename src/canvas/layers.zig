@@ -219,9 +219,11 @@ pub fn sortItems(w: *Widget) !void {
             return c.rank[a.pos.layer] < c.rank[b.pos.layer];
         }
     };
+    const same = std.sort.isSorted(*ItemT, all, C{ .rank = s.rank.items }, C.less);
     // std.mem.sort is stable.
     std.mem.sort(*ItemT, all, C{ .rank = s.rank.items }, C.less);
     d.order.rebuild(gpa, all);
+    if (!same) @import("along.zig").sorted(w);
 }
 
 /// Marks each item of the layer `id` for a new paint and a new box.
