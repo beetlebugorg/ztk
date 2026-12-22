@@ -25,6 +25,9 @@
 //! Each theme owns the elements of `element create` (ztk#885). A name of
 //! a layout finds its element in the current theme first, then in each
 //! parent (`findElement`), so two themes can use one name for two images.
+//! A script of Tk starts in `default`, the root of the parents, and ztk
+//! starts in a theme that Tk does not have. An element made in such a
+//! current theme is an element of `default` too (`shared`).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -67,6 +70,11 @@ const Theme = struct {
     /// The elements of `element create` in this theme, in that order.
     elements: std.ArrayListUnmanaged(ThemeElement) = .empty,
 
+    /// True for a theme of ztk that Tk does not have, such as Ember.
+    fn ztkOnly(t: *const Theme) bool {
+        return t.tk == null and !t.made;
+    }
+
     fn deinit(t: *Theme, gpa: std.mem.Allocator) void {
         for ([_]*std.ArrayListUnmanaged(Setting){ &t.conf, &t.map }) |l| {
             for (l.items) |s| {
@@ -93,6 +101,9 @@ const Theme = struct {
 const ThemeElement = struct {
     name: []u8,
     image: ?ImageElement = null,
+    /// The theme was the current theme and one that Tk does not have, such
+    /// as Ember. The theme `default` has the element too.
+    shared: bool = false,
 
     fn deinit(e: *ThemeElement, gpa: std.mem.Allocator) void {
         if (e.image) |*img| img.deinit(gpa);
@@ -1104,7 +1115,7 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             }
             if (!std.mem.eql(u8, ty, "from") and !std.mem.eql(u8, ty, "image")) return it.fail("No such element type {s}", .{ty});
             const base = if (std.mem.eql(u8, ty, "image")) try checkImageElement(app, it, argv[5..]) else null;
-            if (elementKnown(&d.themes.items[target(d)], name)) return options.failCode(it, "TTK REGISTER_ELEMENT DUPE", null, "Duplicate element {s}", .{name});
+            if (elementKnown(d, target(d), name)) return options.failCode(it, "TTK REGISTER_ELEMENT DUPE", null, "Duplicate element {s}", .{name});
             // The first image of the spec must exist, as in ttkImage.c of Tk.
             if (std.mem.eql(u8, ty, "image") and argv.len > 5) check: {
                 const spec = try it.list(argv[5]);
@@ -1116,7 +1127,8 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                     return options.failCode(it, "TK LOOKUP IMAGE", first, "image \"{s}\" {s}", .{ first, options.notExist(it) });
                 }
             }
-            var e: ThemeElement = .{ .name = try app.gpa.dupe(u8, name) };
+            const shared = target(d) == d.current and d.themes.items[d.current].ztkOnly();
+            var e: ThemeElement = .{ .name = try app.gpa.dupe(u8, name), .shared = shared };
             errdefer e.deinit(app.gpa);
             // The first word of the image spec is the image of each state
             // that the map does not name.
@@ -1150,6 +1162,14 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             const th = &d.themes.items[target(d)];
             if (!th.made) for (elements) |e| if (e[0].len > 0) try out.append(a, .{ .str = e[0] });
             for (th.elements.items) |e| try out.append(a, .{ .str = try a.dupe(u8, e.name) });
+            if (isDefault(th)) for (d.themes.items, 0..) |*o, i| for (o.elements.items) |*e| {
+                if (!e.shared or ownElement(th, e.name) != null) continue;
+                // Two themes of ztk can share one name.
+                const again = for (d.themes.items[0..i]) |*p| {
+                    if (sharedElement(p, e.name) != null) break true;
+                } else false;
+                if (!again) try out.append(a, .{ .str = try a.dupe(u8, e.name) });
+            };
             return ztcl.value.newList(a, out.items);
         },
         2 => {
@@ -1239,11 +1259,29 @@ fn checkImageName(app: *App, it: *ztcl.Interp, name: []const u8) ztcl.Error!void
     if (app.images.find(name) == null) return options.failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" {s}", .{ name, options.notExist(it) });
 }
 
-/// True when the theme `th` itself has the element `name`. A built-in
+/// True when the theme `i` itself has the element `name`. A built-in
 /// theme has the elements of the table too.
-fn elementKnown(th: *const Theme, name: []const u8) bool {
-    if (!th.made) for (elements) |e| if (std.mem.eql(u8, e[0], name)) return true;
-    return ownElement(th, name) != null;
+fn elementKnown(d: *const Data, i: usize, name: []const u8) bool {
+    if (!d.themes.items[i].made) for (elements) |e| if (std.mem.eql(u8, e[0], name)) return true;
+    return themeElement(d, i, name) != null;
+}
+
+/// The element `name` of the theme `i`, without its parents. The theme
+/// `default` has the shared elements of the other themes after its own.
+fn themeElement(d: *const Data, i: usize, name: []const u8) ?*const ThemeElement {
+    const th = &d.themes.items[i];
+    if (ownElement(th, name)) |e| return e;
+    if (isDefault(th)) for (d.themes.items) |*o| if (sharedElement(o, name)) |e| return e;
+    return null;
+}
+
+fn isDefault(th: *const Theme) bool {
+    return th.tk == .default and !th.made;
+}
+
+fn sharedElement(th: *const Theme, name: []const u8) ?*const ThemeElement {
+    const e = ownElement(th, name) orelse return null;
+    return if (e.shared) e else null;
 }
 
 fn ownElement(th: *const Theme, name: []const u8) ?*const ThemeElement {
@@ -1264,10 +1302,8 @@ fn findElement(d: *const Data, start: usize, name: []const u8) ?*const ThemeElem
     if (d.themes.items.len == 0) return null;
     var t: ?usize = start;
     while (t) |i| : (t = d.themes.items[i].parent) {
-        const th = &d.themes.items[i];
-        if (th.elements.items.len == 0) continue;
         var n: ?[]const u8 = name;
-        while (n) |x| : (n = lessPart(x)) if (ownElement(th, x)) |e| return e;
+        while (n) |x| : (n = lessPart(x)) if (themeElement(d, i, x)) |e| return e;
     }
     return null;
 }
@@ -1288,7 +1324,7 @@ fn elementOptions(d: *const Data, start: usize, name: []const u8) []const u8 {
         const th = &d.themes.items[i];
         var n: ?[]const u8 = name;
         while (n) |x| : (n = lessPart(x)) {
-            if (ownElement(th, x)) |e| if (e.image != null) return "";
+            if (themeElement(d, i, x)) |e| if (e.image != null) return "";
             if (!th.made) for (elements) |e| if (std.mem.eql(u8, e[0], x)) return e[1];
         }
     }

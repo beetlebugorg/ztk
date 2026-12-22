@@ -167,7 +167,7 @@ TButton.Accent:hover { background-color: #1d4ed8; }
 | `map STYLE -option {STATES VALUE ...}` | Adds one rule for each pair. The first pair that matches wins, as in Tk. |
 | `lookup STYLE -option ?STATE? ?DEFAULT?` | Gives the value, as `wish` gives it. In the modern look, `-padding`, `-margin`, and `-tabmargins` give the value of the theme (see below). |
 | `layout STYLE ?SPEC?` | Gives the layout of `wish`. A new layout is stored and has no effect on the look. |
-| `element create`, `element names`, `element options` | As in `wish`: each theme has its own elements, and a layout finds an element in the current theme and then in its parents. Only an element of the type `image`, or a copy of one with `from`, changes the look, in a layout of the script. |
+| `element create`, `element names`, `element options` | As in `wish`: each theme has its own elements, and a layout finds an element in the current theme and then in its parents. An element made while the current theme is one that Tk does not have, such as `ember`, is an element of `default` too. Only an element of the type `image`, or a copy of one with `from`, changes the look, in a layout of the script. |
 | `theme create NAME ?-parent P? ?-settings SCRIPT?` | Makes a theme with the look, the layouts, and the elements of its parent. |
 | `theme names`, `theme use ?NAME?`, `theme settings NAME SCRIPT` | List, select, and set up themes: `clam`, `alt`, `default`, `classic`, and yours. |
 
