@@ -1,0 +1,1 @@
+- **An error of a variable trace in `menu` `add`** (ztk#2501): the entry stays in the menu, and `add` gives no error, as in Tk. The menu kept an entry of freed memory.
