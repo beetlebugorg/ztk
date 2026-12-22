@@ -115,6 +115,7 @@ pub const Field = enum {
     fill_opacity,
     stroke_opacity,
     stroke_scale,
+    spans,
 };
 
 /// An option of an item type. An option of ztk that Tk does not have is
@@ -201,8 +202,8 @@ const paint_ext = [_]Opt{
 /// The paint options of a shape of Tk: those of a path and `-miterlimit`.
 const shape_ext = paint_ext ++ [_]Opt{xo("-miterlimit", "4", .miter_limit)};
 
-/// The paint options of a text item.
-const text_ext = [_]Opt{ xo("-fillopacity", "1", .fill_opacity), xo("-opacity", "1", .opacity) };
+/// The paint options and the spans (`spans.zig`) of a text item.
+const text_ext = [_]Opt{ xo("-fillopacity", "1", .fill_opacity), xo("-opacity", "1", .opacity), xo("-spans", "", .spans) };
 
 const shape_common = [_]Opt{
     o("-activedash", "", .active_dash),           o("-activefill", "", .active_fill),
@@ -404,6 +405,9 @@ pub const Attr = struct {
     /// `-strokescale`: false keeps the width of the outline in logical
     /// pixels at each zoom (ztk#1266).
     stroke_scale: bool = true,
+    /// The list of `-spans` of a text item, with the joined text in
+    /// `text`: empty for none.
+    spans: []const u8 = "",
 };
 
 /// True when `text` is good path data.
@@ -626,6 +630,13 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             var msg: []const u8 = "bad list";
             _ = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
             if (field == .fills) a.fills = text else a.strokes = text;
+        },
+        .spans => {
+            var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+            defer arena.deinit();
+            var msg: []const u8 = "bad spans";
+            _ = @import("spans.zig").parse(arena.allocator(), text, scaling, &msg, buf) catch return msg;
+            a.spans = text;
         },
         .stroke_scale => a.stroke_scale = options.parseBool(text) orelse return std.fmt.bufPrint(buf, "expected boolean value but got \"{s}\"", .{text}) catch "bad",
         .opacity, .fill_opacity, .stroke_opacity => {

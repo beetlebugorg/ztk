@@ -45,6 +45,7 @@ const coords_mod = @import("coords.zig");
 const styles_mod = @import("styles.zig");
 const order_mod = @import("order.zig");
 const tagsets_mod = @import("tagsets.zig");
+const spans_mod = @import("spans.zig");
 const tagindex_mod = @import("tagindex.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const spatial_mod = @import("spatial.zig");
@@ -161,14 +162,49 @@ pub const TextCache = struct {
     /// The byte offset of each line in the text.
     starts: []usize = &.{},
     width: f64 = 0,
+    /// The ascent and the height of each line. In a text with spans they
+    /// are those of the first line, and `boxes` has each line.
     ascent: i32 = 0,
     line_h: i32 = 0,
+    /// For a text with spans (`spans.zig`): the place of each line, and
+    /// the color and the underline of each span.
+    boxes: []spans_mod.LineBox = &.{},
+    looks: []spans_mod.Look = &.{},
+
+    /// The top of the line `li`, from the top of the item.
+    pub fn top(c: *const TextCache, li: usize) f64 {
+        if (c.boxes.len > 0) return @floatFromInt(c.boxes[li].top);
+        return @as(f64, @floatFromInt(c.line_h)) * @as(f64, @floatFromInt(li));
+    }
+
+    /// The height of the line `li`.
+    pub fn height(c: *const TextCache, li: usize) f64 {
+        return @floatFromInt(if (c.boxes.len > 0) c.boxes[li].height else c.line_h);
+    }
+
+    /// The base line of the line `li`, from the top of the line.
+    pub fn rise(c: *const TextCache, li: usize) f64 {
+        return @floatFromInt(if (c.boxes.len > 0) c.boxes[li].ascent else c.ascent);
+    }
+
+    /// The base line that the glyphs of `runs[li]` count from: with
+    /// spans, their `y` has the way from it to the base line of the line.
+    pub fn runBase(c: *const TextCache, li: usize) f64 {
+        return @as(f64, @floatFromInt(c.line_h)) * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(c.ascent));
+    }
+
+    /// The height of all lines.
+    pub fn total(c: *const TextCache) f64 {
+        return if (c.lines.len == 0) 0 else c.top(c.lines.len - 1) + c.height(c.lines.len - 1);
+    }
 
     pub fn free(c: *TextCache, gpa: std.mem.Allocator) void {
         for (c.runs) |*r| r.deinit(gpa);
         gpa.free(c.runs);
         gpa.free(c.lines);
         gpa.free(c.starts);
+        gpa.free(c.boxes);
+        gpa.free(c.looks);
         c.* = .{};
     }
 };
@@ -881,14 +917,13 @@ pub fn textLines(w: *Widget, item: *ItemT) !struct { lines: []TextLine } {
     const tc = try textLayout(w, item, 1);
     _ = itemBox(w, item);
     const e = item.ex().extent;
-    const lh: f64 = @floatFromInt(tc.line_h);
     const out = try w.app.it.alloc().alloc(TextLine, tc.runs.len);
     for (tc.runs, 0..) |run, li| {
         out[li] = .{
             .text = tc.lines[li],
             .x = e[0] + lineShift(item, tc, li),
-            .width = @as(f64, @floatFromInt(run.width)) / tc.scale,
-            .baseline = e[1] + lh * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(tc.ascent)),
+            .width = @as(f64, @floatFromInt(run.width)),
+            .baseline = e[1] + tc.top(li) + tc.rise(li),
         };
     }
     return .{ .lines = out };

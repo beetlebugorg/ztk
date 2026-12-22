@@ -13,6 +13,7 @@
 //!   its fill color, with its arrows as fills.
 //! - A text is one text command for each line, on the base line of the
 //!   line, with the shift of `-justify`. `-angle` turns it about its point.
+//!   A text with `-spans` is one text command for each span of each line.
 //! - An image is the photo, stretched to the box of the item.
 //! - A picture item is its picture at its point.
 //! - A window item and a bitmap item are left out.
@@ -41,6 +42,8 @@ const ItemT = canvas.ItemT;
 const dataOf = canvas.dataOf;
 const effState = @import("search.zig").effState;
 const colorsOf = @import("painter.zig").colorsOf;
+const Colors = @import("painter.zig").Colors;
+const spans = @import("spans.zig");
 const extent = @import("extent.zig");
 const pathitem = @import("pathitem.zig");
 const paintlist = @import("paintlist.zig");
@@ -110,7 +113,7 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !vo
             };
             if (item.type == .line and a.arrow != .none) if (col.fill) |c| try arrows(gpa, pic, item.coords(), a, col.width, c);
         },
-        .text => try text(w, gpa, pic, item, col.fill orelse return),
+        .text => try text(w, gpa, pic, item, col),
         .image => {
             const name = if (effState(w, item) == .disabled and a.disabled_image.len > 0) a.disabled_image else a.image;
             if (name.len == 0) return;
@@ -208,10 +211,10 @@ fn arrows(gpa: std.mem.Allocator, pic: *draw.Picture, c: []const f64, a: *const 
     };
 }
 
-fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, color: geom.Color) !void {
+fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, col: Colors) !void {
     const a = &item.style.attr;
     const c = item.coords();
-    if (c.len < 2 or a.text.len == 0) return;
+    if (c.len < 2 or a.text.len == 0 or (col.fill == null and a.spans.len == 0)) return;
     const tc = try extent.textLayout(w, item, 1);
     _ = extent.itemBox(w, item);
     const e = item.ex().extent;
@@ -222,11 +225,17 @@ fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, co
         const m = draw.Mat.translate(c[0], c[1]).mul(draw.Mat.rotate(r)).mul(draw.Mat.translate(-c[0], -c[1]));
         try pic.push(gpa, .{ .transform = m });
     }
-    const lh: f64 = @floatFromInt(tc.line_h);
-    for (tc.lines, 0..) |line, li| {
+    if (tc.looks.len > 0) {
+        // A text for each span of each line, and the lines under them.
+        for (try spans.pieces(w, item)) |s| {
+            const c1 = @import("painter.zig").spanColor(w, item, col, s.look) orelse continue;
+            try pic.text(gpa, s.x, s.baseline, s.text, .{ .font = s.font, .color = rgba(c1) });
+            if (s.look.underline) try pic.rect(gpa, .{ s.x, s.baseline + 1, s.width, 1 }, .{ .color = rgba(c1) });
+        }
+    } else for (tc.lines, 0..) |line, li| {
         const x = e[0] + @import("textedit.zig").lineShift(item, tc, li);
-        const y = e[1] + lh * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(tc.ascent));
-        try pic.text(gpa, x, y, line, .{ .font = a.font, .color = rgba(color) });
+        const y = e[1] + tc.top(li) + tc.rise(li);
+        try pic.text(gpa, x, y, line, .{ .font = a.font, .color = rgba(col.fill.?) });
     }
     if (turned) try pic.pop(gpa);
 }
