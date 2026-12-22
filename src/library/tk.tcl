@@ -1788,10 +1788,20 @@ proc ::ztk::priv::sel::textFetch {w offset max} {
 }
 
 # The loss of PRIMARY removes sel of the text, as in Tk on X11. On
-# macOS and Windows the text keeps sel (text-21.2 of Tk, ztk#1851).
+# macOS and Windows the text keeps sel (text-21.2 of Tk, ztk#1851). A
+# text with an empty sel gets <<Selection>> too, as in Tk (ztk#2503).
 proc ::ztk::priv::sel::textLost {w} {
     if {[tk windowingsystem] in {aqua win32}} return
-    if {[winfo exists $w] && [$w cget -exportselection]} {$w tag remove sel 1.0 end}
+    if {![winfo exists $w] || ![$w cget -exportselection]} return
+    if {[$w tag ranges sel] eq ""} {
+        after idle [list ::ztk::priv::sel::textEvent $w]
+    } else {
+        $w tag remove sel 1.0 end
+    }
+}
+
+proc ::ztk::priv::sel::textEvent {w} {
+    if {[winfo exists $w]} {event generate $w <<Selection>>}
 }
 
 # The PRIMARY selection of a listbox with -exportselection: the selected

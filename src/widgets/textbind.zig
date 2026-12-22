@@ -88,10 +88,11 @@ fn setSel(w: *Widget, a: Pos, z: Pos) void {
     if (tag.affectsLayout()) text.tagsChanged(w) else text.repaintView(w);
 }
 
-/// Queues `<<Selection>>` for a change of the selection.
+/// Queues `<<Selection>>` for a change of the selection. As in Tk, the
+/// event of `w` comes before the event of the text that loses PRIMARY.
 pub fn selectionChanged(w: *Widget) void {
-    exportSel(w);
     selectionEvent(w);
+    exportSel(w);
 }
 
 /// Queues `<<Selection>>` with no claim of PRIMARY: a part of the

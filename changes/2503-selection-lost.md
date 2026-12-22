@@ -1,0 +1,1 @@
+- **`text` `<<Selection>>`** (ztk#2503): a text that owns PRIMARY with no selected character gets the event when it loses PRIMARY, and the new owner gets its event first, as in Tk.
