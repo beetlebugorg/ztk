@@ -1,0 +1,2 @@
+<!-- area: Canvas -->
+- **A canvas whose y goes up, and bindings for the view (#1265):** `-yorigin bottom` puts a larger y higher in the window. `canvasy`, `view`, the scroll, the pick, `svg`, and `pdf` follow it, and a text, an image, a bitmap, a window, and a picture stay upright. `CANVAS view bind -wheel 1 -pinch 1 -drag 2` turns on the zoom with the wheel and with two fingers and the pan with a mouse button.

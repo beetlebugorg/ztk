@@ -178,6 +178,18 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 try tcmd.pre(w, it, item, xform.about(xform.scale(sx, sy), ox, oy));
                 continue;
             }
+            // Each arc of a path scales too (ztk#1249).
+            if (item.type == .path) {
+                const pathedit = @import("pathedit.zig");
+                const gpa = w.app.gpa;
+                const segs = pathedit.scaled(gpa, item.pathSegs(gpa), ox, oy, sx, sy) catch return error.OutOfMemory;
+                pathedit.replace(w, item, segs) catch {
+                    gpa.free(segs);
+                    return error.OutOfMemory;
+                };
+                touch(w, item);
+                continue;
+            }
             const c = item.coords();
             var i: usize = 0;
             // A text, image, bitmap, or window item moves its point only.
@@ -185,12 +197,6 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 c[i] = ox + (c[i] - ox) * sx;
                 c[i + 1] = oy + (c[i + 1] - oy) * sy;
             }
-            // The radii of each arc of a path scale with it.
-            if (item.type == .path) for (item.pathSegs(w.app.gpa)) |*sg| if (sg.* == .arc) {
-                sg.arc.rx *= @abs(sx);
-                sg.arc.ry *= @abs(sy);
-                if (sx * sy < 0) sg.arc.sweep = !sg.arc.sweep;
-            };
             touch(w, item);
         }
         return Value.empty;
@@ -320,6 +326,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const s = try dist(w, it, args[0]);
         const o = origin(w)[if (sub[6] == 'y') 1 else 0];
         var v = @round(s) / d.zoom + o;
+        if (sub[6] == 'y') v = @import("view.zig").flipY(w, v);
         if (args.len == 2) {
             const g = try dist(w, it, args[1]);
             if (g > 0) v = std.math.sign(v) * g * @trunc(@abs(v) / g + 0.5);
@@ -403,7 +410,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const x = try dist(w, it, args[2]);
         const y = try dist(w, it, args[3]);
         for (try matching(w, it, args[0])) |item| {
-            if (item.type != .line and item.type != .polygon) continue;
+            if (item.type != .line and item.type != .polygon and item.type != .path) continue;
             const i = try coordIndex(w, it, item, args[1]);
             if (i + 1 < item.coords().len) {
                 item.coords()[i] = x;

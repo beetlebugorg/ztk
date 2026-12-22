@@ -150,6 +150,17 @@ pub fn bitmapName(w: *const Widget, item: *const ItemT) []const u8 {
     return a.bitmap;
 }
 
+/// True for an item that stays upright in a canvas with `-yorigin
+/// bottom`: its content goes to smaller y below its point. The items of a
+/// screen layer have window points.
+pub fn mirrors(w: *const Widget, item: *const ItemT) bool {
+    if (!dataOf(w).flip) return false;
+    return switch (item.type) {
+        .text, .image, .bitmap, .window, .picture => !@import("layers.zig").onScreen(w, item),
+        else => false,
+    };
+}
+
 /// The bounding box of an item, from the cache.
 pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     switch (item.box_state) {
@@ -194,8 +205,23 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         e.extent = extra;
     };
     // A text at an angle: the box holds the four turned corners.
-    const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
-    const b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer, w.app.it.tcl9());
+    const level = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
+    // An upright item in a canvas whose y goes up: below its point in the
+    // window is a smaller y (ztk#1265).
+    const outer = if (c.len >= 2 and mirrors(w, item)) [4]f64{ level[0], 2 * c[1] - level[3], level[2], 2 * c[1] - level[1] } else level;
+    // A stroke on the outside is a centered one of twice the width for
+    // the box, and one on the inside adds nothing (ztk#1256).
+    const at = &item.style.attr;
+    const width = shownWidth(w, item);
+    const span = items.strokeSpan(item.type, at, width);
+    var a2: items.Attr = undefined;
+    const moved = at.strokes.len > 0 and (span.in != width / 2 or span.out != width / 2);
+    if (moved) {
+        // The layers of `-strokes` draw with no `-outline` too.
+        a2 = at.*;
+        if (a2.outline == null) a2.outline = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
+    }
+    const b0 = items.bbox(item.type, if (moved) &a2 else at, c, span.out * 2, outer, w.app.it.tcl9());
     // A transform: the box of the mapped corners (ztk#1241).
     const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
     if (b) |v| item.box = v;
@@ -228,8 +254,9 @@ fn turnedBounds(e: [4]f64, px: f64, py: f64, deg: f64) [4]f64 {
 
 /// A point of the canvas in the frame of a text item at an angle: the
 /// point turned back around the anchor.
-pub fn textFrame(item: *const ItemT, x: f64, y: f64) [2]f64 {
+pub fn textFrame(w: *const Widget, item: *const ItemT, x: f64, y_in: f64) [2]f64 {
     const c = item.coords();
+    const y = if (c.len >= 2 and mirrors(w, item)) 2 * c[1] - y_in else y_in;
     if (item.style.attr.angle == 0 or c.len < 2) return .{ x, y };
     return turn(x, y, c[0], c[1], -item.style.attr.angle);
 }

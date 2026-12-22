@@ -31,6 +31,11 @@ pub const Shape = struct {
     pts: std.ArrayListUnmanaged(Pt) = .empty,
     ends: std.ArrayListUnmanaged(u32) = .empty,
     rule: Rule = .@"union",
+    /// Keeps only the part of the shape in another shape, or out of it: an
+    /// inside or an outside stroke of the canvas (ztk#1256).
+    within: ?Within = null,
+
+    pub const Within = struct { shape: *const Shape, outside: bool };
 
     pub fn deinit(s: *Shape, gpa: std.mem.Allocator) void {
         s.pts.deinit(gpa);
@@ -102,6 +107,7 @@ pub const Shape = struct {
 /// `nonzero` and `evenodd` fill the contours together by the even-odd
 /// depth of each ring (`draw.fillRings`).
 pub fn mesh(gpa: std.mem.Allocator, s: *const Shape, out: *draw.Mesh) !void {
+    if (s.within) |wi| return meshWithin(gpa, s, wi, out);
     var pts: std.ArrayListUnmanaged(pathdata.P) = .empty;
     defer pts.deinit(gpa);
     try pts.ensureTotalCapacity(gpa, s.pts.items.len);
@@ -119,6 +125,53 @@ pub fn mesh(gpa: std.mem.Allocator, s: *const Shape, out: *draw.Mesh) !void {
         // sweep counts the winding (draw/sweep.zig).
         .nonzero => try @import("draw/sweep.zig").fill(gpa, rings.items, .nonzero, &out.verts, &out.indices),
         .evenodd => try draw.fillRings(gpa, rings.items, out),
+    }
+}
+
+/// The mesh of a shape with `within`: the sweep of the two shapes.
+fn meshWithin(gpa: std.mem.Allocator, s: *const Shape, wi: Shape.Within, out: *draw.Mesh) !void {
+    const sweep = @import("draw/sweep.zig");
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try sweep.fillJoined(gpa, &.{
+        try ringSet(a, s),
+        .{ .rings = (try ringSet(a, wi.shape)).rings, .rule = if (wi.shape.rule == .nonzero) .nonzero else .evenodd, .outside = wi.outside },
+    }, &out.verts, &out.indices);
+}
+
+/// The contours of a shape as rings of the sweep. The contours of the
+/// rule `union` all turn the same way, so the nonzero rule joins them.
+fn ringSet(a: std.mem.Allocator, s: *const Shape) !@import("draw/sweep.zig").Set {
+    var rings: std.ArrayListUnmanaged([]const pathdata.P) = .empty;
+    var start: u32 = 0;
+    for (s.ends.items) |end| {
+        const c = s.pts.items[start..end];
+        start = end;
+        const ring = try a.alloc(pathdata.P, c.len);
+        var area: f64 = 0;
+        for (c, ring, 0..) |p, *q, i| {
+            q.* = .{ p.x, p.y };
+            const n = c[(i + 1) % c.len];
+            area += @as(f64, p.x) * n.y - @as(f64, n.x) * p.y;
+        }
+        if (s.rule == .@"union" and area < 0) std.mem.reverse(pathdata.P, ring);
+        try rings.append(a, ring);
+    }
+    return .{ .rings = rings.items, .rule = if (s.rule == .evenodd) .evenodd else .nonzero };
+}
+
+/// Appends each triangle of `m`, which is in device pixels, as a contour.
+pub fn addTriangles(gpa: std.mem.Allocator, s: *Shape, m: *const draw.Mesh) !void {
+    const ix = m.indices.items;
+    var i: usize = 0;
+    while (i + 2 < ix.len) : (i += 3) {
+        var tri: [3]Pt = undefined;
+        for (&tri, ix[i..][0..3]) |*p, k| {
+            const v = m.verts.items[k];
+            p.* = .{ .x = v.x + v.ox + v.ex, .y = v.y + v.oy + v.ey };
+        }
+        try s.contour(gpa, &tri);
     }
 }
 
@@ -237,6 +290,16 @@ pub fn fillMasked(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Qua
 
 fn fillCore(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s: *const Shape, clip: [4]f32, color: [4]f32, opacity: f32, mask: ?Mask, shader: ?Shader) !void {
     if (s.pts.items.len < 3 or color[3] == 0) return;
+    if (s.within != null) {
+        // The triangles of the kept part are a shape of the rule `union`.
+        var m: draw.Mesh = .{};
+        defer m.deinit(gpa);
+        try mesh(gpa, s, &m);
+        var kept: Shape = .{};
+        defer kept.deinit(gpa);
+        try addTriangles(gpa, &kept, &m);
+        return fillCore(gpa, out, &kept, clip, color, opacity, mask, shader);
+    }
     var x0: f32 = std.math.inf(f32);
     var y0: f32 = std.math.inf(f32);
     var x1: f32 = -std.math.inf(f32);
@@ -404,6 +467,34 @@ fn fillCore(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s:
 }
 
 const testing = std.testing;
+
+test "path: a stroke within a shape and out of it" {
+    const gpa = testing.allocator;
+    const sq = [_]Pt{ .{ .x = 10, .y = 10 }, .{ .x = 30, .y = 10 }, .{ .x = 30, .y = 30 }, .{ .x = 10, .y = 30 } };
+    var region: Shape = .{};
+    defer region.deinit(gpa);
+    try region.contour(gpa, &sq);
+    // Bands of 6 pixels on the four sides, with their corners.
+    var s: Shape = .{};
+    defer s.deinit(gpa);
+    for ([_][4]f32{ .{ 7, 7, 33, 13 }, .{ 7, 27, 33, 33 }, .{ 7, 7, 13, 33 }, .{ 27, 7, 33, 33 } }) |r| {
+        try s.contour(gpa, &.{ .{ .x = r[0], .y = r[1] }, .{ .x = r[2], .y = r[1] }, .{ .x = r[2], .y = r[3] }, .{ .x = r[0], .y = r[3] } });
+    }
+    for ([_]bool{ false, true }) |outside| {
+        s.within = .{ .shape = &region, .outside = outside };
+        var out: std.ArrayListUnmanaged(scene.Quad) = .empty;
+        defer out.deinit(gpa);
+        try fill(gpa, &out, &s, .{ 0, 0, 40, 40 }, .{ 1, 0, 0, 1 }, 1);
+        var area: f32 = 0;
+        for (out.items) |q| {
+            area += q.rect[2] * q.fill[3];
+            const in = q.rect[0] >= 10 and q.rect[0] + q.rect[2] <= 30 and q.rect[1] >= 10 and q.rect[1] < 30;
+            try testing.expectEqual(!outside, in);
+        }
+        // 20 by 20 less 14 by 14, and 26 by 26 less 20 by 20.
+        try testing.expectEqual(@as(f32, if (outside) 276 else 204), area);
+    }
+}
 
 test "path: a stipple keeps the pixels of its set bits" {
     var s: Shape = .{};

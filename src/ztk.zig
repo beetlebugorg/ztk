@@ -569,6 +569,9 @@ test {
         _ = @import("tests/menu.zig");
         _ = @import("tests/popover.zig");
         _ = @import("tests/canvas.zig");
+        _ = @import("tests/canvas_path.zig");
+        _ = @import("tests/canvas_align.zig");
+        _ = @import("tests/canvas_view.zig");
         _ = @import("canvas/tags.zig");
         _ = @import("canvas/items.zig");
         _ = @import("canvas/tkps.zig");
@@ -579,6 +582,7 @@ test {
         _ = @import("canvas/tagindex.zig");
         _ = @import("canvas/spatial.zig");
         _ = @import("canvas/xform.zig");
+        _ = @import("canvas/pathedit.zig");
         _ = @import("draw/pathdata.zig");
         _ = @import("draw/svg.zig");
         _ = @import("draw/pdf.zig");

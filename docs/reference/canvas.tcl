@@ -10,7 +10,7 @@ command canvas {
     description {
         Makes a canvas widget with the name PATHNAME and the options of the call, and makes the command PATHNAME for the widget commands below. A script draws on a canvas with items. `create` makes an item, and gives its ID, an integer that no other item of the canvas has. Later items show above earlier items, and `raise` and `lower` change the order.
 
-        The coordinates of the items are distances in the space of the canvas, with x to the right and y down. A scroll changes the part of that space in view, and `canvasx` and `canvasy` change a point of the window to a point of the canvas.
+        The coordinates of the items are distances in the space of the canvas, with x to the right and y down, or up with `-yorigin bottom`. A scroll changes the part of that space in view, and `canvasx` and `canvasy` change a point of the window to a point of the canvas.
 
         Many widget commands take a TAGORID: an item ID, a tag, or an expression of tags. A tag is a name that a script gives to items with `-tags` or `addtag`. Each item has the tag `all`, and the item under the pointer has the tag `current`. An expression joins tags with `&&`, `||`, `^`, `!`, and parentheses, such as `{box && !round}`.
 
@@ -30,7 +30,7 @@ command canvas {
 
         ### Indices
 
-        A text item has an index for each character, and a line or a polygon has one for each coordinate. An index is a number from 0, `end` (after the last), `insert` (the insertion cursor of a text), `sel.first` and `sel.last` (the selection of a text), or `@X,Y` (the character or the coordinate nearest to that point of the canvas). With Tcl 9.1 an index of a text can also be an expression such as `end-1` or `2+3`. `index`, `insert`, `dchars`, `rchars`, `icursor`, and `select` take an index.
+        A text item has an index for each character, and a line, a polygon, or a `path` has one for each coordinate. An index is a number from 0, `end` (after the last), `insert` (the insertion cursor of a text), `sel.first` and `sel.last` (the selection of a text), or `@X,Y` (the character or the coordinate nearest to that point of the canvas). With Tcl 9.1 an index of a text can also be an expression such as `end-1` or `2+3`. `index`, `insert`, `dchars`, `rchars`, `icursor`, and `select` take an index.
 
         ### Dash patterns
 
@@ -577,6 +577,27 @@ command canvas {
         error {canvas .zoom2 -zoom 0} {bad zoom "0.0": must be from 0.015625 to 64} {NONE}
     }
 
+    option -yorigin {
+        since 1.0.0-beta.26
+        value {top|bottom}
+        type word
+        default top
+        dbname yOrigin
+        dbclass YOrigin
+        summary {The way that y goes: down from the top, or up from the bottom.}
+        description {
+            With `bottom`, a larger y is higher in the window, as in a math plot or a CAD drawing. `canvasy`, `view map`, the scroll region, and the paint follow it, and the items keep their coordinates. A change keeps the part of the canvas in the window, so a new canvas shows y from 0 at its bottom edge.
+
+            A shape draws as a mirror image: an arc with a positive `-extent` turns clockwise in the window. A text, an image, a bitmap, a window, and a `picture` stay upright, and `-anchor` counts in the window. A layer with `-space screen` keeps window points. `svg` and `pdf` write what the window shows; `postscript` writes the page with y down.
+        }
+        see {{canvas view} {canvas canvasy}}
+        example {
+            canvas .yo -yorigin bottom -width 200 -height 100 -highlightthickness 0 -borderwidth 0
+            list [.yo canvasy 0] [.yo canvasy 100]
+        } {100.0 0.0}
+        error {canvas .yo2 -yorigin left} {bad yorigin "left": must be top or bottom} {TCL LOOKUP INDEX yorigin left}
+    }
+
     option -grid {
         since 1.0.0-beta.19
         value {DX ?DY? ?X0 Y0?}
@@ -756,10 +777,10 @@ command canvas {
             - `image`: one point. `-image` and `-anchor`.
             - `bitmap`: one point. `-bitmap`, `-foreground`, `-background`, and `-anchor`.
             - `window`: one point. `-window` for a child widget of the canvas, `-width`, `-height`, and `-anchor`.
-            - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data, and `itemcget -d` gives the data after a `move` or a `scale`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
+            - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data: the control points and the end points of its curves, and only the end point of an arc. `itemcget -d` gives the data after a `move`, a `scale`, a `rotate`, or an `insert`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
             - `picture`, a type of ztk: one point. `-picture`, the name of a picture of `ztk::draw`. The picture draws with its point 0 0 at the point of the item. The picture keeps its triangles, so a move, a scroll, or a `-transform` of the item makes no new triangles. The box of the item is the box of the picture. A change of the picture shows at the next frame.
 
-            Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
+            Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`; `-strokealign`, the place of the stroke of a closed shape: `center` (the default), `inside`, or `outside`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
 
             Each type has `-tags` and `-state` (`normal`, `disabled`, or `hidden`). The types with colors also have `-active` and `-disabled` forms of their options, such as `-activefill`, for the active and the disabled states. `itemconfigure` lists the full options of an item.
         }
@@ -790,9 +811,11 @@ command canvas {
 
     subcommand dchars {
         synopsis {PATHNAME dchars TAGORID FIRST ?LAST?}
-        summary {Deletes characters of a text item, or points of a line or a polygon.}
+        summary {Deletes characters of a text item, or points of a line, a polygon, or a path.}
         description {
             For a text item, deletes the characters from the index FIRST to the index LAST, both included. For a line or a polygon, deletes the coordinates from FIRST to LAST, where each number is one coordinate. With no LAST, deletes one character or one coordinate.
+
+            For a `path`, FIRST and LAST name points as for a polygon. A segment that loses its end point goes away. A cubic curve that loses one control point becomes a quadratic curve, and a curve that loses each control point becomes a line. A subpath that loses its start begins at the end of its next segment.
         }
         returns {An empty string.}
         see {{canvas insert} {canvas index}}
@@ -1051,7 +1074,9 @@ command canvas {
             - `-transform`: a matrix of six numbers for the space of the paint.
             - `-image` and `-size`: the photo of a pattern, and the size of one tile in the space of the paint.
 
-            The `blend` of a layer and the `align` of a stroke are stored, and each layer draws as `normal` and `center` for now.
+            The `align` of a stroke is `center`, `inside`, or `outside` for a closed shape. With no `align`, the layer has the `-strokealign` of the item. A line, an arc of the style `arc`, and an open subpath have the stroke on the center. The outside of a path is out of its fill rule, so the hole of a path gets the stroke too.
+
+            The `blend` of a layer is stored, and each layer draws as `normal` for now.
         }
         returns {The NAME for `create`, the names for `names`, the option values for `cget` and `configure`, or an empty string.}
         see {{canvas create} {canvas itemconfigure}}
@@ -1235,7 +1260,7 @@ command canvas {
     }
     subcommand imove {
         synopsis {PATHNAME imove TAGORID INDEX X Y}
-        summary {Moves one point of a line or a polygon.}
+        summary {Moves one point of a line, a polygon, or a path.}
         description {
             Moves one point of each item of TAGORID to X,Y. INDEX counts the coordinates, as in `index`, and the point that holds the coordinate at INDEX moves. The other points stay.
         }
@@ -1252,9 +1277,9 @@ command canvas {
 
     subcommand index {
         synopsis {PATHNAME index TAGORID INDEX}
-        summary {Gives the number of a place in a text item, or of a coordinate of a line or a polygon.}
+        summary {Gives the number of a place in a text item, or of a coordinate of a line, a polygon, or a path.}
         description {
-            For a text item, INDEX is a number, `end`, `insert`, `sel.first`, `sel.last`, or `@X,Y`. For a line or a polygon, the index counts the coordinates, and `end` is the count of the coordinates.
+            For a text item, INDEX is a number, `end`, `insert`, `sel.first`, `sel.last`, or `@X,Y`. For a line, a polygon, or a `path`, the index counts the coordinates, and `end` is the count of the coordinates.
         }
         returns {An integer.}
         see {{canvas icursor} {canvas dchars}}
@@ -1269,9 +1294,11 @@ command canvas {
 
     subcommand insert {
         synopsis {PATHNAME insert TAGORID INDEX TEXT}
-        summary {Inserts text into a text item, or points into a line or a polygon.}
+        summary {Inserts text into a text item, or points into a line, a polygon, or a path.}
         description {
             For a text item, puts TEXT before the character at INDEX. For a line or a polygon, TEXT is a list of coordinates, and the coordinates go before the coordinate at INDEX.
+
+            For a `path`, each new point is the end of a line. The lines go before the segment that has the point at INDEX, so a point in the middle of a curve puts them before the curve. At the start of a subpath, the first new point is the new start. At `end`, the lines go before the last close of the path.
         }
         returns {An empty string.}
         see {{canvas dchars} {canvas rchars}}
@@ -1706,9 +1733,9 @@ command canvas {
 
     subcommand rchars {
         synopsis {PATHNAME rchars TAGORID FIRST LAST TEXT}
-        summary {Replaces characters of a text item, or coordinates of a line or a polygon.}
+        summary {Replaces characters of a text item, or coordinates of a line, a polygon, or a path.}
         description {
-            Replaces the characters or the coordinates from FIRST to LAST, both included, with TEXT. For a line or a polygon, TEXT is a list of coordinates.
+            Replaces the characters or the coordinates from FIRST to LAST, both included, with TEXT. For a line, a polygon, or a `path`, TEXT is a list of coordinates.
         }
         returns {An empty string.}
         see {{canvas dchars} {canvas insert}}
@@ -1831,6 +1858,7 @@ command canvas {
         synopsis {PATHNAME view center X Y}
         synopsis {PATHNAME view map X Y}
         synopsis {PATHNAME view unmap X Y}
+        synopsis {PATHNAME view bind ?-wheel BOOLEAN? ?-pinch BOOLEAN? ?-drag BUTTON?}
         summary {Zooms the view, and maps between the window and the canvas.}
         description {
             Window points are in logical pixels from the top-left corner of the window, as `%x` and `%y` of an event. Canvas points are in canvas units.
@@ -1839,18 +1867,24 @@ command canvas {
             - `box`: gives the part of the canvas in the window. With a box, sets the zoom that shows all of it and puts its center at the center of the window.
             - `center`: puts the canvas point X Y at the center of the window.
             - `map`: the canvas point of the window point X Y. `unmap`: the window point of the canvas point X Y.
+            - `bind`: turns on the bindings of the view, all off by default. With `-wheel 1`, the wheel zooms about the pointer, 4 notches for a factor of 2, and the wheel with Shift scrolls as before. With `-pinch 1`, two fingers zoom about their middle. With `-drag BUTTON`, a drag of that button from 1 to 5 moves the view; 0 turns it off. An option that is not given keeps its value. With no option, gives the three values. Each part is a tag of `bindtags`, after the path of the canvas, so a binding of the canvas runs first and can stop it with `break`.
 
             With a `-scrollregion`, the view stays inside the region.
         }
-        returns {The zoom for `zoom`, a list of 4 numbers for `box` with no box, a list of 2 numbers for `map` and `unmap`, or an empty string.}
+        returns {The zoom for `zoom`, a list of 4 numbers for `box` with no box, a list of 2 numbers for `map` and `unmap`, the options for `bind` with no option, or an empty string.}
         see {{canvas canvasx} {canvas xview}}
         example {
             canvas .vw -width 400 -height 300 -highlightthickness 0 -borderwidth 0
             .vw view zoom 2 100 100
             .vw view map 100 100
         } {100.0 100.0}
+        example {
+            canvas .vb
+            .vb view bind -wheel 1 -drag 2
+            .vb view bind
+        } {-wheel 1 -pinch 0 -drag 2}
         error {canvas .vw2; .vw2 view zoom 0} {bad zoom factor "0": must be above 0} {NONE}
-        error {canvas .vw3; .vw3 view spin} {bad view option "spin": must be zoom, box, center, map, or unmap} {NONE}
+        error {canvas .vw3; .vw3 view spin} {bad view option "spin": must be zoom, box, center, map, unmap, or bind} {NONE}
     }
 
     subcommand xview {
@@ -1930,7 +1964,7 @@ command canvas {
         example {
             canvas .cfa
             llength [.cfa configure -all]
-        } 31
+        } 32
         error {canvas .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {canvas .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

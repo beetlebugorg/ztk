@@ -364,7 +364,7 @@ Each paint has `-units item|canvas` (the box of the item, or canvas space), `-sp
 | `-strokes LIST` | The strokes from the bottom: `paint`, `opacity`, `blend`, `width`, `align center\|inside\|outside`, `cap`, `join`, `miterlimit`, `dash`, `dashoffset`. When set, it replaces `-outline` (or `-fill` of a line) for the drawing. |
 | `-opacity N` | The opacity of the item. |
 | `-fillopacity N`, `-strokeopacity N` | The opacity of `-fill` and of `-outline` (a line: of `-fill`). |
-| `-strokealign center\|inside\|outside` | The place of the one stroke of Tk. |
+| `-strokealign center\|inside\|outside` | The place of the one stroke of Tk, and of a layer of `-strokes` with no `align`. |
 | `-miterlimit N` | |
 
 The old commands with paint: `itemcget` and `itemconfigure` of the Tk options keep their values. `-state active` and `disabled` choose the Tk colors, and the paint lists stay. `postscript` writes a gradient with `shfill` of PostScript level 3, and a pattern as an image under a clip. Deleting a paint in use makes its items draw with `-fill`.
@@ -653,7 +653,7 @@ B1 (ztk#1241) keeps the transform as the option `-transform` of the shared style
 
 C1 and C5 (ztk#1252) came together: the path item, the even-odd and nonzero rules in `path.zig` (the rule `union` of a stroke stays the default), and `CANVAS path data`, `flatten`, `reverse`, `point`, and `outline` (`src/canvas/pathdata.zig`, `src/canvas/pathitem.zig`, `src/canvas/pathcmd.zig`). The PostScript of a path is C2.
 
-C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage of `path.zig` as box quads of at most 16 pixels (linear) or 4 pixels (radial, conic), each with the color of its two ends in `fill` and `fill2`. The box quad has that level gradient in each renderer, so no renderer changed. C6 can replace it with the quad kind `paint`. The `blend` of a layer (B7) and the `align` of a stroke (C9) are stored and draw as `normal` and `center`.
+C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage of `path.zig` as box quads of at most 16 pixels (linear) or 4 pixels (radial, conic), each with the color of its two ends in `fill` and `fill2`. The box quad has that level gradient in each renderer, so no renderer changed. C6 can replace it with the quad kind `paint`. The `blend` of a layer (B7) is stored and draws as `normal`.
 
 ### B. The drawing model
 
@@ -679,7 +679,7 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 | C6 | The quad kind `paint` in the CPU, Vulkan, and WebGL 2 renderers: ramps for linear, radial, and conic gradients, and patterns. | B6 | 150 |
 | C7 | The quad kind `paint` in the D3D12, Metal, and WebGPU renderers. | C6 | 120 |
 | C8 | `CANVAS paint`, `-fills`, `-strokes`, `-opacity`, `-fillopacity`, `-strokeopacity`, `-miterlimit`. | C6, A3 | 180 |
-| C9 | `-strokealign` and the `align` of a stroke: inside and outside by the coverage of two shapes. | C8 | 90 |
+| C9 | `-strokealign` and the `align` of a stroke: inside and outside by a mesh of two shapes: `draw/sweep.zig` cuts a stroke of twice the width at the outline (ztk#1256). | C8 | 90 |
 
 ### D. Effects, text, and images
 
@@ -698,7 +698,7 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 
 | Ticket | Work | After | Minutes |
 |---|---|---|---|
-| E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. The zoom levels: the scale of a node in each renderer, the paint at the level, text at the zoom. Done: the scale of a node (ztk#1734); `-zoom`, `view zoom|box|center|map|unmap`, the old commands with a zoom, and the zoom levels (ztk#1265). Left: `-yorigin` and `view bind`. | A8 | 300 |
+| E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. The zoom levels: the scale of a node in each renderer, the paint at the level, text at the zoom. Done: the scale of a node (ztk#1734); `-zoom`, `view zoom|box|center|map|unmap`, the old commands with a zoom, the zoom levels, `-yorigin`, and `view bind` (ztk#1265). | A8 | 300 |
 | E2 | `-space screen` of a layer, `-strokescale`. | E1, B5 | 90 |
 | E3 | `CANVAS artboard` with the DIN A sizes, Letter, Legal, and a free size. | E1 | 120 |
 | E4 | The tile cache of a layer, with the counts of each renderer in this page. | A8, B5, B6 | 240 |
