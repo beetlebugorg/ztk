@@ -9,9 +9,10 @@
 //! (DEVICE, else the one removable disk) and refuses a disk that is not
 //! removable or that the system uses, shows the disk, its size, its drive,
 //! and each partition with its label and mount points, and asks for `yes`.
-//! Then it checks that the disk is still the same, unmounts it, writes the image with its progress, syncs,
-//! and powers the drive off. `--yes` answers the question, but only with
-//! a DEVICE, so a script never writes a disk that it did not name.
+//! Then it checks that the disk is still the same, unmounts it, writes
+//! the image with its progress, syncs, and powers the drive off. `--yes`
+//! answers the question, but only with a DEVICE, so a script never writes
+//! a disk that it did not name.
 //!
 //! Linux only: the other systems print a message and exit with 1.
 //! Copyright (c) 2026 Jeremy Collins
@@ -153,7 +154,8 @@ fn write(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, imag
     defer inv.deinit();
     var why: udisks.Refusal = .{};
     var plan = (try udisks.choose(a, &inv, dev, size, &why)) orelse {
-        try err.print("ztk image: {s}: {f}\n", .{ dev orelse "no disk", why });
+        if (why.at.len == 0) why.at = dev orelse "no disk";
+        try err.print("ztk image: {f}\n", .{why});
         if (dev == null) {
             const disks = try udisks.candidates(a, &inv);
             for (disks) |b| {
@@ -188,16 +190,21 @@ fn write(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, imag
         }
     }
     var bar: Bar = .{ .err = err };
-    udisks.write(c, a, &plan, src, size, .{ .ctx = &bar, .f = Bar.step }, &why) catch |e| {
+    var unmounted = false;
+    udisks.write(c, a, &plan, src, size, .{ .ctx = &bar, .f = Bar.step }, &why, &unmounted) catch |e| {
         switch (e) {
             error.Refused => try err.print("ztk image: nothing written: {f}\n", .{why}),
-            error.CallFailed => if (std.mem.eql(u8, c.errorName(), "org.freedesktop.DBus.Error.UnknownMethod"))
+            error.UnmountFailed => try err.print("ztk image: nothing written: a file system of {s} is not unmounted: {s}: {s}\n", .{ plan.disk.device, c.errorName(), c.errorText() }),
+            error.CallFailed => try err.print("ztk image: nothing written: udisks2 does not give its devices: {s}: {s}\n", .{ c.errorName(), c.errorText() }),
+            error.OpenFailed => if (std.mem.eql(u8, c.errorName(), "org.freedesktop.DBus.Error.UnknownMethod"))
                 try err.writeAll("ztk image: nothing written: this udisks2 cannot open a disk with no other user: it needs udisks2 2.7.3 or later\n")
             else
                 try err.print("ztk image: nothing written: udisks2 refused {s} (it is busy, or polkit gave no right): {s}: {s}\n", .{ plan.disk.device, c.errorName(), c.errorText() }),
             error.ReadFailed, error.WriteFailed, error.SyncFailed => try err.print("\nztk image: the write to {s} stopped: {s}\n", .{ plan.disk.device, @errorName(e) }),
             else => try err.print("ztk image: nothing written to {s}: {s}\n", .{ plan.disk.device, @errorName(e) }),
         }
+        const partial = e == error.ReadFailed or e == error.WriteFailed or e == error.SyncFailed;
+        if (unmounted and !partial) try err.print("ztk image: the partitions of {s} are unmounted: put the disk in again to mount them\n", .{plan.disk.device});
         return 1;
     };
     try err.writeAll("\n");

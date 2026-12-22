@@ -38,6 +38,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const builtin = @import("builtin");
 const linux = std.os.linux;
 const dbus = @import("dbus.zig");
 
@@ -47,6 +48,7 @@ const iface_block = "org.freedesktop.UDisks2.Block";
 const iface_part = "org.freedesktop.UDisks2.Partition";
 const iface_fs = "org.freedesktop.UDisks2.Filesystem";
 const iface_swap = "org.freedesktop.UDisks2.Swapspace";
+const iface_loop = "org.freedesktop.UDisks2.Loop";
 const iface_crypt = "org.freedesktop.UDisks2.Encrypted";
 const iface_drive = "org.freedesktop.UDisks2.Drive";
 
@@ -82,6 +84,11 @@ pub const Block = struct {
     /// The unlocked device on this encrypted device, or "/".
     cleartext: ?[]const u8 = null,
     has_mounts: bool = false,
+    is_loop: bool = false,
+    /// The file or the device under this loop device, or "" for none.
+    backing: ?[]const u8 = null,
+    /// `DeviceNumber`: the `dev_t` of the device, or 0.
+    number: u64 = 0,
     /// A partition: the object of its partition table.
     table: ?[]const u8 = null,
     has_fs: bool = false,
@@ -139,12 +146,13 @@ pub const Inventory = struct {
                 try r.alignTo(8);
                 const iface = try r.string();
                 const pend = try r.beginArray(8);
-                const kind: enum { block, part, fs, swap, crypt, drive, other } = if (std.mem.eql(u8, iface, iface_block)) .block else if (std.mem.eql(u8, iface, iface_part)) .part else if (std.mem.eql(u8, iface, iface_fs)) .fs else if (std.mem.eql(u8, iface, iface_swap)) .swap else if (std.mem.eql(u8, iface, iface_crypt)) .crypt else if (std.mem.eql(u8, iface, iface_drive)) .drive else .other;
+                const kind: enum { block, part, fs, swap, crypt, loop, drive, other } = if (std.mem.eql(u8, iface, iface_block)) .block else if (std.mem.eql(u8, iface, iface_part)) .part else if (std.mem.eql(u8, iface, iface_fs)) .fs else if (std.mem.eql(u8, iface, iface_swap)) .swap else if (std.mem.eql(u8, iface, iface_crypt)) .crypt else if (std.mem.eql(u8, iface, iface_loop)) .loop else if (std.mem.eql(u8, iface, iface_drive)) .drive else .other;
                 if (kind != .other and kind != .drive and block == null) block = .{ .path = path };
                 if (kind == .drive) drive = .{ .path = path };
                 if (kind == .fs) block.?.has_fs = true;
                 if (kind == .swap) block.?.has_swap = true;
                 if (kind == .crypt) block.?.has_crypt = true;
+                if (kind == .loop) block.?.is_loop = true;
                 while (r.pos < pend) {
                     try r.alignTo(8);
                     const key = try r.string();
@@ -153,7 +161,7 @@ pub const Inventory = struct {
                     switch (kind) {
                         .block => {
                             const b = &block.?;
-                            if (eq(key, "Device")) b.device = try v.bytes() else if (eq(key, "PreferredDevice")) b.preferred = try v.bytes() else if (eq(key, "Size")) b.size = try v.u64v() else if (eq(key, "Drive")) b.drive = try v.str("o") else if (eq(key, "ReadOnly")) b.read_only = try v.maybe(bool) else if (eq(key, "IdLabel")) b.label = try v.str("s") else if (eq(key, "Id")) b.id = try v.str("s") else if (eq(key, "IdUUID")) b.uuid = try v.str("s") else if (eq(key, "IdUsage")) b.usage = try v.maybe([]const u8) else if (eq(key, "HintSystem")) b.system = try v.maybe(bool) else if (eq(key, "CryptoBackingDevice")) b.crypto_backing = try v.maybe([]const u8) else if (eq(key, "MDRaidMember")) b.raid = try v.maybe([]const u8) else try v.skip();
+                            if (eq(key, "Device")) b.device = try v.bytes() else if (eq(key, "PreferredDevice")) b.preferred = try v.bytes() else if (eq(key, "Size")) b.size = try v.u64v() else if (eq(key, "DeviceNumber")) b.number = try v.u64v() else if (eq(key, "Drive")) b.drive = try v.str("o") else if (eq(key, "ReadOnly")) b.read_only = try v.maybe(bool) else if (eq(key, "IdLabel")) b.label = try v.str("s") else if (eq(key, "Id")) b.id = try v.str("s") else if (eq(key, "IdUUID")) b.uuid = try v.str("s") else if (eq(key, "IdUsage")) b.usage = try v.maybe([]const u8) else if (eq(key, "HintSystem")) b.system = try v.maybe(bool) else if (eq(key, "CryptoBackingDevice")) b.crypto_backing = try v.maybe([]const u8) else if (eq(key, "MDRaidMember")) b.raid = try v.maybe([]const u8) else try v.skip();
                         },
                         .part => if (eq(key, "Table")) {
                             block.?.table = try v.str("o");
@@ -168,6 +176,9 @@ pub const Inventory = struct {
                         } else try v.skip(),
                         .crypt => if (eq(key, "CleartextDevice")) {
                             block.?.cleartext = try v.maybe([]const u8);
+                        } else try v.skip(),
+                        .loop => if (eq(key, "BackingFile") and eq(sig, "ay")) {
+                            block.?.backing = try v.bytes();
                         } else try v.skip(),
                         .drive => {
                             const d = &drive.?;
@@ -293,7 +304,7 @@ pub const Plan = struct {
         for (p.parts.items) |b| {
             for (o.parts.items) |n| {
                 if (eq(b.path, n.path)) {
-                    if (b.size != n.size or !eq(b.device, n.device) or !eq(b.id, n.id) or !eq(b.label, n.label) or !eq(b.uuid, n.uuid)) return false;
+                    if (b.size != n.size or b.number != n.number or !eq(b.device, n.device) or !eq(b.id, n.id) or !eq(b.label, n.label) or !eq(b.uuid, n.uuid)) return false;
                     break;
                 }
             } else return false;
@@ -343,6 +354,15 @@ fn inUse(inv: *const Inventory, b: *const Block) ?Refusal {
     const unlocked: Refusal = .{ .at = b.device, .text = "it is an unlocked encrypted device: lock it first" };
     if (b.has_crypt and !eq(b.cleartext orelse return unknown, "/")) return unlocked;
     for (inv.blocks.items) |*o| if (eq(o.crypto_backing orelse return unknown, b.path)) return unlocked;
+    for (inv.blocks.items) |*o| if (o.is_loop) {
+        const f = o.backing orelse return unknown;
+        // An unused loop device has no file and no size.
+        if (f.len == 0 and o.size > 0) return unknown;
+        if (!std.mem.startsWith(u8, f, "/dev/") or std.mem.startsWith(u8, f, "/dev/shm/")) continue;
+        for (inv.blocks.items) |*x| {
+            if (x != b and (eq(x.device, f) or (x.preferred.len > 0 and eq(x.preferred, f)))) break;
+        } else return .{ .at = b.device, .text = "a loop device can use it: detach the loop device first (losetup -d)" };
+    };
     for (b.mounts.items) |m| if (!isMediaMount(m)) return .{ .at = m, .text = "a file system of the disk is mounted there: unmount it first" };
     return null;
 }
@@ -439,6 +459,8 @@ const open_flags: linux.O = .{ .EXCL = true, .SYNC = true, .DSYNC = true, .CLOEX
 /// descriptor of the device. Each error is final, so a busy disk stays
 /// closed. A udisks2 before 2.7.3 has no OpenDevice, and gives an error.
 fn open(c: *dbus.Conn, gpa: std.mem.Allocator, path: []const u8) !i32 {
+    // A descriptor of an earlier message is not the disk.
+    while (c.takeFd()) |old| _ = linux.close(old);
     var w: dbus.Writer = .{ .gpa = gpa };
     defer w.deinit();
     w.string("w");
@@ -453,6 +475,28 @@ fn open(c: *dbus.Conn, gpa: std.mem.Allocator, path: []const u8) !i32 {
     return c.takeFd() orelse error.CallFailed;
 }
 
+/// The tests write to a file. Only a test build has the variable.
+const for_tests = if (builtin.is_test) struct {
+    var plain_file: bool = false;
+} else struct {
+    const plain_file = false;
+};
+
+/// The descriptor is the block device with the number `dev` of udisks2.
+fn isDisk(fd: i32, dev: u64) bool {
+    if (for_tests.plain_file) return true;
+    var st: linux.Statx = undefined;
+    if (bad(linux.statx(fd, "", linux.AT.EMPTY_PATH, .{ .TYPE = true }, &st)) or !st.mask.TYPE) return false;
+    return isDevice(st.mode, st.rdev_major, st.rdev_minor, dev);
+}
+
+/// `dev` is a `dev_t`: bits 8 to 19 and 32 to 63 are the major number,
+/// and bits 0 to 7 and 20 to 31 the minor number.
+fn isDevice(mode: u16, major: u32, minor: u32, dev: u64) bool {
+    if (dev == 0 or !linux.S.ISBLK(mode)) return false;
+    return major == ((dev >> 8) & 0xfff) | ((dev >> 32) & 0xffff_f000) and minor == (dev & 0xff) | ((dev >> 12) & 0xffff_ff00);
+}
+
 pub const Progress = struct {
     ctx: *anyopaque,
     f: *const fn (ctx: *anyopaque, done: u64, total: u64) void,
@@ -460,7 +504,9 @@ pub const Progress = struct {
 
 /// `ReadFailed`, `WriteFailed`, and `SyncFailed` can come after a part of
 /// the image is on the disk. With each other error, no byte is written.
-pub const WriteError = error{ Refused, ReadFailed, WriteFailed, SyncFailed } || dbus.Error;
+/// `UnmountFailed` and `OpenFailed` are error replies of udisks2, with
+/// their name and text in the connection.
+pub const WriteError = error{ Refused, UnmountFailed, OpenFailed, ReadFailed, WriteFailed, SyncFailed } || dbus.Error;
 
 /// Compares the disk of the inventory with the plan of the question:
 /// the new plan, or `error.Refused` with the reason in `why`.
@@ -478,16 +524,24 @@ fn recheck(gpa: std.mem.Allocator, inv: *const Inventory, old: *const Plan, size
 
 /// Compares the disk with the plan, unmounts its file systems, opens it,
 /// compares it again, copies `size` bytes of `src` to it, and syncs.
-pub fn write(c: *dbus.Conn, gpa: std.mem.Allocator, p: *const Plan, src: i32, size: u64, progress: ?Progress, why: *Refusal) WriteError!void {
+/// `unmounted` is true after the first unmount.
+pub fn write(c: *dbus.Conn, gpa: std.mem.Allocator, p: *const Plan, src: i32, size: u64, progress: ?Progress, why: *Refusal, unmounted: *bool) WriteError!void {
     {
         var inv = try Inventory.read(gpa, c);
         defer inv.deinit();
         var now = try recheck(gpa, &inv, p, size, why);
         defer now.deinit(gpa);
-        for (now.mounted.items) |m| try unmount(c, gpa, m);
+        for (now.mounted.items) |m| {
+            unmount(c, gpa, m) catch |e| return if (e == error.CallFailed) error.UnmountFailed else e;
+            unmounted.* = true;
+        }
     }
-    const fd = try open(c, gpa, p.disk.path);
+    const fd = open(c, gpa, p.disk.path) catch |e| return if (e == error.CallFailed) error.OpenFailed else e;
     defer _ = linux.close(fd);
+    if (!isDisk(fd, p.disk.number)) {
+        why.* = .{ .at = p.disk.device, .text = "udisks2 opened another device" };
+        return error.Refused;
+    }
     {
         var inv = try Inventory.read(gpa, c);
         defer inv.deinit();
@@ -568,6 +622,9 @@ const FakeDisk = struct {
     /// that device or in `CleartextDevice` of the partition.
     unlocked: bool = false,
     cleartext: ?[]const u8 = null,
+    /// `BackingFile` of a loop device of the size `loop_size`.
+    loop: ?[]const u8 = null,
+    loop_size: u64 = 1 << 20,
     /// A property that the reply does not have.
     without: []const u8 = "",
 };
@@ -582,6 +639,8 @@ const Fake = struct {
     target: i32 = -1,
     /// The error name of the reply to OpenDevice.
     device_error: []const u8 = "",
+    /// The error name of the reply to Unmount.
+    unmount_error: []const u8 = "",
     /// The mode and the option `flags` of OpenDevice.
     mode_w: bool = false,
     flags: ?u32 = null,
@@ -730,6 +789,30 @@ fn objects(w: *dbus.Writer, disks: []const FakeDisk) void {
         }
         w.endArray(ps);
         w.endArray(ifs);
+        if (d.loop) |file| {
+            w.beginStruct();
+            w.string(root ++ "/block_devices/loop0");
+            ifs = w.beginArray(8);
+            w.beginStruct();
+            w.string(iface_block);
+            ps = w.beginArray(8);
+            prop(w, "Device", "ay");
+            w.byteString("/dev/loop0");
+            prop(w, "Size", "t");
+            w.uint64(d.loop_size);
+            prop(w, "CryptoBackingDevice", "o");
+            w.string("/");
+            w.endArray(ps);
+            w.beginStruct();
+            w.string(iface_loop);
+            ps = w.beginArray(8);
+            if (!eq(d.without, "BackingFile")) {
+                prop(w, "BackingFile", "ay");
+                w.byteString(file);
+            }
+            w.endArray(ps);
+            w.endArray(ifs);
+        }
         if (d.unlocked) {
             w.beginStruct();
             w.string(root ++ "/block_devices/dm_2d0");
@@ -807,6 +890,9 @@ fn fakeBus(fd: i32, f: *Fake) void {
             const b = dbus.encode(t.allocator, c.serial, .{ .type = .method_return, .reply_serial = m.serial, .signature = "h", .body = w.bytes() catch return }) catch return;
             defer t.allocator.free(b);
             sendWithFd(fd, b, f.target);
+        } else if (eq(m.member, "Unmount") and f.unmount_error.len > 0) {
+            w.string("target is busy");
+            _ = c.send(.{ .type = .@"error", .error_name = f.unmount_error, .reply_serial = m.serial, .signature = "s", .body = w.bytes() catch return }) catch return;
         } else if (eq(m.member, "PowerOff")) {
             _ = c.send(.{ .type = .method_return, .reply_serial = m.serial }) catch return;
             return;
@@ -879,7 +965,13 @@ test "udisks: the image goes to the one removable disk, after an unmount, and th
     defer plan.deinit(t.allocator);
     try t.expectEqualStrings("/dev/sdz", plan.disk.device);
     try t.expectEqualStrings("Card Reader", plan.drive.model);
-    try write(p.conn, t.allocator, &plan, src, image.len, null, &why);
+    var unmounted = false;
+    // A descriptor of an earlier message, which is not the disk.
+    try p.conn.fds.append(t.allocator, try memFile(""));
+    for_tests.plain_file = true;
+    defer for_tests.plain_file = false;
+    try write(p.conn, t.allocator, &plan, src, image.len, null, &why, &unmounted);
+    try t.expect(unmounted);
     // O_EXCL, O_SYNC, and O_CLOEXEC.
     try t.expect(f.mode_w);
     try t.expectEqual(@as(?u32, @bitCast(open_flags)), f.flags);
@@ -927,6 +1019,13 @@ const new_bytes = "the bytes of an image";
 /// error, or null after a write. A file with other bytes than `old_bytes`
 /// after an error, and other bytes than `new_bytes` with none, fails.
 fn tryWrite(f: *Fake, why: *Refusal, name: ?*[64]u8) !?WriteError {
+    for_tests.plain_file = true;
+    defer for_tests.plain_file = false;
+    var unmounted = false;
+    return tryWriteTo(f, why, name, &unmounted);
+}
+
+fn tryWriteTo(f: *Fake, why: *Refusal, name: ?*[64]u8, unmounted: *bool) !?WriteError {
     const src = try memFile(new_bytes);
     defer _ = linux.close(src);
     f.target = try memFile(old_bytes);
@@ -940,7 +1039,7 @@ fn tryWrite(f: *Fake, why: *Refusal, name: ?*[64]u8) !?WriteError {
     var plan = (try choose(t.allocator, &inv, "/dev/sdz", new_bytes.len, why)) orelse return error.TestUnexpectedResult;
     defer plan.deinit(t.allocator);
     var res: ?WriteError = null;
-    write(p.conn, t.allocator, &plan, src, new_bytes.len, null, why) catch |e| {
+    write(p.conn, t.allocator, &plan, src, new_bytes.len, null, why, unmounted) catch |e| {
         res = e;
     };
     // The strings of the reason end with the plan.
@@ -962,7 +1061,7 @@ test "udisks: a busy disk is an error with no second open and no byte written" {
     var why: Refusal = .{};
     var name: [64]u8 = undefined;
     var f: Fake = .{ .disks = &.{card}, .device_error = "org.freedesktop.UDisks2.Error.Failed" };
-    try t.expectEqual(@as(?WriteError, error.CallFailed), try tryWrite(&f, &why, &name));
+    try t.expectEqual(@as(?WriteError, error.OpenFailed), try tryWrite(&f, &why, &name));
     try t.expectEqualStrings("org.freedesktop.UDisks2.Error.Failed", std.mem.sliceTo(&name, 0));
     try t.expectEqual(@as(usize, 5), f.n);
     try t.expectEqualStrings("OpenDevice", f.call(4));
@@ -972,7 +1071,7 @@ test "udisks: a udisks2 with no OpenDevice is an error with no other open" {
     var why: Refusal = .{};
     var name: [64]u8 = undefined;
     var f: Fake = .{ .disks = &.{card}, .device_error = "org.freedesktop.DBus.Error.UnknownMethod" };
-    try t.expectEqual(@as(?WriteError, error.CallFailed), try tryWrite(&f, &why, &name));
+    try t.expectEqual(@as(?WriteError, error.OpenFailed), try tryWrite(&f, &why, &name));
     try t.expectEqualStrings("org.freedesktop.DBus.Error.UnknownMethod", std.mem.sliceTo(&name, 0));
     try t.expectEqual(@as(usize, 5), f.n);
     try t.expectEqualStrings("OpenDevice", f.call(4));
@@ -997,7 +1096,7 @@ test "udisks: a disk that changes during the question or the open is not written
 
 test "udisks: a disk that the system uses is refused" {
     const Case = struct { d: FakeDisk, text: []const u8 };
-    var cases: [17]Case = @splat(.{ .d = card, .text = "" });
+    var cases: [23]Case = @splat(.{ .d = card, .text = "" });
     cases[0].d.system = true;
     cases[0].text = "/dev/sdz: it is a device of the system";
     cases[1].d.part_system = true;
@@ -1030,6 +1129,20 @@ test "udisks: a disk that the system uses is refused" {
     cases[16].d.swap = true;
     cases[16].d.without = "Active";
     cases[16].text = "/dev/sdz1: " ++ unknown_text;
+    const loop_text = ": a loop device can use it: detach the loop device first (losetup -d)";
+    cases[17].d.loop = "/dev/sdz1";
+    cases[17].text = "/dev/sdz1" ++ loop_text;
+    cases[18].d.loop = "/dev/sdz";
+    cases[18].text = "/dev/sdz" ++ loop_text;
+    // A device that no block of the reply has can be a name of the disk.
+    cases[19].d.loop = "/dev/disk/by-id/x";
+    cases[19].text = "/dev/sdz" ++ loop_text;
+    cases[20].d.loop = "";
+    cases[20].text = "/dev/sdz: " ++ unknown_text;
+    // An unused loop device, and one of a file.
+    cases[21].d.loop = "";
+    cases[21].d.loop_size = 0;
+    cases[22].d.loop = "/var/lib/snapd/a.snap";
     for (&cases) |*k| {
         var f: Fake = .{ .disks = (&k.d)[0..1] };
         var p = try Pair.start(&f);
@@ -1069,4 +1182,31 @@ test "udisks: a read or a write of 0 bytes is an error" {
     try t.expectEqual(@as(?usize, 7), count(7));
     try t.expectEqual(@as(?usize, 0), count(@bitCast(-@as(isize, @backingInt(linux.E.INTR)))));
     try t.expectEqual(@as(?usize, null), count(@bitCast(-@as(isize, @backingInt(linux.E.NOSPC)))));
+}
+
+test "udisks: a descriptor of another device is not written" {
+    var why: Refusal = .{};
+    var unmounted = false;
+    // The file of the fake bus is no block device.
+    var f: Fake = .{ .disks = &.{card} };
+    try t.expectEqual(@as(?WriteError, error.Refused), try tryWriteTo(&f, &why, null, &unmounted));
+    try t.expectEqualStrings("udisks2 opened another device", why.text);
+    try t.expect(unmounted);
+    const blk = linux.S.IFBLK | 0o660;
+    try t.expect(isDevice(blk, 8, 32, 0x820));
+    try t.expect(!isDevice(blk, 8, 33, 0x820));
+    try t.expect(!isDevice(blk, 9, 32, 0x820));
+    try t.expect(!isDevice(blk, 0, 0, 0));
+    try t.expect(!isDevice(linux.S.IFCHR | 0o660, 8, 32, 0x820));
+    // A minor number of more than 8 bits.
+    try t.expect(isDevice(blk, 259, 0x12345, 0x12310345));
+}
+
+test "udisks: a failed unmount stops before the open" {
+    var why: Refusal = .{};
+    var unmounted = false;
+    var f: Fake = .{ .disks = &.{card}, .unmount_error = "org.freedesktop.UDisks2.Error.DeviceBusy" };
+    try t.expectEqual(@as(?WriteError, error.UnmountFailed), try tryWriteTo(&f, &why, null, &unmounted));
+    try t.expectEqualStrings("Unmount", f.call(f.n - 1));
+    try t.expect(!unmounted);
 }
