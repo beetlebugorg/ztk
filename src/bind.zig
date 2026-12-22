@@ -172,8 +172,8 @@ fn step(p: Pattern, r: Past) Step {
     return .skip;
 }
 
-/// The count of an event for a pattern: a pattern with no button or key
-/// counts the events of each one.
+/// The count of an event for a pattern: a pattern with no button counts
+/// the events of each button.
 fn countOf(p: Pattern, count: u8, any: u8) u8 {
     return if (p.detail == 0 and any > 0) any else count;
 }
@@ -256,9 +256,9 @@ pub const WidgetEvent = struct {
     height: i32 = 0,
     /// The click count.
     count: u8 = 1,
-    /// The count of the presses or the releases of any button, or of any
-    /// key, for a pattern with no detail, such as `<Double-ButtonRelease>`.
-    /// 0 is the count above.
+    /// The count of the presses or the releases of any button, for a
+    /// pattern with no detail, such as `<Double-ButtonRelease>`. 0 is the
+    /// count above.
     count_any: u8 = 0,
     serial: u32 = 0,
     virtual: []const u8 = "",
