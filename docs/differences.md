@@ -133,6 +133,7 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - The canvas item type `path` with the path data of SVG and `-fillrule`, and the widget command `path` with `data`, `flatten`, `reverse`, `point`, and `outline`.
 - The canvas widget command `paint` for linear, radial, and conic gradients and patterns, and the item options `-fills`, `-strokes`, `-opacity`, `-fillopacity`, `-strokeopacity`, and `-miterlimit`.
 - The canvas option `-transform` on each item type but a window, and the widget command `transform`, with `translate`, `rotate`, `scale`, `skew`, `map`, and `unmap`. The full list of `itemconfigure` has `-transform` only after a script sets it.
+- The canvas options `-along`, `-alongoffset`, `-alongalign`, and `-alongnormal` of a text item: the text follows the path of another item.
 - The canvas widget command `svg`: an SVG document of vectors of the items in an area, by the writer of `ztk::draw svg`.
 - The canvas widget command `bulk`: `bulk create TYPE COORDS ?-stride N? ?OPTION VALUE ...?` makes one item for each N numbers with the same options, and `bulk configure IDS ?OPTION LIST ...?` gives each item its own value of each option.
 - The canvas widget command `changes`: after `changes on`, the canvas sends `<<CanvasChanged>>` once when the event loop is idle after one or more changes of its items, and `changes get` gives the changes since the last call as `{ID KIND}`, with the kinds `create`, `delete`, `coords`, `config`, and `order`. `changes off` stops it; off by default.

@@ -103,3 +103,22 @@ The matrix from linear sRGB to linear Display P3 comes from the primaries and th
 `src/draw/earcut.zig` makes the triangles of a polygon with holes. It comes from `src/layout/earcut.zig` of [charttable](https://github.com/beetlebugorg/charttable) (MIT, the same author), a port of [earcut](https://github.com/mapbox/earcut) by Mapbox (ISC license): rings as linked lists, the hole bridges of David Eberly ("Triangulation by Ear Clipping", Geometric Tools, 2002), a z-order hash for the ear test, and three stages that repair a ring that crosses itself.
 
 `src/draw/stroke.zig` makes the triangles of a stroke. It comes from `src/layout/line.zig` of charttable, with the joins, the caps, and the dash cuts of [lookout-marine](https://github.com/beetlebugorg/lookout-marine) (MIT, the same author). A vertex has an anchor on the line and an offset in pixels, so a transform of the anchors keeps the width of the line.
+
+## Text on a path
+
+W3C, "Scalable Vector Graphics (SVG) 2", the element `textPath` of the chapter Text. https://www.w3.org/TR/SVG2/text.html
+
+**License:** W3C Document License for the text. ztk uses the rules and has no copy of the text.
+
+**How ztk uses it:** `src/canvas/along.zig` places the clusters of glyphs of a canvas text with these rules. The rules come from two kinds of notes on the page.
+
+From quotes of sections 11.8.2 and 11.8.3:
+
+- "Position the glyph such that the glyph-midline passes through the midpoint-on-the-path", with the axis of the glyph parallel to the tangent there.
+- "Glyphs whose midpoint-on-the-path are off the path are not rendered."
+- On one closed subpath, text shows "along one complete circuit of the path": from the start "until the initial position along the path is reached again", or "from the middle point in both directions".
+- A percentage of `startOffset` is of the entire path. "Negative values and values larger than the path length (e.g. 150%) are allowed".
+
+From a summary of section 11.5, "Position on path", and not from its words: the test of the middle on an open path, the limits on a closed path for each `text-anchor` and `direction`, the wrap by the length of the path, and the place of the later parts of a cluster.
+
+The notes have no rule for a path of the length 0 and for several subpaths. ztk shows no text on the first, and joins the lengths of the second with no wrap. ztk has no `side`: `CANVAS path reverse` turns the path.
