@@ -84,7 +84,7 @@ At a drop, `<<DropLeave>>` comes first, so the look is back before `<<Drop>>` ru
 | `-move bool` | 1 offers a move to the target as well as a copy. | 0 |
 | `-command script` | Runs at the end of the drag, with the action appended. | none |
 
-On Windows, macOS, and Wayland, the drag is a drag of the system, and it can go to other apps. `ztk::dnd drag` then runs until the drag ends, and it also gives the action as its result. On the other platforms, the drag goes only to the targets of the app. `ztk::dnd drag` then returns at once with an empty result, and the drag follows the pointer until the release. Escape cancels it. `ztk::has drag-out` is 1 when a drag can go to other apps. Use `-command` for the action, so that one script works on each platform.
+On Windows, macOS, Wayland, and X11, the drag is a drag of the system, and it can go to other apps. `ztk::dnd drag` then runs until the drag ends, and it also gives the action as its result. On the other platforms, the drag goes only to the targets of the app. `ztk::dnd drag` then returns at once with an empty result, and the drag follows the pointer until the release. Escape cancels it. `ztk::has drag-out` is 1 when a drag can go to other apps. Use `-command` for the action, so that one script works on each platform.
 
 A drag that starts in an event of `ztk::inject` stays in the app on each platform, as on the other platforms above. The drag of the system follows the real mouse, and a test that drives the app has no button of it down. `tests/dnd-inject.tcl` is an example of such a test.
 
@@ -179,7 +179,7 @@ bind .list <B1-Motion> {
 
 During a drag, a picture of the dragged items follows the pointer. A list, a tree, a text, an entry, and a canvas draw the real item: the row of a listbox or of a `ttk::treeview` with its text, the selected lines of a text with their fonts, the selected text of an entry, a `ttk::entry`, a combobox, or a spinbox, or the item of a canvas. The widget draws it at the scale of the screen, so it is sharp on a high-density display. Another widget gives a picture of the whole widget.
 
-- On macOS the drag of the system to other apps shows the same picture; on Windows and Wayland it shows the picture of the platform for now.
+- On macOS the drag of the system to other apps shows the same picture; on Windows and Wayland it shows the picture of the platform for now, and on X11 the shape of the pointer.
 - The drag takes the selection when the press is on a selected row, and else the row under the press. More than one item makes a stack of up to three, with a badge of the count.
 - The picture has a soft shadow that grows at the start, a little transparency so the target stays visible, and the point of the grab under the pointer.
 - When no target takes the drop, or Escape ends the drag, the picture moves back to the source. With reduced motion it goes at once.
