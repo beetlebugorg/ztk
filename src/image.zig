@@ -784,6 +784,17 @@ fn addCommand(it: *ztcl.Interp, p: *Photo, f: ztcl.interp.NativeFn) !void {
     p.command = c;
 }
 
+/// Runs the traces of `trace add command NAME delete` of the image `p`,
+/// before its delete, as Tk does. A trace can delete the image: false when
+/// it is gone.
+fn traceDelete(app: *App, it: *ztcl.Interp, p: *const Photo) bool {
+    const c = p.command orelse return true;
+    const serial = p.serial;
+    ztcl.trace.commandEvent(it, c, c.name, "", 2) catch {};
+    for (app.images.list.items) |q| if (q == p and q.serial == serial) return true;
+    return false;
+}
+
 /// Deletes the command of `p`, at the name that `rename` gave it.
 fn dropCommand(it: *ztcl.Interp, p: *Photo) void {
     const c = p.command orelse return;
@@ -1996,6 +2007,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (@import("widget.zig").isMainWindowCommand(it, name)) return it.fail("images may not be named the same as the main window", .{});
         const gpa = app.gpa;
         if (is_test) try checkTestOptions(it, rest);
+        if (reg.find(name)) |old| _ = traceDelete(app, it, old);
         if (reg.find(name)) |old| {
             // A new image with the name of an old one replaces it.
             if (old.tst != null) for (0..canvasUsers(app, old.name)) |_| testLog(it, old, "free");
@@ -2048,8 +2060,9 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         for (argv[2..]) |v| {
             const n = try it.str(v);
             @import("tkicons.zig").ensure(app, n);
-            const i = reg.index(n) orelse return options.failCode(it, "TK LOOKUP IMAGE", n, "image \"{s}\" {s}", .{ n, options.notExist(it) });
-            const p = reg.list.items[i];
+            const p = reg.find(n) orelse return options.failCode(it, "TK LOOKUP IMAGE", n, "image \"{s}\" {s}", .{ n, options.notExist(it) });
+            if (!traceDelete(app, it, p)) continue;
+            const i = std.mem.indexOfScalar(*Photo, reg.list.items, p).?;
             if (p.tst != null) for (0..canvasUsers(app, p.name)) |_| testLog(it, p, "free");
             testLog(it, p, "delete");
             dropCommand(it, p);
