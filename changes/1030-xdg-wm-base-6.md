@@ -1,0 +1,2 @@
+<!-- area: Platforms -->
+- **The Wayland title bar follows the capabilities of the compositor** (ztk#1030): ztk binds `xdg_wm_base` version 6. The drawn bar hides the minimize and maximize buttons that the compositor does not support, and asks for the window menu only when the compositor has one. A suspended window gets no frame callback and does not paint. The first size of a window stays inside the bounds of the compositor.

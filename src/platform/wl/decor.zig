@@ -4,7 +4,10 @@
 //! of the host. `requestOf` gives the opcode and the argument form of the
 //! `xdg_toplevel` request of each `WindowAction`. The bits of
 //! `plat.Edges` are the values of `xdg_toplevel.resize_edge`, so a
-//! resize sends them with no table.
+//! resize sends them with no table. `caps` reads the capability array
+//! of `xdg_toplevel.wm_capabilities` (version 5): an action that the
+//! array does not name is absent.
+//! The design follows libdecor 0.2.5 (MIT); no code is copied.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -36,10 +39,28 @@ pub fn states(array: []const u8) plat.Decorations {
             2 => d.fullscreen = true,
             4 => d.active = true,
             5, 6, 7, 8 => d.tiled = true,
+            9 => d.suspended = true,
             else => {},
         }
     }
     return d;
+}
+
+/// The capabilities of `xdg_toplevel.wm_capabilities`: 1 window menu,
+/// 2 maximize, 3 fullscreen, 4 minimize.
+pub fn caps(array: []const u8) plat.WmCaps {
+    var c: plat.WmCaps = .{ .window_menu = false, .maximize = false, .fullscreen = false, .minimize = false };
+    var i: usize = 0;
+    while (i + 4 <= array.len) : (i += 4) {
+        switch (std.mem.readInt(u32, array[i..][0..4], native)) {
+            1 => c.window_menu = true,
+            2 => c.maximize = true,
+            3 => c.fullscreen = true,
+            4 => c.minimize = true,
+            else => {},
+        }
+    }
+    return c;
 }
 
 /// The argument form of a request: no argument, the seat and the serial,
@@ -95,4 +116,26 @@ test "titlebar decor: the states of a configure" {
     const none = states(&.{});
     try t.expect(!none.maximized and !none.active);
     try t.expect(states(buf[0..3]).maximized == false);
+}
+
+test "titlebar decor: suspended and the tiled states" {
+    const t = std.testing;
+    var buf: [8]u8 = undefined;
+    for ([_]u32{ 9, 7 }, 0..) |v, i| std.mem.writeInt(u32, buf[i * 4 ..][0..4], v, native);
+    const d = states(&buf);
+    try t.expect(d.suspended and d.tiled and !d.active);
+    try t.expect(!states(buf[4..]).suspended);
+}
+
+test "titlebar decor: the capabilities of the compositor" {
+    const t = std.testing;
+    var buf: [12]u8 = undefined;
+    for ([_]u32{ 4, 1, 77 }, 0..) |v, i| std.mem.writeInt(u32, buf[i * 4 ..][0..4], v, native);
+    const c = caps(&buf);
+    try t.expect(c.minimize and c.window_menu and !c.maximize and !c.fullscreen);
+    const none = caps(&.{});
+    try t.expect(!none.minimize and !none.maximize and !none.window_menu);
+    // A compositor before version 5 sends no array: each action is there.
+    const all: plat.WmCaps = .{};
+    try t.expect(all.minimize and all.maximize and all.window_menu);
 }

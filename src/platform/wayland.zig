@@ -271,6 +271,10 @@ const Csd = struct {
     mode: u32 = 0,
     states: plat.Decorations = .{},
     geom_set: geom.Size = .{},
+    /// The actions of `wm_capabilities`; all of them until the event comes.
+    caps: plat.WmCaps = .{},
+    /// The largest size of `configure_bounds`, or 0 for no bound.
+    bounds: geom.Size = .{},
 
     fn client(c: *const Csd) bool {
         return c.deco == 0 or c.mode == decor.mode_client;
@@ -903,6 +907,10 @@ pub const Wayland = struct {
                     w.fullscreen_now = st.fullscreen;
                     var size: geom.Size = .{ .w = width, .h = height };
                     if ((width <= 0 or height <= 0) and was_big and !big and w.normal_size.w > 0) size = w.normal_size;
+                    // The first size stays inside the bounds of the compositor.
+                    if (!w.configured and (width <= 0 or height <= 0)) size = clampBounds(win.size, w.csd.bounds);
+                    // A window that comes back from suspended paints again.
+                    if (was_csd.suspended and !w.csd.states.suspended) w.push(.{ .frame = .{ .window = win, .time_us = nowUs() } });
                     if (size.w > 0 and size.h > 0 and (win.size.w != size.w or win.size.h != size.h)) {
                         win.size = size;
                         w.push(.{ .resize = .{ .window = win, .size = win.size } });
@@ -913,6 +921,8 @@ pub const Wayland = struct {
                     }
                 },
                 1 => if (w.window) |win| w.push(.{ .close = .{ .window = win } }),
+                2 => w.csd.bounds = .{ .w = a.int(), .h = a.int() },
+                3 => w.onCaps(&w.csd, a.array(), w.window),
                 else => {},
             },
             I.subtop => if (w.popById(e.id, .popup)) |p| switch (e.op) {
@@ -929,6 +939,8 @@ pub const Wayland = struct {
                     }
                 },
                 1 => w.push(.{ .close = .{ .window = p.win } }),
+                2 => p.csd.bounds = .{ .w = a.int(), .h = a.int() },
+                3 => w.onCaps(&p.csd, a.array(), p.win),
                 else => {},
             },
             I.popup => if (w.popById(e.id, .popup)) |p| switch (e.op) {
@@ -1065,7 +1077,7 @@ pub const Wayland = struct {
             w.compositor_version = @min(version, 6);
             w.compositor = try w.bind(name, i, I.compositor, w.compositor_version, 0);
         } else if (std.mem.eql(u8, i, "xdg_wm_base")) {
-            w.wm_base = try w.bind(name, i, I.wm_base, @min(version, 2), 0);
+            w.wm_base = try w.bind(name, i, I.wm_base, @min(version, 6), 0);
         } else if (std.mem.eql(u8, i, "wl_seat") and w.seat == 0) {
             w.seat = try w.bind(name, i, I.seat, @min(version, 5), 0);
             w.makeDevices();
@@ -1353,6 +1365,7 @@ pub const Wayland = struct {
         const x = self(ptr).csdOf(win) orelse return .{};
         var d = x.c.states;
         d.client = x.c.client();
+        d.caps = x.c.caps;
         return d;
     }
 
@@ -1399,17 +1412,39 @@ pub const Wayland = struct {
 
     // ---- Frames ----
 
+    /// Reads `wm_capabilities`. A change paints the bar again.
+    fn onCaps(w: *Wayland, c: *Csd, array: []const u8, win: ?*Window) void {
+        const was = c.caps;
+        c.caps = decor.caps(array);
+        if (win) |x| if (was != c.caps) w.push(.{ .resize = .{ .window = x, .size = x.size } });
+    }
+
+    /// A size clamped to the bounds of `configure_bounds`; a bound of 0 is none.
+    fn clampBounds(size: geom.Size, b: geom.Size) geom.Size {
+        var s = size;
+        if (b.w > 0 and s.w > b.w) s.w = b.w;
+        if (b.h > 0 and s.h > b.h) s.h = b.h;
+        return s;
+    }
+
+    test "wayland: the first size inside the bounds" {
+        const t = std.testing;
+        try t.expectEqual(geom.Size{ .w = 800, .h = 600 }, clampBounds(.{ .w = 1000, .h = 600 }, .{ .w = 800, .h = 700 }));
+        try t.expectEqual(geom.Size{ .w = 1000, .h = 600 }, clampBounds(.{ .w = 1000, .h = 600 }, .{}));
+    }
+
     fn vRequestFrame(ptr: *anyopaque, win: *Window) void {
         const w = self(ptr);
         if (popOf(win)) |p| {
-            if (p.frame_cb != 0 or !p.configured) return;
+            // A suspended window gets no frame callback, so it does not paint.
+            if (p.frame_cb != 0 or !p.configured or p.csd.states.suspended) return;
             p.frame_cb = w.new(I.frame_cb, .main, 0) catch return;
             w.req(p.surface, 3, .{p.frame_cb});
             w.req(p.surface, 6, .{});
             w.flush();
             return;
         }
-        if (w.frame_cb != 0 or !w.configured or w.surface == 0) return;
+        if (w.frame_cb != 0 or !w.configured or w.surface == 0 or w.csd.states.suspended) return;
         w.frame_cb = w.new(I.frame_cb, .main, 0) catch return;
         w.req(w.surface, 3, .{w.frame_cb});
         w.req(w.surface, 6, .{});

@@ -416,6 +416,18 @@ pub const Decorations = struct {
     active: bool = true,
     /// The window is on an edge of a tiled layout: no resize at the edges.
     tiled: bool = false,
+    /// The compositor stopped showing the window (xdg-shell 6): no frame and no paint.
+    suspended: bool = false,
+    /// The window actions that the compositor supports (xdg-shell 5).
+    caps: WmCaps = .{},
+};
+/// The window actions of `xdg_toplevel.wm_capabilities`. A compositor
+/// before xdg-shell 5 sends none, and then each action counts as there.
+pub const WmCaps = packed struct(u4) {
+    window_menu: bool = true,
+    maximize: bool = true,
+    fullscreen: bool = true,
+    minimize: bool = true,
 };
 /// The edges of a resize from the frame that the core draws. The bits
 /// are the values of `xdg_toplevel.resize_edge`.
