@@ -557,6 +557,21 @@ fn scheduleCreate(w: *Widget) void {
     d.create_idle = w.app.loop.addNativeIdle(runCreate, w) catch null;
 }
 
+/// Runs a script at the global level, as Tk does, and gives its result:
+/// the idle call can run in an `update` of a procedure.
+fn evalGlobal(app: *@import("../app.zig").App, script: []const u8) ztcl.Error!Value {
+    const it = app.it;
+    const frame = it.frame;
+    const ns = it.ns;
+    it.frame = &it.global;
+    it.ns = "";
+    defer {
+        it.frame = frame;
+        it.ns = ns;
+    }
+    return it.eval(script);
+}
+
 fn runCreate(ctx: ?*anyopaque) void {
     const w: *Widget = @ptrCast(@alignCast(ctx.?));
     const d = text.data(w);
@@ -585,7 +600,7 @@ fn runCreate(ctx: ?*anyopaque) void {
         };
         if (!ok) return;
         const before = app.widgets.count();
-        const r = app.it.eval(script.items) catch |err| {
+        const r = evalGlobal(app, script.items) catch |err| {
             app.backgroundError(err);
             if (!w.alive()) return;
             retryCreate(w, e, before);

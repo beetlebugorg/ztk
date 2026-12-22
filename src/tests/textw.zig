@@ -1270,3 +1270,14 @@ test "textw: undo and redo keep a disabled text (ztk#2503)" {
         .{ ".t configure -state normal; .t edit undo; .t get 1.0 end-1c", "" },
     });
 }
+
+test "textw: the -create script runs at the global level (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; namespace eval q {proc fill {} {set n 5; .t window create end -create {set ::lev [list [info level] [namespace current] [info exists n]]; set n 7; frame .t.f}; update; return $n}}");
+    try expectEvals(&h, &.{
+        .{ "q::fill", "5" },
+        .{ "list $lev [.t window cget 1.0 -window]", "{0 :: 0} .t.f" },
+    });
+}
