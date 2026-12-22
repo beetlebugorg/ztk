@@ -954,3 +954,19 @@ test "menu: at 9.1 a cascade that leads back to its menu is an error (#2503)" {
     // Two entries with the same menu are no cycle.
     try expectEval(&h, ".a add cascade -menu .c; .a index end", "1");
 }
+test "menu: insert at the active entry leaves no active entry (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        const none = if (nine) "" else "none";
+        _ = try h.eval("proc i {at} {destroy .m; menu .m -tearoff 0; foreach l {a b c} {.m add command -label $l}; .m activate 1; .m insert $at command -label X; .m index active}");
+        try expectEval(&h, "i active", none);
+        try expectEval(&h, "i 1", none);
+        try expectEval(&h, "i 2", "1");
+        // The entry stays active. The index of wish names the entry before
+        // it (docs/differences.md).
+        try expectEval(&h, "i 0", "2");
+        try expectEval(&h, ".m entrycget active -label", "b");
+    }
+}

@@ -78,6 +78,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - On macOS and Windows, the `-menu` of a toplevel is the menu bar of the system, and `tk_popup` shows a menu of the system. On Wayland, a posted menu and each cascade is a popup surface that can extend past the window. On X11 and the web, ztk renders the menus inside the window ([Menus](widgets/menus.md)).
 - The menu bar that ztk renders is a top inset of the toplevel, so `winfo height` of the toplevel includes the row of the bar.
 - A tearoff entry shows as a line. A click on it does not tear off the menu.
+- `insert` of a menu entry before the active entry keeps that entry active, and `index active` gives its new index. In `wish` the index stays the same, so it is the index of another entry.
 - The entry options `-image`, `-bitmap`, `-compound`, `-hidemargin`, and `-columnbreak` are stored and have no effect on a menu that ztk renders.
 
 ### Styles and themes
