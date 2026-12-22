@@ -571,7 +571,12 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
             if (w.isToplevel() and !app.wmOf(w).map_seen) return .{ .int = 0 };
             // A widget in a withdrawn or iconic toplevel is not mapped (place.test 8.1).
             const top = w.toplevel();
-            return .{ .int = @intFromBool(w.mapped and !(app.wmOf(top).withdrawn or wm.iconicNow(app, top))) };
+            if (app.wmOf(top).withdrawn or wm.iconicNow(app, top)) return .{ .int = 0 };
+            // The content of a container that `pack forget` took away is
+            // not mapped, also before the next layout.
+            var x: *widget.Widget = w;
+            while (x.mapped and x != top) x = x.parent orelse break;
+            return .{ .int = @intFromBool(x.mapped) };
         },
         .viewable => {
             if (w.class == &menu_w.class) return .{ .int = @intFromBool(menu_w.data(w).posted) };
