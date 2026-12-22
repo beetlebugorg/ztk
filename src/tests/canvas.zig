@@ -1445,6 +1445,26 @@ test "canvas: the origin keeps to the region and to the scroll increments at eac
     });
 }
 
+test "canvas: postscript of a smooth line that ends at its first point is a closed curve" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200 -bd 0 -highlightthickness 0; pack .c; update
+        \\proc start {args} {
+        \\    .c delete all
+        \\    .c create line $args -smooth 1
+        \\    regsub {.*%%EndProlog} [.c postscript -dialect tk -x 0 -y 0 -width 200 -height 200] {} ps
+        \\    list [regexp -all curveto $ps] [regexp -inline {[-\d.]+ [-\d.]+ moveto\n[-\d.]+ [-\d.]+} $ps]
+        \\}
+    );
+    // The start and the first control point of wish 8.6.14.
+    try expectAll(&h, &.{
+        .{ "start 20 20 100 20 60 90 20 20", "3 {{40 145 moveto\n26.68 168.31}}" },
+        .{ "start 20 20 100 20 60 90 30 20", "2 {{20 180 moveto\n73.36 180}}" },
+    });
+}
+
 /// An allocator that counts the bytes in use.
 const Counting = struct {
     child: std.mem.Allocator,
