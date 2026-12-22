@@ -1,0 +1,1 @@
+- **An SVG polygon or polyline keeps all its points**, in a photo and in `CANVAS svg import`. The points after the first 2,048 were left out with no error. In an SVG photo, a path that goes on after `z` with no `M` now starts the next subpath at the start of the closed one, as SVG says.
