@@ -1,0 +1,1 @@
+- **A shape of an SVG with an end tag, such as `<rect ...></rect>`, no longer ends its group** (#2018). The shapes after it in the group lost its colors and its transform, in a photo and in `CANVAS svg import`.
