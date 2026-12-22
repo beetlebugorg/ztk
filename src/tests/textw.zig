@@ -1624,6 +1624,18 @@ test "textw: search -regexp matches by lines as Tk does (ztk#2503)" {
     });
 }
 
+test "textw: search -regexp starts the text at each line for \\A (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert end \"ab ab\\nb\\n\\nabab x\\nba\"; proc S args {set ::c {}; list [.t search -count ::c -regexp {*}$args] $::c}");
+    try expectEvals(&h, &.{
+        .{ "S {\\Aab} 1.1", "4.0 2" },
+        .{ "S -all {\\Aab} 1.0", "{1.0 4.0 4.2} {2 2 2}" },
+        .{ "S {\\Aab} 1.1 4.0", "{} {}" },
+    });
+}
+
 test "textw: search -all counts an empty match at the start of a line (ztk#2503)" {
     var h: Harness = undefined;
     try h.init();

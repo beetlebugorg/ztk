@@ -120,10 +120,17 @@ const Finder = struct {
                 // The search reads no group.
                 m.*.?.want = 1;
             }
-            if (!try m.*.?.search(at)) return null;
+            // As in Tk, `\A` is true where the search starts, and at the
+            // start of each line after it.
+            var from = at;
+            while (!try m.*.?.search(from)) {
+                if (!r.anchored) return null;
+                from = 1 + (std.mem.indexOfScalarPos(u8, x.hay, from, '\n') orelse return null);
+                if (from >= to) return null;
+            }
             const lo = m.*.?.caps[0].?;
             if (lo >= to) return null;
-            return try x.rule.?.match(at, .{ .lo = lo, .hi = m.*.?.caps[1].? });
+            return try x.rule.?.match(from, .{ .lo = lo, .hi = m.*.?.caps[1].? });
         }
         const k = std.mem.indexOfPos(u8, x.hay, at, x.pat) orelse return null;
         if (k >= to) return null;
