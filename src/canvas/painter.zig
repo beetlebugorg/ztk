@@ -143,6 +143,8 @@ pub const Colors = struct {
     outline: ?geom.Color,
     width: f64,
     dash: items.Dash,
+    /// `-dashoffset`: the start in the pattern, in canvas units.
+    dash_offset: f32 = 0,
     /// The stipples of the fill and of the outline, after the state.
     fill_mask: ?path.Mask = null,
     outline_mask: ?path.Mask = null,
@@ -191,6 +193,7 @@ pub fn colorsOf(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
         .outline = outline,
         .width = shownWidth(w, item),
         .dash = dash,
+        .dash_offset = a.dash_offset,
         .fill_mask = stippleMask(w, item, stipple, a.offset),
         .outline_mask = stippleMask(w, item, outline_stipple, a.outline_offset),
     };
@@ -213,22 +216,24 @@ fn stippleMask(w: *Widget, item: *const ItemT, name: []const u8, off: items.Offs
     return .{ .bits = bm.bits, .w = bm.w, .h = bm.h, .ox = ox, .oy = oy, .window = off.rel and off.side.len == 0 };
 }
 
-/// Splits a polyline into the pieces of a dash pattern.
+/// Splits a polyline into the pieces of a dash pattern. The line starts
+/// `offset` canvas units into the pattern, which repeats on both sides.
 fn dashPieces(gpa: std.mem.Allocator, pts: []const path.Pt, d: items.Dash, scale: f32, width: f32, offset: f32, out: *std.ArrayListUnmanaged([]path.Pt)) !void {
     var mul = scale;
     if (d.chars) mul *= @max(width / scale, 1);
     var idx: usize = 0;
     var left = d.v[0] * mul;
     // The offset moves the start of the pattern.
-    var off = offset * scale;
-    while (off > 0) {
-        if (off < left) {
-            left -= off;
-            break;
+    var total: f32 = 0;
+    for (d.v[0..d.n]) |v| total += v * mul;
+    if (total > 0) {
+        var off = @mod(offset * scale, total);
+        while (off >= left) {
+            off -= left;
+            idx = (idx + 1) % d.n;
+            left = d.v[idx] * mul;
         }
-        off -= left;
-        idx = (idx + 1) % d.n;
-        left = d.v[idx] * mul;
+        left -= off;
     }
     var cur: std.ArrayListUnmanaged(path.Pt) = .empty;
     defer cur.deinit(gpa);
@@ -590,7 +595,7 @@ pub const Painter = struct {
                 defer all.deinit(p.gpa);
                 try all.appendSlice(p.gpa, pts);
                 if (closed) try all.append(p.gpa, pts[0]);
-                try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, 0, &pieces);
+                try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, col.dash_offset, &pieces);
                 for (pieces.items) |x| try strokeMesh(p.gpa, x, wd, cap, join, false, &mesh);
             } else try strokeMesh(p.gpa, pts, wd, cap, join, closed, &mesh);
             try p.b.meshDevice(&mesh, colorF(c), 1, wd / 2, p.xf.clip);
@@ -608,7 +613,7 @@ pub const Painter = struct {
             defer all.deinit(p.gpa);
             try all.appendSlice(p.gpa, pts);
             if (closed) try all.append(p.gpa, pts[0]);
-            try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, 0, &pieces);
+            try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, col.dash_offset, &pieces);
             for (pieces.items) |x| try strokeInto(p.gpa, &s, x, wd, cap, join, false);
         } else try strokeInto(p.gpa, &s, pts, wd, cap, join, closed);
         try p.fillShape(&s, c, col.outline_mask);
@@ -683,6 +688,7 @@ pub const Painter = struct {
                 var lc = sc;
                 if (l.width) |wd| lc.width = wd * xform.scaleOf(m);
                 if (l.dash) |dsh| lc.dash = dsh;
+                if (l.dash != null or l.dashoffset != 0) lc.dash_offset = @floatCast(l.dashoffset);
                 if (!(lc.width > 0)) continue;
                 var sh: path.Shape = .{};
                 defer sh.deinit(p.gpa);
@@ -775,7 +781,7 @@ pub const Painter = struct {
             defer all.deinit(p.gpa);
             try all.appendSlice(p.gpa, pts);
             if (closed) try all.append(p.gpa, pts[0]);
-            try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, 0, &pieces);
+            try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, col.dash_offset, &pieces);
             for (pieces.items) |x| try strokeInto(p.gpa, sh, x, wd, cap, join, false);
         } else try strokeInto(p.gpa, sh, pts, wd, cap, join, closed);
     }
@@ -910,6 +916,7 @@ pub const Painter = struct {
         h.add(col.width);
         h.add(col.dash.n);
         h.add(col.dash.chars);
+        h.add(col.dash_offset);
         for (col.dash.v[0..col.dash.n]) |v| h.add(v);
         // The stipples after the state, and their origins.
         for ([_]?path.Mask{ col.fill_mask, col.outline_mask }) |m| {
@@ -1335,7 +1342,7 @@ pub const Painter = struct {
                 defer tmp.deinit(p.gpa);
                 var pts: std.ArrayListUnmanaged(path.Pt) = .empty;
                 defer pts.deinit(p.gpa);
-                const lcol: Colors = if (it.type == .line) .{ .fill = null, .outline = col.fill, .width = col.width, .dash = col.dash, .outline_mask = col.fill_mask } else col;
+                const lcol: Colors = if (it.type == .line) .{ .fill = null, .outline = col.fill, .width = col.width, .dash = col.dash, .dash_offset = col.dash_offset, .outline_mask = col.fill_mask } else col;
                 // The arrowheads shorten the line.
                 var heads: [2]?items.ArrowPoly = .{ null, null };
                 if (it.type == .line and it.style.attr.arrow != .none) {
