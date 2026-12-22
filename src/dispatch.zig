@@ -1245,7 +1245,8 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     // -warp moves the pointer of ztk to the event, in the coordinates of
     // the screen, as `winfo pointerxy` gives them. The pointer of the
     // system stays: a script moves only the pointer that ztk reports.
-    if (warp and (ev.type == .motion or ev.type == .button_press or ev.type == .button_release)) {
+    // The binding can destroy the widget, and then the pointer stays.
+    if (w.alive() and warp and (ev.type == .motion or ev.type == .button_press or ev.type == .button_release)) {
         var rx: i32 = 0;
         var ry: i32 = 0;
         var p: ?*Widget = w;
