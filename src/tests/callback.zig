@@ -309,6 +309,35 @@ test "callback: an Unmap binding that deletes the embed of the window" {
     , "0 {}");
 }
 
+// wish 8.6.16 ends with a segmentation fault here.
+test "callback: a Destroy binding of an embedded window that deletes the text" {
+    try expectScript(false,
+        \\text .t
+        \\pack .t
+        \\.t insert end "aaaa\nbbbb\ncccc\ndddd\n"
+        \\frame .f -width 9 -height 9
+        \\.t window create 3.1 -window .f
+        \\update
+        \\bind .f <Destroy> {.t delete 1.0 end}
+        \\.t delete 1.0 1.2 2.1 4.2
+        \\.t get 1.0 end
+    , "\n");
+}
+
+test "callback: a Destroy binding of an embedded window that inserts text" {
+    try expectScript(false,
+        \\text .t
+        \\pack .t
+        \\.t insert end "aaaa\nbbbb\ncccc\ndddd\n"
+        \\frame .f -width 9 -height 9
+        \\.t window create 3.1 -window .f
+        \\update
+        \\bind .f <Destroy> {.t insert 1.0 "Q\nR\n"}
+        \\.t delete 2.1 4.2
+        \\.t get 1.0 end
+    , "Q\nR\naaaa\nbdd\n\n");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
