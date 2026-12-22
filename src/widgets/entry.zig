@@ -185,7 +185,8 @@ pub const Data = struct {
     /// A `ttk::combobox`: the entry has a drop-down arrow on the right.
     combo: bool = false,
     arrow: paint.PartAnim = .{},
-    /// The index in `-values` of the shown value.
+    /// The index in `-values` of the shown value, of a spinbox or a
+    /// combobox. It counts only while that value is the text.
     e_index: usize = 0,
     /// `selection element`: the button that shows as pressed.
     sel_elem: Elem = .none,
