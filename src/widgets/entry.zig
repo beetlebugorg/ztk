@@ -1206,8 +1206,9 @@ fn setInvalid(w: *Widget, on: bool) void {
 /// `validate` of a ttk entry, as in wish: runs `-validatecommand` in each
 /// mode, also `none`, and sets the state invalid when it gives false and
 /// clears it when it gives true. An error of the script, or a result that
-/// is not a boolean, is the error of `validate`, and the state stays.
-/// `-invalidcommand` runs after false.
+/// is not a boolean, is the error of `validate`: the state stays, and
+/// `-validate` becomes `none`. `-invalidcommand` runs after false, before
+/// the state changes, and its error has the same effect.
 fn ttkRevalidate(w: *Widget, it: *ztcl.Interp) ztcl.Error!bool {
     const d = dataOf(w);
     const app = w.app;
@@ -1218,17 +1219,27 @@ fn ttkRevalidate(w: *Widget, it: *ztcl.Interp) ztcl.Error!bool {
     const script = scriptOf(w, a, vcmd, "", text, -1, .forced) catch return error.TclError;
     d.validating = true;
     const res = evalGlobalErr(app, script) catch |e| {
-        if (w.life != .dead) d.validating = false;
+        if (w.life != .dead) {
+            d.validating = false;
+            validateOff(w);
+        }
         return e;
     };
     if (w.life == .dead) return false;
     d.validating = false;
-    const ok = options.parseBool(res) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{res});
-    setInvalid(w, !ok);
+    const ok = options.parseBool(res) orelse {
+        validateOff(w);
+        return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{res});
+    };
     if (!ok) if (slot(w, "-invalidcommand")) |inv| if (inv.text.len > 0) {
         const s2 = scriptOf(w, a, inv, "", text, -1, .forced) catch return error.TclError;
-        _ = try evalGlobalErr(app, s2);
+        _ = evalGlobalErr(app, s2) catch |e| {
+            if (w.life != .dead) validateOff(w);
+            return e;
+        };
+        if (w.life == .dead) return false;
     };
+    setInvalid(w, !ok);
     return ok;
 }
 
