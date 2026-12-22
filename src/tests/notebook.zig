@@ -483,3 +483,86 @@ test "notebook: -state and -compound of a tab take the words of wish 8.6 (#2503)
         .{ ".n tab 0 -underline end", "expected integer but got \"end\"" },
     });
 }
+
+test "notebook: the wheel changes the tab at 9.1 and not at 8.6 (#2503)" {
+    const setup =
+        \\ttk::notebook .n; pack .n
+        \\foreach i {a b c d e f g} {.n add [frame .n.$i -width 90 -height 50] -text $i}
+        \\.n tab 2 -state disabled; update
+        \\proc w {from delta {ev MouseWheel}} {.n select $from; event generate .n <$ev> -delta $delta; update; string index [.n select] end}
+    ;
+    {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        _ = try h.eval(setup);
+        try expectEvals(&h, &.{ .{ "w 3 -120", "d" }, .{ "expr {{<MouseWheel>} in [bind TNotebook] || {<TouchpadScroll>} in [bind TNotebook]}", "0" } });
+    }
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(setup);
+    // The tabs that wish 9.1.0 selects. Tab c is disabled.
+    try expectEvals(&h, &.{
+        .{ "lmap x {30 -30 120 -120 -180 240 -240 0} {w 3 $x}", "b e b e f b f d" },
+        .{ "lmap x {120 -120 -240 -30} {w 0 $x}", "g b d b" },
+        .{ "w 3 -120 Shift-MouseWheel", "d" },
+        .{ "lmap x {120 -120 30 240} {w 3 $x Alt-MouseWheel}", "a g a e" },
+        .{ ".n select 3; .n select", ".n.d" },
+        .{ "event generate .n.d <MouseWheel> -delta -120; update; .n select", ".n.d" },
+        .{ ".n state disabled; event generate .n <MouseWheel> -delta -120; update; .n select", ".n.d" },
+    });
+}
+
+test "notebook: the small steps of a touchpad and a fine wheel add up to one tab at 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc bgerror m {lappend ::bg $m}; set ::bg {}
+        \\ttk::notebook .n; pack .n
+        \\foreach i {a b c d} {.n add [frame .n.$i -width 90 -height 50] -text $i}
+        \\update
+        \\proc s {n args} {set o {}; for {set i 0} {$i < $n} {incr i} {ztk::inject . {*}$args; update; append o [string index [.n select] end]}; return $o}
+    );
+    try expectEvals(&h, &.{
+        // A scroll down changes no tab, as in wish 9.1.0.
+        .{ "s 6 pan 8 6 0 4; s 6 pan 8 6 0 -40", "aaaaaa" },
+        // A scroll across: one tab for each 100 pixels. The pixels of a
+        // scroll toward the start are positive in %D, and wish 9.1.0
+        // selects the next tab for them.
+        .{ "after 400; s 6 pan 8 6 -40 0", "aabbcc" },
+        .{ "s 3 pan 8 6 40 0", "ccb" },
+        // Four steps of a quarter are one step.
+        .{ ".n select 0; s 4 wheel 8 6 -30", "aaab" },
+        .{ "s 2 wheel 8 6 -120", "cd" },
+        .{ "s 1 wheel 8 6 120", "c" },
+        // A binding of the widget gives the touchpad as <MouseWheel>, with
+        // a fraction in %D.
+        .{ "bind .n <MouseWheel> {lappend ::d %D}; .n select 0; s 3 pan 8 6 0 4", "aaa" },
+        .{ "lindex $::d 0", "-4.8" },
+        .{ "set ::bg", "" },
+    });
+}
+
+test "notebook: a wheel with no effect on the tabs scrolls the flex container (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval(
+            \\ztk::style add {#f { display: flex; flex-direction: column; overflow-y: scroll; }}
+            \\frame .f; place .f -x 0 -y 0 -width 200 -height 200
+            \\ttk::notebook .f.n -height 150; .f.n add [frame .f.n.a] -text aaa; .f.n add [frame .f.n.b] -text bbb
+            \\foreach i {1 2 3} {frame .f.c$i -height 150 -width 100}
+            \\update
+            \\proc s args {flex scroll .f 0 0; .f.n select 0; update; ztk::inject . {*}$args; update; list [lindex [flex scroll .f] 1] [string index [.f.n select] end]}
+        );
+        try expectEvals(&h, &.{
+            .{ "s wheel 8 6 -120", if (nine) "0 b" else "48 a" },
+            .{ "s pan 8 6 0 20", "20 a" },
+            .{ ".f.n state disabled; s wheel 8 6 -120", "48 a" },
+            .{ ".f.n state !disabled; .f.n hide 1; s wheel 8 6 -120", "48 a" },
+        });
+    }
+}

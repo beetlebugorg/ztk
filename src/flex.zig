@@ -633,6 +633,10 @@ fn canMove(v: *const scroll.View, d: f64) bool {
     return if (d > 0) v.pos < v.maxPos() else v.pos > 0;
 }
 
+/// One scroll of the system as a scroll of a container: the axis, the
+/// pixels, and true for a step of a touchpad.
+pub const Step = struct { axis: u1, px: f64, fine: bool };
+
 /// Scrolls the first container from `under` up to its toplevel that
 /// the user scrolls on the axis and that is not at the end in the way of
 /// `d` pixels, so an inner container takes the wheel until its end.

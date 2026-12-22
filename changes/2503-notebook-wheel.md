@@ -1,0 +1,1 @@
+- **`ttk::notebook` and the wheel** (ztk#2503): at the level of Tk 9.1, the wheel over the notebook outside its page selects the next or the previous tab, as in `wish` 9.1. A scroll across of a touchpad does this too, and Alt with the wheel moves ten tabs for each step.
