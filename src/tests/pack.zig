@@ -539,3 +539,22 @@ test "pack: a container in another toplevel is an error" {
         };
     }
 }
+
+test "place: the content has the newest widget first" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each expected value is the output of wish 8.6.16.
+    const cases = [_][2][]const u8{
+        .{ "frame .f; foreach w {a b c} {frame .f.$w; place .f.$w -x 1}; place slaves .f", ".f.c .f.b .f.a" },
+        .{ "frame .f; foreach w {a b c} {frame .f.$w; place .f.$w -x 1}; place .f.a -x 3; place slaves .f", ".f.c .f.b .f.a" },
+        .{ "frame .f; foreach w {a b c} {frame .f.$w; place .f.$w -x 1}; place forget .f.a; place .f.a -x 3; place slaves .f", ".f.a .f.c .f.b" },
+    };
+    for (cases) |c| {
+        _ = try h.eval("destroy {*}[winfo children .]; update");
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}

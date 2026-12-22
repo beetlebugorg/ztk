@@ -224,7 +224,8 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (rest.len != 0) return if (found.idx == 1) it.wrongArgs("place content pathName") else it.wrongArgs("place slaves pathName");
             const a = it.alloc();
             const items = try a.alloc(Value, w.placed.items.len);
-            for (w.placed.items, items) |s, *v| v.* = .{ .str = try a.dupe(u8, s.path) };
+            // The newest widget is first, as in Tk.
+            for (w.placed.items, 1..) |s, k| items[items.len - k] = .{ .str = try a.dupe(u8, s.path) };
             return ztcl.value.wrapList(a, items);
         },
         2 => {
