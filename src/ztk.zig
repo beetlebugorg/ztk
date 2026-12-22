@@ -572,6 +572,7 @@ test {
         _ = @import("tests/along.zig");
         _ = @import("tests/canvas_path.zig");
         _ = @import("tests/canvas_align.zig");
+        _ = @import("tests/canvas_view.zig");
         _ = @import("canvas/tags.zig");
         _ = @import("canvas/items.zig");
         _ = @import("canvas/along.zig");

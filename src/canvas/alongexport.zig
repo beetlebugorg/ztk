@@ -19,6 +19,11 @@
 //! in each cluster, and a text path for each piece of a line in SVG, as a
 //! level text has a text for each piece. The underline of a span is a box
 //! for each cluster.
+//!
+//! With `-yorigin bottom`, the matrices turn each cluster over
+//! (`along.Walk.flip`), and a text path is the base line with negated y
+//! under a matrix that negates y. A page of PostScript has y down
+//! (`onPage`), so its clusters do not turn over.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -72,6 +77,14 @@ pub const Units = struct {
         const list: []const spans.Piece = if (item.style.attr.spans.len > 0) try spans.pieces(w, item) else &.{};
         const wk = (try along.Walk.init(w, item, 1)) orelse return null;
         return .{ .w = w, .item = item, .col = col, .wk = wk, .base = item.style.attr.transform orelse xform.identity, .pieces = list };
+    }
+
+    /// As `init`, for a page of PostScript, which has the coordinates of
+    /// the items with y down also in a canvas with `-yorigin bottom`.
+    pub fn onPage(w: *Widget, item: *ItemT, col: painter.Colors) !?Units {
+        var us = (try init(w, item, col)) orelse return null;
+        us.wk.flip = false;
+        return us;
     }
 
     pub fn deinit(us: *Units, gpa: std.mem.Allocator) void {
@@ -133,6 +146,21 @@ fn textPaths(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *Item
     defer arena.deinit();
     const al = arena.allocator();
     const one = (try along.mapped(al, item.ex().along.?.group.base orelse return true)) orelse return true;
+    if (wk.flip) {
+        for (one) |*s| switch (s.*) {
+            .move, .line => |*p| p[1] = -p[1],
+            .quad => |*q| for (q) |*p| {
+                p[1] = -p[1];
+            },
+            .cubic => |*c| for (c) |*p| {
+                p[1] = -p[1];
+            },
+            // `mapped` gives each arc as cubics.
+            .arc, .close => {},
+        };
+        try pic.push(gpa, .{ .transform = .{ .a = 1, .b = 0, .c = 0, .d = -1, .e = 0, .f = 0 } });
+    }
+    defer if (wk.flip) pic.pop(gpa) catch {};
     const segs = if (wk.track.closed) try std.mem.concat(al, pathdata.Seg, &.{ one, try again(al, one) }) else one;
     if (list.len > 0) {
         // Each piece starts at its left edge.

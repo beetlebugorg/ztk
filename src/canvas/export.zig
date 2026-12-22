@@ -43,10 +43,13 @@ const items = @import("items.zig");
 const ItemT = canvas.ItemT;
 const dataOf = canvas.dataOf;
 const effState = @import("search.zig").effState;
+const layers_mod = @import("layers.zig");
+const view = @import("view.zig");
 const colorsOf = @import("painter.zig").colorsOf;
 const Colors = @import("painter.zig").Colors;
 const spans = @import("spans.zig");
 const extent = @import("extent.zig");
+const xform = @import("xform.zig");
 const pathitem = @import("pathitem.zig");
 const paintlist = @import("paintlist.zig");
 
@@ -65,12 +68,23 @@ pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, form: For
     for (d.artboards.map.values()) |ab| {
         if (!ab.visible or !ab.hasBox()) continue;
         const c = ab.fill orelse continue;
-        try pic.rect(gpa, .{ ab.box[0], ab.box[1], ab.box[2] - ab.box[0], ab.box[3] - ab.box[1] }, .{ .color = rgba(c) });
+        try pic.rect(gpa, .{ ab.box[0], if (d.flip) -ab.box[3] else ab.box[1], ab.box[2] - ab.box[0], ab.box[3] - ab.box[1] }, .{ .color = rgba(c) });
     }
     var iter = d.order.iterator();
     while (iter.next()) |item| {
         if (effState(w, item) == .hidden) continue;
-        const t = item.style.attr.transform;
+        // With `-yorigin bottom`, the picture has y down as the window: the
+        // items turn over, and an upright one turns over about its point
+        // first.
+        var t = item.style.attr.transform;
+        if (d.flip and layers_mod.onScreen(w, item)) {
+            // A layer with `-space screen` has the y of the window.
+            t = xform.mul(.{ 1, 0, 0, 1, 0, view.restTop(w) }, t orelse xform.identity);
+        } else if (d.flip) {
+            t = xform.mul(.{ 1, 0, 0, -1, 0, 0 }, t orelse xform.identity);
+            const c = item.coords();
+            if (extent.mirrors(w, item) and c.len >= 2) t = xform.mul(t.?, .{ 1, 0, 0, -1, 0, 2 * c[1] });
+        }
         if (t) |m| try pic.push(gpa, .{ .transform = .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] } });
         try one(w, gpa, pic, item, form);
         if (t != null) try pic.pop(gpa);
@@ -336,7 +350,12 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
     } else {
         var b: ?items.Box = null;
         var iter = d.order.iterator();
-        while (iter.next()) |item| if (extent.itemBox(w, item)) |x| {
+        while (iter.next()) |item| if (extent.itemBox(w, item)) |own| {
+            var x = own;
+            if (d.flip and layers_mod.onScreen(w, item)) {
+                const top: i32 = @intFromFloat(@round(view.restTop(w)));
+                x = .{ own[0], -(own[3] + top), own[2], -(own[1] + top) };
+            }
             b = if (b) |o| .{ @min(o[0], x[0]), @min(o[1], x[1]), @max(o[2], x[2]), @max(o[3], x[3]) } else x;
         };
         if (b) |x| base = .{ @floatFromInt(x[0]), @floatFromInt(x[1]), @floatFromInt(x[2] - x[0]), @floatFromInt(x[3] - x[1]) };
@@ -351,7 +370,7 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
 fn areaPicture(w: *Widget, it: *ztcl.Interp, a: Area, inner: *draw.Picture, outer: *draw.Picture, form: Form) ztcl.Error!void {
     const gpa = w.app.gpa;
     picture(w, gpa, inner, form) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the canvas could not be drawn: {s}", .{@errorName(e)});
-    try outer.picture(gpa, .{ .ptr = inner }, draw.Mat.translate(-a.x, -a.y));
+    try outer.picture(gpa, .{ .ptr = inner }, draw.Mat.translate(-a.x, if (canvas.dataOf(w).flip) a.y + a.h else -a.y));
 }
 
 /// `CANVAS svg ?-x X? ?-y Y? ?-width W? ?-height H?`: the SVG document of

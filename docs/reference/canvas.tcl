@@ -10,7 +10,7 @@ command canvas {
     description {
         Makes a canvas widget with the name PATHNAME and the options of the call, and makes the command PATHNAME for the widget commands below. A script draws on a canvas with items. `create` makes an item, and gives its ID, an integer that no other item of the canvas has. Later items show above earlier items, and `raise` and `lower` change the order.
 
-        The coordinates of the items are distances in the space of the canvas, with x to the right and y down. A scroll changes the part of that space in view, and `canvasx` and `canvasy` change a point of the window to a point of the canvas.
+        The coordinates of the items are distances in the space of the canvas, with x to the right and y down, or up with `-yorigin bottom`. A scroll changes the part of that space in view, and `canvasx` and `canvasy` change a point of the window to a point of the canvas.
 
         Many widget commands take a TAGORID: an item ID, a tag, or an expression of tags. A tag is a name that a script gives to items with `-tags` or `addtag`. Each item has the tag `all`, and the item under the pointer has the tag `current`. An expression joins tags with `&&`, `||`, `^`, `!`, and parentheses, such as `{box && !round}`.
 
@@ -576,6 +576,27 @@ command canvas {
             .zoom canvasx 100
         } 50.0
         error {canvas .zoom2 -zoom 0} {bad zoom "0.0": must be from 0.015625 to 64} {NONE}
+    }
+
+    option -yorigin {
+        since 1.0.0-beta.28
+        value {top|bottom}
+        type word
+        default top
+        dbname yOrigin
+        dbclass YOrigin
+        summary {The way that y goes: down from the top, or up from the bottom.}
+        description {
+            With `bottom`, a larger y is higher in the window, as in a math plot or a CAD drawing. `canvasy`, `view map`, the scroll region, and the paint follow it, and the items keep their coordinates. A change keeps the part of the canvas in the window, so a new canvas shows y from 0 at its bottom edge.
+
+            A shape draws as a mirror image: an arc with a positive `-extent` turns clockwise in the window. A text, an image, a bitmap, a window, and a `picture` stay upright, and `-anchor` counts in the window. A text along a path follows the path as the window shows it, with `-alongnormal` to the tops of its glyphs. The box of an artboard goes up from its `-origin`. A layer with `-space screen` keeps window points. `svg` and `pdf` write what the window shows; `postscript` writes the page with y down.
+        }
+        see {{canvas view} {canvas canvasy}}
+        example {
+            canvas .yo -yorigin bottom -width 200 -height 100 -highlightthickness 0 -borderwidth 0
+            list [.yo canvasy 0] [.yo canvasy 100]
+        } {100.0 0.0}
+        error {canvas .yo2 -yorigin left} {bad yorigin "left": must be top or bottom} {TCL LOOKUP INDEX yorigin left}
     }
 
     option -grid {
@@ -1943,6 +1964,7 @@ command canvas {
         synopsis {PATHNAME view center X Y}
         synopsis {PATHNAME view map X Y}
         synopsis {PATHNAME view unmap X Y}
+        synopsis {PATHNAME view bind ?-wheel BOOLEAN? ?-pinch BOOLEAN? ?-drag BUTTON?}
         summary {Zooms the view, and maps between the window and the canvas.}
         description {
             Window points are in logical pixels from the top-left corner of the window, as `%x` and `%y` of an event. Canvas points are in canvas units.
@@ -1951,18 +1973,24 @@ command canvas {
             - `box`: gives the part of the canvas in the window. With a box, sets the zoom that shows all of it and puts its center at the center of the window.
             - `center`: puts the canvas point X Y at the center of the window.
             - `map`: the canvas point of the window point X Y. `unmap`: the window point of the canvas point X Y.
+            - `bind`: turns on the bindings of the view, all off by default. With `-wheel 1`, the wheel zooms about the pointer, 4 notches for a factor of 2, and the wheel with Shift scrolls as before. With `-pinch 1`, two fingers zoom about their middle. With `-drag BUTTON`, a drag of that button from 1 to 5 moves the view; 0 turns it off. An option that is not given keeps its value. With no option, gives the three values. Each part is a tag of `bindtags`, after the path of the canvas, so a binding of the canvas runs first and can stop it with `break`.
 
             With a `-scrollregion`, the view stays inside the region.
         }
-        returns {The zoom for `zoom`, a list of 4 numbers for `box` with no box, a list of 2 numbers for `map` and `unmap`, or an empty string.}
+        returns {The zoom for `zoom`, a list of 4 numbers for `box` with no box, a list of 2 numbers for `map` and `unmap`, the options for `bind` with no option, or an empty string.}
         see {{canvas canvasx} {canvas xview}}
         example {
             canvas .vw -width 400 -height 300 -highlightthickness 0 -borderwidth 0
             .vw view zoom 2 100 100
             .vw view map 100 100
         } {100.0 100.0}
+        example {
+            canvas .vb
+            .vb view bind -wheel 1 -drag 2
+            .vb view bind
+        } {-wheel 1 -pinch 0 -drag 2}
         error {canvas .vw2; .vw2 view zoom 0} {bad zoom factor "0": must be above 0} {NONE}
-        error {canvas .vw3; .vw3 view spin} {bad view option "spin": must be zoom, box, center, map, or unmap} {NONE}
+        error {canvas .vw3; .vw3 view spin} {bad view option "spin": must be zoom, box, center, map, unmap, or bind} {NONE}
     }
 
     subcommand xview {
@@ -2042,7 +2070,7 @@ command canvas {
         example {
             canvas .cfa
             llength [.cfa configure -all]
-        } 31
+        } 32
         error {canvas .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {canvas .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

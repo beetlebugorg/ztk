@@ -665,7 +665,7 @@ const Pen = struct {
         const w = p.w;
         const a = &item.style.attr;
         if (a.spans.len == 0) try p.font(canvas.itemFontDesc(w, item), a.font, col.fill orelse return, canvas.optionText(item, "-fill"));
-        var us = (try @import("alongexport.zig").Units.init(w, item, col)) orelse return;
+        var us = (try @import("alongexport.zig").Units.onPage(w, item, col)) orelse return;
         defer us.deinit(w.app.gpa);
         var last: ?*const spans.Piece = null;
         while (try us.next(w.app.gpa)) |u| {

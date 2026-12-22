@@ -450,7 +450,7 @@ Cost: none for an item with no `-along`.
 
 The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview`, `yview`, the scroll region, and the scroll commands work in canvas units: the window shows a part of the scroll region of the width of the window divided by the zoom. `%x` and `%y` of an event stay window pixels, as in Tk. `bbox` and `coords` stay in canvas units. The width of a stroke scales with the zoom, as in SVG. The extension option `-strokescale 0` keeps the width in logical pixels at each zoom, for the marks of an editor.
 
-`-yorigin bottom` changes the sign of y between canvas units and the window. `canvasy`, `view map`, and the paint follow it. A text, an image, and a bitmap stay upright.
+`-yorigin bottom` changes the sign of y between canvas units and the window. `canvasy`, `view map`, and the paint follow it. A text, an image, and a bitmap stay upright, and a text along a path reads as in the window. The box of an artboard has the units of the items, so it goes up from its `-origin`. With no scroll region, a window that gets another height keeps its bottom edge. A layer with `-space screen` keeps y down, also in `image`, `svg`, and `pdf`. `postscript` writes the coordinates of the items with y down the page.
 
 **Artboards.** `CANVAS artboard create NAME -box {X0 Y0 X1 Y1}` or `-size A4|A3|A5|Letter|Legal|{W H} ?-origin {X Y}? ?-orientation portrait|landscape?`, with `-fill` and `-visible BOOL` (no `-clip`: an item belongs to no artboard). `configure`, `cget`, `names`, `delete`, and `at X Y` (the artboard under a point). An artboard draws under the layers. It has no id, and `find` never gives it. The export commands take `-artboard NAME`.
 
@@ -704,7 +704,7 @@ D4 (ztk#1260) places the text (`src/canvas/along.zig`), paints it (`src/canvas/a
 
 | Ticket | Work | After | Minutes |
 |---|---|---|---|
-| E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. The zoom levels: the scale of a node in each renderer, the paint at the level, text at the zoom. Done: the scale of a node (ztk#1734); `-zoom`, `view zoom|box|center|map|unmap`, the old commands with a zoom, and the zoom levels (ztk#1265). Left: `-yorigin` and `view bind`. | A8 | 300 |
+| E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. The zoom levels: the scale of a node in each renderer, the paint at the level, text at the zoom. Done: the scale of a node (ztk#1734); `-zoom`, `view zoom|box|center|map|unmap`, the old commands with a zoom, the zoom levels, `-yorigin`, and `view bind` (ztk#1265). | A8 | 300 |
 | E2 | `-space screen` of a layer, `-strokescale`. | E1, B5 | 90 |
 | E3 | `CANVAS artboard` with the DIN A sizes, Letter, Legal, and a free size. Done: `create`, `configure`, `cget`, `names`, `delete`, `at`, and the paint under the items (ztk#1267). `svg` and `pdf` take `-artboard NAME`. No `-clip`: an item belongs to no artboard, so the screen does not cut items, and an export of an artboard always cuts at its box. | E1 | 120 |
 | E4 | The tile cache of a layer, with the counts of each renderer in this page. | A8, B5, B6 | 240 |

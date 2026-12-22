@@ -63,6 +63,8 @@ pub fn text(p: *Painter, it: *ItemT, col: painter.Colors) !void {
     if (attr.transform) |t| if (xform.invert(t) == null) return;
     const wk0 = (try along.Walk.init(w, it, @floatCast(s))) orelse return;
     var dev: xform.Mat = .{ s, 0, 0, s, p.xf.ox * s, p.xf.oy * s };
+    // The y of canvas space goes up, and `u.m` turns each unit over.
+    if (p.flip) dev = xform.mul(dev, .{ 1, 0, 0, -1, 0, 0 });
     if (attr.transform) |t| dev = xform.mul(dev, t);
     const d = canvas.dataOf(w);
 

@@ -144,12 +144,19 @@ fn shapeOf(w: *Widget, a: std.mem.Allocator, item: *ItemT) !?snap.Shape {
                     return .{ px + dx * k + dy * s, py - dx * s + dy * k };
                 }
             }.f;
+            // The text stays upright with `-yorigin bottom`.
+            const up = extent.mirrors(w, item);
+            const place = struct {
+                fn f(q: P, py: f64, on: bool) P {
+                    return if (on) .{ q[0], 2 * py - q[1] } else q;
+                }
+            }.f;
             var bls: std.ArrayListUnmanaged([2]P) = .empty;
             for (tc.runs, 0..) |*run, li| {
                 const x0 = e[0] + @import("textedit.zig").lineShift(item, tc, li);
                 const y = e[1] + tc.top(li) + tc.rise(li);
                 const x1 = x0 + @as(f64, @floatFromInt(run.width));
-                try bls.append(a, .{ mapPt(m, turn(c[0], c[1], cs, sn, .{ x0, y })), mapPt(m, turn(c[0], c[1], cs, sn, .{ x1, y })) });
+                try bls.append(a, .{ mapPt(m, place(turn(c[0], c[1], cs, sn, .{ x0, y }), c[1], up)), mapPt(m, place(turn(c[0], c[1], cs, sn, .{ x1, y }), c[1], up)) });
             }
             return .{ .lines = &.{}, .box = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) }, .baselines = bls.items };
         },
@@ -283,10 +290,8 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const use_smart = smart.count() > 0;
     var smart_area = area;
     if (use_smart) {
-        const o = view.origin(w);
-        const ws = view.winSize(w);
-        const z = view.zoom(w);
-        smart_area = .{ @min(area[0], o[0]), @min(area[1], o[1]), @max(area[2], o[0] + ws[0] / z), @max(area[3], o[1] + ws[1] / z) };
+        const o = view.windowBox(w);
+        smart_area = .{ @min(area[0], o[0]), @min(area[1], o[1]), @max(area[2], o[2]), @max(area[3], o[3]) };
     }
     // The items near: from the index, or each item.
     const d = canvas.dataOf(w);

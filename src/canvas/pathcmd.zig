@@ -346,8 +346,10 @@ fn fromText(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!?Value {
     // then the transform of the item.
     const r = std.math.degreesToRadians(item.style.attr.angle);
     const turn = draw.Mat.translate(c[0], c[1]).mul(draw.Mat.rotate(-r)).mul(draw.Mat.translate(-c[0], -c[1]));
+    // The text stays upright with `-yorigin bottom` (`extent.mirrors`).
+    const over: draw.Mat = if (extent.mirrors(w, item)) .{ .a = 1, .b = 0, .c = 0, .d = -1, .e = 0, .f = 2 * c[1] } else .{};
     const t = item.style.attr.transform orelse xform.identity;
-    const m = (draw.Mat{ .a = t[0], .b = t[1], .c = t[2], .d = t[3], .e = t[4], .f = t[5] }).mul(turn);
+    const m = (draw.Mat{ .a = t[0], .b = t[1], .c = t[2], .d = t[3], .e = t[4], .f = t[5] }).mul(over).mul(turn);
     var out: std.ArrayListUnmanaged(pathdata.Seg) = .empty;
     if (along.on(item)) {
         along.outlines(w, item, a, &out) catch return error.OutOfMemory;

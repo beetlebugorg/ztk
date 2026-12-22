@@ -36,6 +36,12 @@
 //! own spans. A glyph at a corner
 //! has the direction of the segment after the corner.
 //!
+//! In a canvas with `-yorigin bottom`, y goes up and the text still reads
+//! as in the window. The track stays in canvas space, and `Walk.spaceAt`
+//! makes the matrix of a unit in the space with negated y and turns it
+//! back, so the matrix has a reflection and each consumer works in canvas
+//! space. `Walk.flip` tells it.
+//!
 //! The texts with one value of `-along` have the same base line. A
 //! `Group` keeps the value, the base item, the track, and the texts, and
 //! `State` finds a group by its value and by its base item. These changes
@@ -580,7 +586,7 @@ pub fn trackOf(w: *Widget, item: *ItemT) !?*const Track {
 // ---- The units of a text ----
 
 /// One cluster of glyphs on the path. Its own space has the x axis along
-/// the path, y down, and the point 0 0 at the middle of the unit on the
+/// the path, y down in the window, and the point 0 0 at the middle of the unit on the
 /// base line of the first line of the text.
 pub const Unit = struct {
     line: usize,
@@ -636,6 +642,8 @@ pub const Walk = struct {
     offset: f64,
     /// The part of the text before its anchor: 0, 0.5, or 1.
     part: f64,
+    /// True when the y of the item goes up in the window.
+    flip: bool,
     line: usize = 0,
     glyph: usize = 0,
     /// The piece of the glyph, and the glyph where the piece ends.
@@ -660,6 +668,7 @@ pub const Walk = struct {
                 .n, .center, .s => 0.5,
                 .ne, .e, .se => 1,
             },
+            .flip = dataOf(w).flip and !@import("layers.zig").onScreen(w, item),
         };
         for (0..tc.runs.len) |li| wk.width = @max(wk.width, wk.lineWidth(li));
         wk.goTo(0);
@@ -699,6 +708,13 @@ pub const Walk = struct {
         const a = &wk.item.style.attr;
         const f = wk.track.frame(wk.track.place(wk.offset, d, wk.part) orelse return null);
         // The normal to the side of the tops of the glyphs is (ty, -tx).
+        if (wk.flip) {
+            // The same with the y of the frame negated, then turned back.
+            const x = f.p[0] - f.t[1] * a.along_normal;
+            const y = f.p[1] + f.t[0] * a.along_normal;
+            if (a.along_align == .none) return .{ 1, 0, 0, -1, x, y };
+            return .{ f.t[0], f.t[1], f.t[1], -f.t[0], x, y };
+        }
         const px = f.p[0] + f.t[1] * a.along_normal;
         const py = f.p[1] - f.t[0] * a.along_normal;
         if (a.along_align == .none) return .{ 1, 0, 0, 1, px, py };
@@ -806,7 +822,8 @@ pub fn corners(m: xform.Mat, r: [4]f64) [4]P {
 }
 
 /// A point of the item in the space of a unit. The space is a turn and a
-/// move, so its inverse is the turn back.
+/// move, or with `Walk.flip` a reflection and a move, so the transpose of
+/// its matrix is the inverse.
 fn local(m: xform.Mat, x: f64, y: f64) P {
     const dx = x - m[4];
     const dy = y - m[5];
