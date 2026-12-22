@@ -365,7 +365,7 @@ test "dialogs: a stub names each proc of the scripts, and loads them at the firs
         \\# Configure is a small proc that loads the scripts.
         \\set before [lsearch -all -inline -not -exact [AllProcs ::] ::tk::fontchooser::Configure]
     );
-    try t.expectEqualStrings("1 0", try h.eval("list [llength [info commands tk_messageBox]] [llength [info procs tk_messageBox]]"));
+    try t.expectEqualStrings("1 1", try h.eval("list [llength [info commands tk_messageBox]] [llength [info procs tk_messageBox]]"));
     // The first call of any of them loads all.
     try t.expectEqualStrings("1", try h.eval("llength [list [::ztk::dialog::InWindow]]"));
     try t.expectEqualStrings("", try h.eval(
@@ -374,14 +374,51 @@ test "dialogs: a stub names each proc of the scripts, and loads them at the firs
         \\set d {}
         \\foreach p $made {if {$p ni $indexed} {lappend d "missing $p"}}
         \\# A proc that this platform does not make is no command after the
-        \\# load, but a file dialog of the backend stays.
-        \\set native {::tk_getOpenFile ::tk_getSaveFile ::tk_chooseDirectory}
+        \\# load.
         \\foreach p $indexed {
-        \\    if {$p ni $made && $p ni $native && [info commands $p] ne ""} {lappend d "stub $p"}
+        \\    if {$p ni $made && [info commands $p] ne ""} {lappend d "stub $p"}
         \\}
         \\join $d "\n"
     ));
     try t.expectEqualStrings("1", try h.eval("llength [info procs tk_messageBox]"));
     // A second load changes nothing.
     try t.expectEqualStrings("", try h.eval("::ztk::priv::loaddialogs"));
+}
+
+test "dialogs: each command is a proc that a script can rename and wrap (#2510)" {
+    const press =
+        \\proc press {} {
+        \\    if {[winfo exists .__tk__messagebox]} {.__tk__messagebox.ok invoke} else {after 20 press}
+        \\}
+        \\proc box {cmd} {after 1 press; after 3000 {set ::ztk::dialog::answer timeout}; $cmd -message hi -type ok}
+        \\set log {}
+        \\
+    ;
+    for ([_][2][]const u8{
+        .{ "box tk_messageBox", "ok" },
+        // A rename before the first use, with a wrapper of the script.
+        .{ "rename tk_messageBox orig; proc tk_messageBox args {lappend ::log wrap; orig {*}$args}; list [box tk_messageBox] [box tk_messageBox] $log", "ok ok {wrap wrap}" },
+        // The same after the first use.
+        .{ "box tk_messageBox; rename tk_messageBox orig; proc tk_messageBox args {lappend ::log wrap; orig {*}$args}; list [box tk_messageBox] [box orig] $log", "ok ok wrap" },
+        // A rename away, and a new proc in its place that calls nothing.
+        .{ "rename tk_messageBox orig; list [box orig] [info commands tk_messageBox]", "ok {}" },
+        .{ "proc tk_messageBox args {return mine}; list [tk_messageBox] [catch {tk_chooseColor -foo 1}] [tk_messageBox]", "mine 1 mine" },
+        // A wrapper stays when another dialog loads the scripts.
+        .{ "rename tk_messageBox orig; proc tk_messageBox args {lappend ::log wrap; orig {*}$args}; catch {tk_chooseColor -foo 1}; list [box tk_messageBox] $log", "ok wrap" },
+        .{ "set r {}; foreach c {tk_messageBox tk_chooseColor tk_getOpenFile tk_getSaveFile tk_chooseDirectory tk_dialog} {lappend r [info procs $c] [info args $c] [expr {[info body $c] ne {}}]}; set r", "tk_messageBox args 1 tk_chooseColor args 1 tk_getOpenFile args 1 tk_getSaveFile args 1 tk_chooseDirectory args 1 tk_dialog {w title text bitmap default args} 1" },
+        .{ "list [catch {tk_dialog .d} e] $e", "1 {wrong # args: should be \"tk_dialog w title text bitmap default ?arg ...?\"}" },
+        .{ "list [catch {tk_messageBox -foo} e] $e [info procs tk_messageBox]", "1 {bad option \"-foo\": must be -default, -detail, -icon, -message, -parent, -title, or -type} tk_messageBox" },
+    }) |c| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        _ = try h.eval(press);
+        t.expectEqualStrings(c[1], h.eval(c[0]) catch |e| {
+            std.debug.print("script {s} failed: {s}\n", .{ c[0], h.it.str(h.it.result) catch "?" });
+            return e;
+        }) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
 }
