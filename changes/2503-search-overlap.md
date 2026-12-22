@@ -1,0 +1,1 @@
+- **`text` `search -overlap`** (ztk#2503): the switch with no `-all` is an error, as in Tk.
