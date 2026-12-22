@@ -1,0 +1,2 @@
+- **A canvas paints an item under one device pixel as one box** (#1269): at a zoom below 1, an item whose box is under one device pixel on both sides is one quad on its pixel, in its fill color, with the alpha times the area that it covers. It makes no triangles and shapes no text. A small rectangle or circle is lighter than before, because its paint covered more than its area. `bbox`, `find`, and `pick` do not change.
+<!-- area: Widgets -->

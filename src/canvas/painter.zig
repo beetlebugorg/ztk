@@ -25,6 +25,7 @@ const xform = @import("xform.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const draw = @import("../draw/draw.zig");
 const pathitem = @import("pathitem.zig");
+const lod = @import("lod.zig");
 const paintlist = @import("paintlist.zig");
 const paints_mod = @import("paints.zig");
 const bitmaps = @import("bitmaps.zig");
@@ -793,7 +794,35 @@ pub const Painter = struct {
         while (i + 1 < c.len) : (i += 2) try out.append(p.gpa, .{ .x = p.xf.x(c[i] + off), .y = p.xf.y(c[i + 1] + off) });
     }
 
+    /// Paints an item whose box is under one device pixel on both sides as
+    /// one box quad (`lod.zig`). False for a larger item, or for one that
+    /// has to paint in full. The quad is the whole pixel at the center of
+    /// the box, with the alpha times the area that the item covers: a quad
+    /// of the size of the item gets more coverage from the renderers than
+    /// its area.
+    fn speck(p: *Painter, it: *ItemT) !bool {
+        // The sides of a box are whole canvas units, so with a unit of one
+        // pixel or more no item is under a pixel.
+        const s = p.xf.s;
+        if (s >= 1) return false;
+        const bx = itemBox(p.w, it) orelse return false;
+        const wd = (@as(f64, @floatFromInt(bx[2])) - @as(f64, @floatFromInt(bx[0]))) * s;
+        const ht = (@as(f64, @floatFromInt(bx[3])) - @as(f64, @floatFromInt(bx[1]))) * s;
+        if (wd >= 1 or ht >= 1) return false;
+        const ink = (try lod.ink(p.gpa, it, colorsOf(p.w, it, p.fg))) orelse return false;
+        const area = @min(ink.area * s * s, wd * ht);
+        const c = ink.color orelse return true;
+        if (!(area > 0)) return true;
+        var cf = colorF(c);
+        cf[3] *= @floatCast(area);
+        const x = @floor(p.xf.x((@as(f64, @floatFromInt(bx[0])) + @as(f64, @floatFromInt(bx[2]))) / 2));
+        const y = @floor(p.xf.y((@as(f64, @floatFromInt(bx[1])) + @as(f64, @floatFromInt(bx[3]))) / 2));
+        try p.add(quad(.{ x, y, 1, 1 }, p.xf.clip, cf));
+        return true;
+    }
+
     pub fn item(p: *Painter, it: *ItemT) !void {
+        if (try p.speck(it)) return;
         switch (it.type) {
             .rectangle, .oval, .polygon, .line, .arc, .path => {},
             else => return p.itemPaint(it),
