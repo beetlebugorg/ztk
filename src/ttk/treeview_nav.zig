@@ -4,9 +4,12 @@
 //! Control-Up and Control-Down go to the first and the last row in the
 //! view, Home and End go to the first and the last sibling, and
 //! Control-Home and Control-End go to the first and the last row. A move
-//! selects the new focus. With Shift the focus stays, and the selection
-//! is the range from the anchor to the row of the move; Shift-Home and
-//! Shift-End reach the first and the last item of the top level.
+//! selects the new focus. With Shift the focus stays, the move starts at
+//! the end of the last range, and the selection is the range from the
+//! anchor to the row of the move; Shift-Home and Shift-End reach the first
+//! and the last item of the top level. With no anchor, Shift has no
+//! effect. Up in the first row and Down in the last row change nothing.
+//! With no focus item, a move starts at the first row.
 //!
 //! With `-selecttype cell` the same keys move the focus cell: Left and
 //! Right go one shown column, Home and End go to the first and the last
@@ -95,27 +98,37 @@ pub fn key(w: *Widget, it: *ztcl.Interp, name: []const u8, state: i64) ztcl.Erro
     if (cellMode(w)) return try cellKey(w, it, name, ctrl, shift);
     const d = tv.data(w);
     const eq = std.mem.eql;
-    if (eq(u8, name, "left") or eq(u8, name, "right")) return false;
+    const side = eq(u8, name, "left") or eq(u8, name, "right");
+    if (side and d.focus != null) return false;
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     const rs = try tv.rows(w, arena.allocator());
     if (rs.len == 0) return true;
-    const cur = d.focus orelse {
-        tv.setFocus(w, rs[0]);
-        _ = tv.see(w, rs[0]);
-        if (tv.selectMode(w) != 0) try tv.choose(w, rs[0], .set);
+    if (side) {
+        // Left on a leaf does nothing. The other cases select the first
+        // row, or its first child, and change its open state.
+        const first = rs[0];
+        const kids = first.children.items.len > 0;
+        const into = name[0] == 'r' and first.open and rs.len > 1 and rs[1].parent == first;
+        if (name[0] == 'l' and !(kids and first.open)) return true;
+        const item = if (into) rs[1] else first;
+        const flip = kids and !into;
+        const id = try it.alloc().dupe(u8, item.id);
+        tv.setFocus(w, item);
+        if (tv.selectMode(w) != 0) try tv.choose(w, item, .set);
+        if (flip) if (tv.data(w).items.get(id)) |x| try tv.toggle(w, x);
         return true;
-    };
-    const at = std.mem.indexOfScalar(*Item, rs, cur) orelse return true;
-    const to = target(w, rs, at, name, ctrl, shift) orelse return false;
+    }
+    const extend = shift and tv.selectMode(w) == 2 and d.anchor != null;
+    var at = if (d.focus) |f| std.mem.indexOfScalar(*Item, rs, f) orelse return true else 0;
+    if (extend) at = std.mem.indexOfScalar(*Item, rs, d.range_end orelse d.anchor.?) orelse
+        std.mem.indexOfScalar(*Item, rs, d.anchor.?) orelse at;
+    const to = target(w, rs, at, name, ctrl, extend) orelse return false;
+    if (to == at and updown and !ctrl) return true;
     const item = rs[to];
     _ = tv.see(w, item);
-    if (shift and tv.selectMode(w) == 2) {
-        // The range from the anchor; the focus stays.
-        const from = (if (d.anchor) |an| std.mem.indexOfScalar(*Item, rs, an) else null) orelse at;
-        if (d.anchor == null) d.anchor = cur;
-        tv.clearSel(w);
-        for (rs[@min(from, to) .. @max(from, to) + 1]) |x| tv.setSel(w, x, true);
+    if (extend and try tv.selectRange(w, d.anchor.?, item)) {
+        d.range_end = item;
         tv.repaint(w);
         return true;
     }
@@ -134,8 +147,14 @@ fn cellKey(w: *Widget, it: *ztcl.Interp, name: []const u8, ctrl: bool, shift: bo
     const cols = try tv.shownCols(w, a);
     if (rs.len == 0 or cols.len == 0) return true;
     const fc: Cell = d.cell_focus orelse .{ .item = d.focus orelse rs[0], .col = cols[0] };
-    const row = std.mem.indexOfScalar(*Item, rs, fc.item) orelse return true;
-    const col = std.mem.indexOfScalar(usize, cols, fc.col) orelse 0;
+    const extend = shift and tv.selectMode(w) == 2 and d.cell_anchor != null;
+    var start = fc;
+    if (extend) {
+        start = d.cell_range_end orelse d.cell_anchor.?;
+        if (std.mem.indexOfScalar(*Item, rs, start.item) == null) start = fc;
+    }
+    const row = std.mem.indexOfScalar(*Item, rs, start.item) orelse return true;
+    const col = std.mem.indexOfScalar(usize, cols, start.col) orelse 0;
     var r = row;
     var c = col;
     if (eq(u8, name, "left")) {
@@ -153,14 +172,17 @@ fn cellKey(w: *Widget, it: *ztcl.Interp, name: []const u8, ctrl: bool, shift: bo
     } else if (eq(u8, name, "down")) {
         r = if (ctrl) page(w, rs.len)[1] else @min(row + 1, rs.len - 1);
     } else return false;
+    if (r == row and !ctrl and (eq(u8, name, "up") or eq(u8, name, "down"))) return true;
     const to: Cell = .{ .item = rs[r], .col = cols[c] };
     _ = tv.see(w, to.item);
-    if (shift and tv.selectMode(w) == 2) {
-        try selectRect(w, a, rs, cols, d.cell_anchor orelse fc, to);
+    if (extend) {
+        try selectRect(w, a, rs, cols, d.cell_anchor.?, to);
+        d.cell_range_end = to;
         return true;
     }
     try sel9.setCellFocus(w, it, to);
     d.cell_anchor = to;
+    d.cell_range_end = to;
     if (tv.selectMode(w) != 0) try sel9.selectCells(w, &.{to});
     return true;
 }
@@ -188,10 +210,12 @@ pub fn clickCell(w: *Widget, it: *ztcl.Interp, cell: Cell, how: Click) ztcl.Erro
         defer arena.deinit();
         const a = arena.allocator();
         try selectRect(w, a, try tv.rows(w, a), try tv.shownCols(w, a), an, cell);
+        d.cell_range_end = cell;
         return;
     };
     try sel9.setCellFocus(w, it, cell);
     d.cell_anchor = cell;
+    d.cell_range_end = cell;
     if (mode == 0) return;
     if (how == .toggle and mode == 2) return try sel9.toggleCell(w, cell);
     try sel9.selectCells(w, &.{cell});

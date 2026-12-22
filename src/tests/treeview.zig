@@ -633,3 +633,84 @@ test "treeview: a Shift-click on a cell keeps the focus cell (#2503)" {
         .{ "event generate .t <Down>; update; .t cellfocus", "b x" },
     });
 }
+
+test "treeview: Shift with Up and Down goes on from the end of the range in 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(click_setup);
+    // The steps of wish 9.1.0.
+    try expectEvals(&h, &.{
+        // With no anchor, Shift has no effect.
+        .{ ".t focus b; .t selection set b; k Shift-Down Shift-Down Shift-Down", "c c {c d} c {c d e} c" },
+        .{ "k Shift-Up Shift-Up Shift-Up", "{c d} c c c {b c} c" },
+        // A script that sets the focus or the selection keeps the range.
+        .{ ".t focus f; k Shift-Down", "c f" },
+        .{ ".t selection set d; k Shift-Down", "{c d} f" },
+        .{ ".t focus a; .t selection anchor e; k Shift-Up", "{d e} a" },
+        // Up in the first row and Down in the last row change nothing.
+        .{ "k Up", "{d e} a" },
+        .{ "k Shift-Down", "e a" },
+        .{ ".t focus f; .t selection set b; k Down End", "b f f f" },
+        .{ "click b; click d Shift-; k Shift-Down", "{b c d e} b" },
+        .{ "click b; click d Control-; k Shift-Down", "{d e} d" },
+        // The item at the end goes away: the move starts at the anchor.
+        .{ "click b; click d Shift-; .t delete d; k Shift-Down", "{b c} b" },
+    });
+}
+
+test "treeview: a key with no focus item starts at the first row in 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(click_setup);
+    _ = try h.eval(".t insert a end -id k; proc n {key open} {.t focus {}; .t selection set {}; .t item a -open $open; list {*}[k $key] [.t item a -open]}");
+    try expectEvals(&h, &.{
+        .{ "n Up 1", "{} {} 1" },
+        .{ "n Down 1", "k k 1" },
+        .{ "n Right 1", "k k 1" },
+        .{ "n Right 0", "a a 1" },
+        .{ "n Left 1", "a a 0" },
+        .{ "n Left 0", "{} {} 0" },
+        .{ "n Home 1", "a a 1" },
+        .{ "n End 1", "f f 1" },
+        .{ "n Control-End 1", "f f 1" },
+    });
+}
+
+test "treeview: Shift with an arrow goes on from the end of the cell range in 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(click_setup);
+    _ = try h.eval(
+        \\.t configure -columns {x y} -selecttype cell; update
+        \\proc c {args} {foreach i $args {event generate .t <$i>}; update; list [.t cellselection] [.t cellfocus]}
+        \\.t cellfocus {b x}; .t cellselection set {{b x}}
+    );
+    try expectEvals(&h, &.{
+        .{ "c Shift-Down", "{{c x}} {c x}" },
+        .{ "c Shift-Down", "{{c x} {d x}} {c x}" },
+        .{ "c Shift-Right", "{{c x} {c y} {d x} {d y}} {c x}" },
+        .{ "c Down", "{{d x}} {d x}" },
+        .{ ".t cellselection anchor {e y}; c Shift-Up", "{{d y} {e y}} {d x}" },
+        .{ ".t cellfocus {a #0}; .t cellselection set {{c x}}; c Up", "{{c x}} {a #0}" },
+        .{ ".t cellfocus {f y}; c Down", "{{c x}} {f y}" },
+    });
+}
+
+test "treeview: 8.6 has Home, End, and the range of Shift, as docs/differences.md says (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(click_setup);
+    try expectEvals(&h, &.{
+        .{ "k End", "f f" },
+        .{ "k Home", "a a" },
+        .{ "k Shift-Down Shift-Down", "{a b} b {a b c} c" },
+        .{ ".t focus {}; .t selection set {}; k Down", "a a" },
+    });
+}

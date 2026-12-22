@@ -80,6 +80,7 @@ pub fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
             if (args.len == 0) return if (d.anchor) |x| Value{ .str = x.id } else Value.empty;
             const t = try it.str(args[0]);
             d.anchor = if (t.len == 0) null else try tv.find(w, it, args[0]);
+            d.range_end = d.anchor;
             return Value.empty;
         },
         .has, .includes => {
@@ -247,6 +248,7 @@ pub fn cellselection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Err
         .anchor => {
             if (args.len == 0) return if (d.cell_anchor) |c| try cellValue(it, d, c) else Value.empty;
             d.cell_anchor = if ((try it.str(args[0])).len == 0) null else try parseCell(w, it, args[0]);
+            d.cell_range_end = d.cell_anchor;
             return Value.empty;
         },
         .has, .includes => {

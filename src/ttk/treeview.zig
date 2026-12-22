@@ -245,6 +245,9 @@ pub const Data = struct {
     focus: ?*Item = null,
     /// The anchor of a range selection with Shift.
     anchor: ?*Item = null,
+    /// The other end of the range, where the next move with Shift starts
+    /// in Tcl 9.
+    range_end: ?*Item = null,
     hover: ?*Item = null,
     /// The column under the pointer, for `current`.
     hover_col: ?usize = null,
@@ -257,6 +260,7 @@ pub const Data = struct {
     enter_cell: ?Cell = null,
     cell_focus: ?Cell = null,
     cell_anchor: ?Cell = null,
+    cell_range_end: ?Cell = null,
     /// A command of Tcl 9 changed the selection: `flushSelect` sends one
     /// `<<TreeviewSelect>>` for it.
     sel_dirty: bool = false,
@@ -473,6 +477,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             }
             d.cell_focus = null;
             d.cell_anchor = null;
+            d.cell_range_end = null;
             tag9.clear(w);
             d.enter_cell = null;
             // The columns with the same id keep their options.
@@ -1286,12 +1291,16 @@ fn removeItem(w: *Widget, item: *Item) void {
     }
     if (d.focus == item) d.focus = null;
     if (d.anchor == item) d.anchor = null;
+    if (d.range_end == item) d.range_end = null;
     if (d.hover == item) d.hover = null;
     if (d.cell_focus) |c| if (c.item == item) {
         d.cell_focus = null;
     };
     if (d.cell_anchor) |c| if (c.item == item) {
         d.cell_anchor = null;
+    };
+    if (d.cell_range_end) |c| if (c.item == item) {
+        d.cell_range_end = null;
     };
     var k: usize = 0;
     while (k < d.cells.count()) {
@@ -2696,12 +2705,14 @@ pub fn choose(w: *Widget, item: *Item, how: Choose) ztcl.Error!void {
         if (tcl9) setFocus(w, item);
         setSel(w, item, !item.sel);
         d.anchor = if (tcl9) item else d.focus orelse item;
+        d.range_end = item;
         return;
     }
     if (how == .extend and mode == 2) {
         const from = if (tcl9) d.anchor else d.focus;
         if (from) |f| if (try selectRange(w, f, item)) {
             d.anchor = f;
+            d.range_end = item;
             return;
         };
     }
@@ -2710,11 +2721,12 @@ pub fn choose(w: *Widget, item: *Item, how: Choose) ztcl.Error!void {
     clearSel(w);
     setSel(w, item, true);
     d.anchor = item;
+    d.range_end = item;
 }
 
 /// Selects the rows from one item to another. Gives false when one of
 /// them does not show.
-fn selectRange(w: *Widget, a: *Item, b: *Item) ztcl.Error!bool {
+pub fn selectRange(w: *Widget, a: *Item, b: *Item) ztcl.Error!bool {
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     const rs = rows(w, arena.allocator()) catch return error.OutOfMemory;
@@ -2774,6 +2786,9 @@ pub fn dropDetachedFocus(w: *Widget) void {
     if (d.focus) |f| if (tree9.isDetached(d, f)) setFocus(w, null);
     if (d.anchor) |f| if (tree9.isDetached(d, f)) {
         d.anchor = null;
+    };
+    if (d.range_end) |f| if (tree9.isDetached(d, f)) {
+        d.range_end = null;
     };
 }
 
