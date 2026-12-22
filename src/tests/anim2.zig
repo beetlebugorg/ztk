@@ -508,3 +508,37 @@ test "anim2: a widget transition of min-width starts no move for a change of bac
     try t.expect(anim.transitionOf(h.app, h.app.find(".f").?) == null);
     try t.expectEqual(@as(u8, 255), h.app.find(".f").?.style.background.r);
 }
+
+test "anim2: a script that a value of an animation runs can cancel and start animations" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set v 0; set log {}
+        \\ttk::progressbar .p -variable v -maximum 100; label .l -text X; pack .p .l; update
+        \\trace add variable v write {ztk::animate cancel $id;#}
+        \\set id [ztk::animate .p -value 50 -maximum 200 -duration 1 -command {lappend log p}]
+        \\set other [ztk::animate .l -padx 50 -duration 5000]
+    );
+    h.head.advance(30);
+    try h.update();
+    // The canceled animation writes no more options, and the other one stays.
+    try t.expectEqualStrings("100", try h.eval("expr {int([.p cget -maximum])}"));
+    try t.expectEqualStrings("1 {}", try h.eval("list [expr {[ztk::animate info] eq $other}] $log"));
+    // The list of the animations grows and moves in the walk.
+    _ = try h.eval(
+        \\trace remove variable v write {ztk::animate cancel $id;#}
+        \\proc more args {
+        \\  trace remove variable ::v write more
+        \\  for {set i 0} {$i < 40} {incr i} { label .m$i -text x; ztk::animate .m$i -padx 9 -duration 1 }
+        \\}
+        \\trace add variable v write more
+        \\ztk::animate .p -value 70 -maximum 200 -duration 1
+    );
+    h.head.advance(30);
+    try h.update();
+    h.head.advance(30);
+    try h.update();
+    try t.expectEqualStrings("200 1", try h.eval("list [expr {int([.p cget -maximum])}] [expr {[ztk::animate info] eq $other}]"));
+    try t.expectEqualStrings("9", try h.eval(".m39 cget -padx"));
+}
