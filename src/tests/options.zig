@@ -374,6 +374,23 @@ test "options: a boolean and an integer are numbers in cget and configure (ztk#8
     });
 }
 
+test "options: a fractional distance and a floating-point option are doubles (ztk#885)" {
+    try expectKinds(&.{
+        // The frame of Tk 8.6 keeps whole pixels.
+        .{ "frame", "-borderwidth", "string cat 2.5", "int 3", "double 2.5" },
+        .{ "button", "-borderwidth", "string cat 2.5", "double 2.5", "double 2.5" },
+        .{ "label", "-padx", "string cat 3m", "text 3m", "text 3m" },
+        .{ "scale", "-to", "string cat 4", "double 4.0", "double 4.0" },
+        .{ "scale", "-to", "", "double 100.0", "double 100.0" },
+        .{ "scale", "-width", "string cat 2.5", "int 3", "double 2.5" },
+        .{ "ttk::scale", "-from", "string cat 3", "int 3", "int 3" },
+        .{ "ttk::scale", "-from", "string cat 2.5", "double 2.5", "double 2.5" },
+        .{ "ttk::scale", "-to", "", "double 1.0", "double 1.0" },
+        .{ "ttk::progressbar", "-maximum", "", "int 100", "double 100.0" },
+        .{ "canvas", "-closeenough", "string cat 2.5", "text 2.5", "text 2.5" },
+    });
+}
+
 test "options: the default and the value in configure are those of Tk (ztk#885)" {
     inline for (.{ .v8_6, .v9_1 }, .{ "int", "text" }) |version, scale| {
         var h: Harness = undefined;
