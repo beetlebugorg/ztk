@@ -598,6 +598,14 @@ fn globMatch(pat: []const u8, s: []const u8) bool {
     return s.len > 0 and s[0] == pat[0] and globMatch(pat[1..], s[1..]);
 }
 
+/// The number of an index. In wish 8.6 only a digit starts one, so ` 1`
+/// and `+1` go on as label patterns.
+fn parseNumber(it: *ztcl.Interp, text: []const u8) ?i64 {
+    const s = if (it.tcl9()) std.mem.trim(u8, text, " ") else text;
+    if (!it.tcl9() and s.len > 0 and (s[0] == '+' or s[0] == ' ')) return null;
+    return std.fmt.parseInt(i64, std.mem.trimEnd(u8, s, " "), 0) catch null;
+}
+
 /// The index of an entry from its Tk form, or -1 for `none`. `end_ok`
 /// lets a number past the end give the last entry, as `wish` does.
 pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64 {
@@ -612,10 +620,10 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64
         const ys = if (std.mem.indexOfScalar(u8, rest, ',')) |c| rest[c + 1 ..] else rest;
         if (std.fmt.parseInt(i32, ys, 0)) |y| return entryAtY(w, y) else |_| {}
     }
-    if (std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0)) |i| {
+    if (parseNumber(it, text)) |i| {
         if (i < 0) return it.failCode("TK MENU INDEX", "bad menu entry index \"{s}\"", .{text});
         return @min(i, n - 1);
-    } else |_| {}
+    }
     // Tk 9.1 reads end-1 and an integer past 64 bits as an index
     // (TkGetIntForIndex in GetMenuIndex of tkMenu.c).
     if (it.tcl9()) if (options.managedIndex9(text, n - 1)) |i| return @min(i, n - 1);
@@ -635,6 +643,22 @@ pub fn usesImage(w: *Widget, name: []const u8) bool {
         if (std.mem.eql(u8, en.get(.image), name) or std.mem.eql(u8, en.get(.selectimage), name)) return true;
     }
     return false;
+}
+
+/// The place of a new entry from the index of `insert`. A number past the
+/// end is the place after the last entry. No entry is an error, with a text
+/// of its own in Tk 8.6.
+fn insertPlace(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!usize {
+    const n: i64 = @intCast(data(w).entries.items.len);
+    if (std.mem.eql(u8, text, "end") or std.mem.eql(u8, text, "last")) return @intCast(n);
+    // At 9.1 the `end` of end-1 is the place after the last entry too.
+    const number: ?i64 = parseNumber(it, text) orelse
+        if (it.tcl9() and std.mem.trim(u8, text, " \t\n").len > 0) options.managedIndex9(text, n) else null;
+    if (number) |i| if (i >= 0) return @intCast(@min(i, n));
+    const i = try parseIndex(w, it, text);
+    if (i >= 0) return @intCast(i);
+    if (it.tcl9()) return it.failCode("TK MENU INDEX", "bad menu entry index \"{s}\"", .{text});
+    return it.failCode("TK MENU INDEX", "bad index \"{s}\"", .{text});
 }
 
 fn entryAt(w: *Widget, i: i64) ?*Entry {
@@ -1125,9 +1149,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "insert")) {
         if (argv.len < 4) return wrong(it, w, "insert index type ?-option value ...?");
-        const idx_text = try it.str(argv[2]);
-        var at: i64 = if (eq(u8, idx_text, "end") or eq(u8, idx_text, "last")) @intCast(d.entries.items.len) else try parseIndex(w, it, idx_text);
-        if (at < 0) at = @intCast(d.entries.items.len);
+        var at: i64 = @intCast(try insertPlace(w, it, try it.str(argv[2])));
         if (hasTearoff(d) and at == 0) at = 1;
         const kind = try kindOf(it, try it.str(argv[3]));
         var id, const rest = try entryId(w, it, argv[4..]);
