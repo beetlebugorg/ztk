@@ -2869,3 +2869,163 @@ test "canvas: a text item under a transform paints its glyphs mapped" {
     const lw = level[2] - level[0];
     try t.expect(wide[2] - wide[0] > 1.8 * lw and wide[2] - wide[0] < 2.2 * lw);
 }
+
+test "canvas: -spans gives the joined text and is an extension option (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "canvas .c; .c create text 5 5 -text plain; llength [.c itemconfigure 1]", "16" },
+        .{ ".c itemcget 1 -spans", "" },
+        .{ ".c itemconfigure 1 -spans {{Hello {fill} red} {{ wide }} {world font {Helvetica 20} baseline 2 underline 1}}; .c itemcget 1 -text", "Hello wide world" },
+        .{ ".c itemcget 1 -spans", "{Hello fill red} {{ wide }} {world font {Helvetica 20} underline 1 baseline 2}" },
+        .{ "lindex [lindex [.c itemconfigure 1] end] 0", "-spans" },
+        // An abbreviation of an option of Tk stays as it is.
+        .{ ".c itemcget 1 -sta", "" },
+        // A copy of an item through its options.
+        .{ "set o {}; foreach e [.c itemconfigure 1] {lappend o [lindex $e 0] [lindex $e 4]}; .c create text 5 5 {*}$o; expr {[.c itemcget 2 -spans] eq [.c itemcget 1 -spans] && [.c bbox 1] eq [.c bbox 2]}", "1" },
+        // A new text, and an empty list, drop the spans.
+        .{ ".c itemconfigure 2 -text new; list [.c itemcget 2 -spans] [llength [.c itemconfigure 2]]", "{} 16" },
+        .{ ".c itemconfigure 1 -spans {}; list [.c itemcget 1 -text] [.c itemcget 1 -spans] [llength [.c itemconfigure 1]]", "{Hello wide world} {} 16" },
+        // The last of `-text` and `-spans` wins, and a span with no text goes.
+        .{ ".c create text 0 0 -text x -spans {{c fill blue} {{}} d} -tags z; list [.c itemcget z -text] [.c itemcget z -spans]", "cd {{c fill blue} d}" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".c itemconfigure 1 -spans {{a fill nocolor}}", "unknown color name \"nocolor\"" },
+        .{ ".c itemconfigure 1 -spans {{a size 2}}", "bad span option \"size\": must be baseline, fill, font, or underline" },
+        .{ ".c itemconfigure 1 -spans {{a fill}}", "bad span \"a fill\": must be a text and a list of options and values" },
+        .{ ".c itemconfigure 1 -spans \\{", "bad spans \"{\": must be a list of spans" },
+        .{ ".c itemconfigure 1 -bogus 1", "unknown option \"-bogus\"" },
+        .{ ".c create line 0 0 1 1 -spans {}", "unknown option \"-spans\"" },
+    });
+    try t.expectEqualStrings("Hello wide world", try h.eval(".c itemcget 1 -text"));
+}
+
+test "canvas: an edit of a text moves its spans and the selection (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "canvas .c; .c create text 5 5 -spans {{ab fill red} {cd} {\u{e9}f fill blue}}; .c index 1 end", "6" },
+        // The style of the character before the insert.
+        .{ ".c insert 1 2 X; .c itemcget 1 -spans", "{abX fill red} cd {\u{e9}f fill blue}" },
+        .{ ".c insert 1 0 Y; .c insert 1 end Z; .c itemcget 1 -spans", "{YabX fill red} cd {\u{e9}fZ fill blue}" },
+        .{ ".c itemcget 1 -text", "YabXcd\u{e9}fZ" },
+        .{ ".c icursor 1 7; .c select from 1 3; .c select to 1 6; .c insert 1 5 {1 2}; list [.c index 1 insert] [.c index 1 sel.first] [.c index 1 sel.last]", "10 3 9" },
+        .{ ".c itemcget 1 -spans", "{YabX fill red} {{c1 2d}} {\u{e9}fZ fill blue}" },
+        // A cut over three spans.
+        .{ ".c dchars 1 2 9; list [.c itemcget 1 -spans] [.c index 1 insert]", "{{Ya fill red} {fZ fill blue}} 2" },
+        .{ ".c rchars 1 1 1 {new }; .c itemcget 1 -spans", "{{Ynew } fill red} {fZ fill blue}" },
+        // The last characters leave the style of the first span.
+        .{ ".c dchars 1 0 end; list [.c itemcget 1 -text] [.c itemcget 1 -spans]", "{} {{{} fill red}}" },
+        .{ ".c insert 1 0 again; .c itemcget 1 -spans", "{again fill red}" },
+        // The history puts the spans back, also none.
+        .{ ".c create text 0 0 -text plain; .c history on; .c insert 1 end !; .c itemconfigure 2 -spans {{x fill red}}; .c history mark; .c history undo; list [.c itemcget 1 -spans] [.c itemcget 2 -text] [.c itemcget 2 -spans]", "{{again fill red}} plain {}" },
+        .{ ".c history redo; list [.c itemcget 1 -spans] [.c itemcget 2 -spans]", "{{again! fill red}} {{x fill red}}" },
+    });
+}
+
+/// A copy of the quads of the last frame with no clip: the clip depends on
+/// whether the canvas keeps its paint for the next frames.
+fn frameQuads(h: *Harness, out: *[256]scene.Quad) []scene.Quad {
+    const qs = h.app.lastScene().quads.items;
+    const n = @min(qs.len, out.len);
+    @memcpy(out[0..n], qs[0..n]);
+    for (out[0..n]) |*q| q.clip = @splat(0);
+    return out[0..n];
+}
+
+test "canvas: spans of one font give the box and the quads of a plain item (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 300 -height 200 -highlightthickness 0 -borderwidth 0 -background white
+        \\pack .c
+        \\proc plain {args} {.c delete all; .c create text 150 100 -text "Some words\n\nof a\ttext" -font {Helvetica 13} -fill red {*}$args; .c select from all 2; .c select to all 14; update; .c bbox all}
+        \\proc styled {args} {.c delete all; .c create text 150 100 -spans [list [list "Some words\n\nof a\ttext" font {Helvetica 13} fill red]] -font {Helvetica 13} {*}$args; .c select from all 2; .c select to all 14; update; .c bbox all}
+    );
+    for ([_][]const u8{ "", "-width 60 -justify right", "-anchor se -justify center", "-angle 30", "-transform {1.5 0 0 1.5 -80 -60}", "-stipple gray50", "-opacity 0.5", "-underline 3" }) |extra| {
+        var buf: [2][256]scene.Quad = undefined;
+        var line: [128]u8 = undefined;
+        const box = try t.allocator.dupe(u8, try h.eval(try std.fmt.bufPrint(&line, "plain {s}", .{extra})));
+        defer t.allocator.free(box);
+        const a = frameQuads(&h, &buf[0]);
+        t.expectEqualStrings(box, try h.eval(try std.fmt.bufPrint(&line, "styled {s}", .{extra}))) catch |e| {
+            std.debug.print("options {s}\n", .{extra});
+            return e;
+        };
+        const b = frameQuads(&h, &buf[1]);
+        t.expectEqualSlices(u8, std.mem.sliceAsBytes(a), std.mem.sliceAsBytes(b)) catch |e| {
+            std.debug.print("options {s}\n", .{extra});
+            return e;
+        };
+    }
+}
+
+test "canvas: spans of several fonts share a base line, and the caret follows (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 300 -height 200 -highlightthickness 0 -borderwidth 0 -background white
+        \\pack .c
+        \\proc size {i} {lassign [.c bbox $i] a b c d; list [expr {$c - $a}] [expr {$d - $b}]}
+        \\.c create text 10 10 -anchor nw -tags small -font {Helvetica 10} -text ab
+        \\.c create text 10 10 -anchor nw -tags big -font {Helvetica 30} -text cd
+        \\.c create text 10 10 -anchor nw -tags two -font {Helvetica 10} -spans {{ab} {cd font {Helvetica 30}}}
+        \\.c create text 10 10 -anchor nw -tags lines -font {Helvetica 10} -spans [list ab {cd font {Helvetica 30}} [list "\nxy"]]
+        \\.c create text 10 10 -anchor nw -tags up -font {Helvetica 10} -spans {{ab} {cd baseline 5}}
+        \\update
+        \\lassign [size small] sw sh; lassign [size big] bw bh
+        \\lassign [size two] tw th; lassign [size lines] lw lh; lassign [size up] uw uh
+    );
+    try expectAll(&h, &.{
+        .{ "expr {abs($tw - $sw - $bw) <= 2}", "1" },
+        .{ "expr {$th == $bh}", "1" },
+        // The second line has the height of its own font.
+        .{ "expr {$lh == $bh + $sh}", "1" },
+        .{ "expr {$uh == $sh + 5}", "1" },
+        // The characters under points of both fonts and of the second line.
+        .{ ".c index two @11,12", "0" },
+        .{ ".c index two @[expr {10 + $sw + $bw - 4}],12", "3" },
+        .{ ".c index lines @[expr {10 + $sw + 4}],12", "2" },
+        .{ ".c index lines @11,[expr {10 + $bh + 3}]", "5" },
+        // The wrap breaks with the widths of each font.
+        .{ ".c delete all; .c create text 0 0 -anchor nw -width 100 -font {Helvetica 10} -text {aa bb cc}; .c create text 0 0 -anchor nw -width 100 -font {Helvetica 10} -spans {{{aa }} {{bb cc} font {Helvetica 40}}}; lassign [size 6] - h1; lassign [size 7] - h2; lassign [.c bbox 7] - - x -; list [expr {$h1 < 30}] [expr {$h2 > 100}] [expr {$x <= 102}]", "1 1 1" },
+    });
+    // The caret at the change of the font is at the end of the small text.
+    _ = try h.eval(
+        \\.c delete all
+        \\.c configure -insertbackground red -insertwidth 2
+        \\.c create text 10 10 -anchor nw -font {Helvetica 10} -spans {{ab} {cd font {Helvetica 30}}}
+        \\.c focus all; focus -force .c; .c icursor all 2; update
+    );
+    const caret = redBoxes(&h);
+    const x = 10 + try std.fmt.parseFloat(f32, try h.eval("expr {$sw - 2}"));
+    try t.expect(@abs(caret[0] + 1 - x) <= 2);
+    try t.expectApproxEqAbs(try std.fmt.parseFloat(f32, try h.eval("set bh")), caret[3] - caret[1], 2);
+}
+
+test "canvas: the exports have a text for each span (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100
+        \\pack .c
+        \\.c create text 10 20 -anchor nw -fill {} -spans {{{one }} {two fill #ff0000 font {Helvetica 20 bold} underline 1} {three fill #0000ff}}
+        \\update
+        \\set svg [.c svg]
+        \\set ps [.c postscript]
+    );
+    try expectAll(&h, &.{
+        // The first span has the empty fill of the item, so it is left out.
+        .{ "regexp -all {<text} $svg", "2" },
+        .{ "regexp {fill=\"#ff0000\"[^>]*>two</text>} $svg", "1" },
+        .{ "regexp {fill=\"#0000ff\"[^>]*>three</text>} $svg", "1" },
+        .{ "regexp {\\(two\\)} $ps", "1" },
+        .{ "regexp {\\(one \\)} $ps", "0" },
+        .{ ".c itemconfigure 1 -angle 90; regexp {90 rotate 0 0 moveto \\[\\(two\\)\\] cstringshow} [.c postscript -dialect tk]", "1" },
+    });
+}
