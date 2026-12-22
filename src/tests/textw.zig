@@ -1432,3 +1432,15 @@ test "textw: insert of an empty text makes its tags (ztk#2503)" {
         .{ ".t edit modified", "0" },
     });
 }
+
+test "textw: search -overlap needs -all (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 aaa");
+    try expectErrors(&h, &.{
+        .{ ".t search -overlap a bad", "the \"-overlap\" option requires the \"-all\" option to be present" },
+        .{ ".t search -overlap a", "wrong # args: should be \".t search ?switches? pattern index ?stopIndex?\"" },
+    });
+    try t.expectEqualStrings("1.0 1.1", try h.eval(".t search -overlap -all aa 1.0"));
+}
