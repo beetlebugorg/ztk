@@ -518,3 +518,24 @@ test "pack and grid: propagate 0 after a layout keeps the size of the content" {
         .{ "box .f 40 40; box .f.a 90 70; pack .f.a; pack .f; update; pack propagate .f 0; .f configure -bg red; update; g .f", "40x40,1" },
     });
 }
+
+test "pack: a container in another toplevel is an error" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each expected value is the output of wish 8.6.16.
+    const cases = [_][2][]const u8{
+        .{ "frame .a; toplevel .t; catch {pack .a -in .t} e; set e", "can't pack .a inside .t" },
+        .{ "frame .a; toplevel .t; frame .t.f; catch {pack .a -in .t.f} e; set e", "can't pack .a inside .t.f" },
+        .{ "frame .a; toplevel .t; frame .t.f; pack .t.f; catch {pack .a -after .t.f} e; set e", "can't pack .a inside .t" },
+        .{ "frame .a; toplevel .t; catch {place .a -in .t} e; set e", "can't place .a relative to .t" },
+        .{ "frame .a; frame .b; pack .a -in .b; toplevel .t; frame .t.a; frame .t.b; pack .t.a -in .t.b; pack slaves .t.b", ".t.a" },
+    };
+    for (cases) |c| {
+        _ = try h.eval("destroy {*}[winfo children .]; update");
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
