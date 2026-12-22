@@ -1,0 +1,1 @@
+- **`ttk::combobox` `current`** (ztk#2503): an error of a write trace of `-textvariable` is the error of `current N`, as in Tk. The value stays.
