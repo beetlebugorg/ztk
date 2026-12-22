@@ -163,8 +163,12 @@ test "textw: tags, their ranges, and their options" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // The relief of sel is the one of Tk on X11; Windows has its own.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     _ = try h.eval("text .t; .t insert end \"hello world\\nsecond line\\nthird\"");
     try expectEvals(&h, &.{
+        .{ "set ::ztk::priv::windowingsystem win32; text .w; .w tag configure sel -relief", "-relief {} {} {} flat" },
+        .{ "destroy .w; set ::ztk::priv::windowingsystem x11", "x11" },
         .{ ".t tag names", "sel" },
         .{ ".t tag configure sel -background", "-background {} {} {} #c3c3c3" },
         .{ ".t tag configure sel -relief", "-relief {} {} {} raised" },
