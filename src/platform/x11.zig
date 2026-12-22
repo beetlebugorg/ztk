@@ -26,7 +26,9 @@
 //! of the owner read the settings again. A new scale gives each window the
 //! same logical size in the new device pixels and a `scale` event. Each
 //! change gives an `appearance` event, and the core takes the anti-aliasing
-//! and the hinting from `fontRender`. The sizes of the window and the positions of the pointer
+//! and the hinting from `fontRender`. Less motion (ztk#68) is
+//! `Gtk/EnableAnimations` of XSETTINGS, else the setting of the settings
+//! portal, read once over the session bus. The sizes of the window and the positions of the pointer
 //! are in device pixels on the wire and in logical pixels in the events.
 //! The clipboard is the `CLIPBOARD` selection of the ICCCM, with text of
 //! the targets `UTF8_STRING`, `STRING`, and `TEXT`. An unmapped window of
@@ -91,9 +93,14 @@ pub const Options = struct {
     cursor_size: ?u32 = null,
     cursor_path: ?[]const u8 = null,
     home: ?[]const u8 = null,
+    /// The address of the session bus (DBUS_SESSION_BUS_ADDRESS), for the
+    /// setting for less motion of the settings portal. Null: none.
+    bus_address: ?[]const u8 = null,
 };
 
 const xft = @import("linux/xft.zig");
+const dbus = @import("dbus.zig");
+const portal = @import("portal.zig");
 const FontSettings = @import("../text/fontrender.zig").Settings;
 
 const Op = struct {
@@ -298,6 +305,12 @@ pub const X11 = struct {
     xft: FontSettings = .{},
     /// The owner of the selection `_XSETTINGS_S0`, or 0.
     xsettings_owner: u32 = 0,
+    /// Less motion from XSETTINGS (`Gtk/EnableAnimations`), or null.
+    motion_xs: ?bool = null,
+    /// Less motion from the settings portal, read once when XSETTINGS
+    /// has none. Null: no portal or no setting.
+    motion_bus: ?bool = null,
+    motion_bus_read: bool = false,
     /// The atoms `_XSETTINGS_S0`, `_XSETTINGS_SETTINGS`, and `MANAGER`.
     xsettings_sel: u32 = 0,
     xsettings_prop: u32 = 0,
@@ -396,6 +409,7 @@ pub const X11 = struct {
         .setCursor = vSetCursor,
         .setWindowState = vSetWindowState,
         .fontRender = vFontRender,
+        .reducedMotion = vReducedMotion,
     };
 
     /// The size of the screen in logical pixels (ztk#1482).
@@ -638,6 +652,7 @@ pub const X11 = struct {
             // PropertyChange for the settings, StructureNotify for its end.
             if (owner != 0) _ = x.send(Op.change_window_attributes, 0, &.{ owner, 0x800, property_change | structure_notify }, "") catch {};
         }
+        x.motion_xs = null;
         if (owner == 0) return res;
         // GetProperty of any type (0).
         const seq = x.send(Op.get_property, 0, &.{ owner, x.xsettings_prop, 0, 0, 1 << 16 }, "") catch return res;
@@ -645,6 +660,7 @@ pub const X11 = struct {
         defer x.gpa.free(r);
         const n = std.mem.readInt(u32, r[16..20], .little);
         if (r[1] != 8 or 32 + @as(usize, n) > r.len) return res;
+        x.motion_xs = xft.reducedMotion(r[32..][0..n]);
         return xft.fromXsettings(r[32..][0..n]).over(res);
     }
 
@@ -664,8 +680,9 @@ pub const X11 = struct {
     /// keeps the logical size of each window; each change gives an
     /// `appearance` event.
     fn settingsChanged(x: *X11) void {
+        const motion = x.motion_xs;
         const now = x.readSettings();
-        if (std.meta.eql(now, x.xft)) return;
+        if (std.meta.eql(now, x.xft) and motion == x.motion_xs) return;
         x.xft = now;
         const scale = scaleOf(now);
         if (scale != x.scale) {
@@ -677,6 +694,21 @@ pub const X11 = struct {
             }
         }
         if (x.wins.items.len > 0) x.push(.{ .appearance = .{ .window = x.wins.items[0].win } });
+    }
+
+    /// Less motion: `Gtk/EnableAnimations` of XSETTINGS, which changes
+    /// live, else the settings portal, read once over the session bus.
+    fn vReducedMotion(ptr: *anyopaque) bool {
+        const x = self(ptr);
+        if (x.motion_xs) |v| return v;
+        if (!x.motion_bus_read) {
+            x.motion_bus_read = true;
+            if (x.opts.bus_address) |addr| if (dbus.Conn.connect(x.gpa, addr)) |bus| {
+                defer bus.deinit();
+                x.motion_bus = portal.reducedMotion(x.gpa, bus);
+            } else |_| {};
+        }
+        return x.motion_bus orelse false;
     }
 
     fn vFontRender(ptr: *anyopaque) FontSettings {

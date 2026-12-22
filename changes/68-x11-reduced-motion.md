@@ -1,0 +1,1 @@
+- **Reduced motion on X11** (#68): `ztk::animate` follows the setting of the desktop for less motion on X11 too: `Gtk/EnableAnimations` of XSETTINGS, which changes live, else the settings portal.

@@ -1688,6 +1688,7 @@ fn mainHost(init: std.process.Init) !void {
             .cursor_size = if (init.environ_map.get("XCURSOR_SIZE")) |s| std.fmt.parseInt(u32, s, 10) catch null else null,
             .cursor_path = init.environ_map.get("XCURSOR_PATH"),
             .home = init.environ_map.get("HOME"),
+            .bus_address = init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"),
         }) catch |e| fail(err, "ztk: cannot use the X display: {s}\n", .{@errorName(e)});
         platform = xc.?.platform();
     } else if (ztk.wayland_enabled) {
