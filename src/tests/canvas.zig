@@ -3255,6 +3255,21 @@ test "canvas: the search finds an image, a bitmap, and a window with no content 
     });
 }
 
+test "canvas: a raw curve with too few points takes the first ones again (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create line 10 100 60 10 150 180 -smooth raw; list [ov 60 72 70 80] [ov 74 110 86 120]
+            ,
+            "1 1",
+        },
+        .{
+            \\.c create line 10 100 60 10 120 20 150 100 100 180 -smooth raw; list [ov 44 140 48 148] [ov 56 10 62 20]
+            ,
+            "0 1",
+        },
+    });
+}
+
 test "canvas: <Enter> on a smooth line comes on its curve (ztk#2502)" {
     var h: Harness = undefined;
     try h.init();
