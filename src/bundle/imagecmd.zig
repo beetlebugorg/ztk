@@ -7,9 +7,9 @@
 //!
 //! The order of `write`: it reads the objects of udisks2, takes the disk
 //! (DEVICE, else the one removable disk) and refuses a disk that is not
-//! removable or that has a partition on a path of the system, shows the
-//! disk, its size, its drive, and the labels on it, and asks for `yes`.
-//! Then it unmounts the disk, writes the image with its progress, syncs,
+//! removable or that the system uses, shows the disk, its size, its drive,
+//! and each partition with its label and mount points, and asks for `yes`.
+//! Then it checks that the disk is still the same, unmounts it, writes the image with its progress, syncs,
 //! and powers the drive off. `--yes` answers the question, but only with
 //! a DEVICE, so a script never writes a disk that it did not name.
 //!
@@ -32,9 +32,12 @@ pub const usage =
     \\`write` writes a disk image, such as the SD card of
     \\`ztk bundle --target pi-zero2 -o app.img`, to a removable disk: an SD
     \\card in a reader, or a USB stick. With no DEVICE it takes the one
-    \\removable disk. It shows the disk, its size, and the labels on it, and
-    \\asks before it erases it. It never writes a disk that is not removable
-    \\or that has a partition mounted on a path of the system. After the
+    \\removable disk. It shows the disk, its size, and each partition with its
+    \\label and mount points, and asks before it erases it. It never writes a
+    \\disk that is not removable or that the system uses: a device of the
+    \\system, an unlocked encrypted device, a RAID or LVM member, active swap,
+    \\or a mount outside /media, /run/media, and /mnt. It writes nothing when
+    \\the disk changes after the question or is busy. After the
     \\write it syncs and powers the drive off, so the card can come out.
     \\`list` gives the removable disks.
     \\
@@ -101,13 +104,6 @@ fn readInventory(a: std.mem.Allocator, c: *dbus.Conn, err: *Io.Writer) !?udisks.
     };
 }
 
-/// A size in MiB or GiB with one decimal.
-fn human(buf: []u8, n: u64) []const u8 {
-    const gib: f64 = @as(f64, @floatFromInt(n)) / (1 << 30);
-    if (gib >= 1) return std.fmt.bufPrint(buf, "{d:.1} GiB", .{gib}) catch "?";
-    return std.fmt.bufPrint(buf, "{d} MiB", .{n >> 20}) catch "?";
-}
-
 fn list(a: std.mem.Allocator, env: *const std.process.Environ.Map, out: *Io.Writer, err: *Io.Writer) !u8 {
     const c = (try connect(a, env, err)) orelse return 1;
     defer c.deinit();
@@ -118,7 +114,7 @@ fn list(a: std.mem.Allocator, env: *const std.process.Environ.Map, out: *Io.Writ
     for (disks) |b| {
         var sb: [32]u8 = undefined;
         const d = inv.driveOf(b).?;
-        try out.print("{s}  {s}  {s} {s}\n", .{ b.device, human(&sb, b.size), d.vendor, d.model });
+        try out.print("{s}  {s}  {s} {s}\n", .{ b.device, udisks.human(&sb, b.size), d.vendor, d.model });
     }
     return 0;
 }
@@ -155,14 +151,14 @@ fn write(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, imag
     defer c.deinit();
     var inv = (try readInventory(a, c, err)) orelse return 1;
     defer inv.deinit();
-    var why: []const u8 = "";
+    var why: udisks.Refusal = .{};
     var plan = (try udisks.choose(a, &inv, dev, size, &why)) orelse {
-        try err.print("ztk image: {s}: {s}\n", .{ dev orelse "no disk", why });
+        try err.print("ztk image: {s}: {f}\n", .{ dev orelse "no disk", why });
         if (dev == null) {
             const disks = try udisks.candidates(a, &inv);
             for (disks) |b| {
                 var sb: [32]u8 = undefined;
-                try err.print("  {s}  {s}\n", .{ b.device, human(&sb, b.size) });
+                try err.print("  {s}  {s}\n", .{ b.device, udisks.human(&sb, b.size) });
             }
         }
         return 1;
@@ -170,12 +166,8 @@ fn write(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, imag
     defer plan.deinit(a);
     var sb: [32]u8 = undefined;
     var ib: [32]u8 = undefined;
-    try err.print("ztk image: write {s} ({s}) to {s}: {s} {s}, {s}\n", .{ image, human(&ib, size), plan.disk.device, plan.drive.vendor, plan.drive.model, human(&sb, plan.disk.size) });
-    if (plan.labels.items.len > 0) {
-        try err.writeAll("  on it now:");
-        for (plan.labels.items) |l| try err.print(" {s}", .{l});
-        try err.writeAll("\n");
-    }
+    try err.print("ztk image: write {s} ({s}) to {s}: {s} {s}, {s}\n", .{ image, udisks.human(&ib, size), plan.disk.device, plan.drive.vendor, plan.drive.model, udisks.human(&sb, plan.disk.size) });
+    try plan.describe(err);
     if (!yes) {
         if (!(Io.File.stdin().isTty(io) catch false)) {
             try err.writeAll("ztk image: no terminal for the question: give the DEVICE and --yes\n");
@@ -196,11 +188,16 @@ fn write(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, imag
         }
     }
     var bar: Bar = .{ .err = err };
-    udisks.write(c, a, &plan, src, size, .{ .ctx = &bar, .f = Bar.step }) catch |e| {
-        try err.print("\nztk image: the write to {s} stopped: {s}\n", .{ plan.disk.device, switch (e) {
-            error.CallFailed => "udisks2 refused it (no right from polkit, or the disk is busy)",
-            else => @errorName(e),
-        } });
+    udisks.write(c, a, &plan, src, size, .{ .ctx = &bar, .f = Bar.step }, &why) catch |e| {
+        switch (e) {
+            error.Refused => try err.print("ztk image: nothing written: {f}\n", .{why}),
+            error.CallFailed => if (std.mem.eql(u8, c.errorName(), "org.freedesktop.DBus.Error.UnknownMethod"))
+                try err.writeAll("ztk image: nothing written: this udisks2 cannot open a disk with no other user: it needs udisks2 2.7.3 or later\n")
+            else
+                try err.print("ztk image: nothing written: udisks2 refused {s} (it is busy, or polkit gave no right): {s}: {s}\n", .{ plan.disk.device, c.errorName(), c.errorText() }),
+            error.ReadFailed, error.WriteFailed, error.SyncFailed => try err.print("\nztk image: the write to {s} stopped: {s}\n", .{ plan.disk.device, @errorName(e) }),
+            else => try err.print("ztk image: nothing written to {s}: {s}\n", .{ plan.disk.device, @errorName(e) }),
+        }
         return 1;
     };
     try err.writeAll("\n");

@@ -454,6 +454,9 @@ pub const Conn = struct {
     unix_fds: bool = false,
     /// The descriptors that came with the messages, oldest first.
     fds: std.ArrayListUnmanaged(i32) = .empty,
+    /// The error reply of the last `call`, when it gave
+    /// `error.CallFailed`.
+    failed: ?Message = null,
 
     pub const Objects = struct {
         ctx: *anyopaque,
@@ -512,6 +515,7 @@ pub const Conn = struct {
         const c = try gpa.create(Conn);
         c.* = .{ .gpa = gpa, .fd = fd, .unix_fds = o.unix_fds };
         errdefer {
+            c.clearFailed();
             _ = linux.close(fd);
             gpa.destroy(c);
         }
@@ -536,6 +540,7 @@ pub const Conn = struct {
         _ = linux.close(c.fd);
         for (c.pending.items) |m| m.deinit(c.gpa);
         c.pending.deinit(c.gpa);
+        c.clearFailed();
         c.gpa.free(c.unique);
         c.gpa.destroy(c);
     }
@@ -670,21 +675,41 @@ pub const Conn = struct {
     }
 
     /// Sends a method call and gives its reply. An error reply gives
-    /// `error.CallFailed`. A method call to us gets an error reply, as the
+    /// `error.CallFailed`, and `errorName` and `errorText` give its name
+    /// and its text until the next call. A method call to us gets an error reply, as the
     /// specification asks of a client with no objects.
     pub fn call(c: *Conn, m: Call, timeout_ms: i32) Error!Message {
+        c.clearFailed();
         const serial = try c.send(m);
         while (true) {
             const msg = try c.read(timeout_ms);
             if ((msg.type == .method_return or msg.type == .@"error") and msg.reply_serial == serial) {
                 if (msg.type == .@"error") {
-                    msg.deinit(c.gpa);
+                    c.failed = msg;
                     return error.CallFailed;
                 }
                 return msg;
             }
             c.other(msg);
         }
+    }
+
+    fn clearFailed(c: *Conn) void {
+        if (c.failed) |m| m.deinit(c.gpa);
+        c.failed = null;
+    }
+
+    /// The D-Bus name of the error of the last call, or "".
+    pub fn errorName(c: *const Conn) []const u8 {
+        return if (c.failed) |m| m.error_name else "";
+    }
+
+    /// The text of the error of the last call, or "".
+    pub fn errorText(c: *const Conn) []const u8 {
+        const m = c.failed orelse return "";
+        if (m.signature.len == 0 or m.signature[0] != 's') return "";
+        var r = m.reader();
+        return r.string() catch "";
     }
 
     /// A message that is not the reply of a call: a signal waits in
