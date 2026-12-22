@@ -370,11 +370,11 @@ const Pen = struct {
     fn linePath(p: *Pen, c: []const f64, smooth: items.Smooth, closed: bool) !void {
         const gpa = p.w.app.gpa;
         const n = c.len / 2;
-        if (smooth == .raw and n >= 4) {
+        if (smooth == .raw and n >= 3) {
             try p.pt(c[0], c[1]);
             try p.out.put("moveto\n");
-            var i: usize = 1;
-            while (i + 2 < n) : (i += 3) try p.curve(.{ c[2 * i], c[2 * i + 1] }, .{ c[2 * i + 2], c[2 * i + 3] }, .{ c[2 * i + 4], c[2 * i + 5] });
+            var i: usize = 0;
+            while (items.rawCurve(c, closed, i)) |q| : (i += 1) try p.curve(q[1], q[2], q[3]);
             return;
         }
         if (smooth == .bezier and n >= 3) {
