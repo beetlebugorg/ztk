@@ -458,6 +458,14 @@ test "callback: a window in two managers of one kind leaves the first one" {
     , "{} .f {} {}");
 }
 
+test "callback: an error of a write trace during menu add keeps the entry" {
+    try expectScript(true,
+        \\trace add variable c write {error boom;#}
+        \\menu .m -tearoff 0
+        \\list [catch {.m add checkbutton -label Check -variable c} m] $m [.m entrycget 0 -label]
+    , "0 e001 Check");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
