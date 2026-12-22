@@ -49,6 +49,10 @@ pub const Manager = struct {
     /// True for pack and grid: two such managers can share a container
     /// while one of them does not propagate.
     shares: bool = false,
+    /// True for a manager that shares its container with a manager that
+    /// `shares`, as a `ttk::notebook` does with pack: its pages do not
+    /// count as content for the `claim` of the other one.
+    coexists: bool = false,
 };
 
 /// True when `c` is `w`, or when `c` is inside `w` through the chain of
@@ -484,11 +488,27 @@ pub fn failLoop(it: *ztcl.Interp, w: *const Widget, c: *const Widget) ztcl.Error
 /// column. As in Tk, pack and grid each keep their settings in one
 /// container, and `checkShare` tests whether both can have content there.
 /// They also keep settings in a container with the content of another
-/// manager, such as a notebook. Another manager with no content lets go
-/// of `c` first, and one with content gives the message of `wish`.
+/// manager, such as a panedwindow. A notebook shares its container with the
+/// content of pack or grid. Another manager with no content lets go of `c`
+/// first, and one with content gives the message of `wish`.
 pub fn claim(c: *Widget, m: *const Manager) ztcl.Error!void {
     if (c.container_manager == m or c.shared_manager == m) return;
     const old = c.container_manager orelse return;
+    const with_pages = m.coexists or old.coexists or (if (c.shared_manager) |y| y.coexists else false);
+    if (with_pages and (m.coexists or m.shares) and (old.coexists or old.shares)) {
+        const second = c.shared_manager orelse {
+            c.shared_manager = m;
+            return;
+        };
+        // There are two slots: one of the two with no content lets go.
+        for ([_]*const Manager{ second, old }) |x| {
+            if (contentOf(c, x)) continue;
+            x.release(c);
+            c.shared_manager = m;
+            return;
+        }
+        return conflict(c, m, if (old.coexists) second else old);
+    }
     if (m.shares and c.shared_manager == null and (old.shares or contentOf(c, old))) {
         c.shared_manager = m;
         return;
@@ -506,6 +526,7 @@ pub fn claim(c: *Widget, m: *const Manager) ztcl.Error!void {
 pub fn checkShare(c: *Widget, m: *const Manager, adding: bool, on: bool) ztcl.Error!void {
     const other = if (c.container_manager == m) c.shared_manager else if (c.shared_manager == m) c.container_manager else null;
     const o = other orelse return;
+    if (o.coexists or m.coexists) return;
     if (!on or !(adding or contentOf(c, m))) return;
     if (contentOf(c, o) and propagatesOf(c, o)) return conflict(c, m, o);
 }

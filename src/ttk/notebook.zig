@@ -521,12 +521,11 @@ fn release(w: *Widget) void {
         const d = data(w);
         while (d.tabs.items.len > 0) removeTab(w, d.tabs.items.len - 1);
     }
-    w.container_manager = null;
-    w.container_data = null;
+    layout.dropData(w, &manager);
 }
 
 fn hasContent(w: *const Widget) bool {
-    if (w.container_manager != &manager) return false;
+    if (layout.dataOf(w, &manager) == null) return false;
     return data(w).tabs.items.len > 0;
 }
 
@@ -534,7 +533,7 @@ fn propagates(_: *const Widget) bool {
     return true;
 }
 
-pub const manager: layout.Manager = .{ .name = "notebook", .measure = measure, .arrange = arrange, .forget = forgetManaged, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget };
+pub const manager: layout.Manager = .{ .name = "notebook", .measure = measure, .arrange = arrange, .forget = forgetManaged, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget, .coexists = true };
 
 /// The container of a pane: a pane can be a descendant of the parent of
 /// the container, not only a child.
@@ -958,13 +957,13 @@ fn tclError(w: *Widget, it: *ztcl.Interp, c: *Widget, e: Error) ztcl.Error {
 
 /// Makes `c` the page of a new tab at `at`.
 fn manage(w: *Widget, c: *Widget, at: usize) ztcl.Error!*Tab {
-    if (w.container_manager != &manager) {
-        try layout.claim(w, &manager);
-        w.container_manager = &manager;
-        w.container_data = w.data;
-    }
-    // A page has one manager, so it leaves another notebook too.
+    // A page has one manager, so it leaves another notebook too. It leaves
+    // first: the old manager can be the one of the content of `w`.
     if (c.manager) |m| if (m != &manager or c.manager_data != @as(?*anyopaque, w)) m.forget(c);
+    if (layout.dataOf(w, &manager) == null) {
+        try layout.claim(w, &manager);
+        layout.setData(w, &manager, w.data.?);
+    }
     const d = data(w);
     const t = try w.app.gpa.create(Tab);
     t.* = .{ .w = c };

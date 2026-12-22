@@ -401,3 +401,29 @@ test "notebook: a disabled tab is not the current tab (#2503)" {
         });
     }
 }
+
+test "notebook: pack takes a page, and add takes it back (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        _ = try h.eval("ttk::notebook .n; pack .n; foreach i {a b} {.n add [frame .n.$i -width 50 -height 50] -text $i}; update");
+        try expectEvals(&h, &.{
+            .{ "pack .n.a; list [.n tabs] [winfo manager .n.a] [.n select]", ".n.b pack .n.b" },
+            .{ "update; winfo ismapped .n.a", "1" },
+            // The page leaves the notebook before the error of grid.
+            .{ "list [catch {grid .n.b}] [.n tabs]", "1 {}" },
+            .{ ".n add .n.b; pack forget .n.a; .n add .n.a; list [.n tabs] [winfo manager .n.a]", "{.n.b .n.a} notebook" },
+            .{ "grid .n.a; update; list [.n tabs] [winfo manager .n.a] [winfo ismapped .n.a]", ".n.b grid 1" },
+            .{ "update; destroy .n; ttk::notebook .z; .z add [frame .z.a]; pack .z.a; .z add .z.a; list [.z tabs] [winfo manager .z.a]", ".z.a notebook" },
+            .{ "frame .z.f; pack .z.f; .z forget 0; .z add .z.a; pack forget .z.f; grid .z.f; update; list [.z tabs] [grid slaves .z]", ".z.a .z.f" },
+            .{ "destroy .z.f .z; update; winfo children .", "" },
+        });
+        _ = try h.eval("ttk::notebook .n; .n add [frame .n.a]; .n add [frame .n.b]; pack .n.a");
+        try t.expectEqualStrings(if (nine)
+            "cannot use geometry manager \"grid\" inside \".n\": pack is already managing its content windows"
+        else
+            "cannot use geometry manager grid inside .n which already has slaves managed by pack", try h.evalError("grid .n.b"));
+    }
+}
