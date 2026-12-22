@@ -76,7 +76,8 @@ const origin = @import("view.zig").origin;
 const paintAnimated = @import("anims.zig").paintAnimated;
 const pick = @import("events.zig").pick;
 const reportViews = @import("view.zig").reportViews;
-const shownOrigin = @import("view.zig").shownOrigin;
+const view_mod = @import("view.zig");
+const shownOrigin = view_mod.shownOrigin;
 const changes_mod = @import("changes.zig");
 /// The subcommands, with `CANVAS changes` recording what they change.
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!?ztcl.Value {
@@ -122,9 +123,13 @@ pub const specs = [_]Spec{
     .{ .name = "-yscrollincrement", .db_name = "yScrollIncrement", .db_class = "ScrollIncrement", .type = .pixels, .default = "0" },
     // ztk: the scale from canvas units to logical pixels (ztk#1265).
     .{ .name = "-zoom", .db_name = "zoom", .db_class = "Zoom", .type = .double, .default = "1", .extra = true },
+    // ztk: the way that y goes, down from `top` or up from `bottom` (ztk#1265).
+    .{ .name = "-yorigin", .db_name = "yOrigin", .db_class = "YOrigin", .type = .word, .default = "top", .words = &yorigin_words, .word_name = "yorigin", .extra = true },
     // ztk: the grid of `snap`, DX ?DY? ?X0 Y0? in canvas units (ztk#2342).
     .{ .name = "-grid", .db_name = "grid", .db_class = "Grid", .type = .string, .allow_empty = true, .extra = true },
 };
+
+const yorigin_words = [_][]const u8{ "top", "bottom" };
 
 const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview";
 
@@ -402,6 +407,8 @@ pub const Data = struct {
     /// An item had `-strokescale 0`: a zoom marks the boxes of those items
     /// stale, as their width in canvas units follows the zoom.
     fixed_strokes: bool = false,
+    /// `-yorigin bottom`: y goes up in the window (`view.zig`).
+    flip: bool = false,
     /// The items in their slots, and the map of ids (`store.zig`).
     store: store_mod.Store(ItemT) = .{},
     /// The coordinates of the items (`coords.zig`).
@@ -712,7 +719,7 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
             d.vx = .{ .fit_inside = true };
             d.vy = .{ .fit_inside = true };
             syncViews(w);
-            if (d.region) |r| {
+            if (view_mod.region(w)) |r| {
                 const in = @as(f64, @floatFromInt(inset(w))) / d.zoom;
                 d.vx.jump(before[0] - (r[0] - in));
                 d.vy.jump(before[1] - (r[1] - in));
@@ -731,6 +738,9 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
                 return w.app.it.fail("{s}", .{msg});
             }
             try @import("view.zig").setZoom(w, z, null);
+        } else if (std.mem.eql(u8, name, "-yorigin")) {
+            const v = w.opts[i].value;
+            view_mod.setFlip(w, v == .word and v.word == 1);
         } else if (std.mem.eql(u8, name, "-state")) {
             w.state.disabled = canvasDisabled(w);
         }
@@ -854,7 +864,7 @@ pub fn textLines(w: *Widget, item: *ItemT) !struct { lines: []TextLine } {
 fn paintLoose(w: *Widget, b: *scene.Builder, fg: geom.Color, xf: anytype, view: [4]f64) !void {
     const d = dataOf(w);
     const gpa = w.app.gpa;
-    var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = xf.ox, .oy = xf.oy, .s = xf.s, .clip = xf.clip }, .fg = fg, .gpa = gpa };
+    var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = xf.ox, .oy = xf.oy, .s = xf.s, .clip = xf.clip }, .fg = fg, .gpa = gpa, .flip = d.flip };
     const cands = @import("search.zig").near(w, gpa, view, .paint);
     defer if (cands) |cs| gpa.free(cs);
     var oi = d.order.iterator();
@@ -910,7 +920,8 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const oy_dev = @round((-o[1] * z + @as(f64, @floatFromInt(b.off.y))) * b.scale);
     const ox = ox_dev / s;
     const oy = oy_dev / s;
-    // The visible part of the canvas, in canvas points.
+    // The visible part of the canvas, in points of the view: canvas
+    // points, with y negated for `-yorigin bottom`.
     const vx0 = o[0] + @as(f64, @floatFromInt(i)) / z;
     const vy0 = o[1] + @as(f64, @floatFromInt(i)) / z;
     const vx1 = vx0 + @as(f64, @floatFromInt(content.w)) / z;
@@ -962,7 +973,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
             ret.hits +%= 1;
             if (k != 1) {
                 ret.scaled +%= 1;
-                try paintLoose(w, b, st.color, .{ .ox = ox, .oy = oy, .s = s, .clip = world_clip }, .{ vx0, vy0, vx1, vy1 });
+                try paintLoose(w, b, st.color, .{ .ox = ox, .oy = oy, .s = s, .clip = world_clip }, view_mod.flipped(w, .{ vx0, vy0, vx1, vy1 }));
             }
             try paintScreen(w, b, st.color, world_clip);
             if (app.part_move != .blocked) app.part_move = .mixed;
@@ -994,11 +1005,13 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     if (retain) _ = try b.pushNode(0, 0, world_clip);
     ret.loose.clearRetainingCapacity();
     b.clip = item_clip;
-    var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa };
+    var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa, .flip = d.flip };
     const fr = app.anim_frame;
     const now = if (fr) |f| f.time_us else 0;
     const can_anim = fr != null and app.paint_override == null and !app.part_end and app.part_move != .blocked and !anim.reduced(app);
-    const cands = @import("search.zig").near(w, app.gpa, region, .paint);
+    // The same part in canvas points, for the boxes of the items.
+    const seen = view_mod.flipped(w, region);
+    const cands = @import("search.zig").near(w, app.gpa, seen, .paint);
     // With no index: the count of the items in view tells the next
     // paint to build the index.
     var in_view: usize = 0;
@@ -1013,7 +1026,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         } else oi2.next() orelse break;
         if (effState(w, item) == .hidden or layers_mod.onScreen(w, item)) continue;
         const bx = itemBox(w, item) orelse continue;
-        if (@as(f64, @floatFromInt(bx[2])) < region[0] or @as(f64, @floatFromInt(bx[0])) > region[2] or @as(f64, @floatFromInt(bx[3])) < region[1] or @as(f64, @floatFromInt(bx[1])) > region[3]) continue;
+        if (@as(f64, @floatFromInt(bx[2])) < seen[0] or @as(f64, @floatFromInt(bx[0])) > seen[2] or @as(f64, @floatFromInt(bx[3])) < seen[1] or @as(f64, @floatFromInt(bx[1])) > seen[3]) continue;
         in_view += 1;
         if (can_anim) if (findItemAnim(app, w, item.id)) |ia| {
             if (try paintAnimated(&pt, item, ia, now)) continue;

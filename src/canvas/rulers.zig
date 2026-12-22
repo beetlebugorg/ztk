@@ -73,7 +73,7 @@ pub fn viewMoved(w: *Widget) void {
     const d = canvas.dataOf(w);
     const r = d.rulers orelse return;
     const o = view.origin(w);
-    const now: [6]f64 = .{ o[0], o[1], view.zoom(w), @floatFromInt(w.geom.w), @floatFromInt(w.geom.h), @floatFromInt(@intFromBool(w.app.env.dark)) };
+    const now: [6]f64 = .{ o[0], if (d.flip) -o[1] - 1 else o[1], view.zoom(w), @floatFromInt(w.geom.w), @floatFromInt(w.geom.h), @floatFromInt(@intFromBool(w.app.env.dark)) };
     if (std.mem.eql(f64, &now, &r.seen) or r.pending) return;
     r.pending = true;
     const a = w.app.it.alloc();
@@ -98,7 +98,7 @@ fn draw(w: *Widget, it: *ztcl.Interp, r: *Rulers) ztcl.Error!void {
     const ww: f64 = @floatFromInt(w.geom.w);
     const wh: f64 = @floatFromInt(w.geom.h);
     const dark = w.app.env.dark;
-    r.seen = .{ o[0], o[1], z, ww, wh, @floatFromInt(@intFromBool(dark)) };
+    r.seen = .{ o[0], if (canvas.dataOf(w).flip) -o[1] - 1 else o[1], z, ww, wh, @floatFromInt(@intFromBool(dark)) };
     _ = try quiet(w, it, &.{ s(w.path), s("delete"), s(ruler_tag) });
     if (!try layerExists(w, it)) {
         const cur = try run(it, &.{ s(w.path), s("layer"), s("current") });
@@ -147,7 +147,7 @@ fn draw(w: *Widget, it: *ztcl.Interp, r: *Rulers) ztcl.Error!void {
                 try seg(w, it, px, size - len, px, size, line);
             } else try seg(w, it, size - len, px, size, px, line);
             if (!major) continue;
-            const t = try label(a, @round(v / minor) * minor, st);
+            const t = try label(a, if (ax == 1) view.flipY(w, @round(v / minor) * minor) else @round(v / minor) * minor, st);
             if (ax == 0) {
                 _ = try quiet(w, it, &.{ s(w.path), s("create"), s("text"), try num(it, px + 2), s("1"), s("-text"), s(t), s("-anchor"), s("nw"), s("-fill"), s(text), s("-font"), s(font), s("-tags"), s(ruler_tag) });
             } else {
