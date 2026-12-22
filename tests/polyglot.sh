@@ -130,6 +130,33 @@ EOF2
         tail -10 "$work/app.log"
         fail=1
     fi
+    # A web bundle has the modules in the payload of its module, and its
+    # check runs the payload with no capability: the loader runs there
+    # too. An APK has them in assets/ext.zip, with ext=1 in ztk.conf; the
+    # start of the app runs only on Android, so the test reads the APK.
+    # The example reads ::env for its tests, which the scan finds; the
+    # run of the app must find nothing.
+    (cd "$root/examples/polyglot" && timeout 600 "$ztk" bundle --target web --check) >"$work/web.log" 2>&1
+    if grep -q 'findings* in' "$work/web.log" && ! grep -q 'the run of the app' "$work/web.log" && ! grep -v '::env' "$work/web.log" | grep -q '^main.tcl:\|^ext/'; then
+        echo "ok: ztk bundle --target web --check of the project: the loader runs with no capability"
+    else
+        echo "FAIL: ztk bundle --target web --check of the project"
+        tail -10 "$work/web.log"
+        fail=1
+    fi
+    # A runner with no code: the APK is only read here.
+    echo 'export fn ztk_fake() void {}' >"$work/bundle/fake.zig"
+    zig build-lib -dynamic -target aarch64-linux-none -O ReleaseSmall "$work/bundle/fake.zig" -femit-bin="$work/bundle/libfake.so" >"$work/apk.log" 2>&1
+    rm -rf "$work/apk" && mkdir -p "$work/apk"
+    if (cd "$root/examples/polyglot" && timeout 600 "$ztk" bundle -o "$work/bundle/Poly.apk" --target aarch64-linux-android --runner "$work/bundle/libfake.so") >"$work/apk.log" 2>&1 &&
+        (cd "$work/apk" && unzip -q ../bundle/Poly.apk assets/ztk.conf assets/ext.zip && unzip -l assets/ext.zip) >"$work/apk-list" 2>&1 &&
+        grep -qx 'ext=1' "$work/apk/assets/ztk.conf" && grep -q 'ext/load.tcl' "$work/apk-list" && grep -q '\.wasm' "$work/apk-list"; then
+        echo "ok: ztk bundle of the project as an APK: assets/ext.zip and ext=1"
+    else
+        echo "FAIL: ztk bundle of the project as an APK"
+        tail -n 10 "$work/apk.log" "$work/apk-list"
+        fail=1
+    fi
 fi
 if [ "${1:-}" = shots ]; then
     for s in light dark; do
