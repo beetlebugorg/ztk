@@ -185,8 +185,14 @@ pub fn around(
         const what = try it.str(argv[2]);
         const conf = std.mem.eql(u8, what, "configure");
         const conf_ids: []const Value = if (conf) try it.list(argv[3]) else &.{};
-        if (hist) for (conf_ids) |v| try history.before(w, it, @intCast(try it.int(v)));
-        const r = try inner(w, it, argv);
+        // An id that no item can have is an error of the subcommand.
+        var hist_ids: std.ArrayListUnmanaged(u32) = .empty;
+        if (hist) for (conf_ids) |v| {
+            const id = it.int(v) catch break;
+            if (id > 0 and id <= std.math.maxInt(u32)) try hist_ids.append(it.alloc(), @intCast(id));
+        };
+        const r = try recorded(w, it, argv, hist_ids.items, inner);
+        if (!w.alive()) return r;
         if (std.mem.eql(u8, what, "create")) {
             if (r) |v| {
                 const ends = try it.list(v);
@@ -215,9 +221,23 @@ pub fn around(
             k.* = if (pl.text and item.type == .text) .config else pl.kind;
         }
     }
-    if (hist) for (ids) |id| try history.before(w, it, id);
-    const r = try inner(w, it, argv);
+    const r = try recorded(w, it, argv, if (hist) ids else &.{}, inner);
+    if (!w.alive()) return r;
     for (ids, kinds) |id, k| record(w, id, k);
     if (hist) for (ids) |id| try history.after(w, it, id);
     return r;
+}
+
+/// Runs INNER with the states of the items `ids` in the history before
+/// it. When it fails, the history keeps only what it changed.
+fn recorded(
+    w: *Widget,
+    it: *ztcl.Interp,
+    argv: []const Value,
+    ids: []const u32,
+    comptime inner: fn (*Widget, *ztcl.Interp, []const Value) ztcl.Error!?Value,
+) ztcl.Error!?Value {
+    errdefer history.failed(w, it, ids);
+    for (ids) |id| try history.before(w, it, id);
+    return inner(w, it, argv);
 }

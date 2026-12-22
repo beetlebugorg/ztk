@@ -232,6 +232,47 @@ pub fn after(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!void {
     w.app.historyChanged(w);
 }
 
+/// Ends the records of the items `ids` after a subcommand that failed:
+/// each item that it changed gets its new state, and a record that
+/// `before` made for an item with no change goes away. The error of the
+/// subcommand stays the error of the interpreter.
+pub fn failed(w: *Widget, it: *ztcl.Interp, ids: []const u32) void {
+    if (!w.alive()) return;
+    const gpa = w.app.gpa;
+    const h = &canvas.dataOf(w).history;
+    const result = it.result;
+    const err = it.err;
+    it.err = .{};
+    defer {
+        it.result = result;
+        it.err = err;
+    }
+    for (ids) |id| {
+        const s = snap(w, it, id) catch null;
+        defer if (s) |x| x.deinit(gpa);
+        const i = for (h.open.items, 0..) |r, i| {
+            if (r.id == id) break i;
+        } else continue;
+        const r = h.open.items[i];
+        // A record of an earlier subcommand has its state after it. A
+        // record with none is new, or is of a deleted item, which no
+        // subcommand finds.
+        if (!same(if (r.after) |x| x else r.before, s)) {
+            after(w, it, id) catch {};
+        } else if (r.after == null and (s != null or r.before == null)) {
+            r.deinit(gpa);
+            _ = h.open.orderedRemove(i);
+        }
+    }
+}
+
+fn same(x: ?Snap, y: ?Snap) bool {
+    const a = x orelse return y == null;
+    const b = y orelse return false;
+    const eql = std.mem.eql;
+    return a.below == b.below and eql(u8, a.type, b.type) and eql(u8, a.coords, b.coords) and eql(u8, a.opts, b.opts);
+}
+
 /// The position of the history of the canvas `w`.
 pub fn position(w: *Widget) u64 {
     return canvas.dataOf(w).history.position();
