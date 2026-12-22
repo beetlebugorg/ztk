@@ -24,6 +24,16 @@
 
 const std = @import("std");
 const ttf = @import("ttf.zig");
+const seg = @import("ztcl").text;
+
+/// True when a search for a face that has `cp` takes a face of outlines
+/// before a face of color images (ztk#630): a sign such as U+25D0 keeps
+/// the color of the text. A code point with Emoji_Presentation=Yes, such
+/// as U+1F600, has the color form by default, so a color face can come
+/// first for it.
+pub fn outlineFirst(cp: u21) bool {
+    return !seg.props(cp).epres;
+}
 
 /// A face that a `Finder` gives: an id that is the same for the same
 /// face, the bytes of the file, the index of the face in a collection,
