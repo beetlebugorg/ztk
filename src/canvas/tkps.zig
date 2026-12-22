@@ -20,6 +20,9 @@ const options = @import("../options.zig");
 const widget = @import("../widget.zig");
 const items = @import("items.zig");
 const canvas = @import("canvas.zig");
+const spans = @import("spans.zig");
+const painter = @import("painter.zig");
+const font_mod = @import("../text/font.zig");
 const ps = @import("postscript.zig");
 
 const Widget = widget.Widget;
@@ -528,7 +531,7 @@ const Pen = struct {
                     try p.out.put("stroke\n");
                 };
             },
-            .text => try p.text(item, col.fill orelse return),
+            .text => try p.text(item, col),
             .bitmap => try p.bitmap(item),
             .image => try p.image(item),
             .window, .path, .picture => {},
@@ -538,28 +541,15 @@ const Pen = struct {
     /// A text item: the font, the color, and `DrawText` with the angle,
     /// the anchor point, the lines, the line height, the anchor, and the
     /// justification.
-    fn text(p: *Pen, item: *ItemT, fill: geom.Color) !void {
+    fn text(p: *Pen, item: *ItemT, col: painter.Colors) !void {
         const w = p.w;
         const a = &item.style.attr;
         const c = item.coords();
         if (c.len < 2) return;
+        if (a.spans.len > 0) return p.spanText(item, col);
+        const fill = col.fill orelse return;
         const lay = try canvas.textLines(w, item);
-        const fd = canvas.itemFontDesc(w, item);
-        var name: []const u8 = ps.guessFontOf(w.app, fd);
-        var size: f64 = @round(fd.size / w.app.scaling);
-        if (p.o.fontmap) |var_name| {
-            const key = try std.fmt.allocPrint(p.it.alloc(), "{s}({s})", .{ var_name, a.font });
-            if (p.it.getVarQuiet(key) catch null) |v| {
-                const l = try p.it.list(v);
-                if (l.len == 2) {
-                    name = try p.it.alloc().dupe(u8, try p.it.str(l[0]));
-                    size = std.fmt.parseFloat(f64, try p.it.str(l[1])) catch size;
-                }
-            }
-        }
-        try p.out.noteFont(name);
-        try p.out.print("/{s} findfont {d} scalefont ISOEncode setfont\n", .{ name, trunc(size) });
-        try p.color(fill, canvas.optionText(item, "-fill"));
+        try p.font(canvas.itemFontDesc(w, item), a.font, fill, canvas.optionText(item, "-fill"));
         try p.out.g(a.angle);
         try p.pt(c[0], c[1]);
         try p.out.put("[\n");
@@ -588,6 +578,53 @@ const Pen = struct {
         try p.out.g(ay);
         try p.out.g(just);
         try p.out.put("false DrawText\n");
+    }
+
+    /// The spans of a text item (ztk#1259): each piece of a line at the
+    /// left end of its base line, with `cstringshow` of the prolog.
+    fn spanText(p: *Pen, item: *ItemT, col: painter.Colors) !void {
+        const w = p.w;
+        const angle = item.style.attr.angle;
+        const c = item.coords();
+        for (try spans.pieces(w, item)) |s| {
+            const color_ = painter.spanColor(w, item, col, s.look) orelse continue;
+            const fd = @import("../fontcmd.zig").parse(w.app, s.font, w.style.font) orelse w.style.font;
+            try p.font(fd, s.font, color_, s.fill orelse canvas.optionText(item, "-fill"));
+            const at = @import("extent.zig").turn(s.x, s.baseline, c[0], c[1], angle);
+            try p.out.put("gsave ");
+            try p.pt(at[0], at[1]);
+            try p.out.put("translate ");
+            try p.out.g(angle);
+            try p.out.put("rotate 0 0 moveto ");
+            try p.out.strings(s.text);
+            try p.out.put(" cstringshow");
+            if (s.look.underline) {
+                try p.out.put(" 0 -2 ");
+                try p.out.g(s.width);
+                try p.out.put("1 rectfill");
+            }
+            try p.out.put(" grestore\n");
+        }
+    }
+
+    /// Sets the font of a text, by `-fontmap` or by a guess, and its color.
+    fn font(p: *Pen, fd: font_mod.FontDesc, font_text: []const u8, c: geom.Color, c_text: ?[]const u8) !void {
+        const w = p.w;
+        var name: []const u8 = ps.guessFontOf(w.app, fd);
+        var size: f64 = @round(fd.size / w.app.scaling);
+        if (p.o.fontmap) |var_name| {
+            const key = try std.fmt.allocPrint(p.it.alloc(), "{s}({s})", .{ var_name, font_text });
+            if (p.it.getVarQuiet(key) catch null) |v| {
+                const l = try p.it.list(v);
+                if (l.len == 2) {
+                    name = try p.it.alloc().dupe(u8, try p.it.str(l[0]));
+                    size = std.fmt.parseFloat(f64, try p.it.str(l[1])) catch size;
+                }
+            }
+        }
+        try p.out.noteFont(name);
+        try p.out.print("/{s} findfont {d} scalefont ISOEncode setfont\n", .{ name, trunc(size) });
+        try p.color(c, c_text);
     }
 
     /// A bitmap item: its background as a box, then `imagemask` with its

@@ -143,10 +143,9 @@ fn shapeOf(w: *Widget, a: std.mem.Allocator, item: *ItemT) !?snap.Shape {
                 }
             }.f;
             var bls: std.ArrayListUnmanaged([2]P) = .empty;
-            const lh: f64 = @floatFromInt(tc.line_h);
             for (tc.runs, 0..) |*run, li| {
                 const x0 = e[0] + @import("textedit.zig").lineShift(item, tc, li);
-                const y = e[1] + lh * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(tc.ascent));
+                const y = e[1] + tc.top(li) + tc.rise(li);
                 const x1 = x0 + @as(f64, @floatFromInt(run.width));
                 try bls.append(a, .{ mapPt(m, turn(c[0], c[1], cs, sn, .{ x0, y })), mapPt(m, turn(c[0], c[1], cs, sn, .{ x1, y })) });
             }
