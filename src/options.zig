@@ -1068,6 +1068,17 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
             if (w.class.ttk) return it.fail("attempt to change read-only option", .{});
             // frame, labelframe, and toplevel give the code of wish.
             const c = w.class.command;
+            // Tk 9.1 on Windows looks for the window of -use of a
+            // toplevel first (frame-2.8).
+            if (it.tcl9() and std.mem.eql(u8, c, "toplevel") and std.mem.eql(u8, specs[i].name, "-use") and
+                std.mem.eql(u8, @import("wm.zig").windowingOf(w.app), "win32"))
+            {
+                const v = try it.str(pairs[k + 1]);
+                const frame = @import("widgets/frame.zig");
+                const id = frame.parseTclInt(std.mem.trim(u8, v, " \t\n")) orelse return it.failCode("TCL VALUE NUMBER", "expected integer but got \"{s}\"", .{v});
+                const target = frame.windowOfId(w, id) orelse return it.failCode("TK EMBED EXIST", "window \"{s}\" does not exist", .{v});
+                if (!frame.isContainer(target)) return it.failCode("TK EMBED CONTAINER", "the window to use is not a Tk container", .{});
+            }
             if (std.mem.eql(u8, c, "frame") or std.mem.eql(u8, c, "labelframe") or std.mem.eql(u8, c, "toplevel"))
                 return it.failCode("TK FRAME CREATE_ONLY", "can't modify {s} option after widget is created", .{specs[i].name});
             return it.fail("can't modify {s} option after widget is created", .{specs[i].name});

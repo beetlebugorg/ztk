@@ -216,8 +216,9 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
             if (windowOfId(w, id)) |target| {
                 if (!isContainer(target)) {
                     // Tk on Windows asks the window, which is no container of Tk.
-                    if (std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32") and !it.tcl9())
-                        return it.fail("the window to use is not a Tk container", .{});
+                    // Tk 9.1 gives it the code TK EMBED CONTAINER.
+                    if (std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32"))
+                        return if (it.tcl9()) it.failCode("TK EMBED CONTAINER", "the window to use is not a Tk container", .{}) else it.fail("the window to use is not a Tk container", .{});
                     return it.failCode("TK EMBED CONTAINER", "window \"{s}\" doesn't have -container option set", .{target.path});
                 }
                 if (isContainer(w)) return it.failCode("TK FRAME CONTAINMENT", "windows cannot have both the -use and the -container option set", .{});
@@ -321,6 +322,6 @@ pub fn directColor(w: *const widget.Widget) bool {
 }
 
 /// An integer as Tcl reads it: a sign, then decimal, 0x, 0o, or 0b.
-fn parseTclInt(s: []const u8) ?i64 {
+pub fn parseTclInt(s: []const u8) ?i64 {
     return std.fmt.parseInt(i64, s, 0) catch null;
 }
