@@ -212,6 +212,9 @@ fn combine(w: *Widget, it: *ztcl.Interp, op: boolean.Op, args: []const Value) zt
         const from = items.optsOf(bottom.type);
         for (items.optsOf(.path)) |o| {
             if (o.field == .d) continue;
+            // The stroke of a line and of an open arc is on the center with
+            // each `-strokealign`, and the new path is closed.
+            if (o.field == .stroke_align and items.openShape(bottom.type, &bottom.style.attr)) continue;
             const i = for (from, 0..) |f, i| {
                 if (std.mem.eql(u8, f.name, o.name)) break i;
             } else continue;

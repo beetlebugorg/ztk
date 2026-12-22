@@ -208,12 +208,33 @@ const State = struct {
         return id;
     }
 
+    /// Writes the clip `k` of a command (`Picture.addClip`) in the clips
+    /// around it, and gives its id; null for no clip.
+    fn clipPath(s: *State, pic: *const draw.Picture, k: u32, depth: u32) Error!?u32 {
+        if (k == 0 or k > pic.clips.items.len or depth >= max_depth) return null;
+        const cl = &pic.clips.items[k - 1];
+        const around = try s.clipPath(pic, cl.parent, depth + 1);
+        s.clips += 1;
+        const id = s.clips;
+        const w = s.w;
+        try w.print("<defs><clipPath id=\"c{d}\"", .{id});
+        if (around) |a| try w.print(" clip-path=\"url(#c{d})\"", .{a});
+        try w.writeAll("><path d=\"");
+        try pathData(w, cl.path.segs.items);
+        try w.writeByte('"');
+        if (cl.rule == .evenodd) try w.writeAll(" clip-rule=\"evenodd\"");
+        try w.writeAll("/></clipPath></defs>\n");
+        return id;
+    }
+
     fn shape(s: *State, pic: *const draw.Picture, c: *const draw.Picture.Cmd) Error!void {
         const grad: ?u32 = if (c.paint.gradient) |gi| (if (gi < pic.gradients.items.len) try s.gradient(pic.gradients.items[gi]) else null) else null;
         const w = s.w;
+        const clip = try s.clipPath(pic, c.clip, 0);
         try w.writeAll("<path d=\"");
         try pathData(w, c.path.segs.items);
         try w.writeByte('"');
+        if (clip) |id| try w.print(" clip-path=\"url(#c{d})\"", .{id});
         switch (c.op) {
             .fill => {
                 if (grad) |id| try urlPaint(w, "fill", id, c.paint.opacity) else try paint(w, "fill", c.paint.color, c.paint.opacity);

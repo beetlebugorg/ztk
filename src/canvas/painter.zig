@@ -351,7 +351,7 @@ pub fn strokeMesh(gpa: std.mem.Allocator, pts: []const path.Pt, wd: f32, cap: it
             .miter => .miter,
             .round => .round,
         },
-        .miter_limit = 10,
+        .miter_limit = items.miter_limit,
         .closed = closed,
     }, &mesh.verts, &mesh.indices);
 }
@@ -700,6 +700,13 @@ pub const Painter = struct {
                 for (layers) |l| try p.fillLayer(&sh, l.paint, col.fill, l.opacity * fo, space);
             } else if (col.fill) |fc| try p.fillShape(&sh, fc, col.fill_mask);
         }
+        // The inside of the closed subpaths, for a stroke in it or out of
+        // it (ztk#1256).
+        var region: path.Shape = .{ .rule = rule };
+        defer region.deinit(p.gpa);
+        if (items.openShape(it.type, a) or (a.stroke_align == .center and a.strokes.len == 0)) {} else {
+            for (subs.items) |s| try region.contour(p.gpa, s.pts);
+        }
         if (a.strokes.len > 0) {
             const layers = paintlist.parse(ar, a.strokes, true, p.w.app.scaling, &msg, &buf) catch &.{};
             const so = a.opacity * a.stroke_opacity;
@@ -711,12 +718,75 @@ pub const Painter = struct {
                 if (!(lc.width > 0)) continue;
                 var sh: path.Shape = .{};
                 defer sh.deinit(p.gpa);
-                for (subs.items) |s| try p.strokeShape(&sh, s.pts, lc, l.cap orelse cap, l.join orelse join, s.closed and it.type != .line);
+                const al = l.@"align" orelse a.stroke_align;
+                const lcap = l.cap orelse cap;
+                const ljoin = l.join orelse join;
+                if (al == .outside and try p.flatOutside(&sh, it, lc, m)) {} else if (al != .center and !items.openShape(it.type, a)) {
+                    var side: path.Shape = .{ .within = .{ .shape = &region, .outside = al == .outside } };
+                    defer side.deinit(p.gpa);
+                    for (subs.items) |s| if (s.closed) try p.sideStroke(&side, s.pts, lc, lcap, ljoin) else try p.strokeShape(&sh, s.pts, lc, lcap, ljoin, false);
+                    try p.fillLayer(&side, l.paint, base, l.opacity * so, space);
+                } else for (subs.items) |s| try p.strokeShape(&sh, s.pts, lc, lcap, ljoin, s.closed and it.type != .line);
                 try p.fillLayer(&sh, l.paint, base, l.opacity * so, space);
             }
         } else if (col.outline != null and col.width > 0) {
+            if (a.stroke_align == .outside) {
+                var sh: path.Shape = .{};
+                defer sh.deinit(p.gpa);
+                if (try p.flatOutside(&sh, it, sc, m)) return p.fillShape(&sh, col.outline.?, col.outline_mask);
+            }
+            if (a.stroke_align != .center and !items.openShape(it.type, a)) {
+                var side: path.Shape = .{ .within = .{ .shape = &region, .outside = a.stroke_align == .outside } };
+                defer side.deinit(p.gpa);
+                for (subs.items) |s| if (s.closed) try p.sideStroke(&side, s.pts, sc, cap, join) else try p.stroke(s.pts, sc, cap, join, false);
+                try p.fillShape(&side, col.outline.?, col.outline_mask);
+                return;
+            }
             for (subs.items) |s| try p.stroke(s.pts, sc, cap, join, s.closed);
         }
+    }
+
+    /// Adds the outside stroke of a rectangle or an oval with no width or
+    /// no height to `sh`, and gives true. Such a shape has no inside to
+    /// clip with and no direction for a join, so its stroke is the shape
+    /// that is larger by the width on each side.
+    fn flatOutside(p: *Painter, sh: *path.Shape, it: *ItemT, col: Colors, m: xform.Mat) !bool {
+        if ((it.type != .rectangle and it.type != .oval) or col.dash.n >= 2 or it.coords().len < 4) return false;
+        const k = items.corners(it.coords());
+        if (k[2] > k[0] and k[3] > k[1]) return false;
+        const g = @max(col.width, 1) / @max(xform.scaleOf(m), 1e-9);
+        const c: [2]f64 = .{ (k[0] + k[2]) / 2, (k[1] + k[3]) / 2 };
+        const r: [2]f64 = .{ (k[2] - k[0]) / 2 + g, (k[3] - k[1]) / 2 + g };
+        var pts: [64]path.Pt = undefined;
+        const n: usize = if (it.type == .oval) pts.len else 4;
+        for (pts[0..n], 0..) |*q, i| {
+            const turn = 2 * std.math.pi * (@as(f64, @floatFromInt(i)) + 0.5) / @as(f64, @floatFromInt(n));
+            const u: [2]f64 = if (it.type == .oval) .{ @cos(turn), @sin(turn) } else .{ std.math.sign(@cos(turn)), std.math.sign(@sin(turn)) };
+            const v = xform.apply(m, c[0] + r[0] * u[0], c[1] + r[1] * u[1]);
+            q.* = .{ .x = p.xf.x(v[0]), .y = p.xf.y(v[1]) };
+        }
+        try sh.contour(p.gpa, pts[0..n]);
+        return true;
+    }
+
+    /// Adds the triangles of the stroke of a closed subpath at twice the
+    /// width of `col` to `sh`, whose `within` keeps one side of it. The
+    /// dashes keep the lengths of the width of `col`.
+    fn sideStroke(p: *Painter, sh: *path.Shape, pts: []const path.Pt, col: Colors, cap: items.Cap, join: items.Join) !void {
+        if (pts.len < 2) return;
+        const wd: f32 = @floatCast(@max(col.width, 1) * p.xf.s);
+        var mesh: draw.Mesh = .{};
+        defer mesh.deinit(p.gpa);
+        if (col.dash.n >= 2) {
+            var arena = std.heap.ArenaAllocator.init(p.gpa);
+            defer arena.deinit();
+            const a = arena.allocator();
+            const all = try std.mem.concat(a, path.Pt, &.{ pts, pts[0..1] });
+            var pieces: std.ArrayListUnmanaged([]path.Pt) = .empty;
+            try dashPieces(a, all, col.dash, @floatCast(p.xf.s), wd, 0, &pieces);
+            for (pieces.items) |x| try strokeMesh(p.gpa, x, 2 * wd, cap, join, false, &mesh);
+        } else try strokeMesh(p.gpa, pts, 2 * wd, cap, join, true, &mesh);
+        try path.addTriangles(p.gpa, sh, &mesh);
     }
 
     /// The spaces of a paint: the matrix of the item and the box of the
@@ -1106,6 +1176,7 @@ pub const Painter = struct {
         const has_out = col.outline != null and col.width > 0;
         if (a.strokes.len > 0 or c.len < 4 or col.fill_mask != null or col.outline_mask != null or (has_out and col.dash.n >= 2)) return false;
         if (shape != null and has_out) return false;
+        if (has_out and a.stroke_align != .center) return false;
         const k: [4]f64 = if (shape) |sh| sh[0..4].* else items.corners(c);
         const circle = shape == null and it.type == .oval and @abs((k[2] - k[0]) - (k[3] - k[1])) < 0.5;
         if (shape == null and it.type != .rectangle and !circle) return false;
@@ -1272,6 +1343,12 @@ pub const Painter = struct {
             if (try p.boxFills(it, col, sh)) return;
         };
         if (it.type == .path or (layered and it.type != .text)) return p.vector(it, col, it.style.attr.transform orelse xform.identity);
+        // A stroke on one side of the outline: the fill and the stroke of
+        // the shape as a path (ztk#1256).
+        if (it.style.attr.stroke_align != .center and it.style.attr.transform == null and col.outline != null and col.width > 0) switch (it.type) {
+            .rectangle, .oval, .arc, .polygon => if (!items.openShape(it.type, &it.style.attr)) return p.vector(it, col, xform.identity),
+            else => {},
+        };
         if (it.style.attr.transform) |m| switch (it.type) {
             .rectangle, .oval, .arc, .line, .polygon => return p.vector(it, col, m),
             else => {},

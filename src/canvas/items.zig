@@ -27,6 +27,8 @@ pub const Arrow = enum { none, first, last, both };
 pub const Cap = enum { butt, projecting, round };
 pub const Join = enum { bevel, miter, round };
 pub const Smooth = enum { none, bezier, raw };
+/// The place of a stroke on the outline of a closed shape (ztk#1256).
+pub const Align = enum { center, inside, outside };
 pub const ArcStyle = enum { pieslice, chord, arc };
 
 pub const Dash = struct {
@@ -109,6 +111,7 @@ pub const Field = enum {
     along_offset,
     along_align,
     along_normal,
+    stroke_align,
 };
 
 /// An option of an item type. An option of ztk that Tk does not have is
@@ -187,9 +190,10 @@ fn xo(name: []const u8, default: []const u8, field: Field) Opt {
 
 /// The paint options of a path (ztk#1255).
 const paint_ext = [_]Opt{
-    xo("-fillopacity", "1", .fill_opacity), xo("-fills", "", .fills),
-    xo("-opacity", "1", .opacity),          xo("-strokeopacity", "1", .stroke_opacity),
-    xo("-strokes", "", .strokes),           xo("-strokescale", "1", .stroke_scale),
+    xo("-fillopacity", "1", .fill_opacity),      xo("-fills", "", .fills),
+    xo("-opacity", "1", .opacity),               xo("-strokeopacity", "1", .stroke_opacity),
+    xo("-strokes", "", .strokes),                xo("-strokescale", "1", .stroke_scale),
+    xo("-strokealign", "center", .stroke_align),
 };
 
 /// The paint options of a shape of Tk: those of a path and `-miterlimit`.
@@ -416,10 +420,110 @@ pub const Attr = struct {
     along_percent: bool = false,
     along_align: AlongAlign = .tangent,
     along_normal: f64 = 0,
+    /// `-strokealign`: the place of the stroke, also for a layer of
+    /// `-strokes` with no `align`.
+    stroke_align: Align = .center,
+    /// The layers of `-strokes` by their align, center, inside, outside,
+    /// and none given: the largest width, or null for no layer.
+    /// `own_width` is true for a layer with the width of the item.
+    layer_width: [4]?f64 = @splat(null),
+    own_width: [4]bool = @splat(false),
 };
 
 /// `-alongalign`: the glyphs stay upright, or turn to the path.
 pub const AlongAlign = enum { none, tangent };
+
+/// True for a shape with no inside: its stroke stays on the center.
+pub fn openShape(t: Type, a: *const Attr) bool {
+    return t == .line or (t == .arc and a.arc_style == .arc);
+}
+
+/// How far the stroke of a closed shape goes into it and out of it.
+pub const Span = struct {
+    in: f64,
+    out: f64,
+    /// Half the width on an open subpath, whose stroke stays on its line.
+    open: f64 = 0,
+    /// True when a stroke is not on the center of the outline.
+    moved: bool = false,
+
+    pub fn of(al: Align, width: f64) Span {
+        // The paint draws no stroke thinner than one pixel.
+        const least = if (width > 0) @max(width, 1) else 0;
+        return switch (al) {
+            .center => .{ .in = width / 2, .out = width / 2, .open = width / 2 },
+            .inside => .{ .in = width, .out = 0, .open = width / 2, .moved = true },
+            .outside => .{ .in = 0, .out = least, .open = width / 2, .moved = true },
+        };
+    }
+
+    /// The reach out of the outline of an item that has an open subpath
+    /// for `open`.
+    pub fn reach(s: Span, open: bool) f64 {
+        return if (open) @max(s.out, s.open) else s.out;
+    }
+};
+
+/// The span of the stroke of an item with the outline width `width`. With
+/// layers of `-strokes` that are not all on the center, it is the span
+/// of all of them.
+pub fn strokeSpan(t: Type, a: *const Attr, width: f64) Span {
+    if (openShape(t, a)) return .of(.center, width);
+    if (a.strokes.len == 0) return .of(a.stroke_align, width);
+    var s: Span = .{ .in = 0, .out = 0 };
+    for (a.layer_width, a.own_width, 0..) |lw, own, i| {
+        const w = @max(lw orelse 0, if (own) width else 0);
+        if (lw == null and !own) continue;
+        const al: Align = if (i < 3) @fromBackingInt(@as(@typeInfo(Align).@"enum".tag_type, @intCast(i))) else a.stroke_align;
+        const x: Span = .of(al, w);
+        s = .{ .in = @max(s.in, x.in), .out = @max(s.out, x.out), .open = @max(s.open, x.open), .moved = s.moved or x.moved };
+    }
+    return if (s.moved) s else .of(.center, width);
+}
+
+/// The span of the stroke that the item draws: 0 with no outline, unless
+/// `-strokes` has a layer inside or outside. Such a layer draws and has a
+/// box with no `-outline` too.
+pub fn drawnSpan(t: Type, a: *const Attr, width: f64) Span {
+    const s = strokeSpan(t, a, width);
+    return if (a.outline != null or (s.moved and a.strokes.len > 0)) s else .{ .in = 0, .out = 0 };
+}
+
+/// True for an item with no fill, whose inside takes no pick: only its
+/// stroke does.
+pub fn hollow(a: *const Attr, span: Span) bool {
+    return a.fill == null and (a.outline != null or (span.out + span.in > 0 and a.fills.len == 0));
+}
+
+/// Adds the tips of the miter joins of a stroke of half the width `half`
+/// on the closed points `pts` to the box `b`. The limit is that of the
+/// paint, `strokeMesh`.
+pub fn miterTips(b: *Box, pts: []const [2]f64, half: f64) void {
+    const n = pts.len;
+    if (n < 3) return;
+    for (0..n) |k| {
+        const p = pts[k];
+        const q = pts[(k + n - 1) % n];
+        const r = pts[(k + 1) % n];
+        const lu = std.math.hypot(q[0] - p[0], q[1] - p[1]);
+        const lv = std.math.hypot(r[0] - p[0], r[1] - p[1]);
+        if (lu < 1e-9 or lv < 1e-9) continue;
+        const bx = (q[0] - p[0]) / lu + (r[0] - p[0]) / lv;
+        const by = (q[1] - p[1]) / lu + (r[1] - p[1]) / lv;
+        // The sum of the two unit vectors is twice the cosine of half the
+        // angle between them.
+        const cosh = std.math.hypot(bx, by) / 2;
+        const sinh = @sqrt(@max(1 - cosh * cosh, 0));
+        if (cosh < 1e-9 or sinh * miter_limit < 1) continue;
+        const len = half / sinh / (2 * cosh);
+        const x = p[0] - bx * len;
+        const y = p[1] - by * len;
+        b.* = .{ @min(b[0], fl(x) - 1), @min(b[1], fl(y) - 1), @max(b[2], cl(x) + 1), @max(b[3], cl(y) + 1) };
+    }
+}
+
+/// The miter limit of the strokes that the canvas paints.
+pub const miter_limit = 10;
 
 /// True when `text` is good path data.
 fn checkPath(text: []const u8) ?void {
@@ -581,8 +685,18 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
             defer arena.deinit();
             var msg: []const u8 = "bad list";
-            _ = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
-            if (field == .fills) a.fills = text else a.strokes = text;
+            const layers = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
+            if (field == .fills) {
+                a.fills = text;
+                return null;
+            }
+            a.strokes = text;
+            a.layer_width = @splat(null);
+            a.own_width = @splat(false);
+            for (layers) |l| {
+                const i: usize = if (l.@"align") |al| @backingInt(al) else 3;
+                if (l.width) |v| a.layer_width[i] = @max(a.layer_width[i] orelse 0, v) else a.own_width[i] = true;
+            }
         },
         .spans => {
             var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
@@ -591,6 +705,8 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             _ = @import("spans.zig").parse(arena.allocator(), text, scaling, &msg, buf) catch return msg;
             a.spans = text;
         },
+        .stroke_align => a.stroke_align = std.meta.stringToEnum(Align, text) orelse
+            return std.fmt.bufPrint(buf, "bad stroke align \"{s}\": must be center, inside, or outside", .{text}) catch "bad stroke align",
         .stroke_scale => a.stroke_scale = options.parseBool(text) orelse return std.fmt.bufPrint(buf, "expected boolean value but got \"{s}\"", .{text}) catch "bad",
         .opacity, .fill_opacity, .stroke_opacity => {
             const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";

@@ -180,6 +180,21 @@ const State = struct {
         defer ops.deinit(s.gpa);
         try pathOps(s.gpa, &ops, c.path.segs.items);
         const a = c.paint.color[3] * c.paint.opacity * s.opacity;
+        // The clips of the command (`Picture.addClip`), in a saved state.
+        const clipped = c.clip != 0 and c.clip <= pic.clips.items.len;
+        if (clipped) {
+            try s.doc.save(s.pg);
+            var k = c.clip;
+            while (k != 0) {
+                const cl = &pic.clips.items[k - 1];
+                var region: std.ArrayListUnmanaged(u8) = .empty;
+                defer region.deinit(s.gpa);
+                try pathOps(s.gpa, &region, cl.path.segs.items);
+                try s.doc.clip(s.pg, region.items, cl.rule == .evenodd);
+                k = cl.parent;
+            }
+        }
+        defer if (clipped) s.doc.restore(s.pg) catch {};
         const gr: ?draw.Gradient = if (c.op == .fill) if (c.paint.gradient) |gi| (if (gi < pic.gradients.items.len) pic.gradients.items[gi] else null) else null else null;
         const grad: ?u32 = if (gr) |g| try s.shading(g, false) else null;
         switch (c.op) {
