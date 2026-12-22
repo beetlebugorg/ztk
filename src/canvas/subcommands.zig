@@ -226,7 +226,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "addtag")) {
         if (args.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} addtag tag searchCommand ?arg ...?\"", .{w.path});
         const tag = try it.str(args[0]);
-        const list = try findItems(w, it, args[1..], "addtag");
+        const list = try findItems(w, it, args[1..], try std.mem.concat(a, u8, &.{ "addtag ", tag }));
         for (list) |item| if (!item.hasTag(tag)) {
             const names = try std.mem.concat(a, []const u8, &.{ item.tagNames(), &.{tag} });
             try setTags(w, item, names);
