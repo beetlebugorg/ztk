@@ -1190,7 +1190,7 @@ fn evalGlobal(app: *App, script: Value) ?[]const u8 {
         app.leave();
     }
     const v = evalValue(it, script) catch |e| {
-        if (e == error.TclError) app.finishedErrorLater();
+        if (e == error.TclError) app.finishedError();
         return null;
     };
     const s = it.str(v) catch return null;
@@ -1283,7 +1283,7 @@ fn notBoolean(w: *Widget, res: []const u8, r: Reason) void {
         if (e == error.TclError) dataOf(w).var_failed = true;
         return;
     }
-    w.app.backgroundErrorLater(e);
+    w.app.backgroundError(e);
 }
 
 /// Gives the error of the last edit: a trace of `-textvariable`, or the

@@ -153,6 +153,8 @@ pub const Shared = struct {
 };
 
 pub const Data = struct {
+    /// The `content_serial` of the text at its last report on the screen.
+    shown_serial: u32 = 0,
     sh: *Shared,
     buf: *buffer.Buffer,
     /// The `insert`, `current`, and `sel` of the widget while another

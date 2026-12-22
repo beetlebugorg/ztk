@@ -54,7 +54,7 @@ test "game: a step over its budget stops the loop with ZTK GAME BUDGET" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    _ = try h.eval("proc bgerror {m} { set ::err [list $m $::errorCode] }; proc spin {dt} { while 1 {} }; ztk::game loop -update spin -budget 1000; ztk::game step");
+    _ = try h.eval("proc bgerror {m} { set ::err [list $m $::errorCode] }; proc spin {dt} { while 1 {} }; ztk::game loop -update spin -budget 1000; ztk::game step; update idletasks");
     try t.expectEqualStrings("{the update step used its budget of 1000 compute units} {ZTK GAME BUDGET} 0", try h.eval("list {*}$::err [dict get [ztk::game info] running]"));
     // The interpreter has its compute units back.
     try t.expectEqualStrings("3", try h.eval("expr {1 + 2}"));

@@ -742,6 +742,16 @@ pub fn arrangeAt(container: *Widget, shown: bool) void {
     }
 }
 
+/// True when an embedded window stays mapped while its text is off the
+/// screen: Tk unmaps it in the next redisplay of the text, so only after
+/// a change of the text (textWind-16.4). A window of another parent is not
+/// in the window of the text, and Tk unmaps it with the text.
+pub fn keepsMapped(child: *const Widget) bool {
+    if (child.manager != &manager) return false;
+    const w: *const Widget = @ptrCast(@alignCast(child.manager_data orelse return false));
+    return child.parent == w and w.data != null and text.viewData(w).shown_serial == w.content_serial;
+}
+
 /// The box of an embed from the left of the content and the top of the
 /// text, or null when it is elided.
 fn placeOf(w: *Widget, e: *const Embed, a: std.mem.Allocator) ?geom.Rect {

@@ -440,3 +440,21 @@ test "loop: a script timer still keeps the run alive next to a caret" {
     try h.app.run();
     try t.expectEqualStrings("1", try h.eval("set ::done"));
 }
+
+// The results are the ones of wish 8.6.16 and 9.1.0.
+test "loop: the errors of bindings and timers keep their order, and a break drops the rest" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc bgerror {m} { lappend ::log $m; if {$m eq "brk"} { return -code break } }
+        \\frame .f; pack .f; update; bind .f <<A>> {error %d}
+        \\proc ev {d} { event generate .f <<A>> -data $d }
+    );
+    const cases = [_][2][]const u8{
+        .{ "set log {}; ev brk; after 0 {error timer}; update; set log", "brk" },
+        .{ "set log {}; ev bind1; after 0 {error timer1}; update; set log", "bind1 timer1" },
+        .{ "set log {}; after 0 {error brk}; after 0 {error timer2}; ev bind2; update; set log", "bind2 brk" },
+    };
+    for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
+}

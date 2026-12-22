@@ -1877,13 +1877,17 @@ pub const App = struct {
             var ev: bind.WidgetEvent = .{ .type = if (mapped) .map else .unmap, .widget = w };
             bind.deliver(app, &ev);
             if (!w.alive()) return;
-            // A binding of the content put `w` back on the screen: it gets
-            // its Map event too, and the content, which has its events
-            // already, gets no other.
-            if (!mapped and app.onScreen(w, off)) {
-                w.cfg_mapped = true;
-                var back: bind.WidgetEvent = .{ .type = .map, .widget = w };
-                return bind.deliver(app, &back);
+            // A binding put `w` back on the screen: it gets its Map event
+            // too, and then its content. An `update` of the binding can
+            // have reported them already.
+            if (!mapped and (app.onScreen(w, off) or shows(app, w))) {
+                if (!w.cfg_mapped) {
+                    w.cfg_mapped = true;
+                    var back: bind.WidgetEvent = .{ .type = .map, .widget = w };
+                    bind.deliver(app, &back);
+                }
+                if (w.alive()) app.reportContent(w, held, false);
+                return;
             }
             // A window that maps becomes visible, as X11 reports it.
             if (mapped and w.alive()) {
@@ -1892,6 +1896,7 @@ pub const App = struct {
             }
         }
         if (!w.alive()) return;
+        if (mapped and w.class == &@import("widgets/text.zig").class) @import("widgets/text.zig").viewData(w).shown_serial = w.content_serial;
         const g = w.geom;
         const c = w.cfg_geom;
         // A toplevel that moves on the screen gets Configure too, as the
@@ -1913,12 +1918,20 @@ pub const App = struct {
     }
 
     /// True when `w` is mapped, with `off` as in `reportGeometryIn`. A
-    /// window embedded in a text stays mapped while the text is off the
-    /// screen, as in Tk.
+    /// window embedded in its text stays mapped while the text is off the
+    /// screen, until the text changes, as in Tk.
     fn onScreen(app: *App, w: *widget.Widget, off: bool) bool {
         if (!w.mapped) return false;
         if (w.isToplevel()) return !(app.wmOf(w).withdrawn or wm_mod.iconicNow(app, w));
-        return !off or (w.cfg_mapped and w.manager == &@import("widgets/textembed.zig").manager);
+        return !off or (w.cfg_mapped and @import("widgets/textembed.zig").keepsMapped(w));
+    }
+
+    /// True when `w` and each container of it are mapped and the toplevel
+    /// is on the screen.
+    fn shows(app: *App, w: *widget.Widget) bool {
+        var x = w;
+        while (!x.isToplevel()) x = if (x.mapped) x.parent orelse return true else return false;
+        return app.onScreen(x, false);
     }
 
     /// `reportGeometryIn` for each child of `w`.
@@ -3153,24 +3166,25 @@ pub const App = struct {
         runList(it, script, tail) catch |e| app.finishedBackgroundError(e);
     }
 
-    /// Calls the handler of `interp bgerror` with the message and the
-    /// options dict. With no handler, calls `bgerror` with the message,
-    /// or writes the trace.
+    /// Reports an error of a script that no command waits for, such as a
+    /// binding, a timer, or a callback, in the idle time: the script that
+    /// runs now goes on first, and the errors keep their order, as in Tk.
+    /// The handler of `interp bgerror` gets the message and the options
+    /// dict. With no handler, `bgerror` gets the message, or the trace
+    /// goes to the error output.
     pub fn backgroundError(app: *App, e: ztcl.Error) void {
-        const it = app.it;
         if (e != error.TclError) return;
-        it.finishError() catch return;
-        app.reportBackground();
+        app.it.finishError() catch return;
+        app.finishedError();
     }
 
     /// `backgroundError` of an error that `Interp.eval` has finished: the
     /// trace is in `errorInfo` already, and a second finish would make
-    /// it the message alone.
-    /// Reports the error in the result and `last_info` of the interpreter
-    /// as a background error: the bitmap images of `image.zig` give their
-    /// errors of color so, as Tcl_BackgroundException of Tk does.
-    pub fn reportBackgroundError(app: *App) void {
-        app.reportBackground();
+    /// it the message alone. The error is in the result and `last_info`
+    /// of the interpreter.
+    pub fn finishedError(app: *App) void {
+        // With no memory for the list, the error is reported now.
+        app.queueError() catch app.reportBackground();
     }
 
     /// An error that waits: its text parts, owned by the App allocator.
@@ -3184,20 +3198,6 @@ pub const App = struct {
             for ([_][]u8{ e.msg, e.opts, e.info, e.code }) |s| gpa.free(s);
         }
     };
-
-    /// `backgroundError` in the idle time: the script that ran the event
-    /// goes on first, as in Tk.
-    pub fn backgroundErrorLater(app: *App, e: ztcl.Error) void {
-        if (e != error.TclError) return;
-        app.it.finishError() catch return;
-        app.finishedErrorLater();
-    }
-
-    /// `backgroundErrorLater` for an error that `finishError` ended.
-    pub fn finishedErrorLater(app: *App) void {
-        // With no memory for the list, the error is reported now.
-        app.queueError() catch app.reportBackground();
-    }
 
     fn queueError(app: *App) !void {
         const it = app.it;
@@ -3253,8 +3253,7 @@ pub const App = struct {
     }
 
     fn finishedBackgroundError(app: *App, e: ztcl.Error) void {
-        if (e != error.TclError) return;
-        app.reportBackground();
+        if (e == error.TclError) app.finishedError();
     }
 
     /// Calls the handler of a finished error: `interp bgerror`, `bgerror`,

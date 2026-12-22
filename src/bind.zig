@@ -1295,7 +1295,7 @@ fn handle(app: *App, err: ztcl.Error) Code {
             // (TkBindEventProc of tkBind.c).
             const it = app.it;
             if (err == error.TclError and it.err.active) it.err.info.appendSlice(it.alloc(), "\n    (command bound to event)") catch {};
-            app.backgroundErrorLater(err);
+            app.backgroundError(err);
             return .err;
         },
     }

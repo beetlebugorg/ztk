@@ -392,7 +392,7 @@ pub fn cmdImageError(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd
     _ = it.fail("{s}", .{saved}) catch {};
     it.last_info = info;
     it.err.code = .{ .str = "NONE" };
-    app.reportBackgroundError();
+    app.finishedError();
     return Value.empty;
 }
 

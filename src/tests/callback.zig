@@ -583,3 +583,41 @@ test "callback: dump -command gives the result of its last script" {
         \\set r
     , "R4 {} {} Z");
 }
+
+// The results are the ones of wish 8.6.16 and 9.1.0.
+test "callback: an Unmap binding that shows the window again gives one Map" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc log {w} { bind $w <Unmap> {lappend log U%W}; bind $w <Map> {lappend log M%W} }
+        \\proc run {script} { set ::log {}; eval $script; update; update; return $::log }
+        \\toplevel .t; frame .h; button .h.b -text x; pack .h .h.b; update; update
+        \\log .t; bind .t <Unmap> {lappend log U%W; wm deiconify .t; update}
+        \\log .h.b; log .h; bind .h <Unmap> {lappend log U%W; pack .h; update}
+    );
+    try t.expectEqualStrings("U.t M.t", try h.eval("run {wm withdraw .t}"));
+    try t.expectEqualStrings("U.h.b U.h M.h M.h.b", try h.eval("run {pack forget .h}"));
+    // Each window gets its events once, also when the content does it.
+    _ = try h.eval("bind .h <Unmap> {lappend log U%W}; bind .h.b <Unmap> {lappend log U%W; pack .h; update}");
+    try t.expectEqualStrings("M.h M.h.b U.h U.h.b", try h.eval("lsort [run {pack forget .h}]"));
+}
+
+// The results are the ones of wish 8.6.16 and 9.1.0.
+test "callback: a window embedded in a text off the screen stays mapped until the text changes" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .o; text .o.t -width 10 -height 3; pack .o .o.t
+        \\frame .o.t.f; button .o.t.f.b -text x; pack .o.t.f.b; button .o.s -text s
+        \\.o.t window create end -window .o.t.f; .o.t window create end -window .o.s; update
+        \\proc st {} { update; lmap w {.o.t .o.t.f .o.t.f.b .o.s} {winfo ismapped $w} }
+    );
+    try t.expectEqualStrings("1 1 1 1", try h.eval("st"));
+    // `.o.s` is not in the window of the text, so it goes with the text.
+    try t.expectEqualStrings("0 1 1 0", try h.eval("pack forget .o; st"));
+    try t.expectEqualStrings("0 0 0 0", try h.eval(".o.t insert 1.0 x; st"));
+    try t.expectEqualStrings("1 1 1 1", try h.eval("pack .o; st"));
+    try t.expectEqualStrings("0 1 1 0", try h.eval("wm withdraw .; st"));
+}
