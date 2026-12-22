@@ -247,6 +247,18 @@ pub const CanvasSnap = struct {
     unlocked: ?bool = null,
     box: ?[]const u8 = null,
 };
+/// An artboard of a canvas (`artboard create` and `configure`): its name,
+/// and its box as "X0 Y0 X1 Y1", or a paper size such as "A4" or "W H" at
+/// the origin "X Y". The orientation is "portrait" or "landscape".
+pub const CanvasArtboard = struct {
+    name: []const u8,
+    box: ?[]const u8 = null,
+    size: ?[]const u8 = null,
+    origin: ?[]const u8 = null,
+    orientation: ?[]const u8 = null,
+    fill: ?[]const u8 = null,
+    visible: ?bool = null,
+};
 /// A picture of the drawing API drawn into a photo (`ztk::draw render`).
 pub const DrawRender = struct { name: []const u8, photo: []const u8, width: i32, height: i32, scale: ?i32 = null };
 /// A picture of the drawing API and the size of its page.

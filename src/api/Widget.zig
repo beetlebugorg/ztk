@@ -899,6 +899,14 @@ pub fn canvasPick(w: Widget, opts: types.CanvasPick) Error![]const u8 {
 pub fn canvasSnap(w: Widget, opts: types.CanvasSnap) Error![]const u8 {
     return w.run(calls.canvas_snap, opts);
 }
+/// Makes a named artboard of a canvas (`artboard create`).
+pub fn canvasArtboardCreate(w: Widget, opts: types.CanvasArtboard) Error!void {
+    return w.run(calls.canvas_artboard_create, opts);
+}
+/// Changes the given options of an artboard (`artboard configure`).
+pub fn canvasSetArtboard(w: Widget, opts: types.CanvasArtboard) Error!void {
+    return w.run(calls.canvas_set_artboard, opts);
+}
 
 /// Calls a function of the page of a web view, such as "app.update", and
 /// gives its result to the command (`call`).
