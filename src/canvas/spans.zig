@@ -203,6 +203,25 @@ const Face = struct {
         const b = @min(f.end, e);
         return if (b > a) .{ a, b } else null;
     }
+
+    /// The index of the first face that ends after `s`. The faces are in
+    /// the order of the text, so a binary search finds it.
+    fn after(faces: []const Face, s: usize) usize {
+        return std.sort.partitionPoint(Face, faces, s, struct {
+            fn before(at: usize, f: Face) bool {
+                return f.end <= at;
+            }
+        }.before);
+    }
+
+    /// The indices of the faces that can have a part in the line from `s`
+    /// to `e`, so a line does not visit each span of the text.
+    fn range(faces: []const Face, s: usize, e: usize) [2]usize {
+        const a = after(faces, s);
+        var b = a;
+        while (b < faces.len and faces[b].start < e) b += 1;
+        return .{ a, b };
+    }
 };
 
 /// The widths for the line breaks of a text with spans.
@@ -215,7 +234,8 @@ const Widths = struct {
         const s = @intFromPtr(line.ptr) - @intFromPtr(m.text.ptr);
         const e = s + line.len;
         var sum: f32 = 0;
-        for (m.faces) |f| {
+        const in = Face.range(m.faces, s, e);
+        for (m.faces[in[0]..in[1]]) |f| {
             const r = f.part(s, e) orelse continue;
             const sub = m.text[r[0]..r[1]];
             if (sub.len == line.len) return shape.measure(m.fonts, f.unit, sub);
@@ -288,38 +308,40 @@ pub fn layout(w: *Widget, item: *ItemT, c: *TextCache, scale: f32) !void {
         // The height of the line, from the fonts of its pieces.
         var asc: ?f64 = null;
         var desc: f64 = 0;
-        for (faces) |f| if (f.part(s, e) != null) {
+        const in = Face.range(faces, s, e);
+        for (faces[in[0]..in[1]]) |f| if (f.part(s, e) != null) {
             desc = if (asc == null) f.descent - f.up else @max(desc, f.descent - f.up);
             asc = @max(asc orelse f.ascent + f.up, f.ascent + f.up);
         };
         if (asc == null) {
             // An empty line has the font that an insert in it gets.
-            const f = for (faces) |f| {
-                if (s <= f.end) break f;
-            } else faces[faces.len - 1];
+            const f = faces[@min(if (s == 0) 0 else Face.after(faces, s - 1), faces.len - 1)];
             asc = f.ascent + f.up;
             desc = f.descent - f.up;
         }
         const up = num.pxCeil(asc.?);
-        box.* = .{ .top = top, .height = up + num.pxCeil(desc), .ascent = up };
-        top += box.height;
+        box.* = .{ .top = top, .height = up +| num.pxCeil(desc), .ascent = up };
+        top +|= box.height;
         if (li == 0) {
             c.ascent = box.ascent;
             c.line_h = box.height;
         }
         // The base line of this line from the one of `line_h`, down.
-        const down: f64 = @floatFromInt(box.top + box.ascent - (c.line_h * @as(i32, @intCast(li)) + c.ascent));
-        try lineRun(gpa, run, faces, text, .{ s, e }, tab_font, down, scale);
+        // The sums of a tall line and many lines pass the range of i32.
+        const first = @as(f64, @floatFromInt(c.line_h)) * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(c.ascent));
+        const down = @as(f64, @floatFromInt(box.top)) + @as(f64, @floatFromInt(box.ascent)) - first;
+        try lineRun(gpa, run, faces, in, text, .{ s, e }, tab_font, down, scale);
         c.width = @max(c.width, @as(f64, @floatFromInt(run.width)));
     }
     c.scale = scale;
 }
 
 /// Shapes the pieces of the line `at` of `text`, from left to right, and
-/// makes the run of the line from them.
-fn lineRun(gpa: Allocator, run: *shape.Run, faces: []const Face, text: []const u8, at: [2]usize, tab_font: *font_mod.Font, down: f64, scale: f32) !void {
+/// makes the run of the line from them. `in` has the indices of the faces
+/// of the line.
+fn lineRun(gpa: Allocator, run: *shape.Run, faces: []const Face, in: [2]usize, text: []const u8, at: [2]usize, tab_font: *font_mod.Font, down: f64, scale: f32) !void {
     var n: usize = 0;
-    for (faces) |f| if (f.part(at[0], at[1]) != null) {
+    for (faces[in[0]..in[1]]) |f| if (f.part(at[0], at[1]) != null) {
         n += 1;
     };
     if (n == 0) return;
@@ -331,8 +353,8 @@ fn lineRun(gpa: Allocator, run: *shape.Run, faces: []const Face, text: []const u
     errdefer all.deinit(gpa);
     var pen: f32 = 0;
     var k: usize = 0;
-    for (0..faces.len) |i| {
-        const fi = if (rtl) faces.len - 1 - i else i;
+    for (0..in[1] - in[0]) |i| {
+        const fi = if (rtl) in[1] - 1 - i else in[0] + i;
         const f = faces[fi];
         const r = f.part(at[0], at[1]) orelse continue;
         const p = &parts[k];
