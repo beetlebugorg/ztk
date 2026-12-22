@@ -3254,3 +3254,16 @@ test "canvas fault: a scroll by nan or inf is an error, and a huge number stays 
         try t.expectEqualStrings("0", try h.eval("catch {.c xview; .c yview; .c view box; update}"));
     }
 }
+
+test "canvas fault: svg and pdf of an area out of range is an error" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c create rectangle 1 1 9 9 -fill red");
+    for ([_][]const u8{ "svg", "pdf" }) |what| for ([_][]const u8{ "-width 1e300", "-height 1e300", "-x 1e300", "-y -1e300", "-width inf", "-x inf", "-width nan", "-y nan" }) |o| {
+        var buf: [200]u8 = undefined;
+        const want = try std.fmt.bufPrint(&buf, "list [catch {{.c {s} {s}}} m] [string match {{bad area: *}} $m]", .{ what, o });
+        try t.expectEqualStrings("1 1", try h.eval(want));
+    };
+    try t.expectEqualStrings("1", try h.eval("string match {*width=\"1000000\"*} [.c svg -width 1e6]"));
+}
