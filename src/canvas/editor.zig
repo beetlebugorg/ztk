@@ -165,13 +165,15 @@ pub fn refresh(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!void {
     // The round handle sits on a stem above the middle of the top edge.
     const k = knob(w, b);
     const tags = try std.fmt.allocPrint(a, "{s} {s}r", .{ handle_tag, handle_tag });
-    _ = try quiet(w, it, &.{ s(w.path), s("create"), s("line"), try num(it, k[0]), try num(it, b[1]), try num(it, k[0]), try num(it, k[1] + h), s("-fill"), s("#2a7fff"), s("-strokescale"), s("0"), s("-tags"), s(handle_tag) });
+    _ = try quiet(w, it, &.{ s(w.path), s("create"), s("line"), try num(it, k[0]), try num(it, if (k[1] > b[3]) b[3] else b[1]), try num(it, k[0]), try num(it, if (k[1] > b[3]) k[1] - h else k[1] + h), s("-fill"), s("#2a7fff"), s("-strokescale"), s("0"), s("-tags"), s(handle_tag) });
     _ = try quiet(w, it, &.{ s(w.path), s("create"), s("oval"), try num(it, k[0] - h), try num(it, k[1] - h), try num(it, k[0] + h), try num(it, k[1] + h), s("-fill"), s("white"), s("-outline"), s("#2a7fff"), s("-tags"), s(tags) });
 }
 
 /// The center of the round handle of a turn.
 fn knob(w: *Widget, b: [4]f64) [2]f64 {
-    return .{ (b[0] + b[2]) / 2, b[1] - stem_px / view.zoom(w) };
+    // Above the box in the window.
+    const stem = stem_px / view.zoom(w);
+    return .{ (b[0] + b[2]) / 2, if (canvas.dataOf(w).flip) b[3] + stem else b[1] - stem };
 }
 
 /// Adds to the selection each item of the groups of ID (`-groups`), or

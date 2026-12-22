@@ -42,6 +42,7 @@ const dataOf = canvas.dataOf;
 const effState = @import("search.zig").effState;
 const colorsOf = @import("painter.zig").colorsOf;
 const extent = @import("extent.zig");
+const xform = @import("xform.zig");
 const pathitem = @import("pathitem.zig");
 const paintlist = @import("paintlist.zig");
 
@@ -55,7 +56,15 @@ pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture) !void {
     var iter = d.order.iterator();
     while (iter.next()) |item| {
         if (effState(w, item) == .hidden) continue;
-        const t = item.style.attr.transform;
+        // With `-yorigin bottom`, the picture has y down as the window: the
+        // items turn over, and an upright one turns over about its point
+        // first.
+        var t = item.style.attr.transform;
+        if (d.flip) {
+            t = xform.mul(.{ 1, 0, 0, -1, 0, 0 }, t orelse xform.identity);
+            const c = item.coords();
+            if (extent.mirrors(w, item) and c.len >= 2) t = xform.mul(t.?, .{ 1, 0, 0, -1, 0, 2 * c[1] });
+        }
         if (t) |m| try pic.push(gpa, .{ .transform = .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] } });
         try one(w, gpa, pic, item);
         if (t != null) try pic.pop(gpa);
@@ -318,7 +327,7 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
 fn areaPicture(w: *Widget, it: *ztcl.Interp, a: Area, inner: *draw.Picture, outer: *draw.Picture) ztcl.Error!void {
     const gpa = w.app.gpa;
     picture(w, gpa, inner) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the canvas could not be drawn: {s}", .{@errorName(e)});
-    try outer.picture(gpa, .{ .ptr = inner }, draw.Mat.translate(-a.x, -a.y));
+    try outer.picture(gpa, .{ .ptr = inner }, draw.Mat.translate(-a.x, if (canvas.dataOf(w).flip) a.y + a.h else -a.y));
 }
 
 /// `CANVAS svg ?-x X? ?-y Y? ?-width W? ?-height H?`: the SVG document of

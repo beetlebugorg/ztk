@@ -82,7 +82,7 @@ fn arrange(container: *Widget) void {
         if (p.len < 2) continue;
         // The window does not scale with the zoom; its point does.
         const z = d.zoom;
-        const at = items.anchorPixel(item.style.attr.anchor, (p[0] - o[0]) * z, (p[1] - o[1]) * z, s[0], s[1]);
+        const at = items.anchorPixel(item.style.attr.anchor, (p[0] - o[0]) * z, (@import("view.zig").flipY(container, p[1]) - o[1]) * z, s[0], s[1]);
         var r: geom.Rect = .{ .x = num.pxRound(at[0]), .y = num.pxRound(at[1]), .w = num.pxRound(s[0]), .h = num.pxRound(s[1]) };
         // A window shows when a part of it is in the window of the canvas,
         // its border included, as DisplayWinItem of generic/tkCanvWind.c.
