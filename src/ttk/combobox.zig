@@ -95,10 +95,20 @@ const base: widget.Class = blk: {
     c.init = init;
     c.teardown = teardown;
     c.subcommand = subcommand;
+    c.idle_wheel = idleWheel;
     break :blk c;
 };
 
 pub const class = ttk.ordered9(ttk.derive(base, "ttk::combobox", "TCombobox", specs, &subs, ""), &.{ "-height", "-postcommand", "-values", "-exportselection", "-font", "-invalidcommand", "-justify", "-locale", "-placeholder", "-show", "-state", "-textvariable", "-validate", "-validatecommand", "-width", "-xscrollcommand", "-background", "-foreground", "-placeholderforeground", "-takefocus", "-cursor", "-style", "-class" });
+
+/// The wheel over a closed combobox does nothing, except with the popdown
+/// window of Tk, where it steps the value.
+fn idleWheel(w: *Widget, script: []const u8) bool {
+    // The binding that `register` makes, not one of the app.
+    if (!std.mem.eql(u8, script, "if {![::ztk::priv::combo wheel %W %D]} {\n\n}")) return false;
+    const pd = &w.app.popdown;
+    return !(pd.widget == w and !pd.closing) and !tkPopdown(w);
+}
 
 fn init(w: *Widget) anyerror!void {
     try entry.init(w);
