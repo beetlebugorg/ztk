@@ -315,6 +315,14 @@ pub const Widget = struct {
         return w.life == .alive;
     }
 
+    /// True for a widget that is alive and has its data. A script can
+    /// destroy a widget, and `wm forget` drops the data of a frame. Code
+    /// that ran a script tests this first, and then gets the data again.
+    /// A class with no data needs `alive`.
+    pub fn live(w: *const Widget) bool {
+        return w.life == .alive and w.data != null;
+    }
+
     /// The last part of the path.
     pub fn name(w: *const Widget) []const u8 {
         if (w.parent == null) return "";
