@@ -4003,3 +4003,34 @@ test "canvas: a turn, a color, or an anchor of a text keeps its shaped lines (#2
     }
     try t.expectEqualStrings("1", try h.eval("set a [.c bbox 1]; .c itemconfigure 1 -font {Helvetica 30}; update; expr {[lindex [.c bbox 1] 3] - [lindex [.c bbox 1] 1] > [lindex $a 3] - [lindex $a 1]}"));
 }
+
+test "canvas: a text in a zoomed view keeps its layouts at both scales (#2385)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    _ = try h.eval("canvas .c -width 300 -height 200; pack .c; .c create text 90 60 -width 60 -text {one two three four}; .c view zoom 1.5 0 0; update; .c bbox 1");
+    const d = cv.dataOf(h.app.find(".c").?);
+    var it = d.order.iterator();
+    const item = it.next().?;
+    const box = item.ex().text_cache.?;
+    const device = box.device.?;
+    try t.expectEqual(@as(f32, 1), box.scale);
+    try t.expect(device.scale != 1);
+    const old = [2]usize{ @intFromPtr(box.runs.ptr), @intFromPtr(device.runs.ptr) };
+    // A turn and a move take the box and paint again, and shape nothing.
+    for ([_][]const u8{ ".c itemconfigure 1 -angle 40", ".c move 1 5 5", ".c itemconfigure 1 -fill red -angle 0" }) |o| {
+        _ = try h.eval(o);
+        _ = try h.eval("update; .c bbox 1");
+        try t.expectEqual(old, [2]usize{ @intFromPtr(box.runs.ptr), @intFromPtr(device.runs.ptr) });
+        const text = item.style.attr.text;
+        for (device.lines, device.starts) |l, s| try t.expectEqual(text.ptr + s, l.ptr);
+    }
+    // Another zoom shapes for the paint only, and another text for both.
+    _ = try h.eval(".c view zoom 1.2 0 0; update; .c bbox 1");
+    try t.expectEqual(old[0], @intFromPtr(box.runs.ptr));
+    try t.expectEqual(device, box.device.?);
+    _ = try h.eval(".c itemconfigure 1 -text {six}; update; .c bbox 1");
+    try t.expectEqualStrings("six", box.lines[0]);
+    try t.expectEqualStrings("six", box.device.?.lines[0]);
+}

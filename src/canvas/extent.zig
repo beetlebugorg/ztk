@@ -30,17 +30,29 @@ pub fn itemFont(w: *Widget, item: *const ItemT) font_mod.FontDesc {
     return @import("../fontcmd.zig").parse(w.app, item.style.attr.font, w.style.font) orelse w.style.font;
 }
 
-/// Shapes the lines of a text item for a scale, when the cache has another scale.
+/// Shapes the lines of a text item for a scale, when the cache has no
+/// layout at it. The cache holds one layout at the scale 1 and one at
+/// another scale.
 pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     const gpa = w.app.gpa;
-    const c = item.ex().text_cache orelse blk: {
+    const base = item.ex().text_cache orelse blk: {
         const n = try gpa.create(TextCache);
         n.* = .{};
         item.exm().text_cache = n;
         break :blk n;
     };
+    const c = if (scale == 1) base else base.device orelse blk: {
+        const n = try gpa.create(TextCache);
+        n.* = .{};
+        base.device = n;
+        break :blk n;
+    };
     if (c.scale == scale and c.runs.len > 0) return c;
+    // The layout at the other scale stays.
+    const device = c.device;
+    c.device = null;
     c.free(gpa);
+    c.device = device;
     const desc = itemFont(w, item);
     const text = item.style.attr.text;
     var lines: std.ArrayListUnmanaged([]const u8) = .empty;
