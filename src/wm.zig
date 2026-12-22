@@ -78,6 +78,9 @@ pub const State = struct {
     remote_size: geom.Size = .{},
     /// The position of `wm geometry +x+y`, which `wm geometry` gives back.
     pos: geom.Point = .{},
+    /// The script gave a position with `wm geometry`: `pos` holds it, also
+    /// before the first layout and after `wm geometry W {}`.
+    pos_set: bool = false,
     iconic: bool = false,
     /// An idle update found the toplevel on the screen.
     map_seen: bool = false,
@@ -365,7 +368,17 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             // The title bar that the core draws is outside the size, as a frame of the system is.
             var size: geom.Size = .{ .w = w.geom.w, .h = w.geom.h - @import("titlebar.zig").height(w) };
             if (grid) |g| size = .{ .w = g[0] + @divTrunc(size.w - w.req.w, g[2]), .h = g[1] + @divTrunc(size.h - w.req.h, g[3]) };
-            if (!st.geom_seen and st.geometry == null and grid == null) size = .{ .w = 1, .h = 1 };
+            // Before its first layout, a window that the script gave no
+            // size is 1x1 at the position of the script, else at +0+0, as
+            // in Tk, also when the window of the system has a place already
+            // (wm-deiconify-2.3).
+            if (!st.geom_seen and st.geometry == null and grid == null) {
+                if (st.embed == null and st.embed_remote == null) {
+                    if (!st.pos_set) return .{ .str = try a.dupe(u8, "1x1+0+0") };
+                    return .{ .str = try std.fmt.allocPrint(a, "1x1{s}{d}{s}{d}", .{ if (st.corner[0]) "-" else "+", st.pos.x, if (st.corner[1]) "-" else "+", st.pos.y }) };
+                }
+                size = .{ .w = 1, .h = 1 };
+            }
             // An embedded toplevel is at the corner of its container.
             if (st.embed != null or st.embed_remote != null) return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+0+0", .{ size.w, size.h }) };
             const pos = geometryPlace(app, w);
@@ -389,6 +402,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             if (st.embed != null or st.embed_remote != null) return Value.empty;
             st.corner = cornerOf(t);
             st.pos = distance(p, st.corner);
+            st.pos_set = true;
             try positionByUser(app, st);
             refitAfterBar(w, st);
             placeWindow(app, w);
@@ -399,6 +413,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         if (std.mem.indexOfAny(u8, t, "+-")) |k| if (parsePosition(t[k..])) |p| if (st.embed == null and st.embed_remote == null) {
             st.corner = cornerOf(t[k..]);
             st.pos = distance(p, st.corner);
+            st.pos_set = true;
             try positionByUser(app, st);
             placeWindow(app, w);
         };
@@ -1027,6 +1042,7 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
     }
     var k: usize = 0;
     var state_changed = false;
+    const full_was = options.parseBool(st.prop("-fullscreen")) orelse false;
     while (k < args.len) : (k += 2) {
         const name = try it.str(args[k]);
         const at = findAttr(app, name) orelse return badAttr(app, name);
@@ -1087,7 +1103,17 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
         }
         st.setProp(app.gpa, at.name, v) catch return it.memError();
     }
-    if (state_changed) applyState(app, w, st);
+    if (state_changed) {
+        const full_before = full_was;
+        applyState(app, w, st);
+        // A backend that resizes the window at once (Windows) sets the
+        // size of its window before the resize event comes, and Tk
+        // gives the new geometry right after `-fullscreen`
+        // (wm-attributes-1.3.5).
+        const full_now = options.parseBool(st.prop("-fullscreen")) orelse false;
+        if (full_now != full_before and isWin32(app) and w.mapped) if (app.winOf(w)) |win| if (w.alive() and (win.size.w != w.geom.w or win.size.h != w.geom.h))
+            app.handleEvent(.{ .resize = .{ .window = win, .size = win.size } });
+    }
     return Value.empty;
 }
 

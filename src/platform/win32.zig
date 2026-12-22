@@ -108,6 +108,7 @@ pub const SWP_NOSIZE: UINT = 0x0001;
 pub const SW_HIDE: c_int = 0;
 pub const SW_SHOW: c_int = 5;
 pub const SW_SHOWNOACTIVATE: c_int = 4;
+pub const SW_SHOWNA: c_int = 8;
 pub const WM_MOVE: UINT = 0x0003;
 
 // Messages.
@@ -287,6 +288,10 @@ pub extern "user32" fn SetTimer(hwnd: ?HWND, id: usize, ms: UINT, func: ?*const 
 pub extern "user32" fn KillTimer(hwnd: ?HWND, id: usize) callconv(.winapi) BOOL;
 pub extern "user32" fn DefWindowProcW(hwnd: HWND, msg: UINT, wp: WPARAM, lp: LPARAM) callconv(.winapi) LRESULT;
 pub extern "user32" fn ShowWindow(hwnd: HWND, cmd: c_int) callconv(.winapi) BOOL;
+pub extern "user32" fn GetForegroundWindow() callconv(.winapi) ?HWND;
+pub extern "user32" fn IsWindowVisible(hwnd: HWND) callconv(.winapi) BOOL;
+pub extern "user32" fn GetWindowThreadProcessId(hwnd: HWND, pid: ?*u32) callconv(.winapi) u32;
+pub extern "kernel32" fn GetCurrentProcessId() callconv(.winapi) u32;
 pub extern "user32" fn SetWindowTextW(hwnd: HWND, text: LPCWSTR) callconv(.winapi) BOOL;
 pub extern "user32" fn SetWindowPos(hwnd: HWND, after: ?HWND, x: c_int, y: c_int, w: c_int, h: c_int, flags: UINT) callconv(.winapi) BOOL;
 pub extern "user32" fn GetClientRect(hwnd: HWND, r: *RECT) callconv(.winapi) BOOL;

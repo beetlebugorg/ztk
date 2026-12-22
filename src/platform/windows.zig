@@ -581,7 +581,7 @@ pub const Win32 = struct {
         _ = w32.SetWindowLongPtrW(hwnd, w32.GWLP_USERDATA, @bitCast(@intFromPtr(rec)));
         const outer = outerSize(hwnd, opts.size, scale, false);
         _ = w32.SetWindowPos(hwnd, null, 0, 0, outer[0], outer[1], w32.SWP_NOMOVE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
-        if (b.opts.visible) _ = w32.ShowWindow(hwnd, w32.SW_SHOW);
+        if (b.opts.visible) _ = w32.ShowWindow(hwnd, b.showMode(hwnd));
         return w;
     }
 
@@ -647,7 +647,27 @@ pub const Win32 = struct {
     /// `wm withdraw` hides the window, and `wm deiconify` shows it again.
     fn vSetVisible(ptr: *anyopaque, w: *Window, on: bool) void {
         const rec = self(ptr).recOf(w) orelse return;
-        _ = w32.ShowWindow(rec.hwnd, if (on) w32.SW_SHOW else w32.SW_HIDE);
+        _ = w32.ShowWindow(rec.hwnd, if (on) self(ptr).showMode(rec.hwnd) else w32.SW_HIDE);
+    }
+
+    /// The command of ShowWindow for a new or mapped toplevel. When the
+    /// foreground window is of another process, the system shows the
+    /// window behind it but still gives it the focus of the thread, and
+    /// the app would move its focus to a window that the user does not
+    /// see. wish on Windows keeps its focus then (wm-attributes-1.4.0).
+    /// That holds only while the app shows another window that has the
+    /// focus to keep: a window with none, the first one or the one after
+    /// `wm withdraw .`, gets SW_SHOW, as from Explorer or a console the
+    /// launcher is in front and the system gives the app the foreground.
+    fn showMode(b: *Win32, hwnd: w32.HWND) c_int {
+        const fg = w32.GetForegroundWindow() orelse return w32.SW_SHOW;
+        var pid: u32 = 0;
+        _ = w32.GetWindowThreadProcessId(fg, &pid);
+        if (pid == w32.GetCurrentProcessId()) return w32.SW_SHOW;
+        for (b.windows.items) |r| {
+            if (r.hwnd != hwnd and r.popup == null and w32.IsWindowVisible(r.hwnd) != 0) return w32.SW_SHOWNA;
+        }
+        return w32.SW_SHOW;
     }
 
     fn vRequestSize(ptr: *anyopaque, w: *Window, size: geom.Size) void {

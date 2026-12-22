@@ -648,3 +648,74 @@ test "wm: iconify of an embedded toplevel with win32 names the container, quoted
     _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try t.expectEqualStrings("can't iconify \".t2\": it is an embedded window", try h.evalError("wm iconify .t2"));
 }
+
+test "wm: lower of a new toplevel with win32 maps it at once, as Tk on Windows (#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; update; toplevel .t; lower .t");
+    try t.expectEqualStrings(".t .", try h.eval("wm stackorder ."));
+    try t.expectEqualStrings("1", try h.eval("winfo ismapped .t"));
+    // With x11, the window waits for the event loop.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; toplevel .u; lower .u");
+    try t.expectEqualStrings("0", try h.eval("winfo ismapped .u"));
+}
+
+test "wm: -topmost of a new toplevel leaves its size as it was (#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; update; toplevel .t; set w [winfo width .t]; wm attributes .t -topmost 1");
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo width .t] == $w}"));
+}
+
+test "wm: a <Configure> binding that destroys a new toplevel at its lower with win32 (#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; toplevel .a; update; raise .");
+    const before = try h.it.alloc().dupe(u8, try h.eval("wm stackorder ."));
+    _ = try h.eval("toplevel .t; bind .t <Configure> {destroy .t}; lower .t; update");
+    try t.expectEqualStrings("0", try h.eval("winfo exists .t"));
+    // The dead window moves no other one in the stacking order.
+    try t.expectEqualStrings(before, try h.eval("wm stackorder ."));
+}
+
+test "wm: a lower with win32 in update idletasks keeps the held Map of another toplevel (#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; update; set ::m {}; toplevel .a; bind .a <Map> {lappend ::m %W}; bind .a <Configure> {if {![winfo exists .b]} {toplevel .b; lower .b}}; update idletasks; update");
+    try t.expectEqualStrings("1", try h.eval("expr {\".a\" in $::m}"));
+}
+
+test "wm: geometry of a new toplevel gives the position of the script (#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    for ([_][]const u8{ "x11", "win32" }) |ws| {
+        _ = try h.eval(try std.fmt.allocPrint(h.it.alloc(), "set ::ztk::priv::windowingsystem {s}; destroy .t .u", .{ws}));
+        try t.expectEqualStrings("1x1+300+200", try h.eval("toplevel .t; wm geometry .t +300+200; wm geometry .t"));
+        try t.expectEqualStrings("1x1+300+200", try h.eval("wm geometry .t {}; wm geometry .t"));
+        try t.expectEqualStrings("1x1+0+0", try h.eval("toplevel .u; wm geometry .u"));
+    }
+}
+
+test "wm: -fullscreen with win32 gives the new size at once when mapped, and keeps it when not (#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; toplevel .u; set w [winfo width .u]; wm attributes .u -fullscreen 1");
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo width .u] == $w}"));
+    // A backend that resizes the window at once, as the one of Windows:
+    // the size of its window is new before the resize event comes.
+    _ = try h.eval("toplevel .t; wm geometry .t 200x100; update");
+    const win = h.app.winOf(h.app.find(".t").?).?;
+    win.size = .{ .w = 640, .h = 480 };
+    _ = try h.eval("wm attributes .t -fullscreen 1");
+    try t.expectEqualStrings("640 480", try h.eval("list [winfo width .t] [winfo height .t]"));
+    // A change of -topmost leaves the size to the resize event.
+    win.size = .{ .w = 300, .h = 200 };
+    _ = try h.eval("wm attributes .t -topmost 1");
+    try t.expectEqualStrings("640", try h.eval("winfo width .t"));
+}
