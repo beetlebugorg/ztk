@@ -723,7 +723,13 @@ pub const Registry = struct {
     }
 
     /// The photo of `name`. `::a` and `a` are the same name.
+    /// An empty name gives null: an empty `-image` is no image, also when
+    /// a script made an image with the name {} (`named` finds it).
     pub fn find(r: *const Registry, name: []const u8) ?*Photo {
+        return if (name.len == 0) null else r.named(name);
+    }
+
+    fn named(r: *const Registry, name: []const u8) ?*Photo {
         for (r.list.items) |p| if (std.mem.eql(u8, key(p.name), key(name))) return p;
         return null;
     }
@@ -2003,22 +2009,22 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         var rest = argv[3..];
         var name: []const u8 = undefined;
         var buf: [32]u8 = undefined;
-        if (rest.len > 0 and (try it.str(rest[0])).len > 0 and (try it.str(rest[0]))[0] != '-') {
+        if (rest.len > 0 and !std.mem.startsWith(u8, try it.str(rest[0]), "-")) {
             name = try it.str(rest[0]);
             rest = rest[1..];
         } else {
             while (true) {
                 name = std.fmt.bufPrint(&buf, "image{d}", .{reg.next}) catch unreachable;
                 reg.next += 1;
-                if (reg.find(name) == null and it.findCommand(name) == null) break;
+                if (reg.named(name) == null and it.findCommand(name) == null) break;
             }
         }
         // The command of the main window keeps its name (image-1.11, 1.12).
         if (@import("widget.zig").isMainWindowCommand(it, name)) return it.fail("images may not be named the same as the main window", .{});
         const gpa = app.gpa;
         if (is_test) try checkTestOptions(it, rest);
-        if (reg.find(name)) |old| _ = traceDelete(app, it, old);
-        if (reg.find(name)) |old| {
+        if (reg.named(name)) |old| _ = traceDelete(app, it, old);
+        if (reg.named(name)) |old| {
             // A new image with the name of an old one replaces it.
             if (old.tst != null) for (0..canvasUsers(app, old.name)) |_| testLog(it, old, "free");
             testLog(it, old, "delete");
@@ -2070,7 +2076,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         for (argv[2..]) |v| {
             const n = try it.str(v);
             @import("tkicons.zig").ensure(app, n);
-            const p = reg.find(n) orelse return options.failCode(it, "TK LOOKUP IMAGE", n, "image \"{s}\" {s}", .{ n, options.notExist(it) });
+            const p = reg.named(n) orelse return options.failCode(it, "TK LOOKUP IMAGE", n, "image \"{s}\" {s}", .{ n, options.notExist(it) });
             if (!traceDelete(app, it, p)) continue;
             const i = std.mem.indexOfScalar(*Photo, reg.list.items, p).?;
             if (p.tst != null) for (0..canvasUsers(app, p.name)) |_| testLog(it, p, "free");
@@ -2105,7 +2111,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"image {s} name\"", .{o});
         const n = try it.str(argv[2]);
         @import("tkicons.zig").ensure(app, n);
-        const p = reg.find(n) orelse return options.failCode(it, "TK LOOKUP IMAGE", n, "image \"{s}\" {s}", .{ n, options.notExist(it) });
+        const p = reg.named(n) orelse return options.failCode(it, "TK LOOKUP IMAGE", n, "image \"{s}\" {s}", .{ n, options.notExist(it) });
         // The size in logical pixels, as a widget lays the image out.
         if (o[0] == 'w') return .{ .int = p.logicalWidth() };
         if (o[0] == 'h') return .{ .int = p.logicalHeight() };
