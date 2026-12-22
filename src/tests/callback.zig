@@ -126,6 +126,73 @@ test "callback: a dump ends when its -command destroys the text" {
     , "0 text 0");
 }
 
+// wish 9.1.0 ends with a segmentation fault here.
+test "callback: an undo whose wrapped command destroys the text leaves its peer" {
+    try expectScript(false,
+        \\text .b -undo 1
+        \\.b peer create .a
+        \\.a insert end "one\ntwo\nthree\n"
+        \\.a edit separator
+        \\rename .a _a
+        \\proc .a args {
+        \\    if {[lindex $args 0] in {insert delete}} {destroy .a; return}
+        \\    _a {*}$args
+        \\}
+        \\.a edit undo
+        \\proc deep n {
+        \\    if {!$n} return
+        \\    deep [expr {$n - 1}]
+        \\    .b insert 1.0 "x\ny\n"
+        \\    .b delete 1.0 2.0
+        \\}
+        \\deep 10
+        \\list [winfo exists .b] [.b count -lines 1.0 end]
+    , "1 14");
+}
+
+test "callback: an undo whose wrapped command makes a peer keeps the views" {
+    try expectScript(false,
+        \\text .a -undo 1
+        \\.a insert end "one\ntwo\nthree\n"
+        \\.a edit separator
+        \\rename .a _a
+        \\proc .a args {
+        \\    if {[lindex $args 0] in {insert delete} && ![winfo exists .b]} {_a peer create .b}
+        \\    uplevel 1 _a $args
+        \\}
+        \\.a edit undo
+        \\.b insert 1.0 "x\ny\n"
+        \\set r [list [.b get 1.0 end]]
+        \\.a insert 1.0 "x\ny\n"
+        \\.b configure -startline 2 -endline 3
+        \\lappend r [.b get 1.0 end]
+        \\.a delete 1.0 end
+        \\destroy .b
+        \\.a insert 1.0 "x\ny\n"
+        \\.a delete 1.0 3.0
+        \\update
+        \\lappend r [.a get 1.0 end]
+    , "{x\ny\n\n} {y\n} {\n}");
+}
+
+test "callback: an undo whose wrapped command fails leaves no parked view" {
+    try expectScript(false,
+        \\text .b -undo 1
+        \\.b peer create .a
+        \\.a insert end "one\ntwo\nthree\n"
+        \\.a edit separator
+        \\rename .a _a
+        \\proc .a args {
+        \\    if {[lindex $args 0] in {insert delete}} {_a peer create .c; error stop}
+        \\    uplevel 1 _a $args
+        \\}
+        \\catch {.a edit undo}
+        \\.b insert 1.0 "x\ny\n"
+        \\.c delete 1.0 3.0
+        \\.b get 1.0 end
+    , "one\ntwo\nthree\n\n");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
