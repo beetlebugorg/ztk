@@ -160,11 +160,20 @@ fn pick(comptime name: []const u8) Spec {
 pub const entry_common = [_]Spec{
     pick("-exportselection"),
     // `-locale` of Tk 9.1, in the place that `order9` gives.
-    pick("-locale"),                                                                                                                        pick("-font"),           pick("-invalidcommand"),
-    .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left", .default9 = "", .allow_empty9 = true }, pick("-show"),           s("-state", "state", "State", .string, "normal"),
-    pick("-textvariable"),                                                                                                                           pick("-validate"),       pick("-validatecommand"),
-    pick("-width"),                                                                                                                                  pick("-xscrollcommand"), s("-foreground", "textColor", "TextColor", .color, ""),
-    s("-background", "windowColor", "WindowColor", .color, ""),                                                                                      takefocus,
+    pick("-locale"),
+    pick("-font"),
+    pick("-invalidcommand"),
+    .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left", .default9 = "", .allow_empty9 = true },
+    pick("-show"),
+    s("-state", "state", "State", .string, "normal"),
+    pick("-textvariable"),
+    pick("-validate"),
+    pick("-validatecommand"),
+    pick("-width"),
+    pick("-xscrollcommand"),
+    s("-foreground", "textColor", "TextColor", .color, ""),
+    s("-background", "windowColor", "WindowColor", .color, ""),
+    takefocus,
 } ++ tail;
 
 const entry_specs = options.withHidden(&(entry_common ++ entry.ttk_addition_specs ++ entry.spell_specs), &entry.specs);

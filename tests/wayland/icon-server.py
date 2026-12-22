@@ -43,6 +43,15 @@ finger, as a touchpad does, then moves to (150, 80) and scrolls down 30
 pixels again. The JSON is then an object with the key "scroll": the
 count of each pointer that the client got.
 
+With XDG set, such as 6, the server has xdg_wm_base of that version, and it handles
+each toplevel on its own: it configures it at its first commit, with the
+state suspended when START=suspended, and answers its frame callbacks at
+each commit. The title "suspend" of a toplevel gives it a configure with
+the state suspended, and the title "resume" one with only the state
+activated. The JSON is then an object with the key "xdg": for each
+toplevel, in the order of their creation, the count of the buffers and of
+the frame callbacks in the phases "before", "suspended", and "after".
+
 The source of the wire format is the Wayland protocol document and the
 protocol XML files (stable/xdg-shell, staging/xdg-toplevel-icon).
 
@@ -60,7 +69,7 @@ import sys
 GLOBALS = [
     ("wl_compositor", 4),
     ("wl_shm", 1),
-    ("xdg_wm_base", 2),
+    ("xdg_wm_base", int(os.environ.get("XDG", "2"))),
     ("xdg_toplevel_icon_manager_v1", 1),
 ]
 DMABUF_NODE = os.environ.get("DMABUF_NODE")
@@ -71,6 +80,7 @@ DMABUF_REJECT = {int(m, 16) for m in os.environ.get("DMABUF_REJECT", "").split("
 TOUCH = os.environ.get("TOUCH") == "1"
 RESIZE = [tuple(int(v) for v in s.split("x")) for s in os.environ.get("RESIZE", "").split(",") if s]
 SCROLL = os.environ.get("SCROLL") == "1"
+XDG = "XDG" in os.environ
 if TOUCH or SCROLL:
     GLOBALS.append(("wl_seat", 5))
 XBGR8888 = 0x34324258
@@ -107,6 +117,8 @@ class Server:
         self.next_size = 0
         self.callbacks = []
         self.shown = None
+        # XDG: the record of each toplevel, by its wl_surface.
+        self.tops = {}
 
     def send(self, obj, op, payload=b"", fd=None):
         msg = struct.pack("<II", obj, ((8 + len(payload)) << 16) | op) + payload
@@ -194,6 +206,49 @@ class Server:
         self.send(xdg, 0, struct.pack("<I", self.serial))
         self.resize.append({"serial": self.serial, "size": [w, h]})
 
+    def xdg_configure(self, surface, states):
+        """Sends a configure of a toplevel with the states and no size."""
+        top, xdg = self.xdg_surface_of[surface]
+        self.serial += 1
+        self.send(top, 0, struct.pack("<iiI", 0, 0, 4 * len(states)) + struct.pack("<%dI" % len(states), *states))
+        self.send(xdg, 0, struct.pack("<I", self.serial))
+
+    def xdg_request(self, obj, iface, op, body):
+        """The requests of XDG for one toplevel. True when it answered."""
+        if iface == "wl_surface" and obj in self.tops:
+            t = self.tops[obj]
+            if op == 1:
+                t["fresh"] = struct.unpack_from("<I", body)[0]
+            elif op == 3:
+                cb = struct.unpack_from("<I", body)[0]
+                self.objects[cb] = "wl_callback"
+                t["cbs"].append(cb)
+            elif op == 6 and not t["configured"]:
+                t["configured"] = True
+                self.xdg_configure(obj, [9] if os.environ.get("START") == "suspended" else [4])
+            elif op == 6:
+                if t["fresh"]:
+                    t["count"][t["phase"]]["buffers"] += 1
+                    if t["shown"] and t["shown"] != t["fresh"]:
+                        self.send(t["shown"], 0)
+                    t["shown"], t["fresh"] = t["fresh"], 0
+                for cb in t["cbs"]:
+                    t["count"][t["phase"]]["callbacks"] += 1
+                    self.send(cb, 0, struct.pack("<I", 0))
+                    self.send(1, 1, struct.pack("<I", cb))
+                t["cbs"] = []
+            else:
+                return False
+            return True
+        if iface == "xdg_toplevel" and op == 2:
+            title = body[4 : 4 + struct.unpack_from("<I", body)[0] - 1]
+            phase = {b"suspend": ("suspended", 9), b"resume": ("after", 4)}.get(title)
+            for surface, t in self.tops.items():
+                if phase and t["configured"] and self.xdg_surface_of[surface][0] == obj:
+                    t["phase"] = phase[0]
+                    self.xdg_configure(surface, [phase[1]])
+        return False
+
     @staticmethod
     def string(s):
         b = s.encode() + b"\0"
@@ -226,6 +281,8 @@ class Server:
             print("REQ", obj, iface, op, file=sys.stderr)
         u = lambda i: struct.unpack_from("<I", body, 4 * i)[0]
         i32 = lambda i: struct.unpack_from("<i", body, 4 * i)[0]
+        if XDG and self.xdg_request(obj, iface, op, body):
+            return None
         if iface == "wl_display" and op == 0:
             cb = u(0)
             self.send(cb, 0, struct.pack("<I", 0))
@@ -292,6 +349,8 @@ class Server:
             self.objects[u(0)] = "xdg_toplevel"
             surface = self.xdg_surface_of[obj]
             self.toplevel_surface = surface
+            count = {k: {"buffers": 0, "callbacks": 0} for k in ("before", "suspended", "after")}
+            self.tops[surface] = {"configured": False, "phase": "before", "fresh": 0, "shown": 0, "cbs": [], "count": count}
             self.xdg_surface_of[surface] = (u(0), obj)
         elif iface == "wl_shm" and op == 0:
             self.objects[u(0)] = "wl_shm_pool"
@@ -358,7 +417,9 @@ def main():
     except (ConnectionResetError, BrokenPipeError):
         pass
     with open(out, "w") as f:
-        if RESIZE:
+        if XDG:
+            json.dump({"xdg": [t["count"] for t in s.tops.values()]}, f)
+        elif RESIZE:
             json.dump({"resize": s.resize}, f)
         elif TOUCH:
             json.dump({"touch": s.touch}, f)

@@ -275,6 +275,15 @@ const Csd = struct {
     caps: plat.WmCaps = .{},
     /// The largest size of `configure_bounds`, or 0 for no bound.
     bounds: geom.Size = .{},
+    /// True after the first buffer of the mapped toplevel. The render
+    /// thread sets it.
+    shown: bool = false,
+
+    /// The compositor does not show the toplevel. A toplevel with no
+    /// buffer yet still draws its first frame, which maps it.
+    fn suspended(c: *const Csd) bool {
+        return c.states.suspended and @atomicLoad(bool, &c.shown, .acquire);
+    }
 
     fn client(c: *const Csd) bool {
         return c.deco == 0 or c.mode == decor.mode_client;
@@ -910,7 +919,7 @@ pub const Wayland = struct {
                     // The first size stays inside the bounds of the compositor.
                     if (!w.configured and (width <= 0 or height <= 0)) size = clampBounds(win.size, w.csd.bounds);
                     // A window that comes back from suspended paints again.
-                    if (was_csd.suspended and !w.csd.states.suspended) w.push(.{ .frame = .{ .window = win, .time_us = nowUs() } });
+                    w.resumed(win, was_csd, w.csd.states);
                     if (size.w > 0 and size.h > 0 and (win.size.w != size.w or win.size.h != size.h)) {
                         win.size = size;
                         w.push(.{ .resize = .{ .window = win, .size = win.size } });
@@ -931,6 +940,7 @@ pub const Wayland = struct {
                     const height = a.int();
                     const was = p.csd.states;
                     p.csd.states = decor.states(a.array());
+                    w.resumed(p.win, was, p.csd.states);
                     if (width > 0 and height > 0 and (p.win.size.w != width or p.win.size.h != height)) {
                         p.win.size = .{ .w = width, .h = height };
                         w.push(.{ .resize = .{ .window = p.win, .size = p.win.size } });
@@ -1224,11 +1234,13 @@ pub const Wayland = struct {
             if (p.configured == on) return;
             p.configured = false;
             p.frame_cb = 0;
+            @atomicStore(bool, &p.csd.shown, false, .release);
             surface = p.surface;
         } else if (w.window == win) {
             if (w.configured == on) return;
             w.configured = false;
             w.frame_cb = 0;
+            @atomicStore(bool, &w.csd.shown, false, .release);
             surface = w.surface;
         }
         if (surface == 0) return;
@@ -1365,6 +1377,7 @@ pub const Wayland = struct {
         const x = self(ptr).csdOf(win) orelse return .{};
         var d = x.c.states;
         d.client = x.c.client();
+        d.suspended = x.c.suspended();
         d.caps = x.c.caps;
         return d;
     }
@@ -1412,6 +1425,12 @@ pub const Wayland = struct {
 
     // ---- Frames ----
 
+    /// Gives a frame to a window that the compositor shows again: its
+    /// requests of the time before had no frame callback.
+    fn resumed(w: *Wayland, win: *Window, was: plat.Decorations, now: plat.Decorations) void {
+        if (was.suspended and !now.suspended) w.push(.{ .frame = .{ .window = win, .time_us = nowUs() } });
+    }
+
     /// Reads `wm_capabilities`. A change paints the bar again.
     fn onCaps(w: *Wayland, c: *Csd, array: []const u8, win: ?*Window) void {
         const was = c.caps;
@@ -1437,14 +1456,14 @@ pub const Wayland = struct {
         const w = self(ptr);
         if (popOf(win)) |p| {
             // A suspended window gets no frame callback, so it does not paint.
-            if (p.frame_cb != 0 or !p.configured or p.csd.states.suspended) return;
+            if (p.frame_cb != 0 or !p.configured or p.csd.suspended()) return;
             p.frame_cb = w.new(I.frame_cb, .main, 0) catch return;
             w.req(p.surface, 3, .{p.frame_cb});
             w.req(p.surface, 6, .{});
             w.flush();
             return;
         }
-        if (w.frame_cb != 0 or !w.configured or w.surface == 0 or w.csd.states.suspended) return;
+        if (w.frame_cb != 0 or !w.configured or w.surface == 0 or w.csd.suspended()) return;
         w.frame_cb = w.new(I.frame_cb, .main, 0) catch return;
         w.req(w.surface, 3, .{w.frame_cb});
         w.req(w.surface, 6, .{});
@@ -2528,6 +2547,7 @@ pub const Wayland = struct {
             w.req(surface, 8, .{@as(i32, @intCast(w.int_scale))});
         }
         w.req(surface, 1, .{ buffer, @as(i32, 0), @as(i32, 0) });
+        @atomicStore(bool, &w.csd.shown, true, .release);
         for (damage) |d| w.req(surface, 9, .{ d[0], d[1], d[2] - d[0], d[3] - d[1] });
         if (damage.len == 0) {
             w.req(surface, 9, .{ @as(i32, 0), @as(i32, 0), @as(i32, @intCast(width)), @as(i32, @intCast(height)) });
@@ -3405,6 +3425,7 @@ pub const Wayland = struct {
         }
         if (p.top) w.setGeometry(&p.csd, p.xdg_surface, p.win.size);
         w.req(p.surface, 1, .{ buf.buffer, @as(i32, 0), @as(i32, 0) });
+        @atomicStore(bool, &p.csd.shown, true, .release);
         w.req(p.surface, 9, .{ @as(i32, 0), @as(i32, 0), @as(i32, @intCast(cur.width)), @as(i32, @intCast(cur.height)) });
         @atomicStore(bool, &buf.busy, true, .release);
         w.req(p.surface, 6, .{});
