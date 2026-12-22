@@ -3,10 +3,12 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs the famous Tcl/Tk apps of tests/apps on the headless backend: the
 # widget demo of Tk, tkcon, the BWidget demo, the Tablelist demos, the
-# tklib examples, gitk, TkDiff, danmaku.tcl, Featherweight, and the tiny
-# spreadsheet of the Tcler's Wiki. Each script drives its app with ztk::inject
-# and prints "ok" or "FAIL" for each check. tools/fetch-apps.tcl downloads
-# the pinned releases first. docs/dev/apps.md has the table of results.
+# tklib examples, gitk, git gui, TkDiff, danmaku.tcl, Featherweight, and
+# the tiny spreadsheet of the Tcler's Wiki. Each script drives its app
+# with ztk::inject and prints "ok" or "FAIL" for each check.
+# tools/fetch-apps.tcl downloads the pinned releases first. git gui is the
+# one of the installed git, and its runs are skipped when it is not
+# installed. docs/dev/apps.md has the table of results.
 # Use: tests/famous-apps.sh [shots folder]      (after: zig build)
 # Exit status: 0 pass, 1 fail, 77 when ztk is not built.
 set -u
@@ -21,6 +23,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/home"
 fail=0
 # One app run: a name for the report, then the script and its arguments.
+# A script exits with status 77 when its app is not installed.
 run() {
     name="$1"
     shift
@@ -29,6 +32,7 @@ run() {
         --allow package,clock,event,env,exec,interp "$@" > "$work/out" 2>&1)
     code=$?
     grep -v '^frames: \|slow frame' "$work/out"
+    [ "$code" -eq 77 ] && return
     if [ "$code" -ne 0 ] || ! grep -q '^fails: 0$' "$work/out"; then
         echo "FAIL: $name (status $code)"
         fail=1
@@ -61,6 +65,10 @@ done
 run "tklib draw_circle" "$apps/tklib.tcl" "$src/tklib/tklib-0.9" diagrams/draw_circle.tcl "$shots"
 rm -rf "$work/repo" && mkdir "$work/repo"
 run "gitk" "$apps/gitk.tcl" "$src/git/git-2.56.0" "$work/repo" "$shots"
+for level in 8.6 9.1; do
+    rm -rf "$work/git-gui" && mkdir "$work/git-gui"
+    run "git gui, Tcl $level" --tcl "$level" "$apps/git-gui.tcl" "$work/git-gui" "$shots"
+done
 # TkDiff 5.7 asks for Tk 8.5 or later before 9, so it runs on Tcl and Tk 8.6.
 rm -rf "$work/tkdiff" && mkdir "$work/tkdiff"
 run "TkDiff" --tcl 8.6 "$apps/tkdiff.tcl" "$src/tkdiff/tkdiff-5-7" "$work/tkdiff" "$shots"

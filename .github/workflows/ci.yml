@@ -744,12 +744,12 @@ jobs:
   famous-apps:
     # The famous Tcl/Tk apps of tests/apps, each with a script of real
     # interactions on the headless backend: the widget demo of Tk, tkcon,
-    # BWidget, Tablelist, tklib, gitk, TkDiff, danmaku.tcl, Featherweight,
-    # and the tiny spreadsheet of the Tcler's Wiki. git runs the commits of
-    # gitk and fetches Featherweight. The pictures of the apps are an
-    # artifact of the job. The apps are code of other people from the
-    # network, so the job runs only on request: a manual run with the input
-    # apps (the owner's rule).
+    # BWidget, Tablelist, tklib, gitk, git gui, TkDiff, danmaku.tcl,
+    # Featherweight, and the tiny spreadsheet of the Tcler's Wiki. git
+    # runs the commits of gitk and fetches Featherweight. The pictures of
+    # the apps are an artifact of the job. The apps are code of other
+    # people from the network, so the job runs only on request: a manual
+    # run with the input apps (the owner's rule).
     name: Famous apps
     if: github.event_name == 'workflow_dispatch' && inputs.apps
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
@@ -761,7 +761,7 @@ jobs:
       - name: Install the build dependencies
         run: |
           grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update
-          sudo apt-get install -y glslc
+          sudo apt-get install -y glslc git-gui
       - name: Build
         run: zig build
       - name: Run the apps
