@@ -816,41 +816,45 @@ fn evalHeld(app: *App, v: Value) ztcl.Error!Value {
     return it.evalScript(try it.heldScript(v));
 }
 
-/// `invoke`: sets the variable of a check or radio entry, then runs `-command`.
+/// `invoke`: sets the variable of a check or radio entry, then runs
+/// `-command`. The entry gives its values before the write, as in Tk: a
+/// trace of the variable can change the entry or delete it.
 pub fn invoke(w: *Widget, index: i64) ztcl.Error!Value {
     const app = w.app;
     const en = entryAt(w, index) orelse return Value.empty;
     if (!en.usable()) return Value.empty;
+    const it = app.it;
+    const a = it.alloc();
+    const cmd = try a.dupe(u8, en.get(.command));
+    const held = en.held;
+    if (held) |v| try it.hold(v);
+    defer if (held) |v| it.release(v);
     switch (en.kind) {
         .checkbutton => {
-            const name = en.get(.variable);
-            const cur = varlink.read(w, name) orelse "";
             const on = en.get(.onvalue);
-            const next = if (std.mem.eql(u8, cur, on)) en.get(.offvalue) else on;
-            try varlink.write(w, try app.it.alloc().dupe(u8, name), try app.it.alloc().dupe(u8, next));
+            const next = if (selected(w, en)) en.get(.offvalue) else on;
+            try varlink.write(w, try a.dupe(u8, en.get(.variable)), try a.dupe(u8, next));
         },
         .radiobutton => {
-            try varlink.write(w, try app.it.alloc().dupe(u8, en.get(.variable)), try app.it.alloc().dupe(u8, en.get(.value)));
+            try varlink.write(w, try a.dupe(u8, en.get(.variable)), try a.dupe(u8, en.get(.value)));
         },
         else => {},
     }
-    if (!w.alive()) return Value.empty;
-    const en2 = entryAt(w, index) orelse return Value.empty;
-    const cmd = en2.get(.command);
-    if (cmd.len == 0) return Value.empty;
-    if (en2.held) |v| return evalHeld(app, v);
-    const copy = try app.it.alloc().dupe(u8, cmd);
-    return evalGlobal(app, copy);
+    // As in Tk, a menu with no entry left runs no command.
+    if (!w.live() or data(w).entries.items.len == 0 or cmd.len == 0) return Value.empty;
+    if (held) |v| return evalHeld(app, v);
+    return evalGlobal(app, cmd);
 }
 
-/// True when the indicator of a check or radio entry is on.
+/// True when the indicator of a check or radio entry is on. The paint
+/// calls it for each entry, so it runs no read trace, as in Tk.
 pub fn selected(w: *Widget, en: *const Entry) bool {
     const want = switch (en.kind) {
         .checkbutton => en.get(.onvalue),
         .radiobutton => en.get(.value),
         else => return false,
     };
-    const cur = varlink.read(w, en.get(.variable)) orelse return false;
+    const cur = varlink.readQuiet(w, en.get(.variable)) orelse return false;
     return std.mem.eql(u8, cur, want);
 }
 
