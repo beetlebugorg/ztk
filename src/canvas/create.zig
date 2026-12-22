@@ -820,6 +820,7 @@ fn failAttr(it: *ztcl.Interp, field: items.Field, text: []const u8, m: []const u
         try std.fmt.allocPrint(it.alloc(), "{s}does not exist", .{m[0 .. m.len - "doesn't exist".len]})
     else
         m;
+    if (std.mem.startsWith(u8, m, "invalid color name")) return it.failCode("TK VALUE COLOR", "{s}", .{msg});
     const Code = struct { []const u8, ?[]const u8 };
     const c: ?Code = switch (field) {
         .fill, .active_fill, .disabled_fill, .outline, .active_outline, .disabled_outline, .foreground, .active_foreground, .disabled_foreground, .background, .active_background, .disabled_background => .{ "TK LOOKUP COLOR", text },

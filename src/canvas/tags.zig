@@ -69,6 +69,20 @@ pub fn message(e: Error) []const u8 {
     };
 }
 
+/// The last word of the error code of Tk, after TK CANVAS SEARCH.
+pub fn code(e: Error) []const u8 {
+    return switch (e) {
+        error.MissingTag => "NO_TAG",
+        error.BadOperator => "BAD_OP",
+        error.MissingQuote => "ENDQUOTE",
+        error.TooDeep, error.TooManyNot => "COMPLEXITY",
+        error.Unexpected => "UNEXPECTED",
+        error.EmptyQuote => "EMPTY",
+        error.SingleAnd, error.SingleOr => "INCOMPLETE_OP",
+        error.OutOfMemory => "MEMORY",
+    };
+}
+
 /// True when `text` is an expression: it has `&&`, `||`, `^`, or `!`
 /// outside double quotes (TagSearchScan).
 fn isExpr(text: []const u8) bool {
