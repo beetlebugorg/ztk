@@ -1071,3 +1071,37 @@ test "photo: a photo of more than 8192 pixels on a side keeps its size and its p
     // An empty region of -to grows no photo.
     try t.expectEqualStrings("0", try h.eval("q put red -to 5 5 5 5; image width q"));
 }
+
+test "photo: a widget shows an image whose name has a space" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The -image of a Tk widget is one name. The -image of a ttk widget
+    // and of a tab is a list whose first element is the name.
+    _ = try h.eval(
+        \\image create photo {my img} -width 40 -height 30
+        \\image create photo {odd\{img} -width 20 -height 10
+        \\label .a -image {my img} -borderwidth 0 -padx 0 -pady 0 -highlightthickness 0
+        \\ttk::label .b -image {{my img}} -padding 0
+        \\ttk::label .c -image [list {my img} disabled {my img}] -padding 0
+        \\ttk::label .d -image [list {odd\{img}] -padding 0
+        \\ttk::notebook .n
+        \\frame .n.f
+        \\.n add .n.f -image {{my img}}
+        \\ttk::notebook .m
+        \\frame .m.f
+        \\.m add .m.f
+        \\pack .a .b .c .d .n .m
+        \\update
+    );
+    try t.expectEqualStrings("{40 30} {40 30} {40 30} {20 10}", try h.eval("lmap w {.a .b .c .d} {list [winfo reqwidth $w] [winfo reqheight $w]}"));
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo reqheight .n] >= [winfo reqheight .m] + 10}"));
+    try t.expectEqualStrings("1", try h.eval("image inuse {my img}"));
+    // A new size of the image reaches the widgets.
+    _ = try h.eval("{my img} configure -width 60; update");
+    try t.expectEqualStrings("60 60", try h.eval("list [winfo reqwidth .a] [winfo reqwidth .b]"));
+    // The words of a Tk widget are one name, and a bad list is an error.
+    try t.expectEqualStrings("image \"my img x\" doesn't exist", try h.evalError("label .x -image {my img x}"));
+    try t.expectEqualStrings("image \"my\" doesn't exist", try h.evalError("ttk::label .x -image {my img}"));
+    try t.expectEqualStrings("unmatched open brace in list", try h.evalError("ttk::label .x -image \\{"));
+}
