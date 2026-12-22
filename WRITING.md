@@ -72,7 +72,7 @@ The names of a group of the sidebar have one form. A page of one command or modu
 
 ## Commit messages
 
-Keep the subject under 72 characters. Wrap the body at 72. Give what changed and the one fact a reviewer needs. Add no attribution trailers or session links, and no references to ignored paths.
+Keep the subject under 72 characters. Wrap the body at 72. Give what changed and the one fact a reviewer needs. The last line is `Agent: NAME (ROLE)`, for the agent that made the change. Add no other attribution trailers, no session links, and no references to ignored paths.
 
 ## PR bodies
 
