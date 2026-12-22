@@ -1474,3 +1474,13 @@ test "textw: display lineend of end is the end of the last line (ztk#2503)" {
         .{ ".t peer create .q -startline 2; .q index \"end display lineend\"", "2.1" },
     });
 }
+
+test "textw: tag delete sel keeps the selection (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abc; .t tag add sel 1.0 1.2; .t tag add x 1.0");
+    try expectEvals(&h, &.{
+        .{ ".t tag delete sel x; list [.t tag ranges sel] [.t tag names]", "{1.0 1.2} sel" },
+    });
+}

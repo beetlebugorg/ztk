@@ -1,0 +1,1 @@
+- **`text` `tag delete sel`** (ztk#2503): the selection stays, as in Tk.
