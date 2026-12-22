@@ -1,0 +1,1 @@
+- **`text` `replace`** (ztk#2503): an insert cursor inside the replaced range keeps its place, at most to the end of the new text, as in Tk.
