@@ -46,8 +46,10 @@ pub const Photo = struct {
     /// Counts up at each change of the pixels.
     version: u32 = 0,
     /// The size that the widgets of the image last asked for: `changed`
-    /// measures them again only when the size differs (ztk#2438).
-    told_w: u32 = 0,
+    /// measures them again only when the size differs (ztk#2438). A new
+    /// photo has a size that no photo has, so an empty photo that replaces
+    /// another one measures its widgets too.
+    told_w: u32 = std.math.maxInt(u32),
     told_h: u32 = 0,
     /// A number of this photo alone, so the image page of the atlas never
     /// gives it the place of a photo that was deleted.
