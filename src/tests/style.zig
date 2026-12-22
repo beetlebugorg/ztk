@@ -260,11 +260,11 @@ test "style: a value with no effect gives a diagnostic (#771)" {
 }
 
 test "style: load needs a style folder and stays inside it" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.init();
     try t.expectEqualStrings("ztk::style load is not allowed", try h.evalError("ztk::style load x.css"));
     h.deinit();
-    var h2: Harness = undefined;
+    var h2: Harness = .unset;
     const root = build_options.repo_root ++ "/tests/fixtures";
     try h2.initWith(root);
     defer h2.deinit();
@@ -295,7 +295,7 @@ test "style: load needs a style folder and stays inside it" {
 }
 
 test "style: load accepts a path under the style folder (ztk#1023)" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     const root = build_options.repo_root ++ "/tests/fixtures";
     try h.initWith(root);
     defer h.deinit();
@@ -398,7 +398,7 @@ test "style: selected text has a contrast of 4.5 on the selection" {
     const looks = [_]?[]const u8{ null, "macos", "windows" };
     const paths = [_][]const u8{ ".e", ".s", ".t", ".l", ".te", ".tc", ".tv" };
     for (looks) |look| for ([_]bool{ false, true }) |dark| for ([_]bool{ false, true }) |classic| {
-        var h: Harness = undefined;
+        var h: Harness = .unset;
         h.dark = dark;
         try h.initFull(null, look, null);
         defer h.deinit();

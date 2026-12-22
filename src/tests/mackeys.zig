@@ -15,7 +15,7 @@ fn key(h: *Harness, w: []const u8, k: []const u8) !void {
 }
 
 test "mackeys: an entry has the keys of a text field of macOS" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initFull(null, "macos", null);
     defer h.deinit();
     _ = try h.eval("entry .e; pack .e; .e insert 0 {one two three}; focus -force .e; update");
@@ -50,7 +50,7 @@ test "mackeys: an entry has the keys of a text field of macOS" {
 }
 
 test "mackeys: a text has the keys of a text view of macOS" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initFull(null, "macos", null);
     defer h.deinit();
     _ = try h.eval("text .t; pack .t; .t insert 1.0 \"one two\\nthree four\"; focus -force .t; .t mark set insert 2.4; update");
@@ -87,7 +87,7 @@ test "mackeys: the other looks keep the keys of Tk" {
 }
 
 test "mackeys: a right click on text shows the menu of Cocoa with the word under the pointer" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initFull(null, "macos", null);
     defer h.deinit();
     _ = try h.eval("entry .e; text .t -height 3; pack .e .t; .e insert 0 {one two}; .t insert 1.0 {alpha beta}; update");
@@ -169,7 +169,7 @@ test "keybinding: a dict of the user gives the bind lines" {
 }
 
 test "keybinding: a key of the dict deletes a word in the macOS look" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initFull(null, "macos", null);
     defer h.deinit();
     const s = try keydict.script(t.allocator, "{ \"^w\" = \"deleteWordBackward:\"; }");

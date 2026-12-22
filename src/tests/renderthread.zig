@@ -264,7 +264,7 @@ test "renderthread: threaded and inline modes give the same pixels" {
 test "renderthread: destroy of the root during a keyframe animation ends the draws first" {
     // The render thread draws the held frame again while an animation runs.
     // `destroy .` must stop those draws before the window and its surface go away.
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .threaded;
     h.animations = true;
     h.dark = false;
@@ -292,7 +292,7 @@ test "renderthread: stopHeld ends the draws of a running animation" {
     // exit. While an animation runs, the render thread draws the held
     // frame again into that image, so a copy during a draw has a part of
     // the old image (issue 202). After `stopRenders`, no draw comes.
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .threaded;
     h.animations = true;
     h.dark = false;

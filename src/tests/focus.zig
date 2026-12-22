@@ -311,7 +311,7 @@ test "focus: the errors of pack, grid, place, focus, grab, event, and wm have th
 }
 
 test "focus: -force brings the window to the front in the macOS look, as wish (ztk#699)" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initFull(null, "macos", null);
     defer h.deinit();
     _ = try h.eval("toplevel .g; entry .e; pack .e; update");

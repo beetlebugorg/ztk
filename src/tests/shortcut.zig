@@ -10,7 +10,7 @@ const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
 
 test "shortcut: add, list, accelerator, tip, sequence, and remove" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     // The look of Linux, on each system of the build.
     try h.initFull(null, "linux", null);
     defer h.deinit();
@@ -39,7 +39,7 @@ test "shortcut: add, list, accelerator, tip, sequence, and remove" {
 }
 
 test "shortcut: the errors" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     // The look of Linux, on each system of the build.
     try h.initFull(null, "linux", null);
     defer h.deinit();
@@ -58,7 +58,7 @@ test "shortcut: the errors" {
 }
 
 test "shortcut: bindings on a toplevel and the keys of a text input" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     // The look of Linux, on each system of the build.
     try h.initFull(null, "linux", null);
     defer h.deinit();
@@ -92,7 +92,7 @@ test "shortcut: bindings on a toplevel and the keys of a text input" {
 }
 
 test "shortcut: the keys and the text of macOS" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initFull(null, "macos", null);
     defer h.deinit();
     _ = try h.eval("ztk::shortcut add redo Shift+Primary+Z; ztk::shortcut add quit Command+Q; ztk::shortcut add back {Control+Alt+Left}");
@@ -106,7 +106,7 @@ test "shortcut: the keys and the text of macOS" {
 }
 
 test "shortcut: a key of macOS only on Linux" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     // The look of Linux, on each system of the build.
     try h.initFull(null, "linux", null);
     defer h.deinit();

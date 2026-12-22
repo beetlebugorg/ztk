@@ -259,7 +259,7 @@ test "review minor: style load does not follow a link out of the style folder" {
     try tmp.dir.symLink(t.io, "inside.css", "style/ok.css", .{});
     var buf: [512]u8 = undefined;
     const n = try tmp.dir.realPathFile(t.io, "style", &buf);
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initWith(buf[0..n]);
     defer h.deinit();
     try t.expectEqualStrings("file \"link.css\" is outside the style folder", try h.evalError("ztk::style load link.css"));
