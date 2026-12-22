@@ -415,6 +415,10 @@ pub const App = struct {
     /// True while the bindings of a `<TouchpadScroll>` of the system run:
     /// a view with an elastic edge stretches under its pixels (#1074).
     in_touchpad: bool = false,
+    /// The step while the bindings of a `<MouseWheel>` of the system run, so
+    /// a binding with no use for it gives it to a flex container
+    /// (`ttk/notebook.zig`). Null in an event of `event generate`.
+    wheel_step: ?@import("flex.zig").Step = null,
     /// True while the fingers are on the trackpad, from the phases of the
     /// system (`event.ScrollPhase`), and the time of the last event of the
     /// gesture: the elastic edge keeps its band until the fingers lift, as

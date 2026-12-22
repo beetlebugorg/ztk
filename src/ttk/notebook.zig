@@ -36,6 +36,8 @@ const std = @import("std");
 const label = @import("../widgets/label.zig");
 const ztcl = @import("ztcl");
 const num = @import("../base/num.zig");
+const event = @import("../base/event.zig");
+const flex = @import("../flex.zig");
 const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
@@ -132,6 +134,9 @@ const Data = struct {
     /// The events that wait for the idle callback.
     pending: u32 = 0,
     tab_part: paint.PartAnim = .{},
+    /// The part of a tab that the small steps of the wheel or the touchpad
+    /// add up to, positive toward the next tab.
+    wheel_rest: f64 = 0,
 };
 
 fn data(w: *const Widget) *Data {
@@ -1285,7 +1290,38 @@ fn step(d: *const Data, from: usize, dir: i32) ?usize {
     return null;
 }
 
-const Action = enum { press, motion, leave, step, cycle, mnemonic, activate };
+/// True when the wheel can change the tab: the notebook is not disabled
+/// and has a normal tab that is not the current one.
+fn turns(w: *const Widget) bool {
+    const d = data(w);
+    const cur = d.current orelse return false;
+    return !w.state.disabled and (step(d, cur, 1) orelse cur) != cur;
+}
+
+/// Selects the tab `n` places on, back for a negative `n`. The count goes
+/// over the disabled tabs too, around the ends, and stops at a normal tab.
+fn turn(w: *Widget, n: i32) void {
+    const d = data(w);
+    if (n == 0) return;
+    const dir: i32 = if (n < 0) -1 else 1;
+    const cur: i32 = @intCast(d.current orelse return);
+    const before = @mod(cur + n - dir, @as(i32, @intCast(d.tabs.items.len)));
+    if (step(d, @intCast(before), dir)) |k| selectAt(w, k);
+}
+
+/// Adds a part of a tab to the rest of the last steps, and turns by the
+/// whole tabs. A step the other way starts at zero.
+fn turnBy(w: *Widget, part: f64) void {
+    const d = data(w);
+    if (d.wheel_rest * part < 0) d.wheel_rest = 0;
+    // The f32 delta of an event has an error, so 0.9999 is a whole tab.
+    const sum = d.wheel_rest + part;
+    const whole = @trunc(sum + std.math.copysign(@as(f64, 1e-4), sum));
+    d.wheel_rest = sum - whole;
+    turn(w, @intFromFloat(whole));
+}
+
+const Action = enum { press, motion, leave, step, cycle, mnemonic, activate, wheel, touch };
 
 /// `::ztk::priv::notebook action path ?args?`
 fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -1337,6 +1373,35 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (step(d, cur, dir)) |k| selectAt(w, k);
             if (act == .step and focus.accepts(w)) focus.set(app, w);
         },
+        // The wheel of Tk 9.1: one tab for each 120 of the delta, or for
+        // each 12 with Alt, and at least one. Shift has no effect. The small steps of a fine
+        // wheel add up to one tab.
+        .wheel => {
+            if (argv.len < 5) return Value.empty;
+            const delta = std.fmt.parseFloat(f64, try it.str(argv[3])) catch return Value.empty;
+            const mods: event.Mods = @bitCast(@as(u16, @truncate(@as(u64, @bitCast(try it.int(argv[4]))))));
+            if (mods.shift or !std.math.isFinite(delta) or !turns(w)) {
+                // A step with no effect here scrolls a flex container.
+                if (app.wheel_step) |to| _ = flex.wheel(w, to.axis, to.px, to.fine);
+                return Value.empty;
+            }
+            const tabs_ = std.math.clamp(-delta / @as(f64, if (mods.mod1) 12 else 120), -1 << 24, 1 << 24);
+            if (app.wheel_step != null) turnBy(w, tabs_) else turn(w, @intFromFloat(if (tabs_ < 0) @floor(tabs_) else @ceil(tabs_)));
+        },
+        // The touchpad of Tk 9.1 changes the tab with a scroll across. The
+        // pixels add up: 100 of them are one step of a wheel.
+        .touch => {
+            if (argv.len < 4) return Value.empty;
+            const v = try it.int(argv[3]);
+            const dx: i16 = @truncate(v >> 16);
+            const dy: i16 = @truncate(v);
+            // A gesture down whose fingers drift changes no tab.
+            const across = dx != 0 and turns(w) and !(app.in_touchpad and app.touch_axis == 2);
+            if (across) turnBy(w, @as(f64, @floatFromInt(dx)) / 100);
+            if (!app.in_touchpad) return Value.empty;
+            if (!across) _ = flex.wheel(w, 0, -@as(f64, @floatFromInt(dx)), true);
+            if (app.touch_axis != 1) _ = flex.wheel(w, 1, -@as(f64, @floatFromInt(dy)), true);
+        },
         .mnemonic => {
             if (argv.len < 4) return Value.empty;
             const key = try it.str(argv[3]);
@@ -1356,6 +1421,12 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 
 pub fn register(app: *App) !void {
     const it = app.it;
+    // Only at 9.1: a binding at 8.6 would keep the wheel from a flex
+    // container and from the bindings of the toplevel.
+    if (it.tcl9()) _ = try it.eval(
+        \\bind TNotebook <MouseWheel> {::ztk::priv::notebook wheel %W %D %s}
+        \\bind TNotebook <TouchpadScroll> {::ztk::priv::notebook touch %W %D}
+    );
     try it.register("ttk::notebook", widget.classCommand(&class));
     try app.classes.put(app.gpa, "ttk::notebook", &class);
     try it.register("ztk::priv::notebook", cmdNotebook);

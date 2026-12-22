@@ -669,6 +669,16 @@ fn notePhase(app: *App, phase: event.ScrollPhase) void {
     }
 }
 
+/// Runs the bindings of a wheel event of the system. With no binding, a
+/// flex container with `overflow` scrolls.
+fn deliverWheel(app: *App, e: *const WidgetEvent, step: flex.Step) void {
+    if (!bind.bound(app, e) and flex.wheel(e.widget, step.axis, step.px, step.fine)) return;
+    const saved = app.wheel_step;
+    app.wheel_step = step;
+    defer app.wheel_step = saved;
+    bind.deliver(app, e);
+}
+
 pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
     // The splash takes the input while it shows: a press of a key, a
     // button, or a finger starts its fade (`splash.zig`).
@@ -846,9 +856,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                     var w = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
                     if (i == 1) w.mods.shift = true;
                     w.delta = -s * 120 / 100;
-                    // With no binding, a flex container with `overflow` scrolls.
-                    if (!bind.bound(app, &w) and flex.wheel(target, if (i == 1) 0 else 1, s, true)) continue;
-                    bind.deliver(app, &w);
+                    deliverWheel(app, &w, .{ .axis = if (i == 1) 0 else 1, .px = s, .fine = true });
                 }
                 return;
             }
@@ -858,8 +866,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 var e = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
                 if (i == 1) e.mods.shift = true;
                 e.delta = -s * 120;
-                if (!bind.bound(app, &e) and flex.wheel(target, if (i == 1 or sc.mods.shift) 0 else 1, @as(f64, s) * flex.wheelStep(app.platform.wheelLines()), s != @trunc(s))) continue;
-                bind.deliver(app, &e);
+                deliverWheel(app, &e, .{ .axis = if (i == 1 or sc.mods.shift) 0 else 1, .px = @as(f64, s) * flex.wheelStep(app.platform.wheelLines()), .fine = s != @trunc(s) });
             }
         },
         .leave => {
