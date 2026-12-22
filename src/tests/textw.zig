@@ -1610,11 +1610,17 @@ test "textw: search -regexp matches by lines as Tk does (ztk#2503)" {
         .{ "S {a\\nb(\\nc\\nd)?}", "1.0 3" },
         .{ "S {(a\\n|a\\nb\\nc|a\\nb\\nc\\nd\\n)}", "1.0 8" },
     });
-    // A match over many lines takes doubling steps.
+    // A match over many lines.
     _ = try h.eval(".t delete 1.0 end; .t insert end [string repeat ab\\n 3000]z");
     try expectEvals(&h, &.{
         .{ "S {(ab\\n)+}", "1.0 9000" },
         .{ "S {(?s)a.*z}", "1.0 9001" },
+    });
+    // Two lines with no match end the search, also after many lines.
+    _ = try h.eval(".t delete 1.0 end; .t insert end x\\n[string repeat b\\n 100]c\\nc\\n[string repeat b\\n 100]z");
+    try expectEvals(&h, &.{
+        .{ "S {(?s)x\\n.*b\\n}", "1.0 202" },
+        .{ "S {(?s)x\\n.*b}", "1.0 201" },
     });
 }
 
