@@ -514,6 +514,22 @@ test "flex: a scroll step moves the items with no new solve" {
     try t.expectEqualStrings("0 480", try h.eval("flex scroll .f"));
 }
 
+test "flex: the wheel over a field of a form scrolls the form, except in the themes of Tk (#2503)" {
+    var h: Harness = undefined;
+    try scroller(&h);
+    defer h.deinit();
+    _ = try h.eval("ttk::spinbox .f.c1.s -from 0 -to 10; ttk::combobox .f.c1.c -values {a b c}; place .f.c1.s -x 0 -y 0 -width 90 -height 60; place .f.c1.c -x 0 -y 70 -width 90 -height 60; proc wheel {y} {flex scroll .f 0 0; .f.c1.s set 5; .f.c1.c set b; update; ztk::inject . wheel 20 $y -120; update; list [flex scroll .f] [.f.c1.s get] [.f.c1.c get]}");
+    try t.expectEqualStrings("{0 48} 5 b", try h.eval("wheel 30"));
+    try t.expectEqualStrings("{0 48} 5 b", try h.eval("wheel 100"));
+    // A binding of the app takes the wheel, also one of the class.
+    try t.expectEqualStrings("{{0 0} 5 b} x", try h.eval("set got {}; bind .f.c1.s <MouseWheel> {lappend got x}; set r [list [wheel 30] $got]; bind .f.c1.s <MouseWheel> {}; set r"));
+    try t.expectEqualStrings("{{0 0} 5 b} x", try h.eval("set got {}; set old [bind TSpinbox <MouseWheel>]; bind TSpinbox <MouseWheel> {+lappend got x}; set r [list [wheel 30] $got]; bind TSpinbox <MouseWheel> $old; set r"));
+    // In a theme of Tk the field takes the wheel and steps.
+    _ = try h.eval("ttk::style theme use clam; update");
+    try t.expectEqualStrings("{0 0} 4 b", try h.eval("wheel 30"));
+    try t.expectEqualStrings("{0 0} 5 c", try h.eval("wheel 100"));
+}
+
 test "flex: an inner container takes the wheel until its end" {
     var h: Harness = undefined;
     try setup(&h);

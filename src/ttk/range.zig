@@ -101,7 +101,18 @@ const spinbox_specs = options.withHidden(&([_]Spec{
 } ++ ttk.entry_common ++ entry.ttk_addition_specs), &spinbox.specs);
 
 const spinbox_subs = [_][]const u8{ "bbox", "cget", "configure", "delete", "get", "icursor", "identify", "index", "insert", "instate", "selection", "state", "set", "validate", "xview" };
-pub const spinbox_class = ttk.ordered9(ttk.derive(spinbox.class, "ttk::spinbox", "TSpinbox", spinbox_specs, &spinbox_subs, ""), &.{ "-values", "-from", "-to", "-increment", "-format", "-command", "-wrap", "-exportselection", "-font", "-invalidcommand", "-justify", "-locale", "-placeholder", "-show", "-state", "-textvariable", "-validate", "-validatecommand", "-width", "-xscrollcommand", "-background", "-foreground", "-placeholderforeground", "-takefocus", "-cursor", "-style", "-class" });
+pub const spinbox_class = blk: {
+    var c = ttk.ordered9(ttk.derive(spinbox.class, "ttk::spinbox", "TSpinbox", spinbox_specs, &spinbox_subs, ""), &.{ "-values", "-from", "-to", "-increment", "-format", "-command", "-wrap", "-exportselection", "-font", "-invalidcommand", "-justify", "-locale", "-placeholder", "-show", "-state", "-textvariable", "-validate", "-validatecommand", "-width", "-xscrollcommand", "-background", "-foreground", "-placeholderforeground", "-takefocus", "-cursor", "-style", "-class" });
+    c.idle_wheel = idleWheel;
+    break :blk c;
+};
+
+/// The class binding of the wheel: it keeps the value in the modern look.
+const wheel_script = "::ztk::priv::spin %W wheel %D";
+
+fn idleWheel(w: *Widget, script: []const u8) bool {
+    return w.app.tk_look == null and std.mem.eql(u8, script, wheel_script);
+}
 
 // ---- ttk::progressbar ----
 
@@ -695,7 +706,6 @@ pub fn register(app: *App) !void {
         \\unset ttk_event
         \\bind TSpinbox <Key-Up> {event generate %W <<Increment>>}
         \\bind TSpinbox <Key-Down> {event generate %W <<Decrement>>}
-        \\bind TSpinbox <MouseWheel> {::ztk::priv::spin %W wheel %D}
         \\bind TSpinbox <<Increment>> {::ttk::spinbox::Spin %W +1}
         \\bind TSpinbox <<Decrement>> {::ttk::spinbox::Spin %W -1}
         \\namespace eval ::ttk::spinbox {}
@@ -730,6 +740,7 @@ pub fn register(app: *App) !void {
         \\    $pb step $stepsize
         \\}
     );
+    _ = try it.eval("bind TSpinbox <MouseWheel> {" ++ wheel_script ++ "}");
     try it.register("ztk::priv::spin", cmdSpin);
 }
 

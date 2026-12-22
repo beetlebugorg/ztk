@@ -1,0 +1,1 @@
+- **The wheel over a field of a form** (ztk#2503): in the modern look, the wheel over a closed `ttk::combobox` or a `ttk::spinbox` scrolls the container with `overflow` around it. Before, the combobox stopped the scroll.
