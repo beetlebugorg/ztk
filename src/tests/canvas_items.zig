@@ -288,3 +288,21 @@ test "canvas items: the error codes of Tk" {
         .{ "code {.c itemconfigure p -fill nocolor}", "TK LOOKUP COLOR nocolor" },
     });
 }
+
+test "canvas items: insert ignores a list of bad coordinates" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    _ = try h.eval("proc ins {type s} {.c delete all; .c create $type 1 1 9 9 5 1 -tags p; .c insert p 2 $s; .c coords p}");
+    try expectBoth(&h, &.{
+        .{ "ins line {1 Q}", "1.0 1.0 9.0 9.0 5.0 1.0" },
+        .{ "ins line 1", "1.0 1.0 9.0 9.0 5.0 1.0" },
+        .{ "ins line {1c 2}", "1.0 1.0 9.0 9.0 5.0 1.0" },
+        .{ "ins line \"1 \\{\"", "1.0 1.0 9.0 9.0 5.0 1.0" },
+        .{ "ins polygon {1 Q}", "1.0 1.0 9.0 9.0 5.0 1.0" },
+        .{ "ins line {3 4}", "1.0 1.0 3.0 4.0 9.0 9.0 5.0 1.0" },
+        .{ "err {.c insert p 2 {1 Q}}", "{} NONE" },
+        .{ ".c rchars p 2 2 {1 Q}; .c coords p", "1.0 1.0 9.0 9.0 5.0 1.0" },
+    });
+}
