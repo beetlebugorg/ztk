@@ -316,7 +316,8 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
                 const fb = hitBox(w, item) orelse continue;
                 if (k == 4) {
                     const in = if (item.style.attr.transform != null) boxIn(fb, r) else switch (item.type) {
-                        .polygon => hitshape.enclosed(w.app.gpa, item, shownWidth(w, item), r),
+                        .rectangle, .oval => rectOvalArea(w, item, r) == 1,
+                        .line, .polygon, .arc => hitshape.enclosed(w.app.gpa, item, shownWidth(w, item), r),
                         else => boxIn(fb, r),
                     };
                     if (in) try out.append(a, item);
