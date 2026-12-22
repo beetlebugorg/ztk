@@ -617,10 +617,10 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
             return .{ .double = v };
         },
         .image => {
-            const first = std.mem.trim(u8, text, " ");
-            const end = std.mem.indexOfScalar(u8, first, ' ') orelse first.len;
-            @import("tkicons.zig").ensure(w.app, first[0..end]);
-            if (w.app.images.find(first[0..end]) == null) return failCode(it, "TK LOOKUP IMAGE", first[0..end], "image \"{s}\" {s}", .{ first[0..end], notExist(it) });
+            if (w.class.ttk) _ = try it.list(.{ .str = text });
+            const name = imageName(w, text);
+            @import("tkicons.zig").ensure(w.app, name);
+            if (w.app.images.find(name) == null) return failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" {s}", .{ name, notExist(it) });
             return .{ .text = text };
         },
         .state => {
@@ -630,6 +630,22 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
             return .{ .word = @intCast(i) };
         },
     }
+}
+
+/// The name of the image in `text`, the value of an image option of `w`.
+/// A `ttk` widget has a list there: the name, then pairs of a state and a
+/// name. The value of a Tk widget is one name, also with a space in it.
+pub fn imageName(w: *const Widget, text: []const u8) []const u8 {
+    return if (w.class.ttk) firstElement(w.app.it, text) else text;
+}
+
+/// The first element of the list `text`, or the empty text for no element
+/// and for a bad list.
+pub fn firstElement(it: *ztcl.Interp, text: []const u8) []const u8 {
+    const e = (ztcl.value.nextElement(text, 0, null) catch return "") orelse return "";
+    if (!e.escaped) return text[e.start..e.end];
+    const words = it.list(.{ .str = text[0..e.next] }) catch return "";
+    return it.str(words[0]) catch "";
 }
 
 /// An error with the message and the `-errorcode` of `wish`. The code

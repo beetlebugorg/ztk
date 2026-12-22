@@ -274,7 +274,7 @@ fn inUse(app: *App, name: []const u8) bool {
         if (!w.alive()) continue;
         for (w.class.specs, w.opts) |sp, slot| {
             if (!slot.set or !std.mem.endsWith(u8, sp.name, "image")) continue;
-            if (std.mem.eql(u8, slot.text, name)) return true;
+            if (std.mem.eql(u8, options.imageName(w, slot.text), name)) return true;
         }
     }
     return false;
@@ -860,14 +860,11 @@ pub fn changed(app: *App, p: *Photo) void {
     app.requestFrame();
 }
 
-/// True when `-image` of the widget names the photo `p`. The first word
-/// is the name of the image, as in an image list of `ttk`.
+/// True when `-image` of the widget names the photo `p`.
 fn showsImage(w: *const @import("widget.zig").Widget, p: *const Photo) bool {
     const slot = options.maybe(w, "-image") orelse return false;
     if (!slot.set or slot.text.len == 0) return false;
-    const first = std.mem.trim(u8, slot.text, " ");
-    const end = std.mem.indexOfScalar(u8, first, ' ') orelse first.len;
-    return std.mem.eql(u8, first[0..end], p.name);
+    return std.mem.eql(u8, options.imageName(w, slot.text), p.name);
 }
 
 /// The options of `-format {svg -scale S ...}`, as Tk 9 has them. Another
