@@ -1276,8 +1276,8 @@ command ttk::treeview {
             update
             .ttvxv xview
         } {0.0 1.0}
-        error {ttk::treeview .ttvxv2; .ttvxv2 xview scroll x units} {expected integer but got "x"} NONE -tcl 8.6
-        error {ttk::treeview .ttvxv2; .ttvxv2 xview scroll x units} {expected floating-point number but got "x"} NONE -tcl 9.1
+        error {ttk::treeview .ttvxv2; .ttvxv2 xview scroll x units} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::treeview .ttvxv2; .ttvxv2 xview scroll x units} {expected floating-point number but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     subcommand yview {
         synopsis {PATHNAME yview}
