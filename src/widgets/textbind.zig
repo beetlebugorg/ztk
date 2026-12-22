@@ -79,6 +79,7 @@ fn setSel(w: *Widget, a: Pos, z: Pos) void {
     const tag = selTag(w);
     const had = tag.ranges.items.len > 0;
     tag.ranges.clearRetainingCapacity();
+    text.data(w).buf.gen +%= 1;
     const lo = if (z.lt(a)) z else a;
     const hi = if (z.lt(a)) a else z;
     if (lo.lt(hi)) tag.add(gpa, lo, hi) catch {};
