@@ -36,6 +36,7 @@ const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
+const kinds = @import("../kinds.zig");
 const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
@@ -1116,24 +1117,28 @@ fn paneText(a: std.mem.Allocator, p: *const Pane, k: usize) ![]const u8 {
 fn paneEntry(it: *ztcl.Interp, p: *const Pane, k: usize) ztcl.Error!Value {
     const a = it.alloc();
     const name = pane_opts[k];
-    const val = try paneText(a, p, k);
-    const dflt: []const u8 = switch (k) {
-        3, 4, 5, 6 => "0",
-        7 => "nsew",
-        8 => "last",
-        else => "",
+    const val = try paneValue(it, p, k);
+    const dflt: Value = switch (k) {
+        3, 4, 5, 6 => .{ .int = 0 },
+        7 => .{ .str = "nsew" },
+        8 => .{ .str = "last" },
+        else => Value.empty,
     };
     const db: [2][]const u8 = switch (k) {
         3 => .{ "hide", "Hide" },
         8 => .{ "stretch", "Stretch" },
         else => .{ "", "" },
     };
-    const items = [_]Value{ .{ .str = name }, .{ .str = db[0] }, .{ .str = db[1] }, .{ .str = dflt }, .{ .str = val } };
+    const items = [_]Value{ .{ .str = name }, .{ .str = db[0] }, .{ .str = db[1] }, dflt, val };
     return ztcl.value.newList(a, &items);
 }
 
 fn paneValue(it: *ztcl.Interp, p: *const Pane, k: usize) ztcl.Error!Value {
-    return .{ .str = try paneText(it.alloc(), p, k) };
+    const text = try it.alloc().dupe(u8, try paneText(it.alloc(), p, k));
+    // -after, -before, -sticky, and -stretch are words. The others are
+    // numbers, as Tk reads them (ztk#2515).
+    if (k == 0 or k == 1 or k == 7 or k == 8) return .{ .str = text };
+    return kinds.intOf(text) orelse try kinds.doubleOf(it, text) orelse .{ .str = text };
 }
 
 // ---- The subcommands ----
