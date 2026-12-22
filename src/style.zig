@@ -183,7 +183,8 @@ pub const Pct = struct {
     max_width: f32 = -1,
     max_height: f32 = -1,
     basis: f32 = -1,
-    margin: [4]f32 = .{ -1, -1, -1, -1 },
+    /// Null for a margin that is not in percent: a margin can be negative.
+    margin: [4]?f32 = @splat(null),
     /// The padding of each side, top, right, bottom, left, in percent of
     /// the width of the container, as a margin (ztk#2281).
     padding: [4]f32 = .{ -1, -1, -1, -1 },
@@ -1449,6 +1450,11 @@ fn tokensText(a: std.mem.Allocator, tokens: []const Token) ![]const u8 {
     return out.items;
 }
 
+/// The most tokens that the var() of one declaration can read. Each
+/// level of variables can repeat the level below it, so a short sheet
+/// can ask for a value of any size (CSS Variables, section 3.3).
+const max_var_tokens = 65536;
+
 const Ctx = struct {
     s: *StyleSet,
     /// Null for the check of a sheet, which looks up no variable.
@@ -1468,8 +1474,13 @@ const Ctx = struct {
     }
 
     /// Replaces each var() in the tokens. Null means the value is invalid.
-    fn expand(c: Ctx, tokens: []const Token, depth: u32, out: *std.ArrayListUnmanaged(Token)) ?void {
+    /// `left` is the count of tokens that the declaration can still read.
+    /// At 0 each call fails, also the call for a fallback, so the time has
+    /// the same limit as the size.
+    fn expand(c: Ctx, tokens: []const Token, depth: u32, left: *usize, out: *std.ArrayListUnmanaged(Token)) ?void {
         if (depth > 16) return null;
+        left.* -|= tokens.len + 1;
+        if (left.* == 0) return null;
         var i: usize = 0;
         while (i < tokens.len) : (i += 1) {
             const t = tokens[i];
@@ -1502,7 +1513,7 @@ const Ctx = struct {
                 }
                 if (c.lookupVar(name)) |v| {
                     var tmp: std.ArrayListUnmanaged(Token) = .empty;
-                    if (c.expand(v, depth + 1, &tmp) != null) {
+                    if (c.expand(v, depth + 1, left, &tmp) != null) {
                         for (trim(tmp.items)) |x| out.append(c.a, x) catch return null;
                         i = j;
                         continue;
@@ -1510,7 +1521,7 @@ const Ctx = struct {
                 }
                 if (fallback) |fb| {
                     var tmp: std.ArrayListUnmanaged(Token) = .empty;
-                    c.expand(trim(fb), depth + 1, &tmp) orelse return null;
+                    c.expand(trim(fb), depth + 1, left, &tmp) orelse return null;
                     for (tmp.items) |x| out.append(c.a, x) catch return null;
                     i = j;
                     continue;
@@ -1573,7 +1584,8 @@ const Ctx = struct {
 
     fn apply(c: Ctx, st: *Style, d: css_parse.Decl) void {
         var buf: std.ArrayListUnmanaged(Token) = .empty;
-        if (c.expand(d.value, 0, &buf) == null) return;
+        var left: usize = max_var_tokens;
+        if (c.expand(d.value, 0, &left, &buf) == null) return;
         const v = trim(buf.items);
         if (v.len == 0) return;
         const em = st.font.size;
@@ -1916,7 +1928,7 @@ const Ctx = struct {
                     st.font.tracking = 0;
                 } else if (t[0] == .number and t[0].number == 0) {
                     st.font.tracking = 0;
-                } else if (percent(t[0])) |p| {
+                } else if (signedPercent(t[0])) |p| {
                     st.font.tracking = p * st.font.size;
                 } else if (css_value.parseLength(t[0])) |l| {
                     st.font.tracking = c.lengthPx(l, em);
@@ -2111,7 +2123,7 @@ const Ctx = struct {
                 const sides = css_value.parseSides(v) orelse return;
                 var m: [4]i32 = undefined;
                 for (sides, &m, &f.pct.margin) |l, *o, *pc| {
-                    pc.* = if (l.unit == .percent) l.value / 100 else -1;
+                    pc.* = if (l.unit == .percent) l.value / 100 else null;
                     o.* = if (l.unit == .percent) 0 else num.pxRound(c.lengthPx(l, em));
                 }
                 f.margin = .{ .top = m[0], .right = m[1], .bottom = m[2], .left = m[3] };
@@ -2119,8 +2131,8 @@ const Ctx = struct {
             .margin_top, .margin_right, .margin_bottom, .margin_left => {
                 const t = trim(v);
                 if (t.len != 1) return;
-                const pc = percent(t[0]) orelse -1;
-                const n = if (pc >= 0) 0 else c.flexLength(t[0], em) orelse return;
+                const pc = signedPercent(t[0]);
+                const n = if (pc != null) 0 else c.flexLength(t[0], em) orelse return;
                 const side: usize = switch (prop) {
                     .margin_top => 0,
                     .margin_right => 1,
@@ -2310,9 +2322,15 @@ const Ctx = struct {
 
     /// The fraction of a token in percent, 0 or more, or null.
     fn percent(tk: Token) ?f32 {
+        return @max(signedPercent(tk) orelse return null, 0);
+    }
+
+    /// The fraction of a token in percent, or null: for a property that
+    /// can be negative.
+    fn signedPercent(tk: Token) ?f32 {
         return switch (tk) {
-            .percentage => |p| @max(p / 100, 0),
-            .dimension => |d| if (std.mem.eql(u8, d.unit, "%")) @max(d.value / 100, 0) else null,
+            .percentage => |p| p / 100,
+            .dimension => |d| if (std.mem.eql(u8, d.unit, "%")) d.value / 100 else null,
             else => null,
         };
     }

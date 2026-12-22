@@ -10,7 +10,7 @@
 //! placement follows the CSS steps in the sparse mode of
 //! `grid-auto-flow: row`: first the items with a line on both axes,
 //! then the items with a line on the rows, each at the first free
-//! columns of its rows, then the other items in the order of `order`
+//! columns of its rows, with more columns when they are full, then the other items in the order of `order`
 //! and of the list. A cursor goes along the rows from the place of the
 //! last item, and an item goes into the first cells that are free. An
 //! item with a line on the columns moves the cursor to that column, and
@@ -119,7 +119,14 @@ pub const Span = struct {
 
 /// The start track and the span of an item on an axis with `count`
 /// tracks in its template.
+/// An item that ends past `max_lines` is cut there.
 pub fn resolve(p: Place, count: usize) Span {
+    const r = resolveLines(p, count);
+    const start = @min(r.start orelse return .{ .n = @min(r.n, max_lines) }, max_lines - 1);
+    return .{ .start = start, .n = @min(r.n, max_lines - start) };
+}
+
+fn resolveLines(p: Place, count: usize) Span {
     const ln = struct {
         fn f(l: i16, c: usize) usize {
             const lines: i32 = @intCast(c + 1);
@@ -154,12 +161,32 @@ const Cells = struct {
     }
 
     fn free(g: Cells, r: usize, c: usize, h: usize, w: usize) bool {
-        if (c + w > g.cols) return false;
+        return c + w <= g.cols and g.clear(r, c, h, w);
+    }
+
+    /// True when no item has one of the cells. The cells past the last
+    /// column are clear.
+    fn clear(g: Cells, r: usize, c: usize, h: usize, w: usize) bool {
         for (r..r + h) |y| {
             if (y >= g.rows()) break;
-            for (c..c + w) |x| if (g.used.items[y * g.cols + x]) return false;
+            for (c..@max(@min(c + w, g.cols), c)) |x| if (g.used.items[y * g.cols + x]) return false;
         }
         return true;
+    }
+
+    /// Adds columns at the end, up to `cols`.
+    fn widen(g: *Cells, gpa: std.mem.Allocator, cols: usize) !void {
+        const old = g.cols;
+        const n = g.rows();
+        try g.used.resize(gpa, n * cols);
+        var y = n;
+        while (y > 0) {
+            y -= 1;
+            const to = g.used.items[y * cols ..][0..cols];
+            @memmove(to[0..old], g.used.items[y * old ..][0..old]);
+            @memset(to[old..], false);
+        }
+        g.cols = cols;
     }
 
     fn take(g: Cells, gpa: std.mem.Allocator, r: usize, c: usize, h: usize, w: usize) !void {
@@ -425,9 +452,8 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
         ncol = @max(ncol, (cs[0].start orelse 0) + cs[0].n);
         if (cs[1].start) |r| nrow = @max(nrow, r + cs[1].n);
     }
-    ncol = @min(ncol, max_lines);
     s.used.clearRetainingCapacity();
-    const g: Cells = .{ .used = &s.used, .cols = ncol };
+    var g: Cells = .{ .used = &s.used, .cols = ncol };
     // Each item goes in one of the three steps.
     for (0..3) |step| {
         var cur: [2]usize = .{ 0, 0 };
@@ -435,8 +461,8 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
             const it = items[i];
             const col = resolve(it.place[ax], across);
             const row = resolve(it.place[1 - ax], along);
-            const w = @min(col.n, ncol);
-            const h = @min(row.n, max_lines);
+            const w = col.n;
+            const h = row.n;
             const fixed_col = col.start != null;
             const fixed_row = row.start != null;
             const want: usize = if (fixed_col and fixed_row) 0 else if (fixed_row) 1 else 2;
@@ -450,7 +476,10 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
                 y = row.start.?;
             } else if (fixed_row) {
                 y = row.start.?;
-                while (x + w < ncol and !g.free(y, x, h, w)) x += 1;
+                // The grid gets more columns when its rows are full, up
+                // to the limit, where the items lie on each other.
+                while (x + w < max_lines and !g.clear(y, x, h, w)) x += 1;
+                if (x + w > g.cols) try g.widen(gpa, x + w);
             } else if (fixed_col) {
                 x = col.start.?;
                 y = cur[0];
@@ -461,7 +490,7 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
                 x = cur[1];
                 while (!g.free(y, x, h, w)) {
                     x += 1;
-                    if (x + w > ncol) {
+                    if (x + w > g.cols) {
                         x = 0;
                         y += 1;
                     }
@@ -483,7 +512,7 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
             nrow = @max(nrow, y + h);
         }
     }
-    return if (c.flow_column) .{ nrow, ncol } else .{ ncol, nrow };
+    return if (c.flow_column) .{ nrow, g.cols } else .{ g.cols, nrow };
 }
 
 /// Sizes the columns and the rows. The sizes are in `s.sizes`: the
@@ -742,4 +771,44 @@ test "grid solve: justify-items and justify-self place an item across its cell" 
     try tt.expectEqual(Rect{ .x = 40, .y = 0, .w = 20, .h = 10 }, out[0]);
     try tt.expectEqual(Rect{ .x = 80, .y = 10, .w = 20, .h = 10 }, out[1]);
     try tt.expectEqual(Rect{ .x = 0, .y = 20, .w = 100, .h = 10 }, out[2]);
+}
+
+test "grid solve: an item past the last line is cut at the limit" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const far: Edge = .{ .line = max_lines };
+    try tt.expectEqual(Span{ .start = max_lines - 1, .n = 1 }, resolve(.{ .start = far, .end = .{ .span = 2 } }, 1));
+    var items = [_]Item{
+        .{ .content = .{ 10, 10 }, .place = .{ .{ .start = far, .end = .{ .span = 2 } }, .{ .start = .{ .line = 1 } } } },
+        .{ .content = .{ 10, 10 }, .place = .{ .{ .start = far, .end = .{ .span = 1000 } }, .{} } },
+        .{ .content = .{ 10, 10 }, .place = .{ .{}, .{ .start = far, .end = .{ .span = 1000 } } } },
+    };
+    try tt.expectEqual([2]f64{ 20, 30 }, try measure(tt.allocator, &s, .{}, &items));
+    try tt.expectEqual([2]f64{ 30, 20 }, try measure(tt.allocator, &s, .{ .flow_column = true }, &items));
+}
+
+test "grid solve: the items of one row go side by side, in more columns when the template is full" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const ten: Track = .{ .kind = .px, .v = 10 };
+    const row1: Place = .{ .start = .{ .line = 1 } };
+    const row2: Place = .{ .start = .{ .line = 2 } };
+    var items = [_]Item{
+        .{ .content = .{ 5, 5 }, .place = .{ .{}, row1 } },
+        .{ .content = .{ 5, 5 }, .place = .{ .{}, row2 } },
+        .{ .content = .{ 5, 5 }, .place = .{ .{}, row1 } },
+        .{ .content = .{ 5, 5 }, .place = .{ .{}, row1 } },
+        .{ .content = .{ 5, 5 } },
+        .{ .content = .{ 5, 5 } },
+    };
+    var out: [6]Rect = undefined;
+    const c: Container = .{ .columns = trackList(&.{ ten, ten }), .rows = trackList(&.{ ten, ten }), .align_items = .start };
+    try arrange(tt.allocator, &s, c, &items, .{ 25, 20 }, &out);
+    try tt.expectEqual(Rect{ .x = 0, .y = 0, .w = 10, .h = 5 }, out[0]);
+    try tt.expectEqual(Rect{ .x = 0, .y = 10, .w = 10, .h = 5 }, out[1]);
+    try tt.expectEqual(Rect{ .x = 10, .y = 0, .w = 10, .h = 5 }, out[2]);
+    try tt.expectEqual(Rect{ .x = 20, .y = 0, .w = 5, .h = 5 }, out[3]);
+    // The other items use the free cells of the new column too.
+    try tt.expectEqual(Rect{ .x = 10, .y = 10, .w = 10, .h = 5 }, out[4]);
+    try tt.expectEqual(Rect{ .x = 20, .y = 10, .w = 5, .h = 5 }, out[5]);
 }

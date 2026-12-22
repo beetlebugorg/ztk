@@ -871,3 +871,53 @@ test "flex: the diagnostics of grid values" {
     try t.expectEqualStrings("{1 {grid-row-start: this value is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-row-start: 0; }}]"));
     try t.expectEqualStrings("{1 {display: inline-grid is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { display: inline-grid; }}]"));
 }
+
+test "flex: a grid item past line 1000 is cut at the limit" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {#g { display: grid; align-items: start } #a { grid-column: 1000 / span 2; grid-row: 1 } #b { grid-column: 1000 / span 2 } #c { grid-row: 1000 / span 9; grid-column: 1 }}
+        \\frame .g; place .g -x 0 -y 0
+        \\foreach i {a b c} { frame .g.$i -width 10 -height 10 }
+    );
+    try t.expectEqualStrings("10 0 10 10", try geo(&h, ".g.a"));
+    try t.expectEqualStrings("10 10 10 10", try geo(&h, ".g.b"));
+    try t.expectEqualStrings("0 20 10 10", try geo(&h, ".g.c"));
+}
+
+test "flex: grid items with only a row go side by side in columns past the template" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {#g { display: grid; align-items: start; justify-items: start } #a, #b, #c { grid-row: 1 }}
+        \\frame .g; place .g -x 0 -y 0
+        \\foreach i {a b c} { frame .g.$i -width 10 -height 10 }
+    );
+    try t.expectEqualStrings("20 0 10 10", try geo(&h, ".g.c"));
+    _ = try h.eval("ztk::style add {#g { grid-template-columns: 50px 50px }}");
+    try t.expectEqualStrings("50 0 10 10", try geo(&h, ".g.b"));
+    try t.expectEqualStrings("100 0 10 10", try geo(&h, ".g.c"));
+    // In the column flow, the items with only a column go below each other.
+    _ = try h.eval("ztk::style add {#g { grid-auto-flow: column; grid-template-columns: none; grid-template-rows: 20px } #a, #b, #c { grid-row: auto; grid-column: 1 }}");
+    try t.expectEqualStrings("0 20 10 10", try geo(&h, ".g.b"));
+    try t.expectEqualStrings("0 30 10 10", try geo(&h, ".g.c"));
+}
+
+test "flex: a negative margin in percent" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {#f { display: flex; align-items: start } #a { margin-left: 10% } #b { margin-left: -5% } #c { margin: 0 0 0 -10% }}
+        \\frame .f; place .f -x 0 -y 0 -width 200 -height 50
+        \\foreach i {a b c} { frame .f.$i -width 40 -height 10 }
+    );
+    try t.expectEqualStrings("20 0 40 10", try geo(&h, ".f.a"));
+    try t.expectEqualStrings("50 0 40 10", try geo(&h, ".f.b"));
+    try t.expectEqualStrings("70 0 40 10", try geo(&h, ".f.c"));
+    // A length after the percent has effect again.
+    _ = try h.eval("ztk::style add {#b { margin-left: -5px }}");
+    try t.expectEqualStrings("55 0 40 10", try geo(&h, ".f.b"));
+}

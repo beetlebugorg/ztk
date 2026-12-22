@@ -24,6 +24,7 @@
 const std = @import("std");
 const ztcl = @import("ztcl");
 const geom = @import("../base/geom.zig");
+const num = @import("../base/num.zig");
 const options = @import("../options.zig");
 const Value = ztcl.Value;
 
@@ -40,9 +41,17 @@ pub const Node = struct {
 const opt_names = [_][]const u8{ "-side", "-sticky", "-expand", "-border", "-unit", "-children" };
 const side_names = [_][]const u8{ "left", "right", "top", "bottom" };
 
+/// The most levels of -children in a layout. The functions on a layout
+/// call themselves for each level.
+const max_depth = 100;
+
 /// The nodes of the layout SPEC, or an error with the message of Tk.
 /// `pick` is the lookup of a word in a list with its error.
 pub fn parse(it: *ztcl.Interp, spec: Value, pick: anytype) ztcl.Error![]const Node {
+    return parseAt(it, spec, pick, 0);
+}
+
+fn parseAt(it: *ztcl.Interp, spec: Value, pick: anytype, depth: u32) ztcl.Error![]const Node {
     const a = it.alloc();
     const words = try it.list(spec);
     var out: std.ArrayListUnmanaged(Node) = .empty;
@@ -68,7 +77,8 @@ pub fn parse(it: *ztcl.Interp, spec: Value, pick: anytype) ztcl.Error![]const No
                 },
                 2, 3, 4 => _ = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v}),
                 5 => {
-                    const kids = parse(it, words[i], pick) catch return it.fail("Invalid -children value", .{});
+                    if (depth == max_depth) return it.fail("Invalid -children value", .{});
+                    const kids = parseAt(it, words[i], pick, depth + 1) catch return it.fail("Invalid -children value", .{});
                     if (kids.len == 0) return it.fail("Invalid -children value", .{});
                     n.children = kids;
                 },
@@ -89,19 +99,25 @@ pub const ElementSize = struct { w: i32 = 0, h: i32 = 0, pad_w: i32 = 0, pad_h: 
 /// The requested size of the nodes, or null when an element has no known
 /// size.
 pub fn sizeOf(nodes: []const Node, ctx: anytype) ?geom.Size {
-    if (nodes.len == 0) return .{};
-    const n = nodes[0];
-    const e: ElementSize = ctx.element(n.name) orelse return null;
-    const sub = sizeOf(n.children, ctx) orelse return null;
-    const w = @max(e.w, sub.w + e.pad_w);
-    const h = @max(e.h, sub.h + e.pad_h);
-    const rest = sizeOf(nodes[1..], ctx) orelse return null;
-    const horizontal = n.side == .left or n.side == .right;
-    const vertical = n.side == .top or n.side == .bottom;
-    return .{
-        .w = if (horizontal) w + rest.w else @max(w, rest.w),
-        .h = if (vertical) h + rest.h else @max(h, rest.h),
-    };
+    // From the last node to the first: `rest` is the size of the nodes
+    // after `n`.
+    var rest: geom.Size = .{};
+    var i = nodes.len;
+    while (i > 0) {
+        i -= 1;
+        const n = nodes[i];
+        const e: ElementSize = ctx.element(n.name) orelse return null;
+        const sub = sizeOf(n.children, ctx) orelse return null;
+        const w = @max(e.w, num.add(sub.w, e.pad_w));
+        const h = @max(e.h, num.add(sub.h, e.pad_h));
+        const horizontal = n.side == .left or n.side == .right;
+        const vertical = n.side == .top or n.side == .bottom;
+        rest = .{
+            .w = if (horizontal) num.add(w, rest.w) else @max(w, rest.w),
+            .h = if (vertical) num.add(h, rest.h) else @max(h, rest.h),
+        };
+    }
+    return rest;
 }
 
 /// The last part of an element name: `Button.border` gives `border`.

@@ -1,0 +1,1 @@
+- **`var()` in a style sheet has a limit of 65,536 tokens for one declaration**. A declaration past it is not valid and has no effect. Before, a sheet of 689 bytes with variables in variables used more than 1 GB of memory.
