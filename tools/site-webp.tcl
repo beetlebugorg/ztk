@@ -48,6 +48,9 @@ set npng 0
 set pngBytes 0
 set webpBytes 0
 foreach png [walk $out *.png] {
+    # site-prepare.tcl makes empty files for the pictures that this host
+    # cannot make (no Chromium), so the links of the pages stay valid.
+    if {![file size $png]} continue
     set webp [file rootname $png].webp
     image create photo pic -file $png
     pic write $webp -format webp
