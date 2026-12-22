@@ -4237,3 +4237,26 @@ test "canvas: the exports have a text for each span (ztk#1259)" {
         .{ ".c itemconfigure 1 -disabledfill #123456 -state disabled; set p [.c postscript -colormap cm]; list [regexp SPAN $p] [regexp ITEM $p]", "0 1" },
     });
 }
+
+test "canvas: a turn in a zoomed view gives the pixels of a fresh text, with spans and along a path (#2385)" {
+    // Item 1 keeps its layouts over the changes. Item 2 is made with the
+    // last options, so it shapes its text for them.
+    for ([_][2][]const u8{
+        .{ "-text {one two three four} -width 60", "-angle 30 -fill red -anchor nw" },
+        .{ "-spans {{one font {Helvetica 18}} { two } {three underline 1 fill blue} { four}} -width 60", "-angle 30 -fill red -anchor nw" },
+        .{ "-text {one two} -along p", "-fill red -anchor w" },
+        .{ "-spans {{one font {Helvetica 18}} { two}} -along p", "-fill red -anchor w" },
+    }) |k| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        var buf: [900]u8 = undefined;
+        _ = try h.eval("canvas .c -width 300 -height 200 -background white; pack .c; .c create line 20 150 90 90 200 120 -smooth 1 -tags p; .c view zoom 1.5 0 0");
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c create text 80 60 {s} -tags a; update; .c bbox a; foreach g {{10 80}} {{ catch {{.c itemconfigure a -angle $g}}; update; .c bbox a }}; .c itemconfigure a -angle 0 {s}; update", .{ k[0], k[1] }));
+        _ = try h.eval("set kept [ztk::snapshot .c]; set box [.c bbox a]; .c delete a");
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c create text 80 60 {s} -tags a; .c itemconfigure a -angle 0; .c itemconfigure a {s}; .c itemconfigure a -justify left; update", .{ k[0], k[1] }));
+        try t.expectEqualStrings("1 1", try h.eval("list [expr {$kept eq [ztk::snapshot .c]}] [expr {$box eq [.c bbox a]}]"));
+        // Another text gives another picture, so the picture has the text.
+        try t.expectEqualStrings("0", try h.eval(".c delete a; update; expr {$kept eq [ztk::snapshot .c]}"));
+    }
+}
