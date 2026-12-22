@@ -25,7 +25,8 @@
 //!    reply has the descriptor of the device with `SCM_RIGHTS`. The calls
 //!    can wait for a password, so `write` compares the disk with the plan
 //!    again after the open. Then it writes the image from its descriptor,
-//!    and syncs.
+//!    syncs, reads the bytes back from the disk (`readBack`), and compares
+//!    their SHA-256 with the SHA-256 of the bytes that it wrote.
 //! 5. `powerOff` reads the objects again, unmounts what the desktop
 //!    mounted after the write, and powers the drive off (`Drive.PowerOff`)
 //!    when it can, so the card can come out.
@@ -41,6 +42,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const linux = std.os.linux;
 const dbus = @import("dbus.zig");
+const Sha256 = std.crypto.hash.sha2.Sha256;
 
 pub const service = "org.freedesktop.UDisks2";
 const root = "/org/freedesktop/UDisks2";
@@ -56,8 +58,9 @@ const iface_drive = "org.freedesktop.UDisks2.Drive";
 const slow_ms = 300_000;
 
 /// The folders of the mounts of removable media. A disk with a mount on
-/// another path is never written.
-const media_mounts = [_][]const u8{ "/media", "/run/media", "/mnt" };
+/// another path is never written. `/mnt` has the mounts of the
+/// administrator, so it is not one of them.
+const media_mounts = [_][]const u8{ "/media", "/run/media" };
 
 pub const Block = struct {
     path: []const u8,
@@ -324,8 +327,16 @@ pub fn human(buf: []u8, n: u64) []const u8 {
 pub const Refusal = struct {
     text: []const u8 = "",
     /// The device or the path that the text is about. It points into the
-    /// inventory.
+    /// inventory, or into `buf` after `keep`.
     at: []const u8 = "",
+    buf: [256]u8 = undefined,
+
+    /// Copies `at`, so that the reason lives longer than the inventory.
+    fn keep(r: *Refusal) void {
+        const n = @min(r.at.len, r.buf.len);
+        @memcpy(r.buf[0..n], r.at[0..n]);
+        r.at = r.buf[0..n];
+    }
 
     pub fn format(r: Refusal, w: *std.Io.Writer) std.Io.Writer.Error!void {
         if (r.at.len > 0) try w.print("{s}: ", .{r.at});
@@ -338,6 +349,7 @@ fn isMediaMount(m: []const u8) bool {
     return false;
 }
 
+const crypt_text = "it is encrypted, and udisks2 before 2.8.0 does not tell if it is unlocked";
 const unknown_text = "udisks2 does not tell if the system uses it";
 
 /// The reason why the system uses the disk or the partition `b`.
@@ -352,7 +364,7 @@ fn inUse(inv: *const Inventory, b: *const Block) ?Refusal {
     // its LVM module, so each one counts as in use.
     if (!eq(raid, "/") or eq(usage, "raid")) return .{ .at = b.device, .text = "it is a RAID member or an LVM physical volume" };
     const unlocked: Refusal = .{ .at = b.device, .text = "it is an unlocked encrypted device: lock it first" };
-    if (b.has_crypt and !eq(b.cleartext orelse return unknown, "/")) return unlocked;
+    if (b.has_crypt and !eq(b.cleartext orelse return .{ .at = b.device, .text = crypt_text }, "/")) return unlocked;
     for (inv.blocks.items) |*o| if (eq(o.crypto_backing orelse return unknown, b.path)) return unlocked;
     for (inv.blocks.items) |*o| if (o.is_loop) {
         const f = o.backing orelse return unknown;
@@ -463,7 +475,8 @@ fn open(c: *dbus.Conn, gpa: std.mem.Allocator, path: []const u8) !i32 {
     while (c.takeFd()) |old| _ = linux.close(old);
     var w: dbus.Writer = .{ .gpa = gpa };
     defer w.deinit();
-    w.string("w");
+    // The write reads the bytes back.
+    w.string("rw");
     const opts = w.beginArray(8);
     w.beginStruct();
     w.string("flags");
@@ -499,21 +512,37 @@ fn isDevice(mode: u16, major: u32, minor: u32, dev: u64) bool {
 
 pub const Progress = struct {
     ctx: *anyopaque,
-    f: *const fn (ctx: *anyopaque, done: u64, total: u64) void,
+    f: *const fn (ctx: *anyopaque, step: Step, done: u64, total: u64) void,
+
+    pub const Step = enum { write, check };
 };
 
-/// `ReadFailed`, `WriteFailed`, and `SyncFailed` can come after a part of
-/// the image is on the disk. With each other error, no byte is written.
+/// The bytes 510 and 511 of a disk image are 55 AA: the signature of a
+/// master boot record, which a disk with a GPT has too.
+pub fn hasMbr(src: i32) bool {
+    var b: [2]u8 = undefined;
+    return linux.pread(src, &b, 2, 510) == 2 and b[0] == 0x55 and b[1] == 0xaa;
+}
+
+/// `partial` gives the errors that can come after a part of the image is
+/// on the disk. With each other error, no byte is written.
 /// `UnmountFailed` and `OpenFailed` are error replies of udisks2, with
 /// their name and text in the connection.
-pub const WriteError = error{ Refused, UnmountFailed, OpenFailed, ReadFailed, WriteFailed, SyncFailed } || dbus.Error;
+pub const WriteError = error{ Refused, UnmountFailed, OpenFailed, ReadFailed, WriteFailed, SyncFailed, ReadBackFailed, VerifyFailed } || dbus.Error;
+
+pub fn partial(e: WriteError) bool {
+    return switch (e) {
+        error.ReadFailed, error.WriteFailed, error.SyncFailed, error.ReadBackFailed, error.VerifyFailed => true,
+        else => false,
+    };
+}
 
 /// Compares the disk of the inventory with the plan of the question:
 /// the new plan, or `error.Refused` with the reason in `why`.
 fn recheck(gpa: std.mem.Allocator, inv: *const Inventory, old: *const Plan, size: u64, why: *Refusal) WriteError!Plan {
     var p = (try choose(gpa, inv, old.disk.device, size, why)) orelse {
-        // The strings of the reason end with this inventory.
-        why.at = old.disk.device;
+        if (why.at.len == 0) why.at = old.disk.device;
+        why.keep();
         return error.Refused;
     };
     if (p.same(old)) return p;
@@ -523,9 +552,10 @@ fn recheck(gpa: std.mem.Allocator, inv: *const Inventory, old: *const Plan, size
 }
 
 /// Compares the disk with the plan, unmounts its file systems, opens it,
-/// compares it again, copies `size` bytes of `src` to it, and syncs.
+/// compares it again, copies `size` bytes of `src` to it, syncs, and reads
+/// them back. Gives the SHA-256 of the bytes, which is the same for both.
 /// `unmounted` is true after the first unmount.
-pub fn write(c: *dbus.Conn, gpa: std.mem.Allocator, p: *const Plan, src: i32, size: u64, progress: ?Progress, why: *Refusal, unmounted: *bool) WriteError!void {
+pub fn write(c: *dbus.Conn, gpa: std.mem.Allocator, p: *const Plan, src: i32, size: u64, progress: ?Progress, why: *Refusal, unmounted: *bool) WriteError![32]u8 {
     {
         var inv = try Inventory.read(gpa, c);
         defer inv.deinit();
@@ -548,19 +578,51 @@ pub fn write(c: *dbus.Conn, gpa: std.mem.Allocator, p: *const Plan, src: i32, si
         var now = try recheck(gpa, &inv, p, size, why);
         now.deinit(gpa);
     }
-    const buf = try gpa.alloc(u8, 4 << 20);
+    const buf = try gpa.alignedAlloc(u8, .fromByteUnits(io_align), 4 << 20);
     defer gpa.free(buf);
+    var hash = Sha256.init(.{});
     var done: u64 = 0;
     while (done < size) {
         const want: usize = @intCast(@min(buf.len, size - done));
         var got: usize = 0;
         while (got < want) got += count(linux.pread(src, buf[got..].ptr, want - got, @intCast(done + got))) orelse return error.ReadFailed;
+        hash.update(buf[0..want]);
         var put: usize = 0;
         while (put < want) put += count(linux.pwrite(fd, buf[put..].ptr, want - put, @intCast(done + put))) orelse return error.WriteFailed;
         done += want;
-        if (progress) |pr| pr.f(pr.ctx, done, size);
+        if (progress) |pr| pr.f(pr.ctx, .write, done, size);
     }
     if (bad(linux.fsync(fd))) return error.SyncFailed;
+    const want = hash.finalResult();
+    const got = try readBack(fd, buf, size, progress);
+    return if (std.mem.eql(u8, &want, &got)) got else error.VerifyFailed;
+}
+
+/// The alignment of the reads with `O_DIRECT`.
+const io_align = 4096;
+
+/// The SHA-256 of the first `size` bytes of the disk. The kernel keeps the
+/// bytes of the write in its page cache. `POSIX_FADV_DONTNEED` drops them,
+/// and `O_DIRECT` reads past the cache where the file has it, so the bytes
+/// come from the disk.
+fn readBack(fd: i32, buf: []align(io_align) u8, size: u64, progress: ?Progress) WriteError![32]u8 {
+    _ = linux.fadvise(fd, 0, 0, linux.POSIX_FADV.DONTNEED);
+    const fl = linux.fcntl(fd, linux.F.GETFL, 0);
+    if (!bad(fl)) _ = linux.fcntl(fd, linux.F.SETFL, fl | @as(u32, @bitCast(linux.O{ .DIRECT = true })));
+    var hash = Sha256.init(.{});
+    var done: u64 = 0;
+    while (done < size) {
+        const want: usize = @intCast(@min(buf.len, size - done));
+        // A direct read has a length of whole blocks, so the last one can
+        // read past the end of the image.
+        const ask = std.mem.alignForward(usize, want, io_align);
+        var got: usize = 0;
+        while (got < want) got += count(linux.pread(fd, buf[got..].ptr, ask - got, @intCast(done + got))) orelse return error.ReadBackFailed;
+        hash.update(buf[0..want]);
+        done += want;
+        if (progress) |pr| pr.f(pr.ctx, .check, done, size);
+    }
+    return hash.finalResult();
 }
 
 /// The bytes of one read or write: 0 after a signal, to try again. Null
@@ -642,7 +704,7 @@ const Fake = struct {
     /// The error name of the reply to Unmount.
     unmount_error: []const u8 = "",
     /// The mode and the option `flags` of OpenDevice.
-    mode_w: bool = false,
+    mode_rw: bool = false,
     flags: ?u32 = null,
     /// The members of the calls, in order.
     calls: [16][32]u8 = undefined,
@@ -704,8 +766,10 @@ fn objects(w: *dbus.Writer, disks: []const FakeDisk) void {
         w.uint64(d.size);
         prop(w, "Drive", "o");
         w.string(drive);
-        prop(w, "ReadOnly", "b");
-        w.boolean(false);
+        if (!eq(d.without, "ReadOnly")) {
+            prop(w, "ReadOnly", "b");
+            w.boolean(false);
+        }
         prop(w, "HintSystem", "b");
         w.boolean(d.system);
         prop(w, "CryptoBackingDevice", "o");
@@ -768,8 +832,10 @@ fn objects(w: *dbus.Writer, disks: []const FakeDisk) void {
             w.beginStruct();
             w.string(iface_crypt);
             ps = w.beginArray(8);
-            prop(w, "CleartextDevice", "o");
-            w.string(c);
+            if (!eq(d.without, "CleartextDevice")) {
+                prop(w, "CleartextDevice", "o");
+                w.string(c);
+            }
             w.endArray(ps);
         }
         w.beginStruct();
@@ -905,7 +971,7 @@ fn fakeBus(fd: i32, f: *Fake) void {
 /// Keeps the arguments `sa{sv}` of OpenDevice.
 fn readOpen(f: *Fake, m: *const dbus.Message) !void {
     var r = m.reader();
-    f.mode_w = eq(try r.string(), "w");
+    f.mode_rw = eq(try r.string(), "rw");
     const end = try r.beginArray(8);
     while (r.pos < end) {
         try r.alignTo(8);
@@ -970,10 +1036,13 @@ test "udisks: the image goes to the one removable disk, after an unmount, and th
     try p.conn.fds.append(t.allocator, try memFile(""));
     for_tests.plain_file = true;
     defer for_tests.plain_file = false;
-    try write(p.conn, t.allocator, &plan, src, image.len, null, &why, &unmounted);
+    const sum = try write(p.conn, t.allocator, &plan, src, image.len, null, &why, &unmounted);
+    var want_sum: [32]u8 = undefined;
+    Sha256.hash(&image, &want_sum, .{});
+    try t.expectEqualSlices(u8, &want_sum, &sum);
     try t.expect(unmounted);
     // O_EXCL, O_SYNC, and O_CLOEXEC.
-    try t.expect(f.mode_w);
+    try t.expect(f.mode_rw);
     try t.expectEqual(@as(?u32, @bitCast(open_flags)), f.flags);
     var got: [image.len]u8 = undefined;
     try t.expectEqual(image.len, linux.pread(f.target, &got, got.len, 0));
@@ -1039,11 +1108,8 @@ fn tryWriteTo(f: *Fake, why: *Refusal, name: ?*[64]u8, unmounted: *bool) !?Write
     var plan = (try choose(t.allocator, &inv, "/dev/sdz", new_bytes.len, why)) orelse return error.TestUnexpectedResult;
     defer plan.deinit(t.allocator);
     var res: ?WriteError = null;
-    write(p.conn, t.allocator, &plan, src, new_bytes.len, null, why, unmounted) catch |e| {
-        res = e;
-    };
-    // The strings of the reason end with the plan.
-    why.at = "";
+    if (write(p.conn, t.allocator, &plan, src, new_bytes.len, null, why, unmounted)) |_| {} else |e| res = e;
+    why.keep();
     if (name) |n| {
         n.* = @splat(0);
         const e = p.conn.errorName();
@@ -1088,6 +1154,7 @@ test "udisks: a disk that changes during the question or the open is not written
         var why: Refusal = .{};
         var f: Fake = .{ .disks = &.{card}, .after = o[0..1], .after_reads = reads };
         try t.expectEqual(@as(?WriteError, error.Refused), try tryWrite(&f, &why, null));
+        if (o.mount.len != card.mount.len) try t.expectEqualStrings("/var/lib/x", why.at);
         // A change during the question also unmounts nothing.
         try t.expectEqualStrings(if (reads == 1) "GetManagedObjects" else "OpenDevice", f.call(if (reads == 1) f.n - 1 else f.n - 2));
         try t.expectEqual(@as(usize, if (reads == 1) 3 else 6), f.n);
@@ -1096,7 +1163,7 @@ test "udisks: a disk that changes during the question or the open is not written
 
 test "udisks: a disk that the system uses is refused" {
     const Case = struct { d: FakeDisk, text: []const u8 };
-    var cases: [23]Case = @splat(.{ .d = card, .text = "" });
+    var cases: [27]Case = @splat(.{ .d = card, .text = "" });
     cases[0].d.system = true;
     cases[0].text = "/dev/sdz: it is a device of the system";
     cases[1].d.part_system = true;
@@ -1143,6 +1210,15 @@ test "udisks: a disk that the system uses is refused" {
     cases[21].d.loop = "";
     cases[21].d.loop_size = 0;
     cases[22].d.loop = "/var/lib/snapd/a.snap";
+    cases[23].d.without = "ReadOnly";
+    cases[23].text = "/dev/sdz: udisks2 does not give the state of its medium";
+    cases[24].d.media_detected = 0;
+    cases[24].text = cases[23].text;
+    cases[25].d.cleartext = "/";
+    cases[25].d.without = "CleartextDevice";
+    cases[25].text = "/dev/sdz1: " ++ crypt_text;
+    cases[26].d.mount = "/mnt/backup";
+    cases[26].text = "/mnt/backup: a file system of the disk is mounted there: unmount it first";
     for (&cases) |*k| {
         var f: Fake = .{ .disks = (&k.d)[0..1] };
         var p = try Pair.start(&f);
@@ -1209,4 +1285,49 @@ test "udisks: a failed unmount stops before the open" {
     try t.expectEqual(@as(?WriteError, error.UnmountFailed), try tryWriteTo(&f, &why, null, &unmounted));
     try t.expectEqualStrings("Unmount", f.call(f.n - 1));
     try t.expect(!unmounted);
+}
+
+test "udisks: other bytes on the disk after the write are an error" {
+    var image: [9000]u8 = @splat('i');
+    const src = try memFile(&image);
+    defer _ = linux.close(src);
+    var f: Fake = .{ .disks = &.{card} };
+    f.target = try memFile("");
+    defer _ = linux.close(f.target);
+    var p = try Pair.start(&f);
+    defer p.stop();
+    defer _ = linux.shutdown(p.fds[0], linux.SHUT.RDWR);
+    var inv = try Inventory.read(t.allocator, p.conn);
+    defer inv.deinit();
+    var why: Refusal = .{};
+    var plan = (try choose(t.allocator, &inv, null, image.len, &why)).?;
+    defer plan.deinit(t.allocator);
+    for_tests.plain_file = true;
+    defer for_tests.plain_file = false;
+    // A bad card: the last byte changes after the write.
+    const Bad = struct {
+        fn f(ctx: *anyopaque, step: Progress.Step, done: u64, total: u64) void {
+            const fd: *i32 = @ptrCast(@alignCast(ctx));
+            if (step == .write and done == total) _ = linux.pwrite(fd.*, "x", 1, @intCast(total - 1));
+        }
+    };
+    var unmounted = false;
+    try t.expectError(error.VerifyFailed, write(p.conn, t.allocator, &plan, src, image.len, .{ .ctx = &f.target, .f = Bad.f }, &why, &unmounted));
+    try t.expect(partial(error.VerifyFailed));
+    try t.expect(!partial(error.OpenFailed));
+}
+
+test "udisks: an image has the signature of a master boot record" {
+    var b: [512]u8 = @splat(0);
+    const none = try memFile(&b);
+    defer _ = linux.close(none);
+    try t.expect(!hasMbr(none));
+    b[510] = 0x55;
+    b[511] = 0xaa;
+    const mbr = try memFile(&b);
+    defer _ = linux.close(mbr);
+    try t.expect(hasMbr(mbr));
+    const short = try memFile("just a text file");
+    defer _ = linux.close(short);
+    try t.expect(!hasMbr(short));
 }
