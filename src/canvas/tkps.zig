@@ -412,6 +412,33 @@ const Pen = struct {
         };
     }
 
+    /// The outline of an item with `-strokealign` inside or outside; false
+    /// for one on the center (ztk#1256).
+    fn side(p: *Pen, item: *ItemT, col: canvas.Colors) !bool {
+        const a = &item.style.attr;
+        if (a.stroke_align == .center or items.openShape(item.type, a)) return false;
+        const ol = col.outline orelse return true;
+        if (!(col.width > 0)) return true;
+        try p.color(ol, canvas.optionText(item, "-outline"));
+        if (item.type == .path) {
+            try p.out.g(a.miter_limit);
+            try p.out.put("setmiterlimit\n");
+        }
+        return ps.sideStroke(p, item, col.width);
+    }
+
+    /// The path as a stroke of `wide`, with the options of the item. The
+    /// dashes count in the width of the item.
+    pub fn line(p: *Pen, item: *const ItemT, wide: f64) !void {
+        const a = &item.style.attr;
+        const col = canvas.itemColors(p.w, item, canvas.foreground(p.w));
+        const j: items.Join = if (item.type == .path or item.type == .polygon) a.join else if (item.type == .rectangle) .miter else .round;
+        try p.out.print("{d} setlinejoin {d} setlinecap\n", .{ joinNum(j), if (item.type == .path) capNum(a.cap) else 0 });
+        try p.width(wide);
+        try p.dash(item, col.dash, col.width);
+        try p.out.put("stroke\n");
+    }
+
     fn draw(p: *Pen, item: *ItemT) !void {
         const w = p.w;
         const c = item.coords();
@@ -426,6 +453,7 @@ const Pen = struct {
                     try p.color(f, canvas.optionText(item, "-fill"));
                     try p.out.put("fill\n");
                 }
+                if (try p.side(item, col)) return;
                 if (col.outline) |ol| if (col.width > 0) {
                     if (item.type == .rectangle) try p.rectPath(k) else try p.ovalPath(k, null, false);
                     try p.out.put("0 setlinejoin 2 setlinecap\n");
@@ -454,6 +482,7 @@ const Pen = struct {
                     try p.color(f, canvas.optionText(item, "-fill"));
                     try p.out.put("fill\n");
                 };
+                if (try p.side(item, col)) return;
                 const ol = col.outline orelse return;
                 if (col.width <= 0) return;
                 try p.ovalPath(k, ang, false);
@@ -519,6 +548,7 @@ const Pen = struct {
                     try p.color(f, canvas.optionText(item, "-fill"));
                     try p.out.put("eofill\n");
                 }
+                if (try p.side(item, col)) return;
                 if (col.outline) |ol| if (col.width > 0) {
                     try p.linePath(c, a.smooth, true);
                     try p.out.print("{d} setlinejoin 1 setlinecap\n", .{joinNum(a.join)});
@@ -539,6 +569,7 @@ const Pen = struct {
                     try p.color(f, canvas.optionText(item, "-fill"));
                     try p.out.put(if (a.fill_rule == .evenodd) "eofill\n" else "fill\n");
                 }
+                if (try p.side(item, col)) return;
                 if (col.outline) |ol| if (col.width > 0) {
                     try ps.pathOps(p, segs);
                     try p.out.print("{d} setlinecap {d} setlinejoin ", .{ capNum(a.cap), joinNum(a.join) });

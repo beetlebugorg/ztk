@@ -19,6 +19,9 @@
 //! one control point becomes a quadratic, and a curve that loses each
 //! control point becomes a line. A subpath that loses its start begins at
 //! the end of its next segment, and a subpath with no point goes away.
+//!
+//! `split` gives the closed subpaths and the open ones apart, for a
+//! stroke on one side of the outline (ztk#1256).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -87,6 +90,29 @@ pub fn scaled(gpa: std.mem.Allocator, segs: []const Seg, ox: f64, oy: f64, sx: f
         cur = sg.end() orelse begin;
     }
     return out.toOwnedSlice(gpa);
+}
+
+/// The subpaths of path data: those that close, and the others.
+pub const Split = struct { closed: []Seg, open: []Seg };
+
+/// Splits the subpaths into those that close and the others. A subpath
+/// that goes on after a close gets its own move.
+pub fn split(gpa: std.mem.Allocator, segs: []const Seg) !Split {
+    var out: [2]std.ArrayListUnmanaged(Seg) = .{ .empty, .empty };
+    errdefer for (&out) |*o| o.deinit(gpa);
+    var begin: P = .{ 0, 0 };
+    var i: usize = 0;
+    while (i < segs.len) {
+        var end = i + 1;
+        while (end < segs.len and segs[end - 1] != .close and segs[end] != .move) end += 1;
+        const o = &out[if (segs[end - 1] == .close) 0 else 1];
+        if (segs[i] == .move) begin = segs[i].move else try o.append(gpa, .{ .move = begin });
+        try o.appendSlice(gpa, segs[i..end]);
+        i = end;
+    }
+    const closed = try out[0].toOwnedSlice(gpa);
+    errdefer gpa.free(closed);
+    return .{ .closed = closed, .open = try out[1].toOwnedSlice(gpa) };
 }
 
 fn segPoints(s: Seg) usize {
@@ -174,6 +200,15 @@ fn expectText(want: []const u8, segs: []Seg) !void {
     const t = try pathdata.format(testing.allocator, segs);
     defer testing.allocator.free(t);
     try testing.expectEqualStrings(want, t);
+}
+
+test "pathedit: split the closed subpaths from the open ones" {
+    const gpa = testing.allocator;
+    const s = try pathdata.parse(gpa, "M 0 0 L 9 0 L 9 9 Z L 5 5 M 1 1 L 2 2 M 3 3 L 4 4 L 4 3 Z");
+    defer gpa.free(s);
+    const r = try split(gpa, s);
+    try expectText("M 0 0 L 9 0 L 9 9 Z M 3 3 L 4 4 L 4 3 Z", r.closed);
+    try expectText("M 0 0 L 5 5 M 1 1 L 2 2", r.open);
 }
 
 test "pathedit: insert before a point, a start, a curve, and at the end" {

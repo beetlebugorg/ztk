@@ -53,25 +53,28 @@ pub fn inside(f: pathdata.Flat, rule: items.FillRule, x: f64, y: f64) bool {
 }
 
 /// The distance from (x, y) to the path: 0 inside a filled path, else
-/// the distance to its outline less the half of the width.
+/// the distance to its outline less the part of the stroke on the side
+/// of the point. An open subpath has its stroke on the center.
 pub fn dist(gpa: std.mem.Allocator, item: *ItemT, width: f64, x: f64, y: f64) f64 {
     var f = flat(gpa, item, tolerance) catch return std.math.inf(f64);
     defer f.deinit(gpa);
     const a = &item.style.attr;
-    if (a.fill != null and inside(f, a.fill_rule, x, y)) return 0;
+    const in = inside(f, a.fill_rule, x, y);
+    if (a.fill != null and in) return 0;
+    const span = items.strokeSpan(.path, a, width);
     var best: f64 = std.math.inf(f64);
     for (f.subs) |s| {
         const n = s.pts.len;
-        if (n == 1) best = @min(best, std.math.hypot(x - s.pts[0][0], y - s.pts[0][1]));
+        const h = if (a.outline == null) 0 else if (!s.closed) width / 2 else if (in) span.in else span.out;
+        if (n == 1) best = @min(best, std.math.hypot(x - s.pts[0][0], y - s.pts[0][1]) - h);
         const sides = if (s.closed) n else n - 1;
         for (0..sides) |i| {
             const p = s.pts[i];
             const q = s.pts[(i + 1) % n];
-            best = @min(best, items.segDist(x, y, p[0], p[1], q[0], q[1]));
+            best = @min(best, items.segDist(x, y, p[0], p[1], q[0], q[1]) - h);
         }
     }
-    const h = if (a.outline != null) width / 2 else 0;
-    return @max(best - h, 0);
+    return @max(best, 0);
 }
 
 /// The path data of an item of another type, as segments in item space:

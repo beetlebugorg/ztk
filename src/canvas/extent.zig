@@ -195,7 +195,19 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     };
     // A text at an angle: the box holds the four turned corners.
     const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
-    const b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer, w.app.it.tcl9());
+    // A stroke on the outside is a centered one of twice the width for
+    // the box, and one on the inside does not change it (ztk#1256).
+    const at = &item.style.attr;
+    const width = shownWidth(w, item);
+    const span = items.strokeSpan(item.type, at, width);
+    var a2: items.Attr = undefined;
+    const moved = at.strokes.len > 0 and (span.in != width / 2 or span.out != width / 2);
+    if (moved) {
+        // The layers of `-strokes` draw with no `-outline` too.
+        a2 = at.*;
+        if (a2.outline == null) a2.outline = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
+    }
+    const b0 = items.bbox(item.type, if (moved) &a2 else at, c, span.out * 2, outer, w.app.it.tcl9());
     // A transform: the box of the mapped corners (ztk#1241).
     const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
     if (b) |v| item.box = v;
