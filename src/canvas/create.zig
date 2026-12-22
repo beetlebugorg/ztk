@@ -429,7 +429,7 @@ pub fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]
     const o = items.optsOf(item.type)[i];
     if (o.field == .tags) return try listText(it, item);
     if (o.field == .d) {
-        const segs = @constCast(item).pathSegs(it.alloc());
+        const segs = @constCast(item).pathSegs();
         return pathdata.format(it.alloc(), segs) catch return error.OutOfMemory;
     }
     if (item.style.vals[i]) |v| return v;
@@ -626,7 +626,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (@import("canvas.zig").hasExtra(t)) {
         const e = try gpa.create(@import("canvas.zig").Extra);
-        e.* = .{};
+        e.* = .{ .gpa = gpa };
         item.extra = e;
         if (t == .path) {
             e.segs = segs;

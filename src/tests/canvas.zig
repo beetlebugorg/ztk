@@ -2933,3 +2933,19 @@ test "canvas: the selection, the caret, -underline, and -justify of a text item 
         }
     }
 }
+
+test "canvas: a path keeps its own segments when a command reads it after coords (ztk#2491)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c create path {M 0 0 L 10 0 L 10 10 Z}");
+    // Each reader sees a new count of points first, then the path changes
+    // once more and frees what the reader left.
+    for ([_][]const u8{ ".c path data 1", ".c itemcget 1 -d", ".c snap 1 1", ".c bbox 1", ".c find closest 3 3", ".c svg", "string length [.c pdf]", ".c path reverse 1" }) |read| {
+        var buf: [200]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c coords 1 0 0 5 5 9 9 3 3; {s}", .{read}));
+        try t.expectEqualStrings("M 0 0 L 5 5", try h.eval(".c coords 1 0 0 5 5; .c path data 1"));
+        try t.expectEqualStrings("M 1 1 L 2 2 L 3 0", try h.eval(".c coords 1 1 1 2 2 3 0; update; .c itemcget 1 -d"));
+    }
+    _ = try h.eval(".c delete 1");
+}
