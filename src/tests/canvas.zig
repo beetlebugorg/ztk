@@ -1392,6 +1392,24 @@ test "canvas: coords gives the corners of a rectangle, an oval, and an arc in or
     try t.expectEqualStrings("-9.0 8.0 -1.0 2.0", try h.eval(".c delete all; .c create line 9 8 1 2; .c scale all 0 0 -1 1; .c coords all"));
 }
 
+test "canvas: a scroll by units or pages moves the origin by whole units" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 157 -height 101 -bd 5 -highlightthickness 0; pack .c; update");
+    // The origins of wish 8.6.14.
+    try expectAll(&h, &.{
+        .{ ".c xview scroll 1 units; .c canvasx 0", "15.0" },
+        .{ ".c xview scroll 1 units; .c canvasx 0", "30.0" },
+        .{ ".c xview scroll -3 units; .c canvasx 0", "-17.0" },
+        .{ ".c yview scroll 1 pages; .c canvasy 0", "90.0" },
+        // With no region, moveto puts the point 0 at the inner edge.
+        .{ ".c xview moveto 0; .c yview moveto 0.5; list [.c canvasx 0] [.c canvasy 0]", "-5.0 -5.0" },
+        .{ ".c configure -bd 0 -scrollregion {0 0 1000 1000}; update; .c xview moveto 0.211; .c xview scroll -1 units; .c canvasx 0", "195.0" },
+        .{ ".c yview moveto 0; .c yview scroll 5 units; .c canvasy 0", "50.0" },
+    });
+}
+
 /// An allocator that counts the bytes in use.
 const Counting = struct {
     child: std.mem.Allocator,
