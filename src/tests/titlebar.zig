@@ -9,6 +9,7 @@ const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
 const titlebar = @import("../titlebar.zig");
 const plat = @import("../platform/platform.zig");
+const geom = @import("../base/geom.zig");
 const t = std.testing;
 
 fn start(h: *Harness) !void {
@@ -279,4 +280,89 @@ test "titlebar: widgets of ztk::titlebar go in the drawn bar" {
     // destroy gives the bar back: the title row is as before.
     _ = try h.eval("destroy .titlebar; update");
     try t.expectEqual(bh0, barH(&h));
+}
+
+test "titlebar: wm minsize, wm maxsize, and wm resizable go to the backend with the bar" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const bh = barH(&h);
+    _ = try h.eval("wm minsize . 300 200; wm maxsize . 800 600; update");
+    const win = h.app.winOf(h.app.root.?).?;
+    try t.expectEqual(@as(i32, 200 + bh), h.head.minSize(win).h);
+    try t.expectEqual(@as(i32, 600 + bh), h.head.maxSize(win).h);
+    try t.expectEqual(@as(i32, 800), h.head.maxSize(win).w);
+    _ = try h.eval("wm resizable . 0 0; update");
+    const g = h.app.root.?.geom;
+    try t.expectEqual(g.w, h.head.maxSize(win).w);
+    try t.expectEqual(g.h, h.head.maxSize(win).h);
+    try t.expectEqual(g.h, h.head.minSize(win).h);
+}
+
+test "titlebar: a fixed window whose content shrinks gets the new size and limits" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . {}
+        \\place forget .f
+        \\pack .f
+        \\wm resizable . 0 0
+        \\update
+        \\.f configure -width 60 -height 30
+        \\update
+    );
+    const win = h.app.winOf(h.app.root.?).?;
+    const g = h.app.root.?.geom;
+    try t.expectEqual(@as(i32, 60), g.w);
+    try t.expectEqual(geom.Size{ .w = g.w, .h = g.h }, h.head.minSize(win));
+    try t.expectEqual(geom.Size{ .w = g.w, .h = g.h }, h.head.maxSize(win));
+    try t.expectEqual(g.w, win.size.w);
+    try t.expectEqual(g.h, win.size.h);
+}
+
+test "titlebar: wm geometry on a fixed window sends the new size as the limits" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    _ = try h.eval("wm resizable . 0 0; update");
+    const win = h.app.winOf(h.app.root.?).?;
+    for ([_][]const u8{ "wm geometry . 500x400; update", "wm geometry . 200x150; update" }, [_]i32{ 500, 200 }) |cmd, w| {
+        _ = try h.eval(cmd);
+        const g = h.app.root.?.geom;
+        try t.expectEqual(w, g.w);
+        try t.expectEqual(geom.Size{ .w = g.w, .h = g.h }, h.head.minSize(win));
+        try t.expectEqual(geom.Size{ .w = g.w, .h = g.h }, h.head.maxSize(win));
+    }
+}
+
+test "titlebar: wm resizable on again gives back the limits of before" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const bh = barH(&h);
+    _ = try h.eval("update");
+    const win = h.app.winOf(h.app.root.?).?;
+    const min0 = h.head.minSize(win);
+    _ = try h.eval("wm resizable . 0 0; update");
+    try t.expect(h.head.maxSize(win).w > 0);
+    _ = try h.eval("wm resizable . 1 1; update");
+    try t.expectEqual(geom.Size{}, h.head.maxSize(win));
+    try t.expectEqual(min0, h.head.minSize(win));
+    // With wm maxsize, the largest size is it plus the bar.
+    _ = try h.eval("wm maxsize . 800 600; wm resizable . 0 0; update; wm resizable . 1 1; update");
+    try t.expectEqual(geom.Size{ .w = 800, .h = 600 + bh }, h.head.maxSize(win));
+    try t.expectEqual(min0, h.head.minSize(win));
+}
+
+test "titlebar: -width on a fixed toplevel sends the new size as the limits" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    _ = try h.eval("wm geometry . {}; wm resizable . 0 0; update; . configure -width 250 -height 180; update");
+    const win = h.app.winOf(h.app.root.?).?;
+    const g = h.app.root.?.geom;
+    try t.expectEqual(@as(i32, 250), g.w);
+    try t.expectEqual(geom.Size{ .w = g.w, .h = g.h }, h.head.minSize(win));
+    try t.expectEqual(geom.Size{ .w = g.w, .h = g.h }, h.head.maxSize(win));
 }
