@@ -1,0 +1,1 @@
+- **`menu` variables** (ztk#2503): a new radio entry sets its unset variable to the empty text, and `entryconfigure` of a check or radio entry sets an unset variable too, as in `wish`. Before, only a new check entry did.

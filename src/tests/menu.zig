@@ -901,3 +901,28 @@ test "menu: entryconfigure with a bad pair changes nothing (#2503)" {
         try expectEval(&h, "list [.m entrycget 0 -label] [.m entrycget 0 -command] [.m index active]", "x old none");
     }
 }
+
+test "menu: a radio entry and entryconfigure set an unset variable (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        // The values of wish 8.6.16 and 9.1.0.
+        _ = try h.eval("menu .m -tearoff 0; .m add radiobutton -label r1 -variable r; .m add checkbutton -label c1 -variable c1");
+        try expectEval(&h, "list $r $c1", "{} 0");
+        try expectEval(&h, ".m entryconfigure 1 -offvalue zz -variable q; set q", "zz");
+        try expectEval(&h, ".m entryconfigure 0 -variable r9; list [info exists r9] $r9", "1 {}");
+        try expectEval(&h, "unset q; .m entryconfigure 1 -label other; set q", "zz");
+        try expectEval(&h, "set k 5; .m entryconfigure 1 -variable k; set k", "5");
+        try expectEval(&h, ".m add radiobutton -label R; list $selectedButton", "{}");
+        try expectEval(&h, "unset k; info exists k", "0");
+        // An error of a trace does not end the subcommand, and a trace can
+        // delete the entry or the menu.
+        _ = try h.eval("trace add variable t1 write {error boom; list}");
+        try expectEval(&h, ".m entryconfigure 1 -variable t1; .m add radiobutton -label z -variable t1; .m index end", "3");
+        _ = try h.eval("trace add variable t2 write {.m delete 0 end; list}; .m entryconfigure 1 -variable t2");
+        _ = try h.eval(".m add checkbutton -label a; trace add variable t3 write {destroy .m; list}; .m entryconfigure 0 -variable t3");
+        try expectEval(&h, "winfo exists .m", "0");
+    }
+}
