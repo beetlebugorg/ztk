@@ -589,12 +589,15 @@ fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
     const fh: f32 = @floatFromInt(r.h);
     const sel = w.state.selected;
     // A `-selectcolor` of the script fills a selected indicator, as in
-    // Tk, and the mark takes the color of the text so that it shows.
-    if (sel and !hasClass(w, "switch")) {
-        if (options.maybe(w, "-selectcolor")) |sc| if (sc.set and sc.value == .color) {
-            st.background = sc.value.color;
+    // Tk. The mark is black or white, whichever contrasts with the fill,
+    // and a disabled widget dims the mark as the theme dims the widget.
+    if (sel and !hasClass(w, "switch") and options.differsFromDefault(w, "-selectcolor")) {
+        if (options.maybe(w, "-selectcolor")) |sc| if (sc.value == .color) {
+            const f = sc.value.color;
+            st.background = f;
             st.background2 = null;
-            st.color = w.style.color;
+            st.color = markOn(f);
+            if (w.state.disabled) st.color.a = 115;
         };
     }
     try paint.styledBox(b, r, &st);
@@ -650,18 +653,33 @@ fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
     try paint.fillShape(b, &shape, st.color, st.opacity);
 }
 
+/// Black or white, whichever has more contrast with `fill`: the color
+/// of the mark on a `-selectcolor`. Uses the luminance of WCAG 2.
+fn markOn(fill: geom.Color) geom.Color {
+    const lin = struct {
+        fn f(c: u8) f32 {
+            const v = @as(f32, @floatFromInt(c)) / 255;
+            return if (v <= 0.04045) v / 12.92 else std.math.pow(f32, (v + 0.055) / 1.055, 2.4);
+        }
+    }.f;
+    const l = 0.2126 * lin(fill.r) + 0.7152 * lin(fill.g) + 0.0722 * lin(fill.b);
+    // The two contrasts are equal at a luminance of about 0.179.
+    return if (l > 0.179) .{ .r = 0, .g = 0, .b = 0, .a = 255 } else .{ .r = 255, .g = 255, .b = 255, .a = 255 };
+}
+
 /// The track of a toggleswitch in the widget: after the text and the
 /// gap, at the left of the content, centered across.
 pub fn switchRect(w: *Widget) geom.Rect {
     const st = anim.shown(w.app, w);
-    const content = paint.contentRect(w, st);
+    const hl = paint.highlightWidth(w);
+    const content = paint.contentRect(w, st).inset(.{ .top = hl, .right = hl, .bottom = hl, .left = hl });
     const ind = indicatorSize(w);
     const t = label.text(w);
     const wd = std.fmt.parseInt(i64, std.mem.trim(u8, options.get(w, "-width").text, " "), 10) catch 0;
     var x = content.x;
     if (t.len > 0 or wd != 0) {
         const tw = paint.textSize(w.app, t, st.font).w;
-        const fixed = label.measure(w).w - paint.insets(st).horizontal();
+        const fixed = label.measure(w).w - paint.insets(st).horizontal() - 2 * hl;
         x += @max(tw, fixed) + gap(w);
     }
     return .{ .x = x, .y = content.y + @divTrunc(content.h - ind.h, 2), .w = ind.w, .h = ind.h };

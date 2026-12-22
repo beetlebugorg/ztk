@@ -48,7 +48,7 @@ command button {
         dbclass Foreground
         summary {The background color under the pointer, in the look of Tk on X11.}
         description {
-            The background of the button while the pointer is over it, or while `-state` is `active`. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. The modern theme shows it in place of the color of the theme, and over a `-background` of the script, as Tk does.
+            The background of the button while the pointer is over it, or while `-state` is `active`. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. The modern theme shows it in place of the color of the theme, and over a `-background` of the script, as Tk does. A value equal to the default draws no ring, unless the script also sets `-highlightbackground` or `-highlightcolor` to a color other than the default.
         }
         example {
             button .ab -activebackground #ff0000
@@ -347,7 +347,7 @@ command button {
         dbclass HighlightThickness
         summary {The width of the focus ring, in the look of Tk on X11.}
         description {
-            The width of the ring around the button that shows the focus. The modern theme draws the focus of the default with the stylesheet. A value that the script sets draws a ring of that width outside the box, in `-highlightcolor` with the focus and in `-highlightbackground` without it, and adds the ring to the size, as Tk does.
+            The width of the ring around the button that shows the focus. The modern theme draws the focus of the default with the stylesheet. A value that the script sets, other than the default, draws a ring of that width outside the box, in `-highlightcolor` with the focus and in `-highlightbackground` without it, and adds the ring to the size, as Tk does.
         }
         example {
             button .ht -text Save

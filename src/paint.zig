@@ -264,12 +264,19 @@ pub fn highlightRing(w: *const Widget, b: *scene.Builder, st: *const Style, r: g
 }
 
 /// The width of the ring of `highlightRing`: a -highlightthickness that
-/// the script set on a classic widget, else 0. The theme draws the
+/// the script set on a classic widget, else 0. A value equal to the
+/// default draws no ring unless the script set a color of the ring. The theme draws the
 /// focus ring of the default.
 pub fn highlightWidth(w: *const Widget) i32 {
     if (w.class.ttk) return 0;
     const t = optSlot(w, "-highlightthickness") orelse return 0;
-    if (!t.set or t.value != .pixels) return 0;
+    if (t.value != .pixels or !t.set) return 0;
+    // A thickness equal to the default with the colors of the default
+    // is the look of the theme; a color of the script asks for the ring
+    // of Tk, as with `-highlightthickness 2` when the theme has 2.
+    if (!options.differsFromDefault(w, "-highlightthickness") and
+        !options.differsFromDefault(w, "-highlightbackground") and
+        !options.differsFromDefault(w, "-highlightcolor")) return 0;
     return @max(t.value.pixels, 0);
 }
 

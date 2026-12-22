@@ -278,7 +278,7 @@ command radiobutton {
         dbclass HighlightBackground
         summary {The color of the focus ring while the radiobutton has no focus, in the look of Tk on X11.}
         description {
-            The color of the highlight ring of `-highlightthickness` while the radiobutton does not have the focus. ztk draws the ring for a `-highlightthickness` that the script sets.
+            The color of the highlight ring of `-highlightthickness` while the radiobutton does not have the focus. ztk draws the ring for a `-highlightthickness` that the script sets to a value other than the default. A value equal to the default draws no ring, unless the script also sets `-highlightbackground` or `-highlightcolor` to a color other than the default.
         }
         example {
             radiobutton .highlightbackground -highlightbackground {#336699}
@@ -294,7 +294,7 @@ command radiobutton {
         dbclass HighlightColor
         summary {The color of the focus ring while the radiobutton has the focus, in the look of Tk on X11.}
         description {
-            The color of the highlight ring of `-highlightthickness` while the radiobutton has the focus. ztk draws the ring for a `-highlightthickness` that the script sets.
+            The color of the highlight ring of `-highlightthickness` while the radiobutton has the focus. ztk draws the ring for a `-highlightthickness` that the script sets to a value other than the default. A value equal to the default draws no ring, unless the script also sets `-highlightbackground` or `-highlightcolor` to a color other than the default.
         }
         example {
             radiobutton .highlightcolor -highlightcolor {#336699}
@@ -469,7 +469,7 @@ command radiobutton {
         dbclass Background
         summary {The background color of the indicator while the radiobutton is selected.}
         description {
-            The fill of the indicator while the radiobutton is selected. A value that the script sets fills the indicator, and the mark takes the color of the text. With no value of the script, the theme gives the color of the indicator.
+            The fill of the indicator while the radiobutton is selected. A value that the script sets, other than the default, fills the indicator, and the mark is black or white, whichever shows on the fill. A value equal to the default keeps the look of the theme. With no value of the script, the theme gives the color of the indicator.
         }
         example {
             radiobutton .selectcolor -selectcolor {#336699}

@@ -107,3 +107,98 @@ test "button look: -selectcolor fills a selected indicator (#744)" {
         };
     }
 }
+
+test "button look: the ring has -highlightcolor with the focus and adds to the size (#744)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\. configure -background white
+        \\button .a -text Ring
+        \\button .b -text Ring -highlightthickness 3 -highlightbackground #ff0000 -highlightcolor #0000ff
+        \\pack .a .b -padx 10 -pady 10
+        \\focus -force .b
+        \\update
+    );
+    const a = h.app.find(".a").?;
+    const w = h.app.find(".b").?;
+    try t.expectEqual(a.geom.w + 6, w.geom.w);
+    try t.expectEqual(a.geom.h + 6, w.geom.h);
+    const at = px(&h, w.geom.x + 1, w.geom.y + @divTrunc(w.geom.h, 2));
+    // The focus outline of the theme can blend over the ring: blue wins.
+    t.expect(at[2] > 200 and @as(i32, at[2]) - at[0] > 80) catch |e| {
+        std.debug.print(".b focus: {any}\n", .{at});
+        return e;
+    };
+}
+
+/// A hash of the pixels of a widget.
+fn hashOf(h: *Harness, path: []const u8) u64 {
+    const w = h.app.find(path).?;
+    var hs = std.hash.Wyhash.init(0);
+    var y = w.geom.y;
+    while (y < w.geom.y + w.geom.h) : (y += 1) {
+        var x = w.geom.x;
+        while (x < w.geom.x + w.geom.w) : (x += 1) hs.update(&px(h, x, y));
+    }
+    return hs.final();
+}
+
+test "button look: setting the default -highlightthickness or -selectcolor again changes nothing (#744)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\foreach c {button label checkbutton radiobutton} {
+        \\    $c .d$c -text Same
+        \\    $c .e$c -text Same -highlightthickness [.d$c cget -highlightthickness]
+        \\    pack .d$c .e$c
+        \\}
+        \\checkbutton .s1 -text Sel
+        \\checkbutton .s2 -text Sel -selectcolor [.s1 cget -selectcolor]
+        \\pack .s1 .s2
+        \\.s1 select; .s2 select
+        \\focus .
+        \\update
+    );
+    for ([_][2][]const u8{ .{ ".dbutton", ".ebutton" }, .{ ".dlabel", ".elabel" }, .{ ".dcheckbutton", ".echeckbutton" }, .{ ".dradiobutton", ".eradiobutton" }, .{ ".s1", ".s2" } }) |pr| {
+        const d = h.app.find(pr[0]).?;
+        const e = h.app.find(pr[1]).?;
+        try t.expectEqual(d.geom.w, e.geom.w);
+        try t.expectEqual(d.geom.h, e.geom.h);
+        t.expectEqual(hashOf(&h, pr[0]), hashOf(&h, pr[1])) catch |err| {
+            std.debug.print("{s} differs\n", .{pr[1]});
+            return err;
+        };
+    }
+}
+
+test "button look: a disabled checkbutton dims the mark on -selectcolor (#744)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\checkbutton .a -text Sel -selectcolor #fde68a
+        \\checkbutton .b -text Sel -selectcolor #fde68a -state disabled
+        \\pack .a .b
+        \\.a select; .b select
+        \\update
+    );
+    // The mark is black on a light fill: the disabled one has less dark ink.
+    var dark: [2]usize = .{ 0, 0 };
+    for ([_][]const u8{ ".a", ".b" }, 0..) |p, k| {
+        const w = h.app.find(p).?;
+        var y = w.geom.y;
+        while (y < w.geom.y + w.geom.h) : (y += 1) {
+            var x = w.geom.x;
+            while (x < w.geom.x + 22) : (x += 1) {
+                const c = px(&h, x, y);
+                if (@as(u32, c[0]) + c[1] + c[2] < 150) dark[k] += 1;
+            }
+        }
+    }
+    t.expect(dark[0] > 5 and dark[1] < dark[0]) catch |e| {
+        std.debug.print("dark ink {any}\n", .{dark});
+        return e;
+    };
+}
