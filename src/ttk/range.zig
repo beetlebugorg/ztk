@@ -695,6 +695,7 @@ pub fn register(app: *App) !void {
         \\unset ttk_event
         \\bind TSpinbox <Key-Up> {event generate %W <<Increment>>}
         \\bind TSpinbox <Key-Down> {event generate %W <<Decrement>>}
+        \\bind TSpinbox <MouseWheel> {::ztk::priv::spin %W wheel %D}
         \\bind TSpinbox <<Increment>> {::ttk::spinbox::Spin %W +1}
         \\bind TSpinbox <<Decrement>> {::ttk::spinbox::Spin %W -1}
         \\namespace eval ::ttk::spinbox {}
@@ -732,14 +733,53 @@ pub fn register(app: *App) !void {
     try it.register("ztk::priv::spin", cmdSpin);
 }
 
+/// The steps of a wheel event of `delta` on a `ttk::spinbox`: one for
+/// each event at Tcl 8.6, and one for each 120 at 9.1, as in wish. The
+/// parts of a step, of a touchpad or a fine wheel, add up to one.
+fn wheelSteps(d: *entry.Data, delta: f64, tcl9: bool) i64 {
+    if (@abs(delta) >= 120) {
+        d.wheel = 0;
+        const n: i64 = if (tcl9) @intFromFloat(@min(@ceil(@abs(delta) / 120), 100)) else 1;
+        return if (delta < 0) -n else n;
+    }
+    if (d.wheel * delta < 0) d.wheel = 0;
+    d.wheel += delta;
+    if (@abs(d.wheel) < 120) return 0;
+    const up = d.wheel > 0;
+    d.wheel -= if (up) 120 else -120;
+    return if (up) 1 else -1;
+}
+
+/// The wheel over a `ttk::spinbox` steps the value in a theme of Tk. The
+/// modern look keeps the value, so a scroll of a form changes no field.
+fn spinWheel(w: *Widget, it: *ztcl.Interp, delta: f64) ztcl.Error!void {
+    if (w.app.tk_look == null or w.state.disabled or std.math.isNan(delta)) return;
+    const n = wheelSteps(entry.dataOf(w), delta, it.tcl9());
+    const p: Value = .{ .str = try it.alloc().dupe(u8, w.path) };
+    for (0..@abs(n)) |_| {
+        if (!w.alive()) return;
+        // Tk 8.6 sends the virtual event, and 9.1 calls the proc.
+        if (it.tcl9()) {
+            _ = try it.callWords(&.{ .{ .str = "::ttk::spinbox::Spin" }, p, .{ .int = if (n > 0) 1 else -1 } });
+        } else {
+            _ = try it.callWords(&.{ .{ .str = "event" }, .{ .str = "generate" }, p, .{ .str = if (n > 0) "<<Increment>>" else "<<Decrement>>" } });
+        }
+    }
+}
+
 /// `::ztk::priv::spin path up|down`: steps a `ttk::spinbox`.
+/// `::ztk::priv::spin path wheel DELTA`: a wheel event on it.
 fn cmdSpin(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     app.enter();
     defer app.leave();
-    if (argv.len != 3) return it.wrongArgs("::ztk::priv::spin window up|down");
+    if (argv.len != 3 and argv.len != 4) return it.wrongArgs("::ztk::priv::spin window up|down|wheel ?delta?");
     const w = app.find(try it.str(argv[1])) orelse return Value.empty;
     if (w.class != &spinbox_class) return Value.empty;
+    if (argv.len == 4) {
+        try spinWheel(w, it, std.fmt.parseFloat(f64, try it.str(argv[3])) catch return Value.empty);
+        return Value.empty;
+    }
     try spinbox.invoke(w, if (std.mem.eql(u8, try it.str(argv[2]), "up")) .buttonup else .buttondown);
     return Value.empty;
 }

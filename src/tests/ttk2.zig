@@ -698,3 +698,30 @@ test "ttk2: an error of a trace of -textvariable is the error of current of a co
     // `set` gives no error, as in wish.
     try std.testing.expectEqualStrings("0 c", try h.eval("list [catch {.c set c}] [.c get]"));
 }
+
+test "ttk2: the wheel steps a ttk::spinbox in the themes of Tk only (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::spinbox .s -from 0 -to 10; pack .s; update; proc wheel {args} {.s set 5; foreach d $args {event generate .s <MouseWheel> -delta $d -x 5 -y 5}; update; .s get}");
+    // The modern look keeps the value.
+    try std.testing.expectEqualStrings("5", try h.eval("wheel 120"));
+    _ = try h.eval("ttk::style theme use clam; update");
+    const cases = [_][3][]const u8{
+        .{ "wheel 120", "6", "6" },
+        .{ "wheel -120", "4", "4" },
+        .{ "wheel 240", "6", "7" },
+        .{ "wheel -360", "4", "2" },
+        // The parts of a step add up, and a turn back starts again.
+        .{ "wheel 60 40", "5", "5" },
+        .{ "wheel 40", "6", "6" },
+        .{ "wheel 80 -80", "5", "5" },
+        .{ "wheel -60", "4", "4" },
+        .{ ".s state disabled; set r [wheel 120]; .s state !disabled; set r", "5", "5" },
+        .{ ".s state readonly; set r [wheel 120]; .s state !readonly; set r", "6", "6" },
+        .{ ".s configure -values {a b c d}; .s set b; event generate .s <MouseWheel> -delta 120; set r [.s get]; .s configure -values {}; set r", "c", "c" },
+    };
+    for (cases) |c| try std.testing.expectEqualStrings(c[1], try h.eval(c[0]));
+    try h.it.setTclVersion(.v9_1);
+    for (cases) |c| try std.testing.expectEqualStrings(c[2], try h.eval(c[0]));
+}
