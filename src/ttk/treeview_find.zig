@@ -287,7 +287,7 @@ pub fn search(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
         if (tested[cp] and !(prev == item and !o.cell)) {
             const hit = try matches(it, o, pat, try cellText(it, item, cols[cp]));
             if (hit) |h| if (h != o.not) {
-                const v: Value = if (o.cell) try sel9.cellValue(it, d, .{ .item = item, .col = cols[cp] }) else .{ .str = item.id };
+                const v: Value = if (o.cell) try sel9.cellValue(it, d, .{ .item = item, .col = cols[cp] }) else try tv.idValue(it, item);
                 if (!o.all) return if (o.cell) try ztcl.value.newList(a, &.{v}) else v;
                 try out.append(a, v);
                 prev = item;

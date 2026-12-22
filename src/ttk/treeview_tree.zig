@@ -54,8 +54,8 @@ pub fn usage(it: *ztcl.Interp, w: *Widget, name: []const u8, rest: []const u8) z
     return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s}{s}{s}\"", .{ w.path, name, if (rest.len > 0) " " else "", rest });
 }
 
-fn str(item: ?*Item) Value {
-    return if (item) |x| .{ .str = x.id } else Value.empty;
+fn str(it: *ztcl.Interp, item: ?*Item) ztcl.Error!Value {
+    return if (item) |x| tv.idValue(it, x) else Value.empty;
 }
 
 // ---- The walk ----
@@ -260,7 +260,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value, name: []con
         if (args.len < 1 or args.len > 3) return usage(it, w, name, "?-hidden? ?-norecurse? item");
         const f = try flags(it, args[0 .. args.len - 1], .{});
         const item = try tv.find(w, it, args[args.len - 1]);
-        return str(if (name[0] == 'a') after(d, f, item) else before(d, f, item));
+        return try str(it, if (name[0] == 'a') after(d, f, item) else before(d, f, item));
     }
     if (eq(u8, name, "range")) {
         if (args.len < 2 or args.len > 4) return usage(it, w, name, "?-hidden? ?-norecurse? first last");
@@ -269,7 +269,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value, name: []con
         const last = try tv.find(w, it, args[args.len - 1]);
         const items = try rangeItems(d, f, a, first, last);
         const out = try a.alloc(Value, items.len);
-        for (items, out) |x, *o| o.* = .{ .str = x.id };
+        for (items, out) |x, *o| o.* = try tv.idValue(it, x);
         return try ztcl.value.newList(a, out);
     }
     if (eq(u8, name, "size")) {
@@ -295,7 +295,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value, name: []con
         while (iter.next()) |p| {
             const item = p.*;
             if (item == d.root) continue;
-            if (if (all) isDetached(d, item) else item.parent == null) try out.append(a, .{ .str = item.id });
+            if (if (all) isDetached(d, item) else item.parent == null) try out.append(a, try tv.idValue(it, item));
         }
         return try ztcl.value.newList(a, out.items);
     }
@@ -307,7 +307,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value, name: []con
         if (n == 0) return Value.empty;
         // Here `end` is the last child.
         const k = if (x.from_end) x.k - 1 else x.k;
-        return .{ .str = item.children.items[@intCast(std.math.clamp(k, 0, @as(i64, @intCast(n - 1))))].id };
+        return try tv.idValue(it, item.children.items[@intCast(std.math.clamp(k, 0, @as(i64, @intCast(n - 1))))]);
     }
     if (eq(u8, name, "index")) {
         if (args.len != 1 and args.len != 2) return usage(it, w, name, "item ?index?");
@@ -323,7 +323,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value, name: []con
         const item = d.hover orelse return Value.empty;
         const k = d.hover_col orelse 0;
         const col: Value = if (k == 0) .{ .str = "#0" } else .{ .str = d.cols.items[k].id };
-        return try ztcl.value.newList(a, &.{ .{ .str = item.id }, col });
+        return try ztcl.value.newList(a, &.{ try tv.idValue(it, item), col });
     }
     if (eq(u8, name, "insert")) {
         if (args.len < 2) return usage(it, w, name, "?parent index?|?before|after item? ?-id id? ?-option value ...?");
@@ -358,20 +358,20 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value, name: []con
     if (eq(u8, name, "set")) {
         if (args.len < 1 or (args.len > 2 and args.len % 2 == 0)) return usage(it, w, name, "item ?column? ?value? ?column value ...?");
         const item = try tv.find(w, it, args[0]);
-        const vals = try it.list(.{ .str = item.values });
+        const vals = try tv.itemValues(it, item);
         const ncol = d.cols.items.len;
         const cell = struct {
-            fn get(x: *const Item, vs: []const Value, k: usize) Value {
-                if (k == 0) return .{ .str = x.text };
+            fn get(ip: *ztcl.Interp, x: *const Item, vs: []const Value, k: usize) ztcl.Error!Value {
+                if (k == 0) return tv.itemText(ip, x);
                 return if (k - 1 < vs.len) vs[k - 1] else Value.empty;
             }
         };
         if (args.len == 1) {
             var out: std.ArrayList(Value) = .empty;
-            for (0..ncol) |k| try out.appendSlice(a, &.{ .{ .str = if (k == 0) "#0" else d.cols.items[k].id }, cell.get(item, vals, k) });
+            for (0..ncol) |k| try out.appendSlice(a, &.{ .{ .str = if (k == 0) "#0" else d.cols.items[k].id }, try cell.get(it, item, vals, k) });
             return try ztcl.value.newList(a, out.items);
         }
-        if (args.len == 2) return cell.get(item, vals, try tv.columnArg(w, it, args[1]));
+        if (args.len == 2) return try cell.get(it, item, vals, try tv.columnArg(w, it, args[1]));
         // Each column is checked before a change.
         const ks = try a.alloc(usize, (args.len - 1) / 2);
         for (ks, 0..) |*k, i| k.* = try tv.columnArg(w, it, args[1 + 2 * i]);
@@ -380,13 +380,13 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value, name: []con
         for (ks, 0..) |k, i| {
             const v = args[2 + 2 * i];
             if (k == 0) {
-                tv.setOwned(w.app.gpa, &item.text, try it.str(v)) catch return error.OutOfMemory;
+                tv.setKept(w.app.gpa, it, &item.text, &item.text_kinds, v, false) catch return error.OutOfMemory;
                 continue;
             }
             while (next.items.len < k) try next.append(a, Value.empty);
             next.items[k - 1] = v;
         }
-        tv.setOwned(w.app.gpa, &item.values, try it.str(try ztcl.value.newList(a, next.items))) catch return error.OutOfMemory;
+        tv.setKept(w.app.gpa, it, &item.values, &item.values_kinds, try ztcl.value.newList(a, next.items), true) catch return error.OutOfMemory;
         tv.rowsChanged(w);
         return Value.empty;
     }
