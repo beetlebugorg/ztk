@@ -1,0 +1,1 @@
+- **`ttk::treeview` keys at 9.1** (ztk#2503): Up, Down, Left, and Right with Shift go on from the end of the last range, for items and for cells, where before they stopped after one step. With no focus item, a key starts at the first row: Down goes to the second row, and End to the last one. Up in the first row and Down in the last row keep the selection.
