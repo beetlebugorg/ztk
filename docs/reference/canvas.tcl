@@ -163,7 +163,7 @@ command canvas {
         dbclass Confine
         summary {Whether the view stays inside the scroll region.}
         description {
-            In Tk, a true value keeps the view of `xview` and `yview` inside `-scrollregion`. ztk stores the value with no effect.
+            A true value, the default, keeps the view of `xview` and `yview` inside `-scrollregion`. With a false value the view can leave the region.
         }
         example {
             canvas .confine -confine 0

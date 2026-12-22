@@ -3946,3 +3946,26 @@ test "canvas: -anchor of an item reads as the full word (#2502)" {
     try t.expectEqualStrings("center center center sw", try h.eval("lmap i {1 2 3 4} { .c itemcget $i -anchor }"));
     try t.expectEqualStrings("-foreground {} {} #000000 #000000", try h.eval(".c itemconfigure 4 -foreground"));
 }
+
+test "canvas fault: a width past the range of an i32 gives a box and a paint" {
+    for ([_][]const u8{
+        "line {10 10 50 50 90 10} -width 1e9c",
+        "line {10 10 50 50 90 10} -width 1e9c -joinstyle miter -arrow both -smooth 1",
+        "polygon {10 10 50 50 90 10} -width 1e9c -outline red",
+        "rectangle {10 10 50 50} -width 1e9c",
+        "oval {10 10 50 50} -width 1e9c",
+        "arc {10 10 50 50} -width 1e9c",
+        "path {10 10 50 50} -width 1e9c -outline red",
+        "text {10 10} -width 1e9c -text {a b}",
+    }) |item| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        var buf: [300]u8 = undefined;
+        _ = try h.eval("canvas .c; pack .c; update");
+        // An item that takes no such width gives an error, and no crash.
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "catch {{.c create {s}}}; update", .{item}));
+        try t.expectEqualStrings("0", try h.eval("catch {.c bbox all; .c find closest 5 5; .c find overlapping 0 0 9 9; .c find enclosed 0 0 9 9; .c move all 1 1; update}"));
+        _ = try h.eval("catch {.c svg}; catch {.c pdf}; catch {.c postscript}");
+    }
+}

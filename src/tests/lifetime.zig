@@ -628,3 +628,25 @@ test "destroy runs the delete traces of the widget command (#2502)" {
     };
     for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
 }
+
+test "destroy: a delete trace runs subcommands of the widget (#2502)" {
+    for ([_][2][]const u8{
+        .{ "canvas", ".w configure -width 9; .w create window 5 5 -window [frame .w.new]; .w create text 5 5 -text a; .w bbox all; .w configure -xscrollcommand list" },
+        .{ "text", ".w insert end {a b}; .w tag add t 1.0 end; .w window create end -window [frame .w.new]; .w see end; .w configure -height 3" },
+        .{ "menu", ".w add command -label a; .w add cascade -label b -menu [menu .w.new]; .w delete 0 end; .w post 1 1" },
+        .{ "entry", ".w insert 0 abc; .w configure -textvariable v; set v 1; .w xview 1; focus .w; grab .w" },
+        .{ "listbox", ".w insert end a b; .w selection set 0; .w configure -listvariable l; set l {x y}" },
+        .{ "frame", "pack [frame .w.new]; .w configure -width 9; bind .w <Destroy> {lappend log d}; grid propagate .w 0; place .w -x 1" },
+        .{ "ttk::treeview", ".w insert {} end -text a; .w configure -columns {a b}; .w see I001" },
+        .{ "ttk::notebook", ".w add [frame .w.new]; .w select 0; .w configure -width 5" },
+    }) |c| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        var buf: [500]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "{s} .w; catch {{pack .w}}; update; set n 0; proc cb args {{incr ::n; foreach s [split {{{s}}} \";\"] {{catch {{uplevel #0 $s}}}}; catch {{update}}}}; trace add command .w delete cb", .{ c[0], c[1] }));
+        _ = try h.eval("destroy .w; update; update");
+        try t.expectEqualStrings("1 0 {}", try h.eval("list $n [winfo exists .w] [info commands .w]"));
+        try h.update();
+    }
+}
