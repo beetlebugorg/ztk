@@ -175,6 +175,7 @@ pub fn around(
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "create")) {
         const r = try inner(w, it, argv);
+        if (!w.alive()) return r;
         if (r) |v| if (it.int(v)) |id| {
             record(w, @intCast(id), .create);
             if (hist) try history.after(w, it, @intCast(id), true);
@@ -196,6 +197,7 @@ pub fn around(
         if (std.mem.eql(u8, what, "create")) {
             if (r) |v| {
                 const ends = try it.list(v);
+                if (ends.len != 2) return r;
                 var id = try it.int(ends[0]);
                 while (id <= try it.int(ends[1])) : (id += 1) {
                     record(w, @intCast(id), .create);
