@@ -147,10 +147,11 @@ fn teardown(w: *widget.Widget) void {
 /// ends first, because it can draw into the surface of the window.
 pub fn closeWindow(w: *widget.Widget) void {
     const app = w.app;
-    for (app.tops.items, 0..) |x, i| if (x == w) {
-        _ = app.tops.orderedRemove(i);
-        break;
-    };
+    var i = app.tops.items.len;
+    while (i > 0) {
+        i -= 1;
+        if (app.tops.items[i] == w) _ = app.tops.orderedRemove(i);
+    }
     const t: *app_mod.Top = @ptrCast(@alignCast(w.data orelse return));
     @import("../popover.zig").dropFor(app, w);
     t.win.render.store(null, .release);
