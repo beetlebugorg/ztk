@@ -3969,3 +3969,37 @@ test "canvas fault: a width past the range of an i32 gives a box and a paint" {
         _ = try h.eval("catch {.c svg}; catch {.c pdf}; catch {.c postscript}");
     }
 }
+
+test "canvas: a turn, a color, or an anchor of a text keeps its shaped lines (#2385)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    _ = try h.eval("canvas .c -width 300 -height 200; pack .c; .c create text 90 60 -width 60 -text {one two three four five}; .c create text 9 9 -text {one two three four five} -width 60 -angle 30; update");
+    const d = cv.dataOf(h.app.find(".c").?);
+    var it = d.order.iterator();
+    const item = it.next().?;
+    const old = item.ex().text_cache.?.runs.ptr;
+    for ([_][]const u8{ "-angle 30", "-fill red", "-anchor nw", "-angle 75 -fill blue -anchor se", "-angle 0" }) |o| {
+        var buf: [120]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c itemconfigure 1 {s}; update", .{o}));
+        const c = item.ex().text_cache.?;
+        try t.expectEqual(old, c.runs.ptr);
+        // Each line is a part of the text that the style has now.
+        const text = item.style.attr.text;
+        try t.expect(c.lines.len > 1);
+        for (c.lines, c.starts) |l, s| try t.expectEqual(text.ptr + s, l.ptr);
+    }
+    // The other options shape the text again, also next to a kept one.
+    for ([_][2][]const u8{
+        .{ "-text {six seven}", "six seven" },
+        .{ "-angle 10 -text {one\ntwo\nthree\nfour}", "one" },
+        .{ "-text {six seven} -angle 0", "six seven" },
+        .{ "-width 20 -fill red", "six " },
+    }) |k| {
+        var buf: [120]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c itemconfigure 1 {s}; update", .{k[0]}));
+        try t.expectEqualStrings(std.mem.trimEnd(u8, k[1], " "), std.mem.trimEnd(u8, item.ex().text_cache.?.lines[0], " "));
+    }
+    try t.expectEqualStrings("1", try h.eval("set a [.c bbox 1]; .c itemconfigure 1 -font {Helvetica 30}; update; expr {[lindex [.c bbox 1] 3] - [lindex [.c bbox 1] 1] > [lindex $a 3] - [lindex $a 1]}"));
+}

@@ -155,9 +155,12 @@ pub fn reparse(w: *Widget, item: *ItemT) void {
 /// parsed one by one: it skips the parse of the other options, which
 /// costs most of a change of one option, such as the -fill of an item at
 /// each frame. A Debug build checks that the result equals a full parse.
-fn restyle(w: *Widget, item: *ItemT) void {
+/// With SHAPED, no changed option is one of the shapes of the text, so a
+/// text item keeps its shaped lines: a turn of a text at each frame shapes
+/// nothing (#2385).
+fn restyle(w: *Widget, item: *ItemT, shaped: bool) void {
     @import("extent.zig").markStale(w, item);
-    if (item.ex().text_cache) |c| c.free(w.app.gpa);
+    if (!shaped) if (item.ex().text_cache) |c| c.free(w.app.gpa);
     const s = item.style;
     std.debug.assert(!s.interned and s.refs == 1);
     if (std.debug.runtime_safety) {
@@ -167,6 +170,16 @@ fn restyle(w: *Widget, item: *ItemT) void {
     }
     themeFlags(s, w.app.it.tcl9());
     item.style = dataOf(w).styles.intern(w.app.gpa, s);
+    // The lines are parts of the text of the style, which has moved.
+    if (shaped) if (item.ex().text_cache) |c| c.retext(item.style.attr.text);
+}
+
+/// True when a change of the option F keeps the shaped lines of a text.
+fn keepsShape(f: items.Field) bool {
+    return switch (f) {
+        .angle, .fill, .anchor => true,
+        else => false,
+    };
 }
 
 /// Sets the flags of the options that take the color of the theme: an
@@ -382,6 +395,7 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
     // Check each value first.
     var probe = item.style.attr;
     var styled = false;
+    var shaped = true;
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {
         const name = try it.str(pairs[k]);
@@ -428,8 +442,9 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
         // one changes, from the text that the style now owns.
         _ = items.parse(&item.style.attr, opts[i].field, keep, w.app.scaling, nc.names(), &buf);
         styled = true;
+        if (!keepsShape(opts[i].field)) shaped = false;
     }
-    if (styled) restyle(w, item) else reparse(w, item);
+    if (styled) restyle(w, item, shaped) else reparse(w, item);
     if (item.type == .text) item.exm().insert = @min(item.ex().insert, charLen(item.style.attr.text));
 }
 
