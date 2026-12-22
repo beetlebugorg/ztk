@@ -319,6 +319,7 @@ test {
     _ = @import("tests/combobox_list.zig");
     _ = @import("draw/earcut.zig");
     _ = @import("draw/crossings.zig");
+    _ = @import("draw/boolean.zig");
     _ = @import("draw/stroke.zig");
     _ = @import("base/codecs/heif.zig");
     _ = @import("testproject.zig");
