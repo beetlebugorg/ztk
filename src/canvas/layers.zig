@@ -222,6 +222,7 @@ pub fn sortItems(w: *Widget) !void {
     // std.mem.sort is stable.
     std.mem.sort(*ItemT, all, C{ .rank = s.rank.items }, C.less);
     d.order.rebuild(gpa, all);
+    @import("along.zig").structure(w);
 }
 
 /// Marks each item of the layer `id` for a new paint and a new box.

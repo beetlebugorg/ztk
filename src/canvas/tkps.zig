@@ -543,7 +543,8 @@ const Pen = struct {
         const a = &item.style.attr;
         const c = item.coords();
         if (c.len < 2) return;
-        const lay = try canvas.textLines(w, item);
+        const on_path = a.along.len > 0;
+        const lines: []const canvas.TextLine = if (on_path) &.{} else (try canvas.textLines(w, item)).lines;
         const fd = canvas.itemFontDesc(w, item);
         var name: []const u8 = ps.guessFontOf(w.app, fd);
         var size: f64 = @round(fd.size / w.app.scaling);
@@ -560,10 +561,26 @@ const Pen = struct {
         try p.out.noteFont(name);
         try p.out.print("/{s} findfont {d} scalefont ISOEncode setfont\n", .{ name, trunc(size) });
         try p.color(fill, canvas.optionText(item, "-fill"));
+        if (on_path) {
+            // Each cluster in its own space on the path (ztk#1260), with
+            // the y axis up as on the page.
+            var us = (try @import("alongexport.zig").Units.init(w, item)) orelse return;
+            defer us.deinit(w.app.gpa);
+            while (try us.next(w.app.gpa)) |u| {
+                try p.out.put("gsave [");
+                for ([_]f64{ u.m[0], -u.m[1], -u.m[2], u.m[3], u.m[4], p.top - u.m[5] }) |v| try p.out.g(v);
+                try p.out.put("] concat ");
+                try p.out.strings(u.str);
+                try p.out.put(" dup cstringwidth pop -0.5 mul ");
+                try p.out.g(-u.y);
+                try p.out.put("moveto cstringshow grestore\n");
+            }
+            return;
+        }
         try p.out.g(a.angle);
         try p.pt(c[0], c[1]);
         try p.out.put("[\n");
-        for (lay.lines) |ln| {
+        for (lines) |ln| {
             try p.out.strings(ln.text);
             try p.out.put("\n");
         }

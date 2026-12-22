@@ -104,6 +104,10 @@ pub const Field = enum {
     fill_opacity,
     stroke_opacity,
     stroke_scale,
+    along,
+    along_offset,
+    along_align,
+    along_normal,
 };
 
 /// An option of an item type. An option of ztk that Tk does not have is
@@ -190,8 +194,13 @@ const paint_ext = [_]Opt{
 /// The paint options of a shape of Tk: those of a path and `-miterlimit`.
 const shape_ext = paint_ext ++ [_]Opt{xo("-miterlimit", "4", .miter_limit)};
 
-/// The paint options of a text item.
-const text_ext = [_]Opt{ xo("-fillopacity", "1", .fill_opacity), xo("-opacity", "1", .opacity) };
+/// The options of a text item: its place along a path (`along.zig`,
+/// ztk#1260), and its paint.
+const text_ext = [_]Opt{
+    xo("-along", "", .along),               xo("-alongalign", "tangent", .along_align),
+    xo("-alongnormal", "0", .along_normal), xo("-alongoffset", "0", .along_offset),
+    xo("-fillopacity", "1", .fill_opacity), xo("-opacity", "1", .opacity),
+};
 
 const shape_common = [_]Opt{
     o("-activedash", "", .active_dash),           o("-activefill", "", .active_fill),
@@ -393,7 +402,19 @@ pub const Attr = struct {
     /// `-strokescale`: false keeps the width of the outline in logical
     /// pixels at each zoom (ztk#1266).
     stroke_scale: bool = true,
+    /// `-along`: the item whose path is the base line of a text
+    /// (`along.zig`). Empty for a text at its point.
+    along: []const u8 = "",
+    /// `-alongoffset`: a distance, or with `along_percent` a part of the
+    /// length of the path in percent.
+    along_offset: f64 = 0,
+    along_percent: bool = false,
+    along_align: AlongAlign = .tangent,
+    along_normal: f64 = 0,
 };
+
+/// `-alongalign`: the glyphs stay upright, or turn to the path.
+pub const AlongAlign = enum { none, tangent };
 
 /// True when `text` is good path data.
 fn checkPath(text: []const u8) ?void {
@@ -569,6 +590,21 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                 else => a.stroke_opacity = c,
             }
         },
+        .along => a.along = std.mem.trim(u8, text, " \t\r\n"),
+        .along_offset => {
+            const t = std.mem.trim(u8, text, " \t");
+            const percent = std.mem.endsWith(u8, t, "%");
+            const v = parseDist(if (percent) t[0 .. t.len - 1] else t, if (percent) 0 else scaling);
+            // A unit in a percentage, such as "5c%", is an error.
+            if (v == null or (percent and !std.ascii.isDigit(t[t.len -| 2]) and t[t.len -| 2] != '.'))
+                return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad screen distance";
+            a.along_offset = v.?;
+            a.along_percent = percent;
+        },
+        .along_normal => a.along_normal = parseDist(text, scaling) orelse
+            return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad screen distance",
+        .along_align => a.along_align = word(AlongAlign, text, &.{ "none", "tangent" }) orelse
+            return std.fmt.bufPrint(buf, "bad alignment \"{s}\": must be none or tangent", .{text}) catch "bad alignment",
         .crop => a.crop = parseCrop(text) orelse
             return std.fmt.bufPrint(buf, "bad crop \"{s}\": must be a list of x, y, width, and height", .{text}) catch "bad crop",
         .transform => a.transform = @import("xform.zig").parse(text) catch

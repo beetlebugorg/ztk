@@ -184,6 +184,9 @@ pub fn tickAnims(app: *App, now_us: i64) bool {
 pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool {
     const app = p.w.app;
     const fr = app.anim_frame orelse return false;
+    // A text along a path and its base item paint at each frame: the two
+    // sets of quads of one item do not show the move of the other.
+    if (@import("along.zig").on(item) or dataOf(p.w).along.bases.contains(item)) return false;
     const pr = a.progress(app, now_us);
     if (pr.done or !pr.started or @abs(1 - pr.p) < 1e-3) return false;
     const quads = &p.b.scene.quads;

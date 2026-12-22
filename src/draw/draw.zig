@@ -327,6 +327,21 @@ pub const Picture = struct {
         /// with its origin at (x, y). A drawer puts a glyph that keeps
         /// its axes and a small size as one quad of the glyph atlas.
         glyph: struct { glyph: u32, x: f64, y: f64, size: f64, paint: Paint },
+        /// A line of text along a path, for the SVG writer only: the
+        /// other drawers leave it out.
+        text_path: TextPath,
+    };
+
+    /// The text starts, has its middle, or ends (`anchor`) at the length
+    /// `offset` of the path, `dy` units under it. A picture has copies of
+    /// the segments, the text, and the font.
+    pub const TextPath = struct {
+        segs: []const pathdata.Seg,
+        offset: f64,
+        anchor: enum { start, middle, end },
+        dy: f64 = 0,
+        str: []const u8,
+        style: TextStyle,
     };
 
     /// A picture that another one draws: a pointer, which must live as
@@ -507,6 +522,11 @@ pub const Picture = struct {
                 gpa.free(t.str);
                 gpa.free(t.style.font);
             },
+            .text_path => |t| {
+                gpa.free(t.segs);
+                gpa.free(t.str);
+                gpa.free(t.style.font);
+            },
             .image => |im| gpa.free(im.name),
             .picture => |pp| if (pp.ref == .name) gpa.free(pp.ref.name),
             else => {},
@@ -534,6 +554,18 @@ pub const Picture = struct {
         st.font = try gpa.dupe(u8, style.font);
         errdefer gpa.free(st.font);
         try pic.ops.append(gpa, .{ .text = .{ .x = x, .y = y, .str = s, .style = st } });
+    }
+
+    /// A line of text along a path, for the SVG writer.
+    pub fn textPath(pic: *Picture, gpa: Allocator, t: TextPath) !void {
+        var c = t;
+        c.segs = try gpa.dupe(pathdata.Seg, t.segs);
+        errdefer gpa.free(c.segs);
+        c.str = try gpa.dupe(u8, t.str);
+        errdefer gpa.free(c.str);
+        c.style.font = try gpa.dupe(u8, t.style.font);
+        errdefer gpa.free(c.style.font);
+        try pic.ops.append(gpa, .{ .text_path = c });
     }
 
     /// The photo `name` stretched to `r`: x, y, width, and height in units.
@@ -662,6 +694,7 @@ pub const Picture = struct {
                 var k: usize = 0;
                 while (k + 1 < pts.len) : (k += 2) add.pt(b, gm, pts[k], pts[k + 1], 0);
             },
+            .text_path => {},
             .picture => |pp| if (pp.ref == .ptr and depth < max_depth) try pp.ref.ptr.boundsIn(gpa, m.mul(pp.m), b, depth + 1, tm),
             .push => |st| {
                 if (n < stack.len) stack[n] = m;

@@ -655,6 +655,8 @@ C1 and C5 (ztk#1252) came together: the path item, the even-odd and nonzero rule
 
 C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage of `path.zig` as box quads of at most 16 pixels (linear) or 4 pixels (radial, conic), each with the color of its two ends in `fill` and `fill2`. The box quad has that level gradient in each renderer, so no renderer changed. C6 can replace it with the quad kind `paint`. The `blend` of a layer (B7) and the `align` of a stroke (C9) are stored and draw as `normal` and `center`.
 
+D4 (ztk#1260) places the text (`src/canvas/along.zig`), paints it (`src/canvas/alongpaint.zig`), and exports it (`src/canvas/alongexport.zig`). It has `-along`, `-alongoffset`, `-alongalign`, and `-alongnormal`; D5 has the modes, the spacing, and the profile. The rules follow `textPath` of SVG 2: a glyph is at the point of its middle, a glyph with its middle off the path does not show, and a path of one closed subpath has no end. The horizontal part of `-anchor` is `text-anchor`. A text keeps its base line as a list of short spans with their directions, and a point is a binary search. The canvas keeps one list of the texts along a path in place of a list in each base item: a change of the box of a base item marks its texts, and a change of the tags, the order, or the set of the items marks the texts that name a tag. A canvas with no such text pays one test of a count. A glyph turns in the atlas in 1,024 steps. `move` of a text and its base line in one command keeps the offset.
+
 ### B. The drawing model
 
 | Ticket | Work | After | Minutes |

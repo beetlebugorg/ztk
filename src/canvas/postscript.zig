@@ -16,6 +16,7 @@ const options = @import("../options.zig");
 const widget = @import("../widget.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
+const alongexport = @import("alongexport.zig");
 const canvas = @import("canvas.zig");
 
 const Widget = widget.Widget;
@@ -667,7 +668,8 @@ const Pen = struct {
         const a = &item_.style.attr;
         const c = item_.coords();
         if (c.len < 2 or a.text.len == 0) return;
-        const lay = try canvas.textLines(w, item_);
+        const on_path = a.along.len > 0;
+        const lines: []const canvas.TextLine = if (on_path) &.{} else (try canvas.textLines(w, item_)).lines;
         const fd = canvas.itemFontDesc(w, item_);
         var ps_name: []const u8 = guessFontOf(w.app, fd);
         var size: f64 = fd.size;
@@ -685,6 +687,24 @@ const Pen = struct {
         try p.color(fill_color, p.optText(item_, "-fill"));
         try p.out.n(size);
         try p.out.print(" /{s} ztkFont\n", .{ps_name});
+        if (on_path) {
+            // Each cluster in its own space on the path (ztk#1260).
+            var us = (try alongexport.Units.init(w, item_)) orelse return;
+            defer us.deinit(w.app.gpa);
+            while (try us.next(w.app.gpa)) |u| {
+                try p.out.put("gsave [");
+                for (u.m) |v| {
+                    try p.out.n(v);
+                    try p.out.put(" ");
+                }
+                try p.out.put("] concat ");
+                try p.out.str(u.str);
+                try p.out.put(" ");
+                try p.out.pt(0, u.y);
+                try p.out.put("0.5 ztkShow grestore\n");
+            }
+            return;
+        }
         const turned = a.angle != 0;
         if (turned) {
             try p.out.put("gsave ");
@@ -700,7 +720,7 @@ const Pen = struct {
             .center => 0.5,
             .right => 1,
         };
-        for (lay.lines) |ln| {
+        for (lines) |ln| {
             try p.out.str(ln.text);
             try p.out.put(" ");
             try p.out.pt(ln.x + ln.width * part, ln.baseline);

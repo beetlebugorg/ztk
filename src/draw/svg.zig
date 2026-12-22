@@ -13,6 +13,8 @@
 //!   border is a stroke inside the rect: a rect inset by half its width.
 //! - A text is a `<text>` with the family, the size, the weight, and the
 //!   slant that the caller gives for its font.
+//! - A text along a path is a `<textPath>` that refers to a `<path>` in
+//!   `<defs>`.
 //! - An image is an `<image>` with the PNG of the photo as a data URI.
 //! - A paint with a linear or radial gradient refers to a
 //!   `linearGradient` or a `radialGradient` before its path, in the units
@@ -84,6 +86,8 @@ const State = struct {
     clips: u32 = 0,
     /// The count of gradients, for their ids.
     grads: u32 = 0,
+    /// The count of paths of texts, for their ids.
+    lines: u32 = 0,
 
     fn picture(s: *State, pic: *const draw.Picture, depth: u32) Error!void {
         // The count of `<g>` of each open push: 2 with a clip.
@@ -98,6 +102,7 @@ const State = struct {
             },
             .rect => |r| try s.rect(r.r, r.style),
             .text => |t| try s.text(t.x, t.y, t.str, t.style),
+            .text_path => |t| try s.textPath(t),
             .image => |im| try s.image(im.name, im.r, im.style),
             .push => |st| {
                 try open.append(s.gpa, try s.group(st.transform, st.opacity, st.clip));
@@ -289,12 +294,43 @@ const State = struct {
 
     fn text(s: *State, x: f64, y: f64, str: []const u8, st: draw.TextStyle) Error!void {
         const w = s.w;
-        const f = s.res.font(s.res.ctx, st.font);
         try w.writeAll("<text x=\"");
         try num(w, x);
         try w.writeAll("\" y=\"");
         try num(w, y);
-        try w.writeAll("\" font-family=\"");
+        try w.writeByte('"');
+        try s.face(st);
+        try escape(w, str);
+        try w.writeAll("</text>\n");
+    }
+
+    /// The path goes in `<defs>`, so it does not draw. `dy` moves the text
+    /// off the path on the normal.
+    fn textPath(s: *State, t: draw.Picture.TextPath) Error!void {
+        const w = s.w;
+        s.lines += 1;
+        try w.print("<defs><path id=\"t{d}\" d=\"", .{s.lines});
+        try pathData(w, t.segs);
+        try w.writeAll("\"/></defs>\n<text");
+        if (t.dy != 0) {
+            try w.writeAll(" dy=\"");
+            try num(w, t.dy);
+            try w.writeByte('"');
+        }
+        if (t.anchor != .start) try w.print(" text-anchor=\"{s}\"", .{@tagName(t.anchor)});
+        try s.face(t.style);
+        try w.print("<textPath href=\"#t{d}\" startOffset=\"", .{s.lines});
+        try num(w, t.offset);
+        try w.writeAll("\">");
+        try escape(w, t.str);
+        try w.writeAll("</textPath></text>\n");
+    }
+
+    /// The font and the color of a text, and the end of its tag.
+    fn face(s: *State, st: draw.TextStyle) Error!void {
+        const w = s.w;
+        const f = s.res.font(s.res.ctx, st.font);
+        try w.writeAll(" font-family=\"");
         try escape(w, f.family);
         try w.writeAll("\" font-size=\"");
         try num(w, f.size);
@@ -303,8 +339,6 @@ const State = struct {
         if (f.italic) try w.writeAll(" font-style=\"italic\"");
         try paint(w, "fill", st.color, st.opacity);
         try w.writeAll(" xml:space=\"preserve\">");
-        try escape(w, str);
-        try w.writeAll("</text>\n");
     }
 
     fn image(s: *State, name: []const u8, r: [4]f64, st: draw.ImageStyle) Error!void {

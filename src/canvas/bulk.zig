@@ -104,6 +104,7 @@ fn bulkCreate(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Valu
         try d.store.bind(gpa, item);
         last_id = id;
     }
+    @import("along.zig").structure(w);
     canvas.changed(w);
     const out = [_]Value{ .{ .int = first_id }, .{ .int = last_id } };
     return ztcl.value.newList(a, &out);

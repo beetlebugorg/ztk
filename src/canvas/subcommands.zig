@@ -12,6 +12,7 @@ const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const bind = @import("../bind.zig");
 const items = @import("items.zig");
+const along = @import("along.zig");
 const xform = @import("xform.zig");
 const tcmd = @import("transformcmd.zig");
 const Widget = widget.Widget;
@@ -442,10 +443,23 @@ pub fn coordsOf(w: *Widget, it: *ztcl.Interp, item: *ItemT, words: []const Value
     touch(w, item);
 }
 
+/// The items of one move.
+const Among = struct {
+    list: []const *ItemT,
+
+    pub fn has(m: Among, item: *const ItemT) bool {
+        for (m.list) |x| if (x == item) return true;
+        return false;
+    }
+};
+
 /// Moves each item of `list` by `dx`, `dy`, as `$w move`. The typed path
 /// of the C ABI calls it too (src/api/edit_calls.zig).
 pub fn moveItems(w: *Widget, it: *ztcl.Interp, list: []const *ItemT, dx: f64, dy: f64) ztcl.Error!void {
+    const among: Among = .{ .list = list };
     for (list) |item| {
+        // A text along a path slides on it (ztk#1260).
+        if (along.on(item) and try along.slide(w, it, item, dx, dy, among)) continue;
         // An item with a transform moves by its translation (ztk#1241).
         if (item.style.attr.transform != null) {
             try tcmd.pre(w, it, item, xform.translate(dx, dy));
@@ -504,6 +518,7 @@ fn restack(w: *Widget, ref: ?*ItemT, up: bool) !void {
         }
     }
     d.order.rebuild(gpa, out);
+    along.structure(w);
 }
 
 /// `restack` for one item: it leaves its place and goes just above or
@@ -520,6 +535,7 @@ fn restackOne(w: *Widget, item: *ItemT, ref: ?*ItemT, up: bool) !void {
     // The memory of a split is there from `reserve`.
     const r = if (ref) |x| d.order.insertNext(gpa, x, item, up) else if (up) d.order.append(gpa, item) else d.order.prepend(gpa, item);
     r catch unreachable;
+    along.structure(w);
 }
 
 /// Sets the `moving` flag of each item that matches. Gives the count.

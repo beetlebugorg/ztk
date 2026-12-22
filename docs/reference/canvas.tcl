@@ -762,6 +762,15 @@ command canvas {
 
             Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
 
+            A text item draws along the path of another item with the options of ztk `-along`, `-alongoffset`, `-alongalign`, and `-alongnormal` (since 1.0.0-beta.28):
+
+            - `-along TAGORID`: the first item of TAGORID is the base line, with its `-transform`. It is a `path`, a `line`, a `polygon`, an `arc`, an `oval`, or a `rectangle`, and it can be hidden. A change of its shape, or of the item that TAGORID finds, moves the text. An empty value, the default, turns it off. With no such item, or with a path of the length 0, the text does not draw and has no `bbox`.
+            - `-alongoffset D`: the place of the text on the path, as a distance from the start of the path, or as `N%` of its length. 0 by default. The horizontal part of `-anchor` tells which part of the text is there: the start with `w`, the middle with `center`, and the end with `e`. A text with the default anchor and the offset 0 thus shows its second half; use `-anchor w`, or `-alongoffset 50%`.
+            - `-alongalign tangent` turns each glyph to the direction of the path, the default. `-alongalign none` keeps each glyph upright.
+            - `-alongnormal D` moves the base line of the text off the path, to the side of the tops of the glyphs, or to the other side with a negative D.
+
+            A glyph shows when its middle is on the path. On a closed path, such as an oval, the text goes on past the end, for at most one turn. The text reads in the direction of the path, and `path reverse` turns a path the other way. Each next line of a text is one line height under the line before it. The item keeps its coordinates, and `-angle` has no effect. `bbox`, `find`, `index @x,y`, the selection, and the insert cursor follow the glyphs. `svg` writes a `textPath`, and `pdf` and `postscript` write each glyph at its place.
+
             Each type has `-tags` and `-state` (`normal`, `disabled`, or `hidden`). The types with colors also have `-active` and `-disabled` forms of their options, such as `-activefill`, for the active and the disabled states. `itemconfigure` lists the full options of an item.
         }
         returns {The ID of the new item.}
@@ -783,6 +792,16 @@ command canvas {
             .cr7 create picture 10 10 -picture cr7pic -tags p
             .cr7 bbox p
         } {9 14 52 41}
+        example {
+            canvas .cr8
+            .cr8 create line 0 50 200 50 -tags base
+            .cr8 create text 0 0 -text "On the line" -along base -alongoffset 50% -tags label
+            set box [.cr8 bbox label]
+            .cr8 move base 0 30
+            list [expr {[lindex [.cr8 bbox label] 1] - [lindex $box 1]}] [.cr8 coords label]
+        } {30 {0.0 0.0}}
+        error {canvas .cr9; .cr9 create text 0 0 -alongoffset x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .cr10; .cr10 create text 0 0 -alongalign up} {bad alignment "up": must be none or tangent} {NONE}
         error {canvas .cr3; .cr3 create bogus 1 2} {unknown or ambiguous item type "bogus"} {TK LOOKUP CANVAS_ITEM_TYPE bogus}
         error {canvas .cr4; .cr4 create rectangle 1 2} {wrong # coordinates: expected 0 or 4, got 2} {TK CANVAS COORDS RECTANGLE}
         error {canvas .cr5; .cr5 create line 0 0 10 10 -arrow sideways} {bad arrow spec "sideways": must be none, first, last, or both} {TK CANVAS ARROW}
@@ -1003,7 +1022,7 @@ command canvas {
             - `reverse` turns each path, line, and polygon of TAGORID the other way. A path keeps its curves.
             - `point` gives the point and the direction, in degrees from the x axis, at the FRACTION of the length of the first item: 0 is its start and 1 its end. With `-canvas`, the point is in canvas space.
             - `outline` makes a new path item for each item of TAGORID with a stroke: the shape of the stroke, filled with its color, and gives the new IDs. The dashes of the stroke are not in it.
-            - `fromtext` makes a new path item for each text item of TAGORID: the outlines of its glyphs in canvas space, at the places of the paint, turned by `-angle` and by `-transform`, filled with the `-fill` of the text. It gives the new IDs. The text item stays. A text with no fill, and a glyph of a font of the system, which has no outline, give no path.
+            - `fromtext` makes a new path item for each text item of TAGORID: the outlines of its glyphs in canvas space, at the places of the paint, turned by `-angle` and by `-transform`, or along the path of `-along`, filled with the `-fill` of the text. It gives the new IDs. The text item stays. A text with no fill, and a glyph of a font of the system, which has no outline, give no path.
 
             A text, an image, a bitmap, or a window item has no path data: `data`, `flatten`, and `point` give an empty string.
         }
@@ -1076,7 +1095,7 @@ command canvas {
         description {
             Gives an SVG document of the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw svg` writes it.
 
-            A shape is a path with its fill and its outline: the width, the dashes, the caps, the joins, and the arrows of a line. A text is one `<text>` for each line, with its font and `-angle`. An image is its photo as PNG. A picture item is its picture. The `-transform` of an item is a group. Each layer of `-fills` and `-strokes` is a path of its own. A linear or radial paint of `canvas paint` is a `linearGradient` or a `radialGradient`; a conic paint and a pattern use a color. A path keeps its `-fillrule`. A hidden item, a window item, and a bitmap item are left out. An item with the default color is black, as `itemcget` gives it, and not the color of the theme.
+            A shape is a path with its fill and its outline: the width, the dashes, the caps, the joins, and the arrows of a line. A text is one `<text>` for each line, with its font and `-angle`. With `-along` each line is a `<textPath>`, or a `<text>` for each glyph with `-alongalign none` and for a line longer than its closed path. An image is its photo as PNG. A picture item is its picture. The `-transform` of an item is a group. Each layer of `-fills` and `-strokes` is a path of its own. A linear or radial paint of `canvas paint` is a `linearGradient` or a `radialGradient`; a conic paint and a pattern use a color. A path keeps its `-fillrule`. A hidden item, a window item, and a bitmap item are left out. An item with the default color is black, as `itemcget` gives it, and not the color of the theme.
 
             `svg import` reads the SVG document DATA and makes a `path` item for each shape, from the bottom to the top, with the tags TAGS, and gives the new IDs. A unit of the document is a canvas unit. The shapes keep their curves: `path`, `rect` with its corners, `circle`, `ellipse`, `line`, `polyline`, and `polygon`. Each item gets the fill, the stroke, the width, the caps, the joins, the fill rule, and the opacities of its shape. The transforms of the shape, of its groups, and of the `viewBox` of the root become its `-transform`. Text, images, gradients, clips, masks, and the elements in `defs` are left out, and a paint that is not a color is no paint.
         }
@@ -1361,7 +1380,7 @@ command canvas {
         synopsis {PATHNAME move TAGORID DX DY}
         summary {Moves the items by a distance.}
         description {
-            Adds DX to each x coordinate and DY to each y coordinate of each item of TAGORID.
+            Adds DX to each x coordinate and DY to each y coordinate of each item of TAGORID. A text with `-along` slides on its path: its `-alongoffset` changes by the part of DX DY along the path, and its coordinates stay. When its base line is in TAGORID too, the text moves with it and keeps its offset.
         }
         returns {An empty string.}
         see {{canvas moveto} {canvas coords}}
