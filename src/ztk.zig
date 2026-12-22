@@ -574,6 +574,7 @@ test {
         _ = @import("tests/inject.zig");
         _ = @import("tests/menu.zig");
         _ = @import("tests/popover.zig");
+        _ = @import("tests/combobox_list.zig");
         _ = @import("tests/canvas.zig");
         _ = @import("tests/canvas_items.zig");
         _ = @import("canvas/tags.zig");

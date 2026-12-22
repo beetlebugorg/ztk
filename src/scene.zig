@@ -1646,6 +1646,8 @@ fn lerp4(a: [4]f32, b: [4]f32, t: f32) [4]f32 {
 fn mixQuad(p: Quad, q: Quad, t: f32) Quad {
     var out = q;
     out.rect = lerp4(p.rect, q.rect, t);
+    // The clip moves with a box that moves, such as an open list.
+    out.clip = lerp4(p.clip, q.clip, t);
     out.radii = lerp4(p.radii, q.radii, t);
     out.border = lerp4(p.border, q.border, t);
     out.fill = lerp4(p.fill, q.fill, t);

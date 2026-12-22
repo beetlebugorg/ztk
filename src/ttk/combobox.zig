@@ -6,7 +6,12 @@
 //! The list is a popover that the toplevel paints over its widgets after
 //! them (part `::popdown`, with the rows in parts `::item` and
 //! `::item-active`). It shows below the combobox, or above it when the
-//! window has no room below. While the list is open, the combobox holds
+//! window has no room below. The list is as wide as its widest row, and at
+//! least as wide as the field. It moves to the left at the right edge of
+//! the window, and a row that is wider than the window ends with an
+//! ellipsis. The rows are measured one time when the list opens
+//! (`listwidth.zig`), and again after a change of `-values` or of the font
+//! of the rows. While the list is open, the combobox holds
 //! the grab, so each pointer event of the window goes to its bindings.
 //! During the grab the coordinates of a pointer event are those of the
 //! combobox, and `::ztk::priv::combo` finds the row under the pointer. The list opens and closes with a fade and
@@ -57,6 +62,8 @@ const ttk = @import("widgets.zig");
 const entry = @import("../widgets/entry.zig");
 const App = @import("../app.zig").App;
 const popover = @import("../popover.zig");
+const listwidth = @import("listwidth.zig");
+const font_mod = @import("../text/font.zig");
 const ttk_style = @import("style.zig");
 const Spec = options.Spec;
 const Widget = widget.Widget;
@@ -80,6 +87,18 @@ pub const Popdown = struct {
     /// release after it are no drag of the entry, also when the press
     /// closed the list.
     held: bool = false,
+    /// The width of the widest row. Null: not measured yet.
+    fit: ?Fit = null,
+};
+
+/// The width of the widest row of the open list, in logical pixels, and
+/// what it depends on: the fonts of a row and of the active row, and the
+/// width where the measure stopped.
+const Fit = struct {
+    width: i32,
+    font: ?*const font_mod.Font,
+    active_font: ?*const font_mod.Font,
+    limit: i32,
 };
 
 const move_dur_us: i64 = 150_000;
@@ -98,6 +117,7 @@ const base: widget.Class = blk: {
     c.role = "combo box";
     c.init = init;
     c.teardown = teardown;
+    c.configured = configured;
     c.subcommand = subcommand;
     c.idle_wheel = idleWheel;
     break :blk c;
@@ -131,6 +151,15 @@ fn teardown(w: *Widget) void {
     const pd = &w.app.popdown;
     if (pd.widget == w) clear(w.app);
     entry.teardown(w);
+}
+
+/// New values of the open list have a new width.
+fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
+    const pd = &w.app.popdown;
+    if (pd.widget == w) for (changed) |i| {
+        if (std.mem.eql(u8, w.class.specs[i].name, "-values")) pd.fit = null;
+    };
+    return entry.configured(w, changed);
 }
 
 fn values(w: *Widget) ztcl.Error![]const Value {
@@ -245,6 +274,10 @@ const Geo = struct {
     rows: i32,
     pad: i32,
     above: bool,
+    /// The move of the text of a row to the right, so that it starts at
+    /// the x of the text of the field. Below 0: to the left, by at most
+    /// half of the padding of the row.
+    lead: i32 = 0,
     /// The list is the sheet of a phone.
     sheet: bool = false,
 };
@@ -269,10 +302,28 @@ fn offsetIn(w: *Widget) geom.Point {
 fn rowsWanted(w: *Widget, count: usize) i32 {
     const h = std.fmt.parseInt(i32, options.get(w, "-height").text, 0) catch 10;
     const limit: i32 = if (h > 0) h else 10;
-    return @min(limit, @as(i32, @intCast(@min(count, 10000))));
+    return @min(limit, @as(i32, @intCast(@min(count, max_rows))));
 }
 
-fn geo(w: *Widget, count: usize) Geo {
+/// The most rows that the list shows and measures.
+const max_rows = 10000;
+
+/// The width of the widest row, at most `limit`: from the last measure
+/// when the list, the fonts, and the limit are the same.
+fn rowsWidth(w: *Widget, list: []const Value, item: *const style_mod.Style, active: *const style_mod.Style, limit: i32) i32 {
+    const app = w.app;
+    const pd = &app.popdown;
+    const font = paint.measureFont(app, item.font);
+    const active_font = paint.measureFont(app, active.font);
+    if (pd.widget == w) if (pd.fit) |f| if (f.font == font and f.active_font == active_font and f.limit == limit) return f.width;
+    const rows = list[0..@min(list.len, max_rows)];
+    var width = listwidth.widest(app, item.font, rows, limit) catch return 0;
+    if (active_font != font) width = @max(width, listwidth.widest(app, active.font, rows, limit) catch return 0);
+    if (pd.widget == w) pd.fit = .{ .width = width, .font = font, .active_font = active_font, .limit = limit };
+    return width;
+}
+
+fn geo(w: *Widget, list: []const Value) Geo {
     const app = w.app;
     app.ensureStyle(w);
     const sheet = sheetMode(app);
@@ -282,7 +333,7 @@ fn geo(w: *Widget, count: usize) Geo {
     const item_ins = paint.insets(&item);
     // `min-height` of the rows: 44 on a touch screen.
     const row_h = @max(paint.lineHeight(app, item.font) + item_ins.vertical(), item.min_height, 1);
-    var rows = rowsWanted(w, count);
+    var rows = rowsWanted(w, list.len);
     const top = w.toplevel();
     const off = offsetIn(w);
     if (sheet) {
@@ -297,17 +348,28 @@ fn geo(w: *Widget, count: usize) Geo {
     const gap: i32 = 4;
     // The list goes under the field, inside the margin of the combobox.
     const f = entry.frameRect(w);
+    const active = app.styles.compute(w, "item-active", &w.style, app.env);
+    const lead = @max(entry.areas(w, &w.style).content.x - f.x - ins.left - item_ins.left, -@divTrunc(item_ins.left, 2));
+    const around = ins.horizontal() + @max(item_ins.horizontal(), paint.insets(&active).horizontal()) + lead;
+    const least = @max(f.w, 60);
     if (popover.active(app)) {
         // The list is a popup (`popover.zig`): the backend places it
         // below the field, or above it when the screen has no room below.
-        var box: geom.Rect = .{ .x = f.x, .y = f.y + f.h + gap, .w = @max(f.w, 60), .h = h };
+        const area: geom.Rect = blk: {
+            const win = app.winOf(top) orelse break :blk .{ .w = top.geom.w };
+            break :blk app.platform.popupArea(win, .{ .x = off.x + f.x, .y = off.y + f.y }) orelse .{ .w = top.geom.w };
+        };
+        const want = around +| rowsWidth(w, list, &item, &active, area.w - around);
+        var box: geom.Rect = .{ .x = f.x, .y = f.y + f.h + gap, .w = @max(least, @min(want, area.w)), .h = h };
         var up = false;
-        if (app.popdown.widget == w) if (popover.boxOf(app, .list)) |pb| {
+        if (app.popdown.widget == w) if (popover.boxAt(app, .list, top, anchorOf(w))) |pb| {
             box.x = pb.x - off.x;
             box.y = pb.y - off.y;
             up = box.y < f.y;
+            // The popup keeps its place when new values make it wider.
+            box.w = @min(box.w, @max(area.x + area.w - pb.x, pb.w));
         };
-        return .{ .box = box, .row_h = row_h, .rows = rows, .pad = ins.top, .above = up };
+        return .{ .box = box, .row_h = row_h, .rows = rows, .pad = ins.top, .above = up, .lead = lead };
     }
     var y = f.y + f.h + gap;
     var above = false;
@@ -315,9 +377,10 @@ fn geo(w: *Widget, count: usize) Geo {
         y = f.y - gap - h;
         above = true;
     }
-    const bw = @max(f.w, 60);
+    const room = top.geom.w - 2 * gap;
+    const bw = @max(least, @min(around +| rowsWidth(w, list, &item, &active, room - around), room));
     const x = std.math.clamp(f.x, -off.x + gap, @max(top.geom.w - off.x - bw - gap, -off.x + gap));
-    return .{ .box = .{ .x = x, .y = y, .w = bw, .h = h }, .row_h = row_h, .rows = rows, .pad = ins.top, .above = above };
+    return .{ .box = .{ .x = x, .y = y, .w = bw, .h = h }, .row_h = row_h, .rows = rows, .pad = ins.top, .above = above, .lead = lead };
 }
 
 /// The row at a point in the coordinates of the combobox, or null.
@@ -344,7 +407,7 @@ fn repaint(w: *Widget) void {
 
 /// Keeps the active row in the shown rows.
 fn reveal(pd: *Popdown, rows: i32, count: usize) void {
-    const n: i32 = @intCast(@min(count, 10000));
+    const n: i32 = @intCast(@min(count, max_rows));
     if (pd.active >= 0) {
         if (pd.active < pd.top) pd.top = pd.active;
         if (pd.active >= pd.top + rows) pd.top = pd.active - rows + 1;
@@ -442,6 +505,9 @@ fn select(w: *Widget, row: i32) ztcl.Error!void {
     const script = try std.fmt.allocPrint(w.app.gpa, "{s} selection range 0 end; {s} icursor end; event generate {s} <<ComboboxSelected>>", .{ w.path, w.path, w.path });
     defer w.app.gpa.free(script);
     w.app.callback(script);
+    // `icursor end` shows the end of a long text. A readonly field shows
+    // its start, with an ellipsis.
+    if (w.alive() and w.state.readonly) entry.showStart(w);
 }
 
 /// The progress of the open move at a time: 0 is hidden and 1 is open.
@@ -470,7 +536,7 @@ pub fn lift(app: *App, top: *Widget) i32 {
     if (!w.alive() or w.toplevel() != top or !sheetMode(app)) return 0;
     const list = values(w) catch return 0;
     if (list.len == 0) return 0;
-    const g = geo(w, list.len);
+    const g = geo(w, list);
     const f = entry.frameRect(w);
     // Both in the coordinates of the combobox: the bottom of the field and
     // the top of the sheet.
@@ -514,6 +580,9 @@ fn paintList(w: *Widget, b: *scene.Builder, g: Geo, list: []const Value, p: f32)
         item.opacity *= p;
         active.opacity *= p;
     }
+    // A row that is wider than the box ends with an ellipsis in it.
+    item.text_overflow = .ellipsis;
+    active.text_overflow = .ellipsis;
     const ins = paint.insets(&box);
     var k: i32 = 0;
     while (k < g.rows) : (k += 1) {
@@ -522,7 +591,13 @@ fn paintList(w: *Widget, b: *scene.Builder, g: Geo, list: []const Value, p: f32)
         const row: geom.Rect = .{ .x = r.x + ins.left, .y = r.y + ins.top + k * g.row_h, .w = r.w - ins.horizontal(), .h = g.row_h };
         const st = if (i == pd.active) &active else &item;
         if (i == pd.active) try paint.styledBox(b, row, st);
-        try paint.label(w, b, row.inset(paint.insets(st)), try app.it.str(list[@intCast(i)]), st, .w, .left);
+        var text = row.inset(paint.insets(st));
+        text.x += g.lead;
+        text.w -= g.lead;
+        // A value of two lines stays in its row.
+        b.pushClip(row);
+        defer b.popClip();
+        try paint.label(w, b, text, try app.it.str(list[@intCast(i)]), st, .w, .left);
     }
 }
 
@@ -537,6 +612,13 @@ pub fn paintPopdown(app: *App, top: *Widget, b: *scene.Builder) !void {
     return paintBody(app, w, b);
 }
 
+/// The field of the combobox in its toplevel, the anchor of the popup.
+fn anchorOf(w: *Widget) geom.Rect {
+    const f = entry.frameRect(w);
+    const off = offsetIn(w);
+    return .{ .x = off.x + f.x, .y = off.y + f.y, .w = f.w, .h = f.h };
+}
+
 /// The popup of the open list: its anchor is the field of the combobox.
 fn wantPopover(app: *App, top: *Widget) !void {
     const w = app.popdown.widget orelse return popover.want(app, .list, null);
@@ -544,15 +626,13 @@ fn wantPopover(app: *App, top: *Widget) !void {
     if (w.toplevel() != top) return;
     const list = try values(w);
     if (list.len == 0) return popover.want(app, .list, null);
-    const g = geo(w, list.len);
-    const f = entry.frameRect(w);
-    const off = offsetIn(w);
+    const g = geo(w, list);
     const st = app.styles.compute(w, "popdown", &w.style, app.env);
     const m = paint.overflow(&st);
     const sl: i32 = @intFromFloat(@ceil(slide));
     popover.want(app, .list, .{
         .top = top,
-        .anchor = .{ .x = off.x + f.x, .y = off.y + f.y, .w = f.w, .h = f.h },
+        .anchor = anchorOf(w),
         .offset = .{ .x = 0, .y = 4 },
         .margin = .{ .left = m, .right = m, .top = m + sl, .bottom = m + sl },
         .size = .{ .w = g.box.w, .h = g.box.h },
@@ -570,7 +650,7 @@ fn paintBody(app: *App, w: *Widget, b: *scene.Builder) !void {
     const pd = &app.popdown;
     const list = try values(w);
     if (list.len == 0) return;
-    const g = geo(w, list.len);
+    const g = geo(w, list);
     const now = if (app.anim_frame) |fr| fr.time_us else app.platform.nowUs();
     const p = opennessNow(app);
     if (g.sheet) {
@@ -643,7 +723,8 @@ fn listAction(w: *Widget, act: Action, argv: []const Value) ztcl.Error!Value {
     const it = app.it;
     const pd = &app.popdown;
     const open = pd.widget == w and !pd.closing;
-    const count = if (open or act == .press or act == .down) (try values(w)).len else 0;
+    const list = if (open or act == .press or act == .down) try values(w) else &.{};
+    const count = list.len;
     switch (act) {
         // An entry of the native list: `pick PATH ROW`.
         .pick => {
@@ -659,7 +740,7 @@ fn listAction(w: *Widget, act: Action, argv: []const Value) ztcl.Error!Value {
             const in_widget = x >= 0 and y >= 0 and x < w.geom.w and y < w.geom.h;
             if (act == .press) {
                 if (open) {
-                    const g = geo(w, count);
+                    const g = geo(w, list);
                     if (rowAt(g, pd.top, count, x, y)) |row| {
                         try select(w, row);
                         return .{ .int = 1 };
@@ -679,7 +760,7 @@ fn listAction(w: *Widget, act: Action, argv: []const Value) ztcl.Error!Value {
                 return .{ .int = 0 };
             }
             if (!open) return .{ .int = 0 };
-            const g = geo(w, count);
+            const g = geo(w, list);
             const row = rowAt(g, pd.top, count, x, y);
             if (act == .motion or act == .hover) {
                 if (row) |r| if (r != pd.active) {
@@ -697,9 +778,9 @@ fn listAction(w: *Widget, act: Action, argv: []const Value) ztcl.Error!Value {
         .wheel => {
             if (!open or argv.len < 4) return .{ .int = 0 };
             const delta = try it.int(argv[3]);
-            const g = geo(w, count);
+            const g = geo(w, list);
             const steps: i32 = @intCast(std.math.clamp(-@divTrunc(delta, 120), -100, 100));
-            const n: i32 = @intCast(@min(count, 10000));
+            const n: i32 = @intCast(@min(count, max_rows));
             pd.top = std.math.clamp(pd.top + (if (steps == 0) (if (delta > 0) @as(i32, -1) else 1) else steps), 0, @max(n - g.rows, 0));
             repaint(w);
             return .{ .int = 1 };
@@ -709,7 +790,7 @@ fn listAction(w: *Widget, act: Action, argv: []const Value) ztcl.Error!Value {
                 if (act == .down and !w.state.disabled) try post(w);
                 return .{ .int = 1 };
             }
-            const n: i32 = @intCast(@min(count, 10000));
+            const n: i32 = @intCast(@min(count, max_rows));
             pd.active = std.math.clamp(pd.active + (if (act == .down) @as(i32, 1) else -1), 0, n - 1);
             reveal(pd, rowsWanted(w, count), count);
             repaint(w);

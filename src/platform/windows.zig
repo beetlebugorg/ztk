@@ -329,6 +329,7 @@ pub const Win32 = struct {
         .requestFrame = vRequestFrame,
         .windowOrigin = vWindowOrigin,
         .screenSize = vScreenSize,
+        .popupArea = vPopupArea,
         .moveWindow = vMoveWindow,
         .placeCorner = vPlaceCorner,
         .spellCheck = vSpellCheck,
@@ -473,6 +474,29 @@ pub const Win32 = struct {
         x = @max(@min(x, work.right - w), work.left);
         y = @max(@min(y, work.bottom - h), work.top);
         return .{ .x = x, .y = y };
+    }
+
+    /// The work area of the monitor at a point of the client area of a
+    /// window, where `createPopup` places a popup.
+    fn vPopupArea(ptr: *anyopaque, w: *Window, at: geom.Point) ?geom.Rect {
+        const b: *Win32 = @ptrCast(@alignCast(ptr));
+        const rec = b.recOf(w) orelse return null;
+        const scale = w.scale;
+        var org: w32.POINT = .{};
+        if (w32.ClientToScreen(rec.hwnd, &org) == 0) return null;
+        const pt: w32.POINT = .{
+            .x = org.x + @as(c_int, @intFromFloat(@round(@as(f32, @floatFromInt(at.x)) * scale))),
+            .y = org.y + @as(c_int, @intFromFloat(@round(@as(f32, @floatFromInt(at.y)) * scale))),
+        };
+        var mi: w32.MONITORINFO = .{};
+        if (w32.GetMonitorInfoW(w32.MonitorFromPoint(pt, w32.MONITOR_DEFAULTTONEAREST), &mi) == 0) return null;
+        const px = struct {
+            fn f(v: c_int, sc: f32) i32 {
+                return @intFromFloat(@floor(@as(f32, @floatFromInt(v)) / sc));
+            }
+        }.f;
+        const r = mi.rcWork;
+        return .{ .x = px(r.left - org.x, scale), .y = px(r.top - org.y, scale), .w = px(r.right - r.left, scale), .h = px(r.bottom - r.top, scale) };
     }
 
     /// Makes the popup window of a popover: owned by the window of its
