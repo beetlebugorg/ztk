@@ -83,6 +83,23 @@ check "save" $::panel::saved "Saved Ada, 6 km"
 pause 100
 check "the keyboard hides after save" [dict get [ztk::keyboard state] visible] 0
 
+# The number field shows the digits, and takes two digits only.
+tap {*}[mid .body.form.name]
+pause 100
+check "a text field shows the letters" [dict get [ztk::keyboard state] page] letters
+tap {*}[mid .body.form.km.v]
+pause 100
+check "a number field shows the digits" [dict get [ztk::keyboard state] page] digits
+.body.form.km.v delete 0 end
+foreach c {x 4 2 7} { ztk::inject . text $c; update }
+check "the number field takes two digits" [.body.form.km.v get] 42
+tap {*}[mid .body.form.km.plus]
+check "the button counts from the typed number" $::panel::km 43
+.body.form.km.v delete 0 end
+tap {*}[mid .body.form.save]
+check "an empty number saves as 0" $::panel::saved "Saved Ada, 0 km"
+pause 100
+
 # The live page draws a chart that moves.
 tap {*}[mid .tabs.live]
 pause 300

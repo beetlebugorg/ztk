@@ -1,6 +1,6 @@
 # Touch panel
 
-An app for a touch screen of 800 by 480, the size of the common small HDMI panels: a list that a finger scrolls and lets glide, a long press that marks a row, a form with the keyboard of the screen, a live chart, and a canvas that each finger draws on. A tab bar at the bottom and a swipe on the title move between the pages. Each target is at least 56 pixels high, and nothing shows only on a hover.
+An app for a touch screen of 800 by 480, the size of the common small HDMI panels: a list that a finger scrolls and lets glide, a long press that marks a row, a form with text fields and a number field and the keyboard of the screen, a live chart, and a canvas that each finger draws on. A tab bar at the bottom and a swipe on the title move between the pages. Each target is at least 56 pixels high, and nothing shows only on a hover.
 
 On a desktop:
 

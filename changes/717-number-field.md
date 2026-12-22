@@ -1,0 +1,1 @@
+- **The form of `examples/touch-panel/` has a number field** (#717): the distance is an entry with `ztk::keyboard field -inputtype number`, so a tap on it shows the digits only. The page of `ztk::keyboard` lists Windows, macOS, Wayland, the web, and iOS as tested.

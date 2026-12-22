@@ -83,7 +83,8 @@ entry .body.form.note -width 24
 label .body.form.ls -text "Distance, km" -anchor w
 frame .body.form.km
 button .body.form.km.minus -text "−" -width 3 -command {panel::km -1}
-label .body.form.km.v -textvariable ::panel::km -width 4
+entry .body.form.km.v -textvariable ::panel::km -width 4 -justify center \
+    -validate key -validatecommand {regexp {^[0-9]{0,2}$} %P}
 button .body.form.km.plus -text "+" -width 3 -command {panel::km 1}
 pack .body.form.km.minus .body.form.km.v .body.form.km.plus -side left -fill y
 button .body.form.save -text "Save" -command panel::save
@@ -95,6 +96,8 @@ grid .body.form.save .body.form.saved -sticky w -pady 6
 grid columnconfigure .body.form 1 -weight 1
 ztk::keyboard field .body.form.name -inputtype text
 ztk::keyboard field .body.form.note -inputtype text
+# The number field shows the digits only.
+ztk::keyboard field .body.form.km.v -inputtype number
 set ::panel::km 5
 set ::panel::saved ""
 
@@ -167,10 +170,13 @@ proc panel::star {i} {
 
 proc panel::km {d} {
     variable km
-    set km [expr {max(0, min(99, $km + $d))}]
+    # The field can be empty, and `scan` reads 08 as 8.
+    if {[scan $km %d n] != 1} { set n 0 }
+    set km [expr {max(0, min(99, $n + $d))}]
 }
 
 proc panel::save {} {
+    km 0
     set n [string trim [.body.form.name get]]
     set ::panel::saved [expr {$n eq "" ? "A name, please" : "Saved $n, $::panel::km km"}]
     focus .

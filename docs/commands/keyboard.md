@@ -233,12 +233,13 @@ bind . <<KeyboardHidden>> {.form configure -pady 0}
 | Platform | Works |
 |---|---|
 | Linux, direct | Yes, on by default |
-| Windows | Untested; it needs `-mode on` |
-| macOS | Untested; it needs `-mode on` |
-| Linux, Wayland | Untested; it needs `-mode on` |
+| Windows | Yes, with `-mode on` |
+| macOS | Yes, with `-mode on` |
+| Linux, Wayland | Yes, with `-mode on` |
 | Linux, X11 | Untested; it needs `-mode on` |
-| Web | Untested; it needs `-mode on` |
-| iOS, Android | Untested; it needs `-mode on`, and the keyboard of the system is the default |
+| Web | Yes, with `-mode on` |
+| iOS | Yes, with `-mode on`; the keyboard of the system is the default |
+| Android | Untested; it needs `-mode on`, and the keyboard of the system is the default |
 | Headless | Yes, with `-mode on` |
 
 ## Example
