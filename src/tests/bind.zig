@@ -723,6 +723,12 @@ test "bind: the counts of Double and Triple, as in wish" {
         .{ "ev <Double-Key> Key-a Key-b Key-b Key-a Key-a", "3 5" },
         .{ "ev <Triple-Key> Key-a Key-b Key-a Key-b", "" },
         .{ "ev <Double-Key> Key-a Key-Shift_L Key-a", "" },
+        // The same key with and without Shift is one key.
+        .{ "ev <Double-Key> Key-a Key-A Key-b Key-B", "2 4" },
+        .{ "ev <Double-Key> Key-1 Key-exclam", "2" },
+        .{ "ev <Double-a> Key-A Key-a", "2" },
+        .{ "ev <Double-A> Key-a Key-A Key-a", "2" },
+        .{ "ev <Triple-a> Key-a Key-A Key-a", "3" },
         .{ "ev <Double-KeyRelease> Key-a KeyRelease-a Key-b KeyRelease-b Key-b KeyRelease-b", "6" },
         .{ "ev <Double-KeyRelease-a> KeyRelease-a Key-b KeyRelease-a", "3" },
         // Double of any button counts each button, near the last press.

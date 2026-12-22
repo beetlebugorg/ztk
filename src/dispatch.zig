@@ -28,7 +28,7 @@ const WidgetEvent = bind.WidgetEvent;
 const Value = ztcl.Value;
 
 /// The last event of one kind, a press or a release of a button or of a
-/// key: its window (the serial of the widget), its button or key symbol,
+/// key: its window (the serial of the widget), its button or key code,
 /// its place on the screen, its time, its count, and the count of the
 /// events of its kind for any button.
 const Last = struct { win: u64 = 0, detail: u32 = 0, x: i32 = 0, y: i32 = 0, time_ms: u32 = 0, count: u8 = 0, any: u8 = 0 };
@@ -553,7 +553,9 @@ fn countEvent(app: *App, ev: *WidgetEvent) void {
     // 11 to 16 pixels in recorded double taps on two touch panels.
     const slop: u32 = if (app.dispatch.gesture.mode != .none) touch_click_slop else 5;
     const c = &last[kind];
-    const detail: u32 = if (button) ev.button else ev.keysym;
+    // `a` and `A` are one key: Tk compares the key codes. An event with no
+    // key code has its key symbol. The high bit keeps the two apart.
+    const detail: u32 = if (button) ev.button else if (ev.keycode != 0) ev.keycode | 1 << 31 else ev.keysym;
     const near = c.win == ev.widget.serial and ev.time_ms -% c.time_ms <= 500 and
         (!button or (@abs(ev.root_x -| c.x) <= slop and @abs(ev.root_y -| c.y) <= slop));
     ev.count = if (near and c.detail == detail) @min(c.count + 1, 4) else 1;
