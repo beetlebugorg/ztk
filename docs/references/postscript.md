@@ -6,7 +6,7 @@ PostScript Language Reference, third edition, Adobe Systems, 1999.
 
 **License:** a published manual.
 
-**How ztk uses it:** `canvas postscript` writes paths, strokes, fills, `rectfill`, the standard fonts, and the `ISOLatin1Encoding` of Level 2, as the manual gives them. The procedures in the prolog of the page are ztk's own.
+**How ztk uses it:** `canvas postscript` writes paths, strokes, fills, `rectfill`, the standard fonts, and the `ISOLatin1Encoding` of Level 2, as the manual gives them. A gradient is a `shfill` of a shading of type 2 or 3 of Level 3, with functions of type 2 and 3, and an image of an item reads its data with the filter `ASCIIHexDecode`. The procedures in the prolog of the page are ztk's own.
 
 ## Encapsulated PostScript and the comments
 
