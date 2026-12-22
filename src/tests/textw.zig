@@ -1391,3 +1391,18 @@ test "textw: a new -maxundo drops the oldest steps (ztk#2503)" {
         .{ "set n 0; while {![catch {.t edit undo}]} {incr n}; list $n [.t get 1.0 end-1c]", "2 ab" },
     });
 }
+
+test "textw: tag add and tag remove stop at an empty range (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abcdefghij; proc A args {.t tag delete a; .t tag add a {*}$args; .t tag ranges a}; proc D args {.t tag add a 1.0 end; .t tag remove a {*}$args; .t tag ranges a}");
+    try expectEvals(&h, &.{
+        .{ "A 1.4 1.2 1.0 1.1", "" },
+        .{ "A 1.0 1.1 1.4 1.2 1.6 1.7", "1.0 1.1" },
+        .{ "A 1.0 1.1 1.2 1.2 1.6 1.7", "1.0 1.1" },
+        .{ "A 1.4 1.2 bad", "" },
+        .{ "D 1.4 1.2 1.0 1.1", "1.0 2.0" },
+        .{ "D 1.0 1.1 1.4 1.2 1.6 1.7", "1.1 2.0" },
+    });
+}
