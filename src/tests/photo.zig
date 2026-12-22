@@ -602,3 +602,29 @@ test "photo: a label asks for the new size when its photo changes size (ztk#2438
     _ = try h.eval("ttk::label .t -image p -padding 0; pack .t; update; p configure -width 200 -height 60; update");
     try t.expectEqualStrings("200 60", try h.eval("list [winfo reqwidth .t] [winfo reqheight .t]"));
 }
+
+test "photo: inuse sees canvas states, texts, menus, treeviews, image lists, and elements (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("image create photo i -width 5 -height 5; image create photo j -width 5 -height 5; proc use {} { list [image inuse i] [image inuse j] }");
+    // The answers of wish 8.6.16 and 9.1.0.
+    try expectAll(&h, &.{
+        .{ "canvas .c; .c create image 5 5 -activeimage i -disabledimage j; use", "1 1" },
+        .{ ".c itemconfigure 1 -activeimage {}; use", "0 1" },
+        .{ ".c delete 1; use", "0 0" },
+        .{ "text .t; .t image create end -image i; use", "1 0" },
+        .{ ".t image configure 1.0 -image j; use", "0 1" },
+        .{ ".t delete 1.0 end; use", "0 0" },
+        .{ "menu .m -tearoff 0; .m add command -image i; .m add checkbutton -selectimage j; use", "1 1" },
+        .{ ".m delete 0; use", "0 1" },
+        .{ "destroy .m; use", "0 0" },
+        .{ "ttk::treeview .v -columns a; .v insert {} end -id x -image i; use", "1 0" },
+        .{ ".v item x -image {}; .v heading a -image i; .v tag configure q -image j; use", "0 0" },
+        .{ "destroy .v; use", "0 0" },
+        .{ "ttk::label .l -image {i active j}; use", "1 1" },
+        .{ ".l configure -image {i {active !disabled} j}; use", "1 1" },
+        .{ ".l configure -image {}; use", "0 0" },
+        .{ "ttk::style element create E image {j active i}; use", "1 1" },
+    });
+}

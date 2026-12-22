@@ -617,6 +617,16 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64
     return it.failCode("TK MENU INDEX", "bad menu entry index \"{s}\"", .{text});
 }
 
+/// True when an entry of the menu `w` has the image `name` as `-image` or
+/// `-selectimage`.
+pub fn usesImage(w: *Widget, name: []const u8) bool {
+    if (w.class != &class or w.data == null) return false;
+    for (data(w).entries.items) |*en| {
+        if (std.mem.eql(u8, en.get(.image), name) or std.mem.eql(u8, en.get(.selectimage), name)) return true;
+    }
+    return false;
+}
+
 fn entryAt(w: *Widget, i: i64) ?*Entry {
     const d = data(w);
     if (i < 0 or i >= d.entries.items.len) return null;
