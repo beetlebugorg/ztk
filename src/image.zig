@@ -1695,12 +1695,18 @@ fn putPx(p: *Photo, x: i64, y: i64, c: [4]u8, overlay: bool) void {
 
 /// The integers after the option at `argv[k]`, at most `max`: the read
 /// stops at the first word that is not an integer. Gives the count and
-/// moves `k` to the last integer.
+/// moves `k` to the last integer. An integer has 32 bits, as the `int` of
+/// Tcl: a larger one is an error, and one from 2,147,483,648 to
+/// 4,294,967,295 gives the negative number with the same bits.
 fn readInts(it: *ztcl.Interp, argv: []const Value, k: *usize, out: []i64) ztcl.Error!usize {
     var n: usize = 0;
     while (n < out.len and k.* + 1 < argv.len) : (n += 1) {
-        const v = std.fmt.parseInt(i64, try it.str(argv[k.* + 1]), 10) catch break;
-        out[n] = v;
+        const v = std.fmt.parseInt(i64, try it.str(argv[k.* + 1]), 10) catch |e| {
+            if (e == error.Overflow) return options.overflow(it);
+            break;
+        };
+        if (v < std.math.minInt(i32) or v > std.math.maxInt(u32)) return options.overflow(it);
+        out[n] = @as(i32, @truncate(v));
         k.* += 1;
     }
     return n;

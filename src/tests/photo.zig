@@ -602,3 +602,24 @@ test "photo: a label asks for the new size when its photo changes size (ztk#2438
     _ = try h.eval("ttk::label .t -image p -padding 0; pack .t; update; p configure -width 200 -height 60; update");
     try t.expectEqualStrings("200 60", try h.eval("list [winfo reqwidth .t] [winfo reqheight .t]"));
 }
+
+test "photo: copy with integers of more than 32 bits gives the errors of wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("image create photo a -width 4 -height 4; image create photo b; proc go args {list [catch {b copy a {*}$args} m] $m [image width b] [image height b]}");
+    const big = "1 {integer value too large to represent} 0 0";
+    for ([_][]const u8{ "9223372036854775807", "9223372036854775807 1", "1 9223372036854775807", "-9223372036854775808", "4294967296", "99999999999999999999" }) |v| {
+        for ([_][]const u8{ "-subsample", "-zoom", "-to", "-from" }) |o| {
+            var buf: [120]u8 = undefined;
+            try t.expectEqualStrings(big, try h.eval(try std.fmt.bufPrint(&buf, "go {s} {s}", .{ o, v })));
+        }
+    }
+    try t.expectEqualStrings("1 {ARITH IOVERFLOW {integer value too large to represent}}", try h.eval("list [catch {b copy a -subsample 4294967296}] $::errorCode"));
+    // 32 bits hold these: the high half is negative, as in wish.
+    try t.expectEqualStrings("1 {value(s) for the -zoom option must be positive} 0 0", try h.eval("go -zoom 2147483648"));
+    try t.expectEqualStrings("1 {value(s) for the -from option must be non-negative} 0 0", try h.eval("go -from 0 0 2147483648 3"));
+    try t.expectEqualStrings("0 {} 3 3", try h.eval("go -zoom 2147483647 -to 0 0 3 3"));
+    try t.expectEqualStrings("0 {} 3 3", try h.eval("go -subsample 2147483647"));
+    try t.expectEqualStrings("0 {} 3 3", try h.eval("go -subsample -2147483648"));
+}
