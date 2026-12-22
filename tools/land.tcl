@@ -118,7 +118,7 @@ namespace eval land {
             {package-paths}
         }
         speed {
-            {src/render/** src/scene.zig src/text/** src/image*.zig src/css/** src/widgets/label.zig
+            {src/render/** src/canvas/** src/scene.zig src/text/** src/image*.zig src/css/** src/widgets/label.zig
              src/platform/headless.zig tools/speed-guard.tcl tools/speed-floor.txt build.zig build.zig.zon}
             {speed}
         }

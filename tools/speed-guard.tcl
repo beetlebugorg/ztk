@@ -18,8 +18,16 @@
 #   photo  a label with a photo of the gradient, made once
 #   fill   a label with a photo of two flat colors
 #   slant  a canvas with 48 slanted filled polygons that cover it (ztk#2474)
-# Each time is the fastest of 15 snapshots, after 3 that are not counted:
-# the fastest is the steadiest on a busy machine.
+#   items  a canvas with 10 000 rectangles in view (ztk#1240)
+#   change the same canvas, with 1 000 items that change their fill before
+#          each snapshot
+#   find   5 000 searches of a small area in that canvas, with no snapshot
+#   move   50 000 moves of one item of that canvas, with no snapshot
+# Each time is the fastest of 15 runs, after 3 that are not counted: the
+# fastest is the steadiest on a busy machine. A flat frame is timed next to
+# each run, so the two times of a ratio come from the same moment. `check`
+# times a case that is over its limit up to 2 times more, and takes the
+# least ratio: a slow build is slow each time, and a busy machine is not.
 
 set mode [lindex $argv 0]
 set floor_file [lindex $argv 1]
@@ -33,23 +41,36 @@ frame .f
 pack .f -fill both -expand 1
 label .l -borderwidth 0 -highlightthickness 0
 ztk::class .f add grad3
+# The window of the flat frame that each case is timed against.
+toplevel .flat
+wm geometry .flat 800x1280
+frame .flat.f
+pack .flat.f -fill both -expand 1
+ztk::class .flat.f add flat
 update
 image create photo photo -data [ztk::snapshot .]
 image create photo fill -width 800 -height 1280
 fill put #3366cc -to 0 0 800 1280
 fill put #cc6633 -to 0 0 400 640
 
-# The fastest time of a snapshot, in microseconds.
-proc timeIt {} {
+# The fastest time of BODY in microseconds, by default of a snapshot, and
+# the fastest time of a flat frame between the runs of it.
+proc timeIt {{body {ztk::snapshot .}}} {
     update
-    for {set i 0} {$i < 3} {incr i} { ztk::snapshot . }
+    for {set i 0} {$i < 3} {incr i} { eval $body; ztk::snapshot .flat }
     set ts {}
+    set fs {}
     for {set i 0} {$i < 15} {incr i} {
         set t0 [clock microseconds]
-        ztk::snapshot .
+        eval $body
         lappend ts [expr {[clock microseconds] - $t0}]
+        # The paint of the other window is no part of the flat frame.
+        ztk::snapshot .flat
+        set t0 [clock microseconds]
+        ztk::snapshot .flat
+        lappend fs [expr {[clock microseconds] - $t0}]
     }
-    return [lindex [lsort -integer $ts] 0]
+    return [list [lindex [lsort -integer $ts] 0] [lindex [lsort -integer $fs] 0]]
 }
 
 proc frameCase {k} {
@@ -67,6 +88,7 @@ proc photoCase {p} {
 
 proc slantCase {} {
     place forget .l
+    destroy .c
     canvas .c -highlightthickness 0 -background white
     place .c -x 0 -y 0 -width 800 -height 1280
     for {set i 0} {$i < 48} {incr i} {
@@ -77,14 +99,58 @@ proc slantCase {} {
     return [timeIt]
 }
 
-set t(flat) [frameCase flat]
-set t(grad2) [frameCase grad2]
-set t(grad3) [frameCase grad3]
-set t(photo) [photoCase photo]
-set t(fill) [photoCase fill]
-set t(slant) [slantCase]
-set cases {grad2 grad3 photo fill slant}
-foreach k $cases { set r($k) [format %.2f [expr {double($t($k)) / $t(flat)}]] }
+# The canvas of the cases items, change, find, and move: 100 by 100
+# rectangles of 7 by 12 pixels.
+proc gridCanvas {} {
+    if {[winfo exists .c] && [llength [.c find all]] == 10000} return
+    place forget .l
+    destroy .c
+    canvas .c -highlightthickness 0 -background white
+    place .c -x 0 -y 0 -width 800 -height 1280
+    set coords {}
+    for {set i 0} {$i < 10000} {incr i} {
+        set x [expr {8 * ($i % 100)}]
+        set y [expr {12.8 * ($i / 100)}]
+        lappend coords $x $y [expr {$x + 7}] [expr {$y + 12}]
+    }
+    .c bulk create rectangle $coords -fill #3366cc -outline ""
+}
+
+# Times the case K, and gives the time and its ratio to a flat frame.
+proc runCase {k} {
+    switch -- $k {
+        grad2 - grad3 { set r [frameCase $k] }
+        photo - fill { set r [photoCase $k] }
+        slant { set r [slantCase] }
+        items { gridCanvas; set r [timeIt] }
+        change {
+            gridCanvas
+            set r [timeIt {
+                set c [lindex {#cc6633 #33cc66} [expr {[incr ::step] % 2}]]
+                for {set k 1} {$k <= 10000} {incr k 10} { .c itemconfigure $k -fill $c }
+                ztk::snapshot .
+            }]
+        }
+        find {
+            gridCanvas
+            set r [timeIt {
+                for {set k 0} {$k < 5000} {incr k} { .c find overlapping [expr {$k % 500}] [expr {$k % 500}] [expr {$k % 500 + 20}] [expr {$k % 500 + 20}] }
+            }]
+        }
+        move {
+            gridCanvas
+            set r [timeIt {
+                for {set k 0} {$k < 50000} {incr k} { .c move 5050 [expr {$k % 2 ? 1 : -1}] 0 }
+            }]
+        }
+    }
+    lassign $r time flat
+    return [list $time [format %.2f [expr {double($time) / $flat}]]]
+}
+
+set step 0
+set cases {grad2 grad3 photo fill slant items change find move}
+foreach k $cases { lassign [runCase $k] t($k) r($k) }
 
 switch -- $mode {
     record {
@@ -105,15 +171,16 @@ switch -- $mode {
         set bad 0
         foreach k $cases {
             set f [dict get $floor $k]
+            for {set again 0} {$again < 2 && $r($k) > $f * $limit} {incr again} {
+                set r($k) [expr {min($r($k), [lindex [runCase $k] 1])}]
+            }
             set ok [expr {$r($k) <= $f * $limit}]
             if {!$ok} { incr bad }
             puts [format "%-6s %6.2f  floor %5.2f  %s" $k $r($k) $f [expr {$ok ? "ok" : "SLOW: more than $limit times the floor"}]]
         }
-        puts "flat   $t(flat) us"
         exit [expr {$bad > 0}]
     }
     default {
-        puts "flat   $t(flat) us"
         foreach k $cases { puts [format "%-6s %6.2f  (%d us)" $k $r($k) $t($k)] }
     }
 }
