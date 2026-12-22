@@ -51,21 +51,86 @@ fn layerOf(scene: *const Scene, q: *const raster.Quad) u16 {
 /// layer as `renderRegionFrom` draws them, and each run of a layer
 /// through its map, in the order of the list.
 pub fn renderLayers(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) void {
+    renderLayersIn(scene, atlas_ptr, out, .{ 0, 0, @intCast(out.width), @intCast(out.height) });
+}
+
+/// `renderLayers` in the rows of REGION only: the clear, the runs with no
+/// layer, and each run of a layer with its clip cut to REGION. Only a
+/// scene whose layers each map their quads (`bandable`) can draw in parts.
+fn renderLayersIn(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect) void {
     var exts: [max_exts]raster.Ext = undefined;
     const pages = pagesOf(scene, atlas_ptr, &exts);
-    const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
     const quads = scene.quads.items;
-    raster.renderRegionFrom(&.{}, scene.clear, true, pages, out.*, full);
+    raster.renderRegionFrom(&.{}, scene.clear, true, pages, out.*, region);
     var i: usize = 0;
     while (i < quads.len) {
         const layer = layerOf(scene, &quads[i]);
         var j = i + 1;
         while (j < quads.len and layerOf(scene, &quads[j]) == layer) j += 1;
         if (layer == 0) {
-            raster.renderRegionFrom(quads[i..j], scene.clear, false, pages, out.*, full);
-        } else drawRun(quads[i..j], scene.xformOf(quads[i].node).?, scene.clear[3] < 1, pages, out);
+            raster.renderRegionFrom(quads[i..j], scene.clear, false, pages, out.*, region);
+        } else {
+            var x = scene.xformOf(quads[i].node).?;
+            x.clip = cutClip(x.clip, region);
+            // An empty cut keeps the edge of the clip, which can round to
+            // a row of another band.
+            if (x.clip[2] > 0 and x.clip[3] > 0) drawRun(quads[i..j], x, scene.clear[3] < 1, pages, out);
+        }
         i = j;
     }
+}
+
+/// The clip C (x, y, w, h) cut to the rect R (x0, y0, x1, y1).
+fn cutClip(c: [4]f32, r: raster.Rect) [4]f32 {
+    const x0 = @max(c[0], @as(f32, @floatFromInt(r[0])));
+    const y0 = @max(c[1], @as(f32, @floatFromInt(r[1])));
+    const x1 = @min(c[0] + c[2], @as(f32, @floatFromInt(r[2])));
+    const y1 = @min(c[1] + c[3], @as(f32, @floatFromInt(r[3])));
+    return .{ x0, y0, @max(x1 - x0, 0), @max(y1 - y0, 0) };
+}
+
+/// Whether each run of a layer of SCENE maps its quads one by one
+/// (`raster.drawMapped`), which reads no pixel: then each band of rows
+/// draws alone. A scene with a backdrop, or a run with a ramp or a mesh draws a picture of the whole
+/// layer first (`drawLayer`), so its scene draws on one thread.
+fn bandable(scene: *const Scene) bool {
+    // A backdrop reads the pixels under it, which another band can draw.
+    if (scene.backdrops.items.len > 0) return false;
+    for (scene.quads.items) |*q| {
+        if (layerOf(scene, q) != 0 and !raster.mappedKind(q.kind)) return false;
+    }
+    return true;
+}
+
+/// `renderLayers` with the rows split into bands, one thread for each,
+/// as `renderBands` splits them. Each pixel gets the value of a draw on
+/// one thread.
+/// Gives the count of threads that drew.
+pub fn renderLayerBands(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, threads: u32) u32 {
+    const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
+    if (comptime @import("builtin").single_threaded) {
+        renderLayersIn(scene, atlas_ptr, out, full);
+        return 1;
+    }
+    const rows: u32 = out.height;
+    const n: u32 = @max(1, @min(@min(threads, max_bands), rows / 64));
+    if (n <= 1 or !bandable(scene)) {
+        renderLayersIn(scene, atlas_ptr, out, full);
+        return 1;
+    }
+    var handles: [max_bands]?std.Thread = @splat(null);
+    var bands: [max_bands]raster.Rect = undefined;
+    for (0..n) |i| {
+        const y0: i32 = @intCast(rows * i / n);
+        const y1: i32 = @intCast(rows * (i + 1) / n);
+        bands[i] = .{ 0, y0, full[2], y1 };
+    }
+    for (1..n) |i| handles[i] = std.Thread.spawn(.{}, renderLayersIn, .{ scene, atlas_ptr, out, bands[i] }) catch null;
+    renderLayersIn(scene, atlas_ptr, out, bands[0]);
+    for (1..n) |i| {
+        if (handles[i]) |h| h.join() else renderLayersIn(scene, atlas_ptr, out, bands[i]);
+    }
+    return n;
 }
 
 /// Draws a run of the quads of one layer through its map X: each quad
@@ -830,3 +895,58 @@ test "cpu: the tiles of the areas cover each pixel of them one time" {
     }
     try std.testing.expectEqual(@as(i64, areas * 4 * 480 + 800 * 470), sum);
 }
+
+test "cpu: a scene with layers drawn in bands has the bytes of a draw on one thread" {
+    // Boxes with radii, borders, alpha, and a gradient on the base, in
+    // a turned layer, and in a zoomed layer with a clip; heights of
+    // 1-row bands, odd heights, and a height with one band.
+    const gpa = std.testing.allocator;
+    for ([_]u32{ 128, 131, 257, 64, 7 }) |h| {
+        for ([_]bool{ true, false }) |opaque_bg| {
+            var scene: Scene = .{};
+            defer scene.deinit(gpa);
+            scene.reset(190, h);
+            if (!opaque_bg) scene.clear = .{ 0, 0, 0, 0 };
+            var b = scene_mod.Builder.init(gpa, &scene, 1);
+            const hi: i32 = @intCast(h);
+            try b.box(.{ .x = 3, .y = 2, .w = 180, .h = hi - 4 }, .{ .fill = .{ .r = 200, .g = 220, .b = 240 }, .fill2 = .{ .r = 20, .g = 40, .b = 90 } });
+            const c = @cos(@as(f32, 0.4));
+            const sn = @sin(@as(f32, 0.4));
+            try b.pushTransform(.{ c, sn, -sn, c, 60, -10 });
+            for (0..30) |i| {
+                const k: i32 = @intCast(i);
+                try b.box(.{ .x = @mod(k * 37, 150), .y = @mod(k * 23, hi + 20) - 10, .w = 25, .h = 14 }, .{ .fill = .{ .r = @intCast(i * 8), .g = 90, .b = 40, .a = 180 }, .radii = .{ 4, 4, 4, 4 }, .border = .{ 1, 2, 1, 2 } });
+            }
+            b.popTransform();
+            b.pushClip(.{ .x = 10, .y = 5, .w = 150, .h = @max(hi - 20, 1) });
+            try b.pushTransform(.{ 2.5, 0, 0, 2.5, -30, -7 });
+            for (0..20) |i| {
+                const k: i32 = @intCast(i);
+                try b.box(.{ .x = @mod(k * 11, 70), .y = @mod(k * 7, @max(@divTrunc(hi, 2), 1)), .w = 6, .h = 5 }, .{ .fill = .{ .r = 30, .g = @intCast(i * 12), .b = 200, .a = 140 }, .radii = .{ 2, 2, 2, 2 } });
+            }
+            b.popTransform();
+            b.popClip();
+            // A clip with edges between pixels in the last band: each band
+            // above it cuts it to nothing.
+            b.pushClipIn(.{ 4.5, @as(f32, @floatFromInt(h)) - 3.5, 100.25, 0.5 }, .{ .x = 0, .y = 0, .w = 190, .h = hi });
+            try b.pushTransform(.{ 1, 0.1, 0, 1, 0, 0 });
+            try b.box(.{ .x = 0, .y = 0, .w = 120, .h = hi }, .{ .fill = .{ .r = 250, .g = 0, .b = 0, .a = 100 } });
+            b.popTransform();
+            b.popClip();
+            try std.testing.expect(scene.hasXforms() and bandable(&scene));
+            const px = try gpa.alloc(u8, 190 * h * 4);
+            defer gpa.free(px);
+            const one = try gpa.alloc(u8, 190 * h * 4);
+            defer gpa.free(one);
+            var a: Image = .{ .width = 190, .height = h, .pixels = one };
+            _ = renderLayerBands(&scene, null, &a, 1);
+            for ([_]u32{ 2, 3, 8 }) |n| {
+                @memset(px, 0x5a);
+                var o: Image = .{ .width = 190, .height = h, .pixels = px };
+                _ = renderLayerBands(&scene, null, &o, n);
+                try std.testing.expectEqualSlices(u8, one, px);
+            }
+        }
+    }
+}
+

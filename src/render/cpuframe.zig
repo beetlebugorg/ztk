@@ -139,10 +139,10 @@ pub const Back = struct {
         // fallback.
         if (mapped) {
             var out = back;
-            cpu.renderLayers(scene, atlas, &out);
+            const threads = cpu.renderLayerBands(scene, atlas, &out, if (@as(u64, width) * height >= band_pixels) cpuThreads() else 1);
             b.seq += 1;
             b.hist[@intCast(b.seq % b.hist.len)] = damage;
-            return .{ .damage = damage, .threads = 1 };
+            return .{ .damage = damage, .threads = threads };
         }
         const on_gpu = gpu: {
             var out = back;
