@@ -237,7 +237,6 @@ fn doMove(w: *Widget, how: Move, select: bool) void {
 fn deleteSel(w: *Widget) bool {
     const r = selRange(w) orelse return false;
     text.deleteText(w, r[0], r[1]);
-    selectionChanged(w);
     return true;
 }
 

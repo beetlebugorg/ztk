@@ -1,0 +1,1 @@
+- **`text` `<<Selection>>`** (ztk#2503): a delete of selected text by a script sends the event, as in Tk.

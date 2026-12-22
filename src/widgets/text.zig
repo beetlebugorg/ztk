@@ -857,6 +857,12 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
         for (d.buf.tags.order.items) |t| t.remove(w.app.gpa, z, d.buf.end()) catch {};
     }
     if (!a.lt(z)) return;
+    // Tk also sends the event when the selection starts at the end of the
+    // range.
+    for (d.buf.tags.find("sel").?.ranges.items) |r| if (!z.lt(r.a) and a.lt(r.z)) {
+        textbind.selectionEvent(w);
+        break;
+    };
     if (recording(w)) {
         var out: std.ArrayList(u8) = .empty;
         defer out.deinit(w.app.gpa);
@@ -910,11 +916,15 @@ pub fn insertText(w: *Widget, p: Pos, s: []const u8) ztcl.Error!Pos {
         w.app.historyChanged(w);
         undoStackChanged(w);
     }
+    // A text inside the selection makes the selection longer.
+    const in_sel = if (d.buf.tags.find("sel")) |t| t.has(p) and !p.eql(d.buf.start()) and t.has(d.buf.backward(p, 1)) else false;
     const gen = d.buf.gen;
     const e = try insertRaw(w, p, s);
+    if (d.buf.gen == gen) return e;
     // As in Tk, the undo of a delete that had only embeds inserts an
     // empty text, which is no edit.
-    if (d.buf.gen != gen and s.len > 0) countEdit(w);
+    if (s.len > 0) countEdit(w);
+    if (in_sel) textbind.selectionChanged(w);
     return e;
 }
 
@@ -966,10 +976,7 @@ pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
         };
     }
     _ = data(w);
-    // A text inside the selection makes the selection longer.
-    const in_sel = if (d.buf.tags.find("sel")) |t| t.has(p) and !p.eql(d.buf.start()) and t.has(d.buf.backward(p, 1)) else false;
     const e = d.buf.insert(p, s) catch return error.OutOfMemory;
-    if (in_sel) textbind.selectionChanged(w);
     textembed.shiftInsert(w, p, e);
     textview.noteTextEdit(w, p.line, 1, e.line - p.line + 1);
     for (tops, ps[0..tops.len]) |t, v| if (t) |tp| {
