@@ -895,6 +895,28 @@ test "portal: an open over a fake bus gives the file of the response" {
     try t.expectEqualStrings("/srv/data/report 1.csv", res.paths[0]);
 }
 
+test "portal: a read 600 ms after the start of the budget on a bus that answers" {
+    const linux = std.os.linux;
+    var fds: [2]i32 = undefined;
+    if (@as(isize, @bitCast(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds))) < 0) return error.SkipZigTest;
+    var b: dbus.Budget = .{};
+    var ts: linux.timespec = .{ .sec = 0, .nsec = 600 * std.time.ns_per_ms };
+    _ = linux.nanosleep(&ts, null);
+    const th = try std.Thread.spawn(.{}, fakeBus, .{fds[1]});
+    defer {
+        th.join();
+        _ = linux.close(fds[1]);
+    }
+    const end = b.begin() orelse return error.TestUnexpectedResult;
+    const conn = try dbus.Conn.fromFdWith(t.allocator, fds[0], .{ .deadline_us = end });
+    defer conn.deinit();
+    conn.deadline_us = end;
+    const look = appearance(t.allocator, conn) orelse return error.TestUnexpectedResult;
+    b.finish(conn.timed_out);
+    try t.expect(look.dark);
+    try t.expect(!b.spent());
+}
+
 test "portal: the appearance over a fake bus has the scheme and the accent" {
     const linux = std.os.linux;
     var fds: [2]i32 = undefined;
