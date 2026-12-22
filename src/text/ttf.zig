@@ -10,7 +10,8 @@
 //! checks its offset against the length of the data, so a bad or cut font
 //! gives `error.BadFont` and never a read outside the data. The limits
 //! are 16 384 points for one glyph, 64 kerning subtables, and 8 levels
-//! of composite glyphs. A font with CFF outlines gives
+//! of composite glyphs. The outlines of a font with the table `CFF ` in
+//! place of `glyf` come from cff.zig. A font with the table `CFF2` gives
 //! `error.Unsupported`, and so does a font with variation tables, except
 //! through `initVariable`: its outlines at a point on the axes come from
 //! `outlineAt` with the deltas of `gvar` (vary.zig).
@@ -25,6 +26,7 @@
 const std = @import("std");
 pub const vary = @import("vary.zig");
 const morx_mod = @import("morx.zig");
+const cff_mod = @import("cff.zig");
 
 pub const Point = struct { x: f32, y: f32, on_curve: bool };
 
@@ -472,6 +474,9 @@ pub const Face = struct {
     /// (`CBDT`), or empty.
     cblc: []const u8 = &.{},
     cbdt: []const u8 = &.{},
+    /// The charstrings of a face with the `CFF ` table, which has no
+    /// `glyf` and no `loca`.
+    cff: ?cff_mod.Cff = null,
     family_buf: [64]u8 = undefined,
     family_len: u8 = 0,
     /// The weight (`usWeightClass` of `OS/2`), 1 to 1000.
@@ -531,8 +536,7 @@ pub const Face = struct {
             dir = try be32(data, 12 + @as(usize, index) * 4);
             version = try be32(data, dir);
         } else if (index != 0) return error.BadFont;
-        if (version == 0x4f54544f) return error.Unsupported; // OTTO
-        if (version != 0x00010000 and version != 0x74727565) return error.BadFont;
+        if (version != 0x00010000 and version != 0x74727565 and version != 0x4f54544f) return error.BadFont;
         const fvar = try table(data, dir, "fvar");
         if (fvar != null and !variable) return error.Unsupported;
         const head = (try table(data, dir, "head")) orelse return error.BadFont;
@@ -545,10 +549,12 @@ pub const Face = struct {
         const cblc = try table(data, dir, "CBLC");
         const cbdt = try table(data, dir, "CBDT");
         const bitmaps = cblc != null and cbdt != null;
-        const loca: []const u8 = (try table(data, dir, "loca")) orelse if (bitmaps) &.{} else return error.BadFont;
+        const cff: ?[]const u8 = if (try table(data, dir, "glyf") == null) try table(data, dir, "CFF ") else null;
+        const no_glyf = bitmaps or cff != null;
+        const loca: []const u8 = (try table(data, dir, "loca")) orelse if (no_glyf) &.{} else return error.BadFont;
         const glyf: []const u8 = (try table(data, dir, "glyf")) orelse blk: {
-            if (bitmaps) break :blk &.{};
-            if ((try table(data, dir, "CFF ")) != null) return error.Unsupported;
+            if (no_glyf) break :blk &.{};
+            if ((try table(data, dir, "CFF2")) != null) return error.Unsupported;
             return error.BadFont;
         };
         var f: Face = .{
@@ -571,6 +577,7 @@ pub const Face = struct {
         if (f.num_hmetrics == 0 or @as(usize, f.num_hmetrics) * 4 > hmtx.len) return error.BadFont;
         const loca_entries = @as(usize, f.glyph_count) + 1;
         if (glyf.len > 0 and loca_entries * (if (f.loca_long) @as(usize, 4) else 2) > loca.len) return error.BadFont;
+        if (cff) |t| f.cff = try cff_mod.Cff.parse(t, f.units_per_em);
         if (bitmaps) {
             f.cblc = cblc.?;
             f.cbdt = cbdt.?;
@@ -1346,6 +1353,10 @@ pub const Face = struct {
     /// (F2DOT14, one for each axis), with the deltas of `gvar`. Empty
     /// coordinates, or a face with no `gvar`, give the default outline.
     pub fn outlineAt(f: *const Face, gpa: std.mem.Allocator, glyph: u16, coords: []const i16) !Outline {
+        if (f.cff) |*c| {
+            if (glyph >= f.glyph_count) return error.BadFont;
+            return c.outline(gpa, glyph);
+        }
         const at: []const i16 = if (f.gvar != null and coords.len == f.axes.count and !allZero(coords)) coords else &.{};
         var pts: std.ArrayListUnmanaged(Point) = .empty;
         errdefer pts.deinit(gpa);

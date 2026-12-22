@@ -68,7 +68,7 @@ pack .a .b .c .d -anchor w -padx 16 -pady 4
 puts [font actual {{noto sans} 12} -family]
 ```
 
-ztk reads a font with TrueType outlines and no variations. A font with CFF outlines (as in many `.otf` files) or a variable font is left out, and its family selects Inter. `ztk --headless` uses only the fonts of ztk, so a headless run gives the same pictures on each machine.
+ztk reads a font with TrueType outlines or CFF outlines (as in many `.otf` files, and in the CJK fonts of most systems) and no variations. A variable font is left out, and its family selects Inter. `ztk --headless` uses only the fonts of ztk, so a headless run gives the same pictures on each machine.
 
 An emoji shows in color when the system has the font Noto Color Emoji. `ZTK_EMOJI_FONT=/path/to/font.ttf` names another color emoji font.
 

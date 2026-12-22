@@ -34,6 +34,14 @@ The TrueType Reference Manual, Apple. https://developer.apple.com/fonts/TrueType
 
 **How ztk uses it:** `src/text/ttf.zig` reads the tables `head`, `hhea`, `maxp`, `hmtx`, `name`, `cmap`, `loca`, `glyf`, and `GPOS` as these documents define them. ztk has its own parser and has no code of FreeType, HarfBuzz, or another font library.
 
+## The CFF outlines
+
+Adobe Technical Note 5176, "The Compact Font Format Specification", and Adobe Technical Note 5177, "The Type 2 Charstring Format". The `CFF ` table of the OpenType specification refers to them. https://adobe-type-tools.github.io/font-tech-notes/
+
+**License:** Specifications
+
+**How ztk uses it:** `src/text/cff.zig` reads the INDEX and DICT structures, the Font DICTs of a CID-keyed font, and the charstrings as these documents define them. It has quadratic curves in place of the cubic curves. ztk has no code of another font library. The program fontTools (MIT) made the two test fonts and the values that `src/tests/cff.zig` compares with. ztk does not use it.
+
 ## The glyph rasterizer
 
 Sean Barrett, "How the stb_truetype Anti-Aliased Software Rasterizer v2 Works". https://nothings.org/gamedev/rasterize/

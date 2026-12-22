@@ -1,8 +1,8 @@
 //! An index of the installed fonts of the system, for the built-in text
 //! path. `readFaces` reads the faces of one font file: each face of a
 //! collection (`ttcf`), or the one face of a single font. It keeps only
-//! the faces that `ttf.Face.initIndex` reads, so a face with CFF outlines
-//! or variation tables is left out. For each face it reads the family
+//! the faces that `ttf.Face.initIndex` reads, so a face with variation
+//! tables is left out. For each face it reads the family
 //! and the subfamily from the `name` table (the typographic names 16 and
 //! 17 when the face has them, else the names 1 and 2), the weight class
 //! and the italic bit of `OS/2`, or the style bits of `head` without
@@ -366,11 +366,13 @@ test "fontdir: the faces of a collection, and a cut file" {
     try std.testing.expectEqualStrings("Inter", infos[1].family());
     try std.testing.expectEqual(@as(u16, 700), infos[1].weight);
     _ = try ttf.Face.initIndex(ttc, 1);
-    // A cut file and a CFF font give no face.
+    // A cut file, and a file with no outlines, give no face.
     try std.testing.expectEqual(@as(usize, 0), readFaces(regular[0..4096], &infos));
     var otto = try gpa.dupe(u8, regular);
     defer gpa.free(otto);
     @memcpy(otto[0..4], "OTTO");
+    const glyf = std.mem.indexOf(u8, otto[0..512], "glyf").?;
+    @memcpy(otto[glyf..][0..4], "none");
     try std.testing.expectEqual(@as(usize, 0), readFaces(otto, &infos));
 }
 
