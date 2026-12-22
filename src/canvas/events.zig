@@ -10,6 +10,7 @@ const std = @import("std");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const bind = @import("../bind.zig");
+const items = @import("items.zig");
 const Widget = widget.Widget;
 const ItemT = @import("canvas.zig").ItemT;
 const changed = @import("canvas.zig").changed;
@@ -87,7 +88,8 @@ fn hitOne(w: *Widget, item: *ItemT, x: f64, y: f64, halo: f64, flags: HitFlags) 
     if (!flags.disabled and @import("layers.zig").locked(w, item)) return false;
     if (item.type == .window) return false;
     const b = itemBox(w, item) orelse return false;
-    if (x < @as(f64, @floatFromInt(b[0])) - halo or x > @as(f64, @floatFromInt(b[2])) + halo or y < @as(f64, @floatFromInt(b[1])) - halo or y > @as(f64, @floatFromInt(b[3])) + halo) return false;
+    // The box rounds to pixels, so the shape can reach past it by less than one.
+    if (items.boxDist(.{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) }, x, y) > halo + 1) return false;
     return itemDist(w, item, x, y) <= halo;
 }
 
