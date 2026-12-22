@@ -295,7 +295,6 @@ pub fn cmdSearch(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
 const dump_names = [_][]const u8{ "-all", "-command", "-image", "-mark", "-tag", "-text", "-window" };
 
 pub fn cmdDump(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
-    const d = text.data(w);
     const a = it.alloc();
     var i: usize = 2;
     var want_text = false;
@@ -339,109 +338,178 @@ pub fn cmdDump(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
         want_window = true;
     }
     const p1 = try text.getIndex(w, it, rest[0]);
-    const p2 = if (rest.len == 2) try text.getIndex(w, it, rest[1]) else d.buf.forward(p1, 1);
-    var out: std.ArrayList(Value) = .empty;
-    var line = p1.line;
-    while (line < d.buf.lineCount()) : (line += 1) {
-        const ls: Pos = .{ .line = line, .ch = 0 };
-        if (!ls.lt(p2) and line != p1.line) break;
-        const n = d.buf.lineChars(line);
-        // The positions of the line where a tag starts or ends or a mark is.
-        var stops: std.ArrayList(u32) = .empty;
-        const from: u32 = if (line == p1.line) p1.ch else 0;
-        try stops.append(a, from);
-        for (d.buf.tags.order.items) |tag| {
-            var k = tag.after(ls);
-            if (k > 0) k -= 1;
-            while (k < tag.ranges.items.len) : (k += 1) {
-                const r = tag.ranges.items[k];
-                if (r.a.line > line) break;
-                if (r.a.line == line and r.a.ch > from) try stops.append(a, r.a.ch);
-                if (r.z.line == line and r.z.ch > from) try stops.append(a, r.z.ch);
-            }
+    const p2 = if (rest.len == 2) try text.getIndex(w, it, rest[1]) else text.data(w).buf.forward(p1, 1);
+    var dump: Dump = .{ .w = w, .command = command, .tags = want_tag, .marks = want_mark };
+    // `p` is the place in the text. The walk keeps only `p` and reads the
+    // text, the tags, and the marks again for each part, because
+    // `-command` can change them. The dump goes on from `p` with the
+    // text that the command leaves, as in Tk.
+    var p = p1;
+    while (true) {
+        const b = text.data(w).buf;
+        if (p.line >= b.lineCount() or !p.lt(p2)) break;
+        const n = b.lineChars(p.line);
+        if (p.ch > n) {
+            p = .{ .line = p.line + 1, .ch = 0 };
+            continue;
         }
-        for (d.buf.marks.values()) |m| if (m.pos.line == line and m.pos.ch > from) try stops.append(a, m.pos.ch);
-        // An embed is one segment: a stop at it and a stop after it.
-        for (d.embeds.items) |e| if (e.pos.line == line and e.pos.ch >= from) {
-            if (e.pos.ch > from) try stops.append(a, e.pos.ch);
-            try stops.append(a, e.pos.ch + 1);
-        };
-        std.mem.sort(u32, stops.items, {}, std.sort.asc(u32));
-        var prev: ?u32 = null;
-        for (stops.items, 0..) |c, si| {
-            if (prev != null and prev.? == c) continue;
-            prev = c;
-            const p: Pos = .{ .line = line, .ch = c };
-            if (!p.lt(p2)) break;
-            var b: [32]u8 = undefined;
-            const at = try a.dupe(u8, index.format(&b, d.buf, p));
-            if (want_tag) {
-                for (d.buf.tags.order.items) |tag| for (tag.ranges.items) |r| if (r.z.eql(p)) {
-                    try out.appendSlice(a, &.{ .{ .str = "tagoff" }, .{ .str = tag.name }, .{ .str = at } });
-                };
-                for (d.buf.tags.order.items) |tag| for (tag.ranges.items) |r| if (r.a.eql(p)) {
-                    try out.appendSlice(a, &.{ .{ .str = "tagon" }, .{ .str = tag.name }, .{ .str = at } });
-                };
+        if (!try dump.edges(p, false)) return dump.result();
+        const here = p;
+        const buf = text.data(w).buf;
+        if (textembed.at(w, p)) |e| {
+            // An embed is one character.
+            p.ch += 1;
+            if (e.kind == .window and want_window) {
+                if (!try dump.send("window", if (textembed.winOf(e, w)) |cw| cw.path else "", here)) return dump.result();
+            } else if (e.kind == .image and want_image) {
+                if (!try dump.send("image", e.id, here)) return dump.result();
             }
-            if (want_mark) {
-                // The marks at the position, in their order.
-                var after: ?buffer.Mark = null;
-                while (d.buf.nextMark(p, after)) |name| {
-                    const m = d.buf.getMark(name).?;
-                    if (!m.pos.eql(p)) break;
-                    try out.appendSlice(a, &.{ .{ .str = "mark" }, .{ .str = try a.dupe(u8, name) }, .{ .str = at } });
-                    after = m;
-                }
-            }
-            if (textembed.at(w, p)) |e| {
-                if (e.kind == .window and want_window) {
-                    const name: []const u8 = if (textembed.winOf(e, w)) |cw| cw.path else "";
-                    try out.appendSlice(a, &.{ .{ .str = "window" }, .{ .str = name }, .{ .str = at } });
-                }
-                if (e.kind == .image and want_image) try out.appendSlice(a, &.{ .{ .str = "image" }, .{ .str = e.id }, .{ .str = at } });
-                continue;
-            }
-            if (want_text and c <= n) {
-                var next: u32 = n + 1;
-                for (stops.items[si + 1 ..]) |c2| if (c2 > c) {
-                    next = c2;
-                    break;
-                };
-                var e: Pos = if (next > n) .{ .line = line + 1, .ch = 0 } else .{ .line = line, .ch = next };
-                if (p2.lt(e)) e = p2;
-                if (p.lt(e)) {
-                    var t: std.ArrayList(u8) = .empty;
-                    try d.buf.get(p, e, &t, a);
-                    try out.appendSlice(a, &.{ .{ .str = "text" }, .{ .str = t.items }, .{ .str = at } });
-                }
-            }
+            continue;
+        }
+        if (p.line >= buf.lineCount()) break;
+        const chars = buf.lineChars(p.line);
+        if (p.ch > chars) continue;
+        const next = nextStop(w, p);
+        p = if (next > chars) .{ .line = p.line + 1, .ch = 0 } else .{ .line = p.line, .ch = next };
+        if (p2.lt(p)) p = p2;
+        if (want_text and here.lt(p)) {
+            var part: std.ArrayList(u8) = .empty;
+            try buf.get(here, p, &part, a);
+            if (!try dump.send("text", part.items, here)) return dump.result();
         }
     }
     // A range to `end` gives the tag ends and the marks at `end` too.
-    const end = d.buf.end();
-    if (!p2.lt(end) and p1.lt(end)) {
+    const end = text.data(w).buf.end();
+    if (!p2.lt(end) and p1.lt(end)) _ = try dump.edges(end, true);
+    return dump.result();
+}
+
+/// The first character after `p` in its line where a tag starts or ends,
+/// or where a mark or an embed is. With none, a number past the newline.
+fn nextStop(w: *Widget, p: Pos) u32 {
+    const d = text.data(w);
+    var next: u32 = std.math.maxInt(u32);
+    for (d.buf.tags.order.items) |tag| if (tag.nextEdge(p)) |e| {
+        if (e.line == p.line) next = @min(next, e.ch);
+    };
+    for (d.buf.marks.values()) |m| if (m.pos.line == p.line and m.pos.ch > p.ch) {
+        next = @min(next, m.pos.ch);
+    };
+    for (d.embeds.items) |e| if (e.pos.line == p.line and e.pos.ch > p.ch) {
+        next = @min(next, e.pos.ch);
+    };
+    return next;
+}
+
+/// The output of `dump`: a list, or a call of `-command` for each part.
+const Dump = struct {
+    w: *Widget,
+    command: ?[]const u8,
+    tags: bool,
+    marks: bool,
+    out: std.ArrayList(Value) = .empty,
+    /// The result of the last `-command`, or empty after an error.
+    last: []const u8 = "",
+
+    const Edge = struct { key: []const u8, name: []const u8 };
+
+    /// Sends one part. False when `-command` destroyed the text. The
+    /// texts are copies: the names belong to the tags and the marks.
+    fn send(x: *Dump, key: []const u8, value: []const u8, p: Pos) ztcl.Error!bool {
+        const it = x.w.app.it;
+        const a = it.alloc();
         var b: [32]u8 = undefined;
-        const at = try a.dupe(u8, index.format(&b, d.buf, end));
-        if (want_tag) for (d.buf.tags.order.items) |tag| for (tag.ranges.items) |r| if (!r.z.lt(end)) {
-            try out.appendSlice(a, &.{ .{ .str = "tagoff" }, .{ .str = tag.name }, .{ .str = at } });
+        const at = try a.dupe(u8, index.format(&b, text.data(x.w).buf, p));
+        const part = [3]Value{ .{ .str = key }, .{ .str = try a.dupe(u8, value) }, .{ .str = at } };
+        const cmd = x.command orelse {
+            try x.out.appendSlice(a, &part);
+            return true;
         };
-        if (want_mark) {
+        const words = try ztcl.value.newList(a, &part);
+        const script = try std.fmt.allocPrint(a, "{s} {s}", .{ cmd, try it.str(words) });
+        // As in Tk, the script runs at the global level, and its error
+        // is a background error: the dump goes on.
+        const app = x.w.app;
+        const frame = it.frame;
+        const ns = it.ns;
+        const saved = it.result;
+        it.frame = &it.global;
+        it.ns = "";
+        defer {
+            it.frame = frame;
+            it.ns = ns;
+            it.result = saved;
+        }
+        x.last = "";
+        if (it.eval(script)) |v| {
+            x.last = try a.dupe(u8, try it.str(v));
+        } else |e| {
+            if (e == error.OutOfMemory) return e;
+            app.backgroundError(e);
+        }
+        return x.w.live();
+    }
+
+    /// Sends the tag ends, the tag starts, and the marks at `p`. With
+    /// `end`, `p` is the end of the text, where no tag starts. After a
+    /// `-command`, the walk goes on after the part that it sent last, or
+    /// after the same count of parts when that one is gone.
+    fn edges(x: *Dump, p: Pos, end: bool) ztcl.Error!bool {
+        const a = x.w.app.it.alloc();
+        var list = try x.edgesAt(a, p, end);
+        var gen = text.data(x.w).buf.gen;
+        var k: usize = 0;
+        while (k < list.len) {
+            const e = list[k];
+            if (!try x.send(e.key, e.name, p)) return false;
+            k += 1;
+            const now = text.data(x.w).buf.gen;
+            if (now == gen) continue;
+            gen = now;
+            list = try x.edgesAt(a, p, end);
+            for (list, 1..) |o, i| if (std.mem.eql(u8, o.key, e.key) and std.mem.eql(u8, o.name, e.name)) {
+                k = i;
+            };
+        }
+        return true;
+    }
+
+    /// The list of the parts, or the result of the last `-command`.
+    fn result(x: *Dump) ztcl.Error!Value {
+        if (x.command != null) return .{ .str = x.last };
+        return ztcl.value.newList(x.w.app.it.alloc(), x.out.items);
+    }
+
+    fn edgesAt(x: *Dump, a: std.mem.Allocator, p: Pos, end: bool) ztcl.Error![]const Edge {
+        var list: std.ArrayList(Edge) = .empty;
+        const buf = text.data(x.w).buf;
+        if (x.tags) {
+            // Only the range before `tag.after(p)` can end at `p`, and only
+            // the range at it can start there.
+            for (buf.tags.order.items) |tag| {
+                const i = tag.after(p);
+                const all = tag.ranges.items;
+                for (all[i -| 1..if (end) all.len else i]) |r| if (!r.z.lt(p)) {
+                    try list.append(a, .{ .key = "tagoff", .name = try a.dupe(u8, tag.name) });
+                };
+            }
+            if (!end) for (buf.tags.order.items) |tag| {
+                const i = tag.after(p);
+                if (i < tag.ranges.items.len and tag.ranges.items[i].a.eql(p)) {
+                    try list.append(a, .{ .key = "tagon", .name = try a.dupe(u8, tag.name) });
+                }
+            };
+        }
+        if (x.marks) {
+            // The marks at the position, in their order.
             var after: ?buffer.Mark = null;
-            while (d.buf.nextMark(end, after)) |name| {
-                const m = d.buf.getMark(name).?;
-                try out.appendSlice(a, &.{ .{ .str = "mark" }, .{ .str = try a.dupe(u8, name) }, .{ .str = at } });
+            while (buf.nextMark(p, after)) |name| {
+                const m = buf.getMark(name).?;
+                if (!m.pos.eql(p)) break;
+                try list.append(a, .{ .key = "mark", .name = try a.dupe(u8, name) });
                 after = m;
             }
         }
+        return list.items;
     }
-    if (command) |cmd| {
-        var k: usize = 0;
-        while (k + 3 <= out.items.len) : (k += 3) {
-            const words = try ztcl.value.newList(a, out.items[k .. k + 3]);
-            const script = try std.fmt.allocPrint(a, "{s} {s}", .{ cmd, try it.str(words) });
-            _ = try it.eval(script);
-        }
-        return Value.empty;
-    }
-    return try ztcl.value.newList(a, out.items);
-}
+};

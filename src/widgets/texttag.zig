@@ -245,6 +245,7 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
     const a = it.alloc();
     const gpa = w.app.gpa;
     const path = w.path;
+    d.buf.gen +%= 1;
     if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag option ?arg ...?\"", .{path});
     const sub = try it.str(argv[2]);
     const which = text.unique(&sub_names, sub) orelse return text.badSub(it, &sub_names, "tag", sub, "add, bind, cget, configure, delete, lower, names, nextrange, prevrange, raise, ranges, or remove");

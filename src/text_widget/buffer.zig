@@ -416,6 +416,9 @@ pub const Buffer = struct {
     /// delete gives the marks that it moves keys above each other key.
     seq: i64 = 0,
     seq_hi: i64 = 0,
+    /// The count of the changes of the text, the tags, and the marks. Code
+    /// that holds names or positions across a script compares it.
+    gen: u32 = 0,
     tags: @import("tags.zig").TagSet = .{},
     /// The lines of the active peer: from line `first` to the line before
     /// `stop`, or to the last line with no `stop`. A position stays a
@@ -615,6 +618,7 @@ pub const Buffer = struct {
     /// after the new text. The marks move by their gravity.
     pub fn insert(b: *Buffer, at: Pos, text: []const u8) !Pos {
         const gpa = b.gpa;
+        b.gen +%= 1;
         // A position of the whole buffer: an undo can edit out of the view.
         const p: Pos = if (at.line >= b.total()) .{ .line = b.total() - 1, .ch = b.lines.at(b.total() - 1).chars } else .{ .line = at.line, .ch = @min(at.ch, b.lines.at(at.line).chars) };
         const nl = std.mem.count(u8, text, "\n");
@@ -679,6 +683,7 @@ pub const Buffer = struct {
     /// newline. The marks in the range go to `a`.
     pub fn delete(b: *Buffer, a: Pos, z: Pos) void {
         if (!a.lt(z)) return;
+        b.gen +%= 1;
         const gpa = b.gpa;
         const fb = b.byteAt(a);
         const zb = b.byteAt(z);
@@ -741,6 +746,7 @@ pub const Buffer = struct {
             };
             gop.value_ptr.* = .{ .pos = p };
         }
+        b.gen +%= 1;
         b.seq -= 1;
         gop.value_ptr.pos = p;
         gop.value_ptr.seq = b.seq;
@@ -753,6 +759,7 @@ pub const Buffer = struct {
         const i = b.marks.getIndex(name) orelse return;
         const key = b.marks.keys()[i];
         b.marks.orderedRemoveAt(i);
+        b.gen +%= 1;
         b.gpa.free(key);
     }
 
