@@ -27,6 +27,8 @@ runs in its dry-run form on the newest commit of `main`, on each platform:
 - It runs the tests of the files: the checks of the archives, the
   install of the runtimes with a key of the check, the npm tests in Node.js
   and in Chromium, and the unit tests of the platform.
+- It runs `tests/polyglot.sh`: an example that calls Go and Rust from Tcl,
+  in a program and in a bundle (ztk#2478).
 - When each part passes, it keeps the files of the run, with their
   `SHA256SUMS`, and records the commit as green.
 
