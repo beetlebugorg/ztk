@@ -635,6 +635,31 @@ test "style: border-style dashed, dotted, double, and none (#2435)" {
     }
 }
 
+test "style: a var() that expands past the limit is invalid" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each level repeats the level below it 10 times, also with no token
+    // at the end, and with a fallback.
+    _ = try h.eval(
+        \\proc nest {first fb n} {
+        \\  set css "--v0: $first;"
+        \\  for {set i 1} {$i <= $n} {incr i} { append css "--v$i: [string repeat "var(--v[expr {$i-1}]$fb) " 10];" }
+        \\  return $css
+        \\}
+        \\set a [ztk::style add "#a { [nest 1px {} 12] background-color: #010203; background-color: var(--v12) }"]
+        \\ztk::style add "#b { [nest var(--none,) {} 12] background-color: #010203; background-color: var(--v12, #040506) }"
+        \\ztk::style add "#c { [nest var(--none) {, 1px} 12] background-color: #010203; background-color: var(--v12) }"
+        \\ztk::style add "#d { [nest 1px {} 3] --k: #0a0b0c; background-color: var(--k) }"
+        \\foreach w {.a .b .c .d} {frame $w}
+    );
+    try expectBg(&h, ".a", "#010203");
+    try expectBg(&h, ".b", "#010203");
+    try expectBg(&h, ".c", "#010203");
+    try expectBg(&h, ".d", "#0a0b0c");
+    try t.expectEqualStrings("{1 {background-color: var() reads more than 65536 tokens}}", try h.eval("ztk::style diagnostics $a"));
+}
+
 test "style: a selector of many descendant combinators in a deep tree" {
     var h: Harness = undefined;
     try h.init();
