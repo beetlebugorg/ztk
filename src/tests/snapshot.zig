@@ -30,7 +30,7 @@ test "snapshot: a PNG of a widget and of the window" {
     try t.expectEqual(@as(u32, 200), all[0]);
     try t.expectEqual(@as(u32, 100), all[1]);
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::snapshot .nope"));
-    try t.expectEqualStrings("wrong # args: should be \"ztk::snapshot pathName ?-format png|webp?\"", try h.evalError("ztk::snapshot"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::snapshot pathName ?-format png|webp|pdf?\"", try h.evalError("ztk::snapshot"));
     // -format webp: a lossless WebP with the same pixels as the PNG.
     try t.expectEqualStrings("255 0 0 1", try h.eval(
         \\set w [binary decode base64 [ztk::snapshot .f -format webp]]
@@ -44,8 +44,76 @@ test "snapshot: a PNG of a widget and of the window" {
         \\}
         \\list {*}[wshot get 30 20] [expr {$same && [string range $w 8 11] eq "WEBP"}]
     ));
-    try t.expectEqualStrings("bad format \"gif\": must be png or webp", try h.evalError("ztk::snapshot .f -format gif"));
+    try t.expectEqualStrings("bad format \"gif\": must be png, webp, or pdf", try h.evalError("ztk::snapshot .f -format gif"));
     try t.expectEqualStrings("bad option \"-x\": must be -format", try h.evalError("ztk::snapshot .f -x png"));
+}
+
+/// A frame of 200 by 120 at 10 20 with a label, and `check SCALE`, which
+/// opens the PDF of PATH and gives its count of pages, its boxes, 1 when
+/// its page drawn at SCALE pixels for each point has the pixels of the
+/// PNG, and the size of the PNG.
+const pdf_script =
+    \\package require ztcl::pdf
+    \\wm geometry . 300x200
+    \\frame .f -width 200 -height 120 -background red
+    \\pack propagate .f 0
+    \\label .f.l -text "PDF page" -background yellow; pack .f.l -pady 30
+    \\place .f -x 10 -y 20
+    \\proc check {path scale} {
+    \\    set bytes [binary decode base64 [ztk::snapshot $path -format pdf]]
+    \\    if {[string range $bytes 0 4] ne "%PDF-"} {return "no PDF"}
+    \\    set d [ztcl::pdf open $bytes]
+    \\    ztk::draw create pg
+    \\    ztk::draw pdfpage pg $d 1 -scale $scale
+    \\    image create photo want -data [ztk::snapshot $path]
+    \\    set w [image width want]; set h [image height want]
+    \\    image create photo got
+    \\    ztk::draw render pg got $w $h
+    \\    set out [list [ztcl::pdf pages $d] [ztcl::pdf get $d {Root Pages Kids 0 MediaBox} -plain 1] [expr {[got data] eq [want data]}] $w $h]
+    \\    ztcl::pdf delete $d
+    \\    return $out
+    \\}
+    \\update
+;
+
+test "snapshot: -format pdf gives one page with the pixels of the PNG (ztk#181)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(pdf_script);
+    // 200 by 120 logical pixels are 150 by 90 points.
+    try t.expectEqualStrings("1 {0 0 150 90} 1 200 120", try h.eval("check .f [expr {4 / 3.0}]"));
+    // At the scale 2 the page keeps its size and has four times the pixels.
+    h.head.setScale(h.win, 2);
+    _ = try h.eval("update");
+    try t.expectEqualStrings("1 {0 0 150 90} 1 400 240", try h.eval("check .f [expr {8 / 3.0}]"));
+}
+
+test "snapshot: -format pdf of a native screen has the picture of the backend (ztk#181)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(pdf_script);
+    // A backend whose native screen is a PNG of 4 by 2 pixels.
+    const Native = struct {
+        var text: []const u8 = "";
+        fn run(_: *anyopaque, gpa: std.mem.Allocator, args: []const []const u8, out: *std.ArrayListUnmanaged(u8)) bool {
+            if (args.len == 1 and std.mem.eql(u8, args[0], "snapshot")) out.appendSlice(gpa, text) catch return false;
+            return true;
+        }
+    };
+    Native.text = try t.allocator.dupe(u8, try h.eval(
+        \\image create photo native -width 4 -height 2
+        \\native put {{#ff0000 #ff0000 #00ff00 #00ff00} {#0000ff #0000ff #ffffff #ffffff}}
+        \\binary encode base64 [native data -format png]
+    ));
+    defer t.allocator.free(Native.text);
+    const old = h.app.platform.vtable;
+    defer h.app.platform.vtable = old;
+    var table = old.*;
+    table.native = Native.run;
+    h.app.platform.vtable = &table;
+    try t.expectEqualStrings("1 {0 0 3 1.5} 1 4 2", try h.eval("check . [expr {4 / 3.0}]"));
 }
 
 test "snapshot: the image shows the widgets after the last pass of the flush" {

@@ -139,6 +139,7 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - `image create icon`: an icon of SVG path data that a label, a button, a check or radio button, a row of a treeview, or a text widget draws in the color of its own text, so it follows the scheme and the state of the widget, sharp at each scale.
 - `image create photo -density 2`: a photo made for a screen of scale 2. A widget lays it out at its logical size and renders its pixels 1:1 on such a screen. An image item of a canvas has the same size and the same pixels.
 - `PHOTO data -format webp` and `PHOTO write FILE -format webp` (or a file name that ends with `.webp`) give a lossless WebP with the same pixels, and `ztk::snapshot PATH -format webp` a WebP of a widget. A WebP also loads with `-data` and `-file`.
+- `ztk::snapshot PATH -format pdf` gives a PDF file of one page with the picture of a widget ([`ztk::snapshot`](commands/snapshot.md)).
 - `wm iconphoto` sets the window icon on each desktop platform, and the Dock icon on macOS.
 - `tk insets`, `tk touchscreen`, `tk appdata`, `wm attributes -orientation` and `-zoom`, and the virtual events `<<Insets>>`, `<<AppBackground>>`, `<<AppForeground>>`, `<<LowMemory>>`, `<<AppTerminate>>`, `<<TouchBegan>>`, `<<TouchMoved>>`, `<<TouchEnded>>`, `<<PinchBegan>>`, `<<PinchMoved>>`, and `<<PinchEnded>>`, for phones ([Touch and the screen](platforms/phones.md)).
 - The virtual event `<<SchemeChanged>>` on `.` at a change of the light or dark mode of the system, on each platform ([Dark mode](platforms/phones.md#dark-mode)).
