@@ -715,6 +715,30 @@ test "treeview: 8.6 has Home, End, and the range of Shift, as docs/differences.m
         .{ "k Shift-Down Shift-Down", "{a b} b {a b c} c" },
         .{ ".t focus {}; .t selection set {}; k Down", "a a" },
     });
+    // The keys that differ from wish 8.6.16. Each step gives the focus
+    // item, the selection, the events, and the open state of a and f.
+    _ = try h.eval(
+        \\.t insert a end -id a1
+        \\foreach {e l} {Select S Open O Close C} {bind .t <<Treeview$e>> [list lappend ev $l]}
+        \\proc n {key focus {mode extended}} {.t configure -selectmode $mode; .t item a -open 1; .t item f -open 0; .t focus $focus; .t selection set $focus; update
+        \\  set ::ev {}; event generate .t <$key>; update; list [.t focus] [.t selection] $::ev [.t item a -open] [.t item f -open]}
+    );
+    try expectEvals(&h, &.{
+        // wish: a a C 0 0, with each -selectmode.
+        .{ "n space a", "a {} S 1 0" },
+        .{ "n space a browse", "a {} S 1 0" },
+        // wish: a a {O S} 1 0
+        .{ "n Right a", "a1 a1 S 1 0" },
+        // wish: f f {O S} 1 1
+        .{ "n Right f", "f f S 1 0" },
+        // wish: f f {} 1 0
+        .{ "n Down f", "f f S 1 0" },
+        // wish: a a {} 1 0
+        .{ "n Up a", "a a S 1 0" },
+        // As in wish.
+        .{ "n Return a", "a a C 0 0" },
+        .{ "n Return f", "f f {} 1 0" },
+    });
 }
 
 test "treeview: -columns that breaks -displaycolumns is an error and changes nothing (#2503)" {
