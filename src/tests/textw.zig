@@ -1212,3 +1212,18 @@ test "text: before a map the text wraps in 1 pixel, as in wish" {
     _ = try h.eval(".tx configure -wrap char");
     try t.expectEqualStrings(try h.eval("font measure [.tx cget -font] a"), try h.eval("lindex [.tx dlineinfo 1.0] 2"));
 }
+
+test "textw: undo and redo after an embedded window use the range of the edit (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; frame .f; .t insert 1.0 ab\\ncd; .t window create 1.0 -window .f");
+    try expectEvals(&h, &.{
+        .{ ".t edit undo; .t get 1.0 end", "\n" },
+        .{ ".t edit redo; .t get 1.0 end", "ab\ncd\n" },
+        .{ ".t edit undo; .t get 1.0 end", "\n" },
+        .{ "frame .g; .t window create 1.0 -window .g; .t insert end \\n\\n; .t delete 1.0 end; .t edit undo; .t edit undo; update; .t get 1.0 end", "\n" },
+        .{ ".t insert 1.0 abcd; frame .h; .t window create 1.2 -window .h; .t edit reset; .t delete 1.0 1.4; .t edit undo; list [.t get 1.0 end-1c] [.t index insert]", "abcd 1.4" },
+        .{ ".t edit redo; .t get 1.0 end", "\n" },
+    });
+}
