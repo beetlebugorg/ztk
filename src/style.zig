@@ -1449,6 +1449,11 @@ fn tokensText(a: std.mem.Allocator, tokens: []const Token) ![]const u8 {
     return out.items;
 }
 
+/// The most tokens that the var() of one declaration can read. Each
+/// level of variables can repeat the level below it, so a short sheet
+/// can ask for a value of any size (CSS Variables, section 3.3).
+const max_var_tokens = 65536;
+
 const Ctx = struct {
     s: *StyleSet,
     /// Null for the check of a sheet, which looks up no variable.
@@ -1468,8 +1473,13 @@ const Ctx = struct {
     }
 
     /// Replaces each var() in the tokens. Null means the value is invalid.
-    fn expand(c: Ctx, tokens: []const Token, depth: u32, out: *std.ArrayListUnmanaged(Token)) ?void {
+    /// `left` is the count of tokens that the declaration can still read.
+    /// At 0 each call fails, also the call for a fallback, so the time has
+    /// the same limit as the size.
+    fn expand(c: Ctx, tokens: []const Token, depth: u32, left: *usize, out: *std.ArrayListUnmanaged(Token)) ?void {
         if (depth > 16) return null;
+        left.* -|= tokens.len + 1;
+        if (left.* == 0) return null;
         var i: usize = 0;
         while (i < tokens.len) : (i += 1) {
             const t = tokens[i];
@@ -1502,7 +1512,7 @@ const Ctx = struct {
                 }
                 if (c.lookupVar(name)) |v| {
                     var tmp: std.ArrayListUnmanaged(Token) = .empty;
-                    if (c.expand(v, depth + 1, &tmp) != null) {
+                    if (c.expand(v, depth + 1, left, &tmp) != null) {
                         for (trim(tmp.items)) |x| out.append(c.a, x) catch return null;
                         i = j;
                         continue;
@@ -1510,7 +1520,7 @@ const Ctx = struct {
                 }
                 if (fallback) |fb| {
                     var tmp: std.ArrayListUnmanaged(Token) = .empty;
-                    c.expand(trim(fb), depth + 1, &tmp) orelse return null;
+                    c.expand(trim(fb), depth + 1, left, &tmp) orelse return null;
                     for (tmp.items) |x| out.append(c.a, x) catch return null;
                     i = j;
                     continue;
@@ -1573,7 +1583,8 @@ const Ctx = struct {
 
     fn apply(c: Ctx, st: *Style, d: css_parse.Decl) void {
         var buf: std.ArrayListUnmanaged(Token) = .empty;
-        if (c.expand(d.value, 0, &buf) == null) return;
+        var left: usize = max_var_tokens;
+        if (c.expand(d.value, 0, &left, &buf) == null) return;
         const v = trim(buf.items);
         if (v.len == 0) return;
         const em = st.font.size;
