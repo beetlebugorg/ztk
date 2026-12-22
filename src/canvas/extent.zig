@@ -111,7 +111,8 @@ pub fn pixSize(w: *Widget, item: *const ItemT) [2]f64 {
     const a = &item.style.attr;
     switch (item.type) {
         .image => {
-            const p = w.app.images.find(imageName(w, item)) orelse return .{ 0, 0 };
+            const name = imageName(w, item);
+            const p = w.app.images.find(name) orelse return if (name.len > 0) item.ex().gone_size else .{ 0, 0 };
             const cb = items.cropBox(a.crop, p.width, p.height);
             const den = @max(p.density, 1);
             return .{ @floatFromInt((cb[2] + den - 1) / den), @floatFromInt((cb[3] + den - 1) / den) };
@@ -199,8 +200,9 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     // A transform: the box of the mapped corners (ztk#1241).
     const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
     if (b) |v| item.box = v;
-    // The extent of an image or a window can change with no change of the item.
-    item.box_state = if (item.type == .image or item.type == .window or item.type == .picture) .stale else if (b != null) .some else .none;
+    // The extent of an image, a bitmap, or a window can change with no
+    // change of the item: the -state of the canvas selects the bitmap.
+    item.box_state = if (item.type == .image or item.type == .bitmap or item.type == .window or item.type == .picture) .stale else if (b != null) .some else .none;
     return b;
 }
 

@@ -319,7 +319,19 @@ pub fn anchorIndex(text: []const u8) ?usize {
     return null;
 }
 
+/// A boolean as Tcl reads it: 0, 1, a word (`boolWord`), or any other
+/// number, which is true when it is not zero.
 pub fn parseBool(text: []const u8) ?bool {
+    if (boolWord(text)) |b| return b;
+    if (ztcl.value.parseIntStrict(text)) |n| return n != 0;
+    if (ztcl.value.parseDouble(text)) |d| return if (std.math.isNan(d)) null else d != 0;
+    // An integer past 64 bits.
+    return if (ztcl.value.parseInt(text) != null) true else null;
+}
+
+/// The boolean of 0, 1, or a start of true, yes, on, false, no, or off, in
+/// any case.
+fn boolWord(text: []const u8) ?bool {
     var buf: [8]u8 = undefined;
     if (text.len == 0 or text.len > buf.len) return null;
     const lower = std.ascii.lowerString(&buf, text);
@@ -365,7 +377,7 @@ pub fn valueWords(s: *const Spec) []const []const u8 {
 }
 
 const relief_words = [_][]const u8{ "flat", "groove", "raised", "ridge", "solid", "sunken" };
-const anchor_words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
+pub const anchor_words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
 const justify_words = [_][]const u8{ "left", "right", "center" };
 
 /// A double in the form of Tcl: an integral value gets ".0".
@@ -561,7 +573,9 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
             // (TK_OPTION_NULL_OK in generic/tkConfig.c at core-9-1-0).
             // The older table of the canvas and the scrollbar gives TCL
             // VALUE BOOLEAN at the level 8.6.
-            const b = parseBool(text) orelse return failCode(it, if (!it.tcl9() and oldConfig(w)) "TCL VALUE BOOLEAN" else "TCL VALUE NUMBER", null, "expected boolean value{s} but got \"{s}\"", .{ emptyNote(it, w, spec), text });
+            // That table takes only 0, 1, and the words.
+            const old = !it.tcl9() and oldConfig(w);
+            const b = (if (old) boolWord(text) else parseBool(text)) orelse return failCode(it, if (old) "TCL VALUE BOOLEAN" else "TCL VALUE NUMBER", null, "expected boolean value{s} but got \"{s}\"", .{ emptyNote(it, w, spec), text });
             if (!w.class.ttk) norm.* = if (b) "1" else "0";
             return .{ .boolean = b };
         },

@@ -602,3 +602,343 @@ test "photo: a label asks for the new size when its photo changes size (ztk#2438
     _ = try h.eval("ttk::label .t -image p -padding 0; pack .t; update; p configure -width 200 -height 60; update");
     try t.expectEqualStrings("200 60", try h.eval("list [winfo reqwidth .t] [winfo reqheight .t]"));
 }
+
+test "photo: inuse sees canvas states, texts, menus, treeviews, image lists, and elements (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("image create photo i -width 5 -height 5; image create photo j -width 5 -height 5; proc use {} { list [image inuse i] [image inuse j] }");
+    // The answers of wish 8.6.16 and 9.1.0.
+    try expectAll(&h, &.{
+        .{ "canvas .c; .c create image 5 5 -activeimage i -disabledimage j; use", "1 1" },
+        .{ ".c itemconfigure 1 -activeimage {}; use", "0 1" },
+        .{ ".c delete 1; use", "0 0" },
+        .{ "text .t; .t image create end -image i; use", "1 0" },
+        .{ ".t image configure 1.0 -image j; use", "0 1" },
+        .{ ".t delete 1.0 end; use", "0 0" },
+        .{ "menu .m -tearoff 0; .m add command -image i; .m add checkbutton -selectimage j; use", "1 1" },
+        .{ ".m delete 0; use", "0 1" },
+        .{ "destroy .m; use", "0 0" },
+        .{ "ttk::treeview .v -columns a; .v insert {} end -id x -image i; use", "1 0" },
+        .{ ".v item x -image {}; .v heading a -image i; .v tag configure q -image j; use", "0 0" },
+        .{ "destroy .v; use", "0 0" },
+        .{ "ttk::label .l -image {i active j}; use", "1 1" },
+        .{ ".l configure -image {i {active !disabled} j}; use", "1 1" },
+        .{ ".l configure -image {}; use", "0 0" },
+        .{ "ttk::style element create E image {j active i}; use", "1 1" },
+    });
+}
+
+test "photo: -format reads only the data of that format, also after the configure (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval(
+            \\image create photo src -data [binary format a*c12 "P6\n2 2\n255\n" {255 0 0  0 0 255  255 255 255  0 0 0}]
+            \\set ppm [src data -format ppm]
+            \\set png [src data -format png]
+            \\set gif [src data -format gif]
+            \\image create photo i
+        );
+        // The errors of wish 8.6.16 and 9.1.0.
+        try expectErrors(&h, &.{
+            .{ "i configure -data $ppm -format png", "couldn't recognize image data" },
+            .{ "i configure -data $png -format gif", "couldn't recognize image data" },
+            .{ "i put $png -format ppm", "couldn't recognize image data" },
+            .{ "i configure -format gif -data $ppm", "couldn't recognize image data" },
+        });
+        try expectAll(&h, &.{
+            .{ "image create photo i -data $gif -format GIF; image width i", "2" },
+            .{ "image create photo i -format png; image width i", "0" },
+        });
+        // The stored -format reads later data.
+        try expectErrors(&h, &.{.{ "i configure -data $ppm", "couldn't recognize image data" }});
+        try expectErrors(&h, &.{.{ "image create photo k -format xx; k configure -data $ppm", "image format \"xx\" is not supported" }});
+        // A new -format reads the data again.
+        try expectAll(&h, &.{
+            .{ "i configure -format ppm; i get 1 0", "0 0 255" },
+            .{ "i put green -to 3 3; i configure -format ppm; image width i", "2" },
+        });
+    }
+}
+
+test "photo: the file comes before the data, and an empty -file or -data reads nothing (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval(
+            \\proc ::ztk::priv::readbinary {f} { binary format a*c6 "P6\n1 2\n255\n" {255 0 0  0 255 0} }
+            \\image create photo src -width 3 -height 1
+            \\set d [src data -format png]
+            \\proc size {} { list [image width i] [image height i] }
+        );
+        // The sizes of wish 8.6.16 and 9.1.0: the file is 1 by 2, and the data 3 by 1.
+        try expectAll(&h, &.{
+            .{ "image create photo i -file a.ppm -file {}; size", "0 0" },
+            .{ "image create photo i -file a.ppm -data $d; size", "1 2" },
+            .{ "i configure -data $d; size", "1 2" },
+            .{ "i configure -file {}; size", "3 1" },
+            .{ "i configure -data {}; list [size] [i cget -data]", "{3 1} {}" },
+            .{ "image create photo i -data $d -file a.ppm; size", "1 2" },
+            .{ "i configure -data {}; size", "1 2" },
+            .{ "i configure -file {}; list [size] [i cget -file]", "{1 2} {}" },
+        });
+    }
+}
+
+test "photo: put of image data with clear pixels replaces the pixels (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval("image create photo s; s put {{red blue}}; s transparency set 1 0 1; set png [s data -format png]; image create photo d; d put {{white white}}; d put $png");
+        try t.expectEqualStrings("0 1 {255 0 0}", try h.eval("list [d transparency get 0 0] [d transparency get 1 0] [d get 0 0]"));
+    }
+}
+
+test "photo: put fills, clips, and checks its region at Tk 8.6 (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v8_6);
+    _ = try h.eval(
+        \\proc new {} { image create photo i; i put {{black white black} {black black black}} }
+        \\set data {{red blue} {white black} {#0f0 #123}}
+        \\new
+    );
+    // The pixels and the errors of wish 8.6.16.
+    try expectAll(&h, &.{
+        .{ "i put $data -to 0 0 5 1; i data -from 0 0 5 1", "{#ff0000 #0000ff #ff0000 #0000ff #ff0000}" },
+        .{ "new; i put $data -to 3 3 0 0; i data", "{#ff0000 #0000ff #ff0000} {#ffffff #000000 #ffffff} {#00ff00 #112233 #00ff00}" },
+        .{ "new; i put $data -to 1 1 2 2; i data", "{#000000 #ffffff #000000} {#000000 #ff0000 #000000}" },
+        .{ "new; i put $data -to 2 2 2 4; i data", "{#000000 #ffffff #000000} {#000000 #000000 #000000}" },
+        .{ "new; i put red -to 1 1 3; list [image width i] [image height i] [i get 2 2]", "3 3 {255 0 0}" },
+        .{ "new; i put red -t 1; i data", "{#000000 #ffffff #000000} {#000000 #ff0000 #000000}" },
+        .{ "new; i put red -to 0x2 1; i get 2 1", "255 0 0" },
+        .{ "new; i put {}; i data", "{#000000 #ffffff #000000} {#000000 #000000 #000000}" },
+    });
+    try expectErrors(&h, &.{
+        .{ "i put red -to", "the \"-to\" option requires one to four integer values" },
+        .{ "i put red -to x", "the \"-to\" option requires one to four integer values" },
+        .{ "i put red -to -1 -1", "value(s) for the -to option must be non-negative" },
+        .{ "i put red -to 1.5 1", "expected integer but got \"1.5\"" },
+        .{ "i put red -to 1 2 3 4 5", "wrong # args: should be \"i put data ?-option value ...?\"" },
+        .{ "i put red -bogus", "unrecognized option \"-bogus\": must be -format, or -to" },
+        .{ "i put red -format {}", "image format \"\" is not supported" },
+        .{ "i put {{red bogus}}", "can't parse color \"bogus\"" },
+        .{ "i put {{red} {red blue}}", "all elements of color list must have the same number of elements" },
+        .{ "i put \"\\{\"", "unmatched open brace in list" },
+    });
+    // A bad color changes no pixel.
+    try t.expectEqualStrings("{#000000 #ffffff #000000} {#000000 #000000 #000000}", try h.eval("i data"));
+}
+
+test "photo: a block past a fixed side does not grow the photo along the other side (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval("proc new {o} { image create photo i {*}$o }; proc size {} { list [image width i] [image height i] }; image create photo j; j put {{blue blue}}");
+        // The sizes of wish 8.6.16 and 9.1.0.
+        try expectAll(&h, &.{
+            .{ "new {-width 3}; i put red -to 8 5; size", "0 0" },
+            .{ "new {-width 3}; i put red -to 3 0; size", "0 0" },
+            .{ "new {-width 3}; i put red -to 2 1; size", "3 2" },
+            .{ "new {-width 3}; i copy j -to 8 5; size", "0 0" },
+            .{ "new {-width 3}; i copy j -to 2 5; size", "3 6" },
+            .{ "new {-width 3}; i copy j -to 8 5 -shrink; size", "3 6" },
+            .{ "new {-height 3}; i put red -to 8 5; size", "0 0" },
+            .{ "new {-height 3}; i copy j -to 5 5 9 9; size", "0 0" },
+            .{ "new {-height 3}; i put green -to 0 0 3 1; i put red -to 8 5; size", "3 3" },
+        });
+    }
+}
+
+test "photo: a label measures again when an empty photo replaces its photo (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc sizes {} { update; list [winfo reqwidth .l] [winfo reqwidth .t] }
+        \\image create photo e
+        \\label .l -image e; ttk::label .t -image e; pack .l .t
+        \\set empty [sizes]
+        \\image create photo e -width 40 -height 40
+        \\set full [sizes]
+        \\image create photo e
+    );
+    try t.expectEqualStrings("1 1", try h.eval("list [expr {$full ne $empty}] [expr {[sizes] eq $empty}]"));
+}
+
+test "photo: copy and read take option prefixes, a late name, and each form of an integer (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval(
+            \\proc ::ztk::priv::readbinary {f} { binary format a*c12 "P6\n2 2\n255\n" {255 0 0  0 0 255  255 255 255  0 0 0} }
+            \\image create photo j; j put {{blue blue}}
+            \\proc run {args} { image create photo i; i {*}$args; list [image width i] [image height i] }
+        );
+        // The sizes and the errors of wish 8.6.16 and 9.1.0.
+        try expectAll(&h, &.{
+            .{ "run copy j -fr 0 0 1 1", "1 1" },
+            .{ "run copy j -sub 2", "1 1" },
+            .{ "run copy j -zo 2", "4 2" },
+            .{ "run copy j -t 1 -sh", "3 2" },
+            .{ "run copy j -compo o; run copy j -c se", "2 1" },
+            .{ "run copy -to 1 1 j", "3 2" },
+            .{ "run copy j -to 0x1 1", "3 2" },
+            .{ "run read a.ppm -fr 1 1", "1 1" },
+            .{ "run read a.ppm -from 1; list [run read a.ppm -from 0 0 1] [run read a.ppm -from 2 2 0 0]", "{1 1} {2 2}" },
+            .{ "run read -shrink a.ppm", "2 2" },
+            .{ "run read a.ppm -shrink -from 2 1", "0 0" },
+            .{ "run read a.ppm -to 1; list [run read a.ppm -to 1] [run read a.ppm -to 1 1 2 2]", "{3 3} {3 3}" },
+        });
+        try expectErrors(&h, &.{
+            .{ "run copy j j", "wrong # args: should be \"i copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?\"" },
+            .{ "run copy j -bogus", "unrecognized option \"-bogus\": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom" },
+            .{ "run copy j -compo {}", "ambiguous compositing rule \"\": must be overlay or set" },
+            .{ "run copy j -zoom 1.5", "expected integer but got \"1.5\"" },
+            .{ "run read a.ppm b.ppm", "wrong # args: should be \"i read fileName ?-option value ...?\"" },
+            .{ "run read a.ppm -format", "the \"-format\" option requires a value" },
+            .{ "run read a.ppm -to -1 0", "value(s) for the -to option must be non-negative" },
+            .{ "run read a.ppm -from 0 0 3 3", "coordinates for -from option extend outside source image" },
+        });
+    }
+}
+
+test "bitmap image: the options take a prefix of one name (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("image create bitmap i -fore red");
+    // The answers of wish 8.6.16 and 9.1.0.
+    try expectAll(&h, &.{
+        .{ "i cget -fore", "red" },
+        .{ "i configure -back blue; i cget -background", "blue" },
+        .{ "i configure -ba", "-background {} {} {} blue" },
+    });
+    try expectErrors(&h, &.{
+        .{ "i cget -f", "ambiguous option \"-f\"" },
+        .{ "i cget -", "unknown option \"-\"" },
+        .{ "i configure -bogus 1 -fore", "unknown option \"-bogus\"" },
+        .{ "i configure -fore red -back", "value for \"-back\" missing" },
+    });
+}
+
+test "options: a boolean takes each number of Tcl (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        // The answers of wish 8.6.16 and 9.1.0.
+        _ = try h.eval(
+            \\image create photo i -width 1 -height 1
+            \\entry .e; text .t; frame .f; panedwindow .p; .p add .f; toplevel .w
+            \\ttk::treeview .v -columns a; .v insert {} end -id q
+            \\proc all {v} {
+            \\    i transparency set 0 0 $v
+            \\    .e configure -exportselection $v
+            \\    .t configure -undo $v
+            \\    .p paneconfigure .f -hide $v
+            \\    wm overrideredirect .w $v
+            \\    .v column a -stretch $v
+            \\    .v item q -open $v
+            \\    grid propagate .f $v
+            \\    list [i transparency get 0 0] [.e cget -exportselection] [.t cget -undo] [.p panecget .f -hide] [wm overrideredirect .w] [.v column a -stretch] [grid propagate .f]
+            \\}
+        );
+        for ([_][]const u8{ "1", "2", "-1", "0x1", "1.5", "1e3", "{ 1 }", "99999999999999999999", "0b1", "tr", "ye", "Y", "on", "inf" }) |v| {
+            const cmd = try std.fmt.allocPrint(t.allocator, "all {s}", .{v});
+            defer t.allocator.free(cmd);
+            try expectAll(&h, &.{.{ cmd, "1 1 1 1 1 1 1" }});
+        }
+        for ([_][]const u8{ "0", "0x0", "00", "0.0", "of", "N", "f" }) |v| {
+            const cmd = try std.fmt.allocPrint(t.allocator, "all {s}", .{v});
+            defer t.allocator.free(cmd);
+            try expectAll(&h, &.{.{ cmd, "0 0 0 0 0 0 0" }});
+        }
+        for ([_][]const u8{ "o", "{}", "nan", "{ true}", "truex", "1x" }) |v| {
+            const cmd = try std.fmt.allocPrint(t.allocator, ".e configure -exportselection {s}", .{v});
+            defer t.allocator.free(cmd);
+            _ = try h.evalError(cmd);
+        }
+    }
+    // The canvas and the scrollbar of Tk 8.6 take only 0, 1, and the words.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v8_6);
+    _ = try h.eval("canvas .c; .c configure -confine tr");
+    try expectErrors(&h, &.{.{ ".c configure -confine 2", "expected boolean value but got \"2\"" }});
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(".c configure -confine 2");
+}
+
+test "photo: image delete and a new image of the name run the delete traces of the command (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc log {args} { lappend ::log $args [image inuse i] }
+        \\proc new {script} { set ::log {}; image create photo i -width 5 -height 5; trace add command i delete $script }
+        \\proc there {} { expr {"i" in [image names]} }
+    );
+    // The answers of wish 8.6.16 and 9.1.0: the image is there in the trace.
+    try expectAll(&h, &.{
+        .{ "new log; image delete i; list $log [there]", "{{::i {} delete} 0} 0" },
+        .{ "new log; image create photo i -width 6; list $log [there] [trace info command i]", "{{::i {} delete} 0} 1 {}" },
+        .{ "new log; image create bitmap i; set log", "{::i {} delete} 0" },
+        .{ "new log; rename i k; image delete i; list $log [info commands k]", "{{::k {} delete} 0} {}" },
+        // A trace that deletes the image or its command.
+        .{ "new {image delete i; list}; image delete i; there", "0" },
+        .{ "new {rename i {}; list}; image delete i; there", "0" },
+        .{ "new {image delete i; list}; image create photo i -width 7; list [there] [i cget -width]", "1 7" },
+        .{ "new {error foo}; image delete i; there", "0" },
+    });
+}
+
+test "photo: a -gamma of 0 or less reads as 1.0 (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The answers of wish 8.6.16 and 9.1.0.
+    try t.expectEqualStrings("1.0 1.0 2.5 1.0", try h.eval("image create photo p; lmap g {0 -1 2.5 0.0} { p configure -gamma $g; p cget -gamma }"));
+}
+
+test "photo: image create photo {} makes an image with an empty name (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The answers of wish 8.6.16 and 9.1.0.
+    try expectAll(&h, &.{
+        .{ "image create photo {} -width 4 -height 4", "" },
+        .{ "list [expr {{} in [image names]}] [image type {}] [image width {}]", "1 photo 4" },
+        .{ "{} configure -width 7; image width {}", "7" },
+        .{ "label .l; pack .l; update; image inuse {}", "0" },
+        .{ "image delete {}; expr {{} in [image names]}", "0" },
+        .{ "string match image* [image create photo -width 3]", "1" },
+    });
+}
+
+test "photo: an overlay copy of two half-clear pixels is the exact over (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // The exact values are 213.4 63.0 54.7 with the alpha 178. Tk 8.6 and
+    // 9.1 give 148 43 37: docs/differences.md has the difference.
+    try expectAll(&h, &.{
+        .{ "image create photo s -data {{{222 49 52 164}}}; image create photo d -data {{{114 224 86 40}}}; d copy s; d get 0 0 -withalpha", "213 63 54 178" },
+        .{ "d copy s -compositingrule set; d get 0 0 -withalpha", "222 49 52 164" },
+    });
+}
