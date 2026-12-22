@@ -208,6 +208,8 @@ pub const Headless = struct {
     icon_default: bool = false,
     /// The kinds of drops of the last `dropTypes`.
     drop_types: plat.DropTypes = .{},
+    /// The function of `setDropTest`, for the tests.
+    drop_test: ?plat.DropTest = null,
     /// The native look and the text engine that the platform gives, for
     /// a test of a native look. Null: the modern look and the fonts of ztk.
     native_look: ?[]const u8 = null,
@@ -454,6 +456,7 @@ pub const Headless = struct {
         .hotkeyAdd = if (web) null else vHotkeyAdd,
         .hotkeyRemove = if (web) null else vHotkeyRemove,
         .dropTypes = vDropTypes,
+        .setDropTest = vSetDropTest,
         .setIcon = vSetIcon,
     };
 
@@ -562,6 +565,10 @@ pub const Headless = struct {
 
     fn vDropTypes(ptr: *anyopaque, _: *Window, types: plat.DropTypes) void {
         self(ptr).drop_types = types;
+    }
+
+    fn vSetDropTest(ptr: *anyopaque, hook: plat.DropTest) void {
+        self(ptr).drop_test = hook;
     }
 
     /// Queues a phase of a drag of another app. The strings must live
@@ -1244,7 +1251,7 @@ pub const Headless = struct {
 
     // ---- test controls ----
 
-    fn push(h: *Headless, e: Event) void {
+    pub fn push(h: *Headless, e: Event) void {
         h.queue.append(h.gpa, e) catch @panic("out of memory in the headless queue");
     }
 

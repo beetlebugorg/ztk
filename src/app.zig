@@ -605,6 +605,7 @@ pub const App = struct {
         if (app.hub_owned) {
             app.platform.setLiveResize(.{ .ctx = app.hub, .call = Hub.liveResize, .tick = Hub.liveTick });
             app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .act = Hub.accessAct, .value = Hub.accessValue, .set_value = Hub.accessSetValue });
+            app.platform.setDropTest(.{ .ctx = app.hub, .call = Hub.dropTest });
         }
         return app;
     }
@@ -644,6 +645,14 @@ pub const App = struct {
         const app: *App = @ptrCast(@alignCast(ctx));
         const top = app.topOfWindow(w) orelse return;
         @import("a11y.zig").collect(gpa, top, out) catch out.clearRetainingCapacity();
+    }
+
+    /// The function of `setDropTest`: the types of the drop target at a
+    /// point of the window `w`.
+    pub fn dropTest(ctx: *anyopaque, w: *platform_mod.Window, x: f32, y: f32, offer: platform_mod.DropTypes) platform_mod.DropTypes {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        const top = app.topOfWindow(w) orelse return .{};
+        return @import("dnd.zig").typesAt(app, top, x, y, offer);
     }
 
     /// The function `act` of `setAccessTree`: runs `PATH invoke` for the

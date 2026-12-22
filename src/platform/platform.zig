@@ -287,6 +287,15 @@ pub const DropTypes = packed struct(u8) {
     }
 };
 
+/// The function of `setDropTest`: the types of the widget that gets a
+/// drop of `offer` at the point `x`, `y` of `w`, in logical pixels, or no
+/// type when no widget there accepts one. It changes no state, so a
+/// backend can call it while it reads its events.
+pub const DropTest = struct {
+    ctx: *anyopaque,
+    call: *const fn (ctx: *anyopaque, w: *Window, x: f32, y: f32, offer: DropTypes) DropTypes,
+};
+
 /// The options of a native file dialog. The strings are UTF-8 and are
 /// valid only during the call.
 /// The kinds of the native file dialogs of a backend.
@@ -1131,6 +1140,10 @@ pub const Platform = struct {
         /// apps (ztk#62). No kind stops the drops. The drags come as `drop`
         /// events.
         dropTypes: ?*const fn (ptr: *anyopaque, w: *Window, types: DropTypes) void = null,
+        /// Gives the backend the function that finds the drop target at a
+        /// point of a window, for a system whose source gets an answer
+        /// for each point of the drag (X11).
+        setDropTest: ?*const fn (ptr: *anyopaque, hook: DropTest) void = null,
         /// Shows the share sheet of the system with `items` (ztk#903),
         /// next to `anchor`, a box of `w` in logical pixels, or in the
         /// middle of the screen with no window. The end comes as one
@@ -1242,6 +1255,9 @@ pub const Platform = struct {
     }
     pub fn dropTypes(p: Platform, w: *Window, types: DropTypes) void {
         if (p.vtable.dropTypes) |f| f(p.ptr, w, types);
+    }
+    pub fn setDropTest(p: Platform, hook: DropTest) void {
+        if (p.vtable.setDropTest) |f| f(p.ptr, hook);
     }
     pub fn setAccessTree(p: Platform, hook: AccessTree) void {
         if (p.vtable.setAccessTree) |f| f(p.ptr, hook);
