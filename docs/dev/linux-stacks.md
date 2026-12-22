@@ -101,7 +101,13 @@ The first run, on 2026-12-11, on an x86-64 Linux host with KVM (8 cores, a host 
 
 The frames, the golden, the cursor, and scale 1 pass on each stack where ztk starts. The golden passes on the GPU path and on the CPU path with the same picture.
 
-The findings:
+The state on 2026-12-22 (ztk#2511), with kwin 6.6 and sway 1.11 of Ubuntu 26.04 in a chroot, from the definitions of `tests/stacks/stacks.tcl`:
+
+- **Scale 2 on kwin and sway** was a fault of the test. KWin gives a virtual output the scale 1, whatever `--scale` says, so the definition writes the config of the output. sway had no buffers without a GPU, refused its config, and ran at scale 1, so it uses the pixman renderer now.
+- **The clipboard on sway** was a fault of ztk: it did not keep the serial of the keyboard focus, so a text before the first key had no serial. The headless seat also has no keyboard, so the definition starts `wtype`.
+- **cosmic-comp** did not answer in 5 s. ztk now waits for it. The surface of cosmic-comp in a sway with no GPU can still fail.
+
+The findings of the first run:
 
 - **Scale 2** (ztk#2303). On kwin, sway, and both westons, the picture stays at 200 × 120 at scale 2. On kwin, ztk gets the preferred fractional scale.
 - **The dma-buf path** runs on lavapipe with mutter 50, kwin 6.8, and weston 14 with its GL renderer. The forced import failure moves ztk to the CPU renderer, and the frames and the golden still pass.

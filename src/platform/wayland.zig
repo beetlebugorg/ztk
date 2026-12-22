@@ -487,6 +487,9 @@ pub const Wayland = struct {
     repeat_key: ?u32 = null,
     repeat_at_us: i64 = 0,
     last_serial: u32 = 0,
+    /// The clipboard got its text before the first input event, so with
+    /// no serial: the first focus sends it again.
+    selection_waits: bool = false,
     pointer_serial: u32 = 0,
     /// The shape of the pointer over the main window.
     cursor: plat.Cursor = .default,
@@ -729,18 +732,25 @@ pub const Wayland = struct {
     }
 
     /// Sends `wl_display.sync` and reads events until its callback is done.
+    /// It has no time limit, as in libwayland: a compositor that starts
+    /// can be busy for many seconds, and its window must come then
+    /// (ztk#2511). A lost connection ends the wait with an error.
     fn roundtrip(w: *Wayland) !void {
         const cb = try w.new(I.sync_cb, .main, 0);
         w.sync_cb = cb;
         w.sync_done = false;
         try w.conn.send(1, 0, .{cb});
         try w.conn.flush();
-        var waits: u32 = 0;
+        const start = nowUs();
+        var told = false;
         while (true) {
             w.dispatchMain();
             if (w.sync_done) return;
-            if (waits >= 50) return error.WaylandTimeout;
-            if (!try w.readWait(100)) waits += 1;
+            _ = try w.readWait(100);
+            if (!told and nowUs() - start >= 5_000_000) {
+                told = true;
+                std.debug.print("ztk: waits for the Wayland compositor, which does not answer\n", .{});
+            }
         }
     }
 
@@ -1923,7 +1933,13 @@ pub const Wayland = struct {
                     w.urgent = false;
                     w.sendLauncher();
                 }
-                _ = a.uint();
+                // The compositor takes a selection only with the serial of
+                // an input event, and this can be the first one (ztk#2511).
+                w.last_serial = a.uint();
+                if (w.selection_waits and w.source != 0) {
+                    w.setSelection();
+                    w.flush();
+                }
                 // The grab of a popup moves the keyboard to the popup, and
                 // the keys stay on the toplevel that had them.
                 const win = w.topOfSurface(a.uint()) orelse return;
@@ -2355,9 +2371,14 @@ pub const Wayland = struct {
         w.source = w.new(I.data_source, .main, 2) catch return;
         w.req(w.data_mgr, 0, .{w.source});
         for (text_types) |t| w.req(w.source, 0, .{wire.Str{ .s = t }});
-        const serial = @max(w.last_serial, @atomicLoad(u32, &w.press_serial, .acquire));
-        w.req(w.data_device, 1, .{ w.source, serial });
+        w.setSelection();
         w.flush();
+    }
+
+    fn setSelection(w: *Wayland) void {
+        const serial = @max(w.last_serial, @atomicLoad(u32, &w.press_serial, .acquire));
+        w.selection_waits = serial == 0;
+        w.req(w.data_device, 1, .{ w.source, serial });
     }
 
     fn vClipboardGet(ptr: *anyopaque, gpa: std.mem.Allocator, typ: []const u8) ?[]u8 {
@@ -3866,4 +3887,92 @@ test "wayland: a drag is accepted only over a drop target, and the drop has its 
     w.drag_inside = true;
     run.f(w, 1, &.{ 11, 5, 40 << 8, 20 << 8, 0 });
     try t.expectEqual(event.DropPhase.leave, w.events.items[0].drop.phase);
+}
+
+/// A Wayland on one end of a socket pair, for a test that is the compositor.
+const Pair = struct {
+    w: *Wayland,
+    server: i32,
+
+    fn init(gpa: std.mem.Allocator) !Pair {
+        var fds: [2]i32 = undefined;
+        if (@as(isize, @bitCast(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds))) != 0) return error.SkipZigTest;
+        const w = try gpa.create(Wayland);
+        w.* = .{ .gpa = gpa, .conn = try wire.Conn.fromFd(gpa, fds[0]), .opts = .{}, .atlas = Atlas.init(gpa), .dmabuf_formats = .init(gpa) };
+        return .{ .w = w, .server = fds[1] };
+    }
+
+    fn deinit(p: Pair) void {
+        const w = p.w;
+        const gpa = w.gpa;
+        w.events.deinit(gpa);
+        gpa.free(w.source_text);
+        w.atlas.deinit();
+        w.dmabuf_formats.deinit();
+        w.conn.deinit();
+        gpa.destroy(w);
+        _ = linux.close(p.server);
+    }
+
+    /// The serial of the last `set_selection` that came, or null.
+    fn selection(p: Pair) ?u32 {
+        var buf: [4096]u8 = undefined;
+        const rc = linux.recvfrom(p.server, &buf, buf.len, linux.MSG.DONTWAIT, null, null);
+        if (@as(isize, @bitCast(rc)) <= 0) return null;
+        var pos: usize = 0;
+        var got: ?u32 = null;
+        while (pos + 8 <= rc) {
+            const size = std.mem.readInt(u32, buf[pos + 4 ..][0..4], .little);
+            if (std.mem.readInt(u32, buf[pos..][0..4], .little) == p.w.data_device and size & 0xffff == 1)
+                got = std.mem.readInt(u32, buf[pos + 12 ..][0..4], .little);
+            pos += size >> 16;
+        }
+        return got;
+    }
+};
+
+test "wayland: a text of the clipboard before the first input goes out with the serial of the focus (ztk#2511)" {
+    const t = std.testing;
+    const p = try Pair.init(t.allocator);
+    defer p.deinit();
+    const w = p.w;
+    w.data_mgr = try w.new(I.data_mgr, .main, 0);
+    w.data_device = try w.new(I.data_device, .main, 0);
+    Wayland.vClipboardSet(w, "STRING", "one");
+    try t.expectEqual(@as(?u32, 0), p.selection());
+    var none: [0]i32 = .{};
+    var enter: [12]u8 = @splat(0);
+    std.mem.writeInt(u32, enter[0..4], 42, .little);
+    var a: wire.Args = .{ .data = &enter, .fds = &none };
+    w.onKeyboard(1, &a);
+    try t.expectEqual(@as(?u32, 42), p.selection());
+    // The next focus does not take the clipboard again.
+    std.mem.writeInt(u32, enter[0..4], 50, .little);
+    a = .{ .data = &enter, .fds = &none };
+    w.onKeyboard(1, &a);
+    try t.expectEqual(@as(?u32, null), p.selection());
+    Wayland.vClipboardSet(w, "STRING", "two");
+    try t.expectEqual(@as(?u32, 50), p.selection());
+}
+
+/// Answers one `wl_display.sync` after 5.5 s.
+fn slowServer(fd: i32) void {
+    var buf: [64]u8 = undefined;
+    if (@as(isize, @bitCast(linux.read(fd, &buf, buf.len))) < 12) return;
+    var none = [_]linux.pollfd{.{ .fd = -1, .events = 0, .revents = 0 }};
+    _ = linux.poll(&none, 1, 5500);
+    const cb = std.mem.readInt(u32, buf[8..12], .little);
+    fakeSend(fd, cb, 0, &.{0});
+    fakeSend(fd, 1, 1, &.{cb});
+}
+
+test "wayland: a compositor that answers after more than 5 s keeps its client, and a lost one ends the wait (ztk#2511)" {
+    const t = std.testing;
+    const p = try Pair.init(t.allocator);
+    defer p.deinit();
+    const th = try std.Thread.spawn(.{}, slowServer, .{p.server});
+    defer th.join();
+    try p.w.roundtrip();
+    _ = linux.shutdown(p.server, linux.SHUT.RDWR);
+    try t.expect(std.meta.isError(p.w.roundtrip()));
 }

@@ -52,21 +52,28 @@ stack mutter-50 {
     note "mutter has no scale option for a virtual monitor"
 }
 
+# KWin gives a virtual output the scale 1, whatever --scale says: that
+# flag only makes the mode larger. The scale comes from the output config.
 stack kwin {
     base fedora:latest
     packages kwin-wayland dbus-daemon mesa-dri-drivers libglvnd-gles mesa-vulkan-drivers vulkan-loader dejavu-sans-fonts wl-clipboard
     display wayland
-    compositor {kwin_wayland --virtual --no-lockscreen --no-global-shortcuts --width 1024 --height 768 --scale $SCALE --socket wayland-1}
+    setup {mkdir -p /etc/ztk-stacks && for s in 1 2; do printf '[{"name":"outputs","data":[{"connectorName":"Virtual-0","scale":%d,"mode":{"width":%d,"height":%d,"refreshRate":60000}}]},{"name":"setups","data":[{"lidClosed":false,"outputs":[{"enabled":true,"outputIndex":0,"position":{"x":0,"y":0},"priority":0}]}]}]' $s $((1024 * s)) $((768 * s)) > /etc/ztk-stacks/kwin-$s.json; done}
+    compositor {sh -c 'mkdir -p $HOME/.config && cp /etc/ztk-stacks/kwin-$SCALE.json $HOME/.config/kwinoutputconfig.json && exec kwin_wayland --virtual --no-lockscreen --no-global-shortcuts --width 1024 --height 768 --scale $SCALE --socket wayland-1'}
     version {kwin_wayland --version}
     clipboard {wl-paste -n} {wl-copy}
 }
 
+# The guest has no GPU, so sway needs the pixman renderer: with another
+# one it gets no buffers, refuses the config of the output, and falls back
+# to scale 1. The headless seat has no keyboard, so no client gets the
+# focus: wtype gives it a virtual one, which stays while wtype sleeps.
 stack sway {
     base ubuntu:26.04
-    packages sway dbus mesa-vulkan-drivers libvulkan1 fonts-dejavu-core wl-clipboard
-    setup {mkdir -p /etc/ztk-stacks && printf 'output HEADLESS-1 resolution 1024x768 scale %s\n' 1 > /etc/ztk-stacks/sway-1 && printf 'output HEADLESS-1 resolution 1024x768 scale %s\n' 2 > /etc/ztk-stacks/sway-2}
+    packages sway dbus mesa-vulkan-drivers libvulkan1 fonts-dejavu-core wl-clipboard wtype
+    setup {mkdir -p /etc/ztk-stacks && for s in 1 2; do printf 'output HEADLESS-1 resolution 1024x768 scale %s\nexec wtype -s 600000 -k Shift_L\n' $s > /etc/ztk-stacks/sway-$s; done}
     display wayland
-    compositor {WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c /etc/ztk-stacks/sway-$SCALE}
+    compositor {WLR_RENDERER=pixman WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c /etc/ztk-stacks/sway-$SCALE}
     version {sway --version}
     clipboard {wl-paste -n} {wl-copy}
 }
@@ -95,7 +102,7 @@ stack cosmic {
     base archlinux:latest
     packages cosmic-comp dbus mesa vulkan-swrast vulkan-icd-loader ttf-dejavu wl-clipboard sway
     display wayland
-    compositor {sh -c 'WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c /dev/null & sleep 1; WAYLAND_DISPLAY=$(cd $XDG_RUNTIME_DIR && ls wayland-? | head -1) exec cosmic-comp'}
+    compositor {sh -c 'WLR_RENDERER=pixman WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c /dev/null & sleep 1; WAYLAND_DISPLAY=$(cd $XDG_RUNTIME_DIR && ls wayland-? | head -1) exec cosmic-comp'}
     version {pacman -Q cosmic-comp}
     clipboard {wl-paste -n} {wl-copy}
     arches x86_64
