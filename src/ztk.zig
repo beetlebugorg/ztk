@@ -353,6 +353,7 @@ test {
         _ = @import("a11y.zig");
         _ = @import("tests/a11y.zig");
         _ = @import("tests/a11y_json.zig");
+        _ = @import("tests/a11y_keys.zig");
         _ = @import("textinput.zig");
         _ = @import("peres.zig");
         _ = @import("tests/peres.zig");

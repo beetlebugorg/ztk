@@ -1,0 +1,1 @@
+- **A guide to accessible apps** (#1227): [Accessible apps with ztk](docs/accessibility.md) has what ztk does for a screen reader and the keyboard, the names and the live regions that a script adds, and a checklist.
