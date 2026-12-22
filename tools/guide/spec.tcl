@@ -9,12 +9,14 @@ namespace eval spec {}
 # The docs sites of ztcl and ztk in Ember: each variable of
 # docs/site/site.css, as a role of the palette or as a color of the site
 # alone (code tokens, the strong accent). theme.tcl writes
-# docs/site/ember.css from it, and the sites load it after site.css.
+# docs/site/ember.css from it, and the sites load it after site.css. The
+# lines of the sites are lighter than the roles `rule` and `off-line`, which
+# mark the edge of a widget and need a contrast of 3:1.
 set spec::site {
     light {
-        bg bg bg-soft off-bg bg-deep rule surface surface code-bg off-bg
+        bg bg bg-soft off-bg bg-deep #e2e0da surface surface code-bg off-bg
         text fg text-2 #34363a text-3 muted sib muted
-        line rule line-strong off-line
+        line #e2e0da line-strong #c9c7c0
         accent accent accent-strong #7f2a0b accent-soft ring accent-ink accent-fg
         ink-bar fg ink-bar-text surface bar-muted off-fg
         warn #8a4600 warn-soft #f6e6c8
@@ -22,9 +24,9 @@ set spec::site {
         safe safe safe-strong #24552d safe-ink safe-fg
     }
     dark {
-        bg bg bg-soft field bg-deep off-line surface surface code-bg field
+        bg bg bg-soft field bg-deep #3a3b40 surface surface code-bg field
         text fg text-2 #c9cac6 text-3 #a9aaa6 sib muted
-        line rule line-strong off-line
+        line #2a2b2f line-strong #3a3b40
         accent accent accent-strong #f7c39c accent-soft ring accent-ink accent-fg
         ink-bar field ink-bar-text fg bar-muted off-fg
         warn warn warn-soft #2e2617
@@ -37,10 +39,10 @@ set spec::site {
 set spec::palette {
     light {
         bg #ecebe6 surface #f6f5f1 control #ffffff fg #1c1d1f muted #585b61
-        line #85827b rule #e2e0da field #ffffff
+        line #85827b rule #8e866f field #ffffff
         accent #a3360e accent-fg #ffffff focus #a3360e ring #e4d8cf
         warn #f0c24b warn-fg #1c1d1f danger #b42318 danger-fg #ffffff safe #2f6b3a safe-fg #ffffff
-        off-fg #6c6963 off-bg #f0efeb off-line #c9c7c0
+        off-fg #6c6963 off-bg #f0efeb off-line #8e8a7b
         shade rgba(70,35,15,0.14) shade-press rgba(70,35,15,0.21)
         shade-accent rgba(50,10,0,0.39) shade-accent-press rgba(50,10,0,0.49)
         shade-field rgba(70,35,15,0.11) shade-warn rgba(90,60,0,0.25)
@@ -51,10 +53,10 @@ set spec::palette {
     }
     dark {
         bg #131416 surface #17181b control #17181b fg #e7e7e3 muted #9c9d99
-        line #73767c rule #2a2b2f field #1a1b1e
+        line #73767c rule #61646d field #1a1b1e
         accent #f2a36c accent-fg #131416 focus #f2a36c ring #3a2618
         warn #e6b84a warn-fg #131416 danger #f08a7e danger-fg #131416 safe #7cc48a safe-fg #131416
-        off-fg #96938d off-bg #1a1b1e off-line #3a3b40
+        off-fg #96938d off-bg #1a1b1e off-line #64666f
         shade rgba(0,0,0,0.53) shade-press rgba(0,0,0,0.60)
         shade-accent rgba(120,50,10,0.42) shade-accent-press rgba(120,50,10,0.53)
         shade-field rgba(0,0,0,0.49) shade-warn rgba(110,70,0,0.35)

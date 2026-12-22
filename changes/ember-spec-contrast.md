@@ -1,0 +1,1 @@
+- **The theme Ember:** the spec of the theme has the colors of the WCAG contrast, so a run of its generator keeps them. A check compares the theme files with the output of the generator.
