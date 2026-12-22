@@ -10,9 +10,11 @@
 //! removable or that the system uses, shows the disk, its size, its drive,
 //! and each partition with its label and mount points, and asks for `yes`.
 //! Then it checks that the disk is still the same, unmounts it, writes
-//! the image with its progress, syncs, and powers the drive off. `--yes`
-//! answers the question, but only with a DEVICE, so a script never writes
-//! a disk that it did not name.
+//! the image with its progress, syncs, reads it back and compares its
+//! SHA-256, and powers the drive off. A file with no signature of a master
+//! boot record is not an image, and is refused first. `--yes` answers the
+//! question, but only with a DEVICE, so a script never writes a disk that
+//! it did not name.
 //!
 //! `write` is off in this release (`write_ready`): it could overwrite a
 //! disk that is in use (ztk#2446). It prints an error and exits with 1
@@ -47,9 +49,11 @@ pub const usage =
     \\label and mount points, and asks before it erases it. It never writes a
     \\disk that is not removable or that the system uses: a device of the
     \\system, an unlocked encrypted device, a RAID or LVM member, active swap,
-    \\or a mount outside /media, /run/media, and /mnt. It writes nothing when
-    \\the disk changes after the question or is busy. After the
-    \\write it syncs and powers the drive off, so the card can come out.
+    \\a device under a loop device, or a mount outside /media and /run/media.
+    \\It writes nothing when the disk changes after the question or is busy, or
+    \\when IMAGE has no signature of a master boot record. After the write it
+    \\reads the disk back, compares the SHA-256, and powers the drive off, so
+    \\the card can come out.
     \\`list` gives the removable disks.
     \\
     \\It uses udisks2 on the system bus, which asks for the password of an
@@ -137,12 +141,15 @@ fn list(a: std.mem.Allocator, env: *const std.process.Environ.Map, out: *Io.Writ
 const Bar = struct {
     err: *Io.Writer,
     last: u64 = 101,
-    fn step(ctx: *anyopaque, done: u64, total: u64) void {
+    at: udisks.Progress.Step = .write,
+    fn step(ctx: *anyopaque, at: udisks.Progress.Step, done: u64, total: u64) void {
         const b: *Bar = @ptrCast(@alignCast(ctx));
         const pc = done * 100 / @max(total, 1);
-        if (pc == b.last) return;
+        if (pc == b.last and at == b.at) return;
+        if (at != b.at) b.err.writeAll("\n") catch {};
         b.last = pc;
-        b.err.print("\rztk image: {d}%", .{pc}) catch {};
+        b.at = at;
+        b.err.print("\rztk image: {s} {d}%", .{ @tagName(at), pc }) catch {};
         b.err.flush() catch {};
     }
 };
@@ -162,6 +169,10 @@ fn write(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, imag
         return 1;
     }
     const size: u64 = end;
+    if (!udisks.hasMbr(src)) {
+        try err.print("ztk image: {s}: not a disk image: it has no signature of a master boot record (55 AA at byte 510)\n", .{image});
+        return 1;
+    }
     const c = (try connect(a, env, err)) orelse return 1;
     defer c.deinit();
     var inv = (try readInventory(a, c, err)) orelse return 1;
@@ -205,7 +216,7 @@ fn write(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, imag
     }
     var bar: Bar = .{ .err = err };
     var unmounted = false;
-    udisks.write(c, a, &plan, src, size, .{ .ctx = &bar, .f = Bar.step }, &why, &unmounted) catch |e| {
+    const sum = udisks.write(c, a, &plan, src, size, .{ .ctx = &bar, .f = Bar.step }, &why, &unmounted) catch |e| {
         switch (e) {
             error.Refused => try err.print("ztk image: nothing written: {f}\n", .{why}),
             error.UnmountFailed => try err.print("ztk image: nothing written: a file system of {s} is not unmounted: {s}: {s}\n", .{ plan.disk.device, c.errorName(), c.errorText() }),
@@ -214,14 +225,19 @@ fn write(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, imag
                 try err.writeAll("ztk image: nothing written: this udisks2 cannot open a disk with no other user: it needs udisks2 2.7.3 or later\n")
             else
                 try err.print("ztk image: nothing written: udisks2 refused {s} (it is busy, or polkit gave no right): {s}: {s}\n", .{ plan.disk.device, c.errorName(), c.errorText() }),
-            error.ReadFailed, error.WriteFailed, error.SyncFailed => try err.print("\nztk image: the write to {s} stopped: {s}\n", .{ plan.disk.device, @errorName(e) }),
+            error.ReadFailed, error.WriteFailed, error.SyncFailed, error.ReadBackFailed, error.VerifyFailed => try err.print("\nztk image: the write stopped: {s}. The card is not complete: {s} has a part of the image or wrong bytes. Write it again.\n", .{ switch (e) {
+                error.ReadFailed => "the image cannot be read",
+                error.WriteFailed => "the disk does not take the bytes",
+                error.SyncFailed => "the disk does not sync",
+                error.ReadBackFailed => "the disk cannot be read back",
+                else => "the bytes on the disk are not the bytes of the image",
+            }, plan.disk.device }),
             else => try err.print("ztk image: nothing written to {s}: {s}\n", .{ plan.disk.device, @errorName(e) }),
         }
-        const partial = e == error.ReadFailed or e == error.WriteFailed or e == error.SyncFailed;
-        if (unmounted and !partial) try err.print("ztk image: the partitions of {s} are unmounted: put the disk in again to mount them\n", .{plan.disk.device});
+        if (unmounted and !udisks.partial(e)) try err.print("ztk image: the partitions of {s} are unmounted: put the disk in again to mount them\n", .{plan.disk.device});
         return 1;
     };
-    try err.writeAll("\n");
+    try err.print("\nztk image: read back and checked: SHA-256 {x}\n", .{&sum});
     if (udisks.powerOff(c, a, plan.disk.path)) {
         try err.print("ztk image: {s} is written and powered off: take the card out\n", .{plan.disk.device});
     } else {
