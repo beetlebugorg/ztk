@@ -234,6 +234,9 @@ fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, co
 /// The area and the file of `CANVAS svg` and `CANVAS pdf`.
 const Area = struct { x: f64, y: f64, w: f64, h: f64, file: ?Value = null };
 
+/// The largest number of an area, as of a screen distance.
+const max_area = 1e9;
+
 fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) ztcl.Error!Area {
     var area: [4]?f64 = .{ null, null, null, null };
     var file: ?Value = null;
@@ -252,7 +255,9 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
             options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -file, -height, -width, -x, or -y", .{opt})
         else
             options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -height, -width, -x, or -y", .{opt});
-        area[i] = try it.real(args[k + 1]);
+        const v = try it.real(args[k + 1]);
+        if (!(@abs(v) <= max_area)) return it.fail("bad area: {s} \"{s}\" must be from -1000000000 to 1000000000", .{ opt, try it.str(args[k + 1]) });
+        area[i] = v;
     }
     const d = dataOf(w);
     var base: [4]f64 = .{ 0, 0, 0, 0 };
