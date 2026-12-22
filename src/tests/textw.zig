@@ -1318,6 +1318,20 @@ test "textw: the idle events of an edit come in the order of wish (ztk#2503)" {
     });
 }
 
+test "textw: a change of -undo sends no UndoStack (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; update; set o {}; bind .t <<UndoStack>> {lappend o [.t edit canundo][.t edit canredo]}; proc E s {set ::o {}; uplevel #0 $s; update; set ::o}");
+    try expectEvals(&h, &.{
+        .{ "E {.t insert end a}", "10" },
+        .{ "E {.t configure -undo 0}", "" },
+        .{ "E {.t insert end b; .t configure -undo 1}", "" },
+        .{ "E {.t edit undo}", "01" },
+        .{ "E {.t configure -undo 0}; E {.t edit reset}", "00" },
+    });
+}
+
 test "textw: the newest peer gets the events of an edit first (ztk#2503)" {
     var h: Harness = undefined;
     try h.init();
