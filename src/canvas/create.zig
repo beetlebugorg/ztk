@@ -662,6 +662,8 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return e;
     };
     errdefer {
+        // The canvas lets go of the window that `-window` gave it.
+        if (item.ex().win) |c| unmanage(c);
         dropCoords(w, item);
         d.styles.release(gpa, item.style);
         d.tag_index.removeItem(gpa, item, item.tagNames());
