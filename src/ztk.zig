@@ -502,6 +502,7 @@ test {
         _ = @import("text/hint.zig");
         _ = @import("text/lcd.zig");
         _ = @import("platform/linux/xft.zig");
+        _ = @import("platform/linux/xdnd.zig");
     }
 }
 test {
