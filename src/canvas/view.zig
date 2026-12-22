@@ -178,7 +178,7 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
             const t = try it.str(argv[3]);
             const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return options.notInt(it, t);
             const what = try it.str(argv[4]);
-            o.* += n * try scroll.scrollUnit(it, what, st);
+            o.* = whole(w, o.* + n * try scroll.scrollUnit(it, what, st));
         } else if (std.mem.eql(u8, op, "moveto") and argv.len == 4) {
             _ = try dbl(it, argv[3]);
             // The canvas point 0 goes to the inner edge of the border.
@@ -192,9 +192,19 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
     }
     syncViews(w);
     const v = if (y) &d.vy else &d.vx;
-    // `moveto` puts the origin at the fraction of the region before the
+    // `moveto` puts the origin at the fraction of the region, and
+    // `scroll` by an integer count at the sum in whole units, before the
     // snap and the limits, as Tk does.
     var raw: ?f64 = null;
+    if (argv.len == 5) {
+        const n = std.fmt.parseFloat(f64, std.mem.trim(u8, try it.str(argv[3]), " ")) catch 0.5;
+        const what = try it.str(argv[4]);
+        const pixels = what.len > 1 and std.mem.startsWith(u8, "pixels", what);
+        if (!pixels and std.math.isFinite(n) and n == @trunc(n)) if (scroll.scrollUnit(it, what, st) catch null) |unit| {
+            const lo = d.region.?[if (y) 1 else 0] - insetUnits(w);
+            raw = whole(w, lo + v.pos + n * unit) - lo;
+        };
+    }
     if (argv.len == 4 and std.mem.eql(u8, try it.str(argv[2]), "moveto")) {
         if (std.fmt.parseFloat(f64, std.mem.trim(u8, try it.str(argv[3]), " ")) catch null) |f| {
             if (std.math.isFinite(f)) raw = f * v.total;
@@ -215,6 +225,12 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
         scrolled(w);
     }
     return r orelse Value.empty;
+}
+
+/// The origin O of a scroll in whole canvas units, cut toward zero as in
+/// Tk. A zoomed view keeps the fraction: a window pixel is less than a unit.
+fn whole(w: *Widget, o: f64) f64 {
+    return if (zoom(w) == 1) @trunc(o) else o;
 }
 
 /// True when the origin is not at BEFORE. A command that moves the view to
