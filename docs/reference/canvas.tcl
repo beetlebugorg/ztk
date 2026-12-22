@@ -759,7 +759,9 @@ command canvas {
             - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data, and `itemcget -d` gives the data after a `move` or a `scale`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
             - `picture`, a type of ztk: one point. `-picture`, the name of a picture of `ztk::draw`. The picture draws with its point 0 0 at the point of the item. The picture keeps its triangles, so a move, a scroll, or a `-transform` of the item makes no new triangles. The box of the item is the box of the picture. A change of the picture shows at the next frame.
 
-            Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
+            Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity`, `-fillopacity`, and `-spans`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
+
+            `-spans LIST`, an option of ztk of a text item, gives parts of the text a style. Each element of LIST is one span: its text (in braces of its own when it has a space), then any of `font FONT`, `fill COLOR`, `underline BOOLEAN`, and `baseline DISTANCE`, which moves the text up by DISTANCE, or down for a negative one. A span with no `font` or `fill` has the `-font` or the `-fill` of the item, and an empty `fill` draws no text. `-text` then gives the joined text, and `index`, `insert`, `dchars`, `select`, and `icursor` count its characters. An insert gets the style of the character before it, and an insert at the start the style of the first span. A span with no text goes away, but when the item has no text at all, the first span stays for the next insert. The height of each line holds the fonts and the base lines of its spans. An `-activefill` or `-disabledfill` that shows replaces the `fill` of each span. A new `-text` or an empty LIST drops the spans.
 
             Each type has `-tags` and `-state` (`normal`, `disabled`, or `hidden`). The types with colors also have `-active` and `-disabled` forms of their options, such as `-activefill`, for the active and the disabled states. `itemconfigure` lists the full options of an item.
         }
@@ -782,6 +784,14 @@ command canvas {
             .cr7 create picture 10 10 -picture cr7pic -tags p
             .cr7 bbox p
         } {9 14 52 41}
+        example {
+            canvas .cr8
+            .cr8 create text 20 20 -anchor nw -spans {{{Total: }} {42 font {Helvetica 18 bold} fill red}}
+            .cr8 insert 1 end 0
+            .cr8 itemcget 1 -text
+        } {Total: 420}
+        example {.cr8 itemcget 1 -spans} {{{Total: }} {420 font {Helvetica 18 bold} fill red}}
+        error {canvas .cr9; .cr9 create text 0 0 -spans {{a size 3}}} {bad span option "size": must be baseline, fill, font, or underline} {NONE}
         error {canvas .cr3; .cr3 create bogus 1 2} {unknown or ambiguous item type "bogus"} {TK LOOKUP CANVAS_ITEM_TYPE bogus}
         error {canvas .cr4; .cr4 create rectangle 1 2} {wrong # coordinates: expected 0 or 4, got 2} {TK CANVAS COORDS RECTANGLE}
         error {canvas .cr5; .cr5 create line 0 0 10 10 -arrow sideways} {bad arrow spec "sideways": must be none, first, last, or both} {TK CANVAS ARROW}

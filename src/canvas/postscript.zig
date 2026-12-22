@@ -17,6 +17,9 @@ const widget = @import("../widget.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
 const canvas = @import("canvas.zig");
+const spans = @import("spans.zig");
+const painter = @import("painter.zig");
+const font_mod = @import("../text/font.zig");
 
 const Widget = widget.Widget;
 const ItemT = canvas.ItemT;
@@ -590,7 +593,7 @@ const Pen = struct {
                     try p.out.put("fill\n");
                 };
             },
-            .text => try p.text(item_, col.fill orelse return),
+            .text => try p.text(item_, col),
             .image => {
                 const ph = w.app.images.find(canvas.imageNameOf(w, item_)) orelse return;
                 if (c.len < 2 or ph.width == 0 or ph.height == 0) return;
@@ -662,29 +665,16 @@ const Pen = struct {
 
     /// A text item: each line of the layout of ztk, in a PostScript font
     /// at the size of the font in pixels, placed by the justification.
-    fn text(p: *Pen, item_: *ItemT, fill_color: geom.Color) !void {
+    fn text(p: *Pen, item_: *ItemT, col: painter.Colors) !void {
         const w = p.w;
         const a = &item_.style.attr;
         const c = item_.coords();
         if (c.len < 2 or a.text.len == 0) return;
-        const lay = try canvas.textLines(w, item_);
-        const fd = canvas.itemFontDesc(w, item_);
-        var ps_name: []const u8 = guessFontOf(w.app, fd);
-        var size: f64 = fd.size;
-        if (p.o.fontmap) |var_name| {
-            const key = try std.fmt.allocPrint(p.it.alloc(), "{s}({s})", .{ var_name, a.font });
-            if (p.it.getVarQuiet(key) catch null) |v| {
-                const l = try p.it.list(v);
-                if (l.len == 2) {
-                    ps_name = try p.it.alloc().dupe(u8, try p.it.str(l[0]));
-                    size = (std.fmt.parseFloat(f64, try p.it.str(l[1])) catch size / w.app.scaling) * w.app.scaling;
-                }
-            }
+        const styled = a.spans.len > 0;
+        if (col.fill == null and !styled) return;
+        if (!styled) {
+            try p.font(canvas.itemFontDesc(w, item_), a.font, col.fill.?, p.optText(item_, "-fill"));
         }
-        try p.out.noteFont(ps_name);
-        try p.color(fill_color, p.optText(item_, "-fill"));
-        try p.out.n(size);
-        try p.out.print(" /{s} ztkFont\n", .{ps_name});
         const turned = a.angle != 0;
         if (turned) {
             try p.out.put("gsave ");
@@ -700,7 +690,23 @@ const Pen = struct {
             .center => 0.5,
             .right => 1,
         };
-        for (lay.lines) |ln| {
+        if (styled) {
+            for (try spans.pieces(w, item_)) |s| {
+                // Each span of each line, at its left edge.
+                const c1 = painter.spanColor(w, item_, col, s.look) orelse continue;
+                const fd = @import("../fontcmd.zig").parse(w.app, s.font, w.style.font) orelse w.style.font;
+                try p.font(fd, s.font, c1, s.fill orelse p.optText(item_, "-fill"));
+                try p.out.str(s.text);
+                try p.out.put(" ");
+                try p.out.pt(s.x, s.baseline);
+                try p.out.put("0 ztkShow\n");
+                if (s.look.underline) {
+                    try p.out.pt(s.x, s.baseline + 1);
+                    try p.out.pt(s.width, 1);
+                    try p.out.put("rectfill\n");
+                }
+            }
+        } else for ((try canvas.textLines(w, item_)).lines) |ln| {
             try p.out.str(ln.text);
             try p.out.put(" ");
             try p.out.pt(ln.x + ln.width * part, ln.baseline);
@@ -708,6 +714,27 @@ const Pen = struct {
             try p.out.put(" ztkShow\n");
         }
         if (turned) try p.out.put("grestore\n");
+    }
+
+    /// Sets the font of a text, by `-fontmap` or by a guess, and its color.
+    fn font(p: *Pen, fd: font_mod.FontDesc, name: []const u8, c: geom.Color, c_text: ?[]const u8) !void {
+        const w = p.w;
+        var ps_name: []const u8 = guessFontOf(w.app, fd);
+        var size: f64 = fd.size;
+        if (p.o.fontmap) |var_name| {
+            const key = try std.fmt.allocPrint(p.it.alloc(), "{s}({s})", .{ var_name, name });
+            if (p.it.getVarQuiet(key) catch null) |v| {
+                const l = try p.it.list(v);
+                if (l.len == 2) {
+                    ps_name = try p.it.alloc().dupe(u8, try p.it.str(l[0]));
+                    size = (std.fmt.parseFloat(f64, try p.it.str(l[1])) catch size / w.app.scaling) * w.app.scaling;
+                }
+            }
+        }
+        try p.out.noteFont(ps_name);
+        try p.color(c, c_text);
+        try p.out.n(size);
+        try p.out.print(" /{s} ztkFont\n", .{ps_name});
     }
 };
 
