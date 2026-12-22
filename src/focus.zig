@@ -18,6 +18,14 @@
 //! depth-first order of the tree and stops at the widgets that accept
 //! the focus. `Tab` and `Shift-Tab` call `::ztk::priv::focus_move`
 //! through bindings on the tag `all`.
+//!
+//! A focus is visible or not (`:focus-visible`). The last input decides:
+//! after a key press each widget that gets the focus shows it, and after a
+//! press of a button of the pointer or of a finger none does, as in a
+//! browser. A `focus` of a script follows the last input too. A key press
+//! also shows the focus where it is. A widget for typed text shows its
+//! focus at all times. Only the style reads the bit: the events, the
+//! traversal, and the accessibility tree have the one state `focus`.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -57,6 +65,55 @@ pub fn claimPass(app: *App) void {
 
 fn markStyle(w: *Widget) void {
     w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
+}
+
+/// Gives the state `focus` to a widget, or removes it.
+fn mark(w: *Widget, on: bool) void {
+    w.state.focus = on;
+    w.state.focus_visible = on and (w.app.hub.focus_shown or takesText(w));
+    markStyle(w);
+}
+
+/// True for a widget for typed text, which shows its focus at all times. A
+/// readonly combobox is a button that opens a list.
+fn takesText(w: *const Widget) bool {
+    const ti = @import("textinput.zig");
+    if (ti.wantsText(w)) return true;
+    return ti.isTextWidget(w) and !(w.state.readonly and std.mem.eql(u8, w.class.role, "combo box"));
+}
+
+/// Shows or hides the focus where it is, after the last input.
+fn refresh(w: *Widget) void {
+    const now = w.state.focus and (w.app.hub.focus_shown or takesText(w));
+    if (w.state.focus_visible == now) return;
+    w.state.focus_visible = now;
+    markStyle(w);
+}
+
+/// A press of a button of the pointer or of a finger: the next focus does
+/// not show. The widget with the focus keeps its ring until the focus moves
+/// or a script or a binding gives it the focus again.
+pub fn pointerInput(app: *App) void {
+    app.hub.focus_shown = false;
+}
+
+/// A press of a key: the next focus shows. A key that is not a shortcut
+/// also shows the focus where it is. A modifier and a media key change
+/// nothing.
+pub fn keyInput(app: *App, sym: u32, mods: @import("base/event.zig").Mods) void {
+    if (bind.isModifierKey(sym) or (sym >= 0xfe01 and sym <= 0xfe0f) or sym == 0xff7e or sym == 0xff7f) return;
+    if (sym >= 0x10000000) return;
+    app.hub.focus_shown = true;
+    // Alt, Command, and the logo key start a shortcut with each key, and
+    // Control with a character: Control-Tab and Control-Down navigate.
+    if (mods.mod1 or mods.mod4 or (mods.control and sym > 0x20 and sym < 0xfe00)) return;
+    if (app.focus.current) |c| if (c.alive()) refresh(c);
+}
+
+/// True when a mark of the focus inside a widget shows, such as the ring
+/// of the active row of a list. The looks of Tk show it for each focus.
+pub fn marksInside(w: *const Widget) bool {
+    return if (w.app.classic_look) w.state.focus else w.state.focus_visible;
 }
 
 fn send(app: *App, t: bind.EventType, w: *Widget, detail: []const u8) void {
@@ -164,10 +221,14 @@ pub fn runQueued(app: *App) void {
 }
 
 /// Gives the focus to a widget. Sends FocusOut and FocusIn and changes
-/// the state bits. Without the keyboard it only stores the widget.
+/// the state bits. Without the keyboard it only stores the widget. A
+/// widget that has the focus shows or hides it after the last input.
 pub fn set(app: *App, w: ?*Widget) void {
     const f = &app.focus;
-    if (f.current == w) return;
+    if (f.current == w) {
+        if (w) |n| if (n.alive()) refresh(n);
+        return;
+    }
     const old = f.current;
     f.current = w;
     // A flex container with `overflow` scrolls the new focus into view.
@@ -197,12 +258,10 @@ pub fn set(app: *App, w: ?*Widget) void {
     const o_live: ?*Widget = if (old) |o| (if (o.alive()) o else null) else null;
     const n_live: ?*Widget = if (w) |n| (if (n.alive() and f.current == n) n else null) else null;
     if (o_live) |o| {
-        o.state.focus = false;
-        markStyle(o);
+        mark(o, false);
     }
     if (n_live) |n| {
-        n.state.focus = true;
-        markStyle(n);
+        mark(n, true);
     }
     if (o_live != null or n_live != null) transition(app, o_live, false, n_live, true);
     if (w) |n| {
@@ -256,8 +315,7 @@ pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void 
         const target = if (last) |l| (if (l.alive() and l.toplevel() == top) l else top) else top;
         const was = f.window_focused;
         if (was) {
-            c.state.focus = false;
-            markStyle(c);
+            mark(c, false);
         }
         f.current = target;
         f.window_focused = true;
@@ -265,8 +323,7 @@ pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void 
         markStyle(old_top);
         top.state.background = false;
         markStyle(top);
-        target.state.focus = true;
-        markStyle(target);
+        mark(target, true);
         transition(app, if (was) c else null, false, target, queued);
         return;
     };
@@ -280,14 +337,12 @@ pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void 
     const target = f.current orelse root;
     if (focused) {
         if (f.current) |c| {
-            c.state.focus = true;
-            markStyle(c);
+            mark(c, true);
         }
         transition(app, null, false, target, queued);
     } else {
         if (f.current) |c| {
-            c.state.focus = false;
-            markStyle(c);
+            mark(c, false);
         }
         transition(app, target, false, null, queued);
     }
@@ -377,8 +432,7 @@ pub fn forget(app: *App, w: *Widget) void {
         // come at the next pass: FocusOut up the parents, then FocusIn of
         // the toplevel, as Tk gives them.
         if (app.focus.current) |t| if (app.focus.window_focused) if (w.parent) |p| if (p.alive()) {
-            t.state.focus = true;
-            markStyle(t);
+            mark(t, true);
             transition(app, p, true, t, true);
         };
     }
@@ -520,6 +574,7 @@ fn cmdFollow(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     defer app.leave();
     if (argv.len != 2) return Value.empty;
     const w = app.find(try it.str(argv[1])) orelse return Value.empty;
+    pointerInput(app);
     if (accepts(w)) set(app, w);
     return Value.empty;
 }

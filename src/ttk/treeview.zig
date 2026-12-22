@@ -2513,7 +2513,7 @@ const Painter = struct {
         } else if (d.hover == item) {
             try paint.styledBox(p.b, rect, &p.hov);
         }
-        if (d.focus == item and w.state.focus) {
+        if (d.focus == item and focus.marksInside(w)) {
             try p.b.box(rect, .{ .border = .{ 1, 1, 1, 1 }, .border_color = p.ind.color, .radii = .{ 4, 4, 4, 4 } });
         }
         var font = w.style.font;

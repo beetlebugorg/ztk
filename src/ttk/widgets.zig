@@ -352,6 +352,9 @@ fn setBits(w: *Widget, b: u16) void {
     w.state.hover = on(b, 0) or on(b, 9);
     w.state.active_only = on(b, 0) and !on(b, 9);
     w.state.disabled = on(b, 1);
+    // A script that sets the state `focus` shows the widget with its ring.
+    // Any other state keeps the ring as it is.
+    w.state.focus_visible = on(b, 2) and (w.state.focus_visible or !w.state.focus);
     w.state.focus = on(b, 2);
     w.state.pressed = on(b, 3);
     w.state.selected = on(b, 4);

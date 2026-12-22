@@ -109,7 +109,7 @@ On Wayland the text of an input method, such as Pinyin or Japanese, goes into an
 
 ## The keyboard focus
 
-Tab and Shift-Tab move the focus between the widgets that take it. The widget with the focus shows a blue focus ring.
+Tab and Shift-Tab move the focus between the widgets that take it. The widget with the focus shows a blue focus ring. A click moves the focus and shows no ring, but an entry shows its focus on its border for both.
 
 <!-- figure: linux-gallery-focus | The gallery on Linux with the focus ring around the entry | The focus in the entry: `ztk examples/platform-gallery.tcl focus=entry`. -->
 
