@@ -4,7 +4,9 @@
 # Checks the failure lines of the lander (tools/land.tcl): a check that
 # fails on main too stops a branch that adds a failure line, and lets a
 # branch with the same lines through when only the times, the temp
-# folders, the hashes, and the worktree differ.
+# folders, the hashes, and the worktree differ. It also checks the time
+# limit: a check that never ends is stopped with its processes, fails,
+# and the next check runs.
 #
 #   tclsh tests/land-fails.tcl
 set root [file dirname [file dirname [file normalize [info script]]]]
@@ -46,6 +48,23 @@ check "new failure" [land::newFails $dir B [file join $dir more.log] $wt cli] {{
 
 # No lines of main for the check: no new line.
 check "no lines of main" [land::newFails $dir B [file join $dir more.log] $wt site] {}
+
+# A check that never ends: it fails at the limit, with its processes gone,
+# and the next check runs. The wait of -wrap does not count.
+set land::checks {
+    hang {{} {sh -c 'echo $$ > hang.pid; sleep 60; :' ; echo after}}
+    good {{} {echo good}}
+    bad  {{} {echo why; exit 3}}
+}
+set land::limit 1
+set t0 [clock seconds]
+set rows [land::runChecks $dir {hang good bad} "" $dir]
+check "time limit" [lmap r $rows {lreplace $r 2 2}] {{hang fail {land: FAIL: stopped at the time limit of 1 s}} {good ok {}} {bad fail why}}
+check "time of the limit" [expr {[clock seconds] - $t0 < 30}] 1
+check "failure line of the limit" [land::failLines [file join $dir hang.log] $dir] {{land: FAIL: stopped at the time limit of T}}
+set ch [open [file join $dir hang.pid]]; set pid [string trim [read $ch]]; close $ch
+check "processes of the check" [land::alive $pid] 0
+check "wait of -wrap" [land::runCheck $dir {echo ok} {sleep 3;} [file join $dir wrap.log]] 0
 
 file delete -force $dir
 if {$bad} {exit 1}

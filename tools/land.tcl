@@ -22,7 +22,8 @@
 #
 # Options: -wrap CMD runs each check under CMD, such as a slot for
 # builds. -tries N is the most runs of the checks when main moves
-# (default 3). -keep keeps the worktree. -every S is the time between two
+# (default 3). -limit S is the time limit of one check in seconds (default
+# 3600). -keep keeps the worktree. -every S is the time between two
 # looks of -watch (default 60).
 #
 # The steps of one land:
@@ -39,7 +40,10 @@
 #    build, the unit tests, and check-repo run always. The .zig-cache of
 #    the worktree is a link to the shared cache of the repo,
 #    ~/Projects/.cache/ztk-zig ($ZTK_ZIG_CACHE). The lander prunes it when
-#    it has more than 30 GB.
+#    it has more than 30 GB. A check that runs past its time limit
+#    (-limit) fails: the lander stops its processes and goes on with the
+#    next check. The time starts when -wrap starts the command, so a wait
+#    for a slot does not count.
 # 4. A check that fails runs on main too, at the same commit. When each
 #    failed check fails on main too, the land goes on, and the comment
 #    names those checks. GITDIR/ztk-land/main-SHA.tsv keeps the states of
@@ -70,6 +74,8 @@
 
 namespace eval land {
     variable quiet 0
+    # The time limit of one check, in seconds (-limit).
+    variable limit 3600
     variable root [file dirname [file dirname [file normalize [info script]]]]
     variable ztk zig-out/bin/ztk
     variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
@@ -296,6 +302,59 @@ proc land::prepare {wt items} {
     return $main
 }
 
+# The process `pid` and each process under it, parents first.
+proc land::tree {pid} {
+    set all [list $pid]
+    for {set i 0} {$i < [llength $all]} {incr i} {
+        catch {lappend all {*}[exec pgrep -P [lindex $all $i]]}
+    }
+    return $all
+}
+
+# Runs the sh line `command` in `wt` under `wrap`, with its output in
+# `log`. Gives 0 when it passes. At the time limit it stops each process
+# of the check, with TERM and 5 s later with KILL, writes a failure line
+# at the end of the log, and gives 1. The limit starts when the command
+# starts: the file LOG.start says so, as `wrap` can wait for a slot.
+proc land::runCheck {wt command wrap log} {
+    variable limit
+    set log [file normalize $log]
+    set start $log.start
+    set status $log.status
+    file delete $start $status $status.tmp
+    set line "cd [shq $wt] && $wrap sh -c [shq ": > [shq $start]; $command"] > [shq $log] 2>&1"
+    set pid [exec sh -c {sh -c "$1"; echo $? > "$2.tmp"; mv "$2.tmp" "$2"} land $line $status &]
+    set end ""
+    set code 1
+    while 1 {
+        # A process that ends writes the status first: look at the
+        # process, then at the file.
+        set gone [expr {![alive $pid]}]
+        if {[file exists $status]} {
+            set ch [open $status]
+            set code [expr {[string trim [read $ch]] ne "0"}]
+            close $ch
+            break
+        }
+        if {$gone} {addLine $log "land: FAIL: the process of the check ended with no exit code"; break}
+        if {$end eq "" && [file exists $start]} {set end [expr {[clock seconds] + $limit}]}
+        if {$end ne "" && [clock seconds] >= $end} {
+            set all [tree $pid]
+            foreach p $all {catch {exec kill -TERM $p}}
+            for {set k 0} {$k < 25} {incr k} {
+                if {![llength [lmap p $all {if {![alive $p]} continue; set p}]]} break
+                after 200
+            }
+            foreach p $all {catch {exec kill -KILL $p}}
+            addLine $log "land: FAIL: stopped at the time limit of $limit s"
+            break
+        }
+        after 200
+    }
+    file delete $start $status $status.tmp
+    return $code
+}
+
 # Runs the checks in the worktree, one line for each. Gives a list of
 # {name state seconds note}.
 proc land::runChecks {wt names wrap logs} {
@@ -311,7 +370,7 @@ proc land::runChecks {wt names wrap logs} {
         }
         set log [file join $logs $n.log]
         set t0 [clock seconds]
-        set code [catch {exec sh -c "cd [shq $wt] && $wrap sh -c [shq $command] > [shq $log] 2>&1"}]
+        set code [runCheck $wt $command $wrap $log]
         set secs [expr {[clock seconds] - $t0}]
         set state [expr {$code ? "fail" : "ok"}]
         set note ""
@@ -892,7 +951,7 @@ proc land::mainCheck {o} {
     if {![file exists $greenf]} {addLine $greenf $main; return}
     set ch [open $greenf]; set green [lindex [split [string trim [read $ch]] \n] end]; close $ch
     if {$green eq $main} return
-    set cmd [list [info nameofexecutable] [file join $root tools land.tcl] -main $green]
+    set cmd [list [info nameofexecutable] [file join $root tools land.tcl] -main $green -limit $::land::limit]
     if {[dict get $o wrap] ne ""} {lappend cmd -wrap [dict get $o wrap]}
     set pid [exec {*}$cmd >> [file join $dir main-check.log] 2>@1 &]
     set ch [open $pidf w]; puts $ch $pid; close $ch
@@ -954,11 +1013,7 @@ proc land::stopMainCheck {} {
     if {![file exists $pidf]} return
     set ch [open $pidf]; set pid [string trim [read $ch]]; close $ch
     if {[alive $pid]} {
-        set all [list $pid]
-        for {set i 0} {$i < [llength $all]} {incr i} {
-            catch {lappend all {*}[exec pgrep -P [lindex $all $i]]}
-        }
-        foreach p $all {catch {exec kill -TERM $p}}
+        foreach p [tree $pid] {catch {exec kill -TERM $p}}
         puts "land: a land waits: stop the check of main (process $pid)"
     }
     file delete $pidf
@@ -1016,16 +1071,18 @@ proc land::main {argv} {
         puts "checks: [plan [list $file] 0]"
         return
     }
-    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 every 60 main ""]
+    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 every 60 main "" limit $::land::limit]
     set refs {}
     for {set i 0} {$i < [llength $argv]} {incr i} {
         set a [lindex $argv $i]
         if {[string index $a 0] ne "-"} {lappend refs $a; continue}
         set a [string range $a 1 end]
         if {$a in {dry full tksuite keep watch}} {dict set o $a 1
-        } elseif {$a in {wrap tries every main}} {dict set o $a [lindex $argv [incr i]]
+        } elseif {$a in {wrap tries every main limit}} {dict set o $a [lindex $argv [incr i]]
         } else {puts stderr "land: no option -$a"; exit 2}
     }
+    if {![string is integer -strict [dict get $o limit]] || [dict get $o limit] < 1} {puts stderr "land: -limit needs a count of seconds"; exit 2}
+    set ::land::limit [dict get $o limit]
     # A dry run comments on no issue, records no failure, and writes no
     # line of the record of the lander builds.
     set ::land::quiet [dict get $o dry]
@@ -1035,7 +1092,7 @@ proc land::main {argv} {
         # the lander would: the author runs it before a push of land/NAME.
         if {![llength $refs] && [dict get $o dry]} {set refs [list [git rev-parse HEAD]]}
         if {![llength $refs]} {
-            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? | -why FILE"
+            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-limit S? ?-keep? | -watch ?-every S? | -why FILE"
             exit 2
         }
         # A land or a dry run that fails, or a branch that does not rebase
