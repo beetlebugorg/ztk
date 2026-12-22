@@ -204,7 +204,7 @@ fn pairs(c: []const f64) []const P {
 pub fn dist(gpa: std.mem.Allocator, item: *const ItemT, width: f64, x: f64, y: f64) f64 {
     const c = item.coords();
     switch (item.type) {
-        .oval => return if (c.len < 4) inf else ovalDist(items.corners(c), outlineOf(item, width), hollow(item), x, y),
+        .oval => return if (c.len < 4) inf else ovalDist(items.corners(c), outlineOf(item, width), hollow(item, width), x, y),
         .arc => return if (c.len < 4) inf else arcDist(item, outlineOf(item, width), x, y),
         else => {},
     }
@@ -234,9 +234,10 @@ fn outlineOf(item: *const ItemT, width: f64) f64 {
 }
 
 /// True when the inside of a rectangle, an oval, or an arc is not a part
-/// of it: it has an outline and no fill.
-pub fn hollow(item: *const ItemT) bool {
-    return item.style.attr.fill == null and item.style.attr.outline != null;
+/// of it: it has an outline and no fill. An outline of the width 0 is no
+/// outline, as in wish.
+pub fn hollow(item: *const ItemT, width: f64) bool {
+    return item.style.attr.fill == null and outlineOf(item, width) > 0;
 }
 
 /// Gives each piece of the shape of an item to the probe.
@@ -284,7 +285,7 @@ fn walk(gpa: std.mem.Allocator, pr: *Probe, item: *const ItemT, width: f64) void
             if (c.len < 4) return;
             const k = items.corners(c);
             const box = [4]P{ .{ k[0], k[1] }, .{ k[2], k[1] }, .{ k[2], k[3] }, .{ k[0], k[3] } };
-            if (!hollow(item)) pr.polygon(&box);
+            if (!hollow(item, width)) pr.polygon(&box);
             if (outlineOf(item, width) > 0) pr.stroke(&box, width, .butt, .miter, true);
         },
         .oval, .arc => {
@@ -310,7 +311,7 @@ fn walk(gpa: std.mem.Allocator, pr: *Probe, item: *const ItemT, width: f64) void
                     curve.appendAssumeCapacity(center);
                 } else pr.stroke(&.{ from, to }, w, .butt, .bevel, false);
             }
-            if (!hollow(item)) pr.polygon(curve.items);
+            if (!hollow(item, width)) pr.polygon(curve.items);
         },
         else => {},
     }
@@ -363,7 +364,7 @@ fn arcDist(item: *const ItemT, w: f64, x: f64, y: f64) f64 {
         if (in_range) return ovalDist(k, w, true, x, y);
         return @min(std.math.hypot(x - ends[0][0], y - ends[0][1]), std.math.hypot(x - ends[1][0], y - ends[1][1]));
     }
-    const empty = hollow(item);
+    const empty = hollow(item, w);
     var pr: Probe = .{ .goal = .{ .dist = .{ x, y } } };
     // A straight side of one pixel has no thickness, as in wish.
     const side = if (w <= 1) 0 else w;
