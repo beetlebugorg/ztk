@@ -37,6 +37,9 @@ const findOpt = @import("create.zig").findOpt;
 const first = @import("search.zig").first;
 const idsValue = @import("search.zig").idsValue;
 const insertInto = @import("textedit.zig").insertInto;
+const insertPoints = @import("textedit.zig").insertPoints;
+const itemIndex = @import("textedit.zig").itemIndex;
+const movePoint = @import("textedit.zig").movePoint;
 const itemBox = @import("extent.zig").itemBox;
 const itemOptText = @import("create.zig").itemOptText;
 const matching = @import("search.zig").matching;
@@ -370,7 +373,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "index")) {
         if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} index tagOrId string\"", .{w.path});
         for (try matching(w, it, args[0])) |item| if (editable(item)) {
-            return .{ .int = @intCast(try textIndex(w, it, item, args[1])) };
+            return .{ .int = try itemIndex(w, it, item, args[1]) };
         };
         return it.failCode("TK CANVAS INDEXABLE_ITEM", "can't find an indexable item \"{s}\"", .{try it.str(args[0])});
     }
@@ -388,9 +391,9 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (args.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} rchars tagOrId first last string\"", .{w.path});
         for (try matching(w, it, args[0])) |item| {
             if (!editable(item)) continue;
-            const f = try textIndex(w, it, item, args[1]);
+            const f = try itemIndex(w, it, item, args[1]);
             try deleteChars(w, it, item, args[1], args[2]);
-            try insertInto(w, it, item, .{ .int = @intCast(f) }, args[3]);
+            if (item.type == .text) try insertInto(w, it, item, .{ .int = f }, args[3]) else try insertPoints(w, it, item, f, args[3]);
         }
         return Value.empty;
     }
@@ -400,7 +403,11 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const y = try dist(w, it, args[3]);
         for (try matching(w, it, args[0])) |item| {
             if (item.type != .line and item.type != .polygon) continue;
-            const i = try coordIndex(w, it, item, args[1]);
+            if (item.type == .polygon) {
+                try movePoint(w, it, item, args[1], x, y);
+                continue;
+            }
+            const i: usize = @intCast(try coordIndex(it, item, args[1]));
             if (i + 1 < item.coords().len) {
                 item.coords()[i] = x;
                 item.coords()[i + 1] = y;
