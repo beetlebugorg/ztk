@@ -13,8 +13,8 @@
 //! column of the row, and Control-Home and Control-End to the first and
 //! the last cell. With Shift the selection is the rectangle from the
 //! anchor cell to the cell of the move. A click sets the focus cell, the
-//! anchor, and the selection; Shift extends the selection and Control
-//! toggles the cell.
+//! anchor, and the selection; Shift extends the selection and keeps the
+//! focus cell, and Control toggles the cell.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -188,7 +188,6 @@ pub fn clickCell(w: *Widget, it: *ztcl.Interp, cell: Cell, how: Click) ztcl.Erro
         defer arena.deinit();
         const a = arena.allocator();
         try selectRect(w, a, try tv.rows(w, a), try tv.shownCols(w, a), an, cell);
-        try sel9.setCellFocus(w, it, cell);
         return;
     };
     try sel9.setCellFocus(w, it, cell);
