@@ -961,7 +961,8 @@ fn manage(w: *Widget, c: *Widget, at: usize) ztcl.Error!*Tab {
         w.container_manager = &manager;
         w.container_data = w.data;
     }
-    if (c.manager) |m| if (m != &manager) m.forget(c);
+    // A page has one manager, so it leaves another notebook too.
+    if (c.manager) |m| if (m != &manager or c.manager_data != @as(?*anyopaque, w)) m.forget(c);
     const d = data(w);
     const t = try w.app.gpa.create(Tab);
     t.* = .{ .w = c };
