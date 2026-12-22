@@ -65,6 +65,8 @@ The WebGL 2 and WebGPU renderers of the web build draw only the part of the fram
 - **A web build of ztk with native commands, from a package by URL:** the package now has `web/ztk.js` and `web/webgpu.js`, which `installWeb` copies. A web build that links a libc no longer compiles the code of the package downloads, which needs threads.
 - **A child interpreter with Tk takes about 12% less memory** (ztk#2449): ztk builds on ztcl 1.0.0-beta.27, with its sub-pages and proc templates. With 10 children in frames of the parent (`safe::loadTk`), each child adds 1078 KB of private dirty memory in place of 1222 KB, and with 30 children 989 KB in place of 1102 KB (ReleaseFast with ztcl 6ae8eceb, Linux x86_64 container with 4 CPUs, 2026-12-21).
 - **A path of a canvas after a change of its points** (ztk#2491): `CANVAS path data`, `itemcget -d`, and `snap` after a `coords` with another count of points no longer damage the memory of the program, which could stop it.
+- `-proxyrelief` of a panedwindow takes an empty value at the level 8.6 too, as wish does, so a script can set the option back to its default. (#2480)
+- **A failed `ttk::style theme create` or `element create` no longer frees a name that is still in use** (#885). When the `-settings` script of a new theme failed, a script could read freed memory, and a program with libztk could abort at exit. The same occurred for an image element with a bad `-border` or `-padding`. The theme stays after the error, and the element is not registered, as in Tk.
 
 ## v1.0.0-beta.26 (2026-12-21)
 
