@@ -165,6 +165,24 @@ A loose quadtree holds the box in canvas space of each item that has a box. A ch
 
 Cost for a canvas with no new function: none in behavior. A canvas with fewer than 512 items keeps the linear search, so a small canvas allocates no tree.
 
+#### The cost of the true shape
+
+`find overlapping`, `find enclosed`, and `find closest` test the shape of an item as Tk does, and not only its box (`hitshape.zig`, #2502). A search on curves takes more time for that. The numbers are the times of one call in microseconds, from two runs with 10,000 items in a canvas of 800x600, before and after the change:
+
+| Search | Before | After |
+|---|---|---|
+| `closest`, arcs | 612 to 637 | 28 |
+| `closest`, lines | 30 to 32 | 18 to 27 |
+| `closest`, smooth lines | 15 to 19 | 26 to 27 |
+| `overlapping` 5x5, arcs | 7 | 16 |
+| `overlapping` 5x5, smooth lines | 12 to 13 | 68 to 72 |
+| `enclosed` 60x60, arcs | 21 to 24 | 140 to 142 |
+| `enclosed` 60x60, lines | 30 to 34 | 48 to 51 |
+| `enclosed` 60x60, smooth lines | 33 to 34 | 118 to 122 |
+| Mouse motion, smooth lines | 9 to 10 | 14 to 15 |
+
+A choice: the right answer is worth at most 0.14 ms in one search, so there is no fast path for curves. The times are the medians of 5 rounds of `time {.c find ...}` in `ztk --headless`, a ReleaseFast build, on an Intel Xeon at 2.30 GHz with 4 CPUs in a cloud container, 2026-12-22.
+
 ### Bulk forms
 
 `CANVAS bulk create TYPE COORDS ?-stride N? ?option value ...?` creates one item for each N numbers of COORDS with the same options, and gives the first and the last id. `CANVAS bulk configure IDS ?option LIST ...?` sets one value of each list on each item. Both run with no Tcl work for each item.
