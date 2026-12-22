@@ -257,7 +257,7 @@ test "dispatch: errors, deleted widgets, and Destroy" {
     try setup(&h);
     defer h.deinit();
     _ = try h.eval("proc bgerror {m} {lappend ::log E:$m}");
-    _ = try h.eval("bind .f <1> {error boom}; event generate .f <1>");
+    _ = try h.eval("bind .f <1> {error boom}; event generate .f <1>; update idletasks");
     try t.expectEqualStrings("E:boom", try log(&h));
     _ = try h.eval("set log {}; bind .f <2> {destroy .f; lappend log first}; bind Frame <2> {lappend log later}; event generate .f <2>");
     try t.expectEqualStrings("first", try log(&h));
@@ -744,4 +744,16 @@ test "bind: the counts of Double and Triple, as in wish" {
             return e;
         };
     }
+}
+
+test "bind: an error of a binding goes to bgerror in the idle time, as in wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 9 -height 9; pack .f; update; set log {}; proc bgerror m {lappend ::log bg:$m [lindex [split $::errorInfo \\n] 0]}");
+    try t.expectEqualStrings("after bg:one one bg:two two idle", try h.eval("bind .f <<A>> {error one}; bind .f <<B>> {error two}; event generate .f <<A>>; event generate .f <<B>>; lappend log after; update idletasks; lappend log idle"));
+    // The handler of interp bgerror gets the options of the error.
+    try t.expectEqualStrings("three {MY CODE}", try h.eval("set log {}; interp bgerror {} [list apply {{m o} {set ::log [list $m [dict get $o -errorcode]]}}]; bind .f <<A>> {error three {} {MY CODE}}; event generate .f <<A>>; set errorCode x; update idletasks; set log"));
+    // A break of the handler drops the errors that wait.
+    try t.expectEqualStrings("one", try h.eval("set log {}; interp bgerror {} [list apply {{m o} {lappend ::log $m; return -code break}}]; bind .f <<A>> {error one}; event generate .f <<A>>; event generate .f <<B>>; update; set log"));
 }
