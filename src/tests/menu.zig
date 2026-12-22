@@ -815,3 +815,48 @@ test "menu: a cascade of a clone to a menu above it is refused, not cloned witho
     try expectEval(&h, "menu .mbar; menu .mbar.edit; .mbar.edit add cascade -label C -menu .foo; .mbar add cascade -label D -menu .mbar.edit; . configure -menu .mbar; update; winfo exists .#mbar.#mbar#edit", "1");
     try expectError(&h, ".#mbar.#mbar#edit entryconfigure last -menu .mbar", "cannot add recursive cascade menu \".mbar\"");
 }
+
+fn labels(h: *Harness, path: []const u8) ![]const u8 {
+    var buf: [300]u8 = undefined;
+    return h.eval(try std.fmt.bufPrint(&buf, "set o {{}}; for {{set i [{0s} cget -tearoff]}} {{$i <= [{0s} index last]}} {{incr i}} {{lappend o [{0s} entrycget $i -label]}}; set o", .{path}));
+}
+
+test "menu: insert past the end adds the entry last, and an index of no entry is an error (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        // The places of wish 8.6.16 and 9.1.0.
+        const cases = [_][3][]const u8{
+            .{ "0", "99", "a b X" }, .{ "0", "2", "a b X" }, .{ "0", "3", "a b X" }, .{ "0", "1", "a X b" }, .{ "0", "1 ", "a X b" }, .{ "0", "last", "a b X" },
+            .{ "1", "99", "a b X" }, .{ "1", "0", "X a b" }, .{ "1", "1", "X a b" }, .{ "1", "2", "a X b" },
+        };
+        var buf: [200]u8 = undefined;
+        const nines = [_][3][]const u8{
+            .{ "0", "end-0", "a b X" }, .{ "0", "end-1", "a X b" }, .{ "0", "end-2", "X a b" }, .{ "1", "end-1", "a X b" }, .{ "0", " 1", "a X b" }, .{ "0", "+1", "a X b" },
+        };
+        for (cases ++ nines, 0..) |c, k| {
+            if (k >= cases.len and !nine) {
+                // A number with a space or a plus sign is no index in 8.6.
+                _ = try h.eval("menu .m -tearoff 0; .m add command -label a");
+                try expectError(&h, try std.fmt.bufPrint(&buf, ".m insert {{{s}}} command -label X", .{c[1]}), try std.fmt.bufPrint(buf[100..], "bad menu entry index \"{s}\"", .{c[1]}));
+                _ = try h.eval("destroy .m");
+                continue;
+            }
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "menu .m -tearoff {s}; .m add command -label a; .m add command -label b; .m insert {{{s}}} command -label X", .{ c[0], c[1] }));
+            t.expectEqualStrings(c[2], try labels(&h, ".m")) catch |e| {
+                std.debug.print("tearoff {s} index {s}\n", .{ c[0], c[1] });
+                return e;
+            };
+            _ = try h.eval("destroy .m");
+        }
+        _ = try h.eval("menu .m -tearoff 0; .m insert 99 command -label a");
+        for ([_][]const u8{ "none", "active", "", "@9999" }) |x| {
+            var want: [100]u8 = undefined;
+            const head = if (nine) "bad menu entry index" else "bad index";
+            try expectError(&h, try std.fmt.bufPrint(&buf, ".m insert {{{s}}} command -label X", .{x}), try std.fmt.bufPrint(&want, "{s} \"{s}\"", .{ head, x }));
+        }
+        try t.expectEqualStrings("a", try labels(&h, ".m"));
+    }
+}
