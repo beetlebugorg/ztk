@@ -525,7 +525,10 @@ fn add(it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         try keys.append(it.alloc(), k);
     }
     var act: Action = .{ .name = try gpa.dupe(u8, name), .text = &.{}, .keys = &.{}, .command = null, .label = null };
-    errdefer act.free(gpa);
+    // The list has the action after its registration, also when a later
+    // step fails.
+    var listed = false;
+    errdefer if (!listed) act.free(gpa);
     act.text = try gpa.dupe(u8, try it.str(argv[3]));
     act.keys = try gpa.dupe(Key, keys.items);
     if (command) |c| act.command = try gpa.dupe(u8, c);
@@ -537,6 +540,7 @@ fn add(it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     } else {
         try s.list.append(gpa, act);
     }
+    listed = true;
     try bindAction(it, &s.list.items[s.find(name).?], true);
     return Value.empty;
 }
