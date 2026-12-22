@@ -230,6 +230,29 @@ fn releaseHeld(w: *Widget, s: *const Slot) void {
     if (v != .int and v != .double) w.app.it.release(v);
 }
 
+/// True for an option that Tk reads as a list, so its object is a list,
+/// also when the script gave a string.
+fn isList(w: *const Widget, it: *const ztcl.Interp, sp: Spec) bool {
+    const names: []const []const u8 = if (w.class.ttk)
+        (if (std.mem.eql(u8, w.class.tk_class, "Treeview")) &.{ "-padding", "-columns", "-displaycolumns", "-show" } else &.{ "-padding", "-values", "-image" })
+    else if (std.mem.eql(u8, w.class.tk_class, "Text"))
+        &.{"-tabs"}
+    else if (it.tcl9() and std.mem.eql(u8, w.class.tk_class, "Spinbox"))
+        &.{"-values"}
+    else
+        return false;
+    return matchExact(sp.name, names) != null;
+}
+
+/// `text` as a list, when the list has the same string form. The empty
+/// text is a list only for `-columns` of Tk 9.1, as in `wish`.
+fn listOf(it: *ztcl.Interp, sp: Spec, text: []const u8) ztcl.Error!?Value {
+    const a = it.alloc();
+    if (text.len == 0) return if (it.tcl9() and std.mem.eql(u8, sp.name, "-columns")) try ztcl.value.newList(a, &.{}) else null;
+    const v = try ztcl.value.newList(a, it.list(.{ .str = text }) catch |e| return if (e == error.TclError) null else e);
+    return if (std.mem.eql(u8, try v.toStr(a), text)) v else null;
+}
+
 /// True for an option where Tk keeps the object of the script, so `cget`
 /// gives back an int, a double, or a list. Tk 8.6 keeps only the text of
 /// many options. A variable name and a word are text in both releases.
@@ -237,6 +260,9 @@ fn releaseHeld(w: *Widget, s: *const Slot) void {
 /// option in `wish` 8.6.16 and 9.1.0.
 fn keepsValue(w: *const Widget, it: *const ztcl.Interp, sp: Spec) bool {
     if (oldConfig(w) or (sp.type != .string and sp.type != .script)) return false;
+    // Tk makes a list from a number too, except from the -values of a ttk
+    // widget of Tk 9.1.
+    if (isList(w, it, sp)) return it.tcl9() and w.class.ttk and std.mem.eql(u8, sp.name, "-values");
     // These give the text in each release.
     const has = struct {
         fn f(name: []const u8, comptime names: []const []const u8) bool {
@@ -958,7 +984,7 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
         .{ .str = sp.name },
         .{ .str = sp.db_name },
         .{ .str = sp.db_class },
-        try numberOr(w, it, sp, sp.listed_default orelse classicOf(w, sp) orelse defaultOf(sp, it)),
+        try ofText(w, it, sp, sp.listed_default orelse classicOf(w, sp) orelse defaultOf(sp, it)),
         try valueOf(w, it, i),
     });
 }
@@ -976,13 +1002,14 @@ fn valueOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error!Value {
     // -textvariable comes before the value of -text.
     const slot = &w.opts[i];
     if (slot.held) |v| if (text.ptr == slot.text.ptr) return v;
-    return numberOr(w, it, sp, try it.alloc().dupe(u8, text));
+    return ofText(w, it, sp, try it.alloc().dupe(u8, text));
 }
 
-/// `text` as the number that Tk gives for the option, else as text.
+/// `text` as the number or the list that Tk gives for the option, else as text.
 /// `text` lives as long as the result.
-fn numberOr(w: *const Widget, it: *ztcl.Interp, sp: Spec, text: []const u8) ztcl.Error!Value {
+fn ofText(w: *const Widget, it: *ztcl.Interp, sp: Spec, text: []const u8) ztcl.Error!Value {
     if (isText(w, it, sp)) return .{ .str = text };
+    if (isList(w, it, sp)) return try listOf(it, sp, text) orelse .{ .str = text };
     return try typed(it, sp.type, text) orelse .{ .str = text };
 }
 
@@ -1164,7 +1191,8 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         const given = pairs[k + 1];
         const command = specs[i].type == .script and it.holdsCommandValue(given);
         const keep = command or switch (given) {
-            .int, .double, .list => keepsValue(w, it, specs[i]),
+            .int, .double => keepsValue(w, it, specs[i]),
+            .list => keepsValue(w, it, specs[i]) or isList(w, it, specs[i]),
             else => false,
         };
         pending.appendAssumeCapacity(.{ .index = i, .text = norm, .parsed = parsed, .held = if (keep) given else null, .command = command });
