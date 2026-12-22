@@ -16,6 +16,7 @@ const options = @import("../options.zig");
 const widget = @import("../widget.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
+const pathdata = @import("../draw/pathdata.zig");
 const canvas = @import("canvas.zig");
 
 const Widget = widget.Widget;
@@ -415,12 +416,63 @@ fn drawPage(w: *Widget, it: *ztcl.Interp, o: Opts, page: Page, out: *Out) !void 
     }
 }
 
+/// The segments of a path as `moveto`, `lineto`, `curveto`, and
+/// `closepath` (ztk#1249). `pen` has `pt`, which writes a canvas point. A
+/// quadratic curve is the cubic with its controls at two thirds of the
+/// way to the one control, and an arc is up to four cubics.
+pub fn pathOps(pen: anytype, segs: []const pathdata.Seg) !void {
+    var cur: pathdata.P = .{ 0, 0 };
+    var begin: pathdata.P = cur;
+    for (segs) |s| {
+        switch (s) {
+            .move => |q| {
+                begin = q;
+                try pen.pt(q[0], q[1]);
+                try pen.out.put("moveto\n");
+            },
+            .line => |q| {
+                try pen.pt(q[0], q[1]);
+                try pen.out.put("lineto\n");
+            },
+            .cubic => |c| try curveOp(pen, c),
+            .quad => |q| {
+                var c: [3]pathdata.P = .{ undefined, undefined, q[1] };
+                for (0..2) |i| {
+                    c[0][i] = cur[i] + (q[0][i] - cur[i]) * 2 / 3;
+                    c[1][i] = q[1][i] + (q[0][i] - q[1][i]) * 2 / 3;
+                }
+                try curveOp(pen, c);
+            },
+            .arc => |arc| {
+                var cs: [4][3]pathdata.P = undefined;
+                const n = pathdata.arcCubics(cur, arc, &cs);
+                for (cs[0..n]) |c| try curveOp(pen, c);
+                if (n == 0) {
+                    try pen.pt(arc.to[0], arc.to[1]);
+                    try pen.out.put("lineto\n");
+                }
+            },
+            .close => try pen.out.put("closepath\n"),
+        }
+        cur = s.end() orelse begin;
+    }
+}
+
+fn curveOp(pen: anytype, c: [3]pathdata.P) !void {
+    for (c) |q| try pen.pt(q[0], q[1]);
+    try pen.out.put("curveto\n");
+}
+
 const Pen = struct {
     w: *Widget,
     it: *ztcl.Interp,
     o: Opts,
     out: *Out,
     fg: geom.Color,
+
+    fn pt(p: *Pen, x: f64, y: f64) !void {
+        try p.out.pt(x, y);
+    }
 
     /// Sets the color: from the array of `-colormap` for the name of the
     /// option, else from the mode.
@@ -607,10 +659,25 @@ const Pen = struct {
                 const fgc = if (item_.style.fill_theme) p.fg else a.foreground orelse p.fg;
                 try p.pixels(o, 1, bm.w, bm.h, .{ .bits = .{ .bits = bm.bits, .w = bm.w, .fg = fgc, .bg = a.background } });
             },
+            .path => {
+                const segs = item_.pathSegs(gpa);
+                if (segs.len == 0) return;
+                try p.out.put("newpath\n");
+                try pathOps(p, segs);
+                if (col.fill) |f| {
+                    try p.color(f, p.optText(item_, "-fill"));
+                    try p.fill(a.fill_rule == .evenodd);
+                }
+                if (col.outline) |ol| if (col.width > 0) {
+                    try p.color(ol, p.optText(item_, "-outline"));
+                    try p.out.n(a.miter_limit);
+                    try p.out.put(" setmiterlimit ");
+                    try p.stroke(item_, col.width, col.dash, a.cap, a.join);
+                };
+            },
             // A window shows its own pixels on the screen; the page has
             // no part of it.
-            // The PostScript of a path is ticket C2 (ztk#1249).
-            .window, .path, .picture => {},
+            .window, .picture => {},
         }
     }
 
