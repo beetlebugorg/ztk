@@ -345,12 +345,14 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
     const mem2: lanes.Mem = if (p.kind == .mask or p.kind == .lcd or p.kind == .erase) .{ .base = .{ mb, mb } } else mem;
     const stride = @as(usize, t.width) * 4;
     const step: lanes.V = .{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+    const even = p.kind == .mask and p.m_sx == 1;
     var y = y0;
     while (y < y1) : (y += 1) {
         const row = t.pixels[@as(usize, @intCast(y)) * stride ..];
         var x = x0;
         while (x < x1) : (x += 16) {
             const n: usize = @intCast(@min(16, x1 - x));
+            if (even and n == 16 and evenGroup(alpha, p, x, y, row[@as(usize, @intCast(x)) * 4 ..][0..64])) continue;
             var tile: lanes.V = undefined;
             inline for (0..16) |l| {
                 const lx: usize = @intCast(x + @as(i32, @intCast(@min(l, n - 1))));
@@ -375,6 +377,72 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
                 std.mem.writeInt(u32, row[lx * 4 ..][0..4], words[l], .little);
             }
         }
+    }
+}
+
+/// Draws 16 pixels of a mask whose bytes are all 0, or all 255 under the
+/// weight 255, with no blend: the weight 0 keeps a pixel and 255 writes
+/// the color. Gives false for other bytes.
+inline fn evenGroup(comptime alpha: bool, p: *const Prim, x: i32, y: i32, dst: *[64]u8) bool {
+    const at = p.m_addr + @as(u64, @intCast(x - p.x0)) + @as(u64, @intCast(y - p.y0)) * p.m_sy;
+    const m: @Vector(16, u8) = @as(*const [16]u8, @ptrFromInt(@as(usize, @intCast(at)))).*;
+    const V = @Vector(4, u32);
+    if (@reduce(.Or, m) == 0) {
+        // The alpha byte of an opaque target is 255 after each primitive.
+        if (!alpha) inline for (0..4) |k| {
+            const d = dst[k * 16 ..][0..16];
+            d.* = @bitCast(@as(V, @bitCast(d.*)) | @as(V, @splat(@bitCast([4]u8{ 0, 0, 0, 255 }))));
+        };
+        return true;
+    }
+    if (p.a != 255 or @reduce(.And, m) != 255) return false;
+    const c: [16]u8 = @bitCast(@as(V, @splat(@bitCast([4]u8{ p.color[0], p.color[1], p.color[2], 255 }))));
+    inline for (0..4) |k| dst[k * 16 ..][0..16].* = c;
+    return true;
+}
+
+test "the even groups of a mask equal the reference" {
+    // Runs of 0, of 255, and of other bytes, wider than a group.
+    var mem: [96 * 6]u8 = undefined;
+    var prng = std.Random.DefaultPrng.init(2474);
+    const rnd = prng.random();
+    const W = 90;
+    var a: [W * 6 * 4]u8 = undefined;
+    for (0..200) |n| {
+        var i: usize = 0;
+        while (i < mem.len) {
+            const end = @min(mem.len, i + rnd.intRangeAtMost(usize, 1, 60));
+            const v: u8 = switch (rnd.uintLessThan(u8, 5)) {
+                0, 1 => 0,
+                2, 3 => 255,
+                else => rnd.int(u8),
+            };
+            @memset(mem[i..end], v);
+            i = end;
+        }
+        rnd.bytes(&a);
+        var b = a;
+        const p: Prim = .{
+            .x0 = rnd.uintLessThan(u16, 9),
+            .y0 = 0,
+            .x1 = W,
+            .y1 = 5,
+            .kind = .mask,
+            .a = if (n % 4 < 2) 255 else rnd.int(u8),
+            .color = .{ rnd.int(u8), rnd.int(u8), rnd.int(u8), 0 },
+            .m_addr = @intFromPtr(&mem),
+            .m_sx = 1,
+            .m_sy = 91,
+        };
+        const region: [4]i32 = .{ rnd.uintLessThan(u8, 20), 1, W, 6 };
+        if (n % 2 == 1) {
+            refRun(true, &p, .{ .pixels = &a, .width = W, .height = 6 }, region);
+            run(true, &p, .{ .pixels = &b, .width = W, .height = 6 }, region);
+        } else {
+            refRun(false, &p, .{ .pixels = &a, .width = W, .height = 6 }, region);
+            run(false, &p, .{ .pixels = &b, .width = W, .height = 6 }, region);
+        }
+        try std.testing.expectEqualSlices(u8, &a, &b);
     }
 }
 

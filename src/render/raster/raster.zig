@@ -1149,9 +1149,9 @@ fn drawMeshRows(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, 
                 const tri = if (list) |l| l[k] else triOf(idx, pts, k * 3) orelse continue;
                 if (tri.top >= fy + 1 or tri.bot <= fy or tri.right <= fx0 or tri.left >= fx0 + @as(f32, @floatFromInt(w))) continue;
                 any = true;
-                meshEdge(&cells, w, fx0, fy, tri.p[0], tri.p[1]);
-                meshEdge(&cells, w, fx0, fy, tri.p[1], tri.p[2]);
-                meshEdge(&cells, w, fx0, fy, tri.p[2], tri.p[0]);
+                _ = meshEdge(&cells, w, fx0, fy, tri.p[0], tri.p[1]);
+                _ = meshEdge(&cells, w, fx0, fy, tri.p[1], tri.p[2]);
+                _ = meshEdge(&cells, w, fx0, fy, tri.p[2], tri.p[0]);
             }
             if (!any) continue;
             const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
@@ -1185,12 +1185,20 @@ fn drawMeshRows(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, 
 
 /// The coverage of the mesh of Q in the pixels B, a byte for each pixel
 /// in MASK (rows of the width of B): the sums of `drawMeshRows`, with the
-/// same triangles and edges.
-pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) void {
+/// same triangles and edges. Gives the box of the pixels that are not 0,
+/// or null when each pixel is 0.
+///
+/// The bounds of a slanted shape are mostly outside it (ztk#2474), so the
+/// work follows the shape: a box that no triangle comes near has no rows,
+/// and in a row the sums run only over the cells that an edge changed.
+/// The sum is the same on both sides of these cells, so each byte is that
+/// of a sum over the full row.
+pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) ?[4]i32 {
     @memset(mask, 0);
+    var got: ?[4]i32 = null;
     const first: usize = q.mesh[0];
     const count: usize = q.mesh[1];
-    if (first + count > pages.mesh_idx.len) return;
+    if (first + count > pages.mesh_idx.len) return null;
     const idx = pages.mesh_idx[first..][0..count];
     const pts = pages.mesh_pts;
     const bw: usize = @intCast(b[2] - b[0]);
@@ -1205,6 +1213,16 @@ pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) void {
             n = listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
         }
         const list: ?[]const Tri = if (n) |k| tris[0..k] else null;
+        if (list) |l| {
+            // All the triangles or none: a part of them would change the
+            // last bits of the sums.
+            for (l) |*tri| {
+                if (!clearOf(tri, .{ b[0], y0, b[2], y1 })) break;
+            } else {
+                y0 = y1;
+                continue;
+            }
+        }
         const tcount = if (list) |l| l.len else idx.len / 3;
         var x0 = b[0];
         while (x0 < b[2]) : (x0 += mesh_cols) {
@@ -1215,24 +1233,86 @@ pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) void {
             while (y < y1) : (y += 1) {
                 const fy: f32 = @floatFromInt(y);
                 @memset(cells[0 .. w + 2], 0);
+                // The columns whose cells an edge can change.
+                var lo: f32 = std.math.inf(f32);
+                var hi: f32 = -std.math.inf(f32);
                 for (0..tcount) |k| {
                     const tri = if (list) |l| l[k] else triOf(idx, pts, k * 3) orelse continue;
                     if (tri.top >= fy + 1 or tri.bot <= fy or tri.right <= fx0 or tri.left >= fx0 + @as(f32, @floatFromInt(w))) continue;
-                    meshEdge(&cells, w, fx0, fy, tri.p[0], tri.p[1]);
-                    meshEdge(&cells, w, fx0, fy, tri.p[1], tri.p[2]);
-                    meshEdge(&cells, w, fx0, fy, tri.p[2], tri.p[0]);
+                    inline for (.{ .{ 0, 1 }, .{ 1, 2 }, .{ 2, 0 } }) |e| {
+                        if (meshEdge(&cells, w, fx0, fy, tri.p[e[0]], tri.p[e[1]])) |x| {
+                            lo = @min(lo, x[0]);
+                            hi = @max(hi, x[1]);
+                        }
+                    }
                 }
                 const row = mask[@as(usize, @intCast(y - b[1])) * bw + @as(usize, @intCast(x0 - b[0])) ..][0..w];
+                // An edge changes the cells of its columns and the next.
+                const wf: f32 = @floatFromInt(w);
+                const c0: usize = @intFromFloat(std.math.clamp(@floor(lo), 0, wf));
+                const c1: usize = @intFromFloat(std.math.clamp(@floor(hi) + 2, 0, wf));
                 var sum: f32 = cells[0];
-                for (row, 0..) |*m, i| {
-                    sum += cells[i + 1];
-                    const cov = @min(@abs(sum), 1);
-                    m.* = if (cov < 1.0 / 512.0) 0 else byte(cov * 255);
+                var x_lo: usize = w;
+                var x_hi: usize = 0;
+                const left = coverByte(sum);
+                if (left != 0 and c0 > 0) {
+                    @memset(row[0..c0], left);
+                    x_lo = 0;
+                    x_hi = c0;
                 }
+                if (c0 < c1) for (row[c0..c1], c0..) |*m, i| {
+                    sum += cells[i + 1];
+                    m.* = coverByte(sum);
+                    if (m.* == 0) continue;
+                    x_lo = @min(x_lo, i);
+                    x_hi = i + 1;
+                };
+                const at = @max(c0, c1);
+                const right = coverByte(sum);
+                if (right != 0 and at < w) {
+                    @memset(row[at..], right);
+                    x_lo = @min(x_lo, at);
+                    x_hi = w;
+                }
+                if (x_hi <= x_lo) continue;
+                const nx0 = x0 + @as(i32, @intCast(x_lo));
+                const nx1 = x0 + @as(i32, @intCast(x_hi));
+                got = if (got) |g| .{ @min(g[0], nx0), @min(g[1], y), @max(g[2], nx1), @max(g[3], y + 1) } else .{ nx0, y, nx1, y + 1 };
             }
         }
         y0 = y1;
     }
+    return got;
+}
+
+inline fn coverByte(sum: f32) u8 {
+    const cov = @min(@abs(sum), 1);
+    return if (cov < 1.0 / 512.0) 0 else byte(cov * 255);
+}
+
+/// Whether each pixel of the box B is a pixel or more outside one edge of
+/// the triangle. The coverage there is 0: the rounding of a sum is far
+/// below the least coverage that counts, for points of a usual size.
+fn clearOf(tri: *const Tri, b: [4]i32) bool {
+    const max = 1 << 16;
+    if (!(tri.left > -max and tri.right < max and tri.top > -max and tri.bot < max)) return false;
+    const x0: f64 = @floatFromInt(b[0]);
+    const y0: f64 = @floatFromInt(b[1]);
+    const x1: f64 = @floatFromInt(b[2]);
+    const y1: f64 = @floatFromInt(b[3]);
+    for (0..3) |i| {
+        const p = tri.p[i];
+        const n = tri.p[(i + 1) % 3];
+        const dx = @as(f64, n[0]) - p[0];
+        const dy = @as(f64, n[1]) - p[1];
+        // The triangle is on the side where dx * (y - py) - dy * (x - px)
+        // is positive. The corner of B that is nearest to that side:
+        const x = if (dy > 0) x0 else x1;
+        const y = if (dx > 0) y1 else y0;
+        const d = dx * (y - p[1]) - dy * (x - p[0]);
+        if (d < 0 and d * d >= dx * dx + dy * dy) return true;
+    }
+    return false;
 }
 
 /// The paint of a mesh quad, in `Quad.shape` (docs/dev/drawing-api.md,
@@ -1339,15 +1419,16 @@ fn meshPos(p: [6]f32) [2]f32 {
 
 /// Adds the signed area of the edge from `a` to `b` inside the row from
 /// `fy` to `fy + 1` to the cells. Cell 0 is the sum of all that is left
-/// of the first column, and cell i + 1 is column i.
-fn meshEdge(cells: *[mesh_cols + 2]f32, w: usize, fx0: f32, fy: f32, a0: [2]f32, b0: [2]f32) void {
-    if (a0[1] == b0[1]) return;
+/// of the first column, and cell i + 1 is column i. Gives the least and
+/// the largest x of the edge in the row when it changes other cells.
+inline fn meshEdge(cells: *[mesh_cols + 2]f32, w: usize, fx0: f32, fy: f32, a0: [2]f32, b0: [2]f32) ?[2]f32 {
+    if (a0[1] == b0[1]) return null;
     const dir: f32 = if (a0[1] < b0[1]) 1 else -1;
     const a = if (a0[1] < b0[1]) a0 else b0;
     const b = if (a0[1] < b0[1]) b0 else a0;
     const top = @max(a[1], fy);
     const bot = @min(b[1], fy + 1);
-    if (bot <= top) return;
+    if (bot <= top) return null;
     const slope = (b[0] - a[0]) / (b[1] - a[1]);
     const xa = a[0] + (top - a[1]) * slope - fx0;
     const xb = a[0] + (bot - a[1]) * slope - fx0;
@@ -1357,15 +1438,15 @@ fn meshEdge(cells: *[mesh_cols + 2]f32, w: usize, fx0: f32, fy: f32, a0: [2]f32,
     const wf: f32 = @floatFromInt(w);
     if (hi <= 0) {
         cells[0] += dy;
-        return;
+        return null;
     }
-    if (lo >= wf) return;
+    if (lo >= wf) return null;
     const c0: i64 = @intFromFloat(@floor(lo));
     const c1: i64 = @intFromFloat(@floor(hi));
     if (c0 == c1 or hi - lo < 1e-6) {
         const xm = (lo + hi) * 0.5;
         meshCell(cells, w, @intFromFloat(@floor(xm)), dy, xm - @floor(xm));
-        return;
+        return .{ lo, hi };
     }
     var i = c0;
     while (i <= c1) : (i += 1) {
@@ -1376,6 +1457,7 @@ fn meshEdge(cells: *[mesh_cols + 2]f32, w: usize, fx0: f32, fy: f32, a0: [2]f32,
         const xm = (l + h) * 0.5;
         meshCell(cells, w, i, dy * (h - l) / (hi - lo), xm - fi);
     }
+    return .{ lo, hi };
 }
 
 /// Puts `dy` in column `c`: the part `1 - frac` covers column c, and the
@@ -2047,13 +2129,187 @@ test "raster: a tile of a mesh of many triangles has the coverage of the same co
     q.kind = @backingInt(Kind.mesh);
     q.mesh = .{ 0, n * 3 };
     var whole: [128 * 16]u8 = undefined;
-    meshCoverage(&q, pages, .{ 0, 0, 128, 16 }, &whole);
+    _ = meshCoverage(&q, pages, .{ 0, 0, 128, 16 }, &whole);
     var tile: [64 * 16]u8 = undefined;
-    meshCoverage(&q, pages, .{ 64, 0, 128, 16 }, &tile);
+    _ = meshCoverage(&q, pages, .{ 64, 0, 128, 16 }, &tile);
     var some = false;
     for (0..16) |y| for (0..64) |x| {
         try std.testing.expectEqual(whole[y * 128 + 64 + x], tile[y * 64 + x]);
         some = some or tile[y * 64 + x] != 0;
     };
     try std.testing.expect(some);
+}
+
+/// The coverage of `meshCoverage` with a sum over each full row, as its
+/// reference.
+fn fullCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) void {
+    const idx = pages.mesh_idx[q.mesh[0]..][0..q.mesh[1]];
+    const w: usize = @intCast(b[2] - b[0]);
+    const fx0: f32 = @floatFromInt(b[0]);
+    var cells: [mesh_cols + 2]f32 = undefined;
+    var y = b[1];
+    while (y < b[3]) : (y += 1) {
+        const fy: f32 = @floatFromInt(y);
+        @memset(cells[0 .. w + 2], 0);
+        var t: usize = 0;
+        while (t + 2 < idx.len) : (t += 3) {
+            const tri = triOf(idx, pages.mesh_pts, t) orelse continue;
+            if (tri.top >= fy + 1 or tri.bot <= fy or tri.right <= fx0 or tri.left >= fx0 + @as(f32, @floatFromInt(w))) continue;
+            _ = meshEdge(&cells, w, fx0, fy, tri.p[0], tri.p[1]);
+            _ = meshEdge(&cells, w, fx0, fy, tri.p[1], tri.p[2]);
+            _ = meshEdge(&cells, w, fx0, fy, tri.p[2], tri.p[0]);
+        }
+        var sum: f32 = cells[0];
+        for (mask[@as(usize, @intCast(y - b[1])) * w ..][0..w], 0..) |*m, i| {
+            sum += cells[i + 1];
+            m.* = coverByte(sum);
+        }
+    }
+}
+
+fn meshQuad(rect: [4]f32, count: u32) Quad {
+    return .{ .rect = rect, .clip = rect, .radii = @splat(0), .border = @splat(0), .fill = .{ 0, 0, 0, 1 }, .fill2 = .{ 0, 0, 0, 1 }, .border_color = @splat(0), .uv = @splat(0), .params = .{ 0, 0, 0, 1 }, .kind = @backingInt(Kind.mesh), .mesh = .{ 0, count } };
+}
+
+test "raster: the coverage of a mesh by spans equals a sum over each full row" {
+    var prng = std.Random.DefaultPrng.init(2474);
+    const rnd = prng.random();
+    var pts: [12][6]f32 = undefined;
+    var idx: [18]u32 = undefined;
+    var got: [tile_side * tile_side]u8 = undefined;
+    var want: [tile_side * tile_side]u8 = undefined;
+    var empty: usize = 0;
+    for (0..20000) |n| {
+        // From small triangles to bands far larger than the tile, some
+        // with points on whole pixels.
+        const size: f32 = switch (n % 4) {
+            0 => 20,
+            1 => 100,
+            2 => 700,
+            else => 5000,
+        };
+        for (&pts) |*p| {
+            p.* = @splat(0);
+            p[0] = (rnd.float(f32) - 0.5) * size + 232;
+            p[1] = (rnd.float(f32) - 0.5) * size + 160;
+            if (n % 5 == 0) p.* = .{ @round(p[0]), @round(p[1]), 0, 0, 0, 0 };
+        }
+        for (&idx) |*i| i.* = rnd.uintLessThan(u32, pts.len);
+        const count: u32 = 3 * rnd.intRangeAtMost(u32, 1, 6);
+        const q = meshQuad(.{ 0, 0, 512, 512 }, count);
+        const pages: Pages = .{ .mesh_pts = &pts, .mesh_idx = &idx };
+        const w = rnd.intRangeAtMost(i32, 1, tile_side);
+        const b: [4]i32 = .{ 200, 130, 200 + w, 130 + tile_side };
+        const len: usize = @intCast(w * tile_side);
+        const box = meshCoverage(&q, pages, b, &got);
+        fullCoverage(&q, pages, b, &want);
+        try std.testing.expectEqualSlices(u8, want[0..len], got[0..len]);
+        // The box holds each pixel that is not 0, and touches one on each
+        // side.
+        var c: ?[4]i32 = null;
+        for (want[0..len], 0..) |v, i| if (v != 0) {
+            const x = b[0] + @as(i32, @intCast(i % @as(usize, @intCast(w))));
+            const y = b[1] + @as(i32, @intCast(i / @as(usize, @intCast(w))));
+            c = if (c) |o| .{ @min(o[0], x), @min(o[1], y), @max(o[2], x + 1), @max(o[3], y + 1) } else .{ x, y, x + 1, y + 1 };
+        };
+        try std.testing.expectEqual(c, box);
+        if (c == null) empty += 1;
+    }
+    try std.testing.expect(empty > 1000 and empty < 19000);
+}
+
+test "raster: a slanted band costs the tiles that it crosses, not its bounds" {
+    // A band 19 pixels wide from corner to corner of 1024 by 1024 pixels.
+    const pts = [_][6]f32{ .{ 1024, 0, 0, 0, 0, 0 }, .{ 1024, 27, 0, 0, 0, 0 }, .{ 27, 1024, 0, 0, 0, 0 }, .{ 0, 1024, 0, 0, 0, 0 } };
+    const idx = [_]u32{ 0, 1, 2, 0, 2, 3 };
+    const pages: Pages = .{ .mesh_pts = &pts, .mesh_idx = &idx };
+    const n = 1024 / tile_side;
+    var scratch: [tile_scratch]u8 align(4) = undefined;
+    var pixels: [4]u8 = undefined;
+    const img: Image = .{ .width = 1024, .height = 1024, .pixels = &pixels };
+    var tiles: usize = 0;
+    var area: usize = 0;
+    var walked: usize = 0;
+    for (0..n) |ty| for (0..n) |tx| {
+        var q = meshQuad(.{ 0, 0, 1024, 1024 }, idx.len);
+        q.clip = .{ @floatFromInt(tx * tile_side), @floatFromInt(ty * tile_side), tile_side, tile_side };
+        // A tile that the band does not come near stops before its rows.
+        const b: Rect = .{ @intCast(tx * tile_side), @intCast(ty * tile_side), @intCast((tx + 1) * tile_side), @intCast((ty + 1) * tile_side) };
+        const t0 = triOf(&idx, &pts, 0).?;
+        const t1 = triOf(&idx, &pts, 3).?;
+        if (!clearOf(&t0, b) or !clearOf(&t1, b)) walked += 1;
+        var o: lowering.Out = .{ .mem = &scratch };
+        try std.testing.expect(lowering.lower(&q, pages, img, &o));
+        if (o.slice().len > 0) tiles += 1;
+        for (o.slice()) |p| area += @as(usize, p.x1 - p.x0) * (p.y1 - p.y0);
+    };
+    // The diagonal has 16 tiles, and the band also crosses the 15 next to
+    // them. The bounds have 256 tiles and 1048576 pixels.
+    try std.testing.expectEqual(2 * n - 1, tiles);
+    try std.testing.expect(walked <= 3 * n);
+    try std.testing.expect(area < 1024 * 1024 / 12);
+}
+
+/// Draws random meshes with triangles that overlap, translucent fills, and
+/// an opacity, on a target of 256 by 192 pixels, and compares each pixel
+/// with a full mask of each tile and the reference blend.
+fn overlapCase(comptime alpha: bool, seed: u64) !void {
+    const W = 256;
+    const H = 192;
+    var prng = std.Random.DefaultPrng.init(seed);
+    const rnd = prng.random();
+    const a = try std.testing.allocator.alloc(u8, W * H * 4);
+    defer std.testing.allocator.free(a);
+    const b = try std.testing.allocator.alloc(u8, W * H * 4);
+    defer std.testing.allocator.free(b);
+    rnd.bytes(a);
+    // An opaque target has the alpha 255 from its clear.
+    if (!alpha) for (0..W * H) |i| {
+        a[i * 4 + 3] = 255;
+    };
+    @memcpy(b, a);
+    const img: Image = .{ .width = W, .height = H, .pixels = b };
+    var pts: [12][6]f32 = undefined;
+    var idx: [18]u32 = undefined;
+    var mask: [tile_side * tile_side]u8 = undefined;
+    for (0..60) |n| {
+        const size: f32 = if (n % 3 == 0) 60 else if (n % 3 == 1) 400 else 3000;
+        for (&pts) |*p| p.* = .{ (rnd.float(f32) - 0.5) * size + 128, (rnd.float(f32) - 0.5) * size + 96, 0, 0, 0, 0 };
+        for (&idx) |*i| i.* = rnd.uintLessThan(u32, pts.len);
+        var q = meshQuad(.{ 0, 0, W, H }, idx.len);
+        q.fill = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), if (n % 4 == 0) 1 else rnd.float(f32) };
+        q.fill2 = q.fill;
+        q.params[3] = if (n % 2 == 0) 1 else rnd.float(f32);
+        const pages: Pages = .{ .mesh_pts = &pts, .mesh_idx = &idx };
+        renderWith(alpha, &.{q}, &.{}, null, pages, img, .{ 0, 0, W, H });
+        var y: i32 = 0;
+        while (y < H) : (y += tile_side) {
+            var x: i32 = 0;
+            while (x < W) : (x += tile_side) {
+                const r: Rect = .{ x, y, x + tile_side, y + tile_side };
+                fullCoverage(&q, pages, r, &mask);
+                const p: prim.Prim = .{
+                    .x0 = @intCast(r[0]),
+                    .y0 = @intCast(r[1]),
+                    .x1 = @intCast(r[2]),
+                    .y1 = @intCast(r[3]),
+                    .kind = .mask,
+                    .a = byte(q.fill[3] * q.params[3] * 255),
+                    .color = .{ byte(q.fill[0] * 255), byte(q.fill[1] * 255), byte(q.fill[2] * 255), 0 },
+                    .m_addr = @intFromPtr(&mask),
+                    .m_sx = 1,
+                    .m_sy = tile_side,
+                };
+                prim.refRun(alpha, &p, .{ .pixels = a, .width = W, .height = H }, r);
+            }
+        }
+        try std.testing.expectEqualSlices(u8, a, b);
+    }
+}
+
+test "raster: meshes that overlap with alpha have the pixels of full masks" {
+    for (0..8) |seed| {
+        try overlapCase(false, seed);
+        try overlapCase(true, seed);
+    }
 }

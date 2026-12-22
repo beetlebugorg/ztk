@@ -17,6 +17,7 @@
 #   grad3  the same with 3 stops
 #   photo  a label with a photo of the gradient, made once
 #   fill   a label with a photo of two flat colors
+#   slant  a canvas with 48 slanted filled polygons that cover it (ztk#2474)
 # Each time is the fastest of 15 snapshots, after 3 that are not counted:
 # the fastest is the steadiest on a busy machine.
 
@@ -64,12 +65,25 @@ proc photoCase {p} {
     return [timeIt]
 }
 
+proc slantCase {} {
+    place forget .l
+    canvas .c -highlightthickness 0 -background white
+    place .c -x 0 -y 0 -width 800 -height 1280
+    for {set i 0} {$i < 48} {incr i} {
+        set a [expr {2080.0 * $i / 48}]
+        set b [expr {2080.0 * ($i + 1) / 48}]
+        .c create polygon $a 0 $b 0 0 $b 0 $a -outline "" -fill [format #%02x%02x%02x [expr {150 + $i}] 220 240]
+    }
+    return [timeIt]
+}
+
 set t(flat) [frameCase flat]
 set t(grad2) [frameCase grad2]
 set t(grad3) [frameCase grad3]
 set t(photo) [photoCase photo]
 set t(fill) [photoCase fill]
-set cases {grad2 grad3 photo fill}
+set t(slant) [slantCase]
+set cases {grad2 grad3 photo fill slant}
 foreach k $cases { set r($k) [format %.2f [expr {double($t($k)) / $t(flat)}]] }
 
 switch -- $mode {

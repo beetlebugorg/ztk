@@ -562,15 +562,18 @@ fn mesh(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) bool 
     const b = raster.bounds(q, 0, img);
     if (b[2] <= b[0] or b[3] <= b[1]) return true;
     const bw: usize = @intCast(b[2] - b[0]);
-    const bh: usize = @intCast(b[3] - b[1]);
-    const m = out.bytes(bw * bh) orelse return false;
-    raster.meshCoverage(q, pages, b, m);
+    const whole = out.bytes(bw * @as(usize, @intCast(b[3] - b[1]))) orelse return false;
+    // Only the box of the pixels that the mesh covers is a primitive.
+    const c = raster.meshCoverage(q, pages, b, whole) orelse return true;
+    const m = whole[@as(usize, @intCast(c[1] - b[1])) * bw + @as(usize, @intCast(c[0] - b[0])) ..];
+    const cw: usize = @intCast(c[2] - c[0]);
+    const ch: usize = @intCast(c[3] - c[1]);
     const flat = q.shape == @backingInt(raster.MeshPaint.solid) and raster.sameColor(q);
     var p: Prim = .{
-        .x0 = @intCast(b[0]),
-        .y0 = @intCast(b[1]),
-        .x1 = @intCast(b[2]),
-        .y1 = @intCast(b[3]),
+        .x0 = @intCast(c[0]),
+        .y0 = @intCast(c[1]),
+        .x1 = @intCast(c[2]),
+        .y1 = @intCast(c[3]),
         .kind = .mask,
         .a = if (flat) byte(q.fill[3] * q.params[3] * 255) else byte(q.params[3] * 255),
         .color = rgb(q.fill),
@@ -579,20 +582,20 @@ fn mesh(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) bool 
         .m_sy = @intCast(bw),
     };
     if (!flat) {
-        const tex = out.bytes(bw * bh * 4) orelse return false;
-        for (0..bh) |j| for (0..bw) |i| {
+        const tex = out.bytes(cw * ch * 4) orelse return false;
+        for (0..ch) |j| for (0..cw) |i| {
             if (m[j * bw + i] == 0) continue;
-            const px = @as(f32, @floatFromInt(b[0] + @as(i32, @intCast(i)))) + 0.5;
-            const py = @as(f32, @floatFromInt(b[1] + @as(i32, @intCast(j)))) + 0.5;
-            const c = raster.meshColor(q, pages, px, py);
-            tex[(j * bw + i) * 4 ..][0..4].* = .{ byte(c[0] * 255), byte(c[1] * 255), byte(c[2] * 255), byte(c[3] * 255) };
+            const px = @as(f32, @floatFromInt(c[0] + @as(i32, @intCast(i)))) + 0.5;
+            const py = @as(f32, @floatFromInt(c[1] + @as(i32, @intCast(j)))) + 0.5;
+            const col = raster.meshColor(q, pages, px, py);
+            tex[(j * cw + i) * 4 ..][0..4].* = .{ byte(col[0] * 255), byte(col[1] * 255), byte(col[2] * 255), byte(col[3] * 255) };
         };
         p.kind = .texmask;
         p.edge = 1;
         p.t_addr = @intFromPtr(tex.ptr);
-        p.t_w = @intCast(bw);
-        p.t_h = @intCast(bh);
-        p.t_stride = @intCast(bw * 4);
+        p.t_w = @intCast(cw);
+        p.t_h = @intCast(ch);
+        p.t_stride = @intCast(cw * 4);
         p.tu0 = 0x8000;
         p.tv0 = 0x8000;
         p.ux = .{ .mag = 1 << 16 };

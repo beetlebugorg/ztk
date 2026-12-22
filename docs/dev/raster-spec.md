@@ -51,7 +51,7 @@ Each primitive has a rectangle of whole pixels `x0, y0, x1, y1`, cut to the clip
 | Glyph | `mask` on the atlas page, `a` = fill alpha × opacity |
 | Subpixel glyph | `lcd` on the atlas page |
 | Image, external image | `bilin`; `tex` for the nearest filter (`params[0]`) |
-| Mesh | a `mask` of its coverage, from the cells of `drawMeshRows`; `texmask` for a mesh with a texture |
+| Mesh | a `mask` of its coverage over the box of the pixels it covers, and nothing where it covers none, from the cells of `drawMeshRows`; `texmask` for a mesh with a texture |
 | Hole | `fill` with the hole rule of `drawHole` |
 | A quad with a node (a transform) | the flattened scene of today, then as above |
 
