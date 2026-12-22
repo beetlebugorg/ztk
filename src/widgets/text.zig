@@ -512,7 +512,6 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     }
     const max = maxUndo(w);
     if (max > 0) rawData(w).undo.trim(w.app.gpa, max);
-    if (std.mem.indexOfScalar(usize, changed_opts, undo_i) != null) undoStackChanged(w);
     // A negative space of `-spacing1`, `-spacing2`, or `-spacing3` is 0,
     // as in Tk.
     inline for (.{ "-spacing1", "-spacing2", "-spacing3" }) |name| {
@@ -1082,11 +1081,12 @@ pub fn historyPosition(w: *Widget) u64 {
     return data(w).undo.position();
 }
 
-/// Sends `<<UndoStack>>` when `edit canundo` or `edit canredo` changes.
+/// Sends `<<UndoStack>>` when the undo stack or the redo stack gets its
+/// first step or loses its last one. As in Tk, a change of `-undo` sends
+/// no event.
 pub fn undoStackChanged(w: *Widget) void {
     const d = data(w);
-    const on = recordingOn(w);
-    const now: u2 = @as(u2, @intFromBool(on and d.undo.canUndo())) | (@as(u2, @intFromBool(on and d.undo.canRedo())) << 1);
+    const now: u2 = @as(u2, @intFromBool(d.undo.canUndo())) | (@as(u2, @intFromBool(d.undo.canRedo())) << 1);
     if (now == d.sh.undo_state) return;
     d.sh.undo_state = now;
     idleEvent(w, .undo_stack);
