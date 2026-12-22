@@ -49,6 +49,18 @@ test "select: a type rule sets the background" {
     try expectBg(&h, ".f", "#112233");
 }
 
+test "select: @media (-ztk-platform) follows the windowing system of Tk (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {@media (-ztk-platform: windows) { Frame { background-color: #000001 } } @media (-ztk-platform: macos) { Frame { background-color: #000002 } } @media (-ztk-platform: linux) { Frame { background-color: #000003 } }}");
+    for ([_][2][]const u8{ .{ "win32", "#000001" }, .{ "aqua", "#000002" }, .{ "x11", "#000003" } }) |c| {
+        var buf: [128]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "destroy {{*}}[winfo children .]; set ::ztk::priv::windowingsystem {s}; frame .f", .{c[0]}));
+        try expectBg(&h, ".f", c[1]);
+    }
+}
+
 test "select: the specificity and the order decide" {
     var h: Harness = undefined;
     try h.init();
