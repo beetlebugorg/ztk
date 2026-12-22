@@ -888,6 +888,20 @@ test "flex: the diagnostics of grid values" {
     try t.expectEqualStrings("{1 {display: inline-grid is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { display: inline-grid; }}]"));
 }
 
+test "flex: a grid item past line 1000 is cut at the limit" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {#g { display: grid; align-items: start } #a { grid-column: 1000 / span 2; grid-row: 1 } #b { grid-column: 1000 / span 2 } #c { grid-row: 1000 / span 9; grid-column: 1 }}
+        \\frame .g; place .g -x 0 -y 0
+        \\foreach i {a b c} { frame .g.$i -width 10 -height 10 }
+    );
+    try t.expectEqualStrings("10 0 10 10", try geo(&h, ".g.a"));
+    try t.expectEqualStrings("10 10 10 10", try geo(&h, ".g.b"));
+    try t.expectEqualStrings("0 20 10 10", try geo(&h, ".g.c"));
+}
+
 test "flex: a negative margin in percent" {
     var h: Harness = undefined;
     try setup(&h);
