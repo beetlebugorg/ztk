@@ -26,6 +26,7 @@ const dataOf = @import("canvas.zig").dataOf;
 const setCoords = @import("create.zig").setCoords;
 const setTags = @import("create.zig").setTags;
 const deleteChars = @import("textedit.zig").deleteChars;
+const defaultText = @import("create.zig").defaultText;
 const deleteItem = @import("create.zig").deleteItem;
 const dist = @import("search.zig").dist;
 const editable = @import("textedit.zig").editable;
@@ -420,7 +421,7 @@ pub fn dbl(it: *ztcl.Interp, v: Value) ztcl.Error!f64 {
 fn optEntry(it: *ztcl.Interp, item: *const ItemT, i: usize) ztcl.Error!Value {
     const a = it.alloc();
     const o = items.optsOf(item.type)[i];
-    return try ztcl.value.newList(a, &.{ .{ .str = o.name }, Value.empty, Value.empty, .{ .str = items.defaultOf(item.type, o, it.tcl9()) }, .{ .str = try a.dupe(u8, try itemOptText(item, it, i)) } });
+    return try ztcl.value.newList(a, &.{ .{ .str = o.name }, Value.empty, Value.empty, .{ .str = defaultText(item.type, o, it.tcl9()) }, .{ .str = try a.dupe(u8, try itemOptText(item, it, i)) } });
 }
 
 /// `$w coords tagOrId x y ...` with the coordinates: sets the
