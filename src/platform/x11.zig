@@ -55,6 +55,18 @@
 //! Each cursor is made at its first use and kept until the connection
 //! ends.
 //!
+//! The drops of other apps (ztk#62) follow XDND version 5
+//! (`linux/xdnd.zig`). `dropTypes` puts `XdndAware` on a window that
+//! takes drops, and deletes it when no kind is left. An `XdndEnter` gives
+//! the types of the source, and the window keeps the uri-list for files,
+//! else a text type, else the uri-list as text for links. The first
+//! `XdndPosition` gives the `enter` drop event and each next one `over`,
+//! at the point of `TranslateCoordinates` from the root, and each one
+//! gets an `XdndStatus`. `XdndDrop` reads the data with ConvertSelection
+//! of `XdndSelection` (the read of the clipboard, with its `INCR`), gives
+//! the `drop` event, and sends `XdndFinished`. A window does not start
+//! drags of the system: `ztk::dnd drag` is a drag inside the app.
+//!
 //! The source of the protocol is the X Window System Protocol document
 //! and the ICCCM and EWMH documents (docs/references/x11.md).
 //! Copyright (c) 2026 Jeremy Collins
@@ -94,6 +106,8 @@ pub const Options = struct {
 };
 
 const xft = @import("linux/xft.zig");
+const xdnd = @import("linux/xdnd.zig");
+const portal = @import("portal.zig");
 const FontSettings = @import("../text/fontrender.zig").Settings;
 
 const Op = struct {
@@ -116,6 +130,7 @@ const Op = struct {
     const put_image = 72;
     const get_keyboard_mapping = 101;
     const get_input_focus = 43;
+    const translate_coordinates = 40;
     const open_font = 45;
     const create_pixmap = 53;
     const free_pixmap = 54;
@@ -210,6 +225,8 @@ const XWin = struct {
     /// frame draws only what changed (`render/cpuframe.zig`).
     back: cpuframe.Back = .{},
     spare: std.ArrayListUnmanaged(u8) = .empty,
+    /// The kinds of the drops of other apps, from `dropTypes`.
+    drop_types: plat.DropTypes = .{},
 };
 
 /// The window field of an event of the wire, or null for an event with none.
@@ -313,6 +330,15 @@ pub const X11 = struct {
     render_missing: bool = false,
     /// The count of the X errors that `reply` read for another request.
     errors: u32 = 0,
+    /// The atoms of XDND, and the drag of another app over a window:
+    /// its source, its window, the type to read, and whether the first
+    /// position came. `drop_data` is the data of the last drop.
+    dnd: xdnd.Atoms = .{},
+    dnd_source: u32 = 0,
+    dnd_win: ?*XWin = null,
+    dnd_choice: ?xdnd.Choice = null,
+    dnd_inside: bool = false,
+    drop_data: []u8 = &.{},
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*X11 {
         const fd = try connectDisplay(opts.display);
@@ -345,6 +371,7 @@ pub const X11 = struct {
         x.text_atom = try x.atom("TEXT");
         x.incr = try x.atom("INCR");
         x.sel_prop = try x.atom("ZTK_SELECTION");
+        inline for (@typeInfo(xdnd.Atoms).@"struct".field_names, 0..) |f, i| @field(x.dnd, f) = try x.atom(xdnd.names[i]);
         x.sel_win = x.newId();
         // An InputOnly window (class 2) of depth 0 and the visual of the
         // parent (0), with the event mask (0x800) PropertyChange.
@@ -365,6 +392,7 @@ pub const X11 = struct {
         if (x.sel_text) |t| x.gpa.free(t);
         for (x.transfers.items) |tr| x.gpa.free(tr.data);
         x.transfers.deinit(x.gpa);
+        x.gpa.free(x.drop_data);
         x.gpa.destroy(x);
     }
 
@@ -396,6 +424,7 @@ pub const X11 = struct {
         .setCursor = vSetCursor,
         .setWindowState = vSetWindowState,
         .fontRender = vFontRender,
+        .dropTypes = vDropTypes,
     };
 
     /// The size of the screen in logical pixels (ztk#1482).
@@ -774,6 +803,10 @@ pub const X11 = struct {
             _ = x.wins.orderedRemove(i);
             break;
         };
+        if (x.dnd_win == xw) {
+            x.dnd_source = 0;
+            x.dnd_win = null;
+        }
         var i: usize = 0;
         while (i < x.events.items.len) {
             if (x.events.items[i].window() == win) _ = x.events.orderedRemove(i) else i += 1;
@@ -1091,9 +1124,10 @@ pub const X11 = struct {
                     x.push(.{ .resize = .{ .window = win, .size = size } });
                 }
             },
-            // ClientMessage: WM_DELETE_WINDOW of WM_PROTOCOLS.
+            // ClientMessage: WM_DELETE_WINDOW of WM_PROTOCOLS, or XDND.
             33 => {
                 const typ = std.mem.readInt(u32, e[8..12], .little);
+                if (e[1] == 32 and x.dndMessage(xw, typ, e)) return;
                 const data = std.mem.readInt(u32, e[12..16], .little);
                 if (typ == x.wm_protocols and data == x.wm_delete) x.push(.{ .close = .{ .window = win } });
             },
@@ -1215,8 +1249,13 @@ pub const X11 = struct {
     }
 
     fn convert(x: *X11, gpa: std.mem.Allocator, target: u32) !?[]u8 {
+        return x.convertOf(gpa, x.clipboard, target, x.last_time);
+    }
+
+    /// Reads a selection in the type `target` through `sel_prop`.
+    fn convertOf(x: *X11, gpa: std.mem.Allocator, selection: u32, target: u32, time: u32) !?[]u8 {
         _ = try x.send(Op.delete_property, 0, &.{ x.sel_win, x.sel_prop }, "");
-        _ = try x.send(Op.convert_selection, 0, &.{ x.sel_win, x.clipboard, target, x.sel_prop, x.last_time }, "");
+        _ = try x.send(Op.convert_selection, 0, &.{ x.sel_win, selection, target, x.sel_prop, time }, "");
         const ev = (try x.waitEvent(31, 8, x.sel_win)) orelse return null;
         if (rd32(&ev, 20) == 0) return null;
         var out: std.ArrayListUnmanaged(u8) = .empty;
@@ -1283,6 +1322,117 @@ pub const X11 = struct {
             if (e[0] & 0x7f == code and rd32(&e, at) == win) return e;
             try x.queued.append(x.gpa, e);
         }
+    }
+
+    // ---- Drops from other apps (XDND) ----
+
+    fn vDropTypes(ptr: *anyopaque, win: *Window, types: plat.DropTypes) void {
+        const x = self(ptr);
+        const xw = xwinOf(win);
+        xw.drop_types = types;
+        if (types.any()) {
+            x.property(xw.xid, x.dnd.aware, atom_atom, 32, std.mem.asBytes(&xdnd.version)) catch {};
+        } else {
+            _ = x.send(Op.delete_property, 0, &.{ xw.xid, x.dnd.aware }, "") catch {};
+        }
+    }
+
+    /// Handles a ClientMessage of XDND. False for another type.
+    fn dndMessage(x: *X11, xw: *XWin, typ: u32, e: *const [32]u8) bool {
+        const d = x.dnd;
+        if (typ == d.enter) {
+            x.dndEnter(xw, e);
+        } else if (typ == d.position) {
+            x.dndPosition(xw, e);
+        } else if (typ == d.leave) {
+            if (xdnd.word(e, 0) == x.dnd_source) x.dndEnd(xw, true, false);
+        } else if (typ == d.drop) {
+            x.dndDrop(xw, e);
+        } else return false;
+        return true;
+    }
+
+    fn dndEnter(x: *X11, xw: *XWin, e: *const [32]u8) void {
+        if (x.dnd_source != 0) x.dndEnd(x.dnd_win orelse xw, true, false);
+        const en = xdnd.parseEnter(e);
+        if (en.version < xdnd.min_version or !xw.drop_types.any()) return;
+        x.dnd_source = en.source;
+        x.dnd_win = xw;
+        x.dnd_inside = false;
+        x.dnd_choice = xdnd.choose(x.dnd, &en.types, xw.drop_types);
+        if (!en.more) return;
+        // More than 3 types: the list XdndTypeList of the source.
+        const seq = x.send(Op.get_property, 0, &.{ en.source, x.dnd.type_list, atom_atom, 0, 256 }, "") catch return;
+        const r = x.reply(seq) catch return;
+        defer x.gpa.free(r);
+        if (r[1] != 32) return;
+        const n = @min(std.mem.readInt(u32, r[16..20], .little), (r.len - 32) / 4);
+        const list = x.gpa.alloc(u32, n) catch return;
+        defer x.gpa.free(list);
+        for (list, 0..) |*t, i| t.* = std.mem.readInt(u32, r[32 + 4 * i ..][0..4], .little);
+        x.dnd_choice = xdnd.choose(x.dnd, list, xw.drop_types);
+    }
+
+    fn dndPosition(x: *X11, xw: *XWin, e: *const [32]u8) void {
+        const source = xdnd.word(e, 0);
+        if (source != x.dnd_source or x.dnd_win != xw) return;
+        const ok = x.dnd_choice != null;
+        const ev = xdnd.status(x.dnd, xw.xid, source, ok);
+        _ = x.send(Op.send_event, 0, &.{ source, 0 }, &ev) catch {};
+        if (!ok) return;
+        const rp = xdnd.rootPoint(e);
+        const at = x.translate(xw.xid, rp.x, rp.y) orelse return;
+        const px = @as(f32, @floatFromInt(at[0])) / x.scale;
+        const py = @as(f32, @floatFromInt(at[1])) / x.scale;
+        x.push(.{ .drop = .{ .window = xw.win, .phase = if (x.dnd_inside) .over else .enter, .x = px, .y = py } });
+        x.dnd_inside = true;
+    }
+
+    /// The point of the root window in the window `xid`, in device pixels.
+    fn translate(x: *X11, xid: u32, rx: i16, ry: i16) ?[2]i16 {
+        const xy = @as(u32, @as(u16, @bitCast(rx))) | (@as(u32, @as(u16, @bitCast(ry))) << 16);
+        const seq = x.send(Op.translate_coordinates, 0, &.{ x.root, xid, xy }, "") catch return null;
+        const r = x.reply(seq) catch return null;
+        defer x.gpa.free(r);
+        return .{ std.mem.readInt(i16, r[12..14], .little), std.mem.readInt(i16, r[14..16], .little) };
+    }
+
+    fn dndDrop(x: *X11, xw: *XWin, e: *const [32]u8) void {
+        const source = xdnd.word(e, 0);
+        if (source != x.dnd_source or x.dnd_win != xw) return;
+        const choice = x.dnd_choice orelse return x.dndEnd(xw, true, true);
+        const raw = (x.convertOf(x.gpa, x.dnd.selection, choice.target, xdnd.word(e, 2)) catch null) orelse return x.dndEnd(xw, true, true);
+        defer x.gpa.free(raw);
+        x.gpa.free(x.drop_data);
+        x.drop_data = &.{};
+        var files = choice.kind == .files;
+        x.drop_data = (switch (choice.kind) {
+            .files => portal.uriListPaths(x.gpa, raw),
+            .urls => portal.uriListText(x.gpa, raw),
+            .text => x.gpa.dupe(u8, raw),
+        }) catch return x.dndEnd(xw, true, true);
+        // Links with no file: the URIs as text, for a target of text.
+        if (files and x.drop_data.len == 0 and xw.drop_types.text) {
+            x.gpa.free(x.drop_data);
+            x.drop_data = portal.uriListText(x.gpa, raw) catch &.{};
+            files = false;
+        }
+        x.push(.{ .drop = .{ .window = xw.win, .phase = .drop, .files = if (files) x.drop_data else "", .text = if (files) "" else x.drop_data } });
+        x.dndEnd(xw, false, true);
+    }
+
+    /// The end of a drag: a leave event when it fails after it came
+    /// inside, and after a drop (`finish`), the `XdndFinished`.
+    fn dndEnd(x: *X11, xw: *XWin, failed: bool, finish: bool) void {
+        const source = x.dnd_source;
+        if (x.dnd_inside and failed) x.push(.{ .drop = .{ .window = xw.win, .phase = .leave } });
+        x.dnd_source = 0;
+        x.dnd_win = null;
+        x.dnd_choice = null;
+        x.dnd_inside = false;
+        if (source == 0 or !finish) return;
+        const ev = xdnd.finished(x.dnd, xw.xid, source, !failed);
+        _ = x.send(Op.send_event, 0, &.{ source, 0 }, &ev) catch {};
     }
 
     // ---- The draw ----
