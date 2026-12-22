@@ -1826,18 +1826,19 @@ pub const App = struct {
     /// Delivers Map, Unmap, and Configure events for each widget whose
     /// mapped flag or geometry changed since the last report.
     pub fn reportGeometry(app: *App, w: *widget.Widget) void {
-        app.reportGeometryIn(w, false);
+        app.reportGeometryIn(w, false, false);
     }
 
     /// `hold`: the toplevel of `w` maps in `update idletasks`. The window
     /// system reports the map of a toplevel as an event, so its Map and
     /// Visibility events, and those of its widgets, wait for the event
-    /// loop (`hold_maps`).
-    fn reportGeometryIn(app: *App, w: *widget.Widget, held: bool) void {
+    /// loop (`hold_maps`). `off`: the toplevel or a container of `w` is off
+    /// the screen, so `w` is not mapped.
+    fn reportGeometryIn(app: *App, w: *widget.Widget, held: bool, off: bool) void {
         if (!w.alive()) return;
         // A withdrawn or iconic toplevel is off the screen: it gets Unmap,
         // and Map when it comes back.
-        const mapped = w.mapped and !(w.isToplevel() and (app.wmOf(w).withdrawn or wm_mod.iconicNow(app, w)));
+        const mapped = if (!w.isToplevel()) w.mapped and !off else w.mapped and !(app.wmOf(w).withdrawn or wm_mod.iconicNow(app, w));
         // Only the first map of a toplevel waits: a window that comes back
         // from an icon maps in `update idletasks`.
         const hold = held or (app.hold_maps and w.isToplevel() and mapped and !w.cfg_mapped and !app.wmOf(w).mapped_once);
@@ -1850,7 +1851,14 @@ pub const App = struct {
         if (hold and mapped and !w.cfg_mapped) {
             app.maps_held = true;
         } else if (mapped != w.cfg_mapped) {
-            if (!mapped) @import("widgets/textdebug.zig").windowGone(w);
+            if (!mapped) {
+                // The content gets Unmap first, as in Tk.
+                app.reportContent(w, false, true);
+                // A binding of the content can run `update`, which reports
+                // `w` itself.
+                if (!w.alive() or !w.cfg_mapped) return;
+                @import("widgets/textdebug.zig").windowGone(w);
+            }
             w.cfg_mapped = mapped;
             var ev: bind.WidgetEvent = .{ .type = if (mapped) .map else .unmap, .widget = w };
             bind.deliver(app, &ev);
@@ -1878,8 +1886,13 @@ pub const App = struct {
             var ev: bind.WidgetEvent = .{ .type = .configure, .widget = w, .x = at.x, .y = at.y, .width = g.w, .height = g.h };
             bind.deliver(app, &ev);
         }
+        app.reportContent(w, hold, !mapped);
+    }
+
+    /// `reportGeometryIn` for each child of `w`.
+    fn reportContent(app: *App, w: *widget.Widget, held: bool, off: bool) void {
         var i: usize = 0;
-        while (i < w.children.items.len) : (i += 1) app.reportGeometryIn(w.children.items[i], hold);
+        while (i < w.children.items.len) : (i += 1) app.reportGeometryIn(w.children.items[i], held, off);
     }
 
     fn colorF(c: geom.Color) [4]f32 {

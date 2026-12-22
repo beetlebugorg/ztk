@@ -107,10 +107,10 @@ pub fn arrange(c: *Widget) void {
         }
         // A container that is a descendant of the parent: move to the
         // parent. The widget is shown only while the container and each
-        // widget between it and the parent are shown.
+        // widget between it and the parent are shown, as with `pack`.
         var p: ?*Widget = c;
         const parent = s.parent orelse continue;
-        var shown = true;
+        var shown = c.mapped;
         while (p) |q| : (p = q.parent) {
             if (q == parent) break;
             x +|= q.geom.x;

@@ -558,3 +558,23 @@ test "place: the content has the newest widget first" {
         };
     }
 }
+
+test "place: the content follows the container and the toplevel off the screen" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each expected value is the output of wish 8.6.16.
+    const cases = [_][2][]const u8{
+        .{ "set log {}; frame .f -width 50 -height 50; place .f -x 0; frame .f.a; place .f.a -x 1 -y 1 -width 9 -height 9; frame .f.p -width 5 -height 5; pack .f.p; update; foreach w {.f .f.a .f.p} {bind $w <Map> {lappend log M%W}; bind $w <Unmap> {lappend log U%W}}; place forget .f; update; list [winfo ismapped .f.a] [winfo ismapped .f.p] [lindex $log end]", "0 0 U.f" },
+        .{ "set log {}; frame .f -width 50 -height 50; place .f -x 0; frame .f.a; place .f.a -x 1 -y 1 -width 9 -height 9; frame .f.p -width 5 -height 5; pack .f.p; update; foreach w {.f .f.a .f.p} {bind $w <Map> {lappend log M%W}; bind $w <Unmap> {lappend log U%W}}; place forget .f; update; place .f -x 0; update; lsort $log", "M.f M.f.a M.f.p U.f U.f.a U.f.p" },
+        .{ "set log {}; frame .f -width 50 -height 50; pack .f; frame .f.a; place .f.a -x 1 -y 1 -width 9 -height 9; frame .f.p -width 5 -height 5; pack .f.p; update; foreach w {.f .f.a .f.p} {bind $w <Map> {lappend log M%W}; bind $w <Unmap> {lappend log U%W}}; pack forget .f; list [winfo ismapped .f.a] [winfo ismapped .f.p]", "0 0" },
+        .{ "set log {}; toplevel .t; frame .t.a; place .t.a -x 1 -y 1 -width 9 -height 9; frame .t.p -width 5 -height 5; pack .t.p; update; foreach w {.t.a .t.p} {bind $w <Map> {lappend log M%W}; bind $w <Unmap> {lappend log U%W}}; wm withdraw .t; update; lappend log [winfo ismapped .t.a] [winfo ismapped .t.p]; wm deiconify .t; update; set log", "U.t.a U.t.p 0 0 M.t.a M.t.p" },
+    };
+    for (cases) |c| {
+        _ = try h.eval("destroy {*}[winfo children .]; update");
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
