@@ -266,9 +266,9 @@ const Pen = struct {
 
     fn dash(p: *Pen, item: *const ItemT, d: items.Dash, lw: f64) !void {
         try p.out.put("[");
-        if (d.n >= 1) for (d.v[0..d.n], 0..) |x, i| {
+        if (d.n >= 1) for (0..d.n) |i| {
             if (i > 0) try p.out.put(" ");
-            try p.out.print("{d}", .{trunc(if (d.chars) x * @max(lw, 1) else x)});
+            try p.out.print("{d}", .{trunc(d.len(i, lw))});
         };
         try p.out.print("] {d} setdash\n", .{trunc(item.style.attr.dash_offset)});
     }
