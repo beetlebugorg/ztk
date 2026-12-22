@@ -536,16 +536,9 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
         },
         // A child whose parent was deleted first has no toplevel, as in `wish`.
         .toplevel => return if (w.parent == null and !w.isToplevel()) Value.empty else .{ .str = try a.dupe(u8, w.toplevel().path) },
-        // On win32 a toplevel is at the place of its frame on the screen.
         .x, .y => {
-            // A toplevel is a child of the root window: its place is on the
-            // screen, as in Tk with no reparenting window manager. On
-            // Windows, it is the place of the frame.
-            if (w.isToplevel() and app.wmOf(w).embed == null) {
-                const o = wm.screenOrigin(app, w, !std.mem.eql(u8, wm.windowingOf(app), "win32"));
-                return .{ .int = if (which == .x) o.x else o.y };
-            }
-            return .{ .int = if (which == .x) w.geom.x else w.geom.y };
+            const o: geom.Point = if (w.isToplevel()) wm.placeOnScreen(app, w) else .{ .x = w.geom.x, .y = w.geom.y };
+            return .{ .int = if (which == .x) o.x else o.y };
         },
         .width => return .{ .int = w.geom.w },
         .height => return .{ .int = w.geom.h },
@@ -589,7 +582,11 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
             }
             return .{ .int = @intFromBool(!app.wm.withdrawn) };
         },
-        .geometry => return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ w.geom.w, w.geom.h, w.geom.x, w.geom.y }) },
+        .geometry => {
+            // A toplevel that was never on the screen is at +0+0, as in Tk.
+            const o: geom.Point = if (w.isToplevel() and app.wmOf(w).map_seen) wm.placeOnScreen(app, w) else .{ .x = w.geom.x, .y = w.geom.y };
+            return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ w.geom.w, w.geom.h, o.x, o.y }) };
+        },
         .manager => return .{ .str = if (w.manager) |m| m.name else if (w.isToplevel()) "wm" else "" },
     }
 }
