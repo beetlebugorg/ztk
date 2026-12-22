@@ -103,7 +103,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     var b = scene.Builder.init(gpa, &sc, 1);
     var pt: Painter = .{ .w = w, .b = &b, .xf = .{ .ox = -x0, .oy = -y0, .s = scale, .clip = b.clip }, .fg = st.color, .gpa = gpa };
     for (d.artboards.map.values()) |ab| {
-        if (ab.visible) if (ab.fill) |c| try pt.solidBox(ab.box, c);
+        if (ab.visible and ab.hasBox()) if (ab.fill) |c| try pt.solidBox(ab.box, c);
     }
     var oi4 = d.order.iterator();
     while (oi4.next()) |item| {

@@ -39,7 +39,8 @@ pub const papers = [_]Paper{
 pub const Orientation = enum { portrait, landscape };
 
 pub const Artboard = struct {
-    /// The box in canvas units: x0, y0, x1, y1 with x0 < x1 and y0 < y1.
+    /// The box in canvas units: x0, y0, x1, y1 with x0 < x1 and y0 < y1,
+    /// or 0 0 0 0 for an artboard that has no box yet (`hasBox`).
     box: [4]f64 = .{ 0, 0, 0, 0 },
     /// The size as given (a paper name or "W H"), or empty with -box.
     size: []const u8 = "",
@@ -49,6 +50,11 @@ pub const Artboard = struct {
     fill: ?geom.Color = geom.Color.parseTkAlpha("white"),
     fill_text: []const u8 = "white",
     visible: bool = true,
+
+    /// False until `-box` or `-size` gives the artboard a box.
+    pub fn hasBox(a: *const Artboard) bool {
+        return validBox(a.box);
+    }
 
     fn free(a: *Artboard, gpa: std.mem.Allocator) void {
         if (a.size.len > 0) gpa.free(a.size);
@@ -80,6 +86,13 @@ pub fn boxOf(size: [2]f64, origin: [2]f64, o: Orientation) [4]f64 {
     const w = if (o == .portrait) short else long;
     const h = if (o == .portrait) long else short;
     return .{ origin[0], origin[1], origin[0] + w, origin[1] + h };
+}
+
+/// True for a box with a finite width and height above 0.
+pub fn validBox(b: [4]f64) bool {
+    const w = b[2] - b[0];
+    const h = b[3] - b[1];
+    return w > 0 and h > 0 and std.math.isFinite(w) and std.math.isFinite(h);
 }
 
 pub const Error = error{ BadOption, BadValue, OutOfMemory };
@@ -122,13 +135,13 @@ pub const Set = struct {
     }
 
     /// The top artboard whose box holds the point, or null: the last one
-    /// made that is visible.
+    /// made that is visible and has a box.
     pub fn at(s: *const Set, x: f64, y: f64) ?[]const u8 {
         var i = s.map.count();
         while (i > 0) {
             i -= 1;
             const a = s.map.values()[i];
-            if (!a.visible) continue;
+            if (!a.visible or !a.hasBox()) continue;
             if (x >= a.box[0] and x <= a.box[2] and y >= a.box[1] and y <= a.box[3]) return s.map.keys()[i];
         }
         return null;
@@ -170,8 +183,8 @@ fn numbers(it: *ztcl.Interp, v: Value, comptime n: usize, what: []const u8) ztcl
     return out;
 }
 
-/// Sets the option pairs on `ab`. Each value is checked first, so an
-/// error changes nothing. `-box` sets the box and clears `-size`; a
+/// Sets the option pairs on `ab`. Each value and the new box are checked
+/// first, so an error changes nothing. `-box` sets the box and clears `-size`; a
 /// `-size`, `-origin`, or `-orientation` with a size makes the box again.
 pub fn configure(gpa: std.mem.Allocator, it: *ztcl.Interp, ab: *Artboard, pairs: []const Value) ztcl.Error!void {
     var next = ab.*;
@@ -206,6 +219,12 @@ pub fn configure(gpa: std.mem.Allocator, it: *ztcl.Interp, ab: *Artboard, pairs:
             next.visible = b;
         }
     }
+    // The new box, from -box or from the size at the origin.
+    const size_text: []const u8 = size orelse if (box != null) "" else ab.size;
+    if (box) |b| next.box = b;
+    if (size_text.len > 0) next.box = boxOf(paperSize(size_text).?, next.origin, next.orientation);
+    if ((box != null or size_text.len > 0) and !validBox(next.box))
+        return it.fail("the box of an artboard needs a finite width and height above 0", .{});
     // The texts that the artboard keeps, after each check.
     if (size) |s| {
         next.size = try gpa.dupe(u8, s);
@@ -216,26 +235,30 @@ pub fn configure(gpa: std.mem.Allocator, it: *ztcl.Interp, ab: *Artboard, pairs:
         if (ab.size.len > 0) gpa.free(ab.size);
     }
     if (fill_text != null and !std.mem.eql(u8, ab.fill_text, "white")) gpa.free(ab.fill_text);
-    if (box) |b| next.box = b;
-    if (next.size.len > 0) next.box = boxOf(paperSize(next.size).?, next.origin, next.orientation);
     ab.* = next;
 }
 
 const dataOf = @import("canvas.zig").dataOf;
 const changed = @import("canvas.zig").changed;
 
+const Sub = enum { at, cget, configure, create, delete, names };
+
 /// `CANVAS artboard create|configure|cget|names|delete|at ?arg ...?`.
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     const usage = "wrong # args: should be \"{s} artboard create|configure|cget|names|delete|at ?arg ...?\"";
     if (args.len < 1) return it.failCode("TCL WRONGARGS", usage, .{w.path});
     const sub = try it.str(args[0]);
+    // The subcommand first, so a bad one never reads as a bad name.
+    if (std.meta.stringToEnum(Sub, sub) == null)
+        return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad artboard command \"{s}\": must be at, cget, configure, create, delete, or names", .{sub});
     const set = &dataOf(w).artboards;
     const gpa = w.app.gpa;
     const a = it.alloc();
     if (std.mem.eql(u8, sub, "names")) {
         if (args.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} artboard names\"", .{w.path});
         const out = try a.alloc(Value, set.names().len);
-        for (set.names(), out) |n, *o| o.* = .{ .str = n };
+        // Copies: a script can keep the list after a delete frees the names.
+        for (set.names(), out) |n, *o| o.* = .{ .str = try a.dupe(u8, n) };
         return try ztcl.value.wrapList(a, out);
     }
     if (std.mem.eql(u8, sub, "at")) {
@@ -256,6 +279,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const name = try it.str(args[1]);
     if (std.mem.eql(u8, sub, "create")) {
         if (args.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} artboard create name ?option value ...?\"", .{w.path});
+        if (name.len == 0) return it.fail("an artboard needs a name", .{});
         if (set.get(name) != null) return it.fail("artboard \"{s}\" already exists", .{name});
         // The options go on a scratch artboard first, so an error makes none.
         var probe: Artboard = .{};
@@ -271,19 +295,17 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} artboard cget name option\"", .{w.path});
         return .{ .str = try a.dupe(u8, try optionText(a, ab, try optionName(it, try it.str(args[2])))) };
     }
-    if (std.mem.eql(u8, sub, "configure")) {
-        if (args.len == 2) {
-            const out = try a.alloc(Value, option_names.len);
-            for (option_names, out) |n, *o| o.* = try ztcl.value.newList(a, &.{ .{ .str = n }, .{ .str = try a.dupe(u8, try optionText(a, ab, n)) } });
-            return try ztcl.value.wrapList(a, out);
-        }
-        if (args.len == 3) {
-            const n = try optionName(it, try it.str(args[2]));
-            return try ztcl.value.newList(a, &.{ .{ .str = n }, .{ .str = try a.dupe(u8, try optionText(a, ab, n)) } });
-        }
-        try configure(gpa, it, ab, args[2..]);
-        changed(w);
-        return Value.empty;
+    // The last subcommand is configure.
+    if (args.len == 2) {
+        const out = try a.alloc(Value, option_names.len);
+        for (option_names, out) |n, *o| o.* = try ztcl.value.newList(a, &.{ .{ .str = n }, .{ .str = try a.dupe(u8, try optionText(a, ab, n)) } });
+        return try ztcl.value.wrapList(a, out);
     }
-    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad artboard command \"{s}\": must be at, cget, configure, create, delete, or names", .{sub});
+    if (args.len == 3) {
+        const n = try optionName(it, try it.str(args[2]));
+        return try ztcl.value.newList(a, &.{ .{ .str = n }, .{ .str = try a.dupe(u8, try optionText(a, ab, n)) } });
+    }
+    try configure(gpa, it, ab, args[2..]);
+    changed(w);
+    return Value.empty;
 }

@@ -2942,12 +2942,12 @@ test "canvas: artboard sizes, at, and the paint under the items (#1267)" {
     // Each paper size in each orientation, in canvas units of 96 to the
     // inch, at -origin.
     const cases = [_][3][]const u8{
-        .{ "A3", "portrait", "10 20 1132.51968503937 1607.4015748031495" },     .{ "A3", "landscape", "10 20 1597.4015748031495 1142.51968503937" },
-        .{ "A4", "portrait", "10 20 803.7007874015748 1142.51968503937" },      .{ "A4", "landscape", "10 20 1132.51968503937 813.7007874015748" },
-        .{ "A5", "portrait", "10 20 569.3700787401575 813.7007874015748" },      .{ "A5", "landscape", "10 20 803.7007874015748 579.3700787401575" },
-        .{ "Letter", "portrait", "10 20 826 1076" },  .{ "Letter", "landscape", "10 20 1066 836" },
-        .{ "Legal", "portrait", "10 20 826 1364" },  .{ "Legal", "landscape", "10 20 1354 836" },
-        .{ "{100 50}", "portrait", "10 20 60 120" }, .{ "{100 50}", "landscape", "10 20 110 70" },
+        .{ "A3", "portrait", "10 20 1132.51968503937 1607.4015748031495" }, .{ "A3", "landscape", "10 20 1597.4015748031495 1142.51968503937" },
+        .{ "A4", "portrait", "10 20 803.7007874015748 1142.51968503937" },  .{ "A4", "landscape", "10 20 1132.51968503937 813.7007874015748" },
+        .{ "A5", "portrait", "10 20 569.3700787401575 813.7007874015748" }, .{ "A5", "landscape", "10 20 803.7007874015748 579.3700787401575" },
+        .{ "Letter", "portrait", "10 20 826 1076" },                        .{ "Letter", "landscape", "10 20 1066 836" },
+        .{ "Legal", "portrait", "10 20 826 1364" },                         .{ "Legal", "landscape", "10 20 1354 836" },
+        .{ "{100 50}", "portrait", "10 20 60 120" },                        .{ "{100 50}", "landscape", "10 20 110 70" },
     };
     for (cases, 0..) |c, i| {
         var buf: [200]u8 = undefined;
@@ -2975,4 +2975,68 @@ test "canvas: artboard sizes, at, and the paint under the items (#1267)" {
     try t.expectEqualStrings("1 1", try h.eval("set s [.c svg -artboard p]; list [regexp {viewBox=\"0 0 100 50\"} $s] [regexp -nocase {ff0000|255,0,0} $s]"));
     try t.expectEqualStrings("artboard \"none\" does not exist", try h.evalError(".c svg -artboard none"));
     try t.expectEqualStrings("", try h.eval(".c artboard names; .c artboard delete p q; .c artboard names"));
+}
+
+test "canvas: a script keeps the names of deleted artboards, and a bad artboard changes nothing (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c artboard create page-one -size A5 -origin {1 2} -fill red; .c artboard create page-two -box {0 0 10 10}");
+    // The list keeps its names after the artboards are gone, and new
+    // names do not write over them.
+    try t.expectEqualStrings("page-one page-two", try h.eval("set l [.c artboard names]; .c artboard delete page-one page-two; .c artboard create xxxxxxxx; .c artboard create yyyyyyyy; join $l"));
+    _ = try h.eval(".c artboard delete xxxxxxxx yyyyyyyy; .c artboard create p -size {100 50} -origin {1 2} -fill red");
+    // Each value before the bad one stays unset too.
+    _ = try h.eval("set was [.c artboard configure p]");
+    for ([_][2][]const u8{
+        .{ "-fill blue -visible maybe", "expected boolean value but got \"maybe\"" },
+        .{ "-fill blue -box {5 5 5 9}", "the box of an artboard needs a finite width and height above 0" },
+        .{ "-visible 0 -origin {1.7e308 0} -size {1.7e308 1}", "the box of an artboard needs a finite width and height above 0" },
+        .{ "-box {-1.7e308 0 1.7e308 1}", "the box of an artboard needs a finite width and height above 0" },
+        .{ "-size {0 5}", "bad size \"0 5\": must be A3, A4, A5, Letter, Legal, or a list of a width and a height" },
+        .{ "-fill blue -origin", "value for \"-origin\" missing" },
+    }) |c| {
+        var buf: [160]u8 = undefined;
+        try t.expectEqualStrings(c[1], try h.evalError(try std.fmt.bufPrint(&buf, ".c artboard configure p {s}", .{c[0]})));
+        try t.expectEqualStrings("1", try h.eval("expr {[.c artboard configure p] eq $was}"));
+        // A word with no value is a wrong count of words for create.
+        if (std.mem.endsWith(u8, c[0], "-origin")) continue;
+        try t.expectEqualStrings(c[1], try h.evalError(try std.fmt.bufPrint(&buf, ".c artboard create q {s}", .{c[0]})));
+        try t.expectEqualStrings("p", try h.eval(".c artboard names"));
+    }
+    try t.expectEqualStrings("an artboard needs a name", try h.evalError(".c artboard create {}"));
+    // A bad subcommand has its own message, with a name or with none.
+    for ([_][]const u8{ ".c artboard foo", ".c artboard foo p", ".c artboard foo none" }) |c| {
+        try t.expectEqualStrings("bad artboard command \"foo\": must be at, cget, configure, create, delete, or names", try h.evalError(c));
+    }
+    // An artboard with no box: `at` skips it, and an export has no area.
+    _ = try h.eval(".c artboard delete p; .c artboard create none");
+    try t.expectEqualStrings("0 0 0 0|", try h.eval("join [list [.c artboard cget none -box] [.c artboard at 0 0]] |"));
+    try t.expectEqualStrings("the area is empty", try h.evalError(".c svg -artboard none"));
+    try t.expectEqualStrings("the area is empty", try h.evalError(".c pdf -artboard none"));
+}
+
+test "canvas: pdf -artboard gives a page of the paper size (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -scrollregion {0 0 50 50}; .c artboard create p -size Letter -origin {-40 30}");
+    // Letter is 612 by 792 points, and the scroll region does not count.
+    try t.expect(std.mem.indexOf(u8, try h.eval(".c pdf -artboard p"), "/MediaBox [0 0 612 792]") != null);
+    _ = try h.eval(".c artboard configure p -orientation landscape");
+    try t.expect(std.mem.indexOf(u8, try h.eval(".c pdf -artboard p"), "/MediaBox [0 0 792 612]") != null);
+}
+
+test "canvas: an artboard follows the zoom and the scroll of the view (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 80 -height 60 -highlightthickness 0 -borderwidth 0 -background #0000ff; pack .c; .c artboard create p -box {10 10 20 20} -fill #ff0000; .c configure -zoom 2; update");
+    // At the zoom 2 the box has the window pixels 20 to 40.
+    const look = "update; image create photo s -data [ztk::snapshot .c]; set r {}; foreach {x y} $pts {lappend r [lindex [s get $x $y] 0]}; set r";
+    try t.expectEqualStrings("0 255 255 0", try h.eval("set pts {17 17 22 22 37 37 42 42}; " ++ look));
+    // A scroll by 5 canvas units moves it by 10 pixels, in a new paint and
+    // in the paint that the canvas keeps for the next scroll.
+    try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -10 -10 1; set pts {7 7 12 12 27 27 32 32}; " ++ look));
+    try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -4 -4 1; set pts {3 3 8 8 23 23 28 28}; " ++ look));
 }
