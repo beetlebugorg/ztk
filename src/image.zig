@@ -1450,7 +1450,6 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
             for (0..img.height) |yy| for (0..img.width) |xx| {
                 const o = (yy * img.width + xx) * 4;
                 const px = img.pixels[o..][0..4];
-                if (px[3] == 0) continue;
                 setPx(p, to[0] +| @as(i64, @intCast(xx)), to[1] +| @as(i64, @intCast(yy)), .{ .r = px[0], .g = px[1], .b = px[2], .a = px[3] });
             };
             changed(app, p);

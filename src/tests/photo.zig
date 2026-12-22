@@ -689,3 +689,14 @@ test "photo: the file comes before the data, and an empty -file or -data reads n
         });
     }
 }
+
+test "photo: put of image data with clear pixels replaces the pixels (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval("image create photo s; s put {{red blue}}; s transparency set 1 0 1; set png [s data -format png]; image create photo d; d put {{white white}}; d put $png");
+        try t.expectEqualStrings("0 1 {255 0 0}", try h.eval("list [d transparency get 0 0] [d transparency get 1 0] [d get 0 0]"));
+    }
+}
