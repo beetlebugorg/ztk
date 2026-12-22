@@ -1,0 +1,1 @@
+- **`ttk::treeview` `sort -command`** (ztk#2501): the command can delete and move items or destroy the widget.
