@@ -687,3 +687,14 @@ test "ttk2: the combobox keeps the index of one of two equal values, as in wish 
     };
     for (cases) |c| try std.testing.expectEqualStrings(c[1], try h.eval(c[0]));
 }
+
+test "ttk2: an error of a trace of -textvariable is the error of current of a combobox (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::combobox .c -values {a b c} -textvariable v; pack .c; trace add variable v write {error boom; list}");
+    try std.testing.expectEqualStrings("can't set \"v\": boom", try h.evalError(".c current 1"));
+    try std.testing.expectEqualStrings("b b 1", try h.eval("list [.c get] $v [.c current]"));
+    // `set` gives no error, as in wish.
+    try std.testing.expectEqualStrings("0 c", try h.eval("list [catch {.c set c}] [.c get]"));
+}

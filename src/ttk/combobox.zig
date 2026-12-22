@@ -174,8 +174,13 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             if (it.tcl9()) return it.failCode("TTK COMBOBOX IDX_RANGE", "index \"{s}\" out of range", .{t});
             return it.failCode("TTK COMBOBOX IDX_RANGE", "Index {s} out of range", .{t});
         }
-        entry.dataOf(w).e_index = @intCast(i);
+        const d = entry.dataOf(w);
+        d.e_index = @intCast(i);
+        d.var_failed = false;
         entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(list[@intCast(i)])));
+        // An error of a trace of -textvariable is the error of `current`,
+        // as in wish. The value stays.
+        try entry.checkEdit(w);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "set")) {
@@ -413,10 +418,13 @@ fn select(w: *Widget, row: i32) ztcl.Error!void {
     const it = w.app.it;
     const list = try values(w);
     if (row < 0 or row >= list.len) return;
-    entry.dataOf(w).e_index = @intCast(row);
+    const d = entry.dataOf(w);
+    d.e_index = @intCast(row);
+    d.var_failed = false;
     entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(list[@intCast(row)])));
     if (!w.alive()) return;
     unpost(w.app);
+    try entry.checkEdit(w);
     const script = try std.fmt.allocPrint(w.app.gpa, "{s} selection range 0 end; {s} icursor end; event generate {s} <<ComboboxSelected>>", .{ w.path, w.path, w.path });
     defer w.app.gpa.free(script);
     w.app.callback(script);
