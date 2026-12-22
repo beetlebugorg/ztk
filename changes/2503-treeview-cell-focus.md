@@ -1,0 +1,1 @@
+- **`ttk::treeview -selecttype cell`** (ztk#2503): a double click that opens or closes an item keeps its focus cell.

@@ -2826,8 +2826,8 @@ fn selectBelow(w: *Widget, item: *Item) void {
 pub fn toggle(w: *Widget, item: *Item) ztcl.Error!void {
     const d = data(w);
     const it = w.app.it;
-    _ = d;
-    setFocus(w, item);
+    // A focus cell in the item stays.
+    if (d.focus != item) setFocus(w, item);
     const id = try it.alloc().dupe(u8, item.id);
     const path_s = try it.alloc().dupe(u8, w.path);
     if (!item.open) {

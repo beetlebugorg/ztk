@@ -920,3 +920,17 @@ test "treeview: Shift with space selects the focus item only in 9.1 (#2503)" {
         .{ "k Control-space extended a {a c}", "c a 1 0" },
     });
 }
+
+test "treeview: a double click that closes an item keeps the focus cell in 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::treeview .t -height 8 -columns {x y} -selecttype cell; pack .t
+        \\.t insert {} end -id b -open 1; .t insert b end -id b1; focus -force .t; update
+        \\lassign [.t bbox b x] x y w h
+        \\foreach t {5000 5050} {foreach e {ButtonPress-1 ButtonRelease-1} {event generate .t <$e> -x [expr {$x+$w/2}] -y [expr {$y+$h/2}] -time $t}}
+        \\update
+    );
+    try expectEvals(&h, &.{.{ "list [.t cellfocus] [.t cellselection] [.t item b -open]", "{b x} {{b x}} 0" }});
+}
