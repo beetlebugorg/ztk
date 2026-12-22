@@ -140,7 +140,7 @@ pub fn quiet(w: *Widget, it: *ztcl.Interp, words: []const Value) ztcl.Error!Valu
 
 /// The box of the selection, or null with no selected item.
 fn selBox(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!?[4]f64 {
-    const b = try it.list(try run(it, &.{ s(w.path), s("bbox"), s(e.tag) }));
+    const b = try it.list(try run(it, &.{ s(w.path), s("bbox"), try own(it, e) }));
     if (b.len != 4) return null;
     var out: [4]f64 = undefined;
     for (b, &out) |v, *o| o.* = try it.real(v);
@@ -177,7 +177,7 @@ pub fn refresh(w: *Widget, it: *ztcl.Interp, e: *Editor) ztcl.Error!void {
     const a = it.alloc();
     // With more than one item, each item has a thin box of its own, so
     // the user sees which items the box of the selection holds (ztk#2369).
-    const items = try it.list(try run(it, &.{ s(w.path), s("find"), s("withtag"), s(e.tag) }));
+    const items = try it.list(try run(it, &.{ s(w.path), s("find"), s("withtag"), try own(it, e) }));
     if (items.len > 1) for (items) |id| {
         const ib = try it.list(try run(it, &.{ s(w.path), s("bbox"), id }));
         if (ib.len != 4) continue;
@@ -210,8 +210,8 @@ fn withGroups(w: *Widget, it: *ztcl.Interp, e: *const Editor, id: Value, remove:
         const t = try it.str(tv);
         if (!std.mem.eql(u8, try it.str(try run(it, &.{ s("::string"), s("match"), s(e.groups), s(t) })), "1")) continue;
         if (remove) {
-            _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(t), s(e.tag) });
-        } else _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), s(t) });
+            _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(t), try own(it, e) });
+        } else _ = try quiet(w, it, &.{ s(w.path), s("addtag"), try own(it, e), s("withtag"), s(t) });
     }
 }
 
@@ -276,25 +276,25 @@ fn press(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, shift: bool) ztcl.
         const selected = try hasTag(it, try tagsOf(w, it, id), e.tag);
         if (shift and selected) {
             // Shift on a selected item takes it away, with no drag.
-            _ = try quiet(w, it, &.{ s(w.path), s("dtag"), .{ .int = id }, s(e.tag) });
+            _ = try quiet(w, it, &.{ s(w.path), s("dtag"), .{ .int = id }, try own(it, e) });
             try withGroups(w, it, e, .{ .int = id }, true);
             _ = try notify(w, it, e);
             return;
         }
         if (!selected) {
-            if (!shift) _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(e.tag), s(e.tag) });
-            _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), .{ .int = id } });
+            if (!shift) _ = try quiet(w, it, &.{ s(w.path), s("dtag"), try own(it, e), try own(it, e) });
+            _ = try quiet(w, it, &.{ s(w.path), s("addtag"), try own(it, e), s("withtag"), .{ .int = id } });
             try withGroups(w, it, e, .{ .int = id }, false);
             if (!try notify(w, it, e)) return;
         }
         e.drag = .move;
         e.moved = .{ 0, 0 };
-        e.box = (try dragsnap.boxOf(w, it, e.tag)) orelse e.box;
+        e.box = (try dragsnap.boxOf(w, it, try it.alloc().dupe(u8, e.tag))) orelse e.box;
         return;
     }
     if (!shift) {
-        const had = (try it.list(try run(it, &.{ s(w.path), s("find"), s("withtag"), s(e.tag) }))).len > 0;
-        _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(e.tag), s(e.tag) });
+        const had = (try it.list(try run(it, &.{ s(w.path), s("find"), s("withtag"), try own(it, e) }))).len > 0;
+        _ = try quiet(w, it, &.{ s(w.path), s("dtag"), try own(it, e), try own(it, e) });
         if (had and !try notify(w, it, e)) return;
     }
     if (e.marquee == .none) return;
@@ -310,11 +310,11 @@ fn motion(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, state: i64) ztcl.
         .move => {
             // The move of the pointer since the press, snapped with the
             // box of the selection at the press (dragsnap.zig).
-            const want = try dragsnap.snapMove(w, it, &e.snap, e.tag, e.box, .{ p[0] - e.start[0], p[1] - e.start[1] }, state);
+            const want = try dragsnap.snapMove(w, it, &e.snap, try it.alloc().dupe(u8, e.tag), e.box, .{ p[0] - e.start[0], p[1] - e.start[1] }, state);
             const dx = want[0] - e.moved[0];
             const dy = want[1] - e.moved[1];
             if (dx == 0 and dy == 0) return;
-            _ = try run(it, &.{ s(w.path), s("move"), s(e.tag), try num(it, dx), try num(it, dy) });
+            _ = try run(it, &.{ s(w.path), s("move"), try own(it, e), try num(it, dx), try num(it, dy) });
             e.moved = want;
             e.changed = true;
             e.last = p;
@@ -334,7 +334,7 @@ fn motion(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, state: i64) ztcl.
             const fx = want[0] / e.applied[0];
             const fy = want[1] / e.applied[1];
             if (fx == 1 and fy == 1) return;
-            _ = try run(it, &.{ s(w.path), s("scale"), s(e.tag), try num(it, o[0]), try num(it, o[1]), try num(it, fx), try num(it, fy) });
+            _ = try run(it, &.{ s(w.path), s("scale"), try own(it, e), try num(it, o[0]), try num(it, o[1]), try num(it, fx), try num(it, fy) });
             e.applied = want;
             e.changed = true;
             try refresh(w, it, e);
@@ -351,7 +351,7 @@ fn motion(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, state: i64) ztcl.
             if (state & 1 != 0) deg = @round(deg / turn_step) * turn_step;
             const step = deg - e.turned;
             if (step == 0) return;
-            _ = try run(it, &.{ s(w.path), s("transform"), s(e.tag), s("rotate"), try num(it, step), try num(it, c[0]), try num(it, c[1]) });
+            _ = try run(it, &.{ s(w.path), s("transform"), try own(it, e), s("rotate"), try num(it, step), try num(it, c[0]), try num(it, c[1]) });
             e.turned = deg;
             e.changed = true;
             try refresh(w, it, e);
@@ -394,12 +394,18 @@ fn release(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64) ztcl.Error!void 
                     try hasTag(it, tags, rulers.ruler_tag) or try hasTag(it, tags, dragsnap.guide_tag)) continue;
                 const st = try it.str(try run(it, &.{ s(w.path), s("itemcget"), id, s("-state") }));
                 if (std.mem.eql(u8, st, "disabled") or std.mem.eql(u8, st, "hidden")) continue;
-                _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), id });
+                _ = try quiet(w, it, &.{ s(w.path), s("addtag"), try own(it, e), s("withtag"), id });
                 try withGroups(w, it, e, id, false);
             }
             _ = try notify(w, it, e);
         },
     }
+}
+
+/// The tag of the selection for a command. It is a copy: a trace of the
+/// command can set `-tag`, which frees the text of the editor.
+fn own(it: *ztcl.Interp, e: *const Editor) ztcl.Error!Value {
+    return s(try it.alloc().dupe(u8, e.tag));
 }
 
 fn canvasArg(it: *ztcl.Interp, app: *App, v: Value) ztcl.Error!*Widget {
@@ -491,7 +497,7 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
         return Value.empty;
     }
     if (eql(u8, sub, "selection")) {
-        const tag = if (d.editor) |e| e.tag else "selected";
+        const tag = if (d.editor) |e| try it.alloc().dupe(u8, e.tag) else "selected";
         if (args.len == 0) return run(it, &.{ s(w.path), s("find"), s("withtag"), s(tag) });
         const op = try it.str(args[0]);
         if (eql(u8, op, "clear") and args.len == 1) {

@@ -111,7 +111,7 @@ Some breaks need new code: an import of `app.zig` to a command file or to a widg
 
 ## File size
 
-Keep a file under about 2,000 lines. Split a larger file by concern, with one concern in each file. Generated tables have no limit, such as `base/x11keysyms.zig` (3,596 lines). One file is above the limit today: `platform/wayland.zig` (2,197 lines). `canvas/canvas.zig` keeps the class, the item record, and the options of the widget; each other section of it has its own file in `canvas/`: `view.zig`, `create.zig`, `search.zig`, `extent.zig`, `subcommands.zig`, `textedit.zig`, `events.zig`, `windows.zig`, `painter.zig`, `photo.zig`, and `anims.zig` (ztk#1231).
+Keep a file under about 2,000 lines. Split a larger file by concern, with one concern in each file. Generated tables have no limit, such as `base/x11keysyms.zig` (3,596 lines). One file is above the limit today: `platform/wayland.zig` (2,197 lines). `canvas/canvas.zig` keeps the class, the item record, and the options of the widget; each other section of it has its own file in `canvas/`: `view.zig`, `create.zig`, `search.zig`, `hitshape.zig`, `extent.zig`, `subcommands.zig`, `textedit.zig`, `events.zig`, `windows.zig`, `painter.zig`, `photo.zig`, and `anims.zig` (ztk#1231).
 
 A method of a struct can live in another file. Write the function with the struct as its first parameter and add `pub const name = @import("file.zig").name;` in the struct. Calls such as `app.handleEvent(ev)` then stay the same.
 

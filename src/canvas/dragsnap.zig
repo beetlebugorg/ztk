@@ -119,11 +119,13 @@ pub fn snapMove(w: *Widget, it: *ztcl.Interp, c: *const Snap, tag: []const u8, b
     try clearGuides(w, it);
     if (c.opts.len == 0 or (c.key_mask != 0 and state & c.key_mask != 0)) return raw;
     const a = it.alloc();
+    // A trace of the commands below can set other options.
+    const opts = try a.dupe(u8, c.opts);
     var b: [4]Value = undefined;
     for (0..4) |k| b[k] = try num(it, box[k] + raw[k % 2]);
     var words: std.ArrayListUnmanaged(Value) = .empty;
     try words.appendSlice(a, &.{ s(w.path), s("snap"), try num(it, box[0] + raw[0]), try num(it, box[1] + raw[1]), s("-box"), try ztcl.value.wrapList(a, try a.dupe(Value, &b)), s("-exclude"), s(tag) });
-    try words.appendSlice(a, try it.list(s(c.opts)));
+    try words.appendSlice(a, try it.list(s(opts)));
     const res = try run(it, words.items);
     const d = try it.list(res);
     if (d.len == 0) return raw;
@@ -153,12 +155,28 @@ pub const Dragger = struct {
     /// of the tag of the selection of `select`, which can change or go
     /// away during the drag.
     selection: ?[]u8 = null,
+    /// The events that use the drag now, and true after its end. A script
+    /// that such an event runs can end the drag: the memory stays until
+    /// the last `letGo`.
+    uses: u32 = 0,
+    off: bool = false,
+
+    fn letGo(g: *Dragger, gpa: std.mem.Allocator) void {
+        g.uses -= 1;
+        if (g.off and g.uses == 0) g.free(gpa);
+    }
 
     fn moving(g: *const Dragger) []const u8 {
         return g.selection orelse moving_tag;
     }
 
+    /// Ends the drag. The caller takes it from the canvas.
     pub fn destroy(g: *Dragger, gpa: std.mem.Allocator) void {
+        g.off = true;
+        if (g.uses == 0) g.free(gpa);
+    }
+
+    fn free(g: *Dragger, gpa: std.mem.Allocator) void {
         gpa.free(g.tag);
         if (g.selection) |t| gpa.free(t);
         g.snap.deinit(gpa);
@@ -205,10 +223,11 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const d = canvas.dataOf(w);
     if (args.len == 1 and std.mem.eql(u8, try it.str(args[0]), "off")) {
         if (d.dragger) |g| {
+            // Taken first: a trace of these commands can run `drag` again.
+            d.dragger = null;
+            defer g.destroy(gpa);
             try bindDrag(w, it, g.tag, false);
             try clearGuides(w, it);
-            g.destroy(gpa);
-            d.dragger = null;
         }
         return Value.empty;
     }
@@ -220,19 +239,25 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         const opt = try it.str(args[k]);
         if (std.mem.eql(u8, opt, "-snap")) opts = args[k + 1] else if (std.mem.eql(u8, opt, "-nosnapkey")) key = args[k + 1] else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -nosnapkey or -snap", .{opt});
     }
-    var snap: Snap = .{ .key_mask = keyMask("Alt").? };
-    errdefer snap.deinit(gpa);
-    try setOpts(it, gpa, &snap, opts, key);
-    const tag = try gpa.dupe(u8, try it.str(args[0]));
-    errdefer gpa.free(tag);
-    if (d.dragger) |g| {
-        try bindDrag(w, it, g.tag, false);
-        g.destroy(gpa);
-        d.dragger = null;
-    }
-    const g = try gpa.create(Dragger);
-    g.* = .{ .tag = tag, .snap = snap };
+    const tag = try it.str(args[0]);
+    const g = make: {
+        var snap: Snap = .{ .key_mask = keyMask("Alt").? };
+        errdefer snap.deinit(gpa);
+        try setOpts(it, gpa, &snap, opts, key);
+        const own = try gpa.dupe(u8, tag);
+        errdefer gpa.free(own);
+        const g = try gpa.create(Dragger);
+        g.* = .{ .tag = own, .snap = snap };
+        break :make g;
+    };
+    const old = d.dragger;
     d.dragger = g;
+    if (old) |o| {
+        defer o.destroy(gpa);
+        try bindDrag(w, it, o.tag, false);
+        // A trace of the commands ended the new drag too.
+        if (d.dragger != g) return Value.empty;
+    }
     try bindDrag(w, it, tag, true);
     return Value.empty;
 }
@@ -246,6 +271,8 @@ pub fn boxOf(w: *Widget, it: *ztcl.Interp, tag: []const u8) ztcl.Error!?[4]f64 {
 pub fn event(w: *Widget, it: *ztcl.Interp, what: []const u8, p: [2]f64, state: i64) ztcl.Error!void {
     const d = canvas.dataOf(w);
     const g = d.dragger orelse return;
+    g.uses += 1;
+    defer g.letGo(w.app.gpa);
     if (std.mem.eql(u8, what, "dragpress")) {
         const cur = try it.list(try run(it, &.{ s(w.path), s("find"), s("withtag"), s("current") }));
         if (cur.len == 0) return;
@@ -260,7 +287,7 @@ pub fn event(w: *Widget, it: *ztcl.Interp, what: []const u8, p: [2]f64, state: i
             };
         }
         if (g.selection == null) _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(moving_tag), s("withtag"), cur[0] });
-        g.box = (try boxOf(w, it, g.moving())) orelse return;
+        g.box = (try boxOf(w, it, try it.alloc().dupe(u8, g.moving()))) orelse return;
         g.start = p;
         g.applied = .{ 0, 0 };
         g.active = true;
@@ -268,11 +295,13 @@ pub fn event(w: *Widget, it: *ztcl.Interp, what: []const u8, p: [2]f64, state: i
     }
     if (!g.active) return;
     if (std.mem.eql(u8, what, "dragmotion")) {
-        const want = try snapMove(w, it, &g.snap, g.moving(), g.box, .{ p[0] - g.start[0], p[1] - g.start[1] }, state);
+        const tag = try it.alloc().dupe(u8, g.moving());
+        const want = try snapMove(w, it, &g.snap, tag, g.box, .{ p[0] - g.start[0], p[1] - g.start[1] }, state);
         const dx = want[0] - g.applied[0];
         const dy = want[1] - g.applied[1];
         if (dx == 0 and dy == 0) return;
-        _ = try run(it, &.{ s(w.path), s("move"), s(g.moving()), try num(it, dx), try num(it, dy) });
+        if (g.off) return;
+        _ = try run(it, &.{ s(w.path), s("move"), s(tag), try num(it, dx), try num(it, dy) });
         g.applied = want;
         if (d.editor) |e| try ed.refresh(w, it, e);
         return;
