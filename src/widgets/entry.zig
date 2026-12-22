@@ -1005,9 +1005,10 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     const d = dataOf(w);
     const text = try it.str(v);
     // Tk 9 reads the empty index as before the start, the first character
-    // (TkGetIntForIndex of generic/tkObj.c at core-9-1-0). A ttk entry
-    // reads it as the first character at Tcl 8.6 too, as wish 8.6 does.
-    if (text.len == 0 and (it.tcl9() or w.class.ttk)) return 0;
+    // (TkGetIntForIndex of generic/tkObj.c at core-9-1-0). At Tcl 8.6 a
+    // ttk entry reads it as the end, and a classic entry gives an error.
+    if (text.len == 0 and it.tcl9()) return 0;
+    if (text.len == 0 and w.class.ttk) return d.edit.len();
     // As in wish, a name can be short: `ins`, and `e` at 8.6. A ttk entry
     // has no index `anchor`.
     if (std.mem.eql(u8, text, "end") or (!it.tcl9() and startOf(text, "end"))) return d.edit.len();
@@ -2065,6 +2066,16 @@ fn deleteSelOr(w: *Widget, first: usize, last: usize) void {
     if (dataOf(w).edit.hasSelection()) deleteSel(w) else deleteChars(w, first, last);
 }
 
+/// A delete key in a ttk entry that is not in the normal state keeps the
+/// text, but the insert cursor goes to the start of the selection, as in
+/// wish.
+fn keepSel(w: *Widget) void {
+    const e = &dataOf(w).edit;
+    if (!w.class.ttk or !e.hasSelection()) return;
+    e.caret = e.sel_first;
+    restartCaret(w);
+}
+
 /// The keys of Emacs in the entries of Tk on X11: Control with a letter,
 /// and Meta (the Alt key) with a letter, BackSpace, or Delete.
 const Emacs = enum { b, f, d, h, k, t, @"M-b", @"M-f", @"M-d", @"M-BackSpace", @"M-Delete" };
@@ -2109,7 +2120,7 @@ fn emacs(w: *Widget, key: Emacs) ztcl.Error!void {
         },
         else => {},
     }
-    if (!isNormal(w)) return;
+    if (!isNormal(w)) return if (key == .h or key == .d) keepSel(w);
     const at = e.caret;
     switch (key) {
         .h => if (at > 0 or e.hasSelection()) {
@@ -2319,7 +2330,7 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             try checkEdit(w);
             e.anchor = e.caret;
             return Value.empty;
-        },
+        } else keepSel(w),
         .delete => if (normal) {
             record(w, false);
             deleteSelOr(w, e.caret, e.nextCluster(e.caret));
@@ -2327,7 +2338,7 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             try checkEdit(w);
             e.anchor = e.caret;
             return Value.empty;
-        },
+        } else keepSel(w),
         .insert => {
             if (argv.len < 4) return Value.empty;
             const text = try it.str(argv[3]);

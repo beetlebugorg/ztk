@@ -105,7 +105,7 @@ pub const class = ttk.ordered9(ttk.derive(base, "ttk::combobox", "TCombobox", sp
 /// window of Tk, where it steps the value.
 fn idleWheel(w: *Widget, script: []const u8) bool {
     // The binding that `register` makes, not one of the app.
-    if (!std.mem.eql(u8, script, "if {![::ztk::priv::combo wheel %W %D]} {\n\n}")) return false;
+    if (!std.mem.startsWith(u8, script, "if {![::ztk::priv::combo wheel %W %D]} {")) return false;
     const pd = &w.app.popdown;
     return !(pd.widget == w and !pd.closing) and !tkPopdown(w);
 }
@@ -766,7 +766,7 @@ pub fn register(app: *App) !void {
         \\    bind TCombobox $ttk_event "if {!\[::ztk::priv::combo $ttk_act %W $ttk_args\]} {\n[bind TCombobox $ttk_event]\n}"
         \\}
         \\unset ttk_event ttk_act ttk_args
-        \\bind TCombobox <<TraverseIn>> {if {![%W instate readonly]} {%W selection range 0 end; %W icursor end}}
+        \\bind TCombobox <<TraverseIn>> {if {[%W instate {!readonly !disabled}]} {%W selection range 0 end; %W icursor end}}
         \\bind TCombobox <Key-Down> {::ztk::priv::combo down %W}
         \\bind TCombobox <Key-Up> {::ztk::priv::combo up %W}
         \\bind TCombobox <Key-Return> {::ztk::priv::combo return %W}

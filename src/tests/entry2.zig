@@ -333,6 +333,34 @@ test "entry2: an edit key replaces the selection of a ttk entry, wherever the in
     try t.expectEqualStrings("helloX 6 1", try h.eval("key entry end <Key-X> {expr 1}"));
 }
 
+test "entry2: a delete key in a readonly or disabled ttk entry moves the insert cursor, as in wish (#2503)" {
+    var h: Harness = .unset;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc keys {c st} {
+        \\    $c .e; pack .e; .e insert 0 {ab cde}; focus .e; update
+        \\    set r {}
+        \\    foreach k {BackSpace Delete Control-h Control-d} {
+        \\        .e configure -state normal; .e icursor 3; .e selection range 1 4; .e configure -state $st
+        \\        event generate .e <$k>; update
+        \\        lappend r [.e get] [.e index insert] [.e selection present]
+        \\    }
+        \\    destroy .e
+        \\    return $r
+        \\}
+    );
+    for ([_][]const u8{ "readonly", "disabled" }) |st| {
+        var buf: [64]u8 = undefined;
+        for ([_][]const u8{ "ttk::entry", "ttk::spinbox", "ttk::combobox" }) |c|
+            try t.expectEqualStrings("{ab cde} 1 1 {ab cde} 1 1 {ab cde} 1 1 {ab cde} 1 1", try h.eval(try std.fmt.bufPrint(&buf, "keys {s} {s}", .{ c, st })));
+        for ([_][]const u8{ "entry", "spinbox" }) |c|
+            try t.expectEqualStrings("{ab cde} 3 1 {ab cde} 3 1 {ab cde} 3 1 {ab cde} 3 1", try h.eval(try std.fmt.bufPrint(&buf, "keys {s} {s}", .{ c, st })));
+    }
+    // Tab into a combobox that does not take text keeps its cursor.
+    try t.expectEqualStrings("0 1 0 1", try h.eval("ttk::combobox .c; button .b; pack .b .c; .c insert 0 abc; .c icursor 1; set r {}; foreach s {readonly disabled} {.c configure -state $s; event generate .c <<TraverseIn>>; lappend r [.c selection present] [.c index insert]}; set r"));
+}
+
 test "entry2: an error of the validation of a ttk entry is the error of the edit, as in wish (#2503)" {
     var h: Harness = undefined;
     try h.init();
@@ -457,7 +485,12 @@ test "entry2: the names of an index, and selection of a disabled entry, as in wi
     // Tk 9.1 has no short `end`.
     try h.it.setTclVersion(.v9_1);
     try t.expectEqualStrings("0 0 0 5 1 {bad entry index \"e\"} 0 5", try h.eval("run entry an in e end"));
+    // The empty index: the start at 9.1; at 8.6 the end in a ttk entry,
+    // and an error in a classic one.
+    const all = "set r {}; foreach c {entry spinbox ttk::entry ttk::spinbox ttk::combobox} {lappend r [run $c {}]}; set r";
+    try t.expectEqualStrings("{0 0} {0 0} {0 0} {0 0} {0 0}", try h.eval(all));
     try h.it.setTclVersion(.v8_6);
+    try t.expectEqualStrings("{1 {bad entry index {}}} {1 {bad spinbox index {}}} {0 5} {0 5} {0 5}", try h.eval("set r {}; foreach c {entry spinbox ttk::entry ttk::spinbox ttk::combobox} {lappend r [string map {{\"\"} {{}}} [run $c {}]]}; set r"));
     // A disabled classic entry does not read the index.
     _ = try h.eval("proc dis {c} {$c .e; .e insert 0 abc; .e configure -state disabled; set r {}; foreach s {{from bogus} {to bogus} {adjust bogus} {range bogus end} {range 0 2} {to sel.first} present} {lappend r [catch [concat .e selection $s] m] $m}; destroy .e; return $r}");
     for ([_][]const u8{ "dis entry", "dis spinbox" }) |c| try t.expectEqualStrings("0 {} 0 {} 0 {} 0 {} 0 {} 0 {} 0 0", try h.eval(c));

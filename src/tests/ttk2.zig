@@ -487,7 +487,7 @@ test "ttk entry, combobox, and spinbox: the indexes and errors of wish (#2400)" 
     const run = "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}";
     var buf: [256]u8 = undefined;
     const c86 = [_][2][]const u8{
-        .{ ".e index {}", "0 0" },
+        .{ ".e index {}", "0 3" },
         .{ ".c selection", "1 {wrong # args: should be \".c selection option ?arg ...?\"} {TCL WRONGARGS}" },
         .{ ".e cget -justify", "0 left" },
     };
