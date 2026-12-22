@@ -437,7 +437,7 @@ fn rectOvalArea(w: *const Widget, item: *const ItemT, r: [4]f64) i32 {
     const a = &item.style.attr;
     const k = items.corners(item.coords());
     const h: f64 = if (a.outline != null) shownWidth(w, item) / 2 else 0;
-    const hollow = hitshape.hollow(item);
+    const hollow = hitshape.hollow(item, 2 * h);
     if (item.type == .rectangle) {
         if (r[2] <= k[0] - h or r[0] >= k[2] + h or r[3] <= k[1] - h or r[1] >= k[3] + h) return -1;
         if (hollow and r[0] >= k[0] + h and r[1] >= k[1] + h and r[2] <= k[2] - h and r[3] <= k[3] - h) return -1;
@@ -526,7 +526,7 @@ fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
             const k = items.corners(c);
             const h = if (a.outline != null) wd / 2 else 0;
             const outer = items.boxDist(.{ k[0] - h, k[1] - h, k[2] + h, k[3] + h }, x, y);
-            if (outer > 0 or a.fill != null) return outer;
+            if (outer > 0 or !hitshape.hollow(item, wd)) return outer;
             // An empty rectangle: the distance to the outline.
             const inner = @min(x - (k[0] + h), (k[2] - h) - x, y - (k[1] + h), (k[3] - h) - y);
             return @max(inner, 0);
