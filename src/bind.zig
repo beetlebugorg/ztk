@@ -1280,6 +1280,23 @@ pub fn bound(app: *App, ev: *const WidgetEvent) bool {
     return false;
 }
 
+/// True when a tag of the widget of `ev` other than a tag of `classes`
+/// has a binding of the app for the key of `ev`: a pattern with the key or
+/// with a modifier, or a virtual event with such a sequence. The binding
+/// of `all` that opens a menu with Alt is one of ztk and does not count.
+pub fn appBindsKey(app: *App, ev: *const WidgetEvent, classes: []const []const u8) bool {
+    var buf: [4][]const u8 = undefined;
+    next: for (tagsOf(ev.widget, &buf)) |tag| {
+        for (classes) |c| if (std.mem.eql(u8, c, tag)) continue :next;
+        const e = app.bindings.matchEntry(tag, ev) orelse continue;
+        const p = e.pattern;
+        if (p.type != .virtual and p.detail == 0 and @as(u16, @bitCast(p.mods)) == 0) continue;
+        if (p.detail == 0 and std.mem.startsWith(u8, e.script, "::ztk::priv::menu alt ")) continue;
+        return true;
+    }
+    return false;
+}
+
 /// The form that a scroll of a trackpad takes (ztk#2426): the first tag
 /// of the widget that binds `<TouchpadScroll>` (`touch`) or `<MouseWheel>`
 /// (`wheel`) decides, so a `<MouseWheel>` binding of the widget comes

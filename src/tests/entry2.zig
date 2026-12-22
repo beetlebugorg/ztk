@@ -451,3 +451,84 @@ test "entry2: the names of an index, and selection of a disabled entry, as in wi
     for ([_][]const u8{ "dis entry", "dis spinbox" }) |c| try t.expectEqualStrings("0 {} 0 {} 0 {} 0 {} 0 {} 0 {} 0 0", try h.eval(c));
     try t.expectEqualStrings("bad entry index \"bogus\"", try h.evalError("ttk::entry .t; .t state disabled; .t selection range bogus end"));
 }
+
+test "entry2: the keys of Emacs on Linux, as in wish (#2503)" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc key {c k s i {sel {}} {opts {}}} {
+        \\    destroy .e; $c .e; pack .e; .e insert 0 $s; .e configure {*}$opts; focus .e; update
+        \\    if {$sel ne {}} {.e selection range {*}$sel}
+        \\    .e icursor $i
+        \\    event generate .e <$k>; update
+        \\    return [list [.e get] [.e index insert] [.e selection present]]
+        \\}
+    );
+    var buf: [160]u8 = undefined;
+    for ([_][]const u8{ "entry", "spinbox", "ttk::entry", "ttk::spinbox", "ttk::combobox" }) |c| {
+        for ([_][2][]const u8{
+            .{ "Control-b abcdef 3", "abcdef 2 0" },
+            .{ "Control-f abcdef 3", "abcdef 4 0" },
+            .{ "Control-h abcdef 3", "abdef 2 0" },
+            .{ "Control-d abcdef 3", "abcef 3 0" },
+            .{ "Control-k abcdef 3", "abc 3 0" },
+            .{ "Control-k abcdef 3 {1 5}", "abc 3 1" },
+            .{ "Control-h abcdef 3 {1 5}", "af 1 0" },
+        }) |x| try t.expectEqualStrings(x[1], try h.eval(try std.fmt.bufPrint(&buf, "key {s} {s}", .{ c, x[0] })));
+        const classic = c[0] != 't';
+        try t.expectEqualStrings(if (classic) "abcef 3 1" else "af 1 0", try h.eval(try std.fmt.bufPrint(&buf, "key {s} Control-d abcdef 3 {{1 5}}", .{c})));
+        try t.expectEqualStrings(if (classic) "abdcef 4 0" else "abcdef 3 0", try h.eval(try std.fmt.bufPrint(&buf, "key {s} Control-t abcdef 3", .{c})));
+        try t.expectEqualStrings(if (classic) "{ab cd ef gh} 3 0" else "{ab cd ef gh} 5 0", try h.eval(try std.fmt.bufPrint(&buf, "key {s} Meta-b {{ab cd ef gh}} 5", .{c})));
+    }
+    const cases = [_][3][]const u8{
+        .{ "Control-t abcdef 0", "abcdef 0 0", "" },
+        .{ "Control-t abcdef 1", "bacdef 2 0", "" },
+        .{ "Control-t abcdef 6", "abcdfe 6 0", "" },
+        .{ "Control-t a 1", "a 1 0", "" },
+        .{ "Meta-f {ab cd ef gh} 5", "{ab cd ef gh} 8 0", "{ab cd ef gh} 9 0" },
+        .{ "Meta-d {ab cd ef gh} 5", "{ab cd gh} 5 0", "{ab cdgh} 5 0" },
+        .{ "Meta-d {ab cd ef gh} 4 {1 7}", "{ab c ef gh} 4 1", "{ab cef gh} 4 1" },
+        .{ "Meta-BackSpace {ab cd ef gh} 5", "{ab  ef gh} 3 0", "" },
+        .{ "Meta-Delete {ab cd ef gh} 5", "{ab  ef gh} 3 0", "" },
+        // A word of a masked entry is the whole text.
+        .{ "Meta-d {ab cd ef} 4 {} {-show *}", "{ab c} 4 0", "" },
+        .{ "Meta-BackSpace {ab cd ef} 4 {} {-show *}", "{d ef} 0 0", "" },
+        // A readonly entry moves and does not edit.
+        .{ "Control-k {ab cd ef} 4 {} {-state readonly}", "{ab cd ef} 4 0", "" },
+        .{ "Control-t {ab cd ef} 4 {} {-state readonly}", "{ab cd ef} 4 0", "" },
+        .{ "Meta-b {ab cd ef} 4 {} {-state readonly}", "{ab cd ef} 3 0", "" },
+    };
+    for ([_]bool{ false, true }) |nine| {
+        try h.it.setTclVersion(if (nine) .v9_1 else .v8_6);
+        for (cases) |x| try t.expectEqualStrings(if (nine and x[2].len > 0) x[2] else x[1], try h.eval(try std.fmt.bufPrint(&buf, "key entry {s}", .{x[0]})));
+    }
+    try h.it.setTclVersion(.v8_6);
+    // Control-a stays, and an undo gives the text back.
+    try t.expectEqualStrings("abcdef 0 0", try h.eval("key entry Control-a abcdef 3"));
+    try t.expectEqualStrings("abcdef", try h.eval("key entry Control-t abcdef 3; event generate .e <<Undo>>; .e get"));
+}
+
+test "entry2: a binding or a menu letter of the app wins over a key of Emacs (#2503)" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set log {}; entry .e; pack .e; focus .e; update; proc key {k} {set ::log {}; .e delete 0 end; .e insert 0 {ab cd ef}; .e icursor 4; event generate .e <$k>; update; list $::log [.e get] [.e index insert]}");
+    // The toplevel, `all`, a virtual event, the widget, and a shortcut.
+    try t.expectEqualStrings("find {ab cd ef} 4", try h.eval("bind . <Control-f> {lappend log find}; key Control-f"));
+    try t.expectEqualStrings("{} {ab c} 4", try h.eval("key Control-k"));
+    try t.expectEqualStrings("k {ab cd ef} 4", try h.eval("bind all <Control-Key-k> {lappend log k}; set r [key Control-k]; bind all <Control-Key-k> {}; set r"));
+    try t.expectEqualStrings("dup {ab cd ef} 4", try h.eval("event add <<Dup>> <Control-d>; bind . <<Dup>> {lappend log dup}; key Control-d"));
+    try t.expectEqualStrings("h {ab cd ef} 4", try h.eval("bind .e <Control-h> {lappend log h}; key Control-h"));
+    try t.expectEqualStrings("go {ab cd ef} 4", try h.eval("ztk::shortcut add go Control+b -command {lappend log go}; ztk::shortcut bind .; key Control-b"));
+    // A binding for each key is not one for this key.
+    try t.expectEqualStrings("any {ba cd ef} 2", try h.eval("bind . <Key> {lappend log any}; .e icursor 1; set log {}; .e delete 0 end; .e insert 0 {ab cd ef}; .e icursor 1; event generate .e <Control-t>; update; list $log [.e get] [.e index insert]"));
+    // A script can replace the class binding.
+    try t.expectEqualStrings("mine {ab cd ef} 4", try h.eval("bind . <Key> {}; bind Entry <Control-k> {lappend log mine}; key Control-k"));
+    // The letter of a menu of the menu bar.
+    _ = try h.eval("menu .m; menu .m.f -tearoff 0; .m.f add command -label Open; .m add cascade -label File -underline 0 -menu .m.f; . configure -menu .m; update");
+    try t.expectEqualStrings("{} {ab cd ef} 4", try h.eval("set r [key Meta-f]; event generate . <Key-Escape>; event generate . <Key-Escape>; update; set r"));
+    try t.expectEqualStrings("{} {ab cd ef} 3", try h.eval("focus .e; update; key Meta-b"));
+}

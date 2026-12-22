@@ -24,6 +24,7 @@ const widget = @import("../widget.zig");
 const anim = @import("../anim.zig");
 const options = @import("../options.zig");
 const paint = @import("../paint.zig");
+const bind = @import("../bind.zig");
 const spell_mod = @import("../spell.zig");
 const scene = @import("../scene.zig");
 const focus = @import("../focus.zig");
@@ -2010,7 +2011,7 @@ fn setUnits(w: *Widget, run: *const shape.Run, shown: []const u8, width: i32) vo
 
 // ---- The class bindings ----
 
-const Action = enum { click, drag, release, motion, leave, word, all, extend, move, backspace, delete, insert, focusin, focusout, cut, copy, paste, clear, selectall, selectnone, undo, redo, replace, nop };
+const Action = enum { click, drag, release, motion, leave, word, all, extend, move, backspace, delete, insert, focusin, focusout, cut, copy, paste, clear, selectall, selectnone, undo, redo, replace, emacs, nop };
 
 fn printable(s: []const u8) bool {
     if (s.len == 0) return false;
@@ -2049,6 +2050,108 @@ fn deleteSel(w: *Widget) void {
 /// Deletes the selection, or the characters [first, last) when there is none.
 fn deleteSelOr(w: *Widget, first: usize, last: usize) void {
     if (dataOf(w).edit.hasSelection()) deleteSel(w) else deleteChars(w, first, last);
+}
+
+/// The keys of Emacs in the entries of Tk on X11: Control with a letter,
+/// and Meta (the Alt key) with a letter, BackSpace, or Delete.
+const Emacs = enum { b, f, d, h, k, t, @"M-b", @"M-f", @"M-d", @"M-BackSpace", @"M-Delete" };
+
+/// The tags of the class bindings of `bindClass`.
+const class_tags = [_][]const u8{ "Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox" };
+
+/// True when the app has its own use for a key of Emacs: a binding of the
+/// widget, its toplevel, or `all`, which `ztk::shortcut` also makes, or
+/// the underlined letter of a menu. The key then does no edit.
+fn appHasKey(w: *Widget, key: Emacs) bool {
+    const name = @tagName(key);
+    const meta = std.mem.startsWith(u8, name, "M-");
+    const sym = if (meta) name[2..] else name;
+    const ev: bind.WidgetEvent = .{
+        .type = .key_press,
+        .widget = w,
+        .keysym = @import("../base/keysym.zig").fromName(sym) orelse return false,
+        .mods = if (meta) .{ .mod1 = true } else .{ .control = true },
+    };
+    if (bind.appBindsKey(w.app, &ev, &class_tags)) return true;
+    return meta and sym.len == 1 and @import("menudraw.zig").hasAltKey(w, sym);
+}
+
+/// Runs a key of Emacs with the rules of the bindings of wish. The keys
+/// that delete look at the insert cursor, not at the selection, except
+/// Control-h, and Control-d in a ttk entry.
+fn emacs(w: *Widget, key: Emacs) ztcl.Error!void {
+    const d = dataOf(w);
+    const e = &d.edit;
+    if (appHasKey(w, key)) return;
+    switch (key) {
+        .b, .f, .@"M-b", .@"M-f" => {
+            e.moveTo(switch (key) {
+                .b => e.target(.prev_char),
+                .f => e.target(.next_char),
+                .@"M-b" => wordTarget(w, .prev_word, false),
+                else => wordTarget(w, .next_word, false),
+            }, false);
+            d.typing = false;
+            return restartCaret(w);
+        },
+        else => {},
+    }
+    if (!isNormal(w)) return;
+    const at = e.caret;
+    switch (key) {
+        .h => if (at > 0 or e.hasSelection()) {
+            record(w, false);
+            deleteSelOr(w, e.prevCluster(at), at);
+        },
+        .d => {
+            record(w, false);
+            if (w.class.ttk) deleteSelOr(w, at, e.nextCluster(at)) else deleteChars(w, at, e.nextCluster(at));
+        },
+        .t => {
+            // The characters on the two sides of the cursor change places,
+            // and at the end of the text the last two do.
+            const last = e.nextCluster(at);
+            const mid = e.prevCluster(last);
+            if (mid == 0) return;
+            const first = e.prevCluster(mid);
+            const s = e.text();
+            const a = w.app.it.alloc();
+            const swapped = try std.mem.concat(a, u8, &.{ s[e.byteOf(mid)..e.byteOf(last)], s[e.byteOf(first)..e.byteOf(mid)] });
+            const edits = d.edits;
+            record(w, false);
+            deleteChars(w, first, last);
+            if (w.life == .dead) return;
+            try checkEdit(w);
+            // The validation can keep the text.
+            if (d.edits == edits) return;
+            insertChars(w, first, swapped);
+        },
+        .k, .@"M-d" => {
+            record(w, false);
+            deleteChars(w, at, if (key == .k) e.len() else wordTarget(w, .next_word, false));
+        },
+        .@"M-BackSpace", .@"M-Delete" => {
+            record(w, false);
+            deleteChars(w, wordTarget(w, .prev_word, false), at);
+        },
+        .b, .f, .@"M-b", .@"M-f" => unreachable,
+    }
+    if (w.life == .dead) return;
+    try checkEdit(w);
+    e.anchor = e.caret;
+}
+
+/// The place that a move by a word goes to. A word of a masked entry is
+/// the whole text, as in Tk: a jump by word gives away no length of a word
+/// of a password. Tk 9.1 moves to the start of the next word, and a
+/// selection ends at the end of the word (tk::EntrySelectNextWord).
+fn wordTarget(w: *Widget, step: edit_mod.Edit.Step, extend: bool) usize {
+    const e = &dataOf(w).edit;
+    const masked = if (slot(w, "-show")) |sh| sh.set and sh.text.len > 0 else false;
+    if (masked and step == .prev_word) return 0;
+    if (masked and step == .next_word) return e.len();
+    if (step == .next_word and !extend and w.app.it.tcl9()) return e.nextWordStart();
+    return e.target(step);
 }
 
 fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -2188,12 +2291,7 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             else
                 std.meta.stringToEnum(edit_mod.Edit.Step, how) orelse return Value.empty;
             const extend = std.mem.eql(u8, try it.str(argv[4]), "1");
-            // A word of a masked entry is the whole text, as in Tk: a jump
-            // by word gives away no length of a word of a password.
-            const masked = if (slot(w, "-show")) |sh| sh.set and sh.text.len > 0 else false;
-            // Tk 9.1 moves to the start of the next word, and a selection
-            // ends at the end of the word (tk::EntrySelectNextWord).
-            const to = if (masked and step == .prev_word) 0 else if (masked and step == .next_word) e.len() else if (step == .next_word and !extend and it.tcl9()) e.nextWordStart() else e.target(step);
+            const to = wordTarget(w, step, extend);
             // With no selection, a select key starts at the insert cursor,
             // as `tk::EntryKeySelect` does.
             if (extend and !e.hasSelection()) e.anchor = e.caret;
@@ -2268,6 +2366,11 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             record(w, false);
             deleteChars(w, e.sel_first, e.sel_last);
             try dropError(w);
+            return Value.empty;
+        },
+        .emacs => {
+            if (argv.len < 4) return it.wrongArgs("::ztk::priv::entry emacs window key");
+            try emacs(w, std.meta.stringToEnum(Emacs, try it.str(argv[3])) orelse return Value.empty);
             return Value.empty;
         },
         .undo, .redo => {
@@ -2421,12 +2524,35 @@ const win_bindings =
     \\bind TAG <Shift-Key-Insert> {event generate %W <<Paste>>}
 ;
 
+/// The keys of Emacs that each entry of Tk has on X11 (ztk#2503), for
+/// Linux. macOS has its own, and on Windows they mean other things.
+const linux_bindings =
+    \\bind TAG <Control-Key-b> {::ztk::priv::entry emacs %W b}
+    \\bind TAG <Control-Key-f> {::ztk::priv::entry emacs %W f}
+    \\bind TAG <Control-Key-d> {::ztk::priv::entry emacs %W d}
+    \\bind TAG <Control-Key-h> {::ztk::priv::entry emacs %W h}
+    \\bind TAG <Control-Key-k> {::ztk::priv::entry emacs %W k}
+;
+
+/// The other keys of Emacs, of the classic entry and spinbox only.
+const linux_classic_bindings =
+    \\bind TAG <Control-Key-t> {::ztk::priv::entry emacs %W t}
+    \\bind TAG <Meta-Key-b> {::ztk::priv::entry emacs %W M-b}
+    \\bind TAG <Meta-Key-f> {::ztk::priv::entry emacs %W M-f}
+    \\bind TAG <Meta-Key-d> {::ztk::priv::entry emacs %W M-d}
+    \\bind TAG <Meta-Key-BackSpace> {::ztk::priv::entry emacs %W M-BackSpace}
+    \\bind TAG <Meta-Key-Delete> {::ztk::priv::entry emacs %W M-Delete}
+;
+
 /// Adds the class bindings of an entry to the tag, and the keys of the
-/// platform with the macOS or the Windows look.
+/// platform: of the macOS or the Windows look, or of Linux.
 pub fn bindClass(app: *App, tag: []const u8) !void {
+    const linux = comptime std.mem.eql(u8, @import("../wm.zig").osName(), "linux");
     const look = app.platform.nativeLook() orelse "";
-    const extra: []const u8 = if (std.mem.eql(u8, look, "macos") or app.host_mac) mac_bindings else if (std.mem.eql(u8, look, "windows")) win_bindings else "";
-    for ([_][]const u8{ bindings, extra }) |b| {
+    const extra: []const u8 = if (std.mem.eql(u8, look, "macos") or app.host_mac) mac_bindings else if (std.mem.eql(u8, look, "windows")) win_bindings else if (linux) linux_bindings else "";
+    const classic: []const u8 = if (extra.ptr == linux_bindings.ptr and tag[0] != 'T') linux_classic_bindings else "";
+    for ([_][]const u8{ bindings, extra, classic }) |b| {
+        if (b.len == 0) continue;
         const script = try std.mem.replaceOwned(u8, app.gpa, b, "TAG", tag);
         defer app.gpa.free(script);
         _ = try app.it.eval(script);

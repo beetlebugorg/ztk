@@ -29,6 +29,16 @@ command spinbox {
     binding <Control-Key-Right> {Moves the insert cursor to the end of the word after it.}
     binding <Key-Home> {Moves the insert cursor to the start of the text. With Shift, the selection grows to the start. Control-a does the same as Home.}
     binding <Key-End> {Moves the insert cursor to the end of the text. With Shift, the selection grows to the end. Control-e does the same as End.}
+    binding <Control-Key-b> {Moves the insert cursor one character back, on Linux. A binding of the app for a key of Emacs comes first: the key then does no edit.}
+    binding <Control-Key-f> {Moves the insert cursor one character on, on Linux.}
+    binding <Control-Key-h> {Does the same as BackSpace, on Linux.}
+    binding <Control-Key-d> {Deletes the character after the insert cursor, on Linux.}
+    binding <Control-Key-k> {Deletes the text from the insert cursor to the end, on Linux.}
+    binding <Control-Key-t> {Exchanges the characters on the two sides of the insert cursor, on Linux.}
+    binding <Meta-Key-b> {Moves the insert cursor to the start of the word before it, on Linux. Meta is the Alt key.}
+    binding <Meta-Key-f> {Moves the insert cursor to the end of the word after it, on Linux. With Tcl 9.1 it goes to the start of the next word.}
+    binding <Meta-Key-d> {Deletes the text from the insert cursor to the place of Meta-f, on Linux.}
+    binding <Meta-Key-BackSpace> {Deletes the text from the start of the word before the insert cursor to the cursor, on Linux. Meta-Delete does the same.}
     binding <Button-1> {Places the insert cursor at the pointer, clears the selection, and gives the widget the focus.}
     binding <B1-Motion> {Selects the text from the place of the press to the pointer, and scrolls the text when the pointer is past an end.}
     binding <Shift-Button-1> {The selection grows or shrinks to the pointer.}
