@@ -456,6 +456,9 @@ pub const Data = struct {
     /// paint at rest after it (`zoomMoved`).
     zoom_us: i64 = 0,
     rest_timer: ?@import("../loop.zig").TimerId = null,
+    /// The size, the border, and the options that the origin follows
+    /// (`view.settle`).
+    settled: @import("view.zig").Settled = .{},
     /// The origin with no scroll region: the canvas point at the top-left corner of the window.
     free_x: f64 = 0,
     free_y: f64 = 0,
@@ -684,6 +687,7 @@ fn parseRegion(text: []const u8, scaling: f64) ?[4]f64 {
 }
 
 fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
+    const view = @import("view.zig");
     const d = dataOf(w);
     const gpa = w.app.gpa;
     // Tk calls the scroll commands after each configure of the canvas.
@@ -693,7 +697,7 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
         const name = w.class.specs[i].name;
         if (std.mem.eql(u8, name, "-scrollregion")) {
             // The canvas point at the top-left corner before the change.
-            const before = origin(w);
+            const before = view.keptOrigin(w);
             const text = w.opts[i].text;
             if (text.len == 0) {
                 d.region = null;
@@ -711,16 +715,12 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
             gpa.free(d.region_text);
             d.region_text = try gpa.dupe(u8, text);
             // The view keeps its origin and then stays inside the new
-            // region, as in wish: a canvas with the region -250 -200 250
-            // 200 and a window of 400 by 300 shows x -150 at its left.
+            // region (`settle`), as in wish: a canvas with the region
+            // -250 -200 250 200 and a window of 400 by 300 shows x -150
+            // at its left.
             d.vx = .{ .fit_inside = true };
             d.vy = .{ .fit_inside = true };
-            syncViews(w);
-            if (d.region) |r| {
-                const in = @as(f64, @floatFromInt(inset(w))) / d.zoom;
-                d.vx.jump(before[0] - (r[0] - in));
-                d.vy.jump(before[1] - (r[1] - in));
-            }
+            view.keepOrigin(w, before);
         } else if (std.mem.eql(u8, name, "-grid")) {
             const text = w.opts[i].text;
             // A bad value fails, and the configure puts the last good value back.
@@ -734,11 +734,12 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
                 try setZoomText(w, i, d.zoom);
                 return w.app.it.fail("{s}", .{msg});
             }
-            try @import("view.zig").setZoom(w, z, null);
+            try view.setZoom(w, z, null);
         } else if (std.mem.eql(u8, name, "-state")) {
             w.state.disabled = canvasDisabled(w);
         }
     }
+    view.settle(w);
 }
 
 /// `-grid DX ?DY? ?X0 Y0?`: the steps and the origin, or null for "".

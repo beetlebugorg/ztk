@@ -44,7 +44,7 @@ const origin = @import("view.zig").origin;
 const readCoords = @import("create.zig").readCoords;
 const search = @import("search.zig").search;
 const selectCmd = @import("textedit.zig").selectCmd;
-const setOrigin = @import("view.zig").setOrigin;
+const scanTo = @import("view.zig").scanTo;
 const textIndex = @import("textedit.zig").textIndex;
 const toPhoto = @import("photo.zig").toPhoto;
 const touch = @import("extent.zig").touch;
@@ -344,7 +344,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (std.mem.eql(u8, op, "dragto")) {
             const gain: f64 = if (args.len == 4) try dbl(it, args[3]) else 10;
             const g = gain / d.zoom;
-            setOrigin(w, d.scan_ox - g * @as(f64, @floatFromInt(x - d.scan_x)), d.scan_oy - g * @as(f64, @floatFromInt(y - d.scan_y)), true);
+            scanTo(w, d.scan_ox - g * @as(f64, @floatFromInt(x - d.scan_x)), d.scan_oy - g * @as(f64, @floatFromInt(y - d.scan_y)));
             return Value.empty;
         }
         return options.failCode(it, "TCL LOOKUP INDEX {scan option}", op, "bad scan option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });

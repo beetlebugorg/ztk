@@ -135,6 +135,13 @@ pub const View = struct {
     /// The first and the last fraction of the content in the window.
     pub fn fractions(v: *const View) [2]f64 {
         if (v.units) |f| return f;
+        // A view that can leave its content, of a canvas, gives the part
+        // of the content in the window, as in Tk: 0.35 and 1 for content
+        // that is cut at its start, and 3 and 3 for none of it.
+        if (v.fit_inside and v.total > 0) {
+            const start = @max(v.pos / v.total, 0);
+            return .{ start, @max(start, @min((v.pos + v.visible) / v.total, 1)) };
+        }
         if (v.total <= 0 or v.visible >= v.total) return .{ 0, 1 };
         const first = std.math.clamp(v.pos / v.total, 0, 1);
         const last = std.math.clamp((v.pos + v.visible) / v.total, 0, 1);
