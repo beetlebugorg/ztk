@@ -760,3 +760,19 @@ test "photo: a block past a fixed side does not grow the photo along the other s
         });
     }
 }
+
+test "photo: a label measures again when an empty photo replaces its photo (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc sizes {} { update; list [winfo reqwidth .l] [winfo reqwidth .t] }
+        \\image create photo e
+        \\label .l -image e; ttk::label .t -image e; pack .l .t
+        \\set empty [sizes]
+        \\image create photo e -width 40 -height 40
+        \\set full [sizes]
+        \\image create photo e
+    );
+    try t.expectEqualStrings("1 1", try h.eval("list [expr {$full ne $empty}] [expr {[sizes] eq $empty}]"));
+}
