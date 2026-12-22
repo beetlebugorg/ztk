@@ -1,0 +1,17 @@
+diff --git i/src/canvas/create.zig w/src/canvas/create.zig
+index 579257dec..de8f0a5d9 100644
+--- i/src/canvas/create.zig
++++ w/src/canvas/create.zig
+@@ -377,8 +377,11 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
+             continue;
+         }
+         if (opts[i].field == .spans) {
++            // An empty list for an item with no spans changes nothing, and its
++            // style can be a shared one.
++            const had = item.style.attr.spans.len > 0;
+             try setSpans(w, it, item, text);
+-            styled = true;
++            if (had or item.style.attr.spans.len > 0) styled = true;
+             continue;
+         }
+         // A new text has no spans.

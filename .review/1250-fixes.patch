@@ -1,0 +1,21 @@
+--- -	2026-12-22 03:28:50.449477437 -0500
++++ crossings.zig	2026-12-22 01:47:50.855612990 -0500
+@@ -484,6 +484,7 @@
+         const pt = c.at(p.t0 + f * (p.t1 - p.t0));
+         const t = d.nearestOf(pt);
+         if (t < @min(q.t0, q.t1) or t > @max(q.t0, q.t1) or dist(d.at(t), pt) > eps) return null;
++        if (i > 0 and @abs(t - last) < 1e-6) return null;
+         if (i == 1) up = t > last;
+         if (i == 2 and up != (t > last)) return null;
+         last = t;
+--- -	2026-12-22 03:28:50.457889308 -0500
++++ boolean.zig	2026-12-22 01:43:59.931002138 -0500
+@@ -288,7 +288,7 @@
+         }
+     }
+     var runs: std.ArrayList(Run) = .empty;
+-    var area: i64 = 0;
++    var area: i128 = 0;
+     var around: f64 = 0;
+     const base = w.at(sides[loop[0]].from);
+     live.clearRetainingCapacity();
