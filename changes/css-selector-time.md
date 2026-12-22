@@ -1,0 +1,1 @@
+- **A style selector with many descendant combinators no longer slows down a frame**. The time of a match grew with each choice of ancestors: `* * * * * * * * * * Label` in a tree of 28 frames needed seconds.
