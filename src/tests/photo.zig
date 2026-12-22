@@ -834,3 +834,53 @@ test "bitmap image: the options take a prefix of one name (#2502)" {
         .{ "i configure -fore red -back", "value for \"-back\" missing" },
     });
 }
+
+test "options: a boolean takes each number of Tcl (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        // The answers of wish 8.6.16 and 9.1.0.
+        _ = try h.eval(
+            \\image create photo i -width 1 -height 1
+            \\entry .e; text .t; frame .f; panedwindow .p; .p add .f; toplevel .w
+            \\ttk::treeview .v -columns a; .v insert {} end -id q
+            \\proc all {v} {
+            \\    i transparency set 0 0 $v
+            \\    .e configure -exportselection $v
+            \\    .t configure -undo $v
+            \\    .p paneconfigure .f -hide $v
+            \\    wm overrideredirect .w $v
+            \\    .v column a -stretch $v
+            \\    .v item q -open $v
+            \\    grid propagate .f $v
+            \\    list [i transparency get 0 0] [.e cget -exportselection] [.t cget -undo] [.p panecget .f -hide] [wm overrideredirect .w] [.v column a -stretch] [grid propagate .f]
+            \\}
+        );
+        for ([_][]const u8{ "1", "2", "-1", "0x1", "1.5", "1e3", "{ 1 }", "99999999999999999999", "0b1", "tr", "ye", "Y", "on", "inf" }) |v| {
+            const cmd = try std.fmt.allocPrint(t.allocator, "all {s}", .{v});
+            defer t.allocator.free(cmd);
+            try expectAll(&h, &.{.{ cmd, "1 1 1 1 1 1 1" }});
+        }
+        for ([_][]const u8{ "0", "0x0", "00", "0.0", "of", "N", "f" }) |v| {
+            const cmd = try std.fmt.allocPrint(t.allocator, "all {s}", .{v});
+            defer t.allocator.free(cmd);
+            try expectAll(&h, &.{.{ cmd, "0 0 0 0 0 0 0" }});
+        }
+        for ([_][]const u8{ "o", "{}", "nan", "{ true}", "truex", "1x" }) |v| {
+            const cmd = try std.fmt.allocPrint(t.allocator, ".e configure -exportselection {s}", .{v});
+            defer t.allocator.free(cmd);
+            _ = try h.evalError(cmd);
+        }
+    }
+    // The canvas and the scrollbar of Tk 8.6 take only 0, 1, and the words.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v8_6);
+    _ = try h.eval("canvas .c; .c configure -confine tr");
+    try expectErrors(&h, &.{.{ ".c configure -confine 2", "expected boolean value but got \"2\"" }});
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(".c configure -confine 2");
+}
