@@ -16,7 +16,7 @@
 //! the last cell. With Shift the selection is the rectangle from the
 //! anchor cell to the cell of the move. A click sets the focus cell, the
 //! anchor, and the selection; Shift extends the selection and keeps the
-//! focus cell, and Control toggles the cell.
+//! focus cell, and Control toggles the cell. Return goes one row down.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -202,6 +202,30 @@ fn cellsBelow(a: std.mem.Allocator, out: *std.ArrayList(Cell), item: *Item, span
         for (span) |k| try out.append(a, .{ .item = c, .col = k });
         try cellsBelow(a, out, c, span);
     }
+}
+
+/// The space key with `-selecttype cell` and `-selectmode extended`. It
+/// toggles the focus cell. With Shift it selects the cells of the row, and
+/// with Control the cells of the column in the shown rows.
+pub fn space(w: *Widget, it: *ztcl.Interp, state: i64) ztcl.Error!void {
+    const d = tv.data(w);
+    if (state & (shift_mask | control_mask) == 0) {
+        const c = d.cell_focus orelse return;
+        _ = tv.see(w, c.item);
+        return clickCell(w, it, c, .toggle);
+    }
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const rs = try tv.rows(w, a);
+    const cols = try tv.shownCols(w, a);
+    if (rs.len == 0 or cols.len == 0) return;
+    const at: Cell = d.cell_focus orelse .{ .item = d.focus orelse rs[0], .col = cols[0] };
+    var out: std.ArrayList(Cell) = .empty;
+    if (state & shift_mask != 0) {
+        for (cols) |k| try out.append(a, .{ .item = at.item, .col = k });
+    } else for (rs) |x| try out.append(a, .{ .item = x, .col = at.col });
+    try sel9.selectCells(w, out.items);
 }
 
 pub const Click = enum { set, extend, toggle };

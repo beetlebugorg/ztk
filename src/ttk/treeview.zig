@@ -2709,10 +2709,15 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         .toggle => {
             if (disabled) return Value.empty;
+            if (it.tcl9() and nav9.cellMode(w)) {
+                // Return goes to the cell below at 9.1.
+                _ = try nav9.key(w, it, "down", 0);
+                return Value.empty;
+            }
             const f = d.focus orelse return Value.empty;
             if (f.children.items.len > 0) {
                 try toggle(w, f);
-            } else if (it.tcl9() and !nav9.cellMode(w)) {
+            } else if (it.tcl9()) {
                 // Return on an item with no children selects it at 9.1.
                 _ = see(w, f);
                 if (selectMode(w) != 0) try choose(w, f, .set);
@@ -2721,9 +2726,25 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         // The space key. At 9.1 it works with `-selectmode extended` only,
         // and the item comes into view.
         .space => {
+            const nine = it.tcl9();
+            if (nine and (selectMode(w) != 2 or disabled)) return Value.empty;
+            const state: i64 = if (argv.len > 3) try it.int(argv[3]) else 0;
+            if (nine and nav9.cellMode(w)) {
+                try nav9.space(w, it, state);
+                return Value.empty;
+            }
+            if (nine and state & 1 != 0) {
+                // Shift selects the focus item, or the first row, only.
+                var arena = std.heap.ArenaAllocator.init(app.gpa);
+                defer arena.deinit();
+                const rs = try rows(w, arena.allocator());
+                const only = d.focus orelse if (rs.len > 0) rs[0] else return Value.empty;
+                clearSel(w);
+                setSel(w, only, true);
+                repaint(w);
+                return Value.empty;
+            }
             const f = d.focus orelse return Value.empty;
-            const nine = it.tcl9() and !nav9.cellMode(w);
-            if (nine and selectMode(w) != 2) return Value.empty;
             if (nine) _ = see(w, f);
             repaint(w);
             setSel(w, f, !f.sel);
@@ -2929,7 +2950,7 @@ pub fn register(app: *App) !void {
         \\bind Treeview <Key-Prior> {%W yview scroll -1 pages}
         \\bind Treeview <Key-Next> {%W yview scroll 1 pages}
         \\bind Treeview <Key-Return> {::ztk::priv::treeview toggle %W}
-        \\bind Treeview <Key-space> {::ztk::priv::treeview space %W}
+        \\bind Treeview <Key-space> {::ztk::priv::treeview space %W %s}
         \\bind Treeview <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
         \\bind Treeview <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
         \\bind Treeview <Shift-MouseWheel> {%W xview scroll [expr {-%D / 4.0}] units}

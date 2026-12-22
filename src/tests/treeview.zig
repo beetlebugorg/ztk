@@ -880,3 +880,43 @@ test "treeview: Shift with Home and End goes to the first and last sibling in 9.
         .{ "s b2 e Shift-Home", "a b b1 q b2" },
     });
 }
+
+test "treeview: Return and space with -selecttype cell in 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::treeview .t -height 8 -columns {x y} -selecttype cell; pack .t
+        \\foreach i {a b c} {.t insert {} end -id $i}
+        \\.t insert b end -id b1; focus -force .t; update
+        \\proc k {key mode cell sel} {.t configure -selectmode $mode; .t cellselection set $sel; .t cellfocus $cell; .t item b -open 1; update; event generate .t <$key>; update; list [.t cellselection] [.t cellfocus] [.t item b -open]}
+    );
+    // The results of wish 9.1.0.
+    try expectEvals(&h, &.{
+        .{ "k Return extended {b x} {{a x}}", "{{b1 x}} {b1 x} 1" },
+        .{ "k Return browse {a #0} {}", "{{b #0}} {b #0} 1" },
+        .{ "k Return none {b x} {{a x}}", "{{a x}} {b1 x} 1" },
+        .{ "k Return extended {c x} {{a x}}", "{{a x}} {c x} 1" },
+        .{ "k space extended {b x} {{a x}}", "{{a x} {b x}} {b x} 1" },
+        .{ ".t cellselection anchor", "b x" },
+        .{ "k space extended {a x} {{a x} {c y}}", "{{c y}} {a x} 1" },
+        .{ "k space browse {b x} {{a x}}", "{{a x}} {b x} 1" },
+        .{ "k Control-space extended {b x} {{a y}}", "{{a x} {b x} {b1 x} {c x}} {b x} 1" },
+        .{ "k Shift-space extended {b x} {{a y}}", "{{b #0} {b x} {b y}} {b x} 1" },
+        .{ "k Shift-space none {b x} {{a y}}", "{{a y}} {b x} 1" },
+        .{ "k space extended {} {{a y}}", "{{a y}} {} 1" },
+    });
+}
+
+test "treeview: Shift with space selects the focus item only in 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(tree_2503);
+    try expectEvals(&h, &.{
+        .{ "k Shift-space extended a {a c}", "a a 1 0" },
+        .{ "k Shift-space extended {} {b c}", "a {} 1 0" },
+        .{ "k Shift-space browse a {a c}", "{a c} a 1 0" },
+        .{ "k Control-space extended a {a c}", "c a 1 0" },
+    });
+}
