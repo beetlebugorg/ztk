@@ -731,7 +731,8 @@ fn kindOf(it: *ztcl.Interp, text: []const u8) ztcl.Error!Kind {
     return options.failCode(it, "TCL LOOKUP INDEX {menu entry type}", text, "bad menu entry type \"{s}\": must be cascade, checkbutton, command, radiobutton, or separator", .{text});
 }
 
-/// Checks and sets option-value pairs on an entry.
+/// Checks option-value pairs, and then sets them on an entry. A bad pair
+/// gives an error before any change, so the entry stays as it was.
 fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: []const Value) ztcl.Error!void {
     const gpa = w.app.gpa;
     const sp = specsOf(en.kind);
@@ -740,13 +741,18 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
         _ = try options.find(it, sp, try it.str(pairs[pairs.len - 1]));
         return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(pairs[pairs.len - 1])});
     }
-    var k: usize = 0;
-    while (k < pairs.len) : (k += 2) {
-        const i = try options.find(it, sp, try it.str(pairs[k]));
-        const text = try it.str(pairs[k + 1]);
+    const Set = struct { o: Opt, norm: []const u8 };
+    const sets = try it.alloc().alloc(Set, pairs.len / 2);
+    for (sets, 0..) |*x, n| {
+        const i = try options.find(it, sp, try it.str(pairs[2 * n]));
+        const text = try it.str(pairs[2 * n + 1]);
         var norm: []const u8 = text;
         _ = try options.parseValue(w, it, sp[i], text, &norm);
-        const o = list[i];
+        x.* = .{ .o = list[i], .norm = norm };
+    }
+    for (sets, 0..) |x, n| {
+        const o = x.o;
+        const norm = x.norm;
         if (o == .state) {
             const d = data(w);
             if (std.mem.eql(u8, norm, "active")) {
@@ -758,10 +764,10 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
         }
         en.set(gpa, o, norm) catch return error.OutOfMemory;
         if (o == .command) {
-            const v = pairs[k + 1];
+            const v = pairs[2 * n + 1];
             const held: ?Value = if (it.holdsCommandValue(v)) v else null;
-            if (held) |x| try it.hold(x);
-            if (en.held) |x| it.release(x);
+            if (held) |y| try it.hold(y);
+            if (en.held) |y| it.release(y);
             en.held = held;
         }
     }

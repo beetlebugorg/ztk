@@ -882,3 +882,22 @@ test "menu: the open submenu follows its entry, and closes with it (#2503)" {
     try expectEval(&h, ".m delete 1; ?", "0 1");
     try expectEval(&h, ".m unpost; ?", "0 0");
 }
+
+test "menu: entryconfigure with a bad pair changes nothing (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("menu .m -tearoff 0; .m add command -label x -command old");
+    const bad = [_][2][]const u8{
+        .{ "-underline zz", "expected integer but got \"zz\"" },
+        .{ "-state bad", "bad state \"bad\": must be active, normal, or disabled" },
+        .{ "-nosuch 1", "unknown option \"-nosuch\"" },
+        .{ "-foreground nocolor", "unknown color name \"nocolor\"" },
+        .{ "-foreground", "value for \"-foreground\" missing" },
+    };
+    var buf: [200]u8 = undefined;
+    for (bad) |c| {
+        try expectError(&h, try std.fmt.bufPrint(&buf, ".m entryconfigure 0 -label y -command new -state active {s}", .{c[0]}), c[1]);
+        try expectEval(&h, "list [.m entrycget 0 -label] [.m entrycget 0 -command] [.m index active]", "x old none");
+    }
+}

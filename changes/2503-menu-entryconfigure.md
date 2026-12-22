@@ -1,0 +1,1 @@
+- **`menu entryconfigure`** (ztk#2503): a bad option or value gives its error before any change of the entry. The options before the bad one were set.
