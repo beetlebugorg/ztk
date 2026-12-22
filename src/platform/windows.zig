@@ -581,7 +581,7 @@ pub const Win32 = struct {
         _ = w32.SetWindowLongPtrW(hwnd, w32.GWLP_USERDATA, @bitCast(@intFromPtr(rec)));
         const outer = outerSize(hwnd, opts.size, scale, false);
         _ = w32.SetWindowPos(hwnd, null, 0, 0, outer[0], outer[1], w32.SWP_NOMOVE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
-        if (b.opts.visible) _ = w32.ShowWindow(hwnd, w32.SW_SHOW);
+        if (b.opts.visible) _ = w32.ShowWindow(hwnd, showMode());
         return w;
     }
 
@@ -647,7 +647,19 @@ pub const Win32 = struct {
     /// `wm withdraw` hides the window, and `wm deiconify` shows it again.
     fn vSetVisible(ptr: *anyopaque, w: *Window, on: bool) void {
         const rec = self(ptr).recOf(w) orelse return;
-        _ = w32.ShowWindow(rec.hwnd, if (on) w32.SW_SHOW else w32.SW_HIDE);
+        _ = w32.ShowWindow(rec.hwnd, if (on) showMode() else w32.SW_HIDE);
+    }
+
+    /// The command of ShowWindow for a new or mapped toplevel. When the
+    /// foreground window is of another process, the system shows the
+    /// window behind it but still gives it the focus of the thread, and
+    /// the app would move its focus to a window that the user does not
+    /// see. wish on Windows keeps its focus then (wm-attributes-1.4.0).
+    fn showMode() c_int {
+        const fg = w32.GetForegroundWindow() orelse return w32.SW_SHOWNA;
+        var pid: u32 = 0;
+        _ = w32.GetWindowThreadProcessId(fg, &pid);
+        return if (pid == w32.GetCurrentProcessId()) w32.SW_SHOW else w32.SW_SHOWNA;
     }
 
     fn vRequestSize(ptr: *anyopaque, w: *Window, size: geom.Size) void {

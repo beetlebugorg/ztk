@@ -365,7 +365,13 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             // The title bar that the core draws is outside the size, as a frame of the system is.
             var size: geom.Size = .{ .w = w.geom.w, .h = w.geom.h - @import("titlebar.zig").height(w) };
             if (grid) |g| size = .{ .w = g[0] + @divTrunc(size.w - w.req.w, g[2]), .h = g[1] + @divTrunc(size.h - w.req.h, g[3]) };
-            if (!st.geom_seen and st.geometry == null and grid == null) size = .{ .w = 1, .h = 1 };
+            // Before its first layout, a window that the script gave no
+            // geometry is 1x1 at +0+0, as in Tk, also when the window of
+            // the system has a place already (wm-deiconify-2.3).
+            if (!st.geom_seen and st.geometry == null and grid == null) {
+                if (st.embed == null and st.embed_remote == null and !st.corner[0] and !st.corner[1]) return .{ .str = try a.dupe(u8, "1x1+0+0") };
+                size = .{ .w = 1, .h = 1 };
+            }
             // An embedded toplevel is at the corner of its container.
             if (st.embed != null or st.embed_remote != null) return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+0+0", .{ size.w, size.h }) };
             const pos = geometryPlace(app, w);
@@ -1087,7 +1093,15 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
         }
         st.setProp(app.gpa, at.name, v) catch return it.memError();
     }
-    if (state_changed) applyState(app, w, st);
+    if (state_changed) {
+        applyState(app, w, st);
+        // A backend that resizes the window at once (Windows) sets the
+        // size of its window before the resize event comes, and Tk
+        // gives the new geometry right after `-fullscreen`
+        // (wm-attributes-1.3.5).
+        if (app.winOf(w)) |win| if (w.alive() and (win.size.w != w.geom.w or win.size.h != w.geom.h))
+            app.handleEvent(.{ .resize = .{ .window = win, .size = win.size } });
+    }
     return Value.empty;
 }
 

@@ -648,3 +648,15 @@ test "wm: iconify of an embedded toplevel with win32 names the container, quoted
     _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try t.expectEqualStrings("can't iconify \".t2\": it is an embedded window", try h.evalError("wm iconify .t2"));
 }
+
+test "wm: lower of a new toplevel with win32 maps it at once, as Tk on Windows (#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; update; toplevel .t; lower .t");
+    try t.expectEqualStrings(".t .", try h.eval("wm stackorder ."));
+    try t.expectEqualStrings("1", try h.eval("winfo ismapped .t"));
+    // With x11, the window waits for the event loop.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; toplevel .u; lower .u");
+    try t.expectEqualStrings("0", try h.eval("winfo ismapped .u"));
+}
