@@ -665,6 +665,73 @@ pub fn underlineOf(w: *const Widget) i64 {
 /// (`-underline` of Tk), counted across the lines. A negative index
 /// draws no line.
 pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, style: *const Style, anchor: options.Anchor, justify: options.Justify, under: i64) !void {
+    return labelSpans(w, b, r, text, style, anchor, justify, under, &.{});
+}
+
+/// A span of the text of a label (`-spans` of ztk, ztk#631): the
+/// characters from `start` up to `end`, counted across the lines, with
+/// the color, the background, and the `text-decoration` of `style`.
+pub const TextSpan = struct {
+    start: i64,
+    end: i64,
+    style: Style,
+};
+
+/// The span of `spans` that has the character `k`: the last one, or none.
+fn spanAt(spans: []const TextSpan, k: i64) ?*const TextSpan {
+    var i = spans.len;
+    while (i > 0) {
+        i -= 1;
+        if (k >= spans[i].start and k < spans[i].end) return &spans[i];
+    }
+    return null;
+}
+
+/// Draws a line of text with spans: the backgrounds of the spans, then
+/// each run of characters with one span, or none, in its color. Each run
+/// starts at the width of the text before it, so the line has the same
+/// place and width as a line with no span.
+fn spanLine(app: *App, b: *scene.Builder, pfont: anytype, mfont: anytype, m: font_mod.Metrics, line: []const u8, first: i64, lx: i32, y: i32, lift: f32, style: *const Style, spans: []const TextSpan) !void {
+    var pass: u2 = 0;
+    while (pass < 2) : (pass += 1) {
+        var view = std.unicode.Utf8View.init(line) catch return;
+        var cps = view.iterator();
+        var k: i64 = first;
+        var at: usize = 0;
+        var run_at: usize = 0;
+        var cur = spanAt(spans, first);
+        while (true) {
+            const cs = cps.nextCodepointSlice();
+            const next = if (cs != null) spanAt(spans, k) else null;
+            if (cs == null or next != cur) {
+                if (at > run_at) {
+                    const x0 = lx + shape.measure(&app.fonts, mfont, line[0..run_at]);
+                    const seg = line[run_at..at];
+                    const st: *const Style = if (cur) |c| &c.style else style;
+                    if (pass == 0) {
+                        if (cur != null and st.background.a != 0) {
+                            const bg: Style = .{ .background = st.background, .opacity = st.opacity };
+                            try styledBox(b, .{ .x = x0, .y = y - m.ascent, .w = shape.measure(&app.fonts, mfont, seg), .h = m.line_height }, &bg);
+                        }
+                    } else {
+                        if (cur != null) try decorate(b, st, m, x0, y - @as(i32, @intFromFloat(@round(lift))), shape.measure(&app.fonts, mfont, seg));
+                        var run = try shape.cached(&app.fonts, pfont, seg);
+                        try b.textLifted(&app.atlas, &run, x0, y, lift, ink(st));
+                    }
+                }
+                run_at = at;
+                cur = next;
+            }
+            const c = cs orelse break;
+            at += c.len;
+            k += 1;
+        }
+    }
+}
+
+/// `labelUnderline` with the spans of `spans`. A line with a tab, or
+/// with no span, draws as a label with no spans does.
+pub fn labelSpans(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, style: *const Style, anchor: options.Anchor, justify: options.Justify, under: i64, spans: []const TextSpan) !void {
     const app = w.app;
     if (text.len == 0 or r.w <= 0 or r.h <= 0) return;
     const win_scale: f32 = b.scale;
@@ -727,6 +794,10 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
         }
         try decorate(b, style, m, lx, by + i * m.line_height + m.ascent - @as(i32, @intFromFloat(@round(lift))), lw);
         if (std.mem.indexOfScalar(u8, line, '\t') == null) {
+            if (spans.len > 0 and hasSpan(spans, first_char, first_char + line_chars)) {
+                try spanLine(app, b, pfont, mfont, m, line, first_char, lx, by + i * m.line_height + m.ascent, lift, style, spans);
+                continue;
+            }
             var run = try shape.cached(&app.fonts, pfont, line);
             try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, ink(style));
             continue;
@@ -745,6 +816,12 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
             x += shape.measure(&app.fonts, mfont, seg);
         }
     }
+}
+
+/// Whether a span of `spans` has a character from `a` up to `z`.
+fn hasSpan(spans: []const TextSpan, a: i64, z: i64) bool {
+    for (spans) |sp| if (sp.start < z and sp.end > a and sp.start < sp.end) return true;
+    return false;
 }
 
 /// The lines of `text-decoration` across a line of text `w` wide, with

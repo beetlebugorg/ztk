@@ -133,6 +133,20 @@ side.w.pack(Pack { side: Some(Side::Left), fill: Some(Fill::Y), ..Default::defau
 
 <!-- end tabs -->
 
+### Spans of the text
+
+`-spans` of `label` and `ttk::label`, an option of ztk, marks parts of the text, as the matched letters of a search. The value has groups of three words: a start index, an end index, and the name of a CSS part. The characters from the start up to the end, counted from 0 across the lines, take the `color`, the `background`, and the `text-decoration` of that part of the label. A font in the rule has no effect, so the label keeps its size.
+
+```tcl
+ztk::style add {
+  Label::hit { color: #b91c1c; background: #fef08a }
+}
+label .result -text "Open recent file"
+.result configure -spans {5 11 hit}
+```
+
+A rule for a class, as `.results::hit`, gives the spans of the labels of that class their own look.
+
 ## labelframe and message
 
 ![A labelframe with the title Before you print around a tip of three lines, and a Got it button](../site/shots/widget-labelframe-light.png)

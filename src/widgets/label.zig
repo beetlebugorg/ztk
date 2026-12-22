@@ -58,6 +58,8 @@ pub const specs = [_]Spec{
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
     .{ .name = "-state", .db_name = "state", .db_class = "State", .type = .state, .default = "normal", .words = &state_words },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "0" },
+    // ztk: parts of the text in the look of a CSS part (ztk#631).
+    .{ .name = "-spans", .db_name = "spans", .db_class = "Spans", .type = .string, .allow_empty = true, .extra = true, .check = checkSpans },
     .{ .name = "-text", .db_name = "text", .db_class = "Text", .type = .string, .allow_empty = true },
     // Tk 9.1: the turn of the text in degrees, anticlockwise.
     .{ .name = "-textangle", .db_name = "textangle", .db_class = "Angle", .type = .double, .default = "0.0", .extra = true, .listed9 = true },
@@ -442,7 +444,9 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
     const cs = contentSize(w, st);
     const shown_text = wrapped(w, st);
     defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
-    if (!cs.show_image) return paint.labelUnderline(w, b, rect, shown_text.text, st, anchor, justify, paint.underlineOf(w));
+    var span_buf: [max_spans]paint.TextSpan = undefined;
+    const spans = spansOf(w, st, &span_buf);
+    if (!cs.show_image) return paint.labelSpans(w, b, rect, shown_text.text, st, anchor, justify, paint.underlineOf(w), spans);
     const blk = anchored(rect, cs.all, anchor);
     const c = compoundOf(w);
     var img_at: geom.Rect = .{ .x = blk.x + @divTrunc(blk.w - cs.img.w, 2), .y = blk.y + @divTrunc(blk.h - cs.img.h, 2), .w = cs.img.w, .h = cs.img.h };
@@ -469,7 +473,49 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
     if (photo) |ph| {
         try drawImage(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
     } else if (bitmapOf(w)) |bm| try drawBitmap(b, bm, img_at.x, img_at.y, st.color, st.opacity);
-    if (cs.show_text) try paint.labelUnderline(w, b, txt_at, shown_text.text, st, .center, justify, paint.underlineOf(w));
+    if (cs.show_text) try paint.labelSpans(w, b, txt_at, shown_text.text, st, .center, justify, paint.underlineOf(w), spans);
+}
+
+/// The most spans that a label draws; the rest draw as plain text.
+pub const max_spans = 64;
+
+/// Checks a value of `-spans`: groups of three words, a start, an end,
+/// and the name of a part.
+pub fn checkSpans(w: *const Widget, it: *ztcl.Interp, value: []const u8) ztcl.Error!void {
+    _ = w;
+    var words = std.mem.tokenizeAny(u8, value, " \t\n");
+    var n: usize = 0;
+    while (words.next()) |word| : (n += 1) {
+        const ok = if (n % 3 == 2) partName(word) else if (std.fmt.parseInt(i64, word, 10)) |v| v >= 0 else |_| false;
+        if (!ok) return it.failCode("TK VALUE SPANS", "bad span list \"{s}\": must be start end part ?start end part ...?", .{value});
+    }
+    if (n % 3 != 0) return it.failCode("TK VALUE SPANS", "bad span list \"{s}\": must be start end part ?start end part ...?", .{value});
+}
+
+/// Whether `word` is the name of a CSS part: letters, digits, `-`, and `_`.
+fn partName(word: []const u8) bool {
+    if (word.len == 0 or std.ascii.isDigit(word[0])) return false;
+    for (word) |c| if (!(std.ascii.isAlphanumeric(c) or c == '-' or c == '_')) return false;
+    return true;
+}
+
+/// The spans of `-spans` of `w`, each with the style of its part on the
+/// style `st` of the label. A class with no `-spans` has none.
+pub fn spansOf(w: *Widget, st: *const style_mod.Style, buf: []paint.TextSpan) []const paint.TextSpan {
+    const slot = options.maybe(w, "-spans") orelse return &.{};
+    var words = std.mem.tokenizeAny(u8, slot.text, " \t\n");
+    var n: usize = 0;
+    while (n < buf.len) {
+        const a = words.next() orelse break;
+        const z = words.next() orelse break;
+        const part = words.next() orelse break;
+        const start = std.fmt.parseInt(i64, a, 10) catch continue;
+        const end = std.fmt.parseInt(i64, z, 10) catch continue;
+        if (end <= start) continue;
+        buf[n] = .{ .start = start, .end = end, .style = w.app.styles.compute(w, part, st, w.app.env) };
+        n += 1;
+    }
+    return buf[0..n];
 }
 
 /// The text of the widget with a line break where a line gets longer

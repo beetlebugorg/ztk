@@ -395,6 +395,23 @@ command label {
         } groove
         error {label .re2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
+    option -spans {
+        value LIST
+        type {span list}
+        default {}
+        dbname spans
+        dbclass Spans
+        summary {Parts of the text in the look of a CSS part, as the matched letters of a search.}
+        description {
+            LIST has groups of three words: START, END, and PART. The characters from index START up to END, not including END, take the color, the background, and the `text-decoration` of the CSS part PART of the label, as `Label::PART` or `.myclass::PART` in `ztk::style add`. The indexes count from 0 across the lines, as `-underline` counts. A font in the rule has no effect, so the size of the label stays the same. A later span wins where two spans overlap. A line with a tab draws no span. Tk lacks this option: ztk adds it.
+        }
+        example {
+            ztk::style add {Label::hit {color: #b91c1c; background: #fef08a}}
+            label .sp -text "Find the match" -spans {9 14 hit}
+            .sp cget -spans
+        } {9 14 hit}
+        error {label .sp2 -spans {0 4}} {bad span list "0 4": must be start end part ?start end part ...?} {TK VALUE SPANS}
+    }
     option -state {
         look {normal disabled} -with {-text Name}
         value STATE

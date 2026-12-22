@@ -111,6 +111,7 @@ const label_specs = options.withHidden(&([_]Spec{
     takefocus_none,
     // Tk 9.1: the turn of the text in degrees, or empty for none.
     .{ .name = "-textangle", .db_name = "textangle", .db_class = "Angle", .type = .string, .default = "", .allow_empty = true, .check = checkAngle, .extra = true, .listed9 = true },
+    .{ .name = "-spans", .db_name = "spans", .db_class = "Spans", .type = .string, .allow_empty = true, .extra = true, .check = label.checkSpans },
 } ++ text_specs ++ tail), &label.specs);
 
 /// A `-textangle` of a ttk widget: a floating-point number; the empty
