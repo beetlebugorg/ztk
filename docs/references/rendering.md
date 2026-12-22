@@ -122,3 +122,11 @@ From quotes of sections 11.8.2 and 11.8.3:
 From a summary of section 11.5, "Position on path", and not from its words: the test of the middle on an open path, the limits on a closed path for each `text-anchor` and `direction`, the wrap by the length of the path, and the place of the later parts of a cluster.
 
 The notes have no rule for a path of the length 0 and for several subpaths. ztk shows no text on the first, and joins the lengths of the second with no wrap. ztk has no `side`: `CANVAS path reverse` turns the path.
+
+## The crossings of the segments of a path
+
+John D. Hobby, "Practical segment intersection with finite precision output", Computational Geometry 13 (1999), and Leonidas J. Guibas and David H. Marimont, "Rounding arrangements dynamically" (1998), describe snap rounding: each crossing goes to a point of a grid, and a segment that passes a point closely goes through that point.
+
+**License:** Papers
+
+**How ztk uses it:** `src/draw/crossings.zig` splits the chords of the paths on a grid of whole numbers with this idea, and repeats the pass until no chord crosses another. The implementer knew the idea and did not read the two papers for this work. ztk has its own code and has no code of a clipping library.
