@@ -162,6 +162,8 @@ pub const TextCache = struct {
     width: f64 = 0,
     ascent: i32 = 0,
     line_h: i32 = 0,
+    /// The line of `-underline`, from the baseline.
+    underline: font_mod.Metrics.Line = .{ .y = 1 },
 
     pub fn free(c: *TextCache, gpa: std.mem.Allocator) void {
         for (c.runs) |*r| r.deinit(gpa);

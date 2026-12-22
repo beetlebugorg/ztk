@@ -2020,3 +2020,52 @@ test "kerning index: a font measures with the index as with the searches" {
         try t.expectEqual(shape_mod.measure(&fonts, f, text), indexed);
     }
 }
+
+test "font: the underline and the strikeout have the place and the thickness of the face" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    // `post` and `OS/2` of the two faces of the package: the underline of
+    // Inter is at -348 and 140 thick of 2,048 units, and that of JetBrains
+    // Mono at -155 and 50 of 1,000. The strikeouts are at 671 and 320.
+    const inter = (try fonts.get(.{ .family = "Inter", .size = 13 }, 1)).faceMetrics();
+    try t.expectEqual(@as(i32, -348), inter.underline.top);
+    try t.expectEqual(@as(i32, 140), inter.underline.thickness);
+    try t.expectEqual(@as(i32, 671), inter.strikeout.top);
+    try t.expectEqual(@as(i32, 140), inter.strikeout.thickness);
+    const mono = (try fonts.get(.{ .family = "JetBrains Mono", .size = 13 }, 1)).faceMetrics();
+    try t.expectEqual(@as(i32, -155), mono.underline.top);
+    try t.expectEqual(@as(i32, 50), mono.underline.thickness);
+    try t.expectEqual(@as(i32, 320), mono.strikeout.top);
+    // The deltas of MVAR: the static bold face has its lines at the values
+    // of the variable face at 700.
+    const b = try ttf.Face.init(bold);
+    const v = (try fonts.get(.{ .family = "Inter", .size = 13, .weight = 700 }, 1)).faceMetrics();
+    try t.expect(@abs(v.underline.top - b.underline.top) <= 1);
+    try t.expect(@abs(v.underline.thickness - b.underline.thickness) <= 1);
+    try t.expect(@abs(v.strikeout.thickness - b.strikeout.thickness) <= 1);
+    // Whole logical pixels: 13 px of Inter has 2.2 down and 0.9 thick.
+    const small = font_mod.Fonts.metrics(try fonts.get(.{ .family = "Inter", .size = 13 }, 1));
+    try t.expectEqual(font_mod.Metrics.Line{ .y = 2, .h = 1 }, small.underline);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = -4, .h = 1 }, small.strikeout);
+    const large = font_mod.Fonts.metrics(try fonts.get(.{ .family = "Inter", .size = 40 }, 1));
+    try t.expectEqual(font_mod.Metrics.Line{ .y = 7, .h = 3 }, large.underline);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = -13, .h = 3 }, large.strikeout);
+    // At each size the underline is under the baseline and in the line box.
+    for (6..80) |size| for ([_][]const u8{ "Inter", "JetBrains Mono" }) |fam| for ([_]u16{ 400, 700 }) |w| {
+        const m = font_mod.Fonts.metrics(try fonts.get(.{ .family = fam, .size = @floatFromInt(size), .weight = w }, 1));
+        try t.expect(m.underline.y >= 1 and m.underline.h >= 1 and m.strikeout.h >= 1);
+        try t.expect(m.underline.y + m.underline.h <= @max(m.descent, 2));
+        try t.expect(m.strikeout.y < 0 and m.strikeout.y > -m.ascent);
+    };
+}
+
+test "font: a face with no underline of its own gets a line from its line height" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const f = try fonts.get(.{ .family = "Inter", .size = 26 }, 1);
+    f.underline = .{};
+    f.strikeout = .{};
+    const m = font_mod.Fonts.metrics(f);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = 1, .h = @divTrunc(m.line_height + 8, 16) }, m.underline);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = -@divTrunc(m.ascent * 3, 10), .h = m.underline.h }, m.strikeout);
+}

@@ -1057,8 +1057,10 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
                     const fg = pc.attrs.fg orelse st.color;
                     const by = base_y - pc.attrs.offset;
                     try paint.textAtFrac(app, b, x, pc.fx, by, s[pc.b0..pc.b1], pc.attrs.font, fg);
-                    if (pc.attrs.underline) try b.box(.{ .x = x, .y = by + 1, .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.underline_fg orelse fg });
-                    if (pc.attrs.overstrike) try b.box(.{ .x = x, .y = by - @divTrunc(pc.ascent * 3, 10), .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.overstrike_fg orelse fg });
+                    if (!pc.attrs.underline and !pc.attrs.overstrike) continue;
+                    const m = paint.fontMetrics(app, pc.attrs.font);
+                    if (pc.attrs.underline) try b.box(.{ .x = x, .y = by + m.underline.y, .w = pc.w, .h = m.underline.h }, .{ .fill = pc.attrs.underline_fg orelse fg });
+                    if (pc.attrs.overstrike) try b.box(.{ .x = x, .y = by + m.strikeout.y, .w = pc.w, .h = m.strikeout.h }, .{ .fill = pc.attrs.overstrike_fg orelse fg });
                 }
             }
             if (spell_on) if (d.spell.?.ranges(spell.language(w), s)) |list| {

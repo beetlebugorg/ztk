@@ -677,10 +677,12 @@ fn paintUnderline(w: *Widget, b: *scene.Builder, r: geom.Rect, en: *const menu.E
     if (at + len > text.len) return;
     const before = paint.textSize(app, text[0..at], st.font).w;
     const cw = paint.textSize(app, text[at .. at + len], st.font).w;
-    const line = paint.lineHeight(app, st.font);
-    const y = r.y + @divTrunc(r.h + line, 2) - 1;
+    // The baseline of `paint.label` with the anchor .w.
+    const m = paint.fontMetrics(app, st.font);
+    const lift = m.lift - paint.centerRest(r.h - m.line_height);
+    const y = r.y + @divTrunc(r.h - m.line_height, 2) + m.ascent - @as(i32, @intFromFloat(@round(lift))) + m.underline.y;
     const ln: Style = .{ .background = st.color, .opacity = st.opacity };
-    try paint.styledBox(b, .{ .x = r.x + before, .y = y, .w = @max(cw, 1), .h = 1 }, &ln);
+    try paint.styledBox(b, .{ .x = r.x + before, .y = y, .w = @max(cw, 1), .h = m.underline.h }, &ln);
 }
 
 /// The byte offset of the character at index `i`, or null.

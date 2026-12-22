@@ -76,7 +76,32 @@ fn roundI16(v: f32) i16 {
 /// capitals, not its line box, are in the middle (`paint.label`). The
 /// ascent of a face has room for accents above the capitals, so the line
 /// box is not even around them. 0 when the face gives no cap height.
-pub const Metrics = struct { ascent: i32, descent: i32, line_height: i32, lift: f32 = 0 };
+/// `underline` and `strikeout` are the lines of `-underline` and
+/// `-overstrike` (`decorationLine`).
+pub const Metrics = struct {
+    ascent: i32,
+    descent: i32,
+    line_height: i32,
+    lift: f32 = 0,
+    underline: Line = .{ .y = 1 },
+    strikeout: Line = .{ .y = 0 },
+
+    /// The top row of a line of a text from its baseline, down, and its
+    /// height.
+    pub const Line = struct { y: i32, h: i32 = 1 };
+};
+
+/// A line of a face at `scale` logical pixels for each font unit, in
+/// whole logical pixels of at least one. A face with no line of its own
+/// gets one of a sixteenth of the line height `lh`, with its top at
+/// `y`.
+fn decorationLine(m: system_mod.FaceMetrics.Line, scale: f32, lh: i32, y: i32) Metrics.Line {
+    if (m.thickness <= 0) return .{ .y = y, .h = @max(1, @divTrunc(num.add(lh, 8), 16)) };
+    return .{
+        .y = num.pxRound(-@as(f32, @floatFromInt(m.top)) * scale),
+        .h = @max(1, num.pxRound(@as(f32, @floatFromInt(m.thickness)) * scale)),
+    };
+}
 
 pub const Font = struct {
     /// The TrueType face. A font of the system keeps the first face here,
@@ -104,6 +129,10 @@ pub const Font = struct {
     /// advance at its first use: `unread` marks the others.
     coords: [ttf.vary.max_axes]i16 = @splat(0),
     advances: []i32 = &.{},
+    /// The underline and the strikeout of a TrueType face, with the
+    /// deltas of `MVAR` at the coordinates.
+    underline: system_mod.FaceMetrics.Line = .{},
+    strikeout: system_mod.FaceMetrics.Line = .{},
     /// A cache of the glyphs of the ASCII characters. 0xffff is "not read yet".
     ascii: [128]u16 = @splat(0xffff),
     /// The flat kerning tables of the face (`ttf.KernIndex`), which
@@ -172,7 +201,21 @@ pub const Font = struct {
     /// The vertical metrics of the face, in font units.
     pub fn faceMetrics(f: *const Font) system_mod.FaceMetrics {
         if (f.system) |s| return s.metrics(f.sys_face);
-        return .{ .units_per_em = f.face.units_per_em, .ascent = f.face.ascent, .descent = f.face.descent, .line_gap = f.face.line_gap, .cap_height = f.face.cap_height };
+        return .{ .units_per_em = f.face.units_per_em, .ascent = f.face.ascent, .descent = f.face.descent, .line_gap = f.face.line_gap, .cap_height = f.face.cap_height, .underline = f.underline, .strikeout = f.strikeout };
+    }
+
+    /// Reads the underline and the strikeout of the face. The deltas of
+    /// `MVAR` have the tags `undo`, `unds`, `stro`, and `strs`.
+    fn readLines(f: *Font) void {
+        const at = f.axisCoords();
+        const u = f.face.underline;
+        const s = f.face.strikeout;
+        f.underline = .{ .top = lineValue(f.face, u.top, "undo", at), .thickness = lineValue(f.face, u.thickness, "unds", at) };
+        f.strikeout = .{ .top = lineValue(f.face, s.top, "stro", at), .thickness = lineValue(f.face, s.thickness, "strs", at) };
+    }
+
+    fn lineValue(face: *const ttf.Face, base: i16, tag: *const [4]u8, at: []const i16) i32 {
+        return roundI16(@as(f32, @floatFromInt(base)) + face.metricDelta(tag, at));
     }
 
     /// The coordinates for the methods of the face: empty with no axes.
@@ -741,7 +784,10 @@ pub const Fonts = struct {
         errdefer f.gpa.destroy(font);
         font.* = .{ .face = face, .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0, .coords = coords, .fonts = f, .slant = slant };
         if (face.hvar != null and !std.mem.allEqual(i16, &coords, 0)) font.advances = try f.advancesAt(face, coords);
-        if (sys_face == null) font.kern_index = f.kernIndexOf(face);
+        if (sys_face == null) {
+            font.kern_index = f.kernIndexOf(face);
+            font.readLines();
+        }
         try f.cache.put(f.gpa, key, font);
         if (sys_face == null) try f.link(font);
         return font;
@@ -921,13 +967,20 @@ pub const Fonts = struct {
         // the line box, and the line box at lh / 2.
         const cap = @as(f32, @floatFromInt(m.cap_height)) * font.size / upem;
         const lift: f32 = if (m.cap_height > 0 and std.math.isFinite(cap)) @as(f32, @floatFromInt(asc)) - (cap + @as(f32, @floatFromInt(lh))) / 2 else 0;
-        if (font.leading == 0) return .{ .ascent = asc, .descent = desc, .line_height = lh, .lift = lift };
+        // The underline has a row of space under the baseline, and it
+        // stays inside the line box of the face, so that the next line
+        // and the clip of a widget do not cut it.
+        const per_unit = font.size / upem;
+        var under = decorationLine(m.underline, per_unit, lh, 1);
+        under.y = @max(1, @min(under.y, desc - under.h));
+        const strike = decorationLine(m.strikeout, per_unit, lh, -@divTrunc(asc * 3, 10));
+        if (font.leading == 0) return .{ .ascent = asc, .descent = desc, .line_height = lh, .lift = lift, .underline = under, .strikeout = strike };
         // `line-height`: the difference to the height of the face goes
         // half above and half below the glyphs, as the half-leading of CSS.
         const want = num.pxRound(if (font.leading < 0) -font.leading * font.size else font.leading);
         const extra = want - lh;
         const half = @divFloor(extra, 2);
-        return .{ .ascent = asc + half, .descent = desc + extra - half, .line_height = @max(want, 0), .lift = lift + @as(f32, @floatFromInt(half)) - @as(f32, @floatFromInt(extra)) / 2 };
+        return .{ .ascent = asc + half, .descent = desc + extra - half, .line_height = @max(want, 0), .lift = lift + @as(f32, @floatFromInt(half)) - @as(f32, @floatFromInt(extra)) / 2, .underline = under, .strikeout = strike };
     }
 
     /// Parses a font value of Tk: "Helvetica 12 bold", {Liberation Sans} 10,

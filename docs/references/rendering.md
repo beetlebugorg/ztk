@@ -60,6 +60,14 @@ The area between a parabola and its chord is 2/3 of the area of the triangle tha
 
 The GPOS table of the OpenType specification, lookup type 2 (pair adjustment) in formats 1 and 2, and lookup type 9 (extension). `src/text/ttf.zig` reads the `kern` feature of the `DFLT` and `latn` scripts.
 
+## The underline and the strikeout
+
+The OpenType specification: `underlinePosition` and `underlineThickness` of the `post` table, `yStrikeoutPosition` and `yStrikeoutSize` of the `OS/2` table, and the tags `undo`, `unds`, `stro`, and `strs` of `MVAR`.
+
+**License:** Specification
+
+**How ztk uses it:** `src/text/ttf.zig` reads the values, and `Fonts.metrics` of `src/text/font.zig` gives the two lines in whole logical pixels. Each is one pixel thick or more. The underline starts one pixel or more under the baseline and stays in the line box, which is a rule of ztk.
+
 ## The distance function of a rounded box
 
 The signed distance of a point to a rounded rectangle is a public formula. Inigo Quilez describes it on the page "Distance Functions" (https://iquilezles.org/articles/distfunctions2d/). The formula is: `q = abs(p - center) - half_size + r`, and the distance is `min(max(q.x, q.y), 0) + length(max(q, 0)) - r`. `src/render/renderer.zig` has this formula in `roundedDistance`, with one radius for each corner. `src/render/shaders/quad.frag` has the same formula in the same order. The coverage of a pixel is `clamp(0.5 - distance, 0, 1)`, which is a filter of one pixel. The shadow uses a smooth step of the distance over the blur width.
