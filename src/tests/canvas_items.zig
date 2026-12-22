@@ -122,3 +122,23 @@ test "canvas items: a Leave in a drag can destroy the canvas or its item" {
         .{ "drag {.c delete a}; .c find all", "" },
     });
 }
+
+test "canvas items: moveto puts the box of the lowest item at the point" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    try expectBoth(&h, &.{
+        .{ ".c delete all; .c create line 0 0 50 50 -tags a; .c create rectangle -100 -100 0 0 -tags {a r}; .c moveto a 10 10; .c coords a", "12.0 12.0 62.0 62.0" },
+        .{ ".c coords r", "-88.0 -88.0 12.0 12.0" },
+        .{ ".c moveto a {} 40; .c coords a", "12.0 42.0 62.0 92.0" },
+        .{ ".c lower r; .c moveto a 10 10; .c coords r", "11.0 11.0 111.0 111.0" },
+        .{ ".c create polygon {} -tags z; .c create line 5 5 9 9 -tags {z l}; .c moveto z 20 20; .c coords l", "26.0 26.0 30.0 30.0" },
+        .{ "lmap type {image bitmap window} {set i [.c create $type 50 50]; .c moveto $i 20 20; .c coords $i}", "{20.0 20.0} {20.0 20.0} {20.0 20.0}" },
+        .{ ".c moveto nosuch {} {}", "" },
+    });
+    try expectNow(&h, &.{
+        .{ "err {.c moveto nosuch x 1}", "{expected screen distance but got \"x\"} {TK VALUE PIXELS}" },
+        .{ "err {.c moveto nosuch {} x}", "{expected screen distance but got \"x\"} {TK VALUE PIXELS}" },
+    });
+}
