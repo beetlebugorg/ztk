@@ -1641,6 +1641,7 @@ pub const Block = struct {
 /// the block pixels replace the photo pixels.
 pub fn putBlock(app: *App, p: *Photo, b: Block, x: i32, y: i32, w: i32, h: i32, overlay: bool) !void {
     if (w <= 0 or h <= 0 or b.width <= 0 or b.height <= 0) return;
+    if (pastFixed(p, x, y)) return;
     try growTo(app, p, @as(i64, x) + w, @as(i64, y) + h);
     // An alpha offset that is the offset of a color is no alpha, as a
     // block of RGB pixels gives it, and so is one outside the pixel.
@@ -1823,7 +1824,7 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
     // An empty region of -to does not grow the destination, and -shrink
     // still gives it the size x2 y2, as in wish.
     const empty_to = empty_from or d[0] == d[2] or d[1] == d[3];
-    if (!empty_to) try growTo(app, dst, d[2], d[3]);
+    if (!empty_to and !pastFixed(dst, d[0], d[1])) try growTo(app, dst, d[2], d[3]);
     if (shrink) {
         const w: u32 = if (dst.set_w > 0) dst.set_w else @intCast(std.math.clamp(d[2], 0, 8192));
         const h: u32 = if (dst.set_h > 0) dst.set_h else @intCast(std.math.clamp(d[3], 0, 8192));
@@ -1924,6 +1925,13 @@ pub fn replacePixels(app: *App, p: *Photo, w: u32, h: u32, px: []u8, density: u8
 pub fn expand(app: *App, p: *Photo, w: u32, h: u32) !void {
     try p.resize(pixelGpa(app), if (p.set_w > 0) p.set_w else @max(w, p.width), if (p.set_h > 0) p.set_h else @max(h, p.height));
     changed(app, p);
+}
+
+/// True when the point `x`, `y` is past a side of `p` whose size the
+/// script set. A block there changes no pixel, and the photo does not grow
+/// along the other side, as in Tk.
+fn pastFixed(p: *const Photo, x: i64, y: i64) bool {
+    return (p.set_w > 0 and x >= p.set_w) or (p.set_h > 0 and y >= p.set_h);
 }
 
 fn growTo(app: *App, p: *Photo, x2: i64, y2: i64) !void {
