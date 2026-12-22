@@ -18,10 +18,9 @@ command radiobutton {
     }
     returns {PATHNAME.}
     difference {An error of a wrong count of arguments of `deselect` has the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS`.}
-    difference {`-highlightbackground`, `-highlightcolor`, `-offrelief`, `-overrelief`, and `-selectcolor` are stored with no effect. The theme gives the look of the indicator.}
+    difference {`-offrelief` and `-overrelief` are stored with no effect. The theme gives the look of the indicator, and a `-selectcolor` of the script fills it while the radiobutton is selected.}
     difference {`flash` gives an empty result and shows no change in ztk.}
     difference {The theme gives the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0. In Tk 8.6.16 the defaults are 1.}
-    difference {`-wraplength` does not wrap the text yet: the text shows on one line, cut at both sides (ztk#744).}
     see {checkbutton button label {radiobutton invoke} {radiobutton configure}}
     binding <Enter> {The pointer is over the button: it shows the active colors.}
     binding <Leave> {The pointer leaves the button, and the active colors go.}
@@ -279,7 +278,7 @@ command radiobutton {
         dbclass HighlightBackground
         summary {The color of the focus ring while the radiobutton has no focus, in the look of Tk on X11.}
         description {
-            The color of the highlight ring of `-highlightthickness` while the radiobutton does not have the focus. ztk stores the value with no effect.
+            The color of the highlight ring of `-highlightthickness` while the radiobutton does not have the focus. ztk draws the ring for a `-highlightthickness` that the script sets.
         }
         example {
             radiobutton .highlightbackground -highlightbackground {#336699}
@@ -295,7 +294,7 @@ command radiobutton {
         dbclass HighlightColor
         summary {The color of the focus ring while the radiobutton has the focus, in the look of Tk on X11.}
         description {
-            The color of the highlight ring of `-highlightthickness` while the radiobutton has the focus. ztk stores the value with no effect.
+            The color of the highlight ring of `-highlightthickness` while the radiobutton has the focus. ztk draws the ring for a `-highlightthickness` that the script sets.
         }
         example {
             radiobutton .highlightcolor -highlightcolor {#336699}
@@ -470,7 +469,7 @@ command radiobutton {
         dbclass Background
         summary {The background color of the indicator while the radiobutton is selected.}
         description {
-            In Tk, the fill of the indicator while the radiobutton is selected. ztk stores the value with no effect: the theme gives the color of the indicator.
+            The fill of the indicator while the radiobutton is selected. A value that the script sets fills the indicator, and the mark takes the color of the text. With no value of the script, the theme gives the color of the indicator.
         }
         example {
             radiobutton .selectcolor -selectcolor {#336699}

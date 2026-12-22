@@ -439,7 +439,7 @@ fn measure(w: *Widget) geom.Size {
     const fixed = options.get(w, "-width").value == .int and options.get(w, "-width").value.int > 0;
     size.w = num.add(size.w, ind.w + if (has_text or shows_image or fixed) gap(w) else 0);
     const ins = paint.insets(&w.style);
-    size.h = @max(size.h, num.add(ind.h, ins.vertical()));
+    size.h = @max(size.h, num.add(ind.h, ins.vertical() + 2 * paint.highlightWidth(w)));
     return size;
 }
 
@@ -498,8 +498,14 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;
     var st = anim.shown(app, w).*;
     if (hasClass(w, "segmented")) st.radius = segmentRadii(w, &st);
-    try paint.box(w, b, &st);
-    var content = paint.contentRect(w, &st);
+    const inner = try paint.highlightRing(w, b, &st, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
+    try paint.boxIn(w, b, &st, inner);
+    const hl = paint.highlightWidth(w);
+    var content = paint.contentRect(w, &st).inset(.{ .top = hl, .right = hl, .bottom = hl, .left = hl });
+    // The text with the line breaks of `-wraplength`, as the measure has it.
+    const shown = label.wrapped(w, &st);
+    defer if (shown.owned) app.gpa.free(shown.text);
+    const txt = shown.text;
     const an = options.get(w, "-anchor").value;
     const ju = options.get(w, "-justify").value;
     // A segment centers its content in its cell, as NSSegmentedControl
@@ -532,8 +538,8 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
             };
             try label.paintContent(w, b, content, &st, anchor, justify, ph);
         } else {
-            const has_text = label.text(w).len > 0;
-            const text_w = paint.textSize(app, label.text(w), st.font).w;
+            const has_text = txt.len > 0;
+            const text_w = paint.textSize(app, txt, st.font).w;
             const total = ind.w + if (has_text) gap(w) + text_w else 0;
             // The indicator and the text are one block at the anchor.
             var x0 = content.x;
@@ -548,7 +554,7 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 const r = switchRect(w);
                 try paintIndicator(w, b, r);
                 content.w = @max(r.x - content.x, 0);
-                try paint.labelUnderline(w, b, content, label.text(w), &st, .w, justify, paint.underlineOf(w));
+                try paint.labelUnderline(w, b, content, txt, &st, .w, justify, paint.underlineOf(w));
                 return;
             }
             try paintIndicator(w, b, .{ .x = x0, .y = iy, .w = ind.w, .h = ind.h });
@@ -559,12 +565,12 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 .n, .center, .s, .ne, .e, .se => .w,
                 else => anchor,
             };
-            try paint.labelUnderline(w, b, content, label.text(w), &st, anchor, justify, paint.underlineOf(w));
+            try paint.labelUnderline(w, b, content, txt, &st, anchor, justify, paint.underlineOf(w));
         }
     } else if (photo) |ph| {
         try label.paintContent(w, b, content, &st, anchor, justify, ph);
     } else {
-        try paint.labelUnderline(w, b, content, label.text(w), &st, anchor, justify, paint.underlineOf(w));
+        try paint.labelUnderline(w, b, content, txt, &st, anchor, justify, paint.underlineOf(w));
     }
 }
 
@@ -581,10 +587,19 @@ fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
     const fy: f32 = @floatFromInt(r.y);
     const fw: f32 = @floatFromInt(r.w);
     const fh: f32 = @floatFromInt(r.h);
+    const sel = w.state.selected;
+    // A `-selectcolor` of the script fills a selected indicator, as in
+    // Tk, and the mark takes the color of the text so that it shows.
+    if (sel and !hasClass(w, "switch")) {
+        if (options.maybe(w, "-selectcolor")) |sc| if (sc.set and sc.value == .color) {
+            st.background = sc.value.color;
+            st.background2 = null;
+            st.color = w.style.color;
+        };
+    }
     try paint.styledBox(b, r, &st);
     var shape: path.Shape = .{};
     defer shape.deinit(app.gpa);
-    const sel = w.state.selected;
     // The motion of the mark: the progress of the part when it moved to this state.
     const p: f32 = if (ps.t >= 1) 1 else ps.t;
     if (hasClass(w, "switch")) {

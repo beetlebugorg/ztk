@@ -397,15 +397,20 @@ pub fn measure(w: *Widget) geom.Size {
     const deg = textAngle(w);
     const size = if (deg != 0 and cs.show_text and !cs.show_image) paint.turnedSize(cs.all, deg) else cs.all;
     const ins = paint.insets(st);
+    // The ring of a -highlightthickness of the script is outside the box, as in Tk.
+    const hl = 2 * paint.highlightWidth(w);
     return .{
-        .w = @max(num.add(size.w, ins.horizontal()), st.min_width),
-        .h = @max(num.add(size.h, ins.vertical()), st.min_height),
+        .w = @max(num.add(size.w, ins.horizontal() + hl), st.min_width),
+        .h = @max(num.add(size.h, ins.vertical() + hl), st.min_height),
     };
 }
 
 pub fn paintLabel(w: *Widget, b: *scene.Builder) anyerror!void {
     const st = anim.shown(w.app, w);
-    try paint.box(w, b, st);
+    const inner = try paint.highlightRing(w, b, st, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
+    try paint.boxIn(w, b, st, inner);
+    const hl = paint.highlightWidth(w);
+    const content = paint.contentRect(w, st).inset(.{ .top = hl, .right = hl, .bottom = hl, .left = hl });
     const an = options.get(w, "-anchor").value;
     const ju = options.get(w, "-justify").value;
     // An empty `-anchor` or `-justify` of a ttk widget (Tk 9.1) takes the
@@ -416,9 +421,9 @@ pub fn paintLabel(w: *Widget, b: *scene.Builder) anyerror!void {
     if (deg != 0 and !contentSize(w, st).show_image) {
         const shown_text = wrapped(w, st);
         defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
-        return paint.labelTurned(w, b, paint.contentRect(w, st), shown_text.text, st, anchor, justify, deg);
+        return paint.labelTurned(w, b, content, shown_text.text, st, anchor, justify, deg);
     }
-    try paintContent(w, b, paint.contentRect(w, st), st, anchor, justify, photoOf(w));
+    try paintContent(w, b, content, st, anchor, justify, photoOf(w));
 }
 
 /// The turn of the text in degrees from 0 to 360 (`-textangle` of Tk
@@ -475,7 +480,7 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
 /// The text of the widget with a line break where a line gets longer
 /// than `-wraplength`. With no `-wraplength`, the text is the text of
 /// the widget and is not owned.
-fn wrapped(w: *const Widget, st: *const style_mod.Style) struct { text: []const u8, owned: bool } {
+pub fn wrapped(w: *const Widget, st: *const style_mod.Style) struct { text: []const u8, owned: bool } {
     const t = text(w);
     const slot = options.maybe(w, "-wraplength") orelse return .{ .text = t, .owned = false };
     const limit: i32 = switch (slot.value) {

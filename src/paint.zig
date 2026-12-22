@@ -250,12 +250,7 @@ pub fn box(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
 /// the ring, for the box. A ttk widget, a width of 0, and the default
 /// width draw no ring.
 pub fn highlightRing(w: *const Widget, b: *scene.Builder, st: *const Style, r: geom.Rect) !geom.Rect {
-    if (w.class.ttk) return r;
-    // The theme draws the focus ring of the default: the ring of Tk is
-    // for a -highlightthickness of the script.
-    const t = optSlot(w, "-highlightthickness") orelse return r;
-    if (!t.set) return r;
-    const n: i32 = if (t.value == .pixels) t.value.pixels else 0;
+    const n = highlightWidth(w);
     if (n <= 0 or r.w <= 2 * n or r.h <= 2 * n) return r;
     const name = if (w.state.focus) "-highlightcolor" else "-highlightbackground";
     const c = optSlot(w, name) orelse return r;
@@ -266,6 +261,16 @@ pub fn highlightRing(w: *const Widget, b: *scene.Builder, st: *const Style, r: g
     try styledBox(b, .{ .x = r.x, .y = r.y + n, .w = n, .h = r.h - 2 * n }, &ln);
     try styledBox(b, .{ .x = r.x + r.w - n, .y = r.y + n, .w = n, .h = r.h - 2 * n }, &ln);
     return r.inset(.{ .top = n, .right = n, .bottom = n, .left = n });
+}
+
+/// The width of the ring of `highlightRing`: a -highlightthickness that
+/// the script set on a classic widget, else 0. The theme draws the
+/// focus ring of the default.
+pub fn highlightWidth(w: *const Widget) i32 {
+    if (w.class.ttk) return 0;
+    const t = optSlot(w, "-highlightthickness") orelse return 0;
+    if (!t.set or t.value != .pixels) return 0;
+    return @max(t.value.pixels, 0);
 }
 
 /// The slot of an option, or null when the class does not have it.

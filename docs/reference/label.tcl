@@ -18,7 +18,6 @@ command label {
     }
     returns {PATHNAME.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
-    difference {The built-in bitmaps of `-bitmap`, such as `info`, draw no pixel yet, and `-underline` draws no line (ztk#744).}
     see {button {label configure}}
     example {
         label .name -text Name
@@ -291,12 +290,12 @@ command label {
         dbclass HighlightThickness
         summary {The width of the focus ring, in the look of Tk on X11.}
         description {
-            The width of the ring around the label that shows the focus. The modern theme draws the focus with the stylesheet, so it stores the value with no effect on the size.
+            The width of the ring around the label that shows the focus. The modern theme draws the focus of the default with the stylesheet. A value that the script sets draws a ring of that width outside the box, in `-highlightcolor` with the focus and in `-highlightbackground` without it, and adds the ring to the size, as Tk does.
         }
         example {
             label .ht -text Save
             label .ht5 -text Save -highlightthickness 5
-            expr {[winfo reqwidth .ht5] == [winfo reqwidth .ht]}
+            expr {[winfo reqwidth .ht5] > [winfo reqwidth .ht]}
         } 1
         error {label .ht2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {label .ht2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
