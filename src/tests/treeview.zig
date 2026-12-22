@@ -230,6 +230,41 @@ test "treeview: delete with an item named twice, and with an item under one of t
     try t.expectEqualStrings("", h.err.items);
 }
 
+// The results are the ones of wish: 9.1.0, and 8.6.16 without `expand`.
+test "treeview: see and expand open the root of a tree that was not on the screen" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(
+        \\proc root {args} {
+        \\    destroy .t; ttk::treeview .t; .t insert {} end -id a; .t insert a end -id b
+        \\    foreach s $args { eval $s }
+        \\    .t item {} -open
+        \\}
+        \\set show {pack .t; update}
+    );
+    const cases = [_][2][]const u8{
+        .{ "root", "0" },
+        .{ "root {.t see a}", "1" },
+        .{ "root {.t expand {}}", "1" },
+        .{ "root {.t expand -recurse {}}", "1" },
+        .{ "root {.t expand {}} {.t collapse {}}", "0" },
+        .{ "root {.t item {} -open 1} {.t collapse {}}", "0" },
+        .{ "root {.t expand {}} $show", "1" },
+        .{ "root $show {.t expand {}}", "0" },
+        .{ "root $show {.t see b}", "0" },
+        .{ "root $show {.t item {} -open 1}", "1" },
+        .{ "root $show {.t collapse {}} {.t expand {}}", "1" },
+    };
+    for (cases) |c| {
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
+
 test "treeview: the text of a heading stays in its column" {
     var h: Harness = undefined;
     try h.init();
@@ -498,39 +533,4 @@ test "ttk: frame padding, panedwindow cursor, and sashpos give the errors of wis
         .{ "list [catch {label .fl -font {Helvetica x}} m] $m $::errorCode", "1 {expected integer but got \"x\"} {TCL VALUE INTEGER}" },
     };
     for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
-}
-
-// The results are the ones of wish: 9.1.0, and 8.6.16 without `expand`.
-test "treeview: see and expand open the root of a tree that was not on the screen" {
-    var h: Harness = undefined;
-    try h.init();
-    defer h.deinit();
-    try h.it.setTclVersion(.v9_1);
-    _ = try h.eval(
-        \\proc root {args} {
-        \\    destroy .t; ttk::treeview .t; .t insert {} end -id a; .t insert a end -id b
-        \\    foreach s $args { eval $s }
-        \\    .t item {} -open
-        \\}
-        \\set show {pack .t; update}
-    );
-    const cases = [_][2][]const u8{
-        .{ "root", "0" },
-        .{ "root {.t see a}", "1" },
-        .{ "root {.t expand {}}", "1" },
-        .{ "root {.t expand -recurse {}}", "1" },
-        .{ "root {.t expand {}} {.t collapse {}}", "0" },
-        .{ "root {.t item {} -open 1} {.t collapse {}}", "0" },
-        .{ "root {.t expand {}} $show", "1" },
-        .{ "root $show {.t expand {}}", "0" },
-        .{ "root $show {.t see b}", "0" },
-        .{ "root $show {.t item {} -open 1}", "1" },
-        .{ "root $show {.t collapse {}} {.t expand {}}", "1" },
-    };
-    for (cases) |c| {
-        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
-            std.debug.print("script {s}\n", .{c[0]});
-            return e;
-        };
-    }
 }
