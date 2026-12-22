@@ -5,3 +5,7 @@ grad3 1.85
 photo 3.45
 fill 1.87
 slant 2.75
+items 12.60
+change 24.76
+find 0.15
+move 0.19
