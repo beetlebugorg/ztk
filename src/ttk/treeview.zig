@@ -2622,15 +2622,19 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (disabled) return Value.empty;
             if (focus.accepts(w)) focus.set(app, w);
             const h = hitTest(w, x, y);
+            // In Tk 9.1 Shift and Control with a click work only with
+            // `-selectmode extended`.
+            const plain_only = it.tcl9() and (act == .shift or act == .control) and selectMode(w) != 2;
             switch (h.region) {
                 .separator => d.drag_col = h.col,
                 .heading => d.pressed_heading = h.col,
                 .tree, .cell => {
+                    if (plain_only) return Value.empty;
                     const item = h.item.?;
                     const indent = indentOf(w);
                     const on_arrow = h.region == .tree and h.x_in >= levelPx(h.depth, indent) and h.x_in < levelPx(h.depth + 1, indent) and item.children.items.len > 0;
                     if (act == .double) {
-                        try toggle(w, item);
+                        if (item.children.items.len > 0) try toggle(w, item);
                         return Value.empty;
                     }
                     if (on_arrow and act == .press) {
@@ -2663,7 +2667,7 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         .toggle => {
             if (disabled) return Value.empty;
-            if (d.focus) |f| try toggle(w, f);
+            if (d.focus) |f| if (f.children.items.len > 0) try toggle(w, f);
         },
         .key => {
             if (argv.len < 4 or disabled) return Value.empty;
@@ -2680,37 +2684,45 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 
 pub const Choose = enum { set, extend, toggle };
 
-/// A click on an item: the selection of the mode, the focus, and the anchor.
+/// A click on an item: the selection of the mode, the focus, and the
+/// anchor. A range keeps the focus item. It starts at the anchor in Tcl 9
+/// and at the focus item in Tcl 8.6, where a toggle keeps the focus too.
 pub fn choose(w: *Widget, item: *Item, how: Choose) ztcl.Error!void {
     const d = data(w);
-    setFocus(w, item);
+    const tcl9 = w.app.it.tcl9();
     const mode = selectMode(w);
     repaint(w);
-    if (mode == 0) return;
-    if (mode == 1 or how == .set) {
-        clearSel(w);
-        setSel(w, item, true);
-        d.anchor = item;
-        return;
-    }
-    if (how == .toggle) {
+    if (how == .toggle and mode == 2) {
+        if (tcl9) setFocus(w, item);
         setSel(w, item, !item.sel);
-        d.anchor = item;
+        d.anchor = if (tcl9) item else d.focus orelse item;
         return;
     }
-    // A range from the anchor to the item, in the order of the rows.
+    if (how == .extend and mode == 2) {
+        const from = if (tcl9) d.anchor else d.focus;
+        if (from) |f| if (try selectRange(w, f, item)) {
+            d.anchor = f;
+            return;
+        };
+    }
+    setFocus(w, item);
+    if (mode == 0) return;
+    clearSel(w);
+    setSel(w, item, true);
+    d.anchor = item;
+}
+
+/// Selects the rows from one item to another. Gives false when one of
+/// them does not show.
+fn selectRange(w: *Widget, a: *Item, b: *Item) ztcl.Error!bool {
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     const rs = rows(w, arena.allocator()) catch return error.OutOfMemory;
-    const from = (if (d.anchor) |an| std.mem.indexOfScalar(*Item, rs, an) else null) orelse {
-        clearSel(w);
-        setSel(w, item, true);
-        d.anchor = item;
-        return;
-    };
-    const to = std.mem.indexOfScalar(*Item, rs, item) orelse return;
+    const from = std.mem.indexOfScalar(*Item, rs, a) orelse return false;
+    const to = std.mem.indexOfScalar(*Item, rs, b) orelse return false;
     clearSel(w);
     for (rs[@min(from, to) .. @max(from, to) + 1]) |x| setSel(w, x, true);
+    return true;
 }
 
 /// Opens or closes an item, with `<<TreeviewOpen>>` before an open and
@@ -2805,7 +2817,9 @@ fn keynav(w: *Widget, key: []const u8, extend: bool) ztcl.Error!void {
     const n = next orelse return;
     setFocus(w, n);
     _ = see(w, n);
-    if (selectMode(w) != 0) try choose(w, n, if (extend and selectMode(w) == 2) .extend else .set);
+    // With Shift the focus moves, and the range starts at the anchor.
+    if (extend and selectMode(w) == 2) if (d.anchor) |an| if (try selectRange(w, an, n)) return;
+    if (selectMode(w) != 0) try choose(w, n, .set);
 }
 
 pub fn register(app: *App) !void {
@@ -2818,6 +2832,7 @@ pub fn register(app: *App) !void {
         \\bind Treeview <Shift-Button-1> {::ztk::priv::treeview shift %W %x %y}
         \\bind Treeview <Control-Button-1> {::ztk::priv::treeview control %W %x %y}
         \\bind Treeview <Double-Button-1> {::ztk::priv::treeview double %W %x %y}
+        \\bind Treeview <Control-Double-Button-1> {::ztk::priv::treeview control %W %x %y}
         \\bind Treeview <B1-Motion> {::ztk::priv::treeview motion %W %x %y}
         \\bind Treeview <ButtonRelease-1> {::ztk::priv::treeview release %W %x %y}
         \\bind Treeview <Leave> {::ztk::priv::treeview leave %W}

@@ -534,3 +534,102 @@ test "ttk: frame padding, panedwindow cursor, and sashpos give the errors of wis
     };
     for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
 }
+
+/// Six leaves, and a helper that clicks an item and gives the selection
+/// and the focus.
+const click_setup =
+    \\ttk::treeview .t; pack .t
+    \\foreach i {a b c d e f} {.t insert {} end -id $i -text $i}
+    \\update; focus -force .t; update
+    \\set tm 1000
+    \\proc click {i {mod {}} {gap 5000}} {
+    \\  lassign [.t bbox $i] x y w h
+    \\  set o [list -x [expr {$x + $w / 2}] -y [expr {$y + $h / 2}] -time [incr ::tm $gap]]
+    \\  event generate .t <${mod}ButtonPress-1> {*}$o; event generate .t <${mod}ButtonRelease-1> {*}$o; update
+    \\  list [.t selection] [.t focus]
+    \\}
+    \\proc k {args} {set o {}; foreach i $args {event generate .t <$i>; update; lappend o [.t selection] [.t focus]}; set o}
+;
+
+test "treeview: a click with Shift keeps the focus item, and with Control too in 8.6 (#2503)" {
+    // The steps of wish 8.6.16 and 9.1.0.
+    const common = [_][2][]const u8{
+        .{ "click c", "c c" },
+        .{ "click e Shift-", "{c d e} c" },
+        .{ "k Down", "d d" },
+        .{ "click b", "b b" },
+    };
+    const c86 = [_][2][]const u8{
+        .{ "click d Control-", "{b d} b" },
+        .{ "click f Control-", "{b d f} b" },
+        // The second press of a fast pair is a toggle too.
+        .{ "click f Control- 50", "{b d} b" },
+        .{ ".t selection set {}; .t focus b; click e Shift-", "{b c d e} b" },
+        .{ "click a; click c Control-; click f Shift-", "{a b c d e f} a" },
+        .{ ".t selection set {}; .t focus {}; click d Shift-", "d d" },
+        .{ ".t selection set {}; .t focus {}; click d Control-", "d {}" },
+        .{ ".t configure -selectmode browse; click b; click d Shift-; click e Control-", "e e" },
+    };
+    const c91 = [_][2][]const u8{
+        .{ "click d Control-", "{b d} d" },
+        .{ "click f Control-", "{b d f} f" },
+        .{ "click f Control- 50", "{b d} f" },
+        .{ "click d; .t selection set {}; .t focus b; click e Shift-", "{d e} b" },
+        .{ "click a; click c Control-; click f Shift-", "{c d e f} c" },
+        .{ ".t configure -selectmode browse; click b; click d Shift-; click e Control-", "b b" },
+    };
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        _ = try h.eval(click_setup);
+        try expectEvals(&h, &common);
+        try expectEvals(&h, if (nine) &c91 else &c86);
+    }
+}
+
+test "treeview: Return and a double click do not open an item with no children (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        _ = try h.eval(click_setup);
+        _ = try h.eval(
+            \\.t insert b end -id kid
+            \\set ev {}
+            \\foreach e {Open Close} {bind .t <<Treeview$e>> [list lappend ev $e]}
+        );
+        try expectEvals(&h, &.{
+            .{ ".t focus a; k Return Return; list $ev [.t item a -open]", "{} 0" },
+            .{ "click a; click a {} 50; list $ev [.t item a -open]", "{} 0" },
+            .{ ".t focus b; k Return; list $ev [.t item b -open]", "Open 1" },
+            .{ "k Return; click b; click b {} 50; list $ev [.t item b -open]", "{Open Close Open} 1" },
+            // A fast pair with Control toggles the selection twice.
+            .{ ".t item b -open 0; set ev {}; click a; click b Control-; click b Control- 50; list $ev [.t selection]", "{} a" },
+        });
+    }
+}
+
+test "treeview: a Shift-click on a cell keeps the focus cell (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(click_setup);
+    _ = try h.eval(
+        \\.t configure -columns {x y} -selecttype cell; update
+        \\proc cell {i c {mod {}}} {
+        \\  lassign [.t bbox $i $c] x y w h
+        \\  set o [list -x [expr {$x + $w / 2}] -y [expr {$y + $h / 2}] -time [incr ::tm 5000]]
+        \\  event generate .t <${mod}ButtonPress-1> {*}$o; event generate .t <${mod}ButtonRelease-1> {*}$o; update
+        \\  list [.t cellselection] [.t cellfocus]
+        \\}
+    );
+    try expectEvals(&h, &.{
+        .{ "cell a x", "{{a x}} {a x}" },
+        .{ "cell b y Shift-", "{{a x} {a y} {b x} {b y}} {a x}" },
+        .{ "event generate .t <Down>; update; .t cellfocus", "b x" },
+    });
+}
