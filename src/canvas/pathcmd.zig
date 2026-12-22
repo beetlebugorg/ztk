@@ -10,7 +10,10 @@
 //! pieces of `strokeInto` of the painter, each one turned the same way,
 //! so the nonzero rule fills their union. `fromtext` makes a new path
 //! item of the glyph outlines of each text item (`draw/glyphs.zig`), at
-//! the places of the paint, turned by `-angle`.
+//! the places of the paint, turned by `-angle`. `unite`, `subtract`,
+//! `intersect`, and `exclude` make one path item of the regions of their
+//! items with `draw/boolean.zig` (ztk#1251), in the space of the bottom
+//! item, so its options and its `-transform` stay.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -21,6 +24,7 @@ const options = @import("../options.zig");
 const path = @import("../path.zig");
 const items = @import("items.zig");
 const pathdata = @import("../draw/pathdata.zig");
+const boolean = @import("../draw/boolean.zig");
 const pathitem = @import("pathitem.zig");
 const xform = @import("xform.zig");
 const Widget = widget.Widget;
@@ -40,7 +44,7 @@ const strokeInto = @import("painter.zig").strokeInto;
 const default_tolerance = 0.25;
 
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} path data|flatten|fromtext|outline|point|reverse tagOrId ?arg ...?\"", .{w.path});
+    if (args.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} path data|exclude|flatten|fromtext|intersect|outline|point|reverse|subtract|unite tagOrId ?arg ...?\"", .{w.path});
     const sub = try it.str(args[0]);
     const rest = args[2..];
     const a = it.alloc();
@@ -94,7 +98,8 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         for (try matching(w, it, args[1])) |item| if (try outline(w, it, item)) |id| try ids.append(a, id);
         return try ztcl.value.wrapList(a, ids.items);
     }
-    return it.fail("bad path command \"{s}\": must be data, flatten, fromtext, outline, point, or reverse", .{sub});
+    if (std.meta.stringToEnum(boolean.Op, sub)) |op| return try combine(w, it, op, args);
+    return it.fail("bad path command \"{s}\": must be data, exclude, flatten, fromtext, intersect, outline, point, reverse, subtract, or unite", .{sub});
 }
 
 fn canvasFlag(it: *ztcl.Interp, rest: []const Value) ztcl.Error!bool {
@@ -123,6 +128,87 @@ fn flatText(it: *ztcl.Interp, segs: []const pathdata.Seg, tol: f64, m: ?xform.Ma
         if (s.closed) try out.append(a, .close);
     }
     return .{ .str = pathdata.format(a, out.items) catch return error.OutOfMemory };
+}
+
+/// The items of a boolean operation in display order: the matches of a
+/// tag or an ID, or of each word of a list when no item has the whole
+/// word as a tag. An item with no path data is not in it.
+pub fn operandsOf(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error![]*ItemT {
+    const a = it.alloc();
+    var out: std.ArrayListUnmanaged(*ItemT) = .empty;
+    const whole = try matching(w, it, v);
+    for (whole) |item| if (item.type.hasPath()) try out.append(a, item);
+    if (whole.len > 0 or std.mem.indexOfAny(u8, try it.str(v), " \t\n") == null) return out.items;
+    var set: std.AutoHashMapUnmanaged(*ItemT, void) = .empty;
+    for (try it.list(v)) |word| for (try matching(w, it, word)) |item| if (item.type.hasPath()) try set.put(a, item, {});
+    var order = @import("canvas.zig").dataOf(w).order.iterator();
+    while (order.next()) |item| if (set.contains(item)) try out.append(a, item);
+    return out.items;
+}
+
+/// `unite`, `subtract`, `intersect`, and `exclude`: a new path item at
+/// the top of the order with the options of the bottom item, and then
+/// the delete of the items. An item with no path data stays out of it.
+/// No item comes from a result with no area.
+fn combine(w: *Widget, it: *ztcl.Interp, op: boolean.Op, args: []const Value) ztcl.Error!Value {
+    const a = it.alloc();
+    const create = @import("create.zig");
+    var opts = args[2..];
+    const keep = opts.len > 0 and std.mem.eql(u8, try it.str(opts[0]), "-keep");
+    if (keep) opts = opts[1..];
+    for (0..(opts.len + 1) / 2) |i| {
+        const name = try it.str(opts[2 * i]);
+        _ = try create.findOpt(it, items.optsOf(.path), name);
+        if (2 * i + 1 == opts.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
+    }
+
+    var used: std.ArrayListUnmanaged(*ItemT) = .empty;
+    var operands: std.ArrayListUnmanaged(boolean.Operand) = .empty;
+    for (try operandsOf(w, it, args[1])) |item| {
+        const segs = (try segsOf(it, item)) orelse continue;
+        try used.append(a, item);
+        try operands.append(a, .{ .segs = segs, .rule = if (item.style.attr.fill_rule == .evenodd) .evenodd else .nonzero });
+    }
+    if (used.items.len == 0) return Value.empty;
+    const bottom = used.items[0];
+    // From the space of each item to the one of the bottom item. A
+    // transform with no inverse leaves the bottom item no area.
+    const home = bottom.style.attr.transform orelse xform.identity;
+    const back = xform.invert(home);
+    for (operands.items, used.items) |*o, item| {
+        const m = item.style.attr.transform orelse xform.identity;
+        if (!std.meta.eql(m, home)) o.matrix = if (back) |b| xform.mul(b, m) else m;
+    }
+    const segs = boolean.combine(a, op, operands.items) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.Unstable => return it.fail("can't {s} the items: the coordinates are out of range", .{@tagName(op)}),
+    };
+    var result = Value.empty;
+    if (segs.len > 0) {
+        var words: std.ArrayListUnmanaged(Value) = .empty;
+        try words.appendSlice(a, &.{ .{ .str = w.path }, .{ .str = "create" }, .{ .str = "path" } });
+        try words.append(a, .{ .str = pathdata.format(a, segs) catch return error.OutOfMemory });
+        const from = items.optsOf(bottom.type);
+        for (items.optsOf(.path)) |o| {
+            if (o.field == .d) continue;
+            const i = for (from, 0..) |f, i| {
+                if (std.mem.eql(u8, f.name, o.name)) break i;
+            } else continue;
+            const text = try create.itemOptText(bottom, it, i);
+            if (std.mem.eql(u8, text, items.defaultOf(.path, o, it.tcl9()))) continue;
+            try words.appendSlice(a, &.{ .{ .str = o.name }, .{ .str = text } });
+        }
+        try words.appendSlice(a, opts);
+        result = try createItem(w, it, words.items);
+    }
+    if (!keep) {
+        for (used.items) |item| {
+            item.deleted = true;
+            create.deleteItem(w, item);
+        }
+        @import("canvas.zig").changed(w);
+    }
+    return result;
 }
 
 fn reverse(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!void {
