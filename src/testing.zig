@@ -51,6 +51,10 @@ var next_gpa: ?std.mem.Allocator = null;
 /// false.
 pub var next_ember: bool = false;
 
+/// True makes the next harness a backend with no file dialogs, so ztk draws
+/// them, as on X11.
+pub var next_drawn_files = false;
+
 pub const Harness = struct {
     it: ztcl.Interp,
     app: *App,
@@ -185,6 +189,8 @@ pub const Harness = struct {
         h.head.native_look = look;
         h.head.text_system = text;
         h.head.fake_native = fake_native;
+        h.head.file_dialogs = !next_drawn_files;
+        next_drawn_files = false;
         errdefer h.head.deinit();
         h.app = try App.init(h.gpa, &h.it, .{
             // The tests check the colors and pictures of the modern look;
