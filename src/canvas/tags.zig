@@ -11,8 +11,14 @@
 //! and the close of parentheses, and the operators. It gives the errors of
 //! Tk, with their words. A `)` at the top level ends the scan, and the end
 //! of the text closes each open parenthesis. The parse then compiles the
-//! tokens to a postfix program: `!` binds the tightest, then `&&`, then
-//! `^`, then `||`, as in C.
+//! tokens to a postfix program.
+//!
+//! Tk reads an expression from left to right, and no operator but `!`
+//! binds tighter than another. `^` joins the value so far with the next
+//! tag or group. A false value before `&&` and a true value before `||`
+//! are the result of the whole level: Tk skips the rest up to its `)`. So
+//! `a&&b||c` is `a&&(b||c)`, `a||b&&c` is `a||(b&&c)`, and `a^b&&c` is
+//! `(a^b)&&c`. Runs of wish 8.6.16 and 9.1.0 give this rule.
 //!
 //! The scan follows `TagSearchScan` and `TagSearchScanExpr` of
 //! generic/tkCanvas.c of Tk 8.6.16.
@@ -114,7 +120,7 @@ pub fn parse(a: std.mem.Allocator, text: []const u8) Error!Query {
     var sc: Scanner = .{ .a = a, .s = text };
     try sc.scan(0);
     var p: Parser = .{ .a = a, .toks = sc.toks.items };
-    try p.orExpr();
+    try p.level();
     return .{ .expr = try p.out.toOwnedSlice(a) };
 }
 
@@ -232,30 +238,43 @@ const Parser = struct {
         return p.i < p.toks.len and p.toks[p.i] == t;
     }
 
-    fn orExpr(p: *Parser) Error!void {
+    /// One level: runs of `^`, with `&&` or `||` between them. Each
+    /// `&&` and `||` takes the whole rest of the level as its right side,
+    /// so the program has the runs from the last to the first: `a&&b||c`
+    /// gives `c b || a &&`. The order of the two sides has no effect on
+    /// the value, and a long level needs no more of the stack of `eval`.
+    fn level(p: *Parser) Error!void {
+        const Join = struct { start: usize, op: Op };
+        var joins: std.ArrayListUnmanaged(Join) = .empty;
+        const first = p.out.items.len;
         try p.xorExpr();
-        while (p.at(.@"or")) {
+        while (true) {
+            const op: Op = if (p.at(.@"and")) .@"and" else if (p.at(.@"or")) .@"or" else break;
             p.i += 1;
+            try joins.append(p.a, .{ .start = p.out.items.len, .op = op });
             try p.xorExpr();
-            try p.out.append(p.a, .@"or");
         }
+        if (joins.items.len == 0) return;
+        const runs = try p.a.dupe(Op, p.out.items[first..]);
+        p.out.shrinkRetainingCapacity(first);
+        var end = runs.len;
+        var k = joins.items.len;
+        while (k > 0) : (k -= 1) {
+            const start = joins.items[k - 1].start - first;
+            try p.out.appendSlice(p.a, runs[start..end]);
+            if (k < joins.items.len) try p.out.append(p.a, joins.items[k].op);
+            end = start;
+        }
+        try p.out.appendSlice(p.a, runs[0..end]);
+        try p.out.append(p.a, joins.items[0].op);
     }
 
     fn xorExpr(p: *Parser) Error!void {
-        try p.andExpr();
+        try p.unary();
         while (p.at(.xor)) {
             p.i += 1;
-            try p.andExpr();
-            try p.out.append(p.a, .xor);
-        }
-    }
-
-    fn andExpr(p: *Parser) Error!void {
-        try p.unary();
-        while (p.at(.@"and")) {
-            p.i += 1;
             try p.unary();
-            try p.out.append(p.a, .@"and");
+            try p.out.append(p.a, .xor);
         }
     }
 
@@ -269,7 +288,7 @@ const Parser = struct {
                 try p.out.append(p.a, .not);
             },
             .open => {
-                try p.orExpr();
+                try p.level();
                 if (p.at(.close)) p.i += 1;
             },
             .tag => |s| try p.out.append(p.a, .{ .tag = s }),
@@ -280,7 +299,9 @@ const Parser = struct {
 
 /// Runs a compiled expression. `has` tells if the item has a tag.
 pub fn eval(prog: []const Op, ctx: anytype, comptime has: fn (@TypeOf(ctx), []const u8) bool) bool {
-    var stack: [64]bool = undefined;
+    // A level of parentheses keeps at most two values: the rest of the
+    // level, and the `^` so far.
+    var stack: [2 * (max_depth + 2)]bool = undefined;
     var n: usize = 0;
     for (prog) |op| switch (op) {
         .tag => |t| {
@@ -345,6 +366,69 @@ test "canvas tags: expressions" {
     const q = try parse(a, "foo) && x");
     try testing.expectEqual(true, eval(q.expr, item, hasIn));
     try testing.expectEqual(Query{ .id = 12 }, try parse(a, "12"));
+}
+
+test "canvas tags: an expression reads from left to right" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const sets = [8][]const []const u8{ &.{}, &.{"a"}, &.{"b"}, &.{ "a", "b" }, &.{"c"}, &.{ "a", "c" }, &.{ "b", "c" }, &.{ "a", "b", "c" } };
+    // The items that match, as wish 8.6.16 and 9.1.0 give them: item 1
+    // has no tag, 2 a, 3 b, 4 a b, 5 c, 6 a c, 7 b c, and 8 a b c.
+    const cases = [_][2][]const u8{
+        .{ "a&&b||c", "468" },
+        .{ "a||b&&c", "24678" },
+        .{ "a^b&&c", "67" },
+        .{ "a^b||c", "235678" },
+        .{ "a||b^c", "234568" },
+        .{ "a&&b^c", "46" },
+        .{ "!a&&b||c", "357" },
+        .{ "!(a&&b)||c", "1235678" },
+        .{ "a&&!b||c", "268" },
+        .{ "(a&&b)||c", "45678" },
+        .{ "c||(a&&b)", "45678" },
+        .{ "a&&(b)||c", "468" },
+        .{ "(a||b)&&c||a", "24678" },
+        .{ "a&&(b||c)^a", "2" },
+        .{ "(a&&b||c)^a", "2" },
+        .{ "!(a&&b||c)&&b", "37" },
+        .{ "a&&b||c&&a", "468" },
+        .{ "a||b&&c^a", "24678" },
+        .{ "c^c&&b||a", "" },
+        .{ "a^b^c&&a||b", "238" },
+        .{ "a^(b&&c||a)&&c", "67" },
+        .{ "\"a\"&&\"b\"||\"c\"", "468" },
+        .{ " a && b || c ", "468" },
+        .{ "(a&&b||c", "468" },
+        .{ "a&&b||c) && a", "468" },
+    };
+    for (cases) |c| {
+        const q = try parse(a, c[0]);
+        var ids: std.ArrayListUnmanaged(u8) = .empty;
+        for (sets, 1..) |set, id| if (eval(q.expr, set, hasIn)) try ids.append(a, '0' + @as(u8, @intCast(id)));
+        testing.expectEqualStrings(c[1], ids.items) catch |e| {
+            std.debug.print("expression {s}\n", .{c[0]});
+            return e;
+        };
+    }
+    // Each level keeps a value for later: no value is lost at the limit.
+    var deep: std.ArrayListUnmanaged(u8) = .empty;
+    for (0..max_depth) |_| try deep.appendSlice(a, "a&&b^(");
+    try deep.appendSlice(a, "c");
+    for (0..max_depth) |_| try deep.appendSlice(a, ")||b");
+    _ = try parse(a, deep.items);
+    var nest: std.ArrayListUnmanaged(u8) = .empty;
+    for (0..max_depth) |_| try nest.appendSlice(a, "c^(");
+    try nest.appendSlice(a, "a");
+    const q = try parse(a, nest.items);
+    try testing.expectEqual(true, eval(q.expr, sets[1], hasIn));
+    // A long level with both operators has no limit.
+    var flat: std.ArrayListUnmanaged(u8) = .empty;
+    for (0..5000) |_| try flat.appendSlice(a, "a&&b||");
+    try flat.appendSlice(a, "c");
+    const f = try parse(a, flat.items);
+    try testing.expectEqual(true, eval(f.expr, sets[5], hasIn));
+    try testing.expectEqual(false, eval(f.expr, sets[4], hasIn));
 }
 
 test "canvas tags: an expression has at most max_depth levels" {
