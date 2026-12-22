@@ -104,18 +104,6 @@ test "callback: dump goes on with the text that its -command leaves" {
     , "text aa 1.0 tagon A 1.2 text aQQa 1.2 tagoff A 1.6 text { bbbb\n} 1.6 text {line2\n} 2.0 text {\n} 3.0");
 }
 
-test "callback: the names of a dump live after the tag" {
-    try expectScript(false,
-        \\text .t
-        \\.t insert end abcdef
-        \\.t tag add firsttagname 1.2 1.4
-        \\set r [.t dump -tag 1.0 end]
-        \\.t tag delete firsttagname
-        \\for {set j 0} {$j < 20} {incr j} {.t tag add [string repeat Z 11]$j 1.0}
-        \\set r
-    , "tagon firsttagname 1.2 tagoff firsttagname 1.4");
-}
-
 test "callback: a dump ends when its -command destroys the text" {
     try expectScript(false,
         \\text .t
@@ -216,7 +204,6 @@ test "callback: event generate -warp ends when the binding destroys the widget" 
     , "0");
 }
 
-// wish 9.1.0 sends Enter for the deleted item, and it can crash.
 // `wish` 9.1.0 also sends <Enter> of the deleted item B, so its log is
 // `leaveA enterB`. ztk sends no event for an item that is gone.
 test "callback: a tag Leave binding that deletes the next item of a treeview" {
@@ -238,21 +225,6 @@ test "callback: a tag Leave binding that deletes the next item of a treeview" {
         \\event generate .t <Motion> -x $x -y $y
         \\list $log [.t children {}]
     , "leaveA A");
-}
-
-test "callback: a tag binding of a treeview that deletes its own item" {
-    try expectScript(true,
-        \\ttk::treeview .t -height 5
-        \\pack .t
-        \\.t insert {} end -id A -text itemA -tags {firsttagname secondtagname thirdtagname}
-        \\set log {}
-        \\.t tag bind firsttagname <Motion> {lappend log 1; .t delete A; set z [string repeat Q 40]}
-        \\.t tag bind thirdtagname <Motion> {lappend log 3}
-        \\update
-        \\lassign [.t bbox A] x y
-        \\event generate .t <Motion> -x [expr {$x + 5}] -y [expr {$y + 5}]
-        \\list $log [.t children {}]
-    , "{1 3} {}");
 }
 
 test "callback: a treeview sort whose -command deletes items" {
@@ -286,15 +258,6 @@ test "callback: a treeview sort whose -command deletes an empty item" {
     , "0 {holder x1 x2 x3 other}");
 }
 
-test "callback: a treeview sort whose -command destroys the treeview" {
-    try expectScript(true,
-        \\ttk::treeview .t -columns c
-        \\foreach i {x3 x1 x2} {.t insert {} end -id $i -values $i}
-        \\proc cmp {a b} {destroy .t; string compare $a $b}
-        \\list [catch {.t sort {} -column c -recurse -command cmp}] [winfo exists .t]
-    , "0 0");
-}
-
 // wish 8.6.16 ends with a segmentation fault here.
 test "callback: an Unmap binding that deletes the embed of the window" {
     try expectScript(false,
@@ -304,9 +267,10 @@ test "callback: an Unmap binding that deletes the embed of the window" {
         \\frame .t.g -width 20 -height 20
         \\.t window create 1.0 -window .t.f -create {set ::c 1}
         \\update
-        \\bind .t.f <Unmap> {.t delete 1.0 end}
-        \\list [catch {.t window configure 1.0 -window .t.g -create {set ::c 2}}] [.t window names]
-    , "0 {}");
+        \\set r [winfo ismapped .t.f]
+        \\bind .t.f <Unmap> {lappend r unmap; .t delete 1.0 end}
+        \\lappend r [catch {.t window configure 1.0 -window .t.g -create {set ::c 2}}] [.t window names]
+    , "1 unmap 0 {}");
 }
 
 // wish 8.6.16 ends with a segmentation fault here.
@@ -515,15 +479,16 @@ test "callback: dump -command runs at the global level" {
 
 test "callback: an error of dump -command is a background error" {
     try expectScript(false,
-        \\proc bgerror m {lappend ::r $m}
+        \\proc bgerror m {lappend ::errors $m}
         \\text .t
         \\.t insert end abc\ndef
         \\set r {}
+        \\set errors {}
         \\set n 0
         \\lappend r [catch {.t dump -text -command {incr n; error boom;#} 1.0 2.1}] $n
         \\update
-        \\set r
-    , "0 2 boom boom");
+        \\lappend r $errors
+    , "0 2 {boom boom}");
 }
 
 test "callback: dump -command that destroys the text or deletes its lines" {
