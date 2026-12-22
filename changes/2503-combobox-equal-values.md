@@ -1,0 +1,1 @@
+- **`ttk::combobox` `current`** (ztk#2503): with two equal values in `-values`, `current` gives the index that `current N` or the list set, as in Tk. It gave the first one.

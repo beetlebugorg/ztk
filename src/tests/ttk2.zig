@@ -665,3 +665,25 @@ test "scale and ttk::scale: a disabled scale is faded (#775)" {
     );
     try std.testing.expectEqualStrings("0 0", r);
 }
+
+test "ttk2: the combobox keeps the index of one of two equal values, as in wish (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::combobox .c -values {b b a}; pack .c; update");
+    const cases = [_][2][]const u8{
+        .{ ".c current 1; .c current", "1" },
+        .{ ".c set b; .c current", "1" },
+        .{ ".c current 0; .c current", "0" },
+        .{ ".c current 1; .c set zz; .c current; .c set b; .c current", "0" },
+        .{ ".c current 1; .c configure -values {q r b b}; .c current", "2" },
+        .{ ".c current 3; .c delete 0 end; .c insert 0 b; .c current", "3" },
+        .{ ".c configure -values {{} {} x}; .c current 1; .c current", "1" },
+        // A list with fewer values does not forget the index.
+        .{ ".c configure -values {b b a}; .c current 1; .c configure -values q; .c configure -values {b b}; .c current", "1" },
+        // The list opens on the row, and Return selects the row.
+        .{ ".c configure -values {b b a}; .c current 1; focus .c; update; event generate .c <Down>; event generate .c <Return>; update; .c current", "1" },
+        .{ ".c current 0; event generate .c <Down>; event generate .c <Down>; event generate .c <Return>; update; .c current", "1" },
+    };
+    for (cases) |c| try std.testing.expectEqualStrings(c[1], try h.eval(c[0]));
+}
