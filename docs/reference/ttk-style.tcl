@@ -19,7 +19,9 @@ command ttk::style {
     difference {The themes `classic`, `default`, `clam`, and `alt` have the geometry of Tk on X11, and `default`, `clam`, and `alt` have the colors of the theme of that name of Tk. Their elements are those of `classic`: a `clam` button has no gradient. The theme `modern` and the themes of ztk, such as `ember`, have the look of ztk.}
     difference {The errors of `ttk::style` have the error code `NONE`, except the errors of a wrong count of arguments of `ttk::style`, `lookup`, `layout`, `theme`, and `element`. Tk 8.6.16 gives a code such as `TTK LOOKUP THEME` or `TCL WRONGARGS`.}
     difference {`configure STYLE` gives the options in the order of the script. Tk 8.6.16 gives them in another order.}
-    difference {`layout` accepts each option of an element with no check. `element create` accepts an image spec with no image and a theme that does not exist. Tk 8.6.16 gives an error for each one.}
+    difference {`layout` accepts each option of an element with no check. `element create` accepts an image spec with no image. Tk 8.6.16 gives an error for each one.}
+    difference {The theme at the start is `ember`, so `element create` before a `theme use` makes an element of `ember`, which the themes `clam` and `default` do not find. The theme at the start of Tk 8.6.16 on X11 is `default`, the parent of the other themes. Run `ttk::style theme use default` first to get the same result.}
+    difference {Each built-in theme has the elements of `default`, so `element create label ...` in `clam` gives `Duplicate element label`. In Tk 8.6.16, `clam` has 22 elements of its own, and `label` is free there. A theme of `theme create` starts with no elements, as in Tk.}
     difference {`theme names` gives a new theme at the end of the list. Tk 8.6.16 gives a new theme at the start.}
     see {ttk::button ttk::label ttk::checkbutton {ttk::style configure} {ttk::style map} {ttk::style theme}}
     example {
@@ -145,9 +147,11 @@ command ttk::style {
         synopsis {ttk::style element create NAME TYPE ?ARG ...?}
         summary {Lists the elements, gives their options, and makes new elements.}
         description {
-            An element is a part of the layout of a widget, such as `label`, `border`, or `Checkbutton.indicator`. `names` gives the elements of the current theme. `options` gives the options of an element, or an empty list for an element that does not exist.
+            An element is a part of the layout of a widget, such as `label`, `border`, or `Checkbutton.indicator`. Each theme has its own elements, so two themes can have an element of one name. `names` gives the elements of the current theme, without those of its parents. `options` gives the options of an element, or an empty list for an element that does not exist.
 
-            `create` makes an element of TYPE `image` or `from`, as in Tk. In ztk, CSS draws each part of a widget, so a new element has no effect on the look. A script of Tk that makes elements runs.
+            `create` makes an element of TYPE `image` or `from` in the current theme. In the script of `ttk::style theme settings` or of `theme create -settings`, the current theme is the theme of that command. A name that the theme has already is an error. `from THEME ?ELEMENT?` copies the element ELEMENT of THEME, or the element NAME with no ELEMENT. In ztk, CSS draws each part of a widget, so only an element of the type `image`, or a copy of one with `from`, changes the look, in a layout of the script.
+
+            A layout finds an element by its name. For `A.B.E`, the current theme looks for `A.B.E`, then `B.E`, then `E`. When the theme has none of them, each parent theme does the same.
         }
         returns {A list, or an empty string.}
         see {{ttk::style layout}}
@@ -158,6 +162,25 @@ command ttk::style {
             ttk::style element create My.field from default
             expr {"My.field" in [ttk::style element names]}
         } 1
+        example {
+            image create photo day -width 10 -height 12
+            image create photo night -width 30 -height 5
+            foreach {theme img} {day day night night} {
+                ttk::style theme create $theme
+                ttk::style theme settings $theme "
+                    ttk::style element create Card image $img
+                    ttk::style layout Card.TLabel {Card -sticky nswe}
+                "
+            }
+            ttk::label .c -style Card.TLabel
+            pack .c
+            ttk::style theme use night
+            update
+            set size [list [winfo reqwidth .c] [winfo reqheight .c]]
+            ttk::style theme use default
+            set size
+        } {30 5}
+        error {ttk::style element create border from default} {Duplicate element border} {TTK REGISTER_ELEMENT DUPE}
         error {ttk::style element create My.x bogus} {No such element type bogus} NONE
         error {ttk::style element bogus} {bad command "bogus": must be create, names, or options} {TCL LOOKUP INDEX command bogus}
     }
