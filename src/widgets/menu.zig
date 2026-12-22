@@ -802,21 +802,22 @@ fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const 
 /// A new entry: its menu and its key there.
 const Added = struct { menu: *Widget, key: u32 };
 
-/// A new check entry sets an unset variable to its off value. `added` has
-/// the entry of each instance of the menu. This runs last, because a trace
+/// A new or changed check entry sets an unset variable to its off value,
+/// and a radio entry sets it to the empty text. `added` has the entry of
+/// each instance of the menu. This runs last, because a trace
 /// of the variable can delete the entry or destroy a menu. A read trace
 /// that deletes the entry leaves the variable, as in Tk.
 fn initVariables(it: *ztcl.Interp, added: []const Added) ztcl.Error!void {
     const en = for (data(added[0].menu).entries.items) |*x| {
         if (x.key == added[0].key) break x;
     } else return;
-    if (en.kind != .checkbutton) return;
+    if (en.kind != .checkbutton and en.kind != .radiobutton) return;
     const name = try it.alloc().dupe(u8, en.get(.variable));
-    const off = try it.alloc().dupe(u8, en.get(.offvalue));
+    const off = if (en.kind == .radiobutton) "" else try it.alloc().dupe(u8, en.get(.offvalue));
     for (added) |x| {
         if (!hasKey(x.menu, x.key) or varlink.read(x.menu, name) != null) continue;
         if (!hasKey(x.menu, x.key)) continue;
-        // As in Tk, an error of a trace does not end `add` or `insert`.
+        // As in Tk, an error of a trace does not end the subcommand.
         varlink.write(x.menu, name, off) catch |err| if (err != error.TclError) return err;
     }
 }
@@ -1253,6 +1254,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             return try entryInfo(it, en, k);
         }
         try configureEntry(w, it, en, i, argv[3..]);
+        var links: std.ArrayList(Added) = .empty;
+        try links.append(it.alloc(), .{ .menu = w, .key = en.key });
         changed(w);
         const others = try linked(w);
         for (others) |o| {
@@ -1261,12 +1264,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             // A clone entry that gets a new menu drops the clone of the old one.
             const before = try it.alloc().dupe(u8, eo.get(.menu));
             try configureEntry(o, it, eo, io, argv[3..]);
+            try links.append(it.alloc(), .{ .menu = o, .key = eo.key });
             changed(o);
             const now = (entryAt(o, io) orelse continue).get(.menu);
             if (!std.mem.eql(u8, before, now) and inside(before, o.path) and w.app.find(before) != null)
                 _ = try it.callWords(&.{ .{ .str = "destroy" }, .{ .str = before } });
         }
         try syncGroup(w, others);
+        if (w.alive()) try initVariables(it, links.items);
         return Value.empty;
     }
     if (eq(u8, sub, "activate")) {
