@@ -574,6 +574,10 @@ test "options: check, radio, and scale write a number for a number (ztk#2515)" {
         .{ "set m", "int 6" },
         .{ ".m invoke 0; set m", "int 5" },
         .{ ".m invoke 1; set n", "int 7" },
+        // A clone keeps the types too.
+        .{ ".m clone .mc; .mc entrycget 0 -offvalue", "int 6" },
+        .{ ".mc invoke 0; set m", "int 6" },
+        .{ "set n 0; .mc invoke 1; set n", "int 7" },
     });
 }
 

@@ -1473,6 +1473,10 @@ fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.E
                 return error.OutOfMemory;
             };
         };
+        for (en.val_kinds, &copy.val_kinds) |k, *to| to.* = app.gpa.dupe(u8, k) catch {
+            copy.free(app.gpa);
+            return error.OutOfMemory;
+        };
         cd.entries.append(app.gpa, copy) catch {
             copy.free(app.gpa);
             return error.OutOfMemory;
