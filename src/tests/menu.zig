@@ -926,3 +926,31 @@ test "menu: a radio entry and entryconfigure set an unset variable (#2503)" {
         try expectEval(&h, "winfo exists .m", "0");
     }
 }
+
+test "menu: at 9.1 a cascade that leads back to its menu is an error (#2503)" {
+    {
+        // wish 8.6 takes each of them.
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try expectEval(&h, "menu .a -tearoff 0; menu .b -tearoff 0; .a add cascade -menu .b; .b add cascade -menu .a; .a add cascade -menu .a; .a index end", "1");
+    }
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("foreach m {.a .b .c .d} {menu $m}; .a add cascade -menu .b; .b add cascade -menu .c; .d add cascade -menu .late");
+    try expectError(&h, ".c add cascade -menu .a", "cannot add recursive cascade menu \".a\"");
+    try expectError(&h, ".c insert 0 cascade -menu .b", "cannot add recursive cascade menu \".b\"");
+    try expectError(&h, ".c add cascade -label x -menu .c", "cannot add recursive cascade menu \".c\"");
+    try expectEval(&h, "set errorCode", "TK MENU RECURSION");
+    try expectEval(&h, ".c index end", "");
+    // A menu that comes later, and a clone.
+    try expectError(&h, "menu .late; .late add cascade -menu .d", "cannot add recursive cascade menu \".d\"");
+    try expectError(&h, ".a clone .k; .c add cascade -menu .k", "cannot add recursive cascade menu \".k\"");
+    _ = try h.eval(".c add cascade -label old; .c add command -label ok");
+    try expectError(&h, ".c entryconfigure 0 -label new -menu .a", "cannot add recursive cascade menu \".a\"");
+    try expectEval(&h, "list [.c entrycget 0 -label] [.c entrycget 0 -menu]", "old {}");
+    // Two entries with the same menu are no cycle.
+    try expectEval(&h, ".a add cascade -menu .c; .a index end", "1");
+}
