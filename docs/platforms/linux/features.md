@@ -131,7 +131,7 @@ The filters of `-filetypes` become the filters of the dialog. `tk_messageBox`, `
 
 ## Drags with other apps
 
-On Wayland and on X11 a widget gets files, text, and links from the file manager and other apps with `tkdnd::drop_target`, and `<<Drop>>` gets the list of the paths in `%D`. On X11 the drops come through the XDND protocol, and the pointer of the other app shows that a drop is possible only over a widget that accepts the data. A drop of links on a target of text gives the links, one on each line:
+On Wayland and on X11 a widget gets files, text, and links from the file manager and other apps with `tkdnd::drop_target`, and `<<Drop>>` gets the list of the paths in `%D`. A drop is possible only over a widget that accepts the data, and the pointer of the other app shows it. On X11 the drops come through the XDND protocol. A drop of links on a target of text gives the links, one on each line:
 
 ```tcl
 ttk::label .drop -text "Drop files here" -padding 40 -relief groove

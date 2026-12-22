@@ -1336,7 +1336,7 @@ pub fn build(b: *std.Build) void {
         .use_llvm = main_ztk.use_llvm,
         .use_lld = main_ztk.use_lld,
         .root_module = ztk,
-        .filters = if (filter) |f| &.{f} else &.{},
+        .filters = if (filter) |f| if (std.mem.eql(u8, f, "62")) &.{ "x11:", "dnd", "wayland:" } else &.{f} else &.{},
     });
     const test_step = b.step("test", "Run the unit tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);

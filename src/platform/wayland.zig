@@ -394,6 +394,16 @@ pub const Wayland = struct {
     drop_types: plat.DropTypes = .{},
     drag_offer: u32 = 0,
     drag_mime: ?[]const u8 = null,
+    /// The serial of the enter, the types of the offer, the types of the
+    /// drop target under the pointer, the last point, and whether the core
+    /// has an `enter` with no `leave`.
+    drag_serial: u32 = 0,
+    drag_uris: bool = false,
+    drag_text: ?usize = null,
+    drag_want: plat.DropTypes = .{},
+    drag_at: [2]f32 = .{ 0, 0 },
+    drag_inside: bool = false,
+    drop_test: ?plat.DropTest = null,
     drop_data: []u8 = &.{},
     /// A drag out of a window (`ztk::dnd drag`): its data source, the
     /// data as a `text/uri-list` and as text, and the answer of the target.
@@ -622,6 +632,7 @@ pub const Wayland = struct {
         .appearance = vAppearance,
         .fontRender = vFontRender,
         .dropTypes = vDropTypes,
+        .setDropTest = vSetDropTest,
         .dragStart = vDragStart,
         .trayCreate = vTrayCreate,
         .traySet = vTraySet,
@@ -2001,17 +2012,19 @@ pub const Wayland = struct {
                 _ = a.uint();
                 const x = a.fixed();
                 const y = a.fixed();
-                if (w.window) |win| w.push(.{ .drop = .{ .window = win, .phase = .over, .x = x, .y = y } });
+                w.dragMove(x, y);
             },
             // The offer of a drag ends with leave or drop.
             2 => {
-                if (w.drag_offer != 0) if (w.window) |win| w.push(.{ .drop = .{ .window = win, .phase = .leave } });
+                if (w.drag_inside) if (w.window) |win| w.push(.{ .drop = .{ .window = win, .phase = .leave } });
                 w.drag_offer = 0;
+                w.drag_inside = false;
                 w.dropOffers(null);
             },
             4 => {
                 if (w.drag_offer != 0) w.onDrop();
                 w.drag_offer = 0;
+                w.drag_inside = false;
                 w.dropOffers(null);
             },
             5 => {
@@ -2035,8 +2048,12 @@ pub const Wayland = struct {
         w.drop_types = types;
     }
 
-    /// A drag enters a surface: accept a MIME type of the kinds of the main
-    /// window, or none.
+    fn vSetDropTest(ptr: *anyopaque, hook: plat.DropTest) void {
+        self(ptr).drop_test = hook;
+    }
+
+    /// A drag enters a surface: keep its offer. The first point gives the
+    /// answer.
     fn onDragEnter(w: *Wayland, a: *wire.Args) void {
         const serial = a.uint();
         const surface = a.uint();
@@ -2045,30 +2062,59 @@ pub const Wayland = struct {
         const id = a.uint();
         w.drag_offer = 0;
         w.drag_mime = null;
+        w.drag_inside = false;
         if (id == 0) return;
         const offer = for (w.offers.items) |o| {
             if (o.id == id) break o;
         } else return;
-        const win = w.window orelse return;
-        if (surface == w.surface) {
-            if (w.drop_types.files and offer.uris) {
-                w.drag_mime = "text/uri-list";
-            } else if (w.drop_types.text) {
-                if (offer.text_type) |rank| {
-                    w.drag_mime = text_types[rank];
-                } else if (offer.uris) {
-                    // Links: their URIs become the text.
-                    w.drag_mime = "text/uri-list";
-                }
-            }
+        if (surface != w.surface) {
+            w.req(id, 0, .{ serial, wire.Str{ .s = null } });
+            return;
         }
-        w.req(id, 0, .{ serial, wire.Str{ .s = w.drag_mime } });
-        if (w.drag_mime == null) return;
-        // Version 3: the action is copy.
-        if (w.data_version >= 3) w.req(id, 4, .{ @as(u32, 1), @as(u32, 1) });
-        w.flush();
         w.drag_offer = id;
-        w.push(.{ .drop = .{ .window = win, .phase = .enter, .x = x, .y = y } });
+        w.drag_serial = serial;
+        w.drag_uris = offer.uris;
+        w.drag_text = offer.text_type;
+        w.acceptDrag();
+        w.dragMove(x, y);
+    }
+
+    /// The MIME type to read for a target of the types `want`: the
+    /// uri-list for files, else the best text type, else the uri-list,
+    /// whose URIs become the text.
+    fn dragMime(uris: bool, text_type: ?usize, want: plat.DropTypes) ?[]const u8 {
+        if (want.files and uris) return "text/uri-list";
+        if (!want.text) return null;
+        if (text_type) |rank| return text_types[rank];
+        return if (uris) "text/uri-list" else null;
+    }
+
+    /// A drag at a point of the main window: accept the type of the drop
+    /// target there, or none, and give the drop event.
+    fn dragMove(w: *Wayland, x: f32, y: f32) void {
+        const win = w.window orelse return;
+        const offer: plat.DropTypes = .{ .files = w.drag_uris, .text = w.drag_uris or w.drag_text != null };
+        w.drag_at = .{ x, y };
+        w.drag_want = if (w.drop_test) |t| t.call(t.ctx, win, x, y, offer) else w.drop_types;
+        const mime = dragMime(w.drag_uris, w.drag_text, w.drag_want);
+        const same = if (mime) |m| (if (w.drag_mime) |o| std.mem.eql(u8, m, o) else false) else w.drag_mime == null;
+        w.drag_mime = mime;
+        if (!same) w.acceptDrag();
+        if (mime != null) {
+            w.push(.{ .drop = .{ .window = win, .phase = if (w.drag_inside) .over else .enter, .x = x, .y = y, .offers_files = offer.files, .offers_text = offer.text } });
+        } else if (w.drag_inside) {
+            w.push(.{ .drop = .{ .window = win, .phase = .leave } });
+        }
+        w.drag_inside = mime != null;
+    }
+
+    /// Sends `accept` with the MIME type of the target, or with none, and
+    /// from version 3 the action copy or no action.
+    fn acceptDrag(w: *Wayland) void {
+        w.req(w.drag_offer, 0, .{ w.drag_serial, wire.Str{ .s = w.drag_mime } });
+        const action: u32 = @intFromBool(w.drag_mime != null);
+        if (w.data_version >= 3) w.req(w.drag_offer, 4, .{ action, action });
+        w.flush();
     }
 
     /// Reads the data of a drop through a pipe and gives the drop event.
@@ -2104,12 +2150,12 @@ pub const Wayland = struct {
         var files = std.mem.eql(u8, mime, "text/uri-list");
         w.drop_data = (if (files) portal.uriListPaths(w.gpa, data.items) else w.gpa.dupe(u8, data.items)) catch return;
         // Links with no file: the URIs as text, for a target of text.
-        if (files and (w.drop_data.len == 0 or !w.drop_types.files) and w.drop_types.text) {
+        if (files and (w.drop_data.len == 0 or !w.drag_want.files) and w.drag_want.text) {
             w.gpa.free(w.drop_data);
             w.drop_data = portal.uriListText(w.gpa, data.items) catch &.{};
             files = false;
         }
-        w.push(.{ .drop = .{ .window = win, .phase = .drop, .files = if (files) w.drop_data else "", .text = if (files) "" else w.drop_data } });
+        w.push(.{ .drop = .{ .window = win, .phase = .drop, .x = w.drag_at[0], .y = w.drag_at[1], .files = if (files) w.drop_data else "", .text = if (files) "" else w.drop_data } });
     }
 
     // ---- Drags out of a window ----
@@ -3609,4 +3655,95 @@ test "wayland: the events of a pinch give its steps and its scale (ztk#2422)" {
     end[8] = 0;
     a = .{ .data = &end, .fds = &none };
     try t.expectEqual(@as(?event.TouchPhase, .ended), Wayland.pinchStep(2, &a, &scale));
+}
+
+test "wayland: the MIME type of a drag for the target under the pointer" {
+    const files: plat.DropTypes = .{ .files = true };
+    const text: plat.DropTypes = .{ .text = true };
+    try std.testing.expectEqualStrings("text/uri-list", Wayland.dragMime(true, 2, files).?);
+    try std.testing.expectEqualStrings("text/plain", Wayland.dragMime(true, 2, text).?);
+    try std.testing.expectEqualStrings("text/uri-list", Wayland.dragMime(true, null, text).?);
+    try std.testing.expect(Wayland.dragMime(false, 2, files) == null);
+    try std.testing.expect(Wayland.dragMime(true, 2, .{}) == null);
+}
+
+test "wayland: a drag is accepted only over a drop target, and the drop has its point" {
+    const t = std.testing;
+    const gpa = t.allocator;
+    var fds: [2]i32 = undefined;
+    if (@as(isize, @bitCast(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds))) != 0) return error.SkipZigTest;
+    defer _ = linux.close(fds[1]);
+    const conn = try wire.Conn.fromFd(gpa, fds[0]);
+    const w = try gpa.create(Wayland);
+    w.* = .{ .gpa = gpa, .conn = conn, .opts = .{}, .atlas = Atlas.init(gpa), .dmabuf_formats = .init(gpa) };
+    defer {
+        w.atlas.deinit();
+        w.dmabuf_formats.deinit();
+        w.events.deinit(gpa);
+        w.offers.deinit(gpa);
+        gpa.free(w.drop_data);
+        conn.deinit();
+        gpa.destroy(w);
+    }
+    var win: Window = .{ .size = .{ .w = 200, .h = 100 }, .scale = 1 };
+    w.window = &win;
+    w.surface = 5;
+    w.data_version = 3;
+    // The target of text is the left half of the window.
+    w.drop_test = .{ .ctx = w, .call = struct {
+        fn f(_: *anyopaque, _: *Window, x: f32, _: f32, _: plat.DropTypes) plat.DropTypes {
+            return if (x < 100) .{ .text = true } else .{};
+        }
+    }.f };
+    const run = struct {
+        fn f(x: *Wayland, op: u16, words: []const u32) void {
+            const none: [0]i32 = .{};
+            var a: wire.Args = .{ .data = std.mem.sliceAsBytes(words), .fds = &none };
+            x.onDataDevice(op, &a);
+        }
+        /// The actions of each set_actions request since the last call:
+        /// one digit for each request.
+        fn actions(fd: i32, buf: *[1024]u8) []const u8 {
+            var in: [1024]u8 = undefined;
+            const n = linux.recvfrom(fd, &in, in.len, linux.MSG.DONTWAIT, null, null);
+            var len: usize = 0;
+            if (@as(isize, @bitCast(n)) <= 0) return "";
+            var at: usize = 0;
+            while (at + 8 <= n) {
+                const word = std.mem.readInt(u32, in[at + 4 ..][0..4], .little);
+                if (word & 0xffff == 4) {
+                    buf[len] = '0' + in[at + 8];
+                    len += 1;
+                }
+                at += word >> 16;
+            }
+            return buf[0..len];
+        }
+    };
+    const id: u32 = 0xff000001;
+    var buf: [1024]u8 = undefined;
+    try w.offers.append(gpa, .{ .id = id, .text_type = 0, .uris = true });
+    // enter: serial, surface, x 150, y 20, offer. Then motion: time, x, y.
+    run.f(w, 1, &.{ 9, 5, 150 << 8, 20 << 8, id });
+    try t.expectEqualStrings("0", run.actions(fds[1], &buf));
+    try t.expectEqual(@as(usize, 0), w.events.items.len);
+    run.f(w, 3, &.{ 1, 40 << 8, 20 << 8 });
+    run.f(w, 3, &.{ 2, 41 << 8, 20 << 8 });
+    // One answer for the two points of the same target.
+    try t.expectEqualStrings("1", run.actions(fds[1], &buf));
+    run.f(w, 3, &.{ 3, 150 << 8, 20 << 8 });
+    try t.expectEqualStrings("0", run.actions(fds[1], &buf));
+    run.f(w, 3, &.{ 4, 30 << 8, 25 << 8 });
+    // A drag of this app: the data comes with no pipe.
+    w.out_source = 9;
+    w.out_text = "hello";
+    run.f(w, 4, &.{});
+    w.out_source = 0;
+    const want = [_]event.DropPhase{ .enter, .over, .leave, .enter, .drop };
+    try t.expectEqual(want.len, w.events.items.len);
+    for (want, w.events.items) |p, e| try t.expectEqual(p, e.drop.phase);
+    const d = w.events.items[4].drop;
+    try t.expectEqualStrings("hello", d.text);
+    try t.expectEqual(@as(f32, 30), d.x);
+    try t.expectEqual(@as(f32, 25), d.y);
 }
