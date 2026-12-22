@@ -835,52 +835,7 @@ pub fn arcPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Pt), c: [4
 }
 
 /// The bounding box of an item for `bbox`, with the rules of Tk.
-/// The box of an arc in Tk 9.1: the edges of its stroke, each point of
-/// the curve moved half the width along the normal of the ellipse (so the
-/// ends are butt caps), and the miter of the center of a pieslice. The
-/// box is the pixels that hold it and one more on each side (canvas-8.1).
-fn arcBox9(a: *const Attr, c: [4]f64, curve: []const Pt, width: f64) Box {
-    const cx = (c[0] + c[2]) / 2;
-    const cy = (c[1] + c[3]) / 2;
-    const rx = @max((c[2] - c[0]) / 2, 1e-9);
-    const ry = @max((c[3] - c[1]) / 2, 1e-9);
-    const hw: f64 = if (a.outline == null) 0 else width / 2;
-    var b = [4]f64{ std.math.inf(f64), std.math.inf(f64), -std.math.inf(f64), -std.math.inf(f64) };
-    const add = struct {
-        fn f(bx: *[4]f64, x: f64, y: f64) void {
-            bx.* = .{ @min(bx[0], x), @min(bx[1], y), @max(bx[2], x), @max(bx[3], y) };
-        }
-    }.f;
-    for (curve) |p| {
-        var nx = (p.x - cx) / (rx * rx);
-        var ny = (p.y - cy) / (ry * ry);
-        const len = @sqrt(nx * nx + ny * ny);
-        if (len == 0) {
-            // A point arc has no normal: its stroke is a square.
-            add(&b, p.x - hw, p.y - hw);
-            add(&b, p.x + hw, p.y + hw);
-            continue;
-        }
-        nx /= len;
-        ny /= len;
-        add(&b, p.x + nx * hw, p.y + ny * hw);
-        add(&b, p.x - nx * hw, p.y - ny * hw);
-    }
-    if (a.arc_style == .pieslice) {
-        add(&b, cx, cy);
-        const half = std.math.degreesToRadians(a.extent / 2);
-        const s = @abs(@sin(half));
-        if (hw > 0 and s > 0.1) {
-            const bis = std.math.degreesToRadians(a.start) + half;
-            const m = hw / s;
-            add(&b, cx - @cos(bis) * m, cy + @sin(bis) * m);
-        }
-    }
-    if (curve.len == 0 and a.arc_style != .pieslice) add(&b, cx, cy);
-    return .{ fl(b[0]) - 1, fl(b[1]) - 1, cl(b[2]) + 1, cl(b[3]) + 1 };
-}
-
-pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]f64, tcl9: bool) ?Box {
+pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]f64) ?Box {
     switch (t) {
         .rectangle, .oval => {
             if (coords.len < 4) return null;
@@ -898,28 +853,26 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
         .arc => {
             if (coords.len < 4) return null;
             const c = corners(coords);
-            var pts: std.ArrayListUnmanaged(Pt) = .empty;
-            var buf: [8192]u8 = undefined;
-            var fba = std.heap.FixedBufferAllocator.init(&buf);
-            arcPoints(fba.allocator(), &pts, c, a.start, a.extent, 1, 1, 0, 0) catch {};
-            if (tcl9) return arcBox9(a, c, pts.items, width);
-            // Tk 9.1 counts each point at its nearest pixel, and Tk 8.6 at
-            // the pixel below it; the margin covers the width and one more
-            // pixel.
-            const half: f64 = if (tcl9) 0.5 else 0;
-            const nr = struct {
-                fn f(v: f64, h: f64) i32 {
-                    return fl(v + h);
-                }
-            }.f;
-            var b: Box = .{ nr((c[0] + c[2]) / 2, half), nr((c[1] + c[3]) / 2, half), nr((c[0] + c[2]) / 2, half), nr((c[1] + c[3]) / 2, half) };
-            if (a.arc_style != .pieslice and pts.items.len > 0) b = .{ nr(pts.items[0].x, half), nr(pts.items[0].y, half), nr(pts.items[0].x, half), nr(pts.items[0].y, half) };
-            for (pts.items) |p| {
-                const px = nr(p.x, half);
-                const py = nr(p.y, half);
-                b = .{ @min(b[0], px), @min(b[1], py), @max(b[2], px), @max(b[3], py) };
+            // The ends of the arc, the center of a pieslice, and each of
+            // the four sides of the oval that the arc passes. wish 8.6.16
+            // and 9.1.0 give the same boxes.
+            const cx = (c[0] + c[2]) / 2;
+            const cy = (c[1] + c[3]) / 2;
+            var b: Box = undefined;
+            for ([_]f64{ a.start, a.start + a.extent }, 0..) |deg, k| {
+                const rad = std.math.degreesToRadians(deg);
+                const x = cx + (c[2] - c[0]) / 2 * @cos(rad);
+                const y = cy - (c[3] - c[1]) / 2 * @sin(rad);
+                if (k == 0) b = .{ fl(x), fl(y), fl(x), fl(y) } else include(&b, x, y);
             }
-            const wd: i32 = if (a.outline == null) 0 else @intFromFloat(@floor((width + 1) / 2));
+            if (a.arc_style == .pieslice) include(&b, cx, cy);
+            const sides = [4][2]f64{ .{ c[2], cy }, .{ cx, c[1] }, .{ c[0], cy }, .{ cx, c[3] } };
+            for (sides, 0..) |p, k| {
+                const turn_to = @as(f64, @floatFromInt(k)) * 90 - a.start;
+                if (@mod(if (a.extent < 0) -turn_to else turn_to, 360) < @abs(a.extent)) include(&b, p[0], p[1]);
+            }
+            // The half of the outline, of at least one pixel, and one more.
+            const wd: i32 = if (a.outline == null) 0 else @intFromFloat(@floor((@max(width, 1) + 1) / 2));
             return .{ b[0] - wd - 1, b[1] - wd - 1, b[2] + wd + 1, b[3] + wd + 1 };
         },
         .line => {
@@ -1170,15 +1123,15 @@ const testing = std.testing;
 
 test "canvas items: bbox follows the rules of wish" {
     var a: Attr = .{ .outline = .{ .r = 0, .g = 0, .b = 0 } };
-    try testing.expectEqual(Box{ 9, 9, 51, 31 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 1, .{ 0, 0, 0, 0 }, false).?);
-    try testing.expectEqual(Box{ 8, 8, 52, 32 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 4, .{ 0, 0, 0, 0 }, false).?);
+    try testing.expectEqual(Box{ 9, 9, 51, 31 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 1, .{ 0, 0, 0, 0 }).?);
+    try testing.expectEqual(Box{ 8, 8, 52, 32 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 4, .{ 0, 0, 0, 0 }).?);
     var l: Attr = .{};
-    try testing.expectEqual(Box{ -4, -4, 104, 4 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 3, .{ 0, 0, 0, 0 }, false).?);
+    try testing.expectEqual(Box{ -4, -4, 104, 4 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 3, .{ 0, 0, 0, 0 }).?);
     l.arrow = .last;
-    try testing.expectEqual(Box{ -2, -4, 102, 5 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 1, .{ 0, 0, 0, 0 }, false).?);
+    try testing.expectEqual(Box{ -2, -4, 102, 5 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 1, .{ 0, 0, 0, 0 }).?);
     var p: Attr = .{};
-    try testing.expectEqual(Box{ -1, -1, 11, 11 }, bbox(.polygon, &p, &.{ 0, 0, 10, 0, 5, 10 }, 1, .{ 0, 0, 0, 0 }, false).?);
-    try testing.expectEqual(Box{ 48, -2, 102, 52 }, bbox(.arc, &a, &.{ 0, 0, 100, 100 }, 1, .{ 0, 0, 0, 0 }, false).?);
+    try testing.expectEqual(Box{ -1, -1, 11, 11 }, bbox(.polygon, &p, &.{ 0, 0, 10, 0, 5, 10 }, 1, .{ 0, 0, 0, 0 }).?);
+    try testing.expectEqual(Box{ 48, -2, 102, 52 }, bbox(.arc, &a, &.{ 0, 0, 100, 100 }, 1, .{ 0, 0, 0, 0 }).?);
 }
 
 test "canvas arc: the steps have a limit for a huge and for a non-finite radius" {
