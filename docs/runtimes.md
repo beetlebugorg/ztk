@@ -166,7 +166,13 @@ This writes `app.img`, an image of an SD card for the Raspberry Pi Zero 2 W. Wri
 
 `--wifi DIR` puts the Wi-Fi of the board on the card. The folder can have `ssid` and `pass`, the name and the password of the network, and the firmware of the Wi-Fi chip: `43430b0.bin`, `43430b0.txt`, and `43430b0.clm_blob`. ztk does not ship that firmware. The password goes only into the file `WIFI.TXT` of the card, never into the app, an error, or the output of the command. The kernel reads the app and the Wi-Fi from the card at each start, so one kernel serves each card. The app reads none of these files: its files are those of its zip.
 
-`ztk image write` is not in this release: it prints an error and writes nothing. On Linux, `ztk image list` gives the removable disks.
+On Linux, `ztk image write app.img` writes the image to the card in a reader:
+
+```sh
+ztk image write app.img
+```
+
+It takes the one removable disk, or the DEVICE that you give (`ztk image list` gives them), shows the disk, its size, and each partition with its label and mount points, and asks before it erases it. It never writes a disk that is not removable or that the system uses: a device that udisks2 marks as a device of the system, an unlocked encrypted device, a RAID member or an LVM physical volume, active swap space, a device under a loop device, or a mount outside `/media` and `/run/media`. It also refuses a file with no signature of a master boot record, which each disk image has. After the answer it checks that the disk is still the same one, and it opens the disk with no other user. When the disk changed or is busy, or udisks2 does not give its state, it writes no byte and exits with 1. It uses udisks2 2.7.3 or later, which asks for the password of an administrator when the system wants it, and it powers the reader off at the end, so the card can come out. After the write it reads the card back and compares the SHA-256 with the image. The SHA-256 that it prints is the one of `sha256sum app.img`. When the write stops, or the bytes are different, it says that the card is not complete and exits with 1.
 
 ## See also
 
