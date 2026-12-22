@@ -20,7 +20,8 @@
 //! The rasterizer works in device pixels. Each curve and arc becomes a
 //! line of points first. A fill uses the winding of all the contours of
 //! the path, with 16 sample lines in each row and the exact cover of each
-//! span on a line. A stroke is the union of a quad for each segment, a
+//! span on a line. The edges are in the order of their tops, and a line
+//! reads only the edges that cross it. A stroke is the union of a quad for each segment, a
 //! join at each vertex (round, miter up to a ratio of 4, or bevel), and a
 //! cap at each open end (butt, round, or square): the cover of the union
 //! is the most cover of its pieces at each pixel. Each row of the cover
@@ -155,8 +156,29 @@ const Raster = struct {
     /// The cover of one row of the polygons of `fill`, clear between rows.
     row: []f32,
     xs: std.ArrayListUnmanaged(Cross) = .empty,
+    /// The edges of the polygons of `fill`, and those that the sample
+    /// line can cross.
+    edges: std.ArrayListUnmanaged(Edge) = .empty,
+    live: std.ArrayListUnmanaged(Edge) = .empty,
 
     const Cross = struct { x: f32, dir: i8 };
+
+    /// An edge from its top `lo` to its bottom `hi`.
+    const Edge = struct {
+        lo: Pt,
+        hi: Pt,
+        dir: i8,
+
+        fn less(_: void, a: Edge, b: Edge) bool {
+            return a.lo.y < b.lo.y;
+        }
+    };
+
+    fn deinit(r: *Raster, gpa: std.mem.Allocator) void {
+        r.xs.deinit(gpa);
+        r.edges.deinit(gpa);
+        r.live.deinit(gpa);
+    }
 
     /// A range of columns or rows, from lo up to hi, or none.
     const Cols = struct {
@@ -206,27 +228,37 @@ const Raster = struct {
         if (!(y1 > y0)) return;
         const ya: usize = @intFromFloat(std.math.clamp(@floor(y0), 0, @as(f32, @floatFromInt(r.h))));
         const yb: usize = @intFromFloat(std.math.clamp(@ceil(y1), 0, @as(f32, @floatFromInt(r.h))));
+        r.edges.clearRetainingCapacity();
+        r.live.clearRetainingCapacity();
+        var s: usize = 0;
+        for (ends) |e| {
+            for (s..e) |i| {
+                const p = pts[i];
+                const q = pts[if (i + 1 < e) i + 1 else s];
+                if (p.y < q.y) try r.edges.append(gpa, .{ .lo = p, .hi = q, .dir = 1 });
+                if (p.y > q.y) try r.edges.append(gpa, .{ .lo = q, .hi = p, .dir = -1 });
+            }
+            s = e;
+        }
+        std.mem.sort(Edge, r.edges.items, {}, Edge.less);
+        var next: usize = 0;
         var y = ya;
         while (y < yb) : (y += 1) {
             var cols: Cols = .{};
             for (0..lines) |k| {
                 const sy = @as(f32, @floatFromInt(y)) + (@as(f32, @floatFromInt(k)) + 0.5) / lines;
+                while (next < r.edges.items.len and r.edges.items[next].lo.y <= sy) : (next += 1) try r.live.append(gpa, r.edges.items[next]);
                 r.xs.clearRetainingCapacity();
-                var s: usize = 0;
-                for (ends) |e| {
-                    var i = s;
-                    while (i < e) : (i += 1) {
-                        const p = pts[i];
-                        const q = pts[if (i + 1 < e) i + 1 else s];
-                        if (p.y == q.y) continue;
-                        const up = p.y < q.y;
-                        const lo = if (up) p else q;
-                        const hi = if (up) q else p;
-                        if (sy < lo.y or sy >= hi.y) continue;
-                        const t = (sy - lo.y) / (hi.y - lo.y);
-                        try r.xs.append(gpa, .{ .x = lo.x + t * (hi.x - lo.x), .dir = if (up) 1 else -1 });
+                var i: usize = 0;
+                while (i < r.live.items.len) {
+                    const e = r.live.items[i];
+                    if (sy >= e.hi.y) {
+                        _ = r.live.swapRemove(i);
+                        continue;
                     }
-                    s = e;
+                    const t = (sy - e.lo.y) / (e.hi.y - e.lo.y);
+                    try r.xs.append(gpa, .{ .x = e.lo.x + t * (e.hi.x - e.lo.x), .dir = e.dir });
+                    i += 1;
                 }
                 std.mem.sort(Cross, r.xs.items, {}, crossLess);
                 var wind: i32 = 0;
@@ -1020,7 +1052,7 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, opts: Options) Error!Im
     defer gpa.free(row);
     @memset(row, 0);
     var r: Raster = .{ .w = w, .h = h, .px = px, .cov = cov, .spans = spans, .row = row };
-    defer r.xs.deinit(gpa);
+    defer r.deinit(gpa);
 
     var top = styleOf(.{}, &attrs);
     top.m = top.m.then(root);
