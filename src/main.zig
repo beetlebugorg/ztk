@@ -654,52 +654,6 @@ fn finishShot() void {
     };
 }
 
-/// The app that a stop signal ends, for `watchStop`. Null after the end
-/// of the app.
-var stop_app: std.atomic.Value(?*ztk.App) = .init(null);
-/// Set by `onStopSignal`.
-var stop_flag: std.atomic.Value(bool) = .init(false);
-
-/// The count of stop signals.
-var stop_count: std.atomic.Value(u8) = .init(0);
-
-/// SIGTERM and SIGINT with `ZTK_FRAME_STATS`: the event loop ends as at
-/// the close of the last window, so the table of the frames prints. The
-/// handler only sets a flag. `watchStop` wakes the loop. A tool such as
-/// `timeout` sends a signal to the process and to its group, so the
-/// second signal also only sets the flag. The third ends the process.
-fn onStopSignal(sig: std.posix.SIG) callconv(.c) void {
-    stop_flag.store(true, .release);
-    if (stop_count.fetchAdd(1, .monotonic) < 2) return;
-    const code: u8 = @intCast(128 + @backingInt(sig));
-    if (comptime builtin.os.tag == .linux) std.os.linux.exit_group(code) else std.c._exit(code);
-}
-
-/// Wakes the wait of the main thread after a stop signal. A signal
-/// handler cannot call the wake of each backend safely, so this thread
-/// looks at the flag each 20 ms.
-fn watchStop(io: Io) void {
-    while (!stop_flag.load(.acquire)) Io.sleep(io, .fromMilliseconds(20), .awake) catch {};
-    const app = stop_app.load(.acquire) orelse return;
-    app.stop_signal.store(true, .release);
-    app.platform.wake();
-}
-
-/// Installs `onStopSignal` for SIGTERM and SIGINT on Linux and macOS.
-fn stopOnSignal(app: *ztk.App, io: Io) void {
-    if (comptime !(builtin.os.tag == .linux or builtin.os.tag.isDarwin())) return;
-    stop_app.store(app, .release);
-    const t = std.Thread.spawn(.{}, watchStop, .{io}) catch return;
-    t.detach();
-    const act: std.posix.Sigaction = .{
-        .handler = .{ .handler = onStopSignal },
-        .mask = std.posix.sigemptyset(),
-        .flags = 0,
-    };
-    std.posix.sigaction(.TERM, &act, null);
-    std.posix.sigaction(.INT, &act, null);
-}
-
 /// Writes the last frame to the file of `--screenshot`. `exitNow` and the
 /// end of mainHost call it. The first call writes, and the later calls
 /// return.
@@ -1797,9 +1751,9 @@ fn mainHost(init: std.process.Init) !void {
     defer app.deinit();
     app.max_frames = max_frames;
     if (max_frames != null or screenshot != null) app.startCapture();
-    if (want_stats) stopOnSignal(app, io);
+    if (want_stats) ztk.stopsignal.install(app, io);
     // Before `app.deinit`: the watcher thread leaves a freed app alone.
-    defer stop_app.store(null, .release);
+    defer ztk.stopsignal.forget();
     // `tk appdata` and the folder of `game save` on a desktop: the data
     // folders of the user, with the name of the app. A phone backend
     // gives its own folder. An app from a URL gets no folder of the host,

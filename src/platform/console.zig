@@ -122,10 +122,13 @@ var end_on_signal: bool = true;
 /// Gives the console back. It is safe in a signal handler and a panic handler,
 /// and it does nothing when the console is not in graphics mode.
 pub fn restoreNow() void {
-    const fd = restore_fd.swap(-1, .acq_rel);
+    const fd = restore_fd.load(.acquire);
     if (fd < 0) return;
     const host = restore_host orelse return;
+    // The mode changes first: a second signal in this call ends the
+    // process, so it must not see a console that is not back yet.
     _ = host.setMode(host.ctx, fd, restore_mode.load(.acquire));
+    _ = restore_fd.cmpxchgStrong(fd, -1, .acq_rel, .acquire);
 }
 
 const handled = [_]linux.SIG{ .INT, .TERM, .HUP, .QUIT, .ABRT, .SEGV, .BUS, .FPE, .ILL, .TRAP, .SYS, .PIPE, .ALRM, .VTALRM, .PROF, .USR1, .USR2, .XCPU, .XFSZ, .STKFLT, .IO, .PWR };

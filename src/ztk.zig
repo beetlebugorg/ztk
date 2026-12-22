@@ -27,6 +27,7 @@ pub const fbdev = if (direct_enabled) @import("platform/fbdev.zig") else struct 
 pub const kms = if (direct_enabled) @import("platform/kms.zig") else struct {};
 pub const evdev = if (direct_enabled) @import("platform/evdev.zig") else struct {};
 pub const console = if (direct_enabled) @import("platform/console.zig") else @import("platform/console_off.zig");
+pub const stopsignal = @import("stopsignal.zig");
 pub const touch = @import("platform/touch.zig");
 pub const keymap = @import("platform/keymap.zig");
 pub const direct = if (direct_enabled) @import("platform/direct.zig") else @import("platform/direct_off.zig");
@@ -395,6 +396,8 @@ test {
         _ = kms;
         _ = evdev;
         _ = console;
+        _ = stopsignal;
+        if (direct_enabled) _ = @import("tests/stopsignal.zig");
         _ = touch;
         _ = keymap;
         _ = @import("platform/macos/mackeys.zig");
