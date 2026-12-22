@@ -203,6 +203,19 @@ test "callback: wm forget in the Map binding of the frame ends the frame" {
     , "1 .");
 }
 
+test "callback: event generate -warp ends when the binding destroys the widget" {
+    try expectScript(false,
+        \\toplevel .t -width 100 -height 100
+        \\button .t.b
+        \\pack .t.b
+        \\update
+        \\bind .t.b <Motion> {destroy .t}
+        \\event generate .t.b <Motion> -warp 1 -x 5 -y 5
+        \\update
+        \\winfo exists .t
+    , "0");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
