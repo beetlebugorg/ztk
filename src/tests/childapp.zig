@@ -264,3 +264,47 @@ test "child: the event work of a child app counts against the memory limit of th
     try t.expect(parent1 < parent0 + (1 << 20));
     _ = try h.eval("interp delete kid");
 }
+
+test "child: a handler of a background error can delete its own interpreter" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval("set log {}; proc kill {m o} {lappend ::log $m; interp delete c}");
+    // The results of wish 8.6.16 and 9.1.0.
+    for ([_][2][]const u8{
+        .{ "button .b; pack .b; update; bind .b <<A>> {error cb%d}; event generate .b <<A>> -data 1", "cb1" },
+        .{ "after 0 {error ct}", "ct" },
+        .{ "after 0 {error one}; after 0 {error two}", "one" },
+        .{ "after idle {error ci}; after idle {kill late {}}", "late" },
+    }) |c| {
+        _ = try h.eval("set log {}; interp create c; load {} Tk c; interp alias c kill {} kill; c eval {interp bgerror {} kill}");
+        _ = try h.it.setVar("::script", .{ .str = c[0] });
+        _ = try h.eval("c eval $script; update; update");
+        t.expectEqualStrings(c[1], try h.eval("set log")) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+        try t.expectEqualStrings("0", try h.eval("interp exists c"));
+        try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
+    }
+}
+
+test "child: the pass of one app can delete the interpreter of the next one" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval(
+        \\set log {}
+        \\proc kill {n} {interp delete $n; lappend ::log $n}
+        \\foreach n {a b c d} {interp create $n; load {} Tk $n; interp alias $n kill {} kill; interp alias $n note {} lappend ::log}
+        \\b eval {after 0 {kill a}}
+        \\c eval {after 0 {kill d}}
+        \\d eval {after 0 {note late}}
+        \\update; update
+    );
+    try t.expectEqualStrings("a d", try h.eval("set log"));
+    try t.expectEqual(@as(usize, 3), h.app.hub.apps.items.len);
+    try t.expectEqualStrings("0 1 1 0", try h.eval("lmap n {a b c d} {interp exists $n}"));
+}

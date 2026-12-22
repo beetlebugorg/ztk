@@ -2866,16 +2866,24 @@ pub const App = struct {
     /// lays out and draws the windows of its parent.
     fn passAll(app: *App) ztcl.Error!bool {
         var ran = try app.passCharged();
-        if (app.hub.apps.items.len > 1) for (app.hub.apps.items) |a| if (a != app) {
-            if (try a.passCharged()) ran = true;
-        };
+        // A pass can end its own app or another one, so the place in the
+        // list is found again after each pass.
+        const apps = &app.hub.apps;
+        var i: usize = 0;
+        while (i < apps.items.len) {
+            const a = apps.items[i];
+            if (a != app) if (try @import("childapp.zig").pass(app, a)) {
+                ran = true;
+            };
+            if (std.mem.indexOfScalar(*App, apps.items, a)) |at| i = at + 1;
+        }
         return ran;
     }
 
     /// `pass`, with the heap work charged to the interpreter of the app:
     /// an `update` in a child also runs the pass of its parent, and the
     /// loop of the parent runs the pass of each child (ztk#2449).
-    fn passCharged(app: *App) ztcl.Error!bool {
+    pub fn passCharged(app: *App) ztcl.Error!bool {
         if (app.hub.apps.items.len <= 1) return app.pass();
         const childapp = @import("childapp.zig");
         const prev = childapp.chargeTo(app.it);
@@ -3116,6 +3124,7 @@ pub const App = struct {
     /// background error handler.
     pub fn callback(app: *App, script: []const u8) void {
         const it = app.it;
+        if (@import("childapp.zig").deleted(it)) return;
         const saved_frame = it.frame;
         const saved_ns = it.ns;
         const saved_result = it.result;
@@ -3137,6 +3146,7 @@ pub const App = struct {
     /// command; another script runs as its text and `tail` (ztk#2247).
     pub fn callbackWith(app: *App, script: ztcl.Value, tail: []const u8) void {
         const it = app.it;
+        if (@import("childapp.zig").deleted(it)) return;
         if (!it.holdsCommandValue(script)) {
             const text = it.str(script) catch return;
             const all = if (tail.len == 0) text else std.fmt.allocPrint(it.alloc(), "{s} {s}", .{ text, tail }) catch return;
@@ -3201,6 +3211,8 @@ pub const App = struct {
 
     fn queueError(app: *App) !void {
         const it = app.it;
+        // A deleted interpreter reports nothing.
+        if (@import("childapp.zig").deleted(it)) return;
         const gpa = app.gpa;
         const msg = try gpa.dupe(u8, try it.str(it.result));
         errdefer gpa.free(msg);
@@ -3237,7 +3249,7 @@ pub const App = struct {
         app.bg_drop = false;
         defer app.bg_drop = false;
         for (list.items) |e| {
-            if (app.bg_drop) return;
+            if (app.bg_drop or @import("childapp.zig").deleted(it)) return;
             const a = it.alloc();
             const msg = a.dupe(u8, e.msg) catch return;
             const opts = a.dupe(u8, e.opts) catch return;
@@ -3294,6 +3306,7 @@ pub const App = struct {
                 it.ns = saved_ns;
             }
             if (it.callWords(words.items)) |_| return else |err| {
+                if (@import("childapp.zig").deleted(it)) return;
                 // A `break` of the handler drops the error and the others
                 // of this pass.
                 if (err == error.TclBreak) app.bg_drop = true;

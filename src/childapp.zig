@@ -91,6 +91,35 @@ pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8, use: ?i64) ztcl
     };
 }
 
+/// True after `interp delete` of the interpreter or of one above it. It
+/// stays until the last call out of it ends, and runs no more scripts.
+pub fn deleted(it: *const ztcl.Interp) bool {
+    var cur: ?*const ztcl.Interp = it;
+    while (cur) |c| : (cur = c.parent) if (c.doomed) return true;
+    return false;
+}
+
+/// Runs one pass of the app `a` in the loop of `from`. A script of the
+/// pass can delete the interpreter of `a`, for example a handler of
+/// `interp bgerror` that is an alias into the parent. The pass counts as
+/// a call into the interpreter, so ztcl keeps it, and the app, until the
+/// pass is over.
+pub fn pass(from: *App, a: *App) ztcl.Error!bool {
+    const x = a.it;
+    if (x.parent == null) return a.passCharged();
+    x.active += 1;
+    const r = a.passCharged();
+    x.active -= 1;
+    if (x.active == 0 and deleted(x)) {
+        // The end of a call into a deleted interpreter frees it, and an
+        // empty script is such a call.
+        const saved = from.it.result;
+        _ = ztcl.event.runGlobal(from.it, x, "") catch {};
+        from.it.result = saved;
+    }
+    return r;
+}
+
 /// `interp delete` of the child: its app ends, with its windows.
 fn childGone(it: *ztcl.Interp) void {
     const p = it.user orelse return;
