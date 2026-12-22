@@ -547,6 +547,12 @@ TNotebook::tab-disabled {
   opacity: 0.5;
 }
 
+/* The focus of the keyboard: a ring on the selected tab. */
+TNotebook:focus::tab-selected {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
 TNotebook::indicator {
   background-color: var(--accent);
   border-radius: 1px;

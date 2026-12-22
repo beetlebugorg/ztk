@@ -87,13 +87,18 @@ fn walkWidgets(ember: bool) !void {
         const y1 = y + w.geom.h;
         const band = 5;
         const sides = [_][4]i64{ .{ x - band, y - band, x1 + band, y + band }, .{ x - band, y1 - band, x1 + band, y1 + band }, .{ x - band, y - band, x + band, y1 + band }, .{ x1 - band, y - band, x1 + band, y1 + band } };
-        // A notebook draws no ring yet: it needs a design of its own.
-        const ring = !std.mem.startsWith(u8, script, "ttk::notebook");
-        if (ring) for (sides, [_][]const u8{ "top", "bottom", "left", "right" }) |s, name| {
+        // The ring of a notebook is on its selected tab.
+        const tab = std.mem.startsWith(u8, script, "ttk::notebook");
+        if (tab) {
+            if (differs(before, after.pixels, width, height, x, y, x1, y1) < 40) {
+                std.debug.print("{s}: no focus ring: {s}\n", .{ look, script });
+                bad += 1;
+            }
+        } else for (sides, [_][]const u8{ "top", "bottom", "left", "right" }) |s, name| {
             if (differs(before, after.pixels, width, height, s[0], s[1], s[2], s[3]) >= 6) continue;
             std.debug.print("{s}: no focus ring at the {s}: {s}\n", .{ look, name, script });
             bad += 1;
-        };
+        }
         // Tab goes on. A text types a tab, and Control-Tab leaves it, as in Tk.
         const next = if (std.mem.startsWith(u8, script, "text ")) "<Control-Key-Tab>" else "<Key-Tab>";
         var buf: [96]u8 = undefined;
