@@ -1288,6 +1288,50 @@ test "canvas: a view command that keeps the origin calls no scroll command" {
     });
 }
 
+/// `runs Y ?X?`: the dark runs of a row (or of the column X) of the
+/// canvas `.c`, each as its start and its length.
+const runs_proc =
+    \\proc runs {y {x {}}} {
+    \\    image create photo runs_p
+    \\    .c image runs_p
+    \\    set out {}
+    \\    set from {}
+    \\    set n [expr {$x eq {} ? [image width runs_p] : [image height runs_p]}]
+    \\    for {set i 0} {$i <= $n} {incr i} {
+    \\        set dark [expr {$i < $n && [lindex [runs_p get {*}[expr {$x eq {} ? [list $i $y] : [list $x $i]}]] 0] < 128}]
+    \\        if {$dark && $from eq {}} {set from $i}
+    \\        if {!$dark && $from ne {}} {lappend out $from [expr {$i - $from}]; set from {}}
+    \\    }
+    \\    image delete runs_p
+    \\    return $out
+    \\}
+;
+
+test "canvas: -dashoffset starts the dashes in the pattern, also with a negative offset" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(runs_proc);
+    _ = try h.eval(
+        \\canvas .c -width 70 -height 60 -bd 0 -highlightthickness 0 -background white; pack .c; update
+        \\proc dash {offset {dash {10 6}} {width 2}} {.c delete all; .c create line 10 10 60 10 -fill black -dash $dash -dashoffset $offset -width $width; runs 10}
+    );
+    // Each run is a row of the window of wish 8.6.14.
+    try expectAll(&h, &.{
+        .{ "dash 0", "10 10 26 10 42 10 58 2" },
+        .{ "dash 5", "10 5 21 10 37 10 53 7" },
+        .{ "dash -5", "15 10 31 10 47 10" },
+        .{ "dash 25", "10 1 17 10 33 10 49 10" },
+        .{ "dash -25", "10 3 19 10 35 10 51 9" },
+        .{ "dash -100", "14 10 30 10 46 10" },
+        .{ "dash 5 -. 3", "10 13 35 6 53 7" },
+        // A stipple and a transform take the other paths of the painter.
+        .{ ".c itemconfigure all -dash {10 6} -dashoffset 5 -width 2 -transform {1 0 0 1 0 0}; runs 10", "10 5 21 10 37 10 53 7" },
+        // The left side of a rectangle.
+        .{ ".c delete all; .c create polygon 10 10 60 10 60 50 10 50 -fill {} -outline black -dash {10 6} -dashoffset 5 -width 2; runs 10", "9 6 21 10 37 10 53 8" },
+    });
+}
+
 /// An allocator that counts the bytes in use.
 const Counting = struct {
     child: std.mem.Allocator,
