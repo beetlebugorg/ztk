@@ -268,3 +268,46 @@ test "options: an empty -activeforeground, -selectforeground, or -disabledforegr
     _ = try h.eval("destroy .w; text .w -selectforeground {}; .w insert end hello; .w tag add sel 1.0 1.3; pack .w; " ++
         "listbox .l -selectforeground {} -disabledforeground {}; .l insert end a b; .l selection set 0; .l configure -state disabled; pack .l; update");
 }
+
+// The traces configure the widget again while the first configure runs,
+// and the first configure then fails. The expected text is the output of
+// `wish` 8.6.16 (ISSUE-TBD).
+test "options: a failed configure with the same text gives back the text after a nested configure" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("1 aaaaaaaaaaaaaaaa newnew", try h.eval(
+        \\label .l -text aaaaaaaaaaaaaaaa
+        \\trace add variable v write {.l configure -text bbbbbbbbbbb; error x ;#}
+        \\set out [catch {.l configure -text aaaaaaaaaaaaaaaa -textvariable v}]
+        \\lappend out [.l cget -text]
+        \\.l configure -text newnew
+        \\lappend out [.l cget -text]
+    ));
+    // The spinbox puts -to back itself, with `setOne`.
+    try t.expectEqualStrings("1 5.25 10.0 {-from from From 0 5.25}", try h.eval(
+        \\spinbox .s -from 5.25 -to 10
+        \\set out [catch {.s configure -from 5.25 -to 3}]
+        \\lappend out [.s cget -from] [.s cget -to] [.s configure -from]
+    ));
+}
+
+test "options: the error of a write trace does not reach a scale" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("0 0 1 0 3 3", try h.eval(
+        \\trace add variable v write {error x ;#}
+        \\scale .s -to 10
+        \\set out [catch {.s configure -variable v}]
+        \\lappend out [catch {.s configure -to 9}] [info exists v]
+        \\lappend out [catch {.s set 3}] [.s get] $v
+    ));
+    try t.expectEqualStrings("0 7.125 0 4.0 4.0", try h.eval(
+        \\ttk::scale .t -to 10 -value 5.25
+        \\set u 7.125
+        \\trace add variable u write {error x ;#}
+        \\set out [catch {.t configure -variable u -value 5.25}]
+        \\lappend out [.t cget -value] [catch {.t set 4}] [.t get] $u
+    ));
+}

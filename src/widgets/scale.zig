@@ -338,7 +338,7 @@ fn setValue(w: *Widget, v_in: f64, user: bool, animate: bool) ztcl.Error!void {
     const text = try format(w, app.it.alloc(), v);
     if (w.class.ttk) try options.store(w, options.index(w, "-value"), text, .{ .double = v });
     if (d.var_name.len > 0) {
-        try varlink.write(w, d.var_name, text);
+        try writeVar(w, d.var_name, text);
         if (!w.alive()) return;
     }
     const cmd = options.get(w, "-command");
@@ -386,6 +386,12 @@ fn shownValue(w: *Widget) f64 {
     return d.anim_from + (d.value - d.anim_from) * p;
 }
 
+/// Writes the value to the -variable. The error of a write trace goes
+/// away, as in `wish` for `scale` and for `ttk::scale` (ISSUE-TBD).
+fn writeVar(w: *Widget, name: []const u8, value: []const u8) ztcl.Error!void {
+    varlink.write(w, name, value) catch |e| if (e != error.TclError) return e;
+}
+
 fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
     const d = data(w);
     try varlink.rename(w, &d.var_name, name, trace_command);
@@ -398,7 +404,7 @@ fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
         } else |_| {}
     }
     if (w.class.ttk) return;
-    try varlink.write(w, d.var_name, try format(w, w.app.it.alloc(), d.value));
+    try writeVar(w, d.var_name, try format(w, w.app.it.alloc(), d.value));
 }
 
 fn goneResult(w: *Widget) ztcl.Error!void {
@@ -420,7 +426,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             const v = w.opts[i].value;
             d.value = round(w, if (v == .double) v.double else 0);
             d.moving = false;
-            if (d.var_name.len > 0) try varlink.write(w, d.var_name, w.opts[i].text);
+            if (d.var_name.len > 0) try writeVar(w, d.var_name, w.opts[i].text);
         }
     }
     if (!w.alive()) return goneResult(w);
@@ -818,7 +824,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         // The call then fails, and the result stays empty.
         if (w.class.ttk and round(w, v) == data(w).value and data(w).var_name.len > 0) {
             const text = try format(w, it.alloc(), data(w).value);
-            try varlink.write(w, data(w).var_name, text);
+            try writeVar(w, data(w).var_name, text);
         }
         try setValue(w, v, w.class.ttk, false);
         if (w.class.ttk and !w.alive()) return it.fail("{s}", .{""});
@@ -969,7 +975,7 @@ fn cmdScalevar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     // the trace with the variable.
     if (varlink.isUnset(it, argv)) {
         if (w.class.ttk or d.var_name.len == 0) return Value.empty;
-        try varlink.write(w, d.var_name, try format(w, it.alloc(), d.value));
+        try writeVar(w, d.var_name, try format(w, it.alloc(), d.value));
         if (w.alive() and d.var_name.len > 0) varlink.revive(w, d.var_name, trace_command);
         return Value.empty;
     }
