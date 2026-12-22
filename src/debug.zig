@@ -579,7 +579,9 @@ fn level(it: *ztcl.Interp, w: *Widget) ztcl.Error!Value {
         }
     }
     if (sized.items.len > 0) try d.appendSlice(a, &.{ .{ .str = "size" }, try ztcl.value.wrapList(a, sized.items) });
-    if (w.container_manager) |cm| if (cm.propagates) |f| {
+    // Pack and grid can both have data here: the one with content counts.
+    const shares = if (w.shared_manager) |m| (if (m.has_content) |f| f(w) else false) else false;
+    if (if (shares) w.shared_manager else w.container_manager) |cm| if (cm.propagates) |f| {
         try d.appendSlice(a, &.{ .{ .str = "propagate" }, .{ .int = @intFromBool(f(w)) } });
     };
     var notes: std.ArrayList(Value) = .empty;

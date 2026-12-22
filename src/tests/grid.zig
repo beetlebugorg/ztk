@@ -241,3 +241,43 @@ test "grid-speed: a layout pass of 1000 widgets" {
     tst.note("grid-speed: {d:.3} ms for 1000 widgets ({s})", .{ ms, @tagName(@import("builtin").mode) });
     if (@import("builtin").mode == .fast) try t.expect(ms < 1.0);
 }
+
+test "grid: the settings of a container work with the content of pack" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {Frame { border-width: 0; padding: 0 }}
+        \\wm geometry . 300x300
+        \\proc g w { return [winfo x $w],[winfo y $w],[winfo width $w]x[winfo height $w],[winfo ismapped $w] }
+        \\proc new {} {
+        \\    destroy {*}[winfo children .] .c
+        \\    frame .c; place .c -x 0 -y 0 -width 300 -height 300
+        \\    frame .c.a -width 30 -height 20; frame .c.b -width 9 -height 9
+        \\}
+    );
+    // Each expected value is the output of wish 8.6.16.
+    const cases = [_][2][]const u8{
+        .{ "pack .c.a; grid columnconfigure .c 0 -weight 1; grid rowconfigure .c 0 -weight 1; update; g .c.a", "135,0,30x20,1" },
+        .{ "pack .c.a; grid columnconfigure .c 1 -weight 1 -minsize 50; list [grid size .c] [grid columnconfigure .c 1 -weight] [pack slaves .c] [grid slaves .c]", "{2 0} 1 .c.a {}" },
+        .{ "pack .c.a; grid anchor .c center; grid anchor .c", "center" },
+        .{ "pack .c.a; grid propagate .c 0; list [grid propagate .c] [pack propagate .c]", "0 1" },
+        // The settings stay while pack has the content, and count later.
+        .{ "grid columnconfigure .c 0 -weight 1; pack .c.a; grid .c.a; update; g .c.a", "135,0,30x20,1" },
+        // Both have content while one of them does not propagate.
+        .{ "pack .c.a; grid propagate .c 0; grid .c.b; update; list [g .c.a] [g .c.b]", "135,0,30x20,1 0,0,9x9,1" },
+        .{ "grid .c.a; pack propagate .c 0; pack .c.b; update; list [g .c.a] [g .c.b]", "0,0,30x20,1 145,0,9x9,1" },
+        .{ "pack .c.a; grid columnconfigure .c 0 -weight 1; catch {grid .c.b} r; set r", "cannot use geometry manager grid inside .c which already has slaves managed by pack" },
+        .{ "pack .c.a; grid propagate .c 0; grid .c.b; catch {grid propagate .c 1} r; set r", "cannot use geometry manager grid inside .c which already has slaves managed by pack" },
+        // The container of another manager takes the settings too.
+        .{ "panedwindow .c.p; .c.p add [frame .c.p.a -width 30 -height 30]; pack .c.p; grid columnconfigure .c.p 0 -weight 1; update; grid columnconfigure .c.p 0 -weight", "1" },
+        .{ "ttk::notebook .c.n; .c.n add [frame .c.n.a -width 30 -height 30]; pack .c.n; grid columnconfigure .c.n 0 -weight 1; update; winfo ismapped .c.n.a", "1" },
+    };
+    for (cases) |c| {
+        _ = try h.eval("new");
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}

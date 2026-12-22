@@ -479,14 +479,17 @@ pub fn failLoop(it: *ztcl.Interp, w: *const Widget, c: *const Widget) ztcl.Error
     return it.failCode("TK GEOMETRY LOOP", "can't put {s} inside {s}, would cause management loop", .{ w.path, c.path });
 }
 
-/// Makes `m` a manager of the content of `c`. Another manager with
-/// content in `c` gives the message of `wish`. Another manager with no
-/// content lets go of `c` first. As in Tk, pack and grid share a container
-/// while the one that is there does not propagate (packgrid.test).
+/// Gives `m` a slot for its data in `c`: for its content, or for the
+/// settings of a container with no content of `m`, such as the weight of a
+/// column. As in Tk, pack and grid each keep their settings in one
+/// container, and `checkShare` tests whether both can have content there.
+/// They also keep settings in a container with the content of another
+/// manager, such as a notebook. Another manager with no content lets go
+/// of `c` first, and one with content gives the message of `wish`.
 pub fn claim(c: *Widget, m: *const Manager) ztcl.Error!void {
     if (c.container_manager == m or c.shared_manager == m) return;
     const old = c.container_manager orelse return;
-    if (m.shares and old.shares and c.shared_manager == null and !propagatesOf(c, old)) {
+    if (m.shares and c.shared_manager == null and (old.shares or contentOf(c, old))) {
         c.shared_manager = m;
         return;
     }
@@ -499,7 +502,7 @@ pub fn claim(c: *Widget, m: *const Manager) ztcl.Error!void {
 
 /// Checks that `m` can have content in `c`, which it shares with another
 /// manager, while `m` propagates when `on`: the other manager has no
-/// content, or does not propagate.
+/// content, or does not propagate (packgrid.test).
 pub fn checkShare(c: *Widget, m: *const Manager, adding: bool, on: bool) ztcl.Error!void {
     const other = if (c.container_manager == m) c.shared_manager else if (c.shared_manager == m) c.container_manager else null;
     const o = other orelse return;
@@ -517,6 +520,6 @@ pub fn destroyed(w: *Widget) void {
     place.dropData(w);
     if (w.isToplevel()) @import("embed.zig").destroyed(w);
     if (w.container_manager == &@import("embed.zig").manager) @import("embed.zig").containerDestroyed(w);
-    while (w.container_manager) |m| m.release(w);
+    while (w.container_manager orelse w.shared_manager) |m| m.release(w);
     place.releaseContainer(w);
 }
