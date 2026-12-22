@@ -2020,12 +2020,12 @@ pub const App = struct {
         app.platform.vtable.setMinSize(app.platform.ptr, win, want);
     }
 
-    /// Restyles a toplevel when its width crossed a `min-width` or
-    /// `max-width` of a media query. The restyle marks the measure flags,
+    /// Restyles a toplevel when its width or its height crossed a limit of
+    /// a media query, such as `min-width` or `max-height`. The restyle marks the measure flags,
     /// so the relayout loop of `frame` lays the window out again.
     fn mediaCheck(app: *App, top: *widget.Widget, wms: anytype) void {
-        if (app.styles.width_conds.items.len == 0) return;
-        const sig = app.styles.widthSignature(@floatFromInt(@max(top.geom.w, 0)));
+        if (app.styles.size_conds.items.len == 0) return;
+        const sig = app.styles.sizeSignature(.{ @floatFromInt(@max(top.geom.w, 0)), @floatFromInt(@max(top.geom.h, 0)) });
         if (wms.media_sig) |old| if (old == sig) return;
         wms.media_sig = sig;
         markStyleTree(top, true);
@@ -2033,7 +2033,7 @@ pub const App = struct {
     }
 
     fn markStyleTree(w: *widget.Widget, root: bool) void {
-        // Another toplevel has its own width.
+        // Another toplevel has its own size.
         if (!root and w.isToplevel()) return;
         w.dirty.style = true;
         for (w.children.items) |c| markStyleTree(c, false);

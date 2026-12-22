@@ -1,0 +1,1 @@
+- **`@media (min-height: ...)` and `(max-height: ...)` (#835).** A rule can follow the height of the window, as it follows the width: `@media (max-height: 480px)`. A resize that crosses the limit applies the rules again.

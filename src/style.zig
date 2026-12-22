@@ -348,14 +348,16 @@ pub const Style = struct {
     }
 };
 
-/// A width condition of a media query: `min-width` holds from `v` on, and
-/// `max-width` up to `v`.
-pub const WidthCond = struct {
+/// A size condition of a media query on the width or the height of the
+/// toplevel: a minimum holds from `v` on, and a maximum up to `v`.
+pub const SizeCond = struct {
+    height: bool,
     min: bool,
     v: f32,
 
-    pub fn holds(c: WidthCond, width: f32) bool {
-        return if (c.min) width >= c.v else width <= c.v;
+    pub fn holds(c: SizeCond, size: [2]f32) bool {
+        const x = size[@intFromBool(c.height)];
+        return if (c.min) x >= c.v else x <= c.v;
     }
 };
 
@@ -366,6 +368,8 @@ pub const Env = struct {
     /// The width of the toplevel of the widget, in logical pixels. The
     /// style set fills it from the widget (`forWidget`).
     width: f32 = 0,
+    /// Its height.
+    height: f32 = 0,
     platform: []const u8 = "linux",
     root_font_size: f32 = 13,
     /// The size of text of the system (Dynamic Type, the font scale of
@@ -645,9 +649,9 @@ pub const StyleSet = struct {
     has_combinators: bool = false,
     /// True when a selector has an id, so the name of the widget changes the match.
     has_ids: bool = false,
-    /// The width conditions of the media of the sheets, with no repeats:
-    /// the widths where the matched rules can change.
-    width_conds: std.ArrayListUnmanaged(WidthCond) = .empty,
+    /// The size conditions of the media of the sheets, with no repeats:
+    /// the sizes where the matched rules can change.
+    size_conds: std.ArrayListUnmanaged(SizeCond) = .empty,
 
     pub fn init(gpa: std.mem.Allocator) StyleSet {
         return .{ .gpa = gpa, .extra = std.heap.ArenaAllocator.init(gpa) };
@@ -667,7 +671,7 @@ pub const StyleSet = struct {
         s.freeVars();
         s.vars.deinit(s.gpa);
         s.cache.deinit(s.gpa);
-        s.width_conds.deinit(s.gpa);
+        s.size_conds.deinit(s.gpa);
     }
 
     pub fn clearCache(s: *StyleSet) void {
@@ -680,10 +684,12 @@ pub const StyleSet = struct {
         s.cache.clearRetainingCapacity();
         s.has_combinators = false;
         s.has_ids = false;
-        s.width_conds.clearRetainingCapacity();
+        s.size_conds.clearRetainingCapacity();
         for (s.sheets.items) |sh| for (sh.sheet.rules) |rule| {
-            if (rule.media.min_width) |v| s.addWidthCond(.{ .min = true, .v = v });
-            if (rule.media.max_width) |v| s.addWidthCond(.{ .min = false, .v = v });
+            const m = &rule.media;
+            for ([4]?f32{ m.min_width, m.max_width, m.min_height, m.max_height }, 0..) |lim, k| {
+                if (lim) |v| s.addSizeCond(.{ .height = k >= 2, .min = k % 2 == 0, .v = v });
+            }
         };
         for (s.sheets.items) |sh| for (sh.sheet.rules) |rule| for (rule.selectors) |sel| {
             if (sel.compounds.len > 1) s.has_combinators = true;
@@ -693,29 +699,30 @@ pub const StyleSet = struct {
         };
     }
 
-    fn addWidthCond(s: *StyleSet, c: WidthCond) void {
-        for (s.width_conds.items) |x| if (x.min == c.min and x.v == c.v) return;
+    fn addSizeCond(s: *StyleSet, c: SizeCond) void {
+        for (s.size_conds.items) |x| if (std.meta.eql(x, c)) return;
         // With no memory, a condition gets no bit of the signature: the
         // cache can then keep a stale match until the sheets change.
-        s.width_conds.append(s.gpa, c) catch {};
+        s.size_conds.append(s.gpa, c) catch {};
     }
 
-    /// The results of the first 64 width conditions at `width`: two
-    /// widths with the same signature match the same rules.
-    pub fn widthSignature(s: *const StyleSet, width: f32) u64 {
+    /// The results of the first 64 size conditions at `size`: two sizes
+    /// with the same signature match the same rules.
+    pub fn sizeSignature(s: *const StyleSet, size: [2]f32) u64 {
         var sig: u64 = 0;
-        for (s.width_conds.items[0..@min(64, s.width_conds.items.len)], 0..) |c, i| {
-            if (c.holds(width)) sig |= @as(u64, 1) << @intCast(i);
+        for (s.size_conds.items[0..@min(64, s.size_conds.items.len)], 0..) |c, i| {
+            if (c.holds(size)) sig |= @as(u64, 1) << @intCast(i);
         }
         return sig;
     }
 
-    /// `env` with the width of the toplevel of `w` and its color scheme.
+    /// `env` with the size of the toplevel of `w` and its color scheme.
     pub fn forWidget(env: Env, w: *const Widget) Env {
         var e = env;
         var x = w;
         while (!x.isToplevel()) x = x.parent orelse break;
         e.width = @floatFromInt(@max(x.geom.w, 0));
+        e.height = @floatFromInt(@max(x.geom.h, 0));
         e.dark = w.schemeOr(env.dark);
         return e;
     }
@@ -755,9 +762,9 @@ pub const StyleSet = struct {
             @as(u8, @intFromBool(env.more_contrast)) << 3 | @as(u8, @intFromBool(env.less_transparency)) << 4 | @as(u8, @intFromBool(env.less_motion)) << 5 |
             // The scheme of an ancestor above a window with a scheme of its own.
             @as(u8, @intFromBool(w.app.env.dark)) << 6);
-        if (s.width_conds.items.len > 0) {
+        if (s.size_conds.items.len > 0) {
             var sig: [8]u8 = undefined;
-            std.mem.writeInt(u64, &sig, s.widthSignature(env.width), .little);
+            std.mem.writeInt(u64, &sig, s.sizeSignature(.{ env.width, env.height }), .little);
             try out.appendSlice(buf, &sig);
         }
         try out.appendSlice(buf, env.platform);
@@ -1041,6 +1048,8 @@ pub const StyleSet = struct {
         if (m.less_motion) |v| if (v != env.less_motion) return false;
         if (m.min_width) |v| if (env.width < v) return false;
         if (m.max_width) |v| if (env.width > v) return false;
+        if (m.min_height) |v| if (env.height < v) return false;
+        if (m.max_height) |v| if (env.height > v) return false;
         if (m.platform) |p| if (!std.mem.eql(u8, p, env.platform)) return false;
         return true;
     }

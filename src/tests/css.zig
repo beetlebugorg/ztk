@@ -193,6 +193,20 @@ test "css: width and pointer media" {
     try t.expectEqual(@as(usize, 2), s.diagnostics.len);
 }
 
+test "css: height media (#835)" {
+    var s = try parse.parse(t.allocator,
+        \\@media (min-height: 300px) and (max-height: 480px) and (min-width: 0) { Label { color: red } }
+        \\@media (max-height: 10em) { Label { color: blue } }
+        \\@media (min-height: 50%) { Label { color: blue } }
+    );
+    defer s.deinit();
+    try t.expectEqual(@as(usize, 1), s.rules.len);
+    try t.expectEqual(@as(?f32, 300), s.rules[0].media.min_height);
+    try t.expectEqual(@as(?f32, 480), s.rules[0].media.max_height);
+    try t.expectEqual(@as(?f32, 0), s.rules[0].media.min_width);
+    try t.expectEqual(@as(usize, 2), s.diagnostics.len);
+}
+
 test "css: an at-rule is dropped" {
     var s = try parse.parse(t.allocator, "@import \"x.css\"; Label { color: red }");
     defer s.deinit();

@@ -183,6 +183,10 @@ pub const Media = struct {
     /// toplevel of the widget.
     min_width: ?f32 = null,
     max_width: ?f32 = null,
+    /// min-height and max-height, in logical pixels: the height of the
+    /// toplevel of the widget.
+    min_height: ?f32 = null,
+    max_height: ?f32 = null,
     /// pointer: coarse is true (a touch screen), fine is false.
     coarse: ?bool = null,
     /// -ztk-scrollbars: always is true (the scroll bars of the system
@@ -570,6 +574,26 @@ const Parser = struct {
         try p.keyframes.append(p.a, .{ .name = kname, .stops = stops.items });
     }
 
+    /// The limit of a size feature in `m`, or null for another feature.
+    fn sizeFeature(m: anytype, feature: []const u8) ?*?f32 {
+        const eq = std.ascii.eqlIgnoreCase;
+        if (eq(feature, "min-width")) return &m.min_width;
+        if (eq(feature, "max-width")) return &m.max_width;
+        if (eq(feature, "min-height")) return &m.min_height;
+        if (eq(feature, "max-height")) return &m.max_height;
+        return null;
+    }
+
+    /// The value of a size feature: a length in px, or 0 with no unit.
+    fn pxValue(value: Token) ?f32 {
+        const v: f32 = switch (value) {
+            .dimension => |d| if (std.ascii.eqlIgnoreCase(d.unit, "px")) d.value else return null,
+            .number => |n| if (n == 0) 0 else return null,
+            else => return null,
+        };
+        return if (std.math.isFinite(v) and v >= 0) v else null;
+    }
+
     fn mediaCondition(p: *Parser, prelude: []const Token, m: *Media) !bool {
         _ = p;
         var i: usize = 0;
@@ -600,16 +624,8 @@ const Parser = struct {
             while (j < prelude.len and prelude[j] == .whitespace) j += 1;
             if (j >= prelude.len or prelude[j] != .rparen) return false;
             i = j + 1;
-            const is_min = std.ascii.eqlIgnoreCase(feature, "min-width");
-            if (is_min or std.ascii.eqlIgnoreCase(feature, "max-width")) {
-                // A length in px, or 0 with no unit.
-                const v: f32 = switch (value_tok) {
-                    .dimension => |d| if (std.ascii.eqlIgnoreCase(d.unit, "px")) d.value else return false,
-                    .number => |n| if (n == 0) 0 else return false,
-                    else => return false,
-                };
-                if (!std.math.isFinite(v) or v < 0) return false;
-                if (is_min) m.min_width = v else m.max_width = v;
+            if (sizeFeature(m, feature)) |slot| {
+                slot.* = pxValue(value_tok) orelse return false;
                 any = true;
                 continue;
             }

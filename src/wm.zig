@@ -62,8 +62,8 @@ pub const State = struct {
     last_req: geom.Size = .{},
     /// The size of -width and -height at the last window size check.
     last_opt: geom.Size = .{},
-    /// The width signature of the style set at the last layout
-    /// (`StyleSet.widthSignature`): a change restyles the window.
+    /// The size signature of the style set at the last layout
+    /// (`StyleSet.sizeSignature`): a change restyles the window.
     media_sig: ?u64 = null,
     /// On a phone: the backend heard that the background of the window
     /// is dark, for the icons of the system bars over it.
