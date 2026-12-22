@@ -1484,3 +1484,36 @@ test "textw: tag delete sel keeps the selection (ztk#2503)" {
         .{ ".t tag delete sel x; list [.t tag ranges sel] [.t tag names]", "{1.0 1.2} sel" },
     });
 }
+
+test "textw: mark set and mark gravity put the mark at the border of the gravities (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abcdef; foreach m {a b c d} {.t mark set $m 1.4}; proc M {} {set r {}; foreach {k m i} [.t dump -mark 1.4 1.5] {lappend r $m}; return $r}");
+    try expectEvals(&h, &.{
+        .{ "M", "d c b a" },
+        .{ ".t mark gravity b left; M", "b d c a" },
+        .{ ".t mark gravity c right; M", "b c d a" },
+        .{ ".t mark gravity a right; M", "b a c d" },
+        .{ ".t mark gravity d left; M", "b d a c" },
+        .{ ".t mark gravity b left; M", "d b a c" },
+        .{ ".t mark gravity c left; M", "d b c a" },
+        .{ ".t mark set e 1.4; M", "d b c e a" },
+        .{ ".t mark set a 1.4; M", "d b c a e" },
+        .{ ".t mark set d 1.4; M", "b c d a e" },
+        .{ ".t mark next 1.4", "b" },
+        .{ ".t mark previous a", "d" },
+    });
+}
+
+test "textw: a delete turns the order of the right-gravity marks around (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abcdef; proc M {} {set r {}; foreach {k m i} [.t dump -mark 1.0 end] {if {[string length $m] == 1} {lappend r $m}}; return $r}");
+    _ = try h.eval("foreach {m i g} {a 1.1 right b 1.1 left c 1.2 right d 1.2 left e 1.3 right f 1.3 right g 1.3 left h 1.4 right} {.t mark set $m $i; .t mark gravity $m $g}");
+    try expectEvals(&h, &.{
+        .{ "M", "b a d c g f e h" },
+        .{ ".t delete 1.1 1.3; M", "b d g c a f e h" },
+    });
+}

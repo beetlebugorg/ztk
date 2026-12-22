@@ -1,0 +1,1 @@
+- **`text` marks** (ztk#2503): `mark set` and `mark gravity` put the mark after the marks with left gravity and before the marks with right gravity at its index, and a delete gives the marks the order of Tk. So `dump`, `mark next`, and `mark previous` give the marks in the order of Tk.
