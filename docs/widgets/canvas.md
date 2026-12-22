@@ -37,6 +37,70 @@ foreach {text color} {"Fix the login bug" #fde68a "Write the release notes" #bfd
 - `image create photo` reads PNG, GIF, PPM, JPEG, and WebP data from `-data` or a file in the folder of the script. It reads HEIC (HEIF), the photos of an iPhone, through the decoder of the system on macOS, iOS, Android 11 and later, and Windows with the HEIF Image Extensions and HEVC Video Extensions of the Microsoft Store, with the rotation of the photo applied. On Linux, on Windows with no such extensions, and on Android 10, a HEIC file is an error, unless ztk was built with `-Dheif`, which compiles in libheif and libde265 (LGPL-3.0) for these cases ([Dependencies](../references/dependencies.md)).
 - `image create photo` reads SVG too, with a reader of ztk: the subset of icons, such as the images of Tablelist. It draws `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, and `path` (each command, with the curves and the arcs), with fills, strokes, opacity, `transform`, `viewBox`, and the properties of a `g`; gradients, text, masks, and filters are not drawn. `-format {svg -scale S}` sets the size, as Tk 9 has it, with `-dpi`, `-scaletowidth`, and `-scaletoheight` too. The size is the `width` and `height` of the file in px at 96 dpi, else its `viewBox`.
 
+## Groups
+
+An item of the type `group` holds other items. `-parent` puts a new item into a group, and `group add` puts items into it later. `raise`, `lower`, and `delete` with the group act on all its items, and `pick -group` gives the group at a point. The reference has the rules in the subcommand `group` of [canvas](../reference/canvas.tcl).
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+canvas .c -width 200 -height 120
+pack .c
+set house [.c create group]
+.c create rectangle 40 50 120 100 -fill beige -parent $house
+.c create polygon 30 50 80 15 130 50 -fill brown -parent $house
+.c create oval 100 20 160 80 -fill gold
+.c raise $house
+set top [.c pick 80 80 -group]
+```
+
+<!-- tab: Zig -->
+
+```zig
+const board = try ztk.Canvas.create(&ui, ui.root(), .{ .width = 200, .height = 120 });
+try board.pack(.{});
+const c = board.widget;
+const house = try c.canvasCreateItem(.{ .kind = "group", .coords = "" });
+_ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "40 50 120 100", .fill = "beige", .parent = house });
+_ = try c.canvasCreateItem(.{ .kind = "polygon", .coords = "30 50 80 15 130 50", .fill = "brown", .parent = house });
+_ = try c.canvasCreateItem(.{ .kind = "oval", .coords = "100 20 160 80", .fill = "gold" });
+try c.canvasRaise(house);
+const top = try c.canvasPick(.{ .x = 80, .y = 80, .group = true });
+```
+
+<!-- tab: Go -->
+
+```go
+c, _ := ztk.NewCanvas(ztk.Root(), ztk.CanvasOptions{Width: ztk.Ptr(200), Height: ztk.Ptr(120)})
+c.Pack(ztk.Pack{})
+house, _ := c.CanvasCreateItem("group", "", ztk.CanvasItem{})
+c.CanvasCreateItem("rectangle", "40 50 120 100", ztk.CanvasItem{Fill: ztk.Ptr("beige"), Parent: ztk.Ptr(house)})
+c.CanvasCreateItem("polygon", "30 50 80 15 130 50", ztk.CanvasItem{Fill: ztk.Ptr("brown"), Parent: ztk.Ptr(house)})
+c.CanvasCreateItem("oval", "100 20 160 80", ztk.CanvasItem{Fill: ztk.Ptr("gold")})
+c.CanvasRaise(house)
+top, _ := c.CanvasPick(80, 80, ztk.CanvasPick{Group: ztk.Ptr(true)})
+```
+
+<!-- tab: Rust -->
+
+```rust
+let board = ztk.canvas(&ztk.root(), CanvasOptions { width: Some(200), height: Some(120), ..Default::default() })?;
+board.w.pack(Pack::default())?;
+let c = &board.w;
+let house = c.canvas_create_item("group", "", CanvasItem::default())?;
+c.canvas_create_item("rectangle", "40 50 120 100", CanvasItem { fill: Some("beige".into()), parent: Some(house.clone()), ..Default::default() })?;
+c.canvas_create_item("polygon", "30 50 80 15 130 50", CanvasItem { fill: Some("brown".into()), parent: Some(house.clone()), ..Default::default() })?;
+c.canvas_create_item("oval", "100 20 160 80", CanvasItem { fill: Some("gold".into()), ..Default::default() })?;
+c.canvas_raise(&house)?;
+let top = c.canvas_pick(80.0, 80.0, CanvasPick { group: Some(true), ..Default::default() })?;
+```
+
+<!-- end tabs -->
+
+`move`, `scale`, `rotate`, `-state`, and the bindings do not follow a group yet: use a tag of the items for them.
+
 ## Showcase: the spreadsheet
 
 ![A spreadsheet with a menu bar, a formula bar, number formats, and a grid of costs by quarter with totals and error cells](../site/shots/spreadsheet-light.png)

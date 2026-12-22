@@ -36,6 +36,7 @@ const std = @import("std");
 const ztcl = @import("ztcl");
 const Widget = @import("../widget.zig").Widget;
 const canvas = @import("canvas.zig");
+const groups = @import("groups.zig");
 const search = @import("search.zig");
 const extent = @import("extent.zig");
 const options = @import("../options.zig");
@@ -182,6 +183,51 @@ pub fn placeNew(w: *Widget, item: *ItemT) !void {
     d.order.remove(gpa, item);
     const res = if (under) |u| d.order.insertNext(gpa, u, item, true) else d.order.prepend(gpa, item);
     res catch unreachable;
+}
+
+/// True when the canvas has a layer with this id.
+pub fn exists(w: *const Widget, id: u8) bool {
+    const s = canvas.dataOf(w).layers orelse return id == 0;
+    return id < s.rank.items.len and s.rank.items[id] != Set.none;
+}
+
+/// True when an item of the layer `id` can be just above `lo` and just
+/// below `hi`: the order goes through the layers from the bottom.
+pub fn fits(w: *const Widget, lo: *const ItemT, hi: ?*const ItemT, id: u8) bool {
+    const s = canvas.dataOf(w).layers orelse return id == 0;
+    if (!exists(w, id)) return false;
+    const r = s.rank.items[id];
+    if (hi) |x| if (r > s.rank.items[x.pos.layer]) return false;
+    return s.rank.items[lo.pos.layer] <= r;
+}
+
+const UpTo = struct {
+    rank: []const u16,
+    /// One more than the rank of the top layer.
+    end: u16,
+
+    fn holds(c: UpTo, x: *const ItemT) bool {
+        groups.count(1);
+        return c.rank[x.pos.layer] < c.end;
+    }
+};
+
+/// The top item of the layer `id` and of the layers below it, or null.
+/// The order is sorted by layer, so this is a binary search.
+pub fn topUpTo(w: *Widget, id: u8) ?*ItemT {
+    const d = canvas.dataOf(w);
+    const s = d.layers orelse {
+        var it = d.order.reverse();
+        return it.next();
+    };
+    return d.order.lastOfPrefix(UpTo{ .rank = s.rank.items, .end = s.rank.items[id] + 1 }, UpTo.holds);
+}
+
+/// The top item of the layers below the layer `id`, or null.
+pub fn underOf(w: *Widget, id: u8) ?*ItemT {
+    const d = canvas.dataOf(w);
+    const s = d.layers orelse return null;
+    return d.order.lastOfPrefix(UpTo{ .rank = s.rank.items, .end = s.rank.items[id] }, UpTo.holds);
 }
 
 /// The top item (`up`) or the bottom item of the layer `id`, or null.
@@ -437,6 +483,12 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         const list = try search.matching(w, it, rest[0]);
         const id = s.list.items[try layerArg(s, it, rest[1])].id;
         if (list.len == 0) return Value.empty;
+        if (d.parents.count() > 0) {
+            // An item leaves its group, and a group moves with its items.
+            try groups.toLayer(w, it, list, id);
+            canvas.changed(w);
+            return Value.empty;
+        }
         // The items leave their places and go to the top of the layer,
         // in their display order.
         try search.sortByOrder(d, a, list);

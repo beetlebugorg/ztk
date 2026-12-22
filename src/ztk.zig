@@ -569,6 +569,7 @@ test {
         _ = @import("tests/menu.zig");
         _ = @import("tests/popover.zig");
         _ = @import("tests/canvas.zig");
+        _ = @import("tests/canvas_groups.zig");
         _ = @import("canvas/tags.zig");
         _ = @import("canvas/items.zig");
         _ = @import("canvas/tkps.zig");

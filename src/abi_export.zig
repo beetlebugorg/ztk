@@ -598,6 +598,17 @@ fn positionalOf(comptime O: type) usize {
     }
 }
 
+/// True for a field of `O` that is one word with no value (`Spec.flags`).
+fn isFlag(comptime O: type, comptime n: []const u8) bool {
+    comptime {
+        @setEvalBranchQuota(1_000_000);
+        for (api.calls) |c| if (c.Options == O) {
+            for (c.flags) |f| if (std.mem.eql(u8, f, n)) return true;
+        };
+        return false;
+    }
+}
+
 /// The names of the option pairs of `O`: the fields after the positional ones.
 fn restNames(comptime O: type) []const [:0]const u8 {
     return @typeInfo(O).@"struct".field_names[positionalOf(O)..];
@@ -647,6 +658,10 @@ fn callPairs(comptime O: type, ui: *Ui, o: *const CallOptions(O), h: u64, ws: *W
     inline for (comptime restNames(O)) |n| {
         if (comptime api.Widget.padBase(n) != null) continue;
         const t = "-" ++ comptime tkName(n);
+        if (comptime isFlag(O, n)) {
+            if (@field(o, "set_" ++ n) and @field(o, n)) try ws.add(.{ .str = t });
+            continue;
+        }
         const second = comptime api.Widget.padSecond(@TypeOf(o.*), n);
         const done = if (second) |s| blk: {
             if (!@field(o, "set_" ++ s)) break :blk false;

@@ -610,7 +610,7 @@ const Pen = struct {
             // A window shows its own pixels on the screen; the page has
             // no part of it.
             // The PostScript of a path is ticket C2 (ztk#1249).
-            .window, .path, .picture => {},
+            .window, .path, .picture, .group => {},
         }
     }
 

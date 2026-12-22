@@ -9,8 +9,11 @@
 //! coords, move, moveto, scale, rotate, transform, path reverse, and the
 //! text subcommands on an item with no text), `config` (itemconfigure
 //! with a value, addtag, dtag, and the text subcommands on a text item),
-//! and `order` (raise, lower). `layer` and `group` come with those
-//! subcommands. A change of a paint (`CANVAS paint configure`) names no
+//! `order` (raise, lower), and `group` (the group of the item, or its place
+//! in it: `group add`, `remove`, and `ungroup`, `layer set`, and a raise or a lower that
+//! puts the item into another group). `layer` comes with its subcommand. A
+//! delete of a group records each item under it. `move`, `scale`, and
+//! `rotate` change no coordinates of a group, so they record none. A change of a paint (`CANVAS paint configure`) names no
 //! item.
 // Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
@@ -21,6 +24,7 @@ const ztcl = @import("ztcl");
 const Value = ztcl.Value;
 const Widget = @import("../widget.zig").Widget;
 const canvas = @import("canvas.zig");
+const groups = @import("groups.zig");
 const history = @import("history.zig");
 const ItemT = canvas.ItemT;
 const search = @import("search.zig");
@@ -120,8 +124,9 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
 }
 
 /// The items that the subcommand of ARGV changes and the kind of the
-/// change, found before it runs: a delete takes its items away.
-const Plan = struct { items: []*ItemT, kind: Kind, text: bool = false };
+/// change, found before it runs: a delete takes its items away. `gone`
+/// is the group that `group ungroup` deletes.
+const Plan = struct { items: []*ItemT, kind: Kind, text: bool = false, gone: ?*ItemT = null };
 
 fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
     const sub = try it.str(argv[1]);
@@ -130,7 +135,12 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
     if (eql(u8, sub, "delete")) {
         var all: std.ArrayList(*ItemT) = .empty;
         for (args) |v| for (try search.matching(w, it, v)) |item| if (!item.deleted) try all.append(it.alloc(), item);
-        return .{ .items = all.items, .kind = .delete };
+        const d = canvas.dataOf(w);
+        if (d.parents.count() == 0) return .{ .items = all.items, .kind = .delete };
+        // Each item one time, for each TAGORID that has it or a group
+        // above it.
+        try search.sortByOrder(d, it.alloc(), all.items);
+        return .{ .items = try groups.expand(d, it.alloc(), all.items), .kind = .delete };
     }
     if (args.len == 0) return null;
     const one = struct {
@@ -143,6 +153,27 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
     if (eql(u8, sub, "itemconfigure")) return if (args.len >= 3) try one(w, it, args[0], .config) else null;
     if (eql(u8, sub, "dtag")) return try one(w, it, args[0], .config);
     if (eql(u8, sub, "addtag")) return if (args.len >= 2) .{ .items = try search.findItems(w, it, args[1..], "addtag"), .kind = .config } else null;
+    if (eql(u8, sub, "group")) {
+        // A command that fails for its words has no plan: INNER gives the
+        // error.
+        if (args.len < 2) return null;
+        const d = canvas.dataOf(w);
+        const op = try it.str(args[0]);
+        if (eql(u8, op, "add") and args.len >= 3) return .{ .items = try groups.tops(d, it.alloc(), try search.matching(w, it, args[2])), .kind = .group };
+        if (eql(u8, op, "remove")) return .{ .items = try groups.removed(w, it, args[1]), .kind = .group };
+        if (eql(u8, op, "ungroup")) {
+            const g = for (try search.matching(w, it, args[1])) |x| {
+                if (x.type == .group) break x;
+            } else return null;
+            return .{ .items = try std.mem.concat(it.alloc(), *ItemT, &.{ try groups.children(d, it.alloc(), g), &.{g} }), .kind = .group, .gone = g };
+        }
+        return null;
+    }
+    if (eql(u8, sub, "layer")) {
+        // An item leaves its group. The history records no layer.
+        if (args.len != 3 or !eql(u8, try it.str(args[0]), "set")) return null;
+        return .{ .items = try groups.removed(w, it, args[1]), .kind = .group };
+    }
     if (eql(u8, sub, "raise") or eql(u8, sub, "lower")) return try one(w, it, args[0], .order);
     if (eql(u8, sub, "insert") or eql(u8, sub, "dchars") or eql(u8, sub, "rchars") or eql(u8, sub, "imove")) {
         var p = try one(w, it, args[0], .coords);
@@ -171,13 +202,14 @@ pub fn around(
 ) ztcl.Error!?Value {
     const d = canvas.dataOf(w);
     const hist = d.history.records();
+    if (hist) d.history.batch +%= 1;
     if (d.quiet or !(d.changes.on or hist) or argv.len < 2) return inner(w, it, argv);
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "create")) {
         const r = try inner(w, it, argv);
         if (r) |v| if (it.int(v)) |id| {
             record(w, @intCast(id), .create);
-            if (hist) try history.after(w, it, @intCast(id));
+            if (hist) try history.after(w, it, @intCast(id), true);
         } else |_| {};
         return r;
     }
@@ -185,26 +217,49 @@ pub fn around(
         const what = try it.str(argv[2]);
         const conf = std.mem.eql(u8, what, "configure");
         const conf_ids: []const Value = if (conf) try it.list(argv[3]) else &.{};
-        if (hist) for (conf_ids) |v| try history.before(w, it, @intCast(try it.int(v)));
-        const r = try inner(w, it, argv);
+        const nums = try it.alloc().alloc(u32, if (hist) conf_ids.len else 0);
+        if (hist) for (conf_ids, nums) |v, *n| {
+            n.* = @intCast(try it.int(v));
+        };
+        const from = d.history.open.items.len;
+        if (hist) try history.begin(w, it, nums, false);
+        const r = inner(w, it, argv) catch |e| {
+            if (hist) history.settle(w, it, from, nums, false);
+            return e;
+        };
         if (std.mem.eql(u8, what, "create")) {
             if (r) |v| {
                 const ends = try it.list(v);
                 var id = try it.int(ends[0]);
                 while (id <= try it.int(ends[1])) : (id += 1) {
                     record(w, @intCast(id), .create);
-                    if (hist) try history.after(w, it, @intCast(id));
+                    if (hist) try history.after(w, it, @intCast(id), true);
                 }
             }
         } else if (conf) {
             for (conf_ids) |v| {
                 record(w, @intCast(try it.int(v)), .config);
-                if (hist) try history.after(w, it, @intCast(try it.int(v)));
+                if (hist) try history.after(w, it, @intCast(try it.int(v)), false);
             }
         }
         return r;
     }
-    const p = try plan(w, it, argv);
+    var p = try plan(w, it, argv);
+    if (p) |*pl| if (pl.kind == .coords) {
+        var n: usize = 0;
+        for (pl.items) |item| if (item.type != .group) {
+            n += 1;
+        };
+        if (n < pl.items.len) {
+            const kept = try it.alloc().alloc(*ItemT, n);
+            n = 0;
+            for (pl.items) |item| if (item.type != .group) {
+                kept[n] = item;
+                n += 1;
+            };
+            pl.items = kept;
+        }
+    };
     // The ids before the run: a deleted item can go back to a free list.
     const ids: []u32 = if (p) |pl| try it.alloc().alloc(u32, pl.items.len) else &.{};
     var kinds: []Kind = &.{};
@@ -212,12 +267,24 @@ pub fn around(
         kinds = try it.alloc().alloc(Kind, pl.items.len);
         for (pl.items, ids, kinds) |item, *id, *k| {
             id.* = item.id;
-            k.* = if (pl.text and item.type == .text) .config else pl.kind;
+            k.* = if (pl.text and item.type == .text) .config else if (pl.gone == item) .delete else pl.kind;
         }
     }
-    if (hist) for (ids) |id| try history.before(w, it, id);
-    const r = try inner(w, it, argv);
+    // The groups before a raise or a lower, which can change them.
+    var up: []u32 = &.{};
+    if (p) |pl| if (pl.kind == .order and d.parents.count() > 0) {
+        up = try it.alloc().alloc(u32, pl.items.len);
+        for (pl.items, up) |item, *u| u.* = groups.parentId(d, item);
+    };
+    const from = d.history.open.items.len;
+    const placed = if (p) |pl| pl.kind == .order or pl.kind == .group or pl.kind == .delete else false;
+    if (hist) try history.begin(w, it, ids, placed);
+    const r = inner(w, it, argv) catch |e| {
+        if (hist) history.settle(w, it, from, ids, placed);
+        return e;
+    };
     for (ids, kinds) |id, k| record(w, id, k);
-    if (hist) for (ids) |id| try history.after(w, it, id);
+    for (up, ids[0..up.len]) |u, id| if (u != d.parents.get(id) orelse 0) record(w, id, .group);
+    if (hist) for (ids) |id| try history.after(w, it, id, placed);
     return r;
 }

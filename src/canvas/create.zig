@@ -8,6 +8,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const groups = @import("groups.zig");
 const options = @import("../options.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const ztcl = @import("ztcl");
@@ -485,6 +486,7 @@ pub fn expectCoords(it: *ztcl.Interp, t: items.Type, n: usize) ztcl.Error!void {
             if (n < 4) return failCoords(it, t, "wrong # coordinates: expected at least 4, got {d}", .{n});
         },
         .polygon => if (n % 2 == 1) return failCoords(it, t, "wrong # coordinates: expected an even number, got {d}", .{n}),
+        .group => if (n != 0) return failCoords(it, t, "wrong # coordinates: expected 0, got {d}", .{n}),
         .path => {
             if (n % 2 == 1) return failCoords(it, t, "wrong # coordinates: expected an even number, got {d}", .{n});
             if (n < 2) return failCoords(it, t, "wrong # coordinates: expected at least 2, got {d}", .{n});
@@ -517,6 +519,7 @@ pub fn checkCoordWords(it: *ztcl.Interp, t: items.Type, words: []const Value) zt
         },
         .polygon => if (n % 2 == 1) return failCoords(it, t, "wrong # coordinates: expected an even number, got {d}", .{n}),
         .path => {},
+        .group => if (n != 0) return failCoords(it, t, "wrong # coordinates: expected 0, got {d}", .{n}),
         else => if (listed) {
             if (n != 2) return failCoords(it, t, "wrong # coordinates: expected 2, got {d}", .{n});
         } else if (n != 2) return failCoords(it, t, "wrong # coordinates: expected 0 or 2, got {d}", .{n}),
@@ -566,6 +569,27 @@ pub fn typeArg(it: *ztcl.Interp, v: Value) ztcl.Error!items.Type {
     return ty.?;
 }
 
+/// The options of a `create` with `-parent GROUP` taken out, and the id
+/// of that group, or 0 for none. An empty GROUP is the top.
+fn takeParent(w: *Widget, it: *ztcl.Interp, pairs: []const Value) ztcl.Error!struct { rest: []const Value, parent: u32 } {
+    const at = for (0..(pairs.len + 1) / 2) |k| {
+        if (std.mem.eql(u8, try it.str(pairs[2 * k]), "-parent")) break 2 * k;
+    } else return .{ .rest = pairs, .parent = 0 };
+    var rest: std.ArrayListUnmanaged(Value) = .empty;
+    try rest.appendSlice(it.alloc(), pairs[0..at]);
+    var parent: u32 = 0;
+    var k = at;
+    while (k < pairs.len) : (k += 2) {
+        if (!std.mem.eql(u8, try it.str(pairs[k]), "-parent")) {
+            try rest.appendSlice(it.alloc(), pairs[k..@min(k + 2, pairs.len)]);
+            continue;
+        }
+        if (k + 1 >= pairs.len) return it.failCode("TK VALUE_MISSING", "value for \"-parent\" missing", .{});
+        parent = if ((try it.str(pairs[k + 1])).len == 0) 0 else (try groups.groupArg(w, it, pairs[k + 1])).id;
+    }
+    return .{ .rest = rest.items, .parent = parent };
+}
+
 pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = dataOf(w);
     const gpa = w.app.gpa;
@@ -574,7 +598,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     const t = try typeArg(it, argv[2]);
     // Tk asks for the coordinates with the type as the script wrote it
     // (tkCanvas.c, CanvasWidgetCmd).
-    if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} create {s} coords ?arg ...?\"", .{ w.path, tname });
+    if (argv.len < 4 and t != .group) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} create {s} coords ?arg ...?\"", .{ w.path, tname });
     // The id goes to the item before its coordinates and options: a
     // create that fails on them uses an id, as in Tk.
     const id = if (d.reuse_id) |r| r else blk: {
@@ -610,6 +634,8 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         try readCoords(w, it, argv[3..end], &cs);
     }
     try expectCoords(it, t, cs.items.len);
+    const opts = try takeParent(w, it, argv[end..]);
+    if (t == .group and opts.parent != 0) try groups.checkLevels(d, it, null, d.store.get(opts.parent).?);
     const st = try styles_mod.Table.draft(gpa, t, w.app.scaling, null);
     const item = d.store.add(gpa, .{ .id = id, .type = t, .style = st }) catch |e| {
         d.styles.release(gpa, st);
@@ -640,10 +666,13 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     // The style stays private until `configureItem` sets the options, and
     // its `reparse` then shares it.
     parseStyle(w, item.style);
-    try configureItem(w, it, item, argv[end..]);
+    try configureItem(w, it, item, opts.rest);
+    // A script that the options ran can delete the group.
+    if (opts.parent != 0 and d.store.get(opts.parent) == null) return it.fail("group {d} doesn't exist", .{opts.parent});
     try d.order.append(gpa, item);
     errdefer d.order.remove(gpa, item);
-    try @import("layers.zig").placeNew(w, item);
+    errdefer _ = d.parents.remove(item.id);
+    if (opts.parent != 0) try groups.placeNew(w, item, opts.parent) else try @import("layers.zig").placeNew(w, item);
     try d.store.bind(gpa, item);
     if (item.type == .window) d.windows += 1;
     canvas.testDamage(w, item);
@@ -660,6 +689,7 @@ pub fn keepChord(w: *Widget, it: *ztcl.Interp, item: *ItemT) !void {
 pub fn deleteItem(w: *Widget, item: *ItemT) void {
     const d = dataOf(w);
     _ = d.arc_chords.remove(item.id);
+    if (d.parents.count() > 0) _ = d.parents.remove(item.id);
     if (item.type == .image) image_mod.testUse(w.app, item.style.attr.image, "free");
     canvas.testDamage(w, item);
     const gpa = w.app.gpa;
