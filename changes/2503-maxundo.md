@@ -1,0 +1,1 @@
+- **`text` `-maxundo`** (ztk#2503): `configure` drops the oldest undo steps at once, as in Tk, not at the next edit.

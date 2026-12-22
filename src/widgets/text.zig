@@ -510,6 +510,8 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
             for (peers(w)) |p| if (p != w) options.store(p, i, s.text, s.value) catch return error.OutOfMemory;
         }
     }
+    const max = maxUndo(w);
+    if (max > 0) rawData(w).undo.trim(w.app.gpa, max);
     if (std.mem.indexOfScalar(usize, changed_opts, undo_i) != null) undoStackChanged(w);
     // A negative space of `-spacing1`, `-spacing2`, or `-spacing3` is 0,
     // as in Tk.

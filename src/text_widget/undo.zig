@@ -102,7 +102,7 @@ pub const Stack = struct {
 
     /// Drops the oldest compound actions past `max`. The position stays:
     /// the last action stays.
-    fn trim(s: *Stack, gpa: std.mem.Allocator, max: i64) void {
+    pub fn trim(s: *Stack, gpa: std.mem.Allocator, max: i64) void {
         var groups: i64 = 0;
         var k = s.undo.items.len;
         var in_group = false;
