@@ -580,6 +580,7 @@ test {
         _ = @import("canvas/spatial.zig");
         _ = @import("canvas/xform.zig");
         _ = @import("draw/pathdata.zig");
+        _ = @import("draw/crossings.zig");
         _ = @import("draw/svg.zig");
         _ = @import("draw/pdf.zig");
         _ = @import("draw/glyphs.zig");

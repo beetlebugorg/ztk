@@ -103,3 +103,11 @@ The matrix from linear sRGB to linear Display P3 comes from the primaries and th
 `src/draw/earcut.zig` makes the triangles of a polygon with holes. It comes from `src/layout/earcut.zig` of [charttable](https://github.com/beetlebugorg/charttable) (MIT, the same author), a port of [earcut](https://github.com/mapbox/earcut) by Mapbox (ISC license): rings as linked lists, the hole bridges of David Eberly ("Triangulation by Ear Clipping", Geometric Tools, 2002), a z-order hash for the ear test, and three stages that repair a ring that crosses itself.
 
 `src/draw/stroke.zig` makes the triangles of a stroke. It comes from `src/layout/line.zig` of charttable, with the joins, the caps, and the dash cuts of [lookout-marine](https://github.com/beetlebugorg/lookout-marine) (MIT, the same author). A vertex has an anchor on the line and an offset in pixels, so a transform of the anchors keeps the width of the line.
+
+## The crossings of the segments of a path
+
+John D. Hobby, "Practical segment intersection with finite precision output", Computational Geometry 13 (1999), and Leonidas J. Guibas and David H. Marimont, "Rounding arrangements dynamically" (1998), describe snap rounding: each crossing goes to a point of a grid, and a segment that passes a point closely goes through that point.
+
+**License:** Papers
+
+**How ztk uses it:** `src/draw/crossings.zig` splits the chords of the paths on a grid of whole numbers with this idea, and repeats the pass until no chord crosses another. The implementer knew the idea and did not read the two papers for this work. ztk has its own code and has no code of a clipping library.
