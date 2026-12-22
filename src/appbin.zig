@@ -237,7 +237,7 @@ test "appbin: ztk::style load reads a style sheet of the app" {
     const a = arena.allocator();
     const zip = try payload(a, &.{ .{ .name = "app.tcl", .data = "" }, .{ .name = "look.css", .data = "Button { color: #ff0000 }" } }, "", null);
     const Harness = @import("testing.zig").Harness;
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = false;

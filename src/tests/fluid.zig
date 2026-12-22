@@ -78,7 +78,7 @@ fn pixelBecomes(h: *Harness, path: []const u8, want: u24) u24 {
 }
 
 test "fluid: a keyframe animation moves while the script is busy" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try initThreaded(&h);
     defer h.deinit();
     _ = try h.eval(
@@ -95,7 +95,7 @@ test "fluid: a keyframe animation moves while the script is busy" {
 }
 
 test "fluid: a color of ztk::animate moves while the script is busy" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try initThreaded(&h);
     defer h.deinit();
     _ = try h.eval(
@@ -111,7 +111,7 @@ test "fluid: a color of ztk::animate moves while the script is busy" {
 }
 
 test "fluid: the knob of a switch moves while the script is busy" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try initThreaded(&h);
     defer h.deinit();
     _ = try h.eval(
@@ -143,7 +143,7 @@ fn knobMovesFrom(h: *Harness, old: f32) f32 {
 }
 
 test "fluid: the slider of a scale follows the pointer while the script is busy" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try initThreaded(&h);
     defer h.deinit();
     _ = try h.eval("scale .s -from 0 -to 100 -orient horizontal -length 200 -showvalue 0; pack .s -padx 10 -pady 10; update; .s set 20; update");
@@ -195,7 +195,7 @@ test "fluid: inline mode moves an animation of the last frame with advance" {
 }
 
 test "fluid: a toplevel takes a render thread from the pool and gives it back" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try initThreaded(&h);
     defer h.deinit();
     try t.expectEqual(@as(usize, 1), h.app.render_pool.items.len);

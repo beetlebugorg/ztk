@@ -43,7 +43,7 @@ fn login(dark: bool, name: []const u8) !void {
     const ct = @import("../platform/macos/coretext.zig");
     const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
     defer c.deinit();
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = dark;
@@ -106,7 +106,7 @@ fn controls(dark: bool, name: []const u8) !void {
     const ct = @import("../platform/macos/coretext.zig");
     const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
     defer c.deinit();
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = dark;
@@ -138,7 +138,7 @@ test "aqua look: a selected segment stays inside its cell" {
     const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
     defer c.deinit();
     for ([_]bool{ false, true }) |dark| for ([_]f32{ 1, 2 }) |scale| for ([_][]const u8{ "d", "w" }) |sel| {
-        var h: Harness = undefined;
+        var h: Harness = .unset;
         h.render_mode = .inline_draw;
         h.animations = false;
         h.dark = dark;
@@ -198,7 +198,7 @@ test "aqua look: the Tree tab of the gallery in dark" {
     const ct = @import("../platform/macos/coretext.zig");
     const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
     defer c.deinit();
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = true;
@@ -228,7 +228,7 @@ fn look(dark: bool, path: []const u8) !void {
     const ct = @import("../platform/macos/coretext.zig");
     const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
     defer c.deinit();
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = dark;
@@ -273,7 +273,7 @@ test "aqua look: the platform sheet of macOS" {
     const ct = @import("../platform/macos/coretext.zig");
     const c = ct.CoreText.init(t.allocator) orelse return error.SkipZigTest;
     defer c.deinit();
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     try h.initFull(null, "macos", c.backend());
     defer h.deinit();

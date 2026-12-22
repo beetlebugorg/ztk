@@ -1441,7 +1441,7 @@ test "font load reads a font file of the app folder, and its family selects it (
     try tmp.dir.writeFile(t.io, .{ .sub_path = "outside.ttf", .data = regular });
     var buf: [512]u8 = undefined;
     const n = try tmp.dir.realPathFile(t.io, "app", &buf);
-    var h: testing_h.Harness = undefined;
+    var h: testing_h.Harness = .unset;
     try h.initWith(buf[0..n]);
     defer h.deinit();
     // The family of the name table, or the name of -family.
@@ -1537,7 +1537,7 @@ test "@font-face loads the font files of a sheet, and its family selects them (#
     });
     var buf: [512]u8 = undefined;
     const n = try tmp.dir.realPathFile(t.io, "app", &buf);
-    var h: testing_h.Harness = undefined;
+    var h: testing_h.Harness = .unset;
     try h.initWith(buf[0..n]);
     defer h.deinit();
     // A url is beside the sheet; the first url that loads counts.
@@ -1568,7 +1568,7 @@ test "@font-face with font-smooth: never draws a pixel font: full and empty pixe
     try tmp.dir.writeFile(t.io, .{ .sub_path = "app/px.ttf", .data = regular });
     var buf: [512]u8 = undefined;
     const n = try tmp.dir.realPathFile(t.io, "app", &buf);
-    var h: testing_h.Harness = undefined;
+    var h: testing_h.Harness = .unset;
     try h.initWith(buf[0..n]);
     defer h.deinit();
     const id = try h.eval("ztk::style add {@font-face { font-family: Px; src: url(px.ttf); font-smooth: never }\n@font-face { font-family: Soft; src: url(px.ttf); font-smooth: auto }}");

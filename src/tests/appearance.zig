@@ -113,7 +113,7 @@ test "appearance: wm attributes -topmost and -fullscreen take booleans" {
 test "appearance: the scroll bars of macOS follow the setting Show scroll bars" {
     // ztk#1074: an overlay scroller shows only while its view scrolls; with
     // "Show scroll bars: Always" the legacy scroller always shows.
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initFull(null, "macos", null);
     defer h.deinit();
     _ = try h.eval("scrollbar .s; pack .s -fill y; .s set 0.2 0.5; update");
@@ -142,7 +142,7 @@ test "appearance: the focus ring of macOS fades in as AppKit's, and goes at once
     // ztk#1074: AppKit fades the focus ring in with an opacity animation of
     // 0.25 s and the curve (0.25, 0.1, 0.25, 1), CSS `ease`, and removes it
     // off at once when the focus leaves.
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.animations = true;
     try h.initFull(null, "macos", null);
     defer h.deinit();
@@ -169,7 +169,7 @@ test "appearance: the progress bar of macOS moves as AppKit's, the modern one fa
     // in 0.5 s with ease-in-out; the modern theme eases it in 0.2 s.
     const range = @import("../ttk/range.zig");
     for ([_]?[]const u8{ "macos", null }) |look| {
-        var h: Harness = undefined;
+        var h: Harness = .unset;
         h.animations = true;
         try h.initFull(null, look, null);
         defer h.deinit();
@@ -415,7 +415,7 @@ test "appearance: -activebackground and -disabledforeground win over -background
 }
 
 test "appearance: Ember with more contrast (ztk#1221)" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = false;

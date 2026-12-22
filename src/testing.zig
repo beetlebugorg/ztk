@@ -69,6 +69,12 @@ pub const Harness = struct {
     /// The text that the error output got.
     err: std.ArrayListUnmanaged(u8) = .empty,
 
+    /// The start value for `initWith` and `initFull`, which read the
+    /// fields that a test can set first. With `undefined`, a field that
+    /// the test does not set is garbage: a garbage `render_mode` starts no
+    /// render thread, and `update` waits for it forever.
+    pub const unset: Harness = .{ .it = undefined, .app = undefined, .head = undefined, .win = undefined, .gpa = undefined };
+
     /// The harness must not move after `init`.
     pub fn init(h: *Harness) !void {
         h.render_mode = .inline_draw;

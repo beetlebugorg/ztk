@@ -265,7 +265,7 @@ fn hintShot(h: *Harness, dark: bool) !void {
 
 test "entry2: a placeholder is italic and muted, after the caret, in light and dark (ztk#1965)" {
     inline for (.{ false, true }) |dark| {
-        var h: Harness = undefined;
+        var h: Harness = .unset;
         try hintShot(&h, dark);
         defer h.deinit();
         try @import("../testing.zig").expectGolden(if (dark) "entry-placeholder-dark" else "entry-placeholder-light", h.head.image(h.win).?, .{});
@@ -273,7 +273,7 @@ test "entry2: a placeholder is italic and muted, after the caret, in light and d
 }
 
 test "entry2: font-style of ::placeholder sets the slant of the hint" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try hintShot(&h, false);
     defer h.deinit();
     const img = h.head.image(h.win).?;

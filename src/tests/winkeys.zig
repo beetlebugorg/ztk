@@ -15,7 +15,7 @@ fn key(h: *Harness, w: []const u8, k: []const u8) !void {
 }
 
 test "winkeys: an entry has the keys of a text box of Windows" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initFull(null, "windows", null);
     defer h.deinit();
     _ = try h.eval("entry .e; pack .e; .e insert 0 {one two three}; focus -force .e; update");
@@ -49,7 +49,7 @@ test "winkeys: an entry has the keys of a text box of Windows" {
 }
 
 test "winkeys: a text has the keys of a text box of Windows" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initFull(null, "windows", null);
     defer h.deinit();
     _ = try h.eval("text .t; pack .t; .t insert 1.0 \"one two\nthree four\"; focus -force .t; .t mark set insert 2.10; update");
@@ -63,7 +63,7 @@ test "winkeys: a text has the keys of a text box of Windows" {
 }
 
 test "winkeys: the context menu of text has the commands of the edit box of Windows" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     try h.initFull(null, "windows", null);
     defer h.deinit();
     _ = try h.eval("entry .e; text .t -height 3 -undo 1; pack .e .t; .e insert 0 {one two}; .t insert 1.0 {alpha beta}; clipboard clear; update");

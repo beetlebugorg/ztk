@@ -15,7 +15,7 @@ const testing_h = @import("../testing.zig");
 fn look(dark: bool, path: []const u8) !void {
     const d = dwrite.DWrite.init(t.allocator) orelse return error.SkipZigTest;
     defer d.deinit();
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = dark;
@@ -54,7 +54,7 @@ fn look(dark: bool, path: []const u8) !void {
 fn lookRest(dark: bool, path: []const u8) !void {
     const d = dwrite.DWrite.init(t.allocator) orelse return error.SkipZigTest;
     defer d.deinit();
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = dark;
@@ -144,7 +144,7 @@ const login_script =
 ;
 
 fn loginGolden(dark: bool, name: []const u8) !void {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = dark;
@@ -164,7 +164,7 @@ test "fluent look: the Login dialog of tkchat in dark" {
 }
 
 test "fluent look: Mica behind the windows, with clear containers and labels" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = false;
@@ -185,7 +185,7 @@ test "fluent look: Mica behind the windows, with clear containers and labels" {
 }
 
 test "fluent look: high contrast strokes each control with the text color" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = false;
@@ -208,7 +208,7 @@ test "fluent look: high contrast strokes each control with the text color" {
 }
 
 test "fluent look: a contrast theme gives its colors to the controls" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = false;
@@ -270,7 +270,7 @@ fn inkRun(h: *Harness, at: usize, down: bool, bg: [3]u8) usize {
 }
 
 test "fluent look: a progress bar has a track of 1 px under a bar of 3 px (ztk#1643)" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .inline_draw;
     h.animations = false;
     h.dark = false;
