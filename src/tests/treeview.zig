@@ -839,3 +839,44 @@ test "treeview: a range over a closed item has the hidden items below it (#2503)
         });
     }
 }
+
+test "treeview: a cell range over a closed item has the cells of the hidden rows in 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::treeview .t -height 8 -columns {x y} -selecttype cell; pack .t
+        \\foreach i {a b c} {.t insert {} end -id $i}
+        \\foreach {p c} {b b1 b1 b2} {.t insert $p end -id $c}
+        \\update; focus -force .t; update
+        \\proc ck {i c {mod {}}} {lassign [.t bbox $i $c] x y w h; set o [list -x [expr {$x+$w/2}] -y [expr {$y+$h/2}] -time [incr ::tm 5000]]; event generate .t <${mod}ButtonPress-1> {*}$o; event generate .t <${mod}ButtonRelease-1> {*}$o; update}
+        \\proc r {a b} {ck {*}$a; ck {*}$b Shift-; .t cellselection}
+    );
+    // The cells of wish 9.1.0.
+    try expectEvals(&h, &.{
+        .{ "r {a x} {c x}", "{a x} {b x} {b1 x} {b2 x} {c x}" },
+        .{ "r {c x} {b y}", "{b x} {b y} {b1 x} {b1 y} {b2 x} {b2 y} {c x} {c y}" },
+        .{ "r {a x} {b x}", "{a x} {b x}" },
+        .{ ".t item b -open 1; r {c x} {a x}", "{a x} {b x} {b1 x} {b2 x} {c x}" },
+    });
+}
+
+test "treeview: Shift with Home and End goes to the first and last sibling in 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(tree_2503);
+    _ = try h.eval("proc s {i args} {mk extended {} {}; .t insert b end -id b3; .t insert b1 end -id q; .t item b1 -open 1; update; ck $i; foreach k $args {if {$k in {a b c d e b1 b2 b3 q}} {ck $k -state 1} else {event generate .t <$k>}}; update; .t selection}");
+    // The ranges of wish 9.1.0.
+    try expectEvals(&h, &.{
+        .{ "s b2 Shift-Home", "b1 q b2" },
+        .{ "s b2 Shift-End", "b2 b3" },
+        .{ "s b2 Shift-End Shift-Home", "b1 q b2" },
+        .{ "s c Shift-Home", "a b b1 q b2 b3 c" },
+        .{ "s b Shift-End", "b b1 q b2 b3 c d d1 e" },
+        // The siblings are those of the end of the range.
+        .{ "s a b2 Shift-Home", "a b b1" },
+        .{ "s c b2 Shift-End", "b3 c" },
+        .{ "s b2 e Shift-Home", "a b b1 q b2" },
+    });
+}
