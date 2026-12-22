@@ -1459,3 +1459,18 @@ test "textw: a bad index with an unknown tag or a disabled text (ztk#2503)" {
         .{ "catch {.t tag nextrange sel bad} m; set m", "bad text index \"bad\"" },
     });
 }
+
+test "textw: display lineend of end is the end of the last line (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; update");
+    try expectEvals(&h, &.{
+        .{ ".t index \"end display lineend\"", "1.0" },
+        .{ ".t index \"end display linestart\"", "2.0" },
+        .{ ".t index \"end lineend\"", "2.0" },
+        .{ ".t insert end a\\nb; .t index \"3.0 display lineend\"", "2.1" },
+        .{ ".t delete 1.0 end; .t insert end a\\nb\\nc; .t peer create .p -startline 2 -endline 3; .p index \"end display lineend\"", "2.0" },
+        .{ ".t peer create .q -startline 2; .q index \"end display lineend\"", "2.1" },
+    });
+}

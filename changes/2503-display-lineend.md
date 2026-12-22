@@ -1,0 +1,1 @@
+- **`text` `end display lineend`** (ztk#2503): the index is the end of the last display line, as in Tk.
