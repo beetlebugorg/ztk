@@ -1272,10 +1272,15 @@ pub fn tagsOf(w: *const Widget, buf: *[4][]const u8) []const []const u8 {
 }
 
 /// True when a tag of the widget of `ev` has a binding that matches it.
+/// A wheel binding of the class that does nothing now does not count.
 pub fn bound(app: *App, ev: *const WidgetEvent) bool {
     var buf: [4][]const u8 = undefined;
     for (tagsOf(ev.widget, &buf)) |tag| {
-        if (app.bindings.matchEntry(tag, ev) != null) return true;
+        const e = app.bindings.matchEntry(tag, ev) orelse continue;
+        if (ev.type == .mouse_wheel and std.mem.eql(u8, tag, ev.widget.tk_class)) {
+            if (ev.widget.class.idle_wheel) |idle| if (idle(ev.widget, e.script)) continue;
+        }
+        return true;
     }
     return false;
 }

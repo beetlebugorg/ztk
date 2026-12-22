@@ -524,6 +524,10 @@ pub const Class = struct {
     /// The views that a finger on the point `x`, `y` of the widget drags,
     /// with their sizes up to date, or null when the widget has none now.
     pan: ?*const fn (w: *Widget, x: i32, y: i32) ?@import("scroll.zig").Pan = null,
+    /// True when `script`, the class binding of `<MouseWheel>`, does nothing
+    /// for the widget now, so a container with `overflow` around the widget
+    /// takes the wheel (`flex.zig`). False for a script of the app.
+    idle_wheel: ?*const fn (w: *Widget, script: []const u8) bool = null,
     /// The boxes of the items that a drag takes at the point `x`, `y` of
     /// the widget, for the drag picture (`dragimage.zig`), or null for a
     /// picture of the whole widget.
