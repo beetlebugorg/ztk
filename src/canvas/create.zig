@@ -37,9 +37,6 @@ pub fn findBitmap(app: *const App, name: []const u8) ?*const bitmaps.Bitmap {
 
 const NameCheck = struct {
     w: *Widget,
-    /// Reads the file of a new `@file` bitmap name. Off for a parse that
-    /// must run no script.
-    load: bool = false,
     /// Takes each name as good: the parse of a style keeps each name, so
     /// it does not depend on the images, bitmaps, and windows of the
     /// moment. `configureItem` checked them first.
@@ -55,22 +52,15 @@ const NameCheck = struct {
         return true;
     }
 
-    /// A built-in name is good. An `@file` name is good when the store
-    /// has it, or when `load` is on and the XBM file reads. The messages
-    /// are those of wish.
+    /// A built-in name is good. An `@file` name is good when the store has
+    /// it: `BitmapFiles` read the file before, so the check runs no script.
+    /// The messages are those of wish.
     fn bitmap(ctx: *anyopaque, name: []const u8) ?[]const u8 {
         const c: *NameCheck = @ptrCast(@alignCast(ctx));
         const app = c.w.app;
         if (c.any or findBitmap(app, name) != null) return null;
         const a = app.it.alloc();
-        if (c.load and name.len > 1 and name[0] == '@') {
-            const file = name[1..];
-            const bad = std.fmt.allocPrint(a, "error reading bitmap file \"{s}\"", .{file}) catch "error reading bitmap file";
-            const text = image_mod.bitmapText(app.it, "", file) catch return bad;
-            const x = image_mod.parseXbm(a, text) orelse return bad;
-            app.file_bitmaps.add(app.gpa, name, x.w, x.h, x.bits) catch return bad;
-            return null;
-        }
+        if (isFile(name)) return std.fmt.allocPrint(a, "error reading bitmap file \"{s}\"", .{name[1..]}) catch "error reading bitmap file";
         return std.fmt.allocPrint(a, "bitmap \"{s}\" not defined", .{name}) catch "bitmap not defined";
     }
 
@@ -97,6 +87,56 @@ const NameCheck = struct {
         return .{ .ctx = c, .image = image, .bitmap = bitmap, .window = window, .tcl9 = c.w.app.it.tcl9() };
     }
 };
+
+fn isFile(name: []const u8) bool {
+    return name.len > 1 and name[0] == '@';
+}
+
+/// The `@file` bitmaps that an option names for the first time. A read of
+/// a file runs `open`, and a trace or another `open` of the script can
+/// delete items or destroy the canvas. So a command collects the names,
+/// reads the files, and then looks up its items again, before it changes
+/// one.
+pub const BitmapFiles = struct {
+    names: std.ArrayListUnmanaged([]const u8) = .empty,
+
+    /// Adds the files that `pairs` name for an item of type `t`.
+    pub fn add(f: *BitmapFiles, w: *Widget, it: *ztcl.Interp, t: items.Type, pairs: []const Value) ztcl.Error!void {
+        const opts = items.optsOf(t);
+        var k: usize = 0;
+        while (k + 1 < pairs.len) : (k += 2) {
+            const name = try it.str(pairs[k + 1]);
+            if (!isFile(name) or findBitmap(w.app, name) != null) continue;
+            const i = optIndex(opts, try it.str(pairs[k])) orelse continue;
+            if (!isBitmap(opts[i].field)) continue;
+            for (f.names.items) |n| {
+                if (std.mem.eql(u8, n, name)) break;
+            } else try f.names.append(it.alloc(), name);
+        }
+    }
+
+    /// Reads the files. A file that does not read gives its error at the
+    /// parse of the option. True when a script could run, so each pointer
+    /// to an item is stale.
+    pub fn read(f: *const BitmapFiles, w: *Widget, it: *ztcl.Interp) bool {
+        const app = w.app;
+        for (f.names.items) |name| {
+            const text = image_mod.bitmapText(it, "", name[1..]) catch continue;
+            const x = image_mod.parseXbm(it.alloc(), text) orelse continue;
+            // The script can read the same file.
+            if (findBitmap(app, name) != null) continue;
+            app.file_bitmaps.add(app.gpa, name, x.w, x.h, x.bits) catch {};
+        }
+        return f.names.items.len > 0;
+    }
+};
+
+fn isBitmap(f: items.Field) bool {
+    return switch (f) {
+        .stipple, .active_stipple, .disabled_stipple, .outline_stipple, .active_outline_stipple, .disabled_outline_stipple, .bitmap, .active_bitmap, .disabled_bitmap => true,
+        else => false,
+    };
+}
 
 /// Parses the options of an item again after a change of its texts, and
 /// gives it the shared style with those texts. A shared style already has
@@ -251,7 +291,8 @@ pub fn unchanged(w: *const Widget, it: *ztcl.Interp, item: *const ItemT, pairs: 
     return true;
 }
 
-/// Sets the options of an item from name and value pairs. On an error no option changes.
+/// Sets the options of an item from name and value pairs. On an error no
+/// option changes. The caller reads new `@file` bitmaps first (`BitmapFiles`).
 pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
     if (item.type == .arc and it.tcl9()) return configureArc9(w, it, item, pairs);
     return configureOpts(w, it, item, pairs);
@@ -336,7 +377,7 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
         if (!item.style.attr.stroke_scale) dataOf(w).fixed_strokes = true;
     }
     const opts = items.optsOf(item.type);
-    var nc: NameCheck = .{ .w = w, .load = true };
+    var nc: NameCheck = .{ .w = w };
     var buf: [256]u8 = undefined;
     // Check each value first.
     var probe = item.style.attr;
@@ -610,6 +651,11 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         try readCoords(w, it, argv[3..end], &cs);
     }
     try expectCoords(it, t, cs.items.len);
+    // Before the item has coordinates in the pool: a script can delete
+    // other items, and the pool then moves.
+    var files: BitmapFiles = .{};
+    try files.add(w, it, t, argv[end..]);
+    if (files.read(w, it) and !w.alive()) return .{ .int = id };
     const st = try styles_mod.Table.draft(gpa, t, w.app.scaling, null);
     const item = d.store.add(gpa, .{ .id = id, .type = t, .style = st }) catch |e| {
         d.styles.release(gpa, st);

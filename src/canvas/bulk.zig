@@ -135,18 +135,37 @@ fn bulkConfigure(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
     }
     // Each id first, so a bad id changes no item.
     const targets = try a.alloc(*canvas.ItemT, ids.len);
-    for (ids, targets) |v, *t| {
-        const id = try it.int(v);
-        t.* = (if (id > 0 and id <= std.math.maxInt(u32)) d.store.get(@intCast(id)) else null) orelse return it.fail("no item with the id \"{s}\"", .{try it.str(v)});
-    }
+    try itemsOf(it, d, ids, targets);
     const one = try a.alloc(Value, 2 * pairs);
-    for (targets, 0..) |item, k| {
-        for (0..pairs) |p| {
-            one[2 * p] = args[1 + 2 * p];
-            one[2 * p + 1] = lists[p][k];
+    const fill = struct {
+        fn f(out: []Value, opts: []const Value, ls: []const []const Value, k: usize) void {
+            for (ls, 0..) |l, p| {
+                out[2 * p] = opts[2 * p];
+                out[2 * p + 1] = l[k];
+            }
         }
+    }.f;
+    var files: create.BitmapFiles = .{};
+    for (targets, 0..) |item, k| {
+        fill(one, args[1..], lists, k);
+        try files.add(w, it, item.type, one);
+    }
+    if (files.read(w, it)) {
+        if (!w.alive()) return Value.empty;
+        try itemsOf(it, d, ids, targets);
+    }
+    for (targets, 0..) |item, k| {
+        fill(one, args[1..], lists, k);
         try create.configureItem(w, it, item, one);
     }
     canvas.changed(w);
     return Value.empty;
+}
+
+/// The items of `ids`. An id with no item is an error.
+fn itemsOf(it: *ztcl.Interp, d: *canvas.Data, ids: []const Value, out: []*canvas.ItemT) ztcl.Error!void {
+    for (ids, out) |v, *t| {
+        const id = try it.int(v);
+        t.* = (if (id > 0 and id <= std.math.maxInt(u32)) d.store.get(@intCast(id)) else null) orelse return it.fail("no item with the id \"{s}\"", .{try it.str(v)});
+    }
 }
