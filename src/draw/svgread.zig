@@ -197,3 +197,12 @@ test "svgread: shapes keep their curves, styles, and transforms" {
     try std.testing.expect(doc.shapes[2].evenodd);
     try std.testing.expect(doc.shapes[2].segs[1] == .cubic);
 }
+
+test "svgread: a shape with an end tag keeps the style of its group for the next shapes" {
+    const gpa = std.testing.allocator;
+    const doc = try read(gpa, "<svg width='20' height='20'><g fill='red' transform='translate(5 5)'><rect width='5' height='5'></rect><rect x='6' width='5' height='5'></rect></g></svg>");
+    defer doc.deinit(gpa);
+    try std.testing.expectEqual(@as(usize, 2), doc.shapes.len);
+    try std.testing.expectEqual([4]f32{ 1, 0, 0, 1 }, doc.shapes[1].fill.?);
+    try std.testing.expectEqual(@as(f64, 5), doc.shapes[1].m.e);
+}

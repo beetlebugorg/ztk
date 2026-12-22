@@ -943,8 +943,12 @@ pub fn walk(gpa: std.mem.Allocator, bytes: []const u8, dpi: f32, ctx: anytype, c
             if (!tag.empty) try p.stack.append(gpa, styleOf(parent, &attrs));
             continue;
         }
-        const used = try take(ctx, tag.name, &attrs, styleOf(parent, &attrs));
-        if (!tag.empty and !used) p.skip = 1;
+        const st = styleOf(parent, &attrs);
+        const used = try take(ctx, tag.name, &attrs, st);
+        // The end tag of a used element takes its style off the stack.
+        if (!tag.empty) {
+            if (used) try p.stack.append(gpa, st) else p.skip = 1;
+        }
     }
     return .{ .width = bw, .height = bh, .m = root };
 }
@@ -1041,8 +1045,11 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, opts: Options) Error!Im
         };
         if (drawn) try draw(&r, gpa, &path, st);
         // An element with children that the reader does not draw, such
-        // as defs or text, is skipped with them.
-        if (!tag.empty and !drawn) p.skip = 1;
+        // as defs or text, is skipped with them. The end tag of a drawn
+        // shape takes its style off the stack.
+        if (!tag.empty) {
+            if (drawn) try p.stack.append(gpa, st) else p.skip = 1;
+        }
     }
 
     const out = try gpa.alloc(u8, n * 4);
@@ -1137,6 +1144,22 @@ test "svg: a path with a hole, a stroke with round ends, and a group" {
     try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 255 }, &at(img, 2, 3));
     try std.testing.expectEqual(@as(u8, 0), at(img, 7, 7)[3]);
     try std.testing.expectEqualSlices(u8, &.{ 255, 255, 255, 255 }, &at(img, 8, 14));
+}
+
+test "svg: a shape with an end tag keeps the style of its group for the next shapes" {
+    const gpa = std.testing.allocator;
+    const img = try decode(gpa,
+        \\<svg width="20" height="20"><g fill="red" transform="translate(5 5)">
+        \\  <rect width="5" height="5"><title>a <b>bold</b> name</title></rect>
+        \\  <rect x="6" width="5" height="5"></rect>
+        \\</g><rect y="15" width="5" height="5"></rect></svg>
+    , .{});
+    defer gpa.free(img.pixels);
+    try std.testing.expectEqualSlices(u8, &.{ 255, 0, 0, 255 }, &at(img, 7, 7));
+    try std.testing.expectEqualSlices(u8, &.{ 255, 0, 0, 255 }, &at(img, 13, 7));
+    try std.testing.expectEqual(@as(u8, 0), at(img, 7, 2)[3]);
+    // The shape after the group has the default style.
+    try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 255 }, &at(img, 2, 17));
 }
 
 test "svg: transforms, opacity, arcs, and the errors" {
