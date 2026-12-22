@@ -14,3 +14,5 @@ The results of the comparison of ztk with wish 8.6.16 and 9.1.0 on 2026-12-22. T
 In `events.md`, items 1 to 5 and 8 to 10 ran a second time with the same result. In `text.md`, items 2 to 6 and 8 did.
 
 Each script runs with `ztk --headless --exit-after-frames 5 --tcl 9.1 FILE.tcl` (or `--tcl 8.6`), and with `xvfb-run -a wish8.6 FILE.tcl`. `checks/` has the shortest script of the worst ones.
+
+`image-write/` has a fake udisks2 service for the live runs of `ztk image write` (ztk#2446). It uses a plain file as the disk. The program compares the opened device with the disk, so a plain file only shows the errors; a normal write needs a local build with `plain_file = true`, which nobody commits.
