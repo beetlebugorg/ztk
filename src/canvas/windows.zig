@@ -50,12 +50,9 @@ pub fn setWindow(w: *Widget, item: *ItemT, name: []const u8) ztcl.Error!void {
     const child = w.app.find(name).?;
     try layout.claim(w, &manager);
     w.container_manager = &manager;
-    if (child.manager) |m| if (m != &manager) m.forget(child);
-    // A window in another item leaves it.
-    var oi8 = dataOf(w).order.iterator();
-    while (oi8.next()) |x| if (x.ex().win == child) {
-        x.exm().win = null;
-    };
+    // A window in another item leaves it, also in another canvas, and that
+    // item then has no -window, as in Tk.
+    if (child.manager) |m| m.forget(child);
     child.manager = &manager;
     child.manager_data = w;
     item.exm().win = child;
