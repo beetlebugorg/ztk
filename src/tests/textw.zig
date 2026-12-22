@@ -1317,3 +1317,18 @@ test "textw: the idle events of an edit come in the order of wish (ztk#2503)" {
         .{ "set n 0; bind .t <<Modified>> {if {[incr n] == 3} {destroy .t}}; foreach i {1 0 1 0 1 0} {.t edit modified $i}; after idle {set z 1}; update; list $n $z", "3 1" },
     });
 }
+
+test "textw: a delete of selected text sends Selection (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t insert end abcdefgh; .t tag add sel 1.1 1.3; update; set o {}; foreach e {Modified Selection} {bind .t <<$e>> [list lappend o $e]}");
+    try expectEvals(&h, &.{
+        .{ ".t delete 1.4; update; set o", "" },
+        .{ ".t delete 1.3 1.4; update; set o", "" },
+        .{ ".t delete 1.0 1.2; update; set o", "Selection" },
+        .{ "set o {}; .t tag remove sel 1.0 end; .t tag add sel 1.2 1.3; update; set o {}; .t delete 1.0 1.2; update; set o", "Selection" },
+        .{ "set o {}; .t delete 1.0 end; update; set o", "Selection" },
+        .{ ".t insert end abcd; .t tag add sel 1.0 1.3; .t edit modified 0; update; set o {}; .t insert 1.2 x; update; set o", "Modified Selection" },
+    });
+}
