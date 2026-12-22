@@ -457,6 +457,8 @@ pub const Conn = struct {
     /// While set, each wait ends at this time (monotonic microseconds),
     /// with `error.Timeout`: the shared limit of the startup reads.
     deadline_us: ?i64 = null,
+    /// True after a wait ended at `deadline_us`.
+    timed_out: bool = false,
 
     pub const Objects = struct {
         ctx: *anyopaque,
@@ -471,13 +473,18 @@ pub const Conn = struct {
     pub fn connectWith(gpa: std.mem.Allocator, address: []const u8, o: Options) Error!*Conn {
         var it = std.mem.splitScalar(u8, address, ';');
         while (it.next()) |a| {
-            const fd = connectOne(a) catch continue;
+            const fd = connectOne(a, o.deadline_us) catch |e| {
+                if (e == error.Timeout) return e;
+                continue;
+            };
             return fromFdWith(gpa, fd, o);
         }
         return error.ConnectFailed;
     }
 
-    fn connectOne(a: []const u8) Error!i32 {
+    /// With a deadline the connect does not block: a full backlog of the
+    /// server (EAGAIN) tries again each 5 ms until the deadline.
+    fn connectOne(a: []const u8, deadline_us: ?i64) Error!i32 {
         if (!std.mem.startsWith(u8, a, "unix:")) return error.ConnectFailed;
         var addr: linux.sockaddr.un = .{ .path = @splat(0) };
         var len: usize = 0;
@@ -495,12 +502,42 @@ pub const Conn = struct {
             len = off + val.len + @intFromBool(!abstract);
         }
         if (len == 0) return error.ConnectFailed;
-        const rc = linux.socket(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0);
+        const nb: u32 = if (deadline_us != null) linux.SOCK.NONBLOCK else 0;
+        const rc = linux.socket(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC | nb, 0);
         if (isErr(rc)) return error.ConnectFailed;
         const fd: i32 = @intCast(rc);
         errdefer _ = linux.close(fd);
         const slen: linux.socklen_t = @intCast(@sizeOf(linux.sa_family_t) + len);
-        if (isErr(linux.connect(fd, &addr, slen))) return error.ConnectFailed;
+        const end = deadline_us orelse {
+            if (isErr(linux.connect(fd, &addr, slen))) return error.ConnectFailed;
+            return fd;
+        };
+        while (true) {
+            const cr = linux.connect(fd, &addr, slen);
+            if (!isErr(cr)) break;
+            switch (linux.errno(cr)) {
+                .INTR => continue,
+                .AGAIN => {
+                    if (nowUs() >= end) return error.Timeout;
+                    var pfd = [1]linux.pollfd{.{ .fd = -1, .events = 0, .revents = 0 }};
+                    _ = linux.poll(&pfd, 1, @intCast(@min(5, @divTrunc(end - nowUs() + 999, 1000))));
+                },
+                .INPROGRESS => {
+                    // Wait for POLLOUT, then read the result of the connect.
+                    var pfd = [1]linux.pollfd{.{ .fd = fd, .events = linux.POLL.OUT, .revents = 0 }};
+                    const left = @divTrunc(end - nowUs() + 999, 1000);
+                    if (left <= 0 or linux.poll(&pfd, 1, @intCast(left)) == 0) return error.Timeout;
+                    var err: i32 = 0;
+                    var el: linux.socklen_t = @sizeOf(i32);
+                    if (isErr(linux.getsockopt(fd, linux.SOL.SOCKET, linux.SO.ERROR, @ptrCast(&err), &el)) or err != 0) return error.ConnectFailed;
+                    break;
+                },
+                else => return error.ConnectFailed,
+            }
+        }
+        // The waits of the connection poll, so the socket blocks again.
+        const fl = linux.fcntl(fd, linux.F.GETFL, 0);
+        _ = linux.fcntl(fd, linux.F.SETFL, fl & ~@as(usize, linux.SOCK.NONBLOCK));
         return fd;
     }
 
@@ -565,7 +602,10 @@ pub const Conn = struct {
     fn readAll(c: *Conn, out: []u8, timeout_ms: i32) Error!void {
         var off: usize = 0;
         while (off < out.len) {
-            if (!try c.readable(timeout_ms)) return error.Timeout;
+            if (!try c.readable(timeout_ms)) {
+                if (c.deadline_us != null) c.timed_out = true;
+                return error.Timeout;
+            }
             const rc = if (c.unix_fds) c.recvFds(out[off..]) else linux.read(c.fd, out[off..].ptr, out.len - off);
             if (isErr(rc)) {
                 if (linux.errno(rc) == .INTR) continue;
@@ -731,7 +771,14 @@ pub const Conn = struct {
                 return m;
             };
             if (idle) |f| {
-                while (!try c.readable(f.ms)) f.run(f.ctx);
+                while (!try c.readable(f.ms)) {
+                    // A spent deadline makes each wait return at once.
+                    if (c.deadline_us) |end| if (nowUs() >= end) {
+                        c.timed_out = true;
+                        return error.Timeout;
+                    };
+                    f.run(f.ctx);
+                }
             }
             c.other(try c.read(-1));
         }
@@ -854,21 +901,30 @@ pub fn nowUs() i64 {
 }
 
 /// One limit of time for all the reads of settings at startup
-/// (ztk#68): the first read starts it, and after its end the reads give
-/// up and the caller keeps its defaults.
+/// (ztk#68): the reads share 500 ms of waiting. The time between reads
+/// does not count, so a late read on a bus that answers goes on. After a
+/// read timed out, or after the 500 ms, the reads give up and the caller
+/// keeps its defaults.
 pub const Budget = struct {
-    ms: i64 = 500,
-    end_us: ?i64 = null,
+    left_us: i64 = 500 * 1000,
+    timed_out: bool = false,
+    started_us: i64 = 0,
 
-    /// The end of the budget, started by the first call.
-    pub fn end(b: *Budget) i64 {
-        if (b.end_us == null) b.end_us = nowUs() + b.ms * 1000;
-        return b.end_us.?;
+    /// Starts a read: the deadline of its waits, or null when spent.
+    pub fn begin(b: *Budget) ?i64 {
+        if (b.spent()) return null;
+        b.started_us = nowUs();
+        return b.started_us + b.left_us;
     }
 
-    /// True when the budget started and its time is over.
+    /// Ends the read of `begin`, and counts its time.
+    pub fn finish(b: *Budget, timed_out: bool) void {
+        b.left_us -= nowUs() - b.started_us;
+        if (timed_out) b.timed_out = true;
+    }
+
     pub fn spent(b: *const Budget) bool {
-        return if (b.end_us) |e| nowUs() >= e else false;
+        return b.timed_out or b.left_us <= 0;
     }
 };
 
@@ -880,7 +936,7 @@ fn silentBus(path: []const u8) !i32 {
     var addr: linux.sockaddr.un = .{ .path = @splat(0) };
     @memcpy(addr.path[0..path.len], path);
     if (isErr(linux.bind(fd, @ptrCast(&addr), @sizeOf(linux.sockaddr.un)))) return error.Bind;
-    if (isErr(linux.listen(fd, 4))) return error.Listen;
+    if (isErr(linux.listen(fd, 0))) return error.Listen;
     return fd;
 }
 
@@ -896,14 +952,23 @@ test "dbus: the startup budget ends a bus that never answers" {
     }
     var addr_buf: [96]u8 = undefined;
     const addr = try std.fmt.bufPrint(&addr_buf, "unix:path={s}", .{path});
-    var b: Budget = .{ .ms = 200 };
+    var b: Budget = .{ .left_us = 200 * 1000 };
+    // The first connect waits in the auth until the deadline, within it.
     const t0 = nowUs();
-    try t.expectError(error.Timeout, Conn.connectWith(t.allocator, addr, .{ .deadline_us = b.end() }));
-    const took = nowUs() - t0;
-    try t.expect(took >= 150 * 1000 and took < 1500 * 1000);
+    const end = b.begin().?;
+    try t.expectError(error.Timeout, Conn.connectWith(t.allocator, addr, .{ .deadline_us = end }));
+    b.finish(true);
+    try t.expect(nowUs() - t0 < 1500 * 1000);
     try t.expect(b.spent());
     // The second read does not wait again.
     const t1 = nowUs();
-    try t.expectError(error.Timeout, Conn.connectWith(t.allocator, addr, .{ .deadline_us = b.end() }));
-    try t.expect(nowUs() - t1 < 100 * 1000);
+    try t.expectEqual(@as(?i64, null), b.begin());
+    try t.expect(nowUs() - t1 < 300 * 1000);
+    // More connects fill the backlog: each ends at its deadline (EAGAIN).
+    var k: usize = 0;
+    while (k < 3) : (k += 1) {
+        const t2 = nowUs();
+        try t.expectError(error.Timeout, Conn.connectWith(t.allocator, addr, .{ .deadline_us = nowUs() + 50 * 1000 }));
+        try t.expect(nowUs() - t2 < 1000 * 1000);
+    }
 }

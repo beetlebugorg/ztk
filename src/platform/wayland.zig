@@ -342,6 +342,9 @@ pub const Wayland = struct {
     motion_read: bool = false,
     /// The one limit of time of the startup reads of settings (ztk#68).
     startup: dbus.Budget = .{},
+    /// True after a startup read: each new shared bus adds the match of
+    /// `SettingChanged`.
+    settings_watch: bool = false,
     /// The dark scheme and the accent color of the portal, read once, and
     /// then from its `SettingChanged` signals. Null: the portal has none.
     look: ?portal.Look = null,
@@ -2580,32 +2583,33 @@ pub const Wayland = struct {
             std.debug.print("ztk: no session bus, so ztk draws the file dialogs: {s}\n", .{@errorName(e)});
             return null;
         };
+        if (w.settings_watch) w.bus.?.addMatch(portal.setting_rule) catch {};
         return w.bus;
     }
 
-    /// The session bus for a startup read of settings, with the end of
-    /// the shared budget on each wait; null after the budget. A failed
-    /// connect here leaves the bus to a later dialog.
+    /// A connection of its own for a startup read of settings, with the
+    /// deadline of the budget on each wait; null when the budget is spent.
+    /// It is not the shared bus, so a cut read harms no other user of it.
     fn startupBus(w: *Wayland) ?*dbus.Conn {
-        if (w.startup.spent()) return null;
-        const end = w.startup.end();
-        if (w.bus == null) {
-            if (w.bus_failed) return null;
-            var buf: [300]u8 = undefined;
-            w.bus = dbus.Conn.connectWith(w.gpa, w.busAddress(&buf), .{ .deadline_us = end }) catch return null;
-        }
-        w.bus.?.deadline_us = end;
-        return w.bus;
+        const end = w.startup.begin() orelse return null;
+        var buf: [300]u8 = undefined;
+        const c = dbus.Conn.connectWith(w.gpa, w.busAddress(&buf), .{ .deadline_us = end }) catch |e| {
+            w.startup.finish(e == error.Timeout);
+            return null;
+        };
+        c.deadline_us = end;
+        return c;
     }
 
-    /// Ends a startup read: the bus waits with no budget again. A read
-    /// cut by the budget can leave part of a message, so the bus closes.
-    fn endStartupRead(w: *Wayland) void {
-        const bus = w.bus orelse return;
-        bus.deadline_us = null;
-        if (w.startup.spent()) {
-            bus.deinit();
-            w.bus = null;
+    /// Ends a startup read: closes its connection, and after a read in
+    /// time watches `SettingChanged` on the shared bus.
+    fn endStartupRead(w: *Wayland, c: *dbus.Conn) void {
+        const ok = !c.timed_out;
+        w.startup.finish(c.timed_out);
+        c.deinit();
+        if (ok and !w.settings_watch) {
+            w.settings_watch = true;
+            if (w.sessionBus()) |bus| bus.addMatch(portal.setting_rule) catch {};
         }
     }
 
@@ -2859,10 +2863,9 @@ pub const Wayland = struct {
     fn readLook(w: *Wayland) void {
         if (w.look_read) return;
         w.look_read = true;
-        if (w.startupBus()) |bus| {
-            w.look = portal.appearance(w.gpa, bus);
-            bus.addMatch(portal.setting_rule) catch {};
-            w.endStartupRead();
+        if (w.startupBus()) |c| {
+            w.look = portal.appearance(w.gpa, c);
+            w.endStartupRead(c);
         }
     }
 
@@ -2918,10 +2921,9 @@ pub const Wayland = struct {
         const w = self(ptr);
         if (!w.motion_read) {
             w.motion_read = true;
-            if (w.startupBus()) |bus| {
-                w.less_motion = portal.reducedMotion(w.gpa, bus);
-                bus.addMatch(portal.setting_rule) catch {};
-                w.endStartupRead();
+            if (w.startupBus()) |c| {
+                w.less_motion = portal.reducedMotion(w.gpa, c);
+                w.endStartupRead(c);
             }
         }
         return w.less_motion orelse false;
