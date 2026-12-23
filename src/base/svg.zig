@@ -6,6 +6,7 @@
 //! `circle`, `ellipse`, `line`, `polyline`, `polygon`, and `path` (each
 //! command, with the curves and the arcs), and the attributes `fill`,
 //! `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`,
+//! `stroke-dasharray`, `stroke-dashoffset`,
 //! `opacity`, `fill-opacity`, `stroke-opacity`, `fill-rule`, `transform`,
 //! and `style` with the same properties. A `g` gives its properties to
 //! its children. Gradients, text, masks, and filters are no part of it:
@@ -23,8 +24,10 @@
 //! span on a line. The edges are in the order of their tops, and a line
 //! reads only the edges that cross it. A stroke is the union of a quad for each segment, a
 //! join at each vertex (round, miter up to a ratio of 4, or bevel), and a
-//! cap at each open end (butt, round, or square): the cover of the union
-//! is the most cover of its pieces at each pixel. Each row of the cover
+//! cap at each open end (butt, round, or square). All the pieces turn the
+//! same way, so one nonzero fill of them gives the union, with no seam
+//! between two pieces. A dash pattern first cuts each contour into open
+//! contours along its whole length. Each row of the cover
 //! has the columns that the shape touched, so the time of a shape follows
 //! its own pixels, and not the size of the image. The colors mix with
 //! premultiplied alpha, and the result is straight RGBA.
@@ -108,6 +111,9 @@ pub const Style = struct {
     stroke_width: f32 = 1,
     cap: Cap = .butt,
     join: Join = .miter,
+    /// The text of `stroke-dasharray` in the document, and the offset.
+    dash: []const u8 = "",
+    dash_offset: f32 = 0,
     fill_opacity: f32 = 1,
     stroke_opacity: f32 = 1,
     opacity: f32 = 1,
@@ -243,27 +249,37 @@ const Raster = struct {
     /// Joins the cover of the polygons of `pts` (each contour closed),
     /// from 0 to 1, with the rule, to `cov` by the most.
     fn fill(r: *Raster, gpa: std.mem.Allocator, pts: []const Pt, ends: []const u32, rule: Rule) !void {
+        r.edges.clearRetainingCapacity();
+        var s: usize = 0;
+        for (ends) |e| {
+            try r.polygon(gpa, pts[s..e], 1);
+            s = e;
+        }
+        try r.fillEdges(gpa, rule);
+    }
+
+    /// Adds the edges of a polygon. With `turn` -1 it turns the other way.
+    fn polygon(r: *Raster, gpa: std.mem.Allocator, pts: []const Pt, turn: i8) !void {
+        for (pts, 0..) |p, i| {
+            const q = pts[if (i + 1 < pts.len) i + 1 else 0];
+            if (p.y < q.y) try r.edges.append(gpa, .{ .lo = p, .hi = q, .dir = turn });
+            if (p.y > q.y) try r.edges.append(gpa, .{ .lo = q, .hi = p, .dir = -turn });
+        }
+    }
+
+    /// Fills the polygons of `edges`, and clears the edges.
+    fn fillEdges(r: *Raster, gpa: std.mem.Allocator, rule: Rule) !void {
+        defer r.edges.clearRetainingCapacity();
         var y0: f32 = std.math.inf(f32);
         var y1: f32 = -std.math.inf(f32);
-        for (pts) |p| {
-            y0 = @min(y0, p.y);
-            y1 = @max(y1, p.y);
+        for (r.edges.items) |e| {
+            y0 = @min(y0, e.lo.y);
+            y1 = @max(y1, e.hi.y);
         }
         if (!(y1 > y0)) return;
         const ya: usize = @intFromFloat(std.math.clamp(@floor(y0), 0, @as(f32, @floatFromInt(r.h))));
         const yb: usize = @intFromFloat(std.math.clamp(@ceil(y1), 0, @as(f32, @floatFromInt(r.h))));
-        r.edges.clearRetainingCapacity();
         r.live.clearRetainingCapacity();
-        var s: usize = 0;
-        for (ends) |e| {
-            for (s..e) |i| {
-                const p = pts[i];
-                const q = pts[if (i + 1 < e) i + 1 else s];
-                if (p.y < q.y) try r.edges.append(gpa, .{ .lo = p, .hi = q, .dir = 1 });
-                if (p.y > q.y) try r.edges.append(gpa, .{ .lo = q, .hi = p, .dir = -1 });
-            }
-            s = e;
-        }
         std.mem.sort(Edge, r.edges.items, {}, Edge.less);
         var next: usize = 0;
         var y = ya;
@@ -330,6 +346,7 @@ const Raster = struct {
 fn strokeCover(r: *Raster, gpa: std.mem.Allocator, path: *const Path, wd: f32, cap: Cap, join: Join) !void {
     const h = wd / 2;
     if (!(h > 0)) return;
+    r.edges.clearRetainingCapacity();
     var s: usize = 0;
     for (path.ends.items, path.closed.items) |e, closed| {
         const pts = path.pts.items[s..e];
@@ -375,6 +392,7 @@ fn strokeCover(r: *Raster, gpa: std.mem.Allocator, path: *const Path, wd: f32, c
             try piece(r, gpa, &disc(pts[n - 1], h));
         }
     }
+    try r.fillEdges(gpa, .nonzero);
 }
 
 fn disc(c: Pt, h: f32) [24]Pt {
@@ -416,10 +434,128 @@ fn joinPiece(r: *Raster, gpa: std.mem.Allocator, a: Pt, c: Pt, b: Pt, h: f32, jo
     try piece(r, gpa, &.{ c, p1, p2 });
 }
 
-/// Adds one convex piece of a stroke: its cover joins r.cov by the most.
+/// The most edges of a stroke in one fill, so that a long path needs
+/// little memory.
+const max_edges = 1 << 18;
+
+/// Adds one convex piece of a stroke to the edges of the raster. Each
+/// piece turns the same way, so the nonzero rule gives the union.
 fn piece(r: *Raster, gpa: std.mem.Allocator, pts: []const Pt) !void {
-    const ends = [_]u32{@intCast(pts.len)};
-    try r.fill(gpa, pts, &ends, .nonzero);
+    if (r.edges.items.len >= max_edges) try r.fillEdges(gpa, .nonzero);
+    var area: f32 = 0;
+    for (1..pts.len - 1) |i| area += (pts[i].x - pts[0].x) * (pts[i + 1].y - pts[0].y) - (pts[i].y - pts[0].y) * (pts[i + 1].x - pts[0].x);
+    try r.polygon(gpa, pts, if (area < 0) -1 else 1);
+}
+
+/// The most dashes of one path. A pattern with more of them is finer than
+/// a pixel on each image, and draws as a line with no dashes.
+const max_dashes = 100_000;
+
+/// The dash pattern of `text` in device pixels, with an even count of
+/// lengths: dash, gap, dash, gap. Null for no dashes: `none`, an error, a
+/// negative length, or a sum of 0.
+fn dashPattern(gpa: std.mem.Allocator, text: []const u8, scale: f32) !?[]f32 {
+    var list: std.ArrayListUnmanaged(f32) = .empty;
+    defer list.deinit(gpa);
+    var sum: f32 = 0;
+    var it = std.mem.tokenizeAny(u8, text, ", \t\r\n");
+    while (it.next()) |word| {
+        const v = (length(word, 96) orelse return null) * scale;
+        if (!(v >= 0)) return null;
+        sum += v;
+        try list.append(gpa, v);
+    }
+    if (!(sum > 0) or !std.math.isFinite(sum)) return null;
+    if (list.items.len % 2 == 1) {
+        const n = list.items.len;
+        try list.ensureUnusedCapacity(gpa, n);
+        list.appendSliceAssumeCapacity(list.items[0..n]);
+    }
+    return try list.toOwnedSlice(gpa);
+}
+
+/// Cuts the contours of `path` into the dashes of `pattern`, each one an
+/// open contour of `out`. The pattern starts at the start of each contour.
+/// Gives false when there are too many dashes.
+fn dashes(gpa: std.mem.Allocator, path: *const Path, pattern: []const f32, offset: f32, out: *Path) !bool {
+    var sum: f64 = 0;
+    for (pattern) |v| sum += v;
+    var count: usize = 0;
+    // The place in the pattern at the start of a contour.
+    var k0: usize = 0;
+    var left0: f64 = @mod(@as(f64, offset), sum);
+    if (!std.math.isFinite(left0)) left0 = 0;
+    while (left0 >= pattern[k0] and k0 + 1 < pattern.len) : (k0 += 1) left0 -= pattern[k0];
+    left0 = @max(pattern[k0] - left0, 0);
+
+    var s: usize = 0;
+    for (path.ends.items, path.closed.items) |e, closed| {
+        const pts = path.pts.items[s..e];
+        s = e;
+        if (pts.len == 0) continue;
+        var k = k0;
+        var left = left0;
+        const first = out.ends.items.len;
+        const from = out.pts.items.len;
+        const starts_on = k % 2 == 0;
+        if (starts_on) try out.pts.append(gpa, pts[0]);
+        for (0..if (closed) pts.len else pts.len - 1) |i| {
+            const p = pts[i];
+            const q = pts[(i + 1) % pts.len];
+            const len = dist(p, q);
+            var pos: f64 = 0;
+            while (len - pos > left) {
+                count += 1;
+                if (count > 2 * max_dashes) return false;
+                pos += left;
+                const t: f32 = @floatCast(pos / len);
+                try out.pts.append(gpa, .{ .x = p.x + (q.x - p.x) * t, .y = p.y + (q.y - p.y) * t });
+                // The end of a dash, or the start of the next one.
+                if (k % 2 == 0) {
+                    // A dash of the length 0 is one point: a dot with a cap.
+                    const d = out.pts.items[out.start()..];
+                    if (d.len == 2 and d[0].x == d[1].x and d[0].y == d[1].y) out.pts.items.len -= 1;
+                    try out.finish(gpa, false);
+                }
+                k = (k + 1) % pattern.len;
+                left = pattern[k];
+            }
+            left -= len - pos;
+            if (k % 2 == 0) try out.pts.append(gpa, q);
+        }
+        if (k % 2 != 0) continue;
+        // A dash longer than a closed contour draws all of it.
+        if (closed and starts_on and out.ends.items.len == first) {
+            if (pts.len > 1) out.pts.items.len -= 1;
+            try out.finish(gpa, true);
+            continue;
+        }
+        // A closed contour that starts and ends in a dash has one dash
+        // over its start.
+        if (closed and starts_on and out.ends.items.len > first) {
+            const end = out.ends.items[first];
+            const tail = out.pts.items.len - out.start();
+            const head = try gpa.dupe(Pt, out.pts.items[from + 1 .. end]);
+            defer gpa.free(head);
+            if (tail > 0) {
+                try out.pts.appendSlice(gpa, head);
+                // The first dash is now a part of the last one.
+                std.mem.copyForwards(Pt, out.pts.items[from..], out.pts.items[end..]);
+                out.pts.items.len -= end - from;
+                _ = out.ends.orderedRemove(first);
+                _ = out.closed.orderedRemove(first);
+                for (out.ends.items[first..]) |*x| x.* -= @intCast(end - from);
+            }
+        }
+        try out.finish(gpa, false);
+    }
+    return true;
+}
+
+fn dist(p: Pt, q: Pt) f64 {
+    const dx = @as(f64, q.x) - p.x;
+    const dy = @as(f64, q.y) - p.y;
+    return @sqrt(dx * dx + dy * dy);
 }
 
 // ---- Parsing ----
@@ -650,6 +786,10 @@ fn setProp(st: *Style, name: []const u8, value: []const u8) void {
         st.cap = std.meta.stringToEnum(Cap, v) orelse st.cap;
     } else if (eql(u8, name, "stroke-linejoin")) {
         st.join = std.meta.stringToEnum(Join, v) orelse st.join;
+    } else if (eql(u8, name, "stroke-dasharray")) {
+        st.dash = v;
+    } else if (eql(u8, name, "stroke-dashoffset")) {
+        if (length(v, 96)) |d| st.dash_offset = d;
     } else if (eql(u8, name, "fill-rule")) {
         st.rule = std.meta.stringToEnum(Rule, v) orelse st.rule;
     } else if (eql(u8, name, "fill-opacity") or eql(u8, name, "stroke-opacity") or eql(u8, name, "opacity")) {
@@ -929,7 +1069,15 @@ fn draw(r: *Raster, gpa: std.mem.Allocator, path: *const Path, st: Style) !void 
         r.paint(st.fill.color, st.fill_opacity * st.opacity);
     }
     if (st.stroke == .color) {
-        try strokeCover(r, gpa, path, st.stroke_width * st.m.scale(), st.cap, st.join);
+        const scale = st.m.scale();
+        var cut: Path = .{};
+        defer cut.deinit(gpa);
+        const line = blk: {
+            const pattern = try dashPattern(gpa, st.dash, scale) orelse break :blk path;
+            defer gpa.free(pattern);
+            break :blk if (try dashes(gpa, path, pattern, st.dash_offset * scale, &cut)) &cut else path;
+        };
+        try strokeCover(r, gpa, line, st.stroke_width * scale, st.cap, st.join);
         r.paint(st.stroke.color, st.stroke_opacity * st.opacity);
     }
 }

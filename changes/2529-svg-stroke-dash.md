@@ -1,0 +1,2 @@
+<!-- area: Images -->
+- **The stroke of a curve in an SVG photo has no gaps, and `stroke-dasharray` works** (#2529). Each straight piece of a flattened curve met the next one with a thin light line across the stroke. The stroke is now one shape. A dash pattern of `stroke-dasharray`, with `stroke-dashoffset`, runs along the whole length of each path. Before, an SVG photo drew a dashed line as a full line.
