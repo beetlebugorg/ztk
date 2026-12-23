@@ -338,14 +338,6 @@ fn readStdin(buf: []u8, ms: i32) !?usize {
     return std.posix.read(0, buf) catch error.ReadFailed;
 }
 
-/// The class of "." for the name of -name: the name with a capital
-/// first letter, as in Tk.
-fn className(a: std.mem.Allocator, name: []const u8) ![]const u8 {
-    const c = try a.dupe(u8, name);
-    if (c.len > 0) c[0] = std.ascii.toUpper(c[0]);
-    return c;
-}
-
 fn fail(err: *Io.Writer, comptime fmt: []const u8, args: anytype) noreturn {
     err.print(fmt, args) catch {};
     err.flush() catch {};
@@ -1695,7 +1687,7 @@ fn mainHost(init: std.process.Init) !void {
     // The class of `.` is the name of the app with a capital first
     // letter, as in wish: `App.tcl` for a script `app.tcl` (#1109).
     const app_name = tk_name orelse if (run_prep) |p| p.name else ztk.app.nameOf(path);
-    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = app_name, .root_class = try className(arena, app_name), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .webview = webview, .chromium = chromium, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .record = recordMode(init.environ_map), .start_us = start_us });
+    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = app_name, .root_class = ztk.appclass.of(try arena.alloc(u8, 2 * app_name.len + 4), app_name), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .webview = webview, .chromium = chromium, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .record = recordMode(init.environ_map), .start_us = start_us });
     if (direct_on) app.splash_art = splash_art;
     // ZTK_HEADLESS_DISPLAY: a folder that headless apps share as one
     // display, for the selections, `send`, and `winfo interps`.

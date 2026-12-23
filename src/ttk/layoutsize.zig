@@ -7,6 +7,11 @@
 //! errors. A `-children` list with no element is "Invalid -children
 //! value".
 //!
+//! `text` writes the nodes in the form of Tk: the side or `-expand 1`, the
+//! sticky edges in the order n, s, w, e, `-border 1`, `-unit 1`, and the
+//! children. `ttk::style layout NAME` gives this form, and it reads back as
+//! the same nodes.
+//!
 //! `sizeOf` follows Ttk_NodeListSize and Ttk_NodeSize of the same file.
 //! A node is the larger of its element and its children plus the padding
 //! of its element. A list adds the widths of its nodes with -side left or
@@ -35,6 +40,9 @@ pub const Node = struct {
     side: ?Side = null,
     /// The value of -sticky, or null for the default `nswe`.
     sticky: ?[]const u8 = null,
+    expand: bool = false,
+    border: bool = false,
+    unit: bool = false,
     children: []const Node = &.{},
 };
 
@@ -77,7 +85,15 @@ fn parseAt(it: *ztcl.Interp, spec: Value, pick: anytype, depth: u32, deep: *bool
                     };
                     n.sticky = v;
                 },
-                2, 3, 4 => _ = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v}),
+                2, 3, 4 => {
+                    const on = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v});
+                    // A value of 0 leaves a flag that is set, as in Tk.
+                    if (on) switch (which) {
+                        2 => n.expand = true,
+                        3 => n.border = true,
+                        else => n.unit = true,
+                    };
+                },
                 5 => {
                     if (depth == max_depth) {
                         deep.* = true;
@@ -94,6 +110,26 @@ fn parseAt(it: *ztcl.Interp, spec: Value, pick: anytype, depth: u32, deep: *bool
         try out.append(a, n);
     }
     return out.items;
+}
+
+/// The nodes in the form in which Tk gives a layout back. A node with
+/// -expand has no side, since it takes the full parcel.
+pub fn text(a: std.mem.Allocator, nodes: []const Node) error{OutOfMemory}![]const u8 {
+    var out: std.ArrayList(Value) = .empty;
+    for (nodes) |n| {
+        try out.append(a, .{ .str = n.name });
+        if (n.expand) {
+            try out.appendSlice(a, &.{ .{ .str = "-expand" }, .{ .str = "1" } });
+        } else if (n.side) |s| try out.appendSlice(a, &.{ .{ .str = "-side" }, .{ .str = @tagName(s) } });
+        var edges: std.ArrayList(u8) = .empty;
+        const set = n.sticky orelse "nswe";
+        for ("nswe") |c| if (std.mem.indexOfScalar(u8, set, c) != null) try edges.append(a, c);
+        try out.appendSlice(a, &.{ .{ .str = "-sticky" }, .{ .str = edges.items } });
+        if (n.border) try out.appendSlice(a, &.{ .{ .str = "-border" }, .{ .str = "1" } });
+        if (n.unit) try out.appendSlice(a, &.{ .{ .str = "-unit" }, .{ .str = "1" } });
+        if (n.children.len > 0) try out.appendSlice(a, &.{ .{ .str = "-children" }, .{ .str = try text(a, n.children) } });
+    }
+    return (try ztcl.value.newList(a, out.items)).toStr(a);
 }
 
 /// The size and the inner padding (left + right, top + bottom) of one

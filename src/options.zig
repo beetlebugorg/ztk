@@ -1128,6 +1128,7 @@ fn isTextDefault(w: *const Widget, it: *const ztcl.Interp, sp: Spec) bool {
 fn joinEmpty(it: *ztcl.Interp, words: []const []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     for (words) |wd| {
+        if (wd.len == 0) continue;
         try out.appendSlice(it.alloc(), wd);
         try out.appendSlice(it.alloc(), ", ");
     }
@@ -1135,7 +1136,20 @@ fn joinEmpty(it: *ztcl.Interp, words: []const []const u8) ![]const u8 {
     return out.items;
 }
 
-fn badWord(text: []const u8, words: []const []const u8) []const u8 {
+/// The error of a word that is no word of a list, as Tcl_GetIndexFromObj
+/// gives it: `bad KIND "TEXT": must be MUST`, or `ambiguous` when the text
+/// starts two or more words, as an empty text does. Use it for the values
+/// that no option table reads, such as the ones of `grid` and `place`.
+pub fn failWord(it: *ztcl.Interp, comptime kind: []const u8, text: []const u8, words: []const []const u8, must: []const u8) ztcl.Error {
+    return failCode(it, "TCL LOOKUP INDEX " ++ kind, text, "{s} " ++ kind ++ " \"{s}\": must be {s}", .{ badWord(text, words), text, must });
+}
+
+/// The error of a text that is no anchor.
+pub fn failAnchor(it: *ztcl.Interp, text: []const u8) ztcl.Error {
+    return failWord(it, "anchor", text, std.meta.fieldNames(Anchor), "n, ne, e, se, s, sw, w, nw, or center");
+}
+
+pub fn badWord(text: []const u8, words: []const []const u8) []const u8 {
     var n: usize = 0;
     for (words) |wd| {
         if (std.mem.startsWith(u8, wd, text)) n += 1;
