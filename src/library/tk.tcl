@@ -2338,26 +2338,27 @@ if {[string match 9.* [info tclversion]]} {
                 lappend undoMarks $mark
             }
         }
-        # The last mark goes first: each other order moves the marks after it.
+        # A script that watches the widget sees the calls of Tk. With many
+        # marks the last one goes first: each other order moves the marks
+        # after it, which takes the square of their number.
         set last [lreverse $undoMarks]
         set n [expr {[llength $undoMarks] / 2}]
         set undoMarks [lsort -dictionary $undoMarks]
         foreach L [lrange $undoMarks 0 $n-1] R [lrange $undoMarks $n end] {
             lappend indices [$w index $L] [$w index $R]
+            if {$n <= 100} {$w mark unset $L $R}
         }
-        if {$n > 0} {$w mark unset {*}$last}
+        if {$n > 100} {$w mark unset {*}$last}
         # One walk over the sorted ranges: a range that starts in the first
         # range of a group belongs to it, and the last one of them that ends
         # after it gives the end of the group.
         set out {}
         set limit {}
         foreach {l r} [lsort -dictionary -stride 2 $indices] {
-            if {$limit ne {} && [$w compare $l <= $limit]} {
-                if {[$w compare $r > $limit]} {lset out end $r}
-            } else {
+            if {$limit eq {} || [$w compare $l > $limit]} {
                 lappend out $l $r
                 set limit $r
-            }
+            } elseif {[$w compare $r > $limit]} {lset out end $r}
         }
         return $out
     }
