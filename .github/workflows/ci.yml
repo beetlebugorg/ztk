@@ -334,8 +334,9 @@ jobs:
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
         timeout-minutes: 5
         run: |
-          sudo apt-get install -y xvfb xdotool x11-utils libxfixes3
+          sudo apt-get install -y xvfb xdotool x11-utils libxfixes3 xserver-xorg-core xserver-xorg-video-dummy
           sh tests/x11-input.sh
+          sudo sh tests/x11-touch.sh
           sh tests/x11-icon.sh
       - name: Test the cursors of X11 on Xvfb
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
