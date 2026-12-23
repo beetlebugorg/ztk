@@ -44,6 +44,13 @@ check "same failure" [land::newFails $dir B [file join $dir same.log] $wt cli] {
 write more.log "FAIL: /tmp/tmp.Q9/smoke.png $wt/tests/golden/smoke.png differ: char 36\nthread 9 panic: index out of bounds: index 40, len 40\n"
 check "new failure" [land::newFails $dir B [file join $dir more.log] $wt cli] {{thread N panic: index out of bounds: index 40, len 40}}
 
+# The counts of zig build differ when the branch adds a test: no new
+# line. The name of a failed test is one.
+write counts.log "Build Summary: 64/66 steps succeeded (1 failed); 2237/2264 tests passed (25 skipped, 2 failed)\n+- run test 276 pass, 28 skip, 1 failed (305 total)\ntest transitive failure\nerror: the following build command failed with exit code 1:\nfailed command: ./.zig-cache/o/H/test --seed=0x1\nFAIL: /tmp/tmp.Q9/smoke.png $wt/tests/golden/smoke.png differ: char 36\n"
+check "counts of the build: no new line" [land::newFails $dir B [file join $dir counts.log] $wt cli] {}
+write named.log "Build Summary: 64/66 steps succeeded (1 failed)\nerror: 'tests.dialogs.test.a file dialog' failed:\n"
+check "a failed test: a new line" [land::newFails $dir B [file join $dir named.log] $wt cli] {{error: 'tests.dialogs.test.a file dialog' failed:}}
+
 # No lines of main for the check: no new line.
 check "no lines of main" [land::newFails $dir B [file join $dir more.log] $wt site] {}
 

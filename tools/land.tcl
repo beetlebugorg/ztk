@@ -472,9 +472,25 @@ proc land::failLines {log wt} {
     foreach line [split $text \n] {
         set line [string trim $line]
         if {![regexp -nocase {error|fail|panic|abort|differ} $line]} continue
+        if {[summary $line]} continue
         lappend out [steady [string map [list $wt WT] $line]]
     }
     lsort -unique $out
+}
+
+# True for a line of counts or of the steps of the build, with no name
+# of a test: the summary of zig build ("Build Summary: 64/66 steps
+# succeeded (1 failed); 2237/2264 tests passed"), the counts of a step
+# ("+- run test 276 pass, 28 skip, 1 crash (305 total)"), "transitive
+# failure", and the failed command. They differ when a branch adds a
+# test, so they are no failure of the branch.
+proc land::summary {line} {
+    expr {[regexp {^Build Summary: } $line]
+        || [regexp {^[-+| ]*run test .*\(\d+ total\)$} $line]
+        || [regexp {^[-+| ]*(\S+ )*transitive failure$} $line]
+        || [regexp {^error: the following build command (failed|exited)} $line]
+        || [regexp {^failed command: } $line]
+        || [regexp {^\d+ passed; \d+ skipped; \d+ failed\.?$} $line]}
 }
 
 # LINE with the parts that change from run to run made fixed: a hash, a
