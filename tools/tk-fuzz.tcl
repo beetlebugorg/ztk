@@ -374,10 +374,17 @@ proc tkfuzz::esc {s} {
     return [string map [list \\ \\\\ \n \\n \t \\t \r \\r \0 \\0] $s]
 }
 
-proc tkfuzz::find {name} {
-    foreach dir [split $::env(PATH) :] {
-        set p [file join $dir $name]
-        if {[file executable $p]} { return $p }
+# The first of the names in a folder of PATH. On Windows the folders of
+# PATH end at a semicolon, and wish is wish86t.exe or wish91.exe: with a
+# colon a folder such as C:/bin was split in two, no wish was found, and
+# each line kept the state of the record with no comparison.
+proc tkfuzz::find {names} {
+    set win [expr {$::tcl_platform(platform) eq "windows"}]
+    foreach dir [split $::env(PATH) [expr {$win ? ";" : ":"}]] {
+        foreach name $names {
+            set p [file join $dir [expr {$win ? "$name.exe" : $name}]]
+            if {[file executable $p]} { return $p }
+        }
     }
     return ""
 }
@@ -391,7 +398,7 @@ proc tkfuzz::main {argv} {
     set only {}
     set difffile ""
     set diffs {}
-    set wish [dict create 8.6 [find wish8.6] 9.1 [find wish9.1]]
+    set wish [dict create 8.6 [find {wish8.6 wish86t wish86}] 9.1 [find {wish9.1 wish91}]]
     for {set i 0} {$i < [llength $argv]} {incr i} {
         set o [lindex $argv $i]
         switch -- $o {
@@ -425,6 +432,7 @@ proc tkfuzz::main {argv} {
         } elseif {[dict get $wish $v] ne "" && $xvfb ne ""} {
             lappend jobs [list [list $xvfb -a [dict get $wish $v]] $all]
         } else {
+            puts stderr "tk-fuzz: no wish $v: each line of $v keeps the state of the record"
             dict set wish $v ""
         }
     }
