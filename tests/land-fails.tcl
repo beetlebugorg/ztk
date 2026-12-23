@@ -206,6 +206,25 @@ check "pickFull: one branch in a job" [land::pickFull {x y z} $o] {x}
 check "pickFull: none with -only fast" [land::pickFull {x y z} [dict replace $o only fast]] {}
 set ::land::handoff ""
 
+# A full pass in a job goes on past a branch that is refused before its
+# checks, and stops after the first branch whose checks ran.
+rename land::stack land::stackSaved
+proc land::stack {items o} {
+    lappend ::stacked $items
+    if {$items ne {x}} {set ::land::checked 1}
+}
+set o [dict create only "" limit 0]
+set ::land::handoff /tmp/h
+set ::stacked {}
+land::fullRun {x} {x y z} $o
+check "fullRun: past a conflict, to the first checked" $::stacked {x y}
+set ::land::handoff ""
+set ::stacked {}
+land::fullRun {x y z} {x y z} $o
+check "fullRun: a stack on a host" $::stacked {{x y z}}
+rename land::stack {}
+rename land::stackSaved land::stack
+
 file delete -force $dir
 if {$bad} {exit 1}
 puts "land-fails: ok"

@@ -92,6 +92,8 @@ namespace eval land {
     variable stop 0
     # The end of a full run with -limit, in clock seconds, or 0.
     variable deadline 0
+    # 1 when the last attempt rebased its stack and ran its checks.
+    variable checked 0
     variable root [file dirname [file dirname [file normalize [info script]]]]
     variable ztk zig-out/bin/ztk
     variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
@@ -806,6 +808,7 @@ proc land::attemptRuns {items o mode} {
         }
         linkCache $wt [cacheDir]
         dict set out base $base
+        set ::land::checked 1
         set names build
         if {$mode eq "full"} {
             set files [split [exec git -C $wt diff --name-only $base HEAD] \n]
@@ -1083,11 +1086,25 @@ proc land::publish {hdir} {
 # The branches of the full run of a pass. -only fast runs none. The job
 # of a workflow (-handoff) takes one branch, never a stack: a stack with
 # one bad branch ran for an hour, and was cut in halves that ran again.
-# The next pass takes the next branch.
+# The next pass takes the next branch. A branch that is refused before
+# its checks (a conflict, or no commit left) does not count: the pass
+# goes on to the next one (land::fullRun).
 proc land::pickFull {full o} {
     if {[dict get $o only] eq "fast"} {return {}}
     if {$::land::handoff ne ""} {return [lrange $full 0 0]}
     return $full
+}
+
+# Runs the stack `picked`. In the job of a workflow, while the one branch
+# of the pass is refused before its checks ran, the next branch of
+# `full` takes its place.
+proc land::fullRun {picked full o} {
+    if {$::land::handoff eq "" || [llength $picked] != 1} {stack $picked $o; return}
+    foreach item [lrange $full [lsearch -exact $full [lindex $picked 0]] end] {
+        set ::land::checked 0
+        stack [list $item] $o
+        if {$::land::checked || $::land::stop} return
+    }
 }
 
 # Lands the refs: each branch of the fast path alone after a compile
@@ -1125,7 +1142,7 @@ proc land::many {refs o} {
             git fetch -q origin +refs/heads/main:refs/remotes/origin/main
             set main [git rev-parse origin/main]
         }
-        stack [pickFull $full $o] $o
+        fullRun [pickFull $full $o] $full $o
     } finally {
         file delete -force $lock
     }
