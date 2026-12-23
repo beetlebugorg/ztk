@@ -121,17 +121,17 @@ FAKE
     sign true --dry --key-cmd "echo $other" && bad "a wrong key passes" || ok "a wrong key stops"
     sign false --dry --key-cmd "echo $secret" && bad "a published release passes" || ok "a release that is not a draft stops"
     : > "$FAKE_LOG"
-    FAKE_NOPROOF=SHA256SUMS sign true --dry --key-cmd "echo $secret" && bad "a file with no attestation passes" || ok "a file with no attestation stops"
+    (FAKE_NOPROOF=SHA256SUMS ; export FAKE_NOPROOF; sign true --dry --key-cmd "echo $secret") && bad "a file with no attestation passes" || ok "a file with no attestation stops"
     grep -q "release upload\|release edit" "$FAKE_LOG" && bad "a file with no attestation uploads" || ok "a file with no attestation uploads nothing"
-    FAKE_NOPROOF=ztk-runtime-1.0.0-x86_64-linux.gz sign true --dry --key-cmd "echo false-key-cmd-ran" && bad "an archive with no attestation passes" || { grep -q "false-key-cmd-ran\|key is not" "$tmp/sign.out" && bad "the key is read before the attestations" || ok "an archive with no attestation stops before the key"; }
-    FAKE_ONMAIN=$P sign true --dry --key-cmd "echo $secret" && grep -q "added under bindings/ only" "$tmp/sign.out" && ok "the tag of release-tag.tcl passes" || bad "the tag of release-tag.tcl: $(tail -3 "$tmp/sign.out")"
+    (FAKE_NOPROOF=ztk-runtime-1.0.0-x86_64-linux.gz ; export FAKE_NOPROOF; sign true --dry --key-cmd "echo false-key-cmd-ran") && bad "an archive with no attestation passes" || { grep -q "false-key-cmd-ran\|key is not" "$tmp/sign.out" && bad "the key is read before the attestations" || ok "an archive with no attestation stops before the key"; }
+    (FAKE_ONMAIN=$P ; export FAKE_ONMAIN; sign true --dry --key-cmd "echo $secret") && grep -q "added under bindings/ only" "$tmp/sign.out" && ok "the tag of release-tag.tcl passes" || bad "the tag of release-tag.tcl: $(tail -3 "$tmp/sign.out")"
     echo "T1x $P" > "$FAKE_GIT/commit-$FAKE_COMMIT"
-    FAKE_ONMAIN=$P sign true --dry --key-cmd "echo $secret" && bad "a tag that changes src/ passes" || ok "a tag that changes src/ stops"
+    (FAKE_ONMAIN=$P ; export FAKE_ONMAIN; sign true --dry --key-cmd "echo $secret") && bad "a tag that changes src/ passes" || ok "a tag that changes src/ stops"
     printf '040000 S0 src\n040000 B1x bindings\n100644 R0 README.md\n' > "$FAKE_GIT/tree-T1x"
-    FAKE_ONMAIN=$P sign true --dry --key-cmd "echo $secret" && bad "a tag that changes a file of bindings/ passes" || ok "a tag that changes a file of bindings/ stops"
+    (FAKE_ONMAIN=$P ; export FAKE_ONMAIN; sign true --dry --key-cmd "echo $secret") && bad "a tag that changes a file of bindings/ passes" || ok "a tag that changes a file of bindings/ stops"
     echo "T1 $P" > "$FAKE_GIT/commit-$FAKE_COMMIT"
     FAKE_ONMAIN= sign true --dry --key-cmd "echo $secret" && bad "a commit off main passes" || ok "a commit off main stops"
-    FAKE_TAGGED=1111111111111111111111111111111111111111 sign true --dry --key-cmd "echo $secret" && bad "an attestation of another commit passes" || ok "an attestation of another commit stops"
+    (FAKE_TAGGED=1111111111111111111111111111111111111111 ; export FAKE_TAGGED; sign true --dry --key-cmd "echo $secret") && bad "an attestation of another commit passes" || ok "an attestation of another commit stops"
     echo x >> "$tmp/fake/ztk-runtime-1.0.0-x86_64-linux.gz"
     sign true --dry --key-cmd "echo $secret" && bad "a changed file passes" || ok "a changed file of the draft stops"
 fi
