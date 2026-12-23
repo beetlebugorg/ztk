@@ -2495,6 +2495,10 @@ pub const App = struct {
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
         if (@import("popover.zig").handleEvent(app, ev)) return;
         const top = app.topOfWindow(ev.window() orelse return) orelse return;
+        // A binding can destroy the toplevel, and the code after it reads
+        // the state of the toplevel and of the widget under the pointer.
+        app.enter();
+        defer app.leave();
         // An input that changes nothing, as the release of a key, makes no
         // frame, so its time does not wait for the frame of a later blink
         // or timer (ztk#1344).
