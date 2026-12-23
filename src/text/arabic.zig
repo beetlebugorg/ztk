@@ -55,6 +55,14 @@ const first_form = blk: {
     break :blk t;
 };
 
+/// The code point that `bytes` hold, or null when they are not the bytes
+/// of one code point: text can end in the middle of one.
+fn decode(bytes: []const u8) ?u21 {
+    const n = std.unicode.utf8ByteSequenceLength(bytes[0]) catch return null;
+    if (n != bytes.len) return null;
+    return std.unicode.utf8Decode(bytes) catch null;
+}
+
 /// The joining type of the code point before byte `i` of `text`, past
 /// the transparent marks, or .none at the start.
 fn before(text: []const u8, i: usize) Join {
@@ -62,7 +70,7 @@ fn before(text: []const u8, i: usize) Join {
     while (k > 0) {
         var s = k - 1;
         while (s > 0 and text[s] & 0xC0 == 0x80) s -= 1;
-        const cp = std.unicode.utf8Decode(text[s..k]) catch return .none;
+        const cp = decode(text[s..k]) orelse return .none;
         const j = joinType(cp);
         if (j != .t) return j;
         k = s;
@@ -142,7 +150,7 @@ pub fn afterLam(text: []const u8, i: usize, cp: u21) ?usize {
     while (k > 0) {
         var s = k - 1;
         while (s > 0 and text[s] & 0xC0 == 0x80) s -= 1;
-        const p = std.unicode.utf8Decode(text[s..k]) catch return null;
+        const p = decode(text[s..k]) orelse return null;
         if (p == 0x0644) return s;
         if (joinType(p) != .t) return null;
         k = s;
@@ -176,4 +184,14 @@ test "arabic: the forms of a word" {
     try std.testing.expectEqual(@as(u21, 0xFE8F), form("ب", 0, 0x0628));
     try std.testing.expectEqual(@as(u21, 0xFE91), form("بَب", 0, 0x0628));
     try std.testing.expectEqual(@as(u21, 0x0041), form("A", 0, 0x0041));
+}
+
+test "arabic: broken bytes before a letter join nothing" {
+    for ([_][]const u8{ "\xf0\x9f\x98", "\xe6\xbc", "\xd8", "\x80", "\x80\x80\x80\x80\x80", "\xff", "a\x80" }) |junk| {
+        var buf: [16]u8 = undefined;
+        const text = try std.fmt.bufPrint(&buf, "{s}\u{628}", .{junk});
+        try std.testing.expectEqual(form("\u{628}", 0, 0x628), form(text, junk.len, 0x628));
+        const alef = try std.fmt.bufPrint(&buf, "{s}\u{627}", .{junk});
+        try std.testing.expectEqual(null, afterLam(alef, junk.len, 0x627));
+    }
 }
