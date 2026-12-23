@@ -609,6 +609,21 @@ fn selectAt(w: *Widget, i: ?usize) void {
     queueChanged(w);
 }
 
+/// `selectAt` for a click, a key, and `select`: the page of before gets its
+/// `<Unmap>` and the new page its `<Map>` at once, as in Tk (ztk#2518). A
+/// binding can destroy the notebook.
+fn showTab(w: *Widget, i: usize) void {
+    const d = data(w);
+    if (d.current == i) return;
+    const old: ?*Widget = if (d.current) |k| (if (k < d.tabs.items.len) d.tabs.items[k].w else null) else null;
+    selectAt(w, i);
+    if (!w.mapped or !w.cfg_mapped) return;
+    if (old) |o| w.app.reportGeometry(o);
+    if (!w.alive()) return;
+    const now = d.current orelse return;
+    if (now < d.tabs.items.len) w.app.reportGeometry(d.tabs.items[now].w);
+}
+
 /// The nearest normal tab to `i`: `i` itself, then after, then before.
 fn nearest(d: *const Data, i: usize) ?usize {
     var k = i;
@@ -1238,7 +1253,7 @@ pub fn select(nb: *Widget, page: *Widget) Error!void {
     const d = try check(nb);
     const i = indexOf(d, page) orelse return error.NotAPage;
     if (d.tabs.items[i].state == .disabled) return error.PageDisabled;
-    selectAt(nb, i);
+    showTab(nb, i);
 }
 
 /// The page that shows, or null with no page.
@@ -1312,7 +1327,7 @@ fn turn(w: *Widget, n: i32) void {
     const dir: i32 = if (n < 0) -1 else 1;
     const cur: i32 = @intCast(d.current orelse return);
     const before = @mod(cur + n - dir, @as(i32, @intCast(d.tabs.items.len)));
-    if (step(d, @intCast(before), dir)) |k| selectAt(w, k);
+    if (step(d, @intCast(before), dir)) |k| showTab(w, k);
 }
 
 /// Adds a part of a tab to the rest of the last steps, and turns by the
@@ -1354,8 +1369,8 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             }
             const k = i orelse return Value.empty;
             if (d.tabs.items[k].state == .disabled or w.state.disabled) return Value.empty;
-            selectAt(w, k);
-            if (focus.accepts(w)) focus.set(app, w);
+            showTab(w, k);
+            if (w.alive() and focus.accepts(w)) focus.set(app, w);
         },
         // `ttk::notebook::ActivateTab`: a click on tab N with no place. A
         // notebook with -takefocus 0 leaves the focus where it is.
@@ -1363,8 +1378,8 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (argv.len < 4) return Value.empty;
             const k = try tabArg(w, it, argv[3], false);
             if (k >= d.tabs.items.len or d.tabs.items[k].state == .disabled or w.state.disabled) return Value.empty;
-            selectAt(w, k);
-            if (focus.accepts(w)) focus.set(app, w);
+            showTab(w, k);
+            if (w.alive() and focus.accepts(w)) focus.set(app, w);
         },
         .enter => app.notebook_wheel = .{ 0, 0 },
         .leave => {
@@ -1377,8 +1392,8 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (argv.len < 4 or w.state.disabled) return Value.empty;
             const dir: i32 = if (std.mem.eql(u8, try it.str(argv[3]), "-1")) -1 else 1;
             const cur = d.current orelse return Value.empty;
-            if (step(d, cur, dir)) |k| selectAt(w, k);
-            if (act == .step and focus.accepts(w)) focus.set(app, w);
+            if (step(d, cur, dir)) |k| showTab(w, k);
+            if (act == .step and w.alive() and focus.accepts(w)) focus.set(app, w);
         },
         // The wheel of Tk 9.1: one tab for each 120 of the delta, or for
         // each 12 with Alt, and at least one. The small steps of a fine
@@ -1388,7 +1403,10 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         .wheel => {
             if (argv.len < 5) return Value.empty;
             const delta = std.fmt.parseFloat(f64, try it.str(argv[3])) catch return Value.empty;
-            const mods: event.Mods = @bitCast(@as(u16, @truncate(@as(u64, @bitCast(try it.int(argv[4]))))));
+            const state: u64 = @bitCast(try it.int(argv[4]));
+            const mods: event.Mods = @bitCast(@as(u16, @truncate(state)));
+            // A generated event has Alt and Meta in the bits of Tk.
+            const alt = mods.mod1 or state & (3 << 16) != 0;
             const seen = &app.notebook_wheel;
             const axis = @intFromBool(mods.shift);
             seen[axis] +|= 1;
@@ -1400,7 +1418,7 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 }
                 return Value.empty;
             }
-            const tabs_ = std.math.clamp(-delta / @as(f64, if (mods.mod1) 12 else 120), -1 << 24, 1 << 24);
+            const tabs_ = std.math.clamp(-delta / @as(f64, if (alt) 12 else 120), -1 << 24, 1 << 24);
             if (app.wheel_step != null) turnBy(w, tabs_) else turn(w, @intFromFloat(if (tabs_ < 0) @floor(tabs_) else @ceil(tabs_)));
         },
         // The touchpad of Tk 9.1 changes the tab with a scroll across. The
@@ -1425,7 +1443,7 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 const under = underlineOf(t);
                 if (t.state != .normal or under < 0 or under >= t.text.len) continue;
                 if (std.ascii.toLower(t.text[@intCast(under)]) == std.ascii.toLower(key[0])) {
-                    selectAt(w, i);
+                    showTab(w, i);
                     return .{ .int = 1 };
                 }
             }

@@ -451,6 +451,7 @@ test {
     _ = @import("tests/options.zig");
     _ = @import("base/appclass.zig");
     _ = @import("tests/tkwords.zig");
+    _ = @import("tests/tkacts.zig");
     _ = @import("tests/loop.zig");
     _ = grid;
     _ = fbdev;

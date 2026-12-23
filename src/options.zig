@@ -16,6 +16,7 @@ const std = @import("std");
 const num = @import("base/num.zig");
 const ztcl = @import("ztcl");
 const Value = ztcl.Value;
+const bind = @import("bind.zig");
 const geom = @import("base/geom.zig");
 const widget_mod = @import("widget.zig");
 const Widget = widget_mod.Widget;
@@ -1085,6 +1086,30 @@ fn isAll(it: *ztcl.Interp, specs: []const Spec, arg: ztcl.Value) ztcl.Error!bool
     return true;
 }
 
+/// The values of the options that move the content of `w` in its window: the
+/// border, the highlight ring, and the padding. Null when `args` names none
+/// of them. A change of one gives a mapped widget a `<Configure>` at once
+/// with its size of now, as Tk tells the managers of the content (ztk#2518).
+/// Measured in wish 8.6.14 and 9.1.0 on each class: a canvas, a menu, and
+/// most ttk widgets send none.
+fn insetOf(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Error!?[]const u8 {
+    const eq = std.mem.eql;
+    const cmd = w.class.command;
+    const holder = eq(u8, cmd, "frame") or eq(u8, cmd, "labelframe") or eq(u8, cmd, "toplevel");
+    const ttk_holder = eq(u8, cmd, "ttk::frame") or eq(u8, cmd, "ttk::labelframe");
+    if (eq(u8, cmd, "canvas") or eq(u8, cmd, "menu") or (w.class.ttk and !ttk_holder)) return null;
+    const names: []const []const u8 = if (ttk_holder) &.{ "-borderwidth", "-padding" } else if (holder or eq(u8, cmd, "text")) &.{ "-borderwidth", "-highlightthickness", "-padx", "-pady" } else &.{ "-borderwidth", "-highlightthickness" };
+    var out: ?[]const u8 = null;
+    var k: usize = 0;
+    while (k + 1 < args.len) : (k += 2) {
+        const i = try resolve(it, w.class.specs, find(it, w.class.specs, try it.str(args[k])) catch return null);
+        for (names) |n| if (eq(u8, n, w.class.specs[i].name)) {
+            out = try std.mem.concat(it.alloc(), u8, &.{ out orelse "", try textOf(w, it, i), " " });
+        };
+    }
+    return out;
+}
+
 /// `path configure ?option? ?value option value ...?`
 pub fn configure(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Error!ztcl.Value {
     const specs = w.class.specs;
@@ -1113,7 +1138,16 @@ pub fn configure(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Er
         const i = try find(it, specs, try it.str(args[0]));
         return item(it, w, try resolve(it, specs, i));
     }
+    const inset = if (w.cfg_mapped) try insetOf(w, it, args) else null;
     try apply(w, it, args);
+    if (inset) |old| if (w.alive()) {
+        const now = try insetOf(w, it, args) orelse old;
+        if (!std.mem.eql(u8, old, now)) {
+            const g = w.cfg_geom;
+            var ev: bind.WidgetEvent = .{ .type = .configure, .widget = w, .x = g.x, .y = g.y, .width = g.w, .height = g.h };
+            bind.deliver(w.app, &ev);
+        }
+    };
     return ztcl.Value.empty;
 }
 

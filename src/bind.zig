@@ -94,6 +94,9 @@ pub const Pattern = struct {
     /// The modifier Extended of Tk on Windows, for a key of the extended
     /// keyboard. No backend reports it, so the pattern fits no event.
     extended: bool = false,
+    /// The bits `ModName.own` of its modifiers, for `event generate`. They
+    /// do not count in a match.
+    own_mods: u32 = 0,
     /// The modifiers Button6 to Button9 of Tk 9, bit 0 for Button6. No
     /// backend reports them, so the pattern fits no event.
     xbuttons: u4 = 0,
@@ -299,6 +302,9 @@ pub const WidgetEvent = struct {
     keycode: u32 = 0,
     text: []const u8 = "",
     mods: event.Mods = .{},
+    /// The state of a generated event as `%s` gives it, with the bits of
+    /// Tk past the 16 of X11. Null is `mods`.
+    state: ?u32 = null,
     time_ms: u32 = 0,
     width: i32 = 0,
     height: i32 = 0,
@@ -383,6 +389,9 @@ const ModName = struct {
     name: []const u8,
     set: *const fn (*event.Mods, *u8) void,
     mod1: ?Mod1Name = null,
+    /// The bit of Tk for the name itself in the state of a generated event:
+    /// `event generate . <Alt-a>` gives 131072 and not Mod1.
+    own: u32 = 0,
     /// A bit of `Pattern.xbuttons`: Button6 to Button9 of Tk 9.
     xbutton: u4 = 0,
     /// A name of Tk 9 only: B6 to B9, Num, and Fn.
@@ -437,15 +446,23 @@ fn setTriple(_: *event.Mods, c: *u8) void {
 fn setQuad(_: *event.Mods, c: *u8) void {
     c.* = @max(c.*, 4);
 }
+/// The state of a generated event with no `-state`: the bits of X11, with
+/// the bit of Tk for Alt or Meta in place of Mod1 (`Pattern.own_mods`).
+pub fn stateBits(mods: event.Mods, own: u32) u32 {
+    var m = mods;
+    if (own & (3 << 16) != 0) m.mod1 = false;
+    return @as(u16, @bitCast(m)) | own;
+}
+
 fn setNone(_: *event.Mods, _: *u8) void {}
 
 const mod_names = [_]ModName{
     .{ .name = "Control", .set = setControl },
     .{ .name = "Shift", .set = setShift },
     .{ .name = "Lock", .set = setLock },
-    .{ .name = "Alt", .set = setMod1, .mod1 = .alt },
-    .{ .name = "Meta", .set = setMod1, .mod1 = .meta },
-    .{ .name = "M", .set = setMod1, .mod1 = .meta },
+    .{ .name = "Alt", .set = setMod1, .mod1 = .alt, .own = 1 << 17 },
+    .{ .name = "Meta", .set = setMod1, .mod1 = .meta, .own = 1 << 16 },
+    .{ .name = "M", .set = setMod1, .mod1 = .meta, .own = 1 << 16 },
     .{ .name = "Mod1", .set = setMod1, .mod1 = .mod1 },
     .{ .name = "M1", .set = setMod1, .mod1 = .mod1 },
     // The names of Tk on macOS: Command is Mod1 and Option is Mod2.
@@ -618,7 +635,11 @@ fn parseOne(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
                 if (i == n - 1 and !open_end) return it.failCode("TK EVENT KEYSYM", "bad event type or keysym \"{s}\"", .{tok});
                 m.set(&p.mods, &count);
                 if (m.mod1) |name| p.mod1_name = name;
-                if (std.mem.eql(u8, m.name, "Extended")) p.extended = true;
+                if (std.mem.eql(u8, m.name, "Extended")) {
+                    p.extended = true;
+                    p.own_mods |= 1 << 18;
+                }
+                p.own_mods |= m.own;
                 p.xbuttons |= m.xbutton;
                 continue;
             };
@@ -1191,7 +1212,7 @@ fn substituteAs(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetEve
                 if (name) |n| try field(gpa, &out, raw, n) else try out.print(gpa, "{d}", .{ev.keysym});
             } else try out.appendSlice(gpa, "??"),
             'A' => if (is_key) try field(gpa, &out, raw, ev.text) else try out.appendSlice(gpa, "??"),
-            's' => if (ev.state_name.len > 0) try out.appendSlice(gpa, ev.state_name) else if (has_state) try out.print(gpa, "{d}", .{@as(u16, @bitCast(ev.mods))}) else try out.appendSlice(gpa, "??"),
+            's' => if (ev.state_name.len > 0) try out.appendSlice(gpa, ev.state_name) else if (has_state) try out.print(gpa, "{d}", .{ev.state orelse @as(u16, @bitCast(ev.mods))}) else try out.appendSlice(gpa, "??"),
             't' => if (has_state or ev.type == .property) try out.print(gpa, "{d}", .{ev.time_ms}) else try out.appendSlice(gpa, "??"),
             'T' => try out.print(gpa, "{d}", .{@backingInt(ev.type)}),
             'h' => if (has_size) try out.print(gpa, "{d}", .{ev.height}) else try out.appendSlice(gpa, "??"),

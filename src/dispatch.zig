@@ -1096,7 +1096,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     var ev: WidgetEvent = .{ .type = pat.type, .widget = w, .mods = pat.mods, .virtual = pat.virtual, .serial = nextSerial(app) };
     if (pat.type == .key_press or pat.type == .key_release) ev.keysym = pat.detail;
     if (pat.type == .button_press or pat.type == .button_release) ev.button = std.math.cast(u8, pat.detail) orelse 0;
-    var state_bits: ?u16 = null;
+    var state_bits: ?u32 = null;
     // The place on the screen of -rootx and -rooty, and the axes of -x and -y.
     var root: [2]?i32 = .{ null, null };
     var given: [2]bool = .{ false, false };
@@ -1136,7 +1136,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             if (pat.type == .visibility) {
                 const names = [_][]const u8{ "VisibilityUnobscured", "VisibilityPartiallyObscured", "VisibilityFullyObscured" };
                 ev.state_name = try oneOf(it, &names, val) orelse return it.fail("bad -state value \"{s}\": must be VisibilityUnobscured, VisibilityPartiallyObscured, or VisibilityFullyObscured", .{val});
-            } else state_bits = @intCast(std.math.clamp(try it.int(argv[i]), 0, 0xffff));
+            } else state_bits = @truncate(@as(u64, @bitCast(@as(i64, try it.int(argv[i])))));
         } else if (std.mem.eql(u8, opt, "-time")) {
             // The time is an unsigned number of 32 bits: -100 wraps, as in Tk.
             ev.time_ms = if (std.mem.eql(u8, val, "current")) @truncate(@as(u64, @intCast(@max(app.loop.clock.now(app.loop.clock.ctx), 0))) / 1000) else @truncate(@as(u64, @bitCast(@as(i64, try it.int(argv[i])))));
@@ -1213,17 +1213,34 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         try queueGenerate(app, argv, when);
         return Value.empty;
     }
+    const is_key = ev.type == .key_press or ev.type == .key_release;
+    const lower = ev.keysym >= 'a' and ev.keysym <= 'z';
+    const upper = ev.keysym >= 'A' and ev.keysym <= 'Z';
     if (state_bits) |s| {
-        const add: event.Mods = @bitCast(s);
-        ev.mods = @bitCast(@as(u16, @bitCast(add)) | @as(u16, @bitCast(ev.mods)));
+        // `-state` is the whole state, also without the modifiers of the
+        // pattern. The Alt and the Meta of Tk are Mod1 here.
+        ev.mods = @bitCast(@as(u16, @truncate(s)));
+        if (s & (3 << 16) != 0) ev.mods.mod1 = true;
+        ev.state = s;
+    } else {
+        // An upper case letter is on the shifted level of its key: Tk sets
+        // Shift in the state of the event, as the key gives it.
+        if (is_key and upper) ev.mods.shift = true;
+        ev.state = bind.stateBits(ev.mods, pat.own_mods);
     }
-    // An upper case letter is on the shifted level of its key: Tk sets
-    // Shift in the state of the event, as the key gives it.
-    if ((ev.type == .key_press or ev.type == .key_release) and ev.keysym >= 'A' and ev.keysym <= 'Z') ev.mods.shift = true;
+    // The state gives the case of a letter: Shift or Lock gives the upper
+    // case, and the two together the lower case.
+    if (is_key and (lower or upper)) {
+        ev.keysym = if (ev.mods.shift != ev.mods.lock) ev.keysym & ~@as(u32, 0x20) else ev.keysym | 0x20;
+    }
     if ((ev.type == .key_press or ev.type == .key_release) and ev.keysym >= 0x20 and ev.keysym < 0x7f) {
         const ch = try it.alloc().alloc(u8, 1);
         ch[0] = @intCast(ev.keysym);
-        ev.text = ch;
+        // A key with Control gives its control character, as the keyboard
+        // map of X11 does: 0x1a for Control-z.
+        if (ev.mods.control and ch[0] >= '@' and ch[0] != 0x7f) ch[0] &= 0x1f;
+        // Control-space is the character 0, which ends the text.
+        ev.text = if (ev.mods.control and ch[0] == ' ') "" else ch;
     }
     countEvent(app, &ev);
     // A key for a toplevel embedded in a container of another app, while
