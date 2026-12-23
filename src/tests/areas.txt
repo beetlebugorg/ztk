@@ -52,7 +52,7 @@ image       src/tests/photo.zig src/tests/svgphoto.zig src/tests/icon.zig
 
 render      src/render/
 render      src/tests/vulkan.zig src/tests/metal.zig src/tests/d3d12.zig
-render      src/tests/prim_qpu.zig src/tests/renderthread.zig
+render      src/tests/gradband.zig src/tests/prim_qpu.zig src/tests/renderthread.zig
 
 core        src/app.zig src/widget.zig src/options.zig src/optiondb.zig
 core        src/varlink.zig src/loop.zig src/locale.zig
@@ -103,14 +103,14 @@ menu        src/tests/menu.zig src/tests/popover.zig
 textw       src/text_widget/ src/tests/textw.zig
 textw       src/widgets/text.zig src/widgets/textbind.zig
 textw       src/widgets/textdebug.zig src/widgets/textembed.zig
-textw       src/widgets/textlayout.zig src/widgets/textmenu.zig
+textw       src/widgets/textlines.zig src/widgets/textlayout.zig src/widgets/textmenu.zig
 textw       src/widgets/textsearch.zig src/widgets/textsync.zig
 textw       src/widgets/texttag.zig src/widgets/textview.zig
 textw       src/library/textmenu-mac.tcl src/library/textmenu-win.tcl
 
 ttk         src/ttk/ src/tests/ttk.zig src/tests/ttk2.zig
 ttk         src/tests/notebook.zig src/tests/ttk_elements.zig
-ttk         src/library/combobox.tcl
+ttk         src/library/combobox.tcl src/tests/combobox_list.zig
 
 treeview    src/ttk/treeview.zig src/ttk/treeview_find.zig
 treeview    src/ttk/treeview_nav.zig src/ttk/treeview_sel.zig

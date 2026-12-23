@@ -29,7 +29,8 @@ The first form runs in any Tcl. The second form needs the ztk that you built. A 
 | File | What it does |
 |---|---|
 | `start.tcl`, `land.tcl` | Start the work on an issue, and check and land it. |
-| `check-repo.tcl` | Fails on a local path or a banned name in the repository. |
+| `test.tcl` | Runs the unit tests of one area, or of the changed files. |
+| `check-repo.tcl` | Fails on a local path or a banned name in the repository, and on a unit test with no area. |
 | `check-shared.tcl`, `shared.sha256` | Check the files that ztk shares with ztcl. |
 | `copyright.tcl` | Finds a source header without its copyright line. |
 | `ci-paths.tcl` | Selects the jobs of CI from the changed files. |
