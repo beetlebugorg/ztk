@@ -3282,6 +3282,50 @@ fn fillBounds(h: *Harness, fill: [3]f32, below: f32, scale: f32) [4]f32 {
     return b;
 }
 
+test "canvas: an image and a bitmap with -transform keep their place at each scale and scroll (ztk#2543)" {
+    // A blue square of 16 by 16 with its top left at (60, 40), and the box
+    // that each transform gives, in canvas points.
+    const cases = [_]struct { t: []const u8, box: [4]f32 }{
+        .{ .t = "1 0 0 1 0 0", .box = .{ 60, 40, 76, 56 } },
+        .{ .t = "1 0 0 1 20 -10", .box = .{ 80, 30, 96, 46 } },
+        .{ .t = "0.5 0 0 0.5 30 20", .box = .{ 60, 40, 68, 48 } },
+        .{ .t = "2 0 0 2 -60 -40", .box = .{ 60, 40, 92, 72 } },
+        .{ .t = "0 1 -1 0 116 -20", .box = .{ 60, 40, 76, 56 } },
+    };
+    for ([_][]const u8{ "image -image p", "bitmap -bitmap gray50 -foreground #0000ff -background #0000ff" }) |item| {
+        for ([_]f32{ 1, 1.5, 2 }) |scale| {
+            var h: Harness = undefined;
+            try h.init();
+            defer h.deinit();
+            h.head.setScale(h.win, scale);
+            var buf: [256]u8 = undefined;
+            // The canvas is not at the corner of the window.
+            _ = try h.eval(
+                \\image create photo p -width 16 -height 16
+                \\p put #0000ff -to 0 0 16 16
+                \\canvas .c -width 150 -height 120 -highlightthickness 0 -borderwidth 0 -background white -scrollregion {0 0 400 400} -xscrollincrement 1 -yscrollincrement 1
+                \\place .c -x 7 -y 11
+            );
+            var words = std.mem.splitScalar(u8, item, ' ');
+            const kind = words.first();
+            _ = try h.eval(try std.fmt.bufPrint(&buf, ".c create {s} 60 40 -anchor nw {s}", .{ kind, words.rest() }));
+            for ([_][2]f32{ .{ 0, 0 }, .{ 20, 10 } }) |scroll| {
+                _ = try h.eval(try std.fmt.bufPrint(&buf, ".c xview moveto 0; .c yview moveto 0; .c xview scroll {d} units; .c yview scroll {d} units", .{ scroll[0], scroll[1] }));
+                for (cases) |k| {
+                    _ = try h.eval(try std.fmt.bufPrint(&buf, ".c itemconfigure 1 -transform {{{s}}}; update", .{k.t}));
+                    const got = fillBounds(&h, .{ 0, 0, 1 }, 0, scale);
+                    for (0..4) |i| {
+                        const want = k.box[i] + (if (i % 2 == 0) 7 - scroll[0] else 11 - scroll[1]);
+                        if (@abs(got[i] - want) <= 1.01) continue;
+                        std.debug.print("{s} at the scale {d}, scrolled by {d} {d}, -transform {{{s}}}: the box is {any}, and side {d} must be {d}\n", .{ kind, scale, scroll[0], scroll[1], k.t, got, i, want });
+                        return error.WrongPlace;
+                    }
+                }
+            }
+        }
+    }
+}
+
 test "canvas: the selection, the caret, -underline, and -justify of a text item keep their place at each scale (ztk#2482)" {
     // Upright, and under a transform that moves the item (`turnedText`).
     for ([_][]const u8{ "", "1 0 0 1 3 0" }) |xf| {
