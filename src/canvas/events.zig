@@ -233,6 +233,7 @@ fn repick(w: *Widget, ev: *const bind.WidgetEvent) void {
         }
     }
     d.current = if (new != null) d.store.get(id) else null;
+    @import("along.zig").picked(w);
     if (d.current) |n| {
         activeBox(w, n);
         var en = ev.*;

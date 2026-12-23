@@ -23,6 +23,7 @@ const items = @import("items.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const pathitem = @import("pathitem.zig");
 const xform = @import("xform.zig");
+const along = @import("along.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const ItemT = @import("canvas.zig").ItemT;
@@ -236,6 +237,10 @@ fn fromText(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!?Value {
     const t = item.style.attr.transform orelse xform.identity;
     const m = (draw.Mat{ .a = t[0], .b = t[1], .c = t[2], .d = t[3], .e = t[4], .f = t[5] }).mul(turn);
     var out: std.ArrayListUnmanaged(pathdata.Seg) = .empty;
+    if (along.on(item)) {
+        along.outlines(w, item, a, &out) catch return error.OutOfMemory;
+        return pathOf(w, it, a, out.items, color);
+    }
     const lh: f64 = @floatFromInt(tc.line_h);
     const shift = @import("textedit.zig").lineShift;
     for (tc.runs, 0..) |*run, li| {
@@ -243,8 +248,13 @@ fn fromText(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!?Value {
         const oy = e[1] + lh * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(tc.ascent));
         glyphs.runSegs(a, &out, run, ox, oy, m) catch return error.OutOfMemory;
     }
-    if (out.items.len == 0) return null;
-    const data = pathdata.format(a, out.items) catch return error.OutOfMemory;
+    return pathOf(w, it, a, out.items, color);
+}
+
+/// A new path item of `segs` with the fill `color`, or null for no segment.
+fn pathOf(w: *Widget, it: *ztcl.Interp, a: std.mem.Allocator, segs: []const pathdata.Seg, color: []const u8) ztcl.Error!?Value {
+    if (segs.len == 0) return null;
+    const data = pathdata.format(a, segs) catch return error.OutOfMemory;
     return try createItem(w, it, &.{
         .{ .str = w.path },      .{ .str = "create" },
         .{ .str = "path" },      .{ .str = data },
