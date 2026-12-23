@@ -372,14 +372,10 @@ pub fn imageOnlySize(w: *Widget, img: geom.Size) ?geom.Size {
     if (!is_button and !eql(u8, cmd, "checkbutton") and !eql(u8, cmd, "radiobutton") and !eql(u8, cmd, "label") and !eql(u8, cmd, "menubutton")) return null;
     var side = pixelOpt(w, "-borderwidth") + pixelOpt(w, "-highlightthickness");
     if (eql(u8, @import("../wm.zig").windowingOf(w.app), "win32")) {
-        // Tk on Windows (winButton.test): a button has one more pixel on
-        // each side only when `-default` is not `disabled`, and a check or
-        // radio button has one more pixel on each side.
+        // Tk on Windows (winButton.test): `-default` adds no space around
+        // the image of a button, and a check or radio button has one more
+        // pixel on each side.
         if (eql(u8, cmd, "checkbutton") or eql(u8, cmd, "radiobutton")) side += 1;
-        if (is_button) {
-            const d = shownOpt(w, "-default");
-            if (d.len > 0 and !eql(u8, d, "disabled")) side += 1;
-        }
     } else if (is_button) {
         side += 1;
         const d = shownOpt(w, "-default");

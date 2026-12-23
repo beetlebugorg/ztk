@@ -502,3 +502,55 @@ test "options: an option that Tk reads as a list is a list (ztk#885)" {
         .{ "button", "-image", "image create photo im1", "text im1", "text im1" },
     });
 }
+
+test "options: the classic widgets of win32 have the colors of the system of Windows" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; ztk::style theme classic");
+    _ = try h.eval("button .b; entry .e");
+    try t.expectEqualStrings("SystemButtonFace", try h.eval(".b cget -background"));
+    try t.expectEqualStrings("SystemButtonText", try h.eval(".b cget -foreground"));
+    try t.expectEqualStrings("SystemWindow", try h.eval(".e cget -background"));
+    try t.expectEqualStrings("-highlightcolor highlightColor HighlightColor SystemWindowFrame SystemWindowFrame", try h.eval(".e configure -highlightcolor"));
+    try t.expectEqualStrings("61680 61680 61680", try h.eval("winfo rgb . SystemButtonFace"));
+}
+
+// The values are those of wish 9.1.0 on Windows (tests/tk-fuzz-win.tsv).
+test "options: the other defaults of the classic widgets of win32 (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; ztk::style theme classic");
+    _ = try h.eval("button .b; canvas .c; scale .s; spinbox .p; text .t; menu .m; scrollbar .y");
+    try t.expectEqualStrings("2", try h.eval(".b cget -borderwidth"));
+    try t.expectEqualStrings("2", try h.eval(".c cget -highlightthickness"));
+    try t.expectEqualStrings("2", try h.eval(".s cget -highlightthickness"));
+    try t.expectEqualStrings("0", try h.eval(".p cget -highlightthickness"));
+    try t.expectEqualStrings("0", try h.eval(".t cget -highlightthickness"));
+    try t.expectEqualStrings("flat flat", try h.eval("list [.m cget -relief] [.m cget -activerelief]"));
+    try t.expectEqualStrings("{Segoe UI} 9", try h.eval(".m cget -font"));
+    try t.expectEqualStrings("0", try h.eval(".y cget -borderwidth"));
+    // The size of a scale counts the highlight of 2.
+    try t.expectEqualStrings("1", try h.eval("scale .s2 -highlightthickness 2; expr {[winfo reqheight .s] == [winfo reqheight .s2]}"));
+}
+
+test "options: a widget made before the classic look takes the defaults of win32 at the change (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; canvas .a -width 100 -height 10; ztk::style theme classic; canvas .b -width 100 -height 10");
+    try t.expectEqualStrings("2", try h.eval(".a cget -highlightthickness"));
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo reqwidth .a] == [winfo reqwidth .b]}"));
+}
+
+test "options: the colors of the system of Windows are no colors with x11, as in Tk (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
+    try t.expectEqualStrings("unknown color name \"SystemButtonFace\"", try h.evalError("button .b -background SystemButtonFace"));
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    try t.expectEqualStrings("61680 61680 61680", try h.eval("winfo rgb . SystemButtonFace"));
+}

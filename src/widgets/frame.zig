@@ -231,6 +231,9 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
             if (w.isToplevel() and w.parent != null and !isContainer(w)) {
                 if (try @import("../xembed.zig").attach(w, id)) continue;
             }
+            // Tk on Windows names a window that does not exist (ztk#2400).
+            if (std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32"))
+                return it.failCode("TK EMBED EXIST", "window \"{s}\" does not exist", .{v});
             return it.failCode("TK EMBED NO_TARGET", "couldn't create child of window \"{s}\"", .{v});
         }
     }

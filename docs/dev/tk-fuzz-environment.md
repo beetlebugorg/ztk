@@ -52,3 +52,13 @@ gives `1 1` for a value at or below `-from` and `2 1` above it at 8.6
 (`0 0` and `1 0` at 9.1 in the default theme), and with `-to 10` the
 value 5 still gives `1 1`. No rule from these outputs alone explains it,
 so ztk keeps its own result until a rule of Tk is known (ztk#2400).
+
+## Windows
+
+`tests/tk-fuzz-win.tsv` is the record on Windows, with wish 8.6.16 and
+9.1.0 built for Windows. The calls that are of the host in the record of
+X11 are of the host there too. Six more come from the scaling and the
+metrics of Windows: `cget -width` of a scrollbar, where wish gives
+the width of a scroll bar of the system, and in wish 8.6 `cget -width`
+and `-height` of a canvas and `cget -padx` and `-pady` of a menubutton,
+which wish 8.6 gives in pixels at the scaling of the screen.

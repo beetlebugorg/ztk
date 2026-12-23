@@ -28,6 +28,8 @@ test "ttk: the options and the subcommands of each widget" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // The values of X11: on Windows the cursors differ, as in Tk.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try expectAll(&h, &.{
         .{ "ttk::button .b; .b configure", "{-command command Command {} {}} {-default default Default normal normal} {-takefocus takeFocus TakeFocus ttk::takefocus ttk::takefocus} {-text text Text {} {}} {-textvariable textVariable Variable {} {}} {-underline underline Underline -1 -1} {-width width Width {} {}} {-image image Image {} {}} {-compound compound Compound {} {}} {-padding padding Pad {} {}} {-state state State normal normal} {-cursor cursor Cursor {} {}} {-style style Style {} {}} {-class {} {} {} {}}" },
         .{ "winfo class .b", "TButton" },
@@ -172,6 +174,8 @@ test "ttk: theme use classic and back" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // The values of X11: on Windows Tk differs.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     _ = try h.eval("ttk::button .b -text B; button .k -text K; ttk::entry .e; pack .b .k .e; update");
     const k = h.app.find(".k").?;
     const modern_bg = k.style.background;

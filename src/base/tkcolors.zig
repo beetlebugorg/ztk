@@ -4,7 +4,10 @@
 //! tools/fetch-apps.tcl downloads the Tk release that has the page. The
 //! page spells two names wrong: "agua" and "crymson". `winfo rgb` of
 //! wish 8.6.16 accepts "aqua" and "crimson", so the table has those names.
-//! tools/oracle-colors.tcl compares each name with wish.
+//! tools/oracle-colors.tcl compares each name with wish. The names that
+//! start with System are the colors of the system of Tk on Windows, with
+//! the values of the light mode of Windows 10 and 11 with the default
+//! settings, as wish 9.1.0 gives them; ztk#2521 reads them live.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -730,6 +733,33 @@ pub const table = [_]Entry{
     .{ "steelblue2", .{ 92, 172, 238 } },
     .{ "steelblue3", .{ 79, 148, 205 } },
     .{ "steelblue4", .{ 54, 100, 139 } },
+    .{ "system3ddarkshadow", .{ 105, 105, 105 } },
+    .{ "system3dlight", .{ 227, 227, 227 } },
+    .{ "systemactiveborder", .{ 180, 180, 180 } },
+    .{ "systemactivecaption", .{ 153, 180, 209 } },
+    .{ "systemappworkspace", .{ 171, 171, 171 } },
+    .{ "systembackground", .{ 0, 0, 0 } },
+    .{ "systembuttonface", .{ 240, 240, 240 } },
+    .{ "systembuttonhighlight", .{ 255, 255, 255 } },
+    .{ "systembuttonshadow", .{ 160, 160, 160 } },
+    .{ "systembuttontext", .{ 0, 0, 0 } },
+    .{ "systemcaptiontext", .{ 0, 0, 0 } },
+    .{ "systemdisabledtext", .{ 109, 109, 109 } },
+    .{ "systemgraytext", .{ 109, 109, 109 } },
+    .{ "systemhighlight", .{ 0, 120, 215 } },
+    .{ "systemhighlighttext", .{ 255, 255, 255 } },
+    .{ "systeminactiveborder", .{ 244, 247, 252 } },
+    .{ "systeminactivecaption", .{ 191, 205, 219 } },
+    .{ "systeminactivecaptiontext", .{ 0, 0, 0 } },
+    .{ "systeminfobackground", .{ 255, 255, 225 } },
+    .{ "systeminfotext", .{ 0, 0, 0 } },
+    .{ "systemmenu", .{ 240, 240, 240 } },
+    .{ "systemmenutext", .{ 0, 0, 0 } },
+    .{ "systemplaceholdertext", .{ 109, 109, 109 } },
+    .{ "systemscrollbar", .{ 200, 200, 200 } },
+    .{ "systemwindow", .{ 255, 255, 255 } },
+    .{ "systemwindowframe", .{ 100, 100, 100 } },
+    .{ "systemwindowtext", .{ 0, 0, 0 } },
     .{ "tan", .{ 210, 180, 140 } },
     .{ "tan1", .{ 255, 165, 79 } },
     .{ "tan2", .{ 238, 154, 73 } },
@@ -776,7 +806,15 @@ pub const table = [_]Entry{
 };
 
 /// The value of a color name of Tk. The case does not matter.
+/// Whether the names of the colors of the system of Windows count: only
+/// with the windowing system win32, as in Tk, where X11 and macOS give
+/// "unknown color name". The app sets it; with none set the names count.
+pub threadlocal var system_names: ?struct { ctx: *anyopaque, on: *const fn (*anyopaque) bool } = null;
+
 pub fn find(name: []const u8) ?[3]u8 {
+    if (name.len > 6 and std.ascii.eqlIgnoreCase(name[0..6], "system")) {
+        if (system_names) |s| if (!s.on(s.ctx)) return null;
+    }
     var buf: [64]u8 = undefined;
     if (name.len > buf.len) return null;
     const low = std.ascii.lowerString(&buf, name);

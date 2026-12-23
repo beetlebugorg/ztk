@@ -326,7 +326,10 @@ fn Created(comptime base: ?*const fn (w: *Widget) ztcl.Error!void, comptime curs
         fn created(w: *Widget) ztcl.Error!void {
             if (base) |f| try f(w);
             if (cursor.len == 0 or w.life == .dead or options.get(w, "-cursor").set) return;
-            const pair = [_]Value{ .{ .str = "-cursor" }, .{ .str = cursor } };
+            // Tk on Windows gives the cursors of Windows (ztk#2400).
+            const win = std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32");
+            const shown = if (!win) cursor else if (std.mem.eql(u8, cursor, "xterm")) "ibeam" else if (std.mem.eql(u8, cursor, "bottom_right_corner")) "size_nw_se" else cursor;
+            const pair = [_]Value{ .{ .str = "-cursor" }, .{ .str = shown } };
             try options.apply(w, w.app.it, &pair);
         }
     };

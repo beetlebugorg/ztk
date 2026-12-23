@@ -13,6 +13,19 @@
   --mark: #b03060;
 }
 
+/* Tk on Windows: the names of the colors of the system. */
+@media (-ztk-platform: windows) {
+  :root {
+    --bg: SystemButtonFace;
+    --fg: SystemButtonText;
+    --muted: SystemDisabledText;
+    --active: SystemButtonFace;
+    --trough: SystemScrollbar;
+    --select: SystemHighlight;
+    --field-bg: SystemWindow;
+  }
+}
+
 :root {
   color: var(--fg);
   background-color: var(--bg);
@@ -564,4 +577,15 @@ TNotebook::indicator {
    wish 9.1 gives (a request of 44 by 24 with -size 2). */
 Toggleswitch.switch {
   padding: 2px;
+}
+
+/* Tk on Windows: the borders and the focus rings of the classic widgets. */
+@media (-ztk-platform: windows) {
+  Button {
+    border-width: 2px;
+  }
+
+  Entry:focus {
+    outline-width: 0px;
+  }
 }
