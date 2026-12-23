@@ -10,10 +10,12 @@ name: Land
 # - check, with no rights: it rebases and checks the branches as
 #   tools/land.tcl does, and stops at the first stack that passes. It
 #   pushes nothing and comments on nothing, and hands its result on
-#   (-handoff): the events, and the stack as a git bundle.
-# - publish, with rights: it checks that each commit of the stack is a
-#   commit of the branches, pushes the stack when main is still its base,
-#   and writes the comments (-publish). A push of the token of the job
+#   (-handoff): which branches passed on which base, and the tree of the
+#   stack.
+# - publish, with rights: it believes only that. It takes the tips of
+#   the branches from its own fetch, makes the stack itself with the code
+#   of main, pushes it when its tree is the checked tree and main is
+#   still the base, and writes the comments (-publish). A push of the token of the job
 #   starts no workflow, so it starts Main check and Docs of main, and
 #   one more pass when branches still wait.
 on:

@@ -77,7 +77,7 @@ namespace eval land {
     # -handoff DIR: the folder of the handoff of a check job with no
     # rights. The job pushes nothing and comments on nothing: it writes
     # the events of its pass to DIR/events, and the first stack that
-    # passes as DIR/land.bundle, and stops there. -publish DIR in a job
+    # passes, and stops there. -publish DIR in a job
     # with rights pushes that stack and writes the comments.
     variable handoff ""
     variable events {}
@@ -85,7 +85,9 @@ namespace eval land {
     variable root [file dirname [file dirname [file normalize [info script]]]]
     variable ztk zig-out/bin/ztk
     variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
-    variable quiet {
+    # The paths of the quiet files. The flag quiet above is no list of
+    # paths: a run sets it to 0 or 1.
+    variable quietPaths {
         LICENSE licenses/** .github/ISSUE_TEMPLATE/**
         docs/dev/** ci/** bench/** skills/** tools/release-* tools/modmap.* .gitignore
         .gitattributes AGENTS.md PROCESS.md WRITING.md ISSUES.md
@@ -185,11 +187,11 @@ proc land::matches {globs file} {
 # The areas that one file selects, as a dict: area -> the reason.
 proc land::areasOf {file} {
     variable deep
-    variable quiet
+    variable quietPaths
     variable loud
     variable areas
     if {[matches $deep $file]} {return [dict map {a v} $areas {string cat "$file (deep)"}]}
-    if {[matches $quiet $file] && ![matches $loud $file]} {return {}}
+    if {[matches $quietPaths $file] && ![matches $loud $file]} {return {}}
     set out [dict create]
     dict for {a v} $areas {
         if {[matches [lindex $v 0] $file] && ![matches [lindex $v 2] $file]} {dict set out $a $file}
@@ -761,13 +763,10 @@ proc land::attemptRuns {items o mode} {
         dict set out rows $rows
         dict set out onMain $onMain
         dict set out sha [exec git -C $wt rev-parse HEAD]
+        dict set out tree [exec git -C $wt rev-parse HEAD^{tree}]
         if {$code} {dict set out result failed; break}
         if {$dry} {dict set out result dry; break}
-        if {$::land::handoff ne ""} {
-            exec git -C $wt bundle create [file join $::land::handoff land.bundle] $base..HEAD 2>@1
-            dict set out result handoff
-            break
-        }
+        if {$::land::handoff ne ""} {dict set out result handoff; break}
         git fetch -q origin +refs/heads/main:refs/remotes/origin/main
         if {[git rev-parse origin/main] eq $base
                 && ![catch {exec git -C $wt push -q origin HEAD:refs/heads/main 2>@1}]} {
@@ -876,34 +875,29 @@ proc land::writeHandoff {} {
 }
 
 # The check job runs the code of the branches, so its handoff is no
-# proof. 1 when each commit of BASE..SHA has the patch of a commit of
-# the branches of ITEMS, or is a commit of a fixer of the lander.
-proc land::checkStack {items base sha} {
-    variable fixers
-    variable root
-    set ids {}
+# proof: it only says that these branches passed on this base. Gives ""
+# when each name and hash of ITEMS and BASE has its form, and each tip is
+# the tip of origin/land/NAME of the fetch of the publish job, else the
+# reason.
+proc land::trusted {items base} {
+    if {![regexp {^[0-9a-f]{40}$} $base]} {return "a base with no form of a hash"}
     foreach item $items {
         set c [dict get $item commit]
-        set from [git merge-base $c $base]
-        foreach line [split [exec git -C $root log -p $from..$c | git -C $root patch-id --stable] \n] {
-            lappend ids [lindex $line 0]
+        set b [dict get $item branch]
+        if {![regexp {^[0-9a-f]{40}$} $c]} {return "a commit with no form of a hash"}
+        if {![regexp {^land/[A-Za-z0-9._/-]+$} $b] || [string match *..* $b]} {return "a branch with no form of land/NAME"}
+        if {[dict get $item ref] ne $b} {return "a ref that is not its branch"}
+        if {[catch {git rev-parse -q --verify refs/remotes/origin/$b} tip] || $tip ne $c} {
+            return "$b is not at [string range $c 0 9] on origin"
         }
     }
-    set messages [lmap {n f} $fixers {lindex $f 0}]
-    foreach c [split [git rev-list $base..$sha] \n] {
-        if {$c eq ""} continue
-        set id [lindex [exec git -C $root show $c | git -C $root patch-id --stable] 0]
-        if {$id in $ids} continue
-        if {[git log -1 --format=%s $c] in $messages} continue
-        return 0
-    }
-    return 1
+    return ""
 }
 
 # -publish DIR: the job with rights. It writes the comments of the
-# refused branches, and pushes the stack of DIR/land.bundle to main when
-# main is still its base. When main moved, the stack waits for the next
-# pass. Gives 1 when a stack landed.
+# refused branches, makes the stack that passed again from its own
+# fetch, and pushes it to main when main is still its base. When main
+# moved, the stack waits for the next pass. Gives 1 when a stack landed.
 proc land::publish {hdir} {
     set dir [file join [gitdir] ztk-land]
     file mkdir $dir
@@ -916,24 +910,42 @@ proc land::publish {hdir} {
         switch [lindex $e 0] {
             refused {
                 lassign $e - item res why
+                set bad [trusted [list $item] [git rev-parse origin/main]]
+                if {$bad ne ""} {puts "land: a refusal of the handoff: $bad: no comment"; continue}
                 refused $item $res $why
             }
             landed {
                 lassign $e - items res mode secs
-                set sha [dict get $res sha]
-                git fetch -q [file join $hdir land.bundle] $sha
-                if {![checkStack $items [dict get $res base] $sha]} {
-                    puts "land: the stack of [names $items] has a commit that is in no branch: no push"
+                set base [dict get $res base]
+                set why [trusted $items $base]
+                if {$why ne ""} {
+                    puts "land: [names $items]: $why: no push"
                     continue
                 }
-                if {[git rev-parse origin/main] ne [dict get $res base]} {
+                if {[git rev-parse origin/main] ne $base} {
                     puts "land: main moved since the checks of [names $items]: the next pass"
                     continue
                 }
-                if {[catch {git push -q origin $sha:refs/heads/main} err]} {
+                # The stack of the push is the one of this job, from the
+                # tips of its own fetch, with the code of main.
+                set wt [file join [workRoot] ztk-land]
+                if {[catch {prepare $wt $items} got]} {
+                    puts "land: [names $items]: no rebase here: $got"
+                    continue
+                }
+                set tree [exec git -C $wt rev-parse HEAD^{tree}]
+                if {$tree ne [dict get $res tree]} {
+                    # A fixer of the lander (format, generated files) made a
+                    # commit in the check job: the author makes it.
+                    refused [lindex $items 0] $res "the checked stack has a fix of the lander, such as zig fmt: run it, commit, and push again"
+                    continue
+                }
+                set sha [exec git -C $wt rev-parse HEAD]
+                if {[catch {exec git -C $wt push -q origin HEAD:refs/heads/main 2>@1} err]} {
                     puts "land: push of [names $items] failed: $err"
                     continue
                 }
+                dict set res sha $sha
                 landed $items $res $mode $secs
                 set done 1
             }

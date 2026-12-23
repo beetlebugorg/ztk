@@ -47,13 +47,20 @@ check "new failure" [land::newFails $dir B [file join $dir more.log] $wt cli] {{
 # No lines of main for the check: no new line.
 check "no lines of main" [land::newFails $dir B [file join $dir more.log] $wt site] {}
 
+# A quiet file selects no area, also after a run set the flag quiet.
+foreach flag {0 1} {
+    set ::land::quiet $flag
+    check "quiet file, flag $flag" [land::areasOf AGENTS.md] {}
+}
+set ::land::quiet 0
+
 # The branches of a pass of -watch and -once: oldest first, with no
 # failed commit and no empty name.
 check "todo" [land::todo "a 111\nb 222\nc 333\n" {222}] {a c}
 check "todo none" [land::todo "" {}] {}
 
-# The handoff of a check job is no proof: a stack lands only when each
-# commit has the patch of a commit of its branches.
+# The handoff of a check job is no proof: the publish job believes
+# only names and hashes of their form, at the tips of its own fetch.
 set repo [file join $dir repo]
 file mkdir $repo
 proc g {args} { exec git -C $::repo {*}$args 2>@1 }
@@ -64,18 +71,42 @@ set base [g rev-parse HEAD]
 g checkout -qb topic
 write repo/b.txt "b\n"; g add b.txt; g commit -qm "add b"
 set topic [g rev-parse HEAD]
-g checkout -q $base
-write repo/m.txt "m\n"; g add m.txt; g commit -qm "main moved"
-set main [g rev-parse HEAD]
-g cherry-pick $topic
-set good [g rev-parse HEAD]
-write repo/evil.txt "x\n"; g add evil.txt; g commit -qm "not in the branch"
+write repo/evil.txt "x\n"; g add evil.txt; g commit -qm "zig fmt"
 set evil [g rev-parse HEAD]
+g update-ref refs/remotes/origin/land/topic $topic
 set saved $::land::root
 set ::land::root $repo
-set item [dict create commit $topic branch topic ref land/topic]
-check "stack of the branch" [land::checkStack [list $item] $main $good] 1
-check "stack with a commit of no branch" [land::checkStack [list $item] $main $evil] 0
+proc item {c b} { dict create commit $c branch $b ref $b }
+check "trusted" [land::trusted [list [item $topic land/topic]] $base] ""
+check "a commit that is not the tip" [land::trusted [list [item $evil land/topic]] $base] "land/topic is not at [string range $evil 0 9] on origin"
+check "a branch of no form" [land::trusted [list [item $topic {land/x;rm}]] $base] "a branch with no form of land/NAME"
+check "a branch with .." [land::trusted [list [item $topic land/../main]] $base] "a branch with no form of land/NAME"
+check "a hash of no form" [land::trusted [list [item HEAD land/topic]] $base] "a commit with no form of a hash"
+check "a base of no form" [land::trusted [list [item $topic land/topic]] main] "a base with no form of a hash"
+
+# -publish makes the stack again from the tips of origin, and pushes it
+# only when its tree is the checked tree.
+set bare [file join $dir origin.git]
+exec git init -q --bare $bare
+g remote add origin $bare
+g push -q origin $base:refs/heads/main $topic:refs/heads/land/topic
+g fetch -q origin
+set ::env(DEV_WORKTREES) [file join $dir wt]
+file mkdir $::env(DEV_WORKTREES)
+set good [exec git -C $repo rev-parse $topic^{tree}]
+proc handoff {name tree} {
+    set h [file join $::dir $name]
+    file mkdir $h
+    set res [dict create base $::base tree $tree rows {} onMain {} unknown {} sha ""]
+    write $name/events [list [list landed [list [item $::topic land/topic]] $res build 1]]
+    return $h
+}
+land::publish [handoff h1 0123456789012345678901234567890123456789]
+check "a tree that differs: no push" [exec git -C $bare rev-parse main] $base
+g fetch -q origin
+land::publish [handoff h2 $good]
+check "the checked tree: the push" [exec git -C $bare rev-parse main^{tree}] $good
+check "the branch is gone" [catch {exec git -C $bare rev-parse -q --verify land/topic}] 1
 set ::land::root $saved
 
 file delete -force $dir
