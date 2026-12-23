@@ -115,6 +115,30 @@ test "external image: a surface that missed a take gets the whole frame" {
     try t.expectEqualSlices(u8, &frame, two.ext.images.items[0].pixels);
 }
 
+test "external image: no window and no menu keeps a texture that it does not show" {
+    const testing_h = @import("../testing.zig");
+    const Texture = @import("../text/external.zig").Texture;
+    const Nothing = struct {
+        fn destroy(_: *Texture) void {}
+    };
+    var a: Texture = .init(2, 2, .{ .metal = @ptrFromInt(16) }, Nothing.destroy);
+    var b: Texture = .init(2, 2, .{ .metal = @ptrFromInt(16) }, Nothing.destroy);
+    var h: testing_h.Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const ext = &h.app.atlas.ext;
+    try ext.show(h.app.gpa, 5, &a);
+    _ = try h.eval("label .l -text one; pack .l; toplevel .t; label .t.l -text two; pack .t.l; menu .m; .m add command -label Cut; update; .m post 10 10; update");
+    // One use of the program, and one of the list of images.
+    try t.expectEqual(@as(u32, 2), a.uses.load(.acquire));
+    try ext.show(h.app.gpa, 5, &b);
+    _ = try h.eval(".l configure -text three; update");
+    // The second window and the menu drew nothing new.
+    try t.expect(a.idle());
+    try t.expectEqual(@as(u32, 2), b.uses.load(.acquire));
+    try ext.drop(h.app.gpa, 5);
+}
+
 test "external image: a frame with new pixels of an image alone is a new frame" {
     const gpa = t.allocator;
     var frame: [8 * 4 * 4]u8 = @splat(255);

@@ -195,6 +195,7 @@ fn paintPop(app: *App, p: *Pop) !void {
         if (!app.atlas.paintAgain()) break;
     }
     try app.atlas.takePatchesFor(app.gpa, &fr.patches, &p.atlas_seen);
+    try app.atlas.ext.keepShown(app.gpa, &fr.patches, fr.scene.quads.items);
     if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, win, fr.scene.backdrops.items);
     p.render.submit();
     p.painted = true;

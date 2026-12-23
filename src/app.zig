@@ -2416,6 +2416,7 @@ pub const App = struct {
         if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, on.win, fr.scene.backdrops.items);
         const seen = if (app.topOf(top)) |d| &d.atlas_seen else &app.atlas_seen;
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);
+        try app.atlas.ext.keepShown(app.gpa, &fr.patches, fr.scene.quads.items);
         app.stats.end(.paint, wall.*());
         app.stats.begin(.render, wall.*());
         if (app.live_resizing) on.rend.submitHere() else on.rend.submit();

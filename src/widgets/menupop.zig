@@ -290,6 +290,7 @@ fn paintPop(app: *App, p: *Pop, org: geom.Point, ghost: bool) !void {
         if (!app.atlas.paintAgain()) break;
     }
     try app.atlas.takePatchesFor(app.gpa, &fr.patches, &p.atlas_seen);
+    try app.atlas.ext.keepShown(app.gpa, &fr.patches, fr.scene.quads.items);
     p.render.submit();
     p.painted = true;
     p.advanced_us = app.platform.nowUs();
