@@ -5,6 +5,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const builtin = @import("builtin");
 const ztcl = @import("ztcl");
 const build_options = @import("build_options");
 const Harness = @import("../testing.zig").Harness;
@@ -414,7 +415,12 @@ test "dialogs: each command is a proc that a script can rename and wrap (#2510)"
         // A part of a dialog under another name is an error, with no loop.
         .{ "rename ::ztk::dialog::Wait w; list [catch {w} e] $e", "1 {the command \"w\" of the dialogs of ztk has another name}" },
         .{ "list [catch {tk_dialog .d} e] $e", "1 {wrong # args: should be \"tk_dialog w title text bitmap default ?arg ...?\"}" },
-        .{ "list [catch {tk_messageBox -foo} e] $e [info procs tk_messageBox]", "1 {bad option \"-foo\": must be -default, -detail, -icon, -message, -parent, -title, or -type} tk_messageBox" },
+        .{
+            "list [catch {tk_messageBox -foo} e] $e [info procs tk_messageBox]",
+            "1 {bad option \"-foo\": must be -default, -detail, -icon, -message, -parent, -title, " ++
+                // Tk on macOS has -command too (ztk#1851).
+                (if (builtin.os.tag == .macos) "-type, or -command" else "or -type") ++ "} tk_messageBox",
+        },
     }) |c| {
         var h: Harness = undefined;
         @import("../testing.zig").next_drawn_files = true;
