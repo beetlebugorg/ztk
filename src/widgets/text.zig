@@ -757,7 +757,7 @@ fn hiddenAt(ptr: *anyopaque, p: Pos, skip: index.Skip) bool {
 
 /// True when a move or a count by `skip` leaves out the character at `p`:
 /// an embed for `any chars`, an elided character for `display indices`.
-fn hidden(w: *Widget, p: Pos, skip: index.Skip) bool {
+pub fn hidden(w: *Widget, p: Pos, skip: index.Skip) bool {
     if (skip != .elided and textembed.isEmbed(w, p)) return true;
     return skip != .embeds and data(w).buf.tags.elided(p);
 }

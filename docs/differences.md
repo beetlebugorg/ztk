@@ -54,6 +54,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - With `--headless` on Windows, ztk measures a font of the system such as Arial with its own text path and not with GDI, so a width can differ by a pixel from `wish`: Arial -12 has 8 pixels where GDI gives 7 (the test entry-16.3 of Tk).
 - A font list with a named font as its family, such as `{TkFixedFont 9 bold}`, keeps the face of that named font with the new size and style, as Tk does.
 - Color emoji in the built-in text path (Linux, the web, and headless): the `ztk` program reads the font file of `ZTK_EMOJI_FONT` as a fallback face. With no variable it reads Noto Color Emoji from the font folders of Debian, Ubuntu, Arch, and Fedora on Linux, and on macOS with `--headless` the emoji font of the system. An empty `ZTK_EMOJI_FONT` turns it off. ztk reads the color bitmaps of the `sbix` table and of the `CBDT` and `CBLC` tables. A flag, a skin tone, a keycap, and a ZWJ sequence are one glyph: ztk reads them from the `GSUB` ligatures of the font, as in Noto Color Emoji, or from the `morx` table of a font with no `GSUB` ligatures, as in the emoji font of macOS. A font with only `COLR` tables shows no emoji yet ([#300](https://github.com/beetlebugorg/ztk/issues/300)).
+- At 9.1, Control-Left and Control-Right in a `text`, and `tk::startOfNextWord` and its two sister commands, split Chinese, Japanese, and Thai by the rules of Unicode alone: each Chinese character is a word. Tk uses the dictionaries of ICU. The reason: ztk links no ICU.
 
 ### Windows
 
