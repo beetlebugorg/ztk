@@ -133,9 +133,10 @@ pub const Container = struct {
     /// item does not shrink below its content size, or its size when
     /// that is smaller: the automatic minimum size of CSS.
     /// `avail`, the content box of the container, gives the lengths in
-    /// percent. In the measure it is null: a size in percent is `auto`,
-    /// and a margin in percent is 0, as in CSS.
-    fn fill(c: *Container, gpa: std.mem.Allocator, areas: *const css_value.Areas, auto_min: ?u1, avail: ?[2]f64, main: u1) ![]solve.Item {
+    /// percent. In the measure an axis that is not known is null: a size
+    /// in percent of it is `auto`, and a margin in percent is 0, as in
+    /// CSS.
+    fn fill(c: *Container, gpa: std.mem.Allocator, areas: *const css_value.Areas, auto_min: ?u1, avail: Avail, main: u1) ![]solve.Item {
         try c.items.resize(gpa, c.list.items.len);
         var n: usize = 0;
         for (c.list.items) |s| {
@@ -261,14 +262,18 @@ fn bySerial(_: void, a: *Widget, b: *Widget) bool {
     return a.serial < b.serial;
 }
 
-fn configOf(w: *Widget, c: *const Container, avail: ?[2]f64) solve.Container {
+/// The width and the height of the content box of a container, each null
+/// when it is not known.
+const Avail = [2]?f64;
+
+fn configOf(w: *Widget, c: *const Container, avail: Avail) solve.Container {
     const f = &w.style.flex;
     var gap = c.gap orelse .{ f.row_gap, f.column_gap };
     // A gap in percent: of the height for the row gap, of the width for
-    // the column gap. With no box yet (the measure), it is 0.
+    // the column gap. With no size yet (the measure), it is 0.
     if (c.gap == null) {
-        if (f.pct.row_gap >= 0) gap[0] = if (avail) |av| toPx(snap(@as(f64, f.pct.row_gap) * av[1])) else 0;
-        if (f.pct.column_gap >= 0) gap[1] = if (avail) |av| toPx(snap(@as(f64, f.pct.column_gap) * av[0])) else 0;
+        if (f.pct.row_gap >= 0) gap[0] = if (avail[1]) |h| toPx(snap(@as(f64, f.pct.row_gap) * h)) else 0;
+        if (f.pct.column_gap >= 0) gap[1] = if (avail[0]) |x| toPx(snap(@as(f64, f.pct.column_gap) * x)) else 0;
     }
     return .{
         .direction = c.direction orelse f.direction,
@@ -315,44 +320,53 @@ fn itemOf(s: *Widget) solve.Item {
 
 /// Puts the lengths in percent of the style of an item into its input.
 /// An option of the command wins, as over a length in pixels.
-fn percents(it: *solve.Item, s: *Widget, avail: ?[2]f64, main: u1) void {
+fn percents(it: *solve.Item, s: *Widget, avail: Avail, main: u1) void {
     const p = &s.style.flex.pct;
-    const f = struct {
-        fn of(x: f32) f64 {
-            return x;
-        }
-    }.of;
     // The product is snapped to 1/1024 of a pixel: 10% in f32 is a bit
     // more than 0.1, and the solver rounds a size up.
+    const of = struct {
+        fn f(x: f32, size: f64) f64 {
+            return snap(@as(f64, x) * size);
+        }
+    }.f;
     const e = entryOf(s).?;
     if (e.margin == null) for (p.margin, 0..) |pc, k| {
-        if (pc) |m| it.margin[k] = if (avail) |av| snap(@as(f64, m) * av[0]) else 0;
+        if (pc) |m| it.margin[k] = if (avail[0]) |w| of(m, w) else 0;
     };
-    const av = avail orelse return;
-    // A padding in percent of the width of the container: the widget
-    // takes it, and its content size grows or shrinks by the change.
-    if (p.padding[0] >= 0 or p.padding[1] >= 0 or p.padding[2] >= 0 or p.padding[3] >= 0) {
-        const old = s.style.padding;
-        var side: [4]i32 = .{ old.top, old.right, old.bottom, old.left };
-        for (&side, p.padding) |*o, pc| if (pc >= 0) {
-            o.* = toPx(snap(@as(f64, pc) * av[0]));
-        };
-        it.content[0] += @floatFromInt((side[1] + side[3]) - (old.right + old.left));
-        it.content[1] += @floatFromInt((side[0] + side[2]) - (old.top + old.bottom));
-        const now: geom.Insets = .{ .top = side[0], .right = side[1], .bottom = side[2], .left = side[3] };
-        if (!std.meta.eql(now, old)) {
-            s.style.padding = now;
-            // The items of the widget move, and its request changes.
-            s.invalidate(.{ .layout = true, .measure = true });
-        }
+    if (avail[0]) |w| {
+        padPercent(it, s, w, avail[1] != null);
+        if (p.width >= 0) it.size[0] = of(p.width, w);
+        if (p.min_width >= 0) it.min[0] = of(p.min_width, w);
+        if (p.max_width >= 0) it.max[0] = of(p.max_width, w);
     }
-    if (p.width >= 0) it.size[0] = snap(f(p.width) * av[0]);
-    if (p.height >= 0) it.size[1] = snap(f(p.height) * av[1]);
-    if (p.min_width >= 0) it.min[0] = snap(f(p.min_width) * av[0]);
-    if (p.min_height >= 0) it.min[1] = snap(f(p.min_height) * av[1]);
-    if (p.max_width >= 0) it.max[0] = snap(f(p.max_width) * av[0]);
-    if (p.max_height >= 0) it.max[1] = snap(f(p.max_height) * av[1]);
-    if (p.basis >= 0 and e.basis == null) it.basis = snap(f(p.basis) * av[main]);
+    if (avail[1]) |h| {
+        if (p.height >= 0) it.size[1] = of(p.height, h);
+        if (p.min_height >= 0) it.min[1] = of(p.min_height, h);
+        if (p.max_height >= 0) it.max[1] = of(p.max_height, h);
+    }
+    if (p.basis >= 0 and e.basis == null) if (avail[main]) |size| {
+        it.basis = of(p.basis, size);
+    };
+}
+
+/// The padding in percent of the width `w` of the container. The content
+/// size of the item grows or shrinks by the change, and with `set`, in
+/// the arrange step, the widget takes the padding.
+fn padPercent(it: *solve.Item, s: *Widget, w: f64, set: bool) void {
+    const p = &s.style.flex.pct;
+    if (p.padding[0] < 0 and p.padding[1] < 0 and p.padding[2] < 0 and p.padding[3] < 0) return;
+    const old = s.style.padding;
+    var side: [4]i32 = .{ old.top, old.right, old.bottom, old.left };
+    for (&side, p.padding) |*o, pc| if (pc >= 0) {
+        o.* = toPx(snap(@as(f64, pc) * w));
+    };
+    it.content[0] += @floatFromInt((side[1] + side[3]) - (old.right + old.left));
+    it.content[1] += @floatFromInt((side[0] + side[2]) - (old.top + old.bottom));
+    const now: geom.Insets = .{ .top = side[0], .right = side[1], .bottom = side[2], .left = side[3] };
+    if (!set or std.meta.eql(now, old)) return;
+    s.style.padding = now;
+    // The items of the widget move, and its request changes.
+    s.invalidate(.{ .layout = true, .measure = true });
 }
 
 fn snap(v: f64) f64 {
@@ -440,8 +454,8 @@ fn measure(w: *Widget) void {
     const c = containerOf(w) orelse return;
     c.stale = true;
     if (!c.propagate or c.list.items.len == 0) return;
-    const cfg = configOf(w, c, null);
-    const items = c.fill(w.app.gpa, &w.style.flex.areas, autoMin(w, cfg), null, mainAxis(cfg)) catch return;
+    const cfg = configOf(w, c, .{ null, null });
+    const items = c.fill(w.app.gpa, &w.style.flex.areas, autoMin(w, cfg), .{ null, null }, mainAxis(cfg)) catch return;
     if (w.style.flex.grid) {
         const size = grid_solve.measure(w.app.gpa, &c.grid_scratch, gridOf(w, cfg), items) catch return;
         const ins = innerInsets(w, c);
@@ -452,11 +466,22 @@ fn measure(w: *Widget) void {
     // Height for width: once the main size is known, a container that
     // wraps asks for the cross size of its lines at that size.
     if (cfg.wrap != .nowrap and c.main >= 0) {
-        const m: usize = if (cfg.direction == .row or cfg.direction == .row_reverse) 0 else 1;
-        size[1 - m] = solve.crossAt(w.app.gpa, &c.scratch, cfg, items, @floatFromInt(c.main)) catch size[1 - m];
+        const m = mainAxis(cfg);
+        size[1 - m] = crossOf(w, c, m, @floatFromInt(c.main)) catch size[1 - m];
     }
     const ins = innerInsets(w, c);
     layout.setReq(w, .{ .w = num.add(toPx(size[0]), ins.horizontal()), .h = num.add(toPx(size[1]), ins.vertical()) });
+}
+
+/// The cross size of a container that wraps, at the size `size` of its
+/// main axis `m`. A length in percent of that axis counts here, since it
+/// can change the lines. It fills `items` again.
+fn crossOf(w: *Widget, c: *Container, m: u1, size: f64) !f64 {
+    var avail: Avail = .{ null, null };
+    avail[m] = size;
+    const cfg = configOf(w, c, avail);
+    const items = try c.fill(w.app.gpa, &w.style.flex.areas, autoMin(w, cfg), avail, m);
+    return solve.crossAt(w.app.gpa, &c.scratch, cfg, items, size);
 }
 
 fn arrange(w: *Widget) void {
@@ -471,8 +496,9 @@ fn arrange(w: *Widget) void {
         c.stale = false;
         c.last = sig;
         const avail = [2]f64{ @floatFromInt(@max(w.geom.w - ins.horizontal(), 0)), @floatFromInt(@max(w.geom.h - ins.vertical(), 0)) };
-        const cfg = configOf(w, c, avail);
-        const items = c.fill(gpa, &w.style.flex.areas, if (w.style.flex.grid) null else autoMin(w, cfg), avail, mainAxis(cfg)) catch return;
+        const known: Avail = .{ avail[0], avail[1] };
+        const cfg = configOf(w, c, known);
+        const items = c.fill(gpa, &w.style.flex.areas, if (w.style.flex.grid) null else autoMin(w, cfg), known, mainAxis(cfg)) catch return;
         c.rects.resize(gpa, items.len) catch return;
         if (w.style.flex.grid) {
             const g = gridOf(w, cfg);
@@ -480,10 +506,10 @@ fn arrange(w: *Widget) void {
             subgrids(w, c, g);
         } else {
             solve.arrange(gpa, &c.scratch, cfg, items, avail, c.rects.items) catch return;
-            if (cfg.wrap != .nowrap) askAgain(w, c, cfg, avail);
         }
         c.solves += 1;
         extents(w, c, ins);
+        if (!w.style.flex.grid and cfg.wrap != .nowrap) askAgain(w, c, mainAxis(cfg), avail);
     } else if (std.mem.eql(i32, &offsets(w, c), &c.placed)) return;
     place(w, c, ins);
 }
@@ -860,13 +886,12 @@ pub fn thumbMove(d: ThumbDrag, x: f64, y: f64) void {
 /// ancestors are flagged for a measure. `layout.run` then measures and
 /// arranges one more time. The measure uses the same main size, so the
 /// pass after it makes no new request.
-fn askAgain(w: *Widget, c: *Container, cfg: solve.Container, avail: [2]f64) void {
-    const m: usize = if (cfg.direction == .row or cfg.direction == .row_reverse) 0 else 1;
+fn askAgain(w: *Widget, c: *Container, m: u1, avail: [2]f64) void {
     const main: i32 = @intFromFloat(avail[m]);
     if (main == c.main) return;
     c.main = main;
     if (!c.propagate) return;
-    const cross = solve.crossAt(w.app.gpa, &c.scratch, cfg, c.items.items, avail[m]) catch return;
+    const cross = crossOf(w, c, m, avail[m]) catch return;
     const ins = innerInsets(w, c);
     const want = num.add(toPx(cross), if (m == 0) ins.vertical() else ins.horizontal());
     const have = if (m == 0) w.req.h else w.req.w;
@@ -1205,7 +1230,7 @@ fn containerCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Val
         app.ensureStyle(w);
         const a = it.alloc();
         const c: Container = if (containerOf(w)) |x| x.* else .{};
-        const cfg = configOf(w, &c, null);
+        const cfg = configOf(w, &c, .{ null, null });
         const gap = [2]i32{ @intFromFloat(cfg.row_gap), @intFromFloat(cfg.column_gap) };
         const items = [_]Value{
             .{ .str = "-align" },        try wordOf(a, cfg.align_items),

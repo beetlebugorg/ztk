@@ -937,3 +937,65 @@ test "flex: a negative margin in percent" {
     _ = try h.eval("ztk::style add {#b { margin-left: -5px }}");
     try t.expectEqualStrings("55 0 40 10", try geo(&h, ".f.b"));
 }
+
+test "flex: a container that wraps has room for the lines of lengths in percent (ztk#2505)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    // The script of the issue: 60% and 100% make two lines, as 60% and
+    // 360 px do.
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  .col { display: flex; flex-direction: column; align-items: stretch; }
+        \\  .wrap { display: flex; flex-wrap: wrap; padding: 20px; }
+        \\  .a { flex: 0 0 60%; height: 30px; }
+        \\  .pct { flex: 0 0 100%; height: 30px; }
+        \\  .px { flex: 0 0 360px; height: 30px; }
+        \\}
+        \\wm geometry . 400x300
+        \\ztk::class [frame .c] add col
+        \\pack .c -fill x
+        \\foreach k {pct px} {
+        \\  ztk::class [frame .c.$k] add wrap
+        \\  ztk::class [frame .c.$k.a] add a
+        \\  ztk::class [frame .c.$k.b] add $k
+        \\}
+    );
+    try t.expectEqualStrings("0 0 400 100", try geo(&h, ".c.pct"));
+    try t.expectEqualStrings("20 50 360 30", try geo(&h, ".c.pct.b"));
+    try t.expectEqualStrings("0 100 400 100", try geo(&h, ".c.px"));
+    _ = try h.eval("wm geometry . 700x300");
+    try t.expectEqualStrings("0 0 700 100", try geo(&h, ".c.pct"));
+    // Each other length in percent of the width, and a row in a row.
+    const cases = [_][3][]const u8{
+        .{ "column-gap: 20%", "width: 170px; height: 30px", "0 0 400 60" },
+        .{ "gap: 0", "width: 60%; height: 30px", "0 0 400 60" },
+        .{ "gap: 0", "min-width: 60%; height: 30px", "0 0 400 60" },
+        .{ "gap: 0", "width: 300px; max-width: 40%; height: 30px", "0 0 400 30" },
+        .{ "gap: 0", "width: 170px; margin: 0 5%; height: 30px", "0 0 400 60" },
+        .{ "gap: 0", "width: 170px; margin: 10% 0; height: 30px", "0 0 400 110" },
+        .{ "gap: 0", "display: flex; flex-wrap: wrap; flex: 0 0 60%", "0 0 400 40" },
+    };
+    for (cases) |c| {
+        // A class of its own: the rules of one case stay.
+        _ = try h.eval("incr n; destroy .c; wm geometry . 400x300; ztk::class [frame .c] add col; pack .c -fill x; frame .c.r; frame .c.r.a; frame .c.r.b");
+        var buf: [256]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "set rowcss {{{s}}}; set itemcss {{{s}}}", .{ c[0], c[1] }));
+        _ = try h.eval(
+            \\ztk::style add ".r$n { display: flex; flex-wrap: wrap; $rowcss } .i$n { $itemcss } .in { flex: 0 0 100%; height: 10px }"
+            \\ztk::class .c.r add r$n; ztk::class .c.r.a add i$n; ztk::class .c.r.b add i$n
+            \\if {[string match display* $itemcss]} {
+            \\  foreach w {a b} {foreach k {x y} {ztk::class [frame .c.r.$w.$k] add in}}
+            \\}
+        );
+        try t.expectEqualStrings(c[2], try geo(&h, ".c.r"));
+    }
+    // A column that wraps: the width of its two lines.
+    _ = try h.eval(
+        \\destroy .c; wm geometry . 400x300
+        \\ztk::style add {#o { display: flex } #k { display: flex; flex-flow: column wrap } .i { flex: 0 0 60%; width: 30px }}
+        \\pack [frame .o] -fill both -expand 1; frame .o.k
+        \\foreach w {a b} {ztk::class [frame .o.k.$w] add i}
+    );
+    try t.expectEqualStrings("0 0 60 300", try geo(&h, ".o.k"));
+}
