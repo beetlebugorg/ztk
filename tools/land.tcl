@@ -12,6 +12,14 @@
 #   tclsh tools/land.tcl -watch -once -handoff DIR   the pass of a job with
 #                                        no rights: no push, no comment
 #   tclsh tools/land.tcl -publish DIR    push and comment what DIR hands on
+#   ... -only fast|full                  only the branches of the fast path,
+#                                        or only those of a full run
+#   ... -limit MIN                       a full run that passes MIN minutes
+#                                        fails before its next check
+#
+# With -handoff a full run takes one branch, never a stack. The workflow
+# Land runs the fast and the full branches in two jobs, so a full run of
+# an hour holds no branch of the fast path.
 #   tclsh tools/land.tcl fix-x -dry      check only: no push, no comment
 #   tclsh tools/land.tcl fix-x -tksuite  also run the Tk suite (about 15 min)
 #
@@ -82,6 +90,8 @@ namespace eval land {
     variable handoff ""
     variable events {}
     variable stop 0
+    # The end of a full run with -limit, in clock seconds, or 0.
+    variable deadline 0
     variable root [file dirname [file dirname [file normalize [info script]]]]
     variable ztk zig-out/bin/ztk
     variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
@@ -316,6 +326,13 @@ proc land::runChecks {wt names wrap logs {stop {}}} {
     variable checks
     set out {}
     foreach n $names {
+        # Past the limit of a full run (-limit), the next check does not
+        # start, and the run fails with the row "limit".
+        if {$::land::deadline && [clock seconds] >= $::land::deadline} {
+            lappend out [list $n limit 0 "past the limit of the full run"]
+            puts [format "limit %-12s past the limit of the full run" $n]
+            break
+        }
         lassign [dict get $checks $n] needs command
         set miss [lmap p $needs {if {[auto_execok $p] ne ""} continue; set p}]
         if {[llength $miss]} {
@@ -698,6 +715,7 @@ proc land::attempt {items o mode} {
     }
     event "START ztk $id $path [join [lmap item $items {dict get $item ref}] ,] [expr {[llength $nums] ? [join [lsort -unique $nums] ,] : "-"}]"
     set t0 [clock seconds]
+    set ::land::deadline [expr {$mode eq "full" && [dict get $o limit] > 0 ? $t0 + 60 * [dict get $o limit] : 0}]
     try {
         set out [attemptRuns $items $o $mode]
     } on error {msg opts} {
@@ -710,6 +728,7 @@ proc land::attempt {items o mode} {
         dry {event "END ztk $id DRY passed $mins"}
         conflict {event "END ztk $id FAILED rebase $mins"}
         moved {event "END ztk $id FAILED main-moved $mins"}
+        limit {event "END ztk $id FAILED limit $mins"}
         default {
             set bad [lmap r [dict get $out rows] {if {[lindex $r 1] ne "fail" || [lindex $r 0] in [dict get $out onMain]} continue; lindex $r 0}]
             event "END ztk $id FAILED [expr {[llength $bad] ? [join $bad ,] : "checks"}] $mins"
@@ -757,6 +776,12 @@ proc land::attemptRuns {items o mode} {
         set onMain {}
         set unknown {}
         # A failed build fails the land: main has no say on it.
+        # A run past the limit fails, and its checks do not run on main.
+        if {[llength [lsearch -all -index 1 $rows limit]]} {
+            dict set out rows $rows
+            dict set out result limit
+            break
+        }
         if {$code && $mode eq "full" && "build" ni $failed} {
             set states [onMain $dir $base $failed $wrap]
             set onMain {}
@@ -888,6 +913,11 @@ proc land::stack {items o} {
             stack [lrange $items $half end] $o
         }
         moved {foreach item $items {refused $item $res "main moved in each of [dict get $o tries] runs"}}
+        limit {
+            foreach item $items {
+                refused $item $res "the full run passed its limit of [dict get $o limit] min: rebase it on main, and it lands by the fast path"
+            }
+        }
     }
 }
 
@@ -990,6 +1020,16 @@ proc land::publish {hdir} {
 
 # Lands the refs: each branch of the fast path alone after a compile
 # check, then the other refs as one stack with the checks.
+# The branches of the full run of a pass. -only fast runs none. The job
+# of a workflow (-handoff) takes one branch, never a stack: a stack with
+# one bad branch ran for an hour, and was cut in halves that ran again.
+# The next pass takes the next branch.
+proc land::pickFull {full o} {
+    if {[dict get $o only] eq "fast"} {return {}}
+    if {$::land::handoff ne ""} {return [lrange $full 0 0]}
+    return $full
+}
+
 proc land::many {refs o} {
     set dir [file join [gitdir] ztk-land]
     set lock [lock $dir [join $refs]]
@@ -1008,6 +1048,7 @@ proc land::many {refs o} {
         foreach item $items {
             if {$::land::stop} break
             if {[dict get $o full] || ![fast $item $main]} {lappend full $item; continue}
+            if {[dict get $o only] eq "full"} continue
             set start [clock seconds]
             set res [attempt [list $item] $o build]
             set secs [expr {[clock seconds] - $start}]
@@ -1022,7 +1063,7 @@ proc land::many {refs o} {
             git fetch -q origin +refs/heads/main:refs/remotes/origin/main
             set main [git rev-parse origin/main]
         }
-        stack $full $o
+        stack [pickFull $full $o] $o
     } finally {
         file delete -force $lock
     }
@@ -1193,16 +1234,18 @@ proc land::main {argv} {
         puts "checks: [plan [list $file] 0]"
         return
     }
-    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 once 0 every 60 main "" handoff "" publish ""]
+    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 once 0 every 60 main "" handoff "" publish "" only "" limit 0]
     set refs {}
     for {set i 0} {$i < [llength $argv]} {incr i} {
         set a [lindex $argv $i]
         if {[string index $a 0] ne "-"} {lappend refs $a; continue}
         set a [string range $a 1 end]
         if {$a in {dry full tksuite keep watch once}} {dict set o $a 1
-        } elseif {$a in {wrap tries every main handoff publish}} {dict set o $a [lindex $argv [incr i]]
+        } elseif {$a in {wrap tries every main handoff publish only limit}} {dict set o $a [lindex $argv [incr i]]
         } else {puts stderr "land: no option -$a"; exit 2}
     }
+    if {[dict get $o only] ni {"" fast full}} {puts stderr "land: -only fast or -only full"; exit 2}
+    if {![string is integer -strict [dict get $o limit]]} {puts stderr "land: -limit MINUTES"; exit 2}
     if {[dict get $o once]} {dict set o watch 1}
     if {[dict get $o publish] ne ""} {publish [dict get $o publish]; return}
     if {[dict get $o handoff] ne ""} {
@@ -1219,7 +1262,7 @@ proc land::main {argv} {
         # the lander would: the author runs it before a push of land/NAME.
         if {![llength $refs] && [dict get $o dry]} {set refs [list [git rev-parse HEAD]]}
         if {![llength $refs]} {
-            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once ?-handoff DIR?? | -publish DIR | -why FILE"
+            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once ?-handoff DIR?? ?-only fast|full? ?-limit MIN? | -publish DIR | -why FILE"
             exit 2
         }
         # A land or a dry run that fails, or a branch that does not rebase

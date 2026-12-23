@@ -148,6 +148,25 @@ set fx [dict keys $::land::fixers]
 check "okOnMain: ok and no fixer" [lsort [land::okOnMain $dir B9]] [lsort [lmap n {build fmt repo} {if {$n in $fx} continue; set n}]]
 check "okOnMain: no file" [land::okOnMain $dir NONE] {}
 
+# A full run past its limit starts no next check.
+set ::land::checks [dict create a {{} {true}} b {{} {true}}]
+set ::land::deadline [expr {[clock seconds] - 1}]
+set rows [land::runChecks $dir {a b} "" [file join $dir logs]]
+check "limit: no check after the limit" [lmap r $rows {lrange $r 0 1}] {{a limit}}
+set ::land::deadline 0
+set rows [land::runChecks $dir {a b} "" [file join $dir logs]]
+check "limit: none" [lmap r $rows {lrange $r 0 1}] {{a ok} {b ok}}
+set ::land::checks $savedChecks
+
+# The full run of a pass: one branch with -handoff, none with -only fast.
+set o [dict create only "" limit 0]
+set ::land::handoff ""
+check "pickFull: a stack on a host" [land::pickFull {x y z} $o] {x y z}
+set ::land::handoff /tmp/h
+check "pickFull: one branch in a job" [land::pickFull {x y z} $o] {x}
+check "pickFull: none with -only fast" [land::pickFull {x y z} [dict replace $o only fast]] {}
+set ::land::handoff ""
+
 file delete -force $dir
 if {$bad} {exit 1}
 puts "land-fails: ok"
