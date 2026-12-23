@@ -805,12 +805,12 @@ pub const table = [_]Entry{
     .{ "yellowgreen", .{ 154, 205, 50 } },
 };
 
-/// The value of a color name of Tk. The case does not matter.
 /// Whether the names of the colors of the system of Windows count: only
 /// with the windowing system win32, as in Tk, where X11 and macOS give
 /// "unknown color name". The app sets it; with none set the names count.
 pub threadlocal var system_names: ?struct { ctx: *anyopaque, on: *const fn (*anyopaque) bool } = null;
 
+/// The value of a color name of Tk. The case does not matter.
 pub fn find(name: []const u8) ?[3]u8 {
     if (name.len > 6 and std.ascii.eqlIgnoreCase(name[0..6], "system")) {
         if (system_names) |s| if (!s.on(s.ctx)) return null;

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
+const ztcl = @import("ztcl");
 const options = @import("../options.zig");
 const t = std.testing;
 
@@ -553,4 +554,23 @@ test "options: the colors of the system of Windows are no colors with x11, as in
     try t.expectEqualStrings("unknown color name \"SystemButtonFace\"", try h.evalError("button .b -background SystemButtonFace"));
     _ = try h.eval("set ::ztk::priv::windowingsystem win32");
     try t.expectEqualStrings("61680 61680 61680", try h.eval("winfo rgb . SystemButtonFace"));
+}
+
+// The names of the system colors are valid by the windowing system of the
+// first app of the thread. A child interpreter with Tk set the setting
+// for itself before, and its end cleared it: with x11 the names became
+// valid after a child ended, and with win32 they stopped while a child
+// lived.
+test "options: a child app with Tk keeps the system color names of the main app (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.interp));
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    _ = try h.eval("interp create kid; load {} Tk kid");
+    try t.expectEqualStrings("61680 61680 61680", try h.eval("winfo rgb . SystemButtonFace"));
+    _ = try h.eval("interp delete kid");
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
+    _ = try h.eval("interp create kid2; load {} Tk kid2; interp delete kid2");
+    try t.expectEqualStrings("unknown color name \"SystemButtonFace\"", try h.evalError("winfo rgb . SystemButtonFace"));
 }

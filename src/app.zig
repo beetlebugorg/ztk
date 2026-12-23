@@ -579,7 +579,11 @@ pub const App = struct {
     pub fn init(gpa: std.mem.Allocator, it: *ztcl.Interp, opts: Options) !*App {
         const app = try create(gpa, it, opts);
         // From here `deinit` owns each part, so no other cleanup runs.
-        @import("base/tkcolors.zig").system_names = .{ .ctx = app, .on = systemNamesOn };
+        // The first app of the thread decides whether the names of the
+        // system colors are valid. The app of a child interpreter with Tk
+        // follows it, and its end leaves the setting as it was.
+        const names = &@import("base/tkcolors.zig").system_names;
+        if (names.* == null) names.* = .{ .ctx = app, .on = systemNamesOn };
         app.start(opts) catch |e| {
             app.deinit();
             return e;
