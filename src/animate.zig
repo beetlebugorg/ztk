@@ -384,18 +384,28 @@ fn animateCanvas(app: *App, it: *ztcl.Interp, w: *Widget, target: Value, args: [
     return canvas.animateItems(w, it, target, rest.items, timing, duration, delay, repeat, command);
 }
 
+/// The index of the first option animation with this id or a higher one.
+/// The ids grow along the list, so the search halves it: a frame looks up
+/// each animation a few times.
+fn indexFrom(app: *App, id: u32) usize {
+    return std.sort.lowerBound(OptAnim, app.opt_anims.list.items, id, struct {
+        fn order(want: u32, a: OptAnim) std.math.Order {
+            return std.math.order(want, a.id);
+        }
+    }.order);
+}
+
 /// The option animation with this id, or null.
 fn byId(app: *App, id: u32) ?*OptAnim {
-    for (app.opt_anims.list.items) |*a| if (a.id == id) return a;
-    return null;
+    const l = app.opt_anims.list.items;
+    const i = indexFrom(app, id);
+    return if (i < l.len and l[i].id == id) &l[i] else null;
 }
 
 fn remove(app: *App, id: u32) void {
-    for (app.opt_anims.list.items, 0..) |*a, i| if (a.id == id) {
-        a.deinit(app.gpa);
-        _ = app.opt_anims.list.orderedRemove(i);
-        return;
-    };
+    const a = byId(app, id) orelse return;
+    a.deinit(app.gpa);
+    _ = app.opt_anims.list.orderedRemove(indexFrom(app, id));
 }
 
 /// Ends the option animations of a widget that goes away: the list has a
@@ -422,9 +432,9 @@ pub fn tick(app: *App, now_us: i64) bool {
     const end = app.opt_anims.next_id;
     var id: u32 = 0;
     while (true) : (id += 1) {
-        id = for (app.opt_anims.list.items) |a| {
-            if (a.id >= id) break a.id;
-        } else break;
+        const i = indexFrom(app, id);
+        if (i == app.opt_anims.list.items.len) break;
+        id = app.opt_anims.list.items[i].id;
         if (id >= end) return true;
         if (tickOne(app, id, now_us)) running = true;
     }
