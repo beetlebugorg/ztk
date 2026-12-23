@@ -178,7 +178,11 @@ pub fn register(app: *App) !void {
     try @import("native/command.zig").register(app);
     try mountTkLibrary(it);
     try it.register("ztk::priv::define", cmdDefine);
-    _ = try it.eval(lazy_tk.script);
+    {
+        const script = try lazyTk(app.gpa);
+        defer app.gpa.free(script);
+        _ = try it.eval(script);
+    }
     _ = try it.eval(@import("ttk/combobox.zig").library);
     // `package require tcltest` loads the tcltest of `ztcl test`, the
     // commands that a test file uses (ztk#757).
@@ -713,50 +717,65 @@ fn idError(it: *ztcl.Interp, id: []const u8) ztcl.Error {
 //
 // Each interp with Tk evaluated all of tk.tcl, and its 115 procs at the
 // top level cost a child about 0.3 MB, though a small program calls few
-// of them. At compile time each such `proc` statement becomes a stub in
+// of them. Each such `proc` statement becomes a stub in
 // its place: `proc NAME args {::ztk::priv::define NAME; tailcall NAME
 // {*}$args}`. The first call evaluates the statement of tk.tcl, which
 // replaces the stub, and the tail call runs the real proc in the frame
 // of the stub, so `uplevel 1` and `upvar 1` reach the caller. Tk loads
 // its library on demand in the same way, through tclIndex. The rest of
 // tk.tcl (the namespaces, the variables, the bindings) stays as it was.
-// A proc whose body a later line reads with `info body` stays as it was.
+// A proc whose body a line reads with `info body` stays as it was. The
+// program makes the script when it starts Tk: the compiler took 40 seconds
+// for the same work, in each build.
 
-const LazyTk = struct {
-    script: []const u8,
-    names: []const []const u8,
-    texts: []const []const u8,
-};
+const tk_library = @embedFile("library/tk.tcl");
 
-const lazy_tk: LazyTk = blk: {
-    @setEvalBranchQuota(50_000_000);
-    const src = @embedFile("library/tk.tcl");
-    var out: []const u8 = "";
-    var names: []const []const u8 = &.{};
-    var texts: []const []const u8 = &.{};
-    var i: usize = 0;
-    var copied: usize = 0;
-    while (i < src.len) {
-        const at_line = i == 0 or src[i - 1] == '\n';
-        if (at_line and std.mem.startsWith(u8, src[i..], "proc ")) {
-            const end = procEnd(src, i);
-            const name_end = std.mem.indexOfScalarPos(u8, src, i + 5, ' ').?;
-            const name = src[i + 5 .. name_end];
-            const eager = std.mem.indexOf(u8, src, "info body " ++ name) != null;
-            if (!eager) {
-                out = out ++ src[copied..i] ++ "proc " ++ name ++ " args {::ztk::priv::define " ++ name ++ "; tailcall " ++ name ++ " {*}$args}";
-                names = names ++ .{name};
-                texts = texts ++ .{src[i..end]};
-                copied = end;
+/// The `proc` statements at the top level of tk.tcl, one after the other.
+const TkProcs = struct {
+    at: usize = 0,
+
+    const Proc = struct { name: []const u8, start: usize, end: usize };
+
+    fn next(p: *TkProcs) ?Proc {
+        const src = tk_library;
+        while (p.at < src.len) {
+            const start = p.at;
+            if (std.mem.startsWith(u8, src[start..], "proc ")) {
+                const name_end = std.mem.indexOfScalarPos(u8, src, start + 5, ' ') orelse src.len;
+                p.at = procEnd(src, start) + 1;
+                return .{ .name = src[start + 5 .. name_end], .start = start, .end = @min(p.at - 1, src.len) };
             }
-            i = end;
-            continue;
+            p.at = (std.mem.indexOfScalarPos(u8, src, start, '\n') orelse src.len) + 1;
         }
-        i += 1;
+        return null;
     }
-    out = out ++ src[copied..];
-    break :blk .{ .script = out, .names = names, .texts = texts };
 };
+
+/// tk.tcl with a stub for each proc at the top level.
+fn lazyTk(gpa: std.mem.Allocator) ![]u8 {
+    const src = tk_library;
+    var bodies: std.ArrayList([]const u8) = .empty;
+    defer bodies.deinit(gpa);
+    var from: usize = 0;
+    while (std.mem.indexOfPos(u8, src, from, "info body ")) |k| {
+        from = k + "info body ".len;
+        try bodies.append(gpa, src[from..]);
+    }
+    var out: std.ArrayList(u8) = try .initCapacity(gpa, src.len);
+    errdefer out.deinit(gpa);
+    var copied: usize = 0;
+    var it: TkProcs = .{};
+    while (it.next()) |p| {
+        const keep = for (bodies.items) |b| {
+            if (std.mem.startsWith(u8, b, p.name)) break true;
+        } else false;
+        if (keep) continue;
+        try out.print(gpa, "{s}proc {s} args {{::ztk::priv::define {s}; tailcall {s} {{*}}$args}}", .{ src[copied..p.start], p.name, p.name, p.name });
+        copied = p.end;
+    }
+    try out.appendSlice(gpa, src[@min(copied, src.len)..]);
+    return out.toOwnedSlice(gpa);
+}
 
 /// The end of the `proc` statement at START of SRC: the newline after
 /// it, where the braces are balanced. A backslash quotes the next byte.
@@ -780,9 +799,10 @@ fn procEnd(src: []const u8, start: usize) usize {
 fn cmdDefine(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 2) return it.wrongArgs("::ztk::priv::define name");
     const name = try it.str(argv[1]);
-    for (lazy_tk.names, lazy_tk.texts) |n, text| {
-        if (std.mem.eql(u8, n, name)) {
-            _ = try it.eval(text);
+    var procs: TkProcs = .{};
+    while (procs.next()) |p| {
+        if (std.mem.eql(u8, p.name, name)) {
+            _ = try it.eval(tk_library[p.start..p.end]);
             return .{ .str = "" };
         }
     }
@@ -790,10 +810,17 @@ fn cmdDefine(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
 }
 
 test "lazy tk.tcl: each top-level proc but sendImpl has a stub" {
-    try std.testing.expect(lazy_tk.names.len > 100);
-    for (lazy_tk.names, lazy_tk.texts) |n, text| {
-        try std.testing.expect(std.mem.startsWith(u8, text, "proc " ++ ""));
-        try std.testing.expect(std.mem.indexOf(u8, text, n) != null);
-        try std.testing.expect(!std.mem.eql(u8, n, "::ztk::priv::sendImpl"));
+    const script = try lazyTk(std.testing.allocator);
+    defer std.testing.allocator.free(script);
+    var n: usize = 0;
+    var it: TkProcs = .{};
+    while (it.next()) |p| {
+        const text = tk_library[p.start..p.end];
+        try std.testing.expect(std.mem.endsWith(u8, text, "}"));
+        const stubbed = std.mem.indexOf(u8, script, text) == null;
+        try std.testing.expectEqual(!std.mem.eql(u8, p.name, "::ztk::priv::sendImpl"), stubbed);
+        n += @intFromBool(stubbed);
     }
+    try std.testing.expect(n > 100);
+    try std.testing.expectEqual(n, std.mem.count(u8, script, " args {::ztk::priv::define "));
 }
