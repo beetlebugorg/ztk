@@ -35,6 +35,7 @@ pub const direct_perf = if (direct_enabled) @import("platform/direct_perf.zig") 
 pub const vkdisplay = if (@import("build_options").vulkan) @import("platform/vkdisplay.zig") else struct {};
 pub const wayland_enabled = @import("build_options").wayland;
 pub const appkit_enabled = @import("build_options").appkit;
+pub const userdirs = @import("userdirs.zig");
 pub const uikit_enabled = @import("build_options").uikit;
 pub const objc = if (appkit_enabled or uikit_enabled) @import("sys/objc.zig") else struct {};
 /// The time zones of `clock` (`sys/timezone.zig`).
@@ -253,6 +254,28 @@ pub const testcmds = @import("testcmds.zig");
 pub const testing = @import("testing.zig");
 pub const App = app.App;
 
+// A run with -Dtest-filter=TEXT fails when no test has the text in its
+// name: with no test to run, the run passes and proves nothing. This test
+// has no name, so it runs with each filter. The tests of the rasterizer
+// are in a program of their own, so their names come from the source.
+test {
+    const t = @import("std").testing;
+    const has = @import("std").mem.indexOf;
+    next: for (@import("build_options").test_filters) |filter| {
+        for (@import("builtin").test_functions) |f| if (has(u8, f.name, filter) != null) continue :next;
+        for ([_][]const u8{ "raster", "lower", "prim" }) |name| {
+            const path = try @import("std").fmt.allocPrint(t.allocator, "{s}/src/render/raster/{s}.zig", .{ @import("build_options").repo_root, name });
+            defer t.allocator.free(path);
+            const text = try @import("std").Io.Dir.cwd().readFileAlloc(t.io, path, t.allocator, .limited(1 << 22));
+            defer t.allocator.free(text);
+            var lines = @import("std").mem.splitScalar(u8, text, '\n');
+            while (lines.next()) |l| if (has(u8, l, "test \"") == 0 and has(u8, l, filter) != null) continue :next;
+        }
+        @import("std").debug.print("no test has the text of -Dtest-filter in its name: {s}\n", .{filter});
+        return error.NoTestMatches;
+    }
+}
+
 // Each file with tests. `zig build test -Dtest-area=NAME` compiles only the
 // tests of the files of an area (src/tests/areas.txt), with filters.
 test {
@@ -260,6 +283,20 @@ test {
     // it: the tests of one area reach less code than all the tests.
     _ = @import("debug.zig");
     _ = @import("errreport.zig");
+    _ = @import("bundle/imagecmd.zig");
+    _ = @import("bundle/pifirmware.zig");
+    _ = @import("bundle/piimage.zig");
+    _ = @import("bundle/runtimecmd.zig");
+    _ = @import("bundle/webapp.zig");
+    _ = @import("bundle/webcheck.zig");
+    _ = @import("bundle/webserve.zig");
+    _ = @import("bundle/webzip.zig");
+    _ = @import("runproject.zig");
+    _ = @import("userdirs.zig");
+    _ = @import("platform/apple/location.zig");
+    _ = @import("platform/apple/network.zig");
+    _ = @import("platform/ios/battery.zig");
+    _ = @import("platform/ios/motion.zig");
     _ = @import("grid_solve.zig");
     _ = @import("imagefile.zig");
     _ = @import("locale.zig");
@@ -443,7 +480,10 @@ test {
     if (appkit_enabled) _ = @import("platform/macos/mactray.zig");
     if (appkit_enabled) _ = @import("platform/macos/macdialog.zig");
     if (appkit_enabled) _ = @import("platform/macos/coretext.zig");
+    if (appkit_enabled) _ = @import("platform/macos/macdrag.zig");
+    if (appkit_enabled or uikit_enabled) _ = @import("base/codecs/heif_apple.zig");
     if (direct_enabled) {
+        _ = @import("platform/direct_perf.zig");
         _ = @import("sys/linux.zig");
         _ = @import("tests/direct.zig");
     }
@@ -479,6 +519,7 @@ test {
         _ = @import("platform/winshare.zig");
         _ = @import("platform/winhotkey.zig");
         _ = @import("platform/windrop.zig");
+        _ = @import("sys/wic.zig");
     }
     _ = anim;
     _ = checks;

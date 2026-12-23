@@ -41,6 +41,6 @@ The three runs of an area are from before the change of `lazy_tk` below. After i
 
 ## What is open
 
-- 37 tests run nowhere: only `src/main.zig` uses their files, such as `src/bundle/webcheck.zig` (14 tests) and `src/runproject.zig`. The lines `indirect` of `src/tests/areas.txt` name them.
+- The test of `src/pi.zig` runs nowhere: the file is the root of a program with no system. The 37 tests that no program had run since ztk#2536.
 - `zig build test` runs 2,294 tests in one process, and the run takes longer than the compile. ztcl runs its tests in shards.
 - An incremental compile (`-fincremental`) was not measured.
