@@ -888,15 +888,18 @@ fn cmdMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
         const w = app.find(try it.str(argv[2])) orelse return Value.empty;
         if (w.class != &menu.class) return Value.empty;
         const top = topWithBar(app, w) orelse return Value.empty;
-        const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
+        const off = @import("../wm.zig").rootOffset(app, top);
+        const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]) -| off.x, -1 << 24, 1 << 24));
         try startBar(w, top, barEntryAt(w, x));
         return Value.empty;
     }
     switch (act) {
         .motion, .press, .release => {
             if (argv.len < 5) return it.wrongArgs("::ztk::priv::menu action window x y");
-            const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
-            const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]), -1 << 24, 1 << 24));
+            // `%X` and `%Y` are places on the screen. The boxes of the menus are in the window.
+            const off = @import("../wm.zig").rootOffset(app, shownTop(app.menu_root.?));
+            const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]) -| off.x, -1 << 24, 1 << 24));
+            const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]) -| off.y, -1 << 24, 1 << 24));
             const hit = hitTest(app, x, y);
             // The release of the press of the post, near its point, picks nothing.
             if (app.menu_guard) |g| {
