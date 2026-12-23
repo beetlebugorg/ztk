@@ -1,0 +1,3 @@
+#!/bin/sh
+# The fast loop: a build that stays up (tools/dev.tcl). ./dev help
+exec tclsh "$(dirname "$0")/tools/dev.tcl" "$@"

@@ -341,8 +341,23 @@ fn primLanes(b: *std.Build) std.Build.LazyPath {
     const run = b.addRunArtifact(gen);
     const out = run.addOutputFileArg("prim_lanes.zig");
     run.addDirectoryArg(b.path("src/render/raster/shaders"));
+    watchFolder(b, run, "src/render/raster/shaders");
     prim_lanes = out;
     return out;
+}
+
+/// Makes each file of the folder `dir` an input of `run`, so that the build
+/// of `./dev` sees a change of one. A new file needs a new start of the
+/// build, and `./dev` does that.
+fn watchFolder(b: *std.Build, run: *std.Build.Step.Run, dir: []const u8) void {
+    const io = b.graph.io;
+    var top = b.root.root_dir.handle.openDir(io, b.root.joinString(b.allocator, dir) catch @panic("OOM"), .{ .iterate = true }) catch return;
+    defer top.close(io);
+    var w = top.walk(b.allocator) catch @panic("OOM");
+    defer w.deinit();
+    while (w.next(io) catch null) |f| {
+        if (f.kind == .file) run.addFileInput(b.path(b.pathJoin(&.{ dir, f.path })));
+    }
 }
 
 fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, shaders: Shaders, public: bool) Built {
@@ -579,6 +594,46 @@ fn exampleFolders(b: *std.Build) []const ExampleFolder {
         out.append(b.allocator, .{ .name = b.dupe(e.name), .files = text.items }) catch @panic("OOM");
     }
     return out.items;
+}
+
+/// The two steps of `./dev watch` (tools/dev.tcl): the program and the unit
+/// tests with the incremental compile of Zig, on its own x86-64 backend.
+/// They have no Vulkan, which needs libc and LLVM. Only the two large
+/// compiles are incremental. No landing and no release uses them.
+fn devSteps(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, shaders: Shaders) void {
+    const prog = b.step("dev", "Build the program of ./dev watch into zig-out/dev (x86-64 Linux)");
+    const unit = b.step("dev-test", "Build the unit tests of ./dev watch into zig-out/dev (x86-64 Linux)");
+    if (target.result.os.tag != .linux or target.result.cpu.arch != .x86_64) {
+        const fail = b.addFail("the incremental compile of Zig is for x86-64 Linux only");
+        prog.dependOn(&fail.step);
+        unit.dependOn(&fail.step);
+        return;
+    }
+    var c = cfg;
+    c.vulkan = false;
+    const to: std.Build.Step.InstallArtifact.Options = .{ .dest_dir = .{ .override = .{ .custom = "dev" } } };
+    const exe = addProgram(b, target, optimize, c, null, shaders);
+    exe.incremental = true;
+    const put_exe = b.addInstallArtifact(exe, to);
+    const m = addZtk(b, target, optimize, c, shaders, false);
+    const tests = b.addTest(.{ .name = "ztk-test", .root_module = m.ztk, .use_llvm = m.use_llvm, .use_lld = m.use_lld, .test_runner = .{ .path = b.path("tools/dev-test.zig"), .mode = .simple } });
+    tests.incremental = true;
+    const put_tests = b.addInstallArtifact(tests, to);
+    // The server of the loop writes a number into zig-out/dev/ask. Both
+    // compiles wait for its copy, so they read each edit from before it,
+    // and ask-done has it only after both installs.
+    const files = b.addWriteFiles();
+    const ask = files.addCopyFile(b.path("zig-out/dev/ask"), "ask");
+    exe.step.dependOn(&files.step);
+    tests.step.dependOn(&files.step);
+    const seen = b.addInstallFile(ask, "dev/ask-seen");
+    const ready = b.addInstallFile(ask, "dev/ask-done");
+    ready.step.dependOn(&put_exe.step);
+    ready.step.dependOn(&put_tests.step);
+    prog.dependOn(&seen.step);
+    prog.dependOn(&ready.step);
+    unit.dependOn(&seen.step);
+    unit.dependOn(&ready.step);
 }
 
 /// The `ztk` program of one target.
@@ -1019,6 +1074,8 @@ pub fn build(b: *std.Build) void {
         .ramp_vert = shader(b, target, "vertex", "src/render/shaders/ramp.vert", "ramp.vert.spv"),
         .ramp_frag = shader(b, target, "fragment", "src/render/shaders/ramp.frag", "ramp.frag.spv"),
     };
+
+    devSteps(b, target, optimize, cfg, shaders);
 
     const main_ztk = addZtk(b, target, optimize, cfg, shaders, true);
     const ztk = main_ztk.ztk;
