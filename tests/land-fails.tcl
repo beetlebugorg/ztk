@@ -121,6 +121,15 @@ check "held tip: no land" [land::todo "land/topic $topic" [land::held]] {}
 check "held tip: no push" [land::trusted [list [item $topic land/topic]] $base] "land/topic is held at [string range $topic 0 9] (tools/land-hold.txt)"
 check "new tip: lands" [land::todo "land/topic $evil" [land::held]] {land/topic}
 
+# A branch whose commits are on main in another form leaves no commit
+# after the rebase: it is refused as empty, with no check.
+g cherry-pick $topic
+g push -q origin main
+set wt2 [file join $dir wt2]
+check "on main in another form: empty" [list [catch {land::prepare $wt2 [list [item $topic land/topic]]} m o] [expr {[dict exists $o -errorcode] ? [lrange [dict get $o -errorcode] 0 1] : ""}]] {1 {LAND 0}}
+check "one commit left: no error" [catch {land::prepare $wt2 [list [item $evil land/topic]]}] 0
+catch {g worktree remove --force $wt2}
+
 # A refused branch that names no issue gets the reason on its tip commit.
 set ::ghcalls {}
 proc land::exec {args} {

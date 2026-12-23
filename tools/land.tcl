@@ -308,12 +308,18 @@ proc land::prepare {wt items} {
         if {[git rev-list $main..$commit] eq ""} {
             return -code error -errorcode [list LAND $i "the branch has no commit that main does not have"] empty
         }
+        set before [exec git -C $wt rev-parse HEAD]
         if {[catch {exec -ignorestderr git -C $wt -c rerere.enabled=false rebase -q --force-rebase --onto HEAD $base $commit} msg]} {
             set left [finishRebase $wt]
             if {[llength $left]} {
                 catch {exec git -C $wt rebase --abort}
                 return -code error -errorcode [list LAND $i "the branch does not rebase on main: a conflict in [join $left {, }]. Rebase it on origin/main by hand, and push it again"] conflict
             }
+        }
+        # The rebase drops a commit that main has in another form. With
+        # none left, the work of the branch is on main already.
+        if {[exec git -C $wt rev-parse HEAD] eq $before} {
+            return -code error -errorcode [list LAND $i "no commit is left after a rebase on main: the work of the branch is on main already"] empty
         }
         incr i
     }
