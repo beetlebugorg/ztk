@@ -108,8 +108,48 @@ if {[catch {exec gh api repos/$repo/commits/$tag --jq .sha} commit] || ![regexp 
     die "cannot read the commit of $tag: $commit"
 }
 puts "the tag $tag is the commit $commit"
-if {[catch {exec gh api repos/$repo/compare/$commit...main --jq .status} where]} { die "cannot compare $commit with main: $where" }
-if {[string trim $where] ni {identical ahead}} { die "the commit $commit of $tag is not on main ($where)" }
+proc gh {args} {
+    if {[catch {exec gh {*}$args} out]} { die "gh [lrange $args 0 1] failed: $out" }
+    return [string trim $out]
+}
+proc onMain {repo c} { expr {[gh api repos/$repo/compare/$c...main --jq .status] in {identical ahead}} }
+# The entries {MODE SHA PATH} of a tree, recursive with -r.
+proc treeLines {repo tree {recursive 0}} {
+    set q [expr {$recursive ? "?recursive=1" : ""}]
+    set out {}
+    foreach l [split [gh api repos/$repo/git/trees/$tree$q --jq {.tree[] | "\(.mode) \(.sha) \(.path)"}] \n] {
+        if {[regexp {^(\S+) (\S+) (.+)$} $l -> mode sha path]} { lappend out [list $mode $sha $path] }
+    }
+    return $out
+}
+# tools/release-tag.tcl tags a commit on top of main that adds the
+# generated files of bindings/ (ztk#2327). Such a commit has one parent on
+# main, the same tree outside bindings/, and each file of bindings/ of the
+# parent with no change.
+if {![onMain $repo $commit]} {
+    lassign [gh api repos/$repo/git/commits/$commit --jq {"\(.tree.sha) \(.parents | map(.sha) | join(" "))"}] tree parent extra
+    if {$parent eq "" || $extra ne ""} { die "the commit $commit of $tag is not on main and has no single parent" }
+    if {![onMain $repo $parent]} { die "the commit $commit of $tag is not on main, and its parent $parent is not on main" }
+    set ptree [lindex [gh api repos/$repo/git/commits/$parent --jq .tree.sha] 0]
+    set top {}; foreach l [treeLines $repo $tree] { dict set top [lindex $l 2] $l }
+    set ptop {}; foreach l [treeLines $repo $ptree] { dict set ptop [lindex $l 2] $l }
+    dict for {name l} $ptop {
+        if {$name eq "bindings"} continue
+        if {![dict exists $top $name] || [dict get $top $name] ne $l} { die "the commit $commit of $tag changes $name: only bindings/ may change" }
+    }
+    dict for {name l} $top {
+        if {![dict exists $ptop $name]} { die "the commit $commit of $tag adds $name: only bindings/ may change" }
+    }
+    if {[dict exists $ptop bindings]} {
+        set new {}; foreach l [treeLines $repo [lindex [dict get $top bindings] 1] 1] { dict set new [lindex $l 2] $l }
+        foreach l [treeLines $repo [lindex [dict get $ptop bindings] 1] 1] {
+            set f [lindex $l 2]
+            if {[lindex $l 0] eq "040000"} continue
+            if {![dict exists $new $f] || [dict get $new $f] ne $l} { die "the commit $commit of $tag changes bindings/$f: it may only add files" }
+        }
+    }
+    puts "the commit $commit is the parent $parent on main with files added under bindings/ only"
+}
 foreach f [lsort [glob -directory $dl -tails *]] {
     if {[catch {exec gh attestation verify $dl/$f -R $repo \
             --signer-workflow $repo/.github/workflows/release.yml \
