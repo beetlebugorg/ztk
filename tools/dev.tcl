@@ -89,11 +89,14 @@ proc compilers {} {
     return [lsort -unique $out]
 }
 
-# What the watch of Zig does not see: build.zig, and a new file in a
-# folder that a generator reads.
+# What the watch of Zig does not see: build.zig, a new file in a folder that
+# a generator reads, and a library of the program. The build makes such a
+# library again, but the compiler that stays up keeps the archive that it got
+# at its start. The libraries are the pixel loops of the CPU renderer, and C.
 proc shape {} {
     set out {}
-    foreach f {build.zig build.zig.zon} {lappend out [file mtime $f] [file size $f]}
+    set libs [exec find src ( -path src/render/raster/*.zig -o -name *.c -o -name *.h -o -name *.cpp -o -name *.S ) -type f]
+    foreach f [concat build.zig build.zig.zon [lsort $libs]] {lappend out $f [file mtime $f] [file size $f]}
     foreach d $::folders {lappend out [lsort [exec find $d -type f]]}
     return $out
 }
@@ -246,7 +249,7 @@ proc tick {} {
         set batch [lsearch -all -inline -not $batch *.*]
         if {![llength $batch]} return
         if {[shape] ne $::shape} {
-            again "build.zig or the list of the files changed"
+            again "build.zig, a library, or the list of the files changed"
         } elseif {[set f [gone]] ne ""} {
             again "$f is gone"
         } else {ask}
