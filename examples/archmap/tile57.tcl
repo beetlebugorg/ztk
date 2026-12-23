@@ -24,15 +24,10 @@ box read "Read the chart" {
         says "Gives each old object its new name, so that one set of rules fits both."
         code src/s101/
     }
-    arrow source unpack "bytes"
+    arrow source s57 "a file"
+    arrow source s101 "a file"
     arrow unpack s57 "records"
-    arrow unpack s101 "records"
     arrow s57 adapt "objects"
-    arrow source s57
-    arrow source s101
-    arrow source adapt
-    arrow s101 adapt
-    arrow s101 s57
 }
 box rules "Decide how it looks" {
     says "Runs the official drawing rules on each object of the chart."
@@ -64,7 +59,6 @@ box scene "Build the scene" {
     }
     arrow lines engine "shapes"
     arrow engine bake "tiles"
-    arrow lines bake
 }
 box tiles "Write map tiles" {
     says "Packs the scene into small squares that a web map loads."
@@ -111,10 +105,6 @@ box picture "Draw a picture" {
     arrow colour pixels "shapes"
     arrow colour paper "shapes"
     arrow surface ascii "orders"
-    arrow ascii colour
-    arrow surface pixels
-    arrow surface paper
-    arrow pixels paper
 }
 box style "Colors and signs" {
     says "Makes the colors for day, dusk, and night, the signs, and the letters."
@@ -137,18 +127,3 @@ arrow style picture "colors"
 arrow scans tiles "pictures"
 arrow tiles doors "tiles"
 arrow picture doors "images"
-
-# These boxes use each other too. The page shows it when you point at one.
-arrow doors read
-arrow doors rules
-arrow doors scene
-arrow doors style
-arrow doors scans
-arrow tiles read
-arrow scans read
-arrow picture read
-arrow picture rules
-arrow picture tiles
-arrow scene read
-arrow scene style
-arrow style read

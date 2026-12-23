@@ -5,19 +5,22 @@
 #!
 #!   ztk --headless --allow interp,file,channels build.tcl DESCRIPTION ROOT OUT ?-repo URL? ?-commit ID?
 #!
-#! The description has six words: title, box, says, code, show, and arrow
-#! (README.md). It runs in a safe child interpreter that has no other
-#! command. A file belongs to the box with the longest matching path of a
-#! `code`, so a box can take one file out of the folder of another box.
-#! An arrow with a text is part of the picture. An arrow with no text says
-#! that one box uses the other one, and the page shows it on demand.
+#! The description has seven words: title, box, says, code, show, arrow, and
+#! strict (README.md). It runs in a safe child interpreter that has no other
+#! command. A path of `code` is a file, a folder, or a pattern such as
+#! `src/jit*.zig`. A file belongs to the box with the longest path that fits,
+#! so a box can take one file out of the folder of another box.
 #!
 #! The step stops, and lists every fault, when the description is not true:
-#!   - a file, a folder, or a function of the description is gone;
-#!   - a source file of a folder `src/` is in no box;
-#!   - a file of one box imports a file of another box of the same level,
-#!     and no arrow is between the two boxes.
-#! Test files (`*_test.zig`) are counted, but their imports are not.
+#!   - a `code` fits no file, or a box has no file and shows no function;
+#!   - `show` names a function or a type that is gone, or is there two times;
+#!   - a `.zig` file of the folders that the description names is in no box;
+#!   - an arrow has no proof. A proof is an import between its two boxes, in
+#!     either direction, or one file that imports both of them, since such a
+#!     file can hand the result of one box to the other. After `strict`, an import between two boxes of one level
+#!     with no arrow is a fault too.
+#! A test file (`*_test.zig`, `*_tests.zig`, or in a folder `tests`) needs no box. Its tests
+#! count for the box that has its folder.
 #!
 #! The imports come from the text: `@import("x.zig")` is a path, and
 #! `@import("x")` is a module, whose file is in build.zig, else x/x.zig.
@@ -33,6 +36,7 @@ namespace eval build {
     variable here {}
     variable root .
     variable about {}
+    variable strict 0
 }
 
 proc build::fault text { lappend ::build::faults $text }
@@ -76,6 +80,7 @@ proc build::word_says text {
 
 proc build::word_code args { foreach p $args { add code $p } }
 proc build::word_show {file name} { add show [list $file $name] }
+proc build::word_strict {} { set ::build::strict 1 }
 proc build::word_arrow {from to {text ""}} { add arrows [list $from $to $text] }
 
 proc build::describe file {
@@ -84,7 +89,7 @@ proc build::describe file {
     set boxes [dict create / [dict create title "" says "" kids {} arrows {} code {} show {}]]
     set child [interp create -safe]
     foreach c [interp eval $child {info commands}] { interp hide $child $c }
-    foreach w {title box says code show arrow} { interp alias $child $w {} ::build::word_$w }
+    foreach w {title box says code show arrow strict} { interp alias $child $w {} ::build::word_$w }
     interp eval $child [slurp $file]
     interp delete $child
 }
@@ -160,18 +165,37 @@ proc build::normal path {
     join $out /
 }
 
-# The function NAME of a Zig file with its `///` comment: {line text}.
-# `zig fmt` puts the closing brace under the first letter of the function.
-proc build::function {text name} {
+# The function or the type NAME of a Zig file with its `///` comment, as
+# {line text}. `Type.name` is a function in a type. `zig fmt` puts the
+# closing brace under the first letter of the definition.
+proc build::definition {text name} {
     set lines [split $text \n]
-    set at [lsearch -regexp $lines "^\\s*(pub )?(export |extern |inline |noinline )*fn ${name}\\("]
-    if {$at < 0} { return "" }
-    regexp {^\s*} [lindex $lines $at] indent
-    set end $at
-    if {[string index [string trimright [lindex $lines $at]] end] ne "\}"} {
-        while {$end < [llength $lines] && [lindex $lines $end] ne "$indent\}"} { incr end }
+    set from 0
+    set to [llength $lines]
+    foreach part [split $name .] {
+        set l {}
+        set i $from
+        foreach line [lrange $lines $from $to-1] {
+            if {[regexp "^\\s*(pub )?((export|extern|inline|noinline) (\"\\w+\" )?)*fn ${part}\\(" $line]
+                || [regexp "^\\s*(pub )?const ${part} = (extern |packed )?(struct|union|enum|opaque)\\M" $line]} { lappend l $i }
+            incr i
+        }
+        if {![llength $l]} { error "has no function or type $name" }
+        # A name at the start of the line wins over a name in a type.
+        set top [lmap i $l { if {[string match { *} [lindex $lines $i]]} continue; set i }]
+        if {[llength $l] > 1 && [llength $top] == 1} { set l $top }
+        if {[llength $l] > 1} { error "has $name [llength $l] times, name one as Type.$name" }
+        set from [lindex $l 0]
+        regexp {^\s*} [lindex $lines $from] indent
+        set to $from
+        if {[string index [string trimright [lindex $lines $from]] end] ni {\} ;}} {
+            while {$to < [llength $lines] - 1 && [lindex $lines $to] ni [list "$indent\}" "$indent\};"]} { incr to }
+        }
+        set start $from
+        incr from
+        incr to
     }
-    set start $at
+    set end [expr {$to - 1}]
     while {$start > 0 && [string match {///*} [string trimleft [lindex $lines $start-1]]]} { incr start -1 }
     set n [string length $indent]
     list [expr {$start + 1}] [join [lmap l [lrange $lines $start $end] { string range $l $n end }] \n]
@@ -179,19 +203,29 @@ proc build::function {text name} {
 
 # ---- the facts and the check ----
 
+# If a file fits a path of `code`. A * of a pattern stays in its folder.
+proc build::fits {path file} {
+    if {[string match */ $path]} { return [expr {[string first $path $file] == 0}] }
+    if {$path eq $file} { return 1 }
+    expr {[string first * $path] >= 0 && [string match $path $file]
+        && [llength [split $path /]] == [llength [split $file /]]}
+}
+
 # The box of a file: the longest path of a `code` that fits.
 proc build::owner file {
     variable claims
     set best ""
     set len 0
     dict for {path box} $claims {
-        if {[string length $path] > $len && ($path eq $file || ([string match */ $path] && [string first $path $file] == 0))} {
+        if {[string length $path] > $len && [fits $path $file]} {
             set best $box
             set len [string length $path]
         }
     }
     return $best
 }
+
+proc build::is_test file { expr {[regexp {(_|/)tests?\.zig$} $file] || "tests" in [split $file /]} }
 
 # The kids of the first common parent of two boxes: {parent kid kid}, or
 # an empty list when one box is in the other one.
@@ -208,10 +242,10 @@ proc build::part {a b} {
 proc build::facts {} {
     variable boxes
     variable root
+    variable strict
     variable claims {}
     dict for {path b} $boxes {
         foreach p [dict get $b code] {
-            if {![file exists $root/$p]} { fault "box $path: there is no $p"; continue }
             if {[file isdirectory $root/$p] && ![string match */ $p]} { append p / }
             # An inner box takes the path over from the box around it.
             if {[dict exists $claims $p] && [string first [dict get $claims $p]/ $path] != 0} {
@@ -228,22 +262,38 @@ proc build::facts {} {
     set top {}
     foreach p [dict keys $claims] { dict set top [lindex [split $p /] 0] 1 }
     set texts {}
-    foreach dir [dict keys $top] { foreach f [walk $dir] { dict set texts $f [slurp $root/$f] } }
+    foreach dir [dict keys $top] {
+        if {[file isdirectory $root/$dir]} { foreach f [walk $dir] { dict set texts $f [slurp $root/$f] } }
+    }
+    dict for {p path} $claims {
+        set some 0
+        foreach f [dict keys $texts] { if {[fits $p $f]} { set some 1; break } }
+        if {!$some} { fault "box $path: there is no $p" }
+    }
 
     # The counts of a file go to its box and to each box around it.
     dict for {path b} $boxes { dict set boxes $path [dict merge $b {files 0 lines 0 tests 0 names {} uses {} usedby {}}] }
     set owners {}
     dict for {f text} $texts {
         set box [owner $f]
-        if {$box eq ""} { fault "$f is in no box"; continue }
-        dict set owners $f $box
-        set count [expr {[llength [split $text \n]] - 1}]
         set checks [regexp -all -line {^\s*test ("|\{|\w)} $text]
-        dict with boxes $box { lappend names [list $f $count] }
+        set count [expr {[llength [split $text \n]] - 1}]
+        set one 1
+        if {[is_test $f]} {
+            if {$box eq ""} continue
+            set count 0
+            set one 0
+        } elseif {$box eq ""} {
+            if {[file extension $f] eq ".zig"} { fault "$f is in no box" }
+            continue
+        } else {
+            dict set owners $f $box
+            dict with boxes $box { lappend names [list $f $count] }
+        }
         set up [split $box /]
         while 1 {
             set at [expr {[llength $up] ? [join $up /] : "/"}]
-            dict with boxes $at { incr files; incr lines $count; incr tests $checks }
+            dict with boxes $at { incr files $one; incr lines $count; incr tests $checks }
             if {![llength $up]} break
             set up [lrange $up 0 end-1]
         }
@@ -254,10 +304,16 @@ proc build::facts {} {
     # The imports between two boxes of one level.
     set modules [modules]
     set edges {}
+    set handed {}
     dict for {f box} $owners {
-        if {[string match *_test.zig $f]} continue
+        set used {}
         foreach to [imports $f [dict get $texts $f] $modules $texts] {
             if {![dict exists $owners $to]} continue
+            foreach o [dict keys $used] {
+                set part [part $o [dict get $owners $to]]
+                if {[llength $part]} { dict set handed $part 1 }
+            }
+            dict set used [dict get $owners $to] 1
             set part [part $box [dict get $owners $to]]
             if {[llength $part]} { dict lappend edges $part "$f imports $to" }
         }
@@ -267,11 +323,22 @@ proc build::facts {} {
         set pre [expr {$up eq "/" ? "" : "$up/"}]
         dict with boxes $pre$a { if {$b ni $uses} { lappend uses $b } }
         dict with boxes $pre$b { if {$a ni $usedby} { lappend usedby $a } }
-        set drawn 0
-        foreach e [dict get $boxes $up arrows] {
-            if {[lrange $e 0 1] in [list [list $a $b] [list $b $a]]} { set drawn 1 }
+        if {!$strict} continue
+        set arrows [lmap e [dict get $boxes $up arrows] { lrange $e 0 1 }]
+        if {[list $a $b] ni $arrows && [list $b $a] ni $arrows} {
+            fault "$pre$a uses $pre$b, and no arrow shows it ([lindex $why 0][expr {[llength $why] > 1 ? ", and [expr {[llength $why] - 1}] more" : ""}])"
         }
-        if {!$drawn} { fault "$pre$a uses $pre$b, and no arrow shows it ([lindex $why 0][expr {[llength $why] > 1 ? ", and [expr {[llength $why] - 1}] more" : ""}])" }
+    }
+    dict for {path b} $boxes {
+        foreach e [dict get $b arrows] {
+            lassign $e from to
+            if {$from ni [dict get $b kids] || $to ni [dict get $b kids]} continue
+            set one [list $path $from $to]
+            set two [list $path $to $from]
+            if {!([dict exists $edges $one] || [dict exists $edges $two] || [dict exists $handed $one] || [dict exists $handed $two])} {
+                fault "the arrow from $from to $to of $path has no proof: no import between the two boxes, and no file imports both"
+            }
+        }
     }
 
     # The functions to show.
@@ -280,13 +347,12 @@ proc build::facts {} {
         foreach s [dict get $b show] {
             lassign $s file name
             if {![file exists $root/$file]} { fault "box $path: there is no $file"; continue }
-            set f [function [slurp $root/$file] $name]
-            if {$f eq ""} { fault "box $path: $file has no function $name"; continue }
+            if {[catch { definition [slurp $root/$file] $name } f]} { fault "box $path: $file $f"; continue }
             lappend out [list $file $name {*}$f]
         }
         dict set boxes $path show $out
         if {$path ne "/" && [dict get $b says] eq ""} { fault "box $path: it says nothing" }
-        if {$path ne "/" && [dict get $boxes $path files] == 0 && ![llength $out]} { fault "box $path: it has no code and shows no function" }
+        if {$path ne "/" && [dict get $boxes $path files] == 0 && ![llength $out]} { fault "box $path: it has no file and shows no function" }
     }
 }
 

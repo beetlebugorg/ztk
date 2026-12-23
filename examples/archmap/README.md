@@ -40,18 +40,23 @@ arrow read rules "objects"
 | `title NAME SENTENCE` | The name of the program, and the title of the first page. |
 | `box NAME TITLE BODY` | A part. A box in the body of a box is a part of it, and shows when the box is open. |
 | `says SENTENCE` | What the part does. Each box needs it. |
-| `code PATH ...` | The files and the folders of the part. The longest path wins, so an inner box can take a file or a folder out of the box around it. |
-| `show FILE FUNCTION` | A function that shows how the part works. |
-| `arrow FROM TO ?TEXT?` | TEXT goes from one box to the other. An arrow with no text says that one box uses the other one. It is not in the picture: point at a box to see the boxes that it uses. |
+| `code PATH ...` | The files of the part: a file, a folder, or a pattern such as `src/jit*.zig`. The longest path wins, so an inner box can take a file out of the box around it. |
+| `show FILE NAME` | A function or a type that shows how the part works. `Type.name` is a function in a type. |
+| `arrow FROM TO TEXT` | TEXT goes from one box to the other box of the same level. |
+| `strict` | Each import between two boxes of one level needs an arrow. |
 
-There is no word for a place or a color. The app gives each box its place from the arrows. The description runs in a safe interpreter that has only these six words.
+There is no word for a place or a color. The app gives each box its place from the arrows, and a level with no arrows is a grid. The description runs in a safe interpreter that has only these seven words.
 
 ## The check
 
 The build step stops, and names each fault, when:
 
-- a file, a folder, or a function of the description is gone;
-- a source file of a folder that the description names is in no box;
-- a file of one box imports a file of another box, and no arrow is between them.
+- a file, a folder, a function, or a type of the description is gone, or the name to show is there two times;
+- a `.zig` file of the folders that the description names is in no box;
+- an arrow has no proof. A proof is an import between its two boxes, in either direction, or one file that imports both, since that file can hand the result of one box to the other.
 
-The counts of files, lines, and tests come from the source, so the description has no numbers.
+An import with no arrow is no fault, unless the description says `strict`. An open folder names the boxes that it uses and the boxes that use it.
+
+A test file (`*_test.zig`, `*_tests.zig`, or a file in a folder `tests`) needs no box. Its tests count for the box that has its folder. The counts of files, lines, and tests come from the source, so the description has no numbers.
+
+The check cannot find a file in the wrong box or a wrong sentence. Someone who knows the code reads each description once.

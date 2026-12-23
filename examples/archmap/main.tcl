@@ -14,7 +14,10 @@
 #! box of a level a place on the stage. It is the way of Sugiyama: the
 #! arrows with a text give the column of a box, an arrow over more than one
 #! column gets a free slot in each column between, and the slots go in the
-#! order that crosses the fewest arrows. `draw` shows one level, and `move`
+#! order that crosses the fewest arrows. An arrow that goes back to an
+#! earlier box has its place as if it went forward, with the head at the
+#! other end. A column that is too high gives boxes to the other side of
+#! their neighbor. A level with no arrows is a grid. `draw` shows one level, and `move`
 #! shows the way between a level (t = 0) and a folder in it (t = 1): the
 #! folder goes from its place to the stage, its small sheets go to their
 #! places, and the other folders move away with it as with a camera.
@@ -55,7 +58,8 @@ proc map::commas n {
 }
 proc map::count path {
     set f [box $path files]
-    return "$f file[expr {$f == 1 ? "" : "s"}]  \u00b7  [commas [box $path lines]] lines"
+    set t [box $path tests]
+    return "$f file[expr {$f == 1 ? "" : "s"}]  \u00b7  [commas [box $path lines]] lines  \u00b7  [commas $t] test[expr {$t == 1 ? "" : "s"}]"
 }
 
 # ---- the colors of app.css ----
@@ -106,6 +110,26 @@ proc map::lines {font width text} {
     lappend out $line
 }
 
+# The numbers of the arrows that go back to a box on the way from N.
+proc map::walk {n flow name} {
+    upvar 1 $name state
+    set state($n) 1
+    set out {}
+    set i -1
+    foreach e $flow {
+        incr i
+        lassign $e a b
+        if {$a ne $n} continue
+        if {$state($b) == 1} {
+            lappend out $i
+        } elseif {!$state($b)} {
+            set out [concat $out [walk $b $flow state]]
+        }
+    }
+    set state($n) 2
+    return $out
+}
+
 # The files of a box with no boxes of its own, for its sheet, the largest
 # first. The first page has none.
 proc map::names path {
@@ -123,9 +147,23 @@ proc map::layout path {
     set names [box $path kids]
     set flow [lsearch -all -inline -not -index 2 -exact [box $path arrows] ""]
 
+    # A walk from box to box finds the arrows that go back to a box on the
+    # way. They are turned here, and `back` says so.
+    foreach n $names { set state($n) 0 }
+    set turned {}
+    foreach n $names { if {!$state($n)} { set turned [concat $turned [walk $n $flow state]] } }
+    set l {}
+    set i 0
+    foreach e $flow {
+        lassign $e a b text
+        lappend l [expr {$i in $turned ? [list $b $a $text 1] : [list $a $b $text 0]}]
+        incr i
+    }
+    set flow $l
+
     # The column: one more than the last box that has an arrow to it.
     foreach n $names { set col($n) 0 }
-    for {set k 0} {$k < [llength $names]} {incr k} {
+    foreach - $names {
         foreach e $flow {
             lassign $e a b
             if {$col($b) <= $col($a)} { set col($b) [expr {$col($a) + 1}] }
@@ -137,6 +175,39 @@ proc map::layout path {
         set next [lmap e $flow { if {[lindex $e 0] ne $n} continue; expr {$col([lindex $e 1]) - 1} }]
         if {[llength $next]} { set col($n) [tcl::mathfunc::min {*}$next] }
     }
+    # A box whose neighbors are all in the column before it can stand on
+    # their other side. Boxes go there while their column has more boxes.
+    foreach - $names {
+        set size {}
+        foreach n $names { dict incr size $col($n) }
+        set full [lindex [lsort -integer -decreasing -stride 2 -index 1 $size] 0]
+        if {[dict get $size $full] < 4} break
+        set moved 0
+        foreach n [lreverse $names] {
+            if {$col($n) != $full} continue
+            set near [lsort -unique [concat [lmap e $flow { if {[lindex $e 0] ne $n} continue; set col([lindex $e 1]) }] [lmap e $flow { if {[lindex $e 1] ne $n} continue; set col([lindex $e 0]) }]]]
+            if {$near ne [list [expr {$full - 1}]]} continue
+            set there [expr {$full - 2}]
+            if {([dict exists $size $there] ? [dict get $size $there] : 0) + 1 >= [dict get $size $full]} continue
+            set col($n) $there
+            set moved 1
+            break
+        }
+        if {!$moved} break
+    }
+    set least [tcl::mathfunc::min 0 {*}[lmap n $names { set col($n) }]]
+    foreach n $names { incr col($n) [expr {-$least}] }
+    set flow [lmap e $flow {
+        lassign $e a b text back
+        expr {$col($a) > $col($b) ? [list $b $a $text [expr {!$back}]] : $e}
+    }]
+    # With no arrows, the boxes are a grid.
+    if {![llength $flow]} {
+        set n [llength $names]
+        set across [expr {$n <= 3 ? $n : $n <= 6 && $n != 4 ? 3 : $n == 4 ? 2 : 4}]
+        set i 0
+        foreach n $names { set col($n) [expr {$i % $across}]; incr i }
+    }
     set last [tcl::mathfunc::max 0 {*}[lmap n $names { set col($n) }]]
     for {set c 0} {$c <= $last} {incr c} { set slots($c) [lmap n $names { if {$col($n) != $c} continue; set n }] }
 
@@ -145,7 +216,7 @@ proc map::layout path {
     set links {}
     set i 0
     foreach e $flow {
-        lassign $e a b text
+        lassign $e a b text back
         set route [list $a]
         for {set c [expr {$col($a) + 1}]} {$c < $col($b)} {incr c} {
             set s "~$i.$c"
@@ -154,7 +225,7 @@ proc map::layout path {
         }
         lappend route $b
         for {set k 1} {$k < [llength $route]} {incr k} { lappend links [lrange $route $k-1 $k] }
-        lappend routes [list $a $b $text $route]
+        lappend routes [list $a $b $text $route $back]
         incr i
     }
 
@@ -176,26 +247,39 @@ proc map::layout path {
 
     # The sizes. The gap has room for the longest text of an arrow.
     set gap 44
-    foreach e $flow { set gap [expr {max($gap, [font measure MapSmall [lindex $e 2]] + 34)}] }
+    foreach e $flow { set gap [expr {max($gap, min(150, [font measure MapSmall [lindex $e 2]] + 40))}] }
     set pad [expr {$path eq "/" ? 0 : 28}]
     set wide [expr {($x1 - $x0 - 2 * $pad - $last * $gap) / ($last + 1)}]
-    set w [expr {max(150, min($path eq "/" ? 230 : 270, $wide))}]
+    set w [expr {max(150, min($last < 3 ? 320 : $path eq "/" ? 230 : 270, $wide))}]
     set left [expr {$x0 + ($x1 - $x0 - ($last + 1) * $w - $last * $gap) / 2}]
     foreach n $names {
         set p [join1 $path $n]
-        set high($n) [expr {[llength [lines MapText [expr {$w - 28}] [box $p says]]] * 19 + 58
-            + ([llength [box $p kids]] ? 58 : 0) + ([llength [names $p]] ? [llength [names $p]] * 17 + 8 : 0)}]
+        set high($n) [expr {[llength [lines MapText [expr {$w - 28}] [box $p says]]] * 19 + 26
+            + ([llength [box $p kids]] ? 46 : 0) + ([llength [names $p]] ? [llength [names $p]] * 17 + 14 : 0)}]
     }
-    set head [expr {$path eq "/" ? 64 : 76}]
-    set tall [expr {$y1 - $y0 - $head - 20}]
+    if {![llength $flow]} {
+        set most [tcl::mathfunc::max {*}[lmap n $names { set high($n) }]]
+        foreach n $names { set high($n) $most }
+    }
+    # The room between the texts at the top and at the bottom of the page.
+    set head 64
+    set foot 10
+    if {$path ne "/"} {
+        lassign [texts $path] lead notes
+        set head [expr {36 + 22 * [llength $lead]}]
+        set foot [expr {20 + 17 * [llength $notes]}]
+    }
+    set tall [expr {$y1 - $y0 - $head - $foot}]
     for {set c 0} {$c <= $last} {incr c} {
         set sum 0
         foreach s $slots($c) { incr sum [expr {[info exists high($s)] ? $high($s) + 26 : 26}] }
         set room [expr {($tall - $sum) / double(max([llength $slots($c)], 1))}]
-        set each [expr {max(20, min(44, $room))}]
+        set each [expr {max(12, min(44, $room))}]
         set all [expr {$sum + ([llength $slots($c)] - 1) * $each}]
         set y [expr {$y0 + $head + ($tall - $all) / 2.0}]
         set x [expr {$left + $c * ($w + $gap)}]
+        # A full column goes up beside the title of the page.
+        if {$all > $tall && $path eq "/"} { set y [expr {max($y0 - 40, $y1 - $foot - $all)}] }
         foreach s $slots($c) {
             if {[string match ~* $s]} {
                 set mid($s) [list $x [expr {$y + 13}] [expr {$x + $w}]]
@@ -231,11 +315,13 @@ proc map::layout path {
     set arrows {}
     set i 0
     foreach r $routes {
-        lassign $r a b text route
+        lassign $r a b text route back
         set pts [list [lindex $place($a) 2] [expr {([lindex $place($a) 1] + [lindex $place($a) 3]) / 2.0 + $port(0,$i)}]]
         foreach s [lrange $route 1 end-1] { lassign $mid($s) sx sy ex; lappend pts $sx $sy $ex $sy }
-        lappend pts [expr {[lindex $place($b) 0] - 3}] [expr {([lindex $place($b) 1] + [lindex $place($b) 3]) / 2.0 + $port(1,$i)}]
-        lappend arrows [list $a $b $text $pts]
+        lappend pts [lindex $place($b) 0] [expr {([lindex $place($b) 1] + [lindex $place($b) 3]) / 2.0 + $port(1,$i)}]
+        # The head stops 3 pixels before the box.
+        if {$back} { lset pts 0 [expr {[lindex $pts 0] + 3}] } else { lset pts end-1 [expr {[lindex $pts end-1] - 3}] }
+        lappend arrows [list $a $b $text $pts $back]
         incr i
     }
     set boxes {}
@@ -288,7 +374,7 @@ proc map::minis {path rect} {
     set out {}
     set x [expr {$x0 + 14}]
     foreach k $kids {
-        dict set out $k [list $x [expr {$y1 - 78}] [expr {$x + $w}] [expr {$y1 - 42}]]
+        dict set out $k [list $x [expr {$y1 - 48}] [expr {$x + $w}] [expr {$y1 - 14}]]
         set x [expr {$x + $w + 7}]
     }
     return $out
@@ -316,7 +402,7 @@ proc map::closed {path rect alpha} {
         text [expr {$x0 + 14}] $y nw MapText fg $alpha $l
         set y [expr {$y + 19}]
     }
-    set y [expr {$y1 - 27 - [llength [names $path]] * 17}]
+    set y [expr {$y1 - 8 - [llength [names $path]] * 17}]
     if {[llength [names $path]] && $alpha > 0.02} {
         .map create line [expr {$x0 + 14}] [expr {$y - 5}] [expr {$x1 - 14}] [expr {$y - 5}] -fill [color line [expr {$alpha * 0.4}]]
     }
@@ -325,16 +411,15 @@ proc map::closed {path rect alpha} {
         if {[lindex $f 1] ne ""} { text [expr {$x1 - 14}] $y ne MapSmall muted $alpha [commas [lindex $f 1]] }
         set y [expr {$y + 17}]
     }
-    text [expr {$x0 + 14}] [expr {$y1 - 15}] w MapSmall muted $alpha [count $path]
 }
 
-# The curve through the points of an arrow, flat at each point. The last 14
-# pixels are a straight line, so the head of the arrow is flat too.
+# The curve through the points of an arrow, flat at each point. The first
+# and the last 14 pixels are straight, so the head of the arrow is flat too.
 proc map::curve pts {
     lassign [lrange $pts end-1 end] ex ey
-    set out [lrange $pts 0 1]
-    foreach {x y} [lreplace $pts end-1 end [expr {$ex - 14}] $ey] {
-        if {$x == [lindex $out 0]} continue
+    lassign $pts sx sy
+    set out [list $sx $sy [expr {$sx + 14}] $sy]
+    foreach {x y} [lreplace [lrange $pts 2 end] end-1 end [expr {$ex - 14}] $ey] {
         lassign [lrange $out end-1 end] a b
         for {set i 1} {$i <= 16} {incr i} {
             set t [expr {$i / 16.0}]
@@ -344,39 +429,63 @@ proc map::curve pts {
     lappend out $ex $ey
 }
 
-proc map::arrows {path list alpha back} {
+proc map::arrows {path list alpha paper} {
     variable hot
     if {$alpha <= 0.02} return
     foreach e $list {
-        lassign $e a b text pts
+        lassign $e a b text pts back
         set on [expr {$hot in [list [join1 $path $a] [join1 $path $b]]}]
         set c [expr {$on ? "accent" : "flow"}]
-        .map create line [curve $pts] -fill [color $c $alpha] -width [expr {$on ? 3 : 2}] -arrow last -arrowshape {11 12 5} -joinstyle round
-        # The text is on the first part of the way, on the paper.
+        .map create line [curve $pts] -fill [color $c $alpha] -width [expr {$on ? 3 : 2}] -arrow [expr {$back ? "first" : "last"}] -arrowshape {11 12 5} -joinstyle round
+    }
+    # The texts are over all lines, on a piece of the paper.
+    foreach e $list {
+        lassign $e a b text pts back
+        set pair [expr {[llength [lsearch -all $list [list $a $b *]]] > 1}]
+        set on [expr {$hot in [list [join1 $path $a] [join1 $path $b]]}]
         lassign $pts x0 y0 x1 y1
-        set x [expr {($x0 + $x1) / 2.0 - 3}]
-        set y [expr {($y0 + $y1) / 2.0}]
-        set half [expr {[font measure MapSmall $text] / 2.0 + 4}]
-        .map create rectangle [expr {$x - $half}] [expr {$y - 10}] [expr {$x + $half}] [expr {$y + 10}] -fill [color $back $alpha] -outline {}
-        text $x $y center MapSmall [expr {$on ? "accent" : "fg"}] $alpha $text
+        # The texts of two arrows between the same boxes are not side by side.
+        set t [expr {!$pair ? 0.5 : $back == ($y1 < $y0) ? 0.42 : 0.78}]
+        set x [expr {($x0 + $x1) / 2.0 + ($back ? 3 : -3)}]
+        set y [expr {$y0 + ($y1 - $y0) * $t}]
+        if {$pair} { set x [expr {$x + ($t - 0.5) * 0.7 * ($x1 - $x0 - 28)}] }
+        set l [lines MapSmall 112 $text]
+        set half [expr {[tcl::mathfunc::max {*}[lmap k $l { font measure MapSmall $k }]] / 2.0 + 4}]
+        set tall [expr {[llength $l] * 8 + 2}]
+        .map create rectangle [expr {$x - $half}] [expr {$y - $tall}] [expr {$x + $half}] [expr {$y + $tall}] -fill [color $paper $alpha] -outline {}
+        foreach k $l {
+            text $x [expr {$y - $tall + 10}] center MapSmall [expr {$on ? "accent" : "fg"}] $alpha $k
+            set y [expr {$y + 16}]
+        }
     }
 }
 
 # The head of an open folder, below its tab, or of the first page.
 proc map::head {path alpha} {
     lassign [stage] x0 y0 x1 y1
+    if {$alpha <= 0.02} return
     if {$path eq "/"} {
         text $x0 [expr {$y0 - 14}] w MapHuge fg $alpha [dict get $::map::data says]
         text $x0 [expr {$y0 + 16}] w MapText muted $alpha "Open a folder to see what is in it. Escape goes back."
     } else {
-        text [expr {$x0 + 28}] [expr {$y0 + 26}] w MapLead fg $alpha [box $path says]
-        set l {}
-        foreach {key word} {uses "Uses" usedby "Used by"} {
-            set names [lmap n [box $path $key] { box [join1 [up $path] $n] title }]
-            if {[llength $names]} { lappend l "$word: [join $names {, }]" }
-        }
-        text [expr {$x0 + 28}] [expr {$y1 - 22}] w MapSmall muted $alpha [join $l "     "]
+        lassign [texts $path] lead notes
+        set y [expr {$y0 + 26}]
+        foreach l $lead { text [expr {$x0 + 28}] $y w MapLead fg $alpha $l; incr y 22 }
+        set y [expr {$y1 - 5 - 17 * [llength $notes]}]
+        foreach l $notes { text [expr {$x0 + 28}] $y w MapSmall muted $alpha $l; incr y 17 }
     }
+}
+
+# The lines at the top and at the bottom of an open folder.
+proc map::texts path {
+    lassign [stage] x0 y0 x1 y1
+    set width [expr {$x1 - $x0 - 56}]
+    set notes {}
+    foreach {key word} {uses "Uses" usedby "Used by"} {
+        set names [lmap n [box $path $key] { box [join1 [up $path] $n] title }]
+        if {[llength $names]} { set notes [concat $notes [lines MapSmall $width "$word: [join $names {, }]"]] }
+    }
+    list [lines MapLead [expr {min($width, 860)}] [box $path says]] $notes
 }
 
 # The open folder PATH, at a place.
@@ -388,6 +497,9 @@ proc map::opened {path rect t} {
 
 proc map::draw {} {
     variable at
+    variable hot
+    # The facts of the box below the pointer, else of the page.
+    .bar.count configure -text [expr {$hot eq "" ? [count $at] : "[box $hot title]:  [count $hot]"}]
     .map delete all
     lassign [layout $at] boxes arrows
     if {$at ne "/"} { opened $at [stage] 1.0 }
@@ -445,7 +557,6 @@ proc map::between_levels {path t} {
             text [expr {$rx0 + 14}] $y nw MapText fg $old $l
             set y [expr {$y + 19}]
         }
-        text [expr {$rx0 + 14}] [expr {$ry1 - 17}] w MapSmall muted $old [count $path]
     }
     head $path $in
     arrows $path $inner $in folder-open
@@ -597,7 +708,7 @@ proc map::start {} {
     font create MapText -family Inter -size -13
     font create MapSmall -family Inter -size -12
     wm title . "[dict get $data title]: architecture"
-    wm geometry . [opt -size 1240x760]
+    wm geometry . [opt -size 1280x800]
     pack [frame .bar -height 34] -fill x -padx 20 -pady {8 0}
     pack propagate .bar 0
     ztk::class .bar add bar
