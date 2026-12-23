@@ -1013,3 +1013,26 @@ test "menu: insert at the active entry leaves no active entry (#2503)" {
         try expectEval(&h, ".m entrycget active -label", "b");
     }
 }
+
+test "menu: a click picks the entry under the pointer when the window is not at 0,0" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300+100+80");
+    _ = try h.eval(setup);
+    _ = try h.eval(".m configure -tearoff 0; set log {}; update; .m post 150 120; update");
+    const y: i32 = 40 + try std.fmt.parseInt(i32, try h.eval(".m yposition 0"), 10) + 8;
+    h.head.pointerMove(h.win, 70, @floatFromInt(y));
+    try h.update();
+    try expectEval(&h, ".m index active", "0");
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try expectEval(&h, "set log", "open");
+    // A click on the menu bar opens the menu under the pointer.
+    _ = try h.eval("menu .bar -tearoff 0; .bar add cascade -label A -menu .m; .bar add cascade -label B -menu .m2; menu .m2 -tearoff 0; .m2 add command -label Two; . configure -menu .bar; update");
+    const bar = h.app.find(".bar").?;
+    h.head.click(h.win, @floatFromInt(@import("../widgets/menudraw.zig").barX(bar, 1) + 4), 5);
+    try h.update();
+    try expectEval(&h, "list [winfo ismapped .m] [winfo ismapped .m2]", "0 1");
+}
