@@ -25,6 +25,7 @@ const easing = @import("base/easing.zig");
 const options = @import("options.zig");
 const anim = @import("anim.zig");
 const scene = @import("scene.zig");
+const paint_mod = @import("paint.zig");
 const App = @import("app.zig").App;
 const Widget = @import("widget.zig").Widget;
 
@@ -105,7 +106,7 @@ pub fn paint(app: *App, top: *Widget, b: *scene.Builder, now: i64) !void {
     const at = rectAt(app, top, w, now);
     if (at.moving) app.anim_more = true;
     const s = b.scale;
-    const color = l.color orelse w.style.outline_color;
+    const color = l.color orelse paint_mod.focusColor(w);
     const rect = [4]f32{ at.rect[0] * s, at.rect[1] * s, at.rect[2] * s, at.rect[3] * s };
     try b.ring(rect, @as(f32, @floatFromInt(l.radius)) * s, @max(1, @round(@as(f32, @floatFromInt(l.width)) * s)), color);
 }

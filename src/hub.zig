@@ -30,6 +30,10 @@ pub const Hub = struct {
     /// A child app went: after the collection, the free memory of malloc
     /// goes back to the system (`giveBack`).
     trim_due: bool = false,
+    /// The last input came from the keyboard, or no input came yet: a
+    /// widget that gets the focus shows it (`focus.zig`). The apps share
+    /// one keyboard and one pointer, so they share this.
+    focus_shown: bool = true,
     /// The class bindings that the apps share, from the first app, read
     /// only (`bind.Table.share`). Null until the first app has its
     /// commands.
