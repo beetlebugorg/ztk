@@ -18,7 +18,7 @@
 # A browser with no WebP takes the PNG. An img outside a <picture> keeps
 # its PNG, as a script or a style can work on it.
 #
-#   ztk --headless --allow file,channels tools/site-webp.tcl OUT
+#   ztk --headless --allow file,channels,env tools/site-webp.tcl OUT
 #
 # It prints the count of pictures and the bytes of the PNG and the WebP.
 
@@ -49,8 +49,13 @@ set pngBytes 0
 set webpBytes 0
 foreach png [walk $out *.png] {
     # An empty file is no picture: site-prepare.tcl writes one at each
-    # path of the Ember guide on a host with no guide (SITE_GUIDE=optional).
-    if {[file size $png] == 0} continue
+    # path of the Ember guide on a host with no guide (SITE_GUIDE=optional,
+    # the check of a land). In any other build it is a fault.
+    if {[file size $png] == 0} {
+        if {[info exists ::env(SITE_GUIDE)] && $::env(SITE_GUIDE) eq "optional"} continue
+        puts stderr "site-webp: an empty picture: $png"
+        exit 1
+    }
     set webp [file rootname $png].webp
     image create photo pic -file $png
     pic write $webp -format webp
