@@ -1312,8 +1312,41 @@ fn isWin32(app: *App) bool {
 }
 
 pub fn windowingOf(app: *App) []const u8 {
-    const v = (app.it.getVarQuiet("::ztk::priv::windowingsystem") catch null) orelse return windowingSystem();
-    return app.it.str(v) catch windowingSystem();
+    if (app.ws_flag.on) {
+        // Written or unset since the last answer: read it again, and set
+        // the flag again (an unset can end its trace).
+        app.windowing = null;
+        app.ws_flag.on = false;
+        ztcl.trace.removeFlag(app.it, ws_var, &app.ws_flag);
+        ztcl.trace.addFlag(app.it, ws_var, &app.ws_flag) catch {};
+    }
+    if (app.windowing) |w| switch (w) {
+        .x11 => return "x11",
+        .win32 => return "win32",
+        .aqua => return "aqua",
+        .other => {},
+    };
+    const v = app.it.getVarQuiet(ws_var) catch null;
+    const s = if (v) |x| (app.it.str(x) catch windowingSystem()) else windowingSystem();
+    app.windowing = if (eq(s, "x11")) .x11 else if (eq(s, "win32")) .win32 else if (eq(s, "aqua")) .aqua else .other;
+    return s;
+}
+
+const ws_var = "::ztk::priv::windowingsystem";
+
+/// Sets the flag of a write or an unset of ::ztk::priv::windowingsystem,
+/// so windowingOf keeps its answer until then. A flag runs no script, so
+/// the interp still compacts.
+pub fn watchWindowing(app: *App) ztcl.Error!void {
+    try ztcl.trace.addFlag(app.it, ws_var, &app.ws_flag);
+}
+
+/// Takes the flag off, and forgets the answer: no write is seen until
+/// watchWindowing.
+pub fn unwatchWindowing(app: *App) void {
+    ztcl.trace.removeFlag(app.it, ws_var, &app.ws_flag);
+    app.windowing = null;
+    app.ws_flag.on = false;
 }
 
 /// The operating system of the build for `ztk::platform os`: linux,
