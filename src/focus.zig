@@ -349,7 +349,9 @@ pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void 
     }
 }
 
-fn viewable(w: *const Widget) bool {
+/// True when `w` and each widget above it up to its toplevel is mapped,
+/// and the toplevel is on the screen, as `winfo viewable` says.
+pub fn viewable(w: *const Widget) bool {
     var x: ?*const Widget = w;
     while (x) |p| : (x = p.parent) {
         if (!p.mapped) return false;

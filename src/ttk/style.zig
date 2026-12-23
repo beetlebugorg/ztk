@@ -241,7 +241,8 @@ const seeds = [_][4][]const u8{
     .{ "classic", "Heading", "-relief raised -font TkHeadingFont", "" },
 };
 
-/// The layouts of the themes of `wish` 8.6.16: theme, style, and layout.
+/// The layouts of the themes: theme, style, and layout. `layouts8` and
+/// `layouts9` have the ones that only one level has, and go first.
 const layouts = [_][3][]const u8{
     .{ "default", "TButton", "Button.border -sticky nswe -border 1 -children {Button.focus -sticky nswe -children {Button.padding -sticky nswe -children {Button.label -sticky nswe}}}" },
     .{ "default", "TCheckbutton", "Checkbutton.padding -sticky nswe -children {Checkbutton.indicator -side left -sticky {} Checkbutton.focus -side left -sticky w -children {Checkbutton.label -sticky nswe}}" },
@@ -281,7 +282,61 @@ const layouts = [_][3][]const u8{
     .{ "default", "ToggleswitchEx2", "Toggleswitch.focus -sticky nswe -children {Toggleswitch.padding -sticky nswe -children {Toggleswitch.trough -side right -sticky {} -children {Toggleswitch.slider -side left -sticky {}} Toggleswitch.label -side left -sticky {}}}" },
     .{ "default", "ToggleswitchEx3", "Toggleswitch.focus -sticky nswe -children {Toggleswitch.padding -sticky nswe -children {Toggleswitch.trough -side right -sticky {} -children {Toggleswitch.slider -side left -sticky {}} Toggleswitch.label -side left -sticky {}}}" },
     .{ "classic", "TButton", "Button.highlight -sticky nswe -children {Button.border -sticky nswe -border 1 -children {Button.padding -sticky nswe -children {Button.label -sticky nswe}}}" },
+    .{ "default", "TNotebook", "Notebook.client -sticky nswe" },
+    .{ "default", "Treeview", "Treeview.field -sticky nswe -border 1 -children {Treeview.padding -sticky nswe -children {Treeview.treearea -sticky nswe}}" },
+    .{ "default", "Item", "Treeitem.padding -sticky nswe -children {Treeitem.indicator -side left -sticky {} Treeitem.image -side left -sticky {} Treeitem.text -sticky nswe}" },
+    .{ "default", "TPanedwindow", "Panedwindow.background -sticky {}" },
+    .{ "default", "Label", "Label.fill -sticky nswe -children {Label.text -sticky nswe}" },
+    .{ "classic", "TCheckbutton", "Checkbutton.highlight -sticky nswe -children {Checkbutton.border -sticky nswe -children {Checkbutton.padding -sticky nswe -children {Checkbutton.indicator -side left -sticky {} Checkbutton.label -side left -sticky nswe}}}" },
+    .{ "classic", "TRadiobutton", "Radiobutton.highlight -sticky nswe -children {Radiobutton.border -sticky nswe -children {Radiobutton.padding -sticky nswe -children {Radiobutton.indicator -side left -sticky {} Radiobutton.label -side left -sticky nswe}}}" },
+    .{ "classic", "TMenubutton", "Menubutton.highlight -sticky nswe -children {Menubutton.border -sticky nswe -children {Menubutton.indicator -side right -sticky {} Menubutton.padding -sticky we -children {Menubutton.label -sticky {}}}}" },
+    .{ "classic", "TEntry", "Entry.highlight -sticky nswe -children {Entry.field -sticky nswe -border 1 -children {Entry.padding -sticky nswe -children {Entry.textarea -sticky nswe}}}" },
+    .{ "clam", "TCombobox", "Combobox.downarrow -side right -sticky ns Combobox.field -sticky nswe -children {Combobox.padding -sticky nswe -children {Combobox.textarea -sticky nswe}}" },
 };
+
+/// The layouts of `wish` 8.6 that `wish` 9.1 does not have.
+const layouts8 = [_][3][]const u8{
+    .{ "default", "Toolbutton", "Toolbutton.border -sticky nswe -children {Toolbutton.padding -sticky nswe -children {Toolbutton.label -sticky nswe}}" },
+    .{ "default", "Tab", "Notebook.tab -sticky nswe -children {Notebook.padding -side top -sticky nswe -children {Notebook.focus -side top -sticky nswe -children {Notebook.label -side top -sticky {}}}}" },
+    .{ "default", "Cell", "Treedata.padding -sticky nswe -children {Treeitem.text -sticky nswe}" },
+    .{ "default", "Heading", "Treeheading.cell -sticky nswe Treeheading.border -sticky nswe -children {Treeheading.padding -sticky nswe -children {Treeheading.image -side right -sticky {} Treeheading.text -sticky we}}" },
+    .{ "default", "Row", "Treeitem.row -sticky nswe" },
+    .{ "default", "Horizontal.Sash", "Sash.hsash -sticky we" },
+    .{ "default", "Vertical.Sash", "Sash.vsash -sticky ns" },
+    .{ "default", "Horizontal.TScale", "Horizontal.Scale.trough -sticky nswe -children {Horizontal.Scale.slider -side left -sticky {}}" },
+    .{ "default", "Vertical.TScale", "Vertical.Scale.trough -sticky nswe -children {Vertical.Scale.slider -side top -sticky {}}" },
+    .{ "classic", "Tab", "Notebook.tab -sticky nswe -children {Notebook.padding -sticky nswe -children {Notebook.label -sticky nswe}}" },
+    .{ "clam", "Horizontal.Sash", "Sash.hsash -sticky nswe -children {Sash.hgrip -sticky nswe}" },
+    .{ "clam", "Vertical.Sash", "Sash.vsash -sticky nswe -children {Sash.vgrip -sticky nswe}" },
+};
+
+/// The layouts of `wish` 9.1 that `wish` 8.6 does not have.
+const layouts9 = [_][3][]const u8{
+    .{ "default", "Tab", "Notebook.tab -sticky nswe -children {Notebook.padding -sticky nswe -children {Notebook.focus -sticky nswe -children {Notebook.label -sticky nswe}}}" },
+    .{ "default", "Cell", "Treedata.padding -sticky nswe -children {Treeitem.image -side left -sticky {} Treeitem.text -sticky nswe}" },
+    .{ "default", "Heading", "Treeheading.cell -sticky nswe Treeheading.border -sticky nswe -children {Treeheading.padding -sticky nswe -children {Treeheading.image -side right -sticky {} Treeheading.indicator -side right -sticky {} Treeheading.text -sticky we}}" },
+    .{ "default", "Row", "Treeitem.focus -sticky nswe -children {Treeitem.padding -sticky nswe -children {Treeitem.row -sticky nswe}}" },
+    .{ "default", "Separator", "Treeitem.separator -sticky nswe" },
+    .{ "default", "Horizontal.Sash", "Sash.hsash -sticky nswe -children {Sash.hgrip -sticky nswe}" },
+    .{ "default", "Vertical.Sash", "Sash.vsash -sticky nswe -children {Sash.vgrip -sticky nswe}" },
+    .{ "default", "Horizontal.TProgressbar", "Horizontal.Progressbar.trough -sticky nswe -children {Horizontal.Progressbar.pbar -side left -sticky ns Horizontal.Progressbar.ctext -side left -sticky {}}" },
+    .{ "default", "Horizontal.TScrollbar", "Horizontal.Scrollbar.trough -sticky we -children {Horizontal.Scrollbar.leftarrow -side left -sticky ns Horizontal.Scrollbar.rightarrow -side right -sticky ns Horizontal.Scrollbar.thumb -sticky nswe}" },
+    .{ "default", "Vertical.TScrollbar", "Vertical.Scrollbar.trough -sticky ns -children {Vertical.Scrollbar.uparrow -side top -sticky we Vertical.Scrollbar.downarrow -side bottom -sticky we Vertical.Scrollbar.thumb -sticky nswe}" },
+    .{ "classic", "Toolbutton", "Toolbutton.focus -sticky nswe -children {Toolbutton.border -sticky nswe -children {Toolbutton.padding -sticky nswe -children {Toolbutton.label -sticky nswe}}}" },
+    .{ "classic", "TCombobox", "Combobox.highlight -sticky nswe -children {Combobox.field -sticky nswe -children {Combobox.downarrow -side right -sticky ns Combobox.padding -sticky nswe -children {Combobox.textarea -sticky nswe}}}" },
+    .{ "classic", "TSpinbox", "Spinbox.highlight -sticky nswe -children {Spinbox.field -sticky nswe -children {null -side right -sticky {} -children {Spinbox.uparrow -side top -sticky e Spinbox.downarrow -side bottom -sticky e} Spinbox.padding -sticky nswe -children {Spinbox.textarea -sticky nswe}}}" },
+    .{ "classic", "Treeview", "Treeview.highlight -sticky nswe -children {Treeview.field -sticky nswe -border 1 -children {Treeview.padding -sticky nswe -children {Treeview.treearea -sticky nswe}}}" },
+    .{ "classic", "Horizontal.Sash", "Sash.hsash -sticky we" },
+    .{ "classic", "Vertical.Sash", "Sash.vsash -sticky ns" },
+    .{ "classic", "Horizontal.TScale", "Horizontal.Scale.highlight -sticky nswe -children {Horizontal.Scale.trough -sticky nswe -children {Horizontal.Scale.slider -side left -sticky {}}}" },
+    .{ "classic", "Vertical.TScale", "Vertical.Scale.highlight -sticky nswe -children {Vertical.Scale.trough -sticky nswe -children {Vertical.Scale.slider -side top -sticky {}}}" },
+};
+
+/// The layouts of themes that Tk has at the level of the interpreter, the
+/// ones of the level first.
+fn tkLayouts(nine: bool) [2][]const [3][]const u8 {
+    return .{ if (nine) &layouts9 else &layouts8, &layouts };
+}
 
 /// The elements of the default theme and their options, from `wish` 8.6.16.
 const elements = [_][2][]const u8{
@@ -854,8 +909,9 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             const st = try it.str(argv[2]);
             const th = &d.themes.items[target(d)];
             if (argv.len == 4) {
-                _ = try layoutsize.parse(it, argv[3], pick);
-                const spec = try it.str(argv[3]);
+                const nodes = try layoutsize.parse(it, argv[3], pick);
+                if (nodes.len == 0) return it.fail("", .{});
+                const spec = try layoutsize.text(it.alloc(), nodes);
                 for (th.layouts.items) |*l| if (std.mem.eql(u8, l.style, st)) {
                     const v = try app.gpa.dupe(u8, spec);
                     app.gpa.free(l.spec);
@@ -869,7 +925,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 try th.layouts.append(app.gpa, .{ .style = s1, .spec = v1 });
                 return Value.empty;
             }
-            if (layoutOf(d, st)) |l| return str(it, l);
+            if (layoutOf(d, st, it.tcl9())) |l| return str(it, l);
             return options.failCode(it, "TTK LOOKUP LAYOUT", st, "Layout {s} not found", .{st});
         },
         4 => return theme(app, it, argv),
@@ -969,14 +1025,14 @@ fn cssSpace(app: *App, st: []const u8, opt: []const u8) !?[]const u8 {
     return try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ v.left, v.top, v.right, v.bottom });
 }
 
-fn layoutOf(d: *const Data, st: []const u8) ?[]const u8 {
+fn layoutOf(d: *const Data, st: []const u8, nine: bool) ?[]const u8 {
     var name = st;
     while (true) {
         var t: ?usize = d.current;
         while (t) |i| : (t = d.themes.items[i].parent) {
             const th = &d.themes.items[i];
             for (th.layouts.items) |l| if (std.mem.eql(u8, l.style, name)) return l.spec;
-            for (layouts) |l| if (std.mem.eql(u8, l[0], th.name) and std.mem.eql(u8, l[1], name)) return l[2];
+            for (tkLayouts(nine)) |list| for (list) |l| if (std.mem.eql(u8, l[0], th.name) and std.mem.eql(u8, l[1], name)) return l[2];
         }
         name = if (std.mem.indexOfScalar(u8, name, '.')) |dot| name[dot + 1 ..] else return null;
     }
@@ -986,7 +1042,7 @@ fn layoutOf(d: *const Data, st: []const u8) ?[]const u8 {
 /// a layout of the theme or its parents has the name, or the last part of
 /// the name is the style of the class.
 pub fn styleKnown(app: *App, st: []const u8, tk_class: []const u8) bool {
-    if (layoutOf(data(app), st) != null) return true;
+    if (layoutOf(data(app), st, app.it.tcl9()) != null) return true;
     const last = if (std.mem.lastIndexOfScalar(u8, st, '.')) |i| st[i + 1 ..] else st;
     // Tk 9.1 has the style CheckTreeview for a tree view with check boxes.
     if (app.it.tcl9() and std.mem.eql(u8, tk_class, "Treeview") and std.mem.eql(u8, last, "CheckTreeview")) return true;
@@ -1010,7 +1066,7 @@ fn themeStyles(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
         for (th.conf.items) |s| try seen.put(a, s.style, {});
         for (th.map.items) |s| try seen.put(a, s.style, {});
         for (th.layouts.items) |l| try seen.put(a, l.style, {});
-        for (layouts) |l| if (std.mem.eql(u8, l[0], th.name)) try seen.put(a, l[1], {});
+        for (tkLayouts(it.tcl9())) |list| for (list) |l| if (std.mem.eql(u8, l[0], th.name)) try seen.put(a, l[1], {});
     }
     const out = try a.alloc(Value, seen.count());
     for (seen.keys(), out) |k, *v| v.* = .{ .str = k };
@@ -1571,8 +1627,9 @@ pub fn layoutSize(app: *App, w: *const widget.Widget) ?geom.Size {
     const Ctx = struct {
         app: *App,
         st: []const u8,
-        fn number(c: @This(), opt: []const u8) i32 {
-            const v = (lookup(c.app, c.st, opt, 0) catch null) orelse return 0;
+        /// The option of the style, or `unset`, the default of the element.
+        fn number(c: @This(), opt: []const u8, unset: i32) i32 {
+            const v = (lookup(c.app, c.st, opt, 0) catch null) orelse return unset;
             return num.px(std.fmt.parseInt(i32, std.mem.trim(u8, v, " "), 10) catch return 0);
         }
         pub fn element(c: @This(), name: []const u8) ?layoutsize.ElementSize {
@@ -1583,11 +1640,11 @@ pub fn layoutSize(app: *App, w: *const widget.Widget) ?geom.Size {
             const base = layoutsize.baseName(name);
             if (std.mem.eql(u8, base, "null")) return .{};
             if (std.mem.eql(u8, base, "border")) {
-                const b = c.number("-borderwidth");
+                const b = c.number("-borderwidth", if (c.app.it.tcl9()) 1 else 2);
                 return .{ .pad_w = 2 * b, .pad_h = 2 * b };
             }
             if (std.mem.eql(u8, base, "padding")) {
-                const p = c.number("-padding");
+                const p = c.number("-padding", 0);
                 return .{ .pad_w = 2 * p, .pad_h = 2 * p };
             }
             return null;

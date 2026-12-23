@@ -115,7 +115,7 @@ fn parseOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Parse
             } else return it.failCode("TK CANVAS PS COLORMODE", "bad color mode \"{s}\": must be monochrome, gray, or color", .{v});
         } else if (std.mem.eql(u8, name, "-pageanchor")) {
             o.anchor = std.meta.stringToEnum(options.Anchor, v) orelse return if (it.tcl9())
-                options.failCode(it, "TCL LOOKUP INDEX anchor", v, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v})
+                options.failAnchor(it, v)
             else
                 it.failCode("TK VALUE ANCHOR", "bad anchor position \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v});
         } else if (std.mem.eql(u8, name, "-rotate")) {

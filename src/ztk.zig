@@ -248,6 +248,7 @@ pub const paint = @import("paint.zig");
 pub const wm = @import("wm.zig");
 pub const bind = @import("bind.zig");
 pub const num = @import("base/num.zig");
+pub const appclass = @import("base/appclass.zig");
 pub const dispatch = @import("dispatch.zig");
 pub const focus = @import("focus.zig");
 pub const testcmds = @import("testcmds.zig");
@@ -448,6 +449,8 @@ test {
     _ = @import("tests/pesign.zig");
     _ = @import("tests/tree.zig");
     _ = @import("tests/options.zig");
+    _ = @import("base/appclass.zig");
+    _ = @import("tests/tkwords.zig");
     _ = @import("tests/loop.zig");
     _ = grid;
     _ = fbdev;
