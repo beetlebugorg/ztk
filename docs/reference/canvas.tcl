@@ -1163,16 +1163,16 @@ command canvas {
         synopsis {PATHNAME history quiet SCRIPT}
         summary {Records the changes of the items, and undoes and redoes them in steps.}
         description {
-            With `history on`, the canvas records each change of its items: `create`, `delete`, `coords`, `move`, `moveto`, `scale`, `rotate`, `itemconfigure`, `addtag`, `dtag`, `raise`, `lower`, the text subcommands, the setters of `transform`, `path reverse`, and `bulk`. The record is off by default. A boolean word of Tcl, such as 1 or false, also turns it on or off. With no argument, the command gives 1 or 0.
+            With `history on`, the canvas records each change of its items: `create`, `delete`, `coords`, `move`, `moveto`, `scale`, `rotate`, `itemconfigure`, `addtag`, `dtag`, `raise`, `lower`, the text subcommands, the setters of `transform`, `path reverse`, `path fromtext`, `path outline`, `svg import`, and `bulk`. It also records each `layer` command that changes a layer or puts an item in one. `layer current` changes no layer, so it is no step. The record is off by default. A boolean word of Tcl, such as 1 or false, also turns it on or off. With no argument, the command gives 1 or 0.
 
             - `mark ?LABEL?` closes the open step: the changes after the last mark are one step.
             - `undo` puts the items of the last step back, and `redo` does the step again. Each gives 1, or 0 when there is no step to undo or redo. Changes after the last mark become a step first.
             - `steps` gives a list of two elements: the labels of the steps, and the count of the steps that are done. The steps after that count are the steps to redo. A new change after an undo drops them.
-            - `get STEP` gives the records of the step STEP, from 0: `{create ID TYPE COORDS OPTIONS}`, `{delete ID TYPE COORDS OPTIONS}`, `{coords ID OLD NEW}`, `{config ID OPTION OLD NEW}`, and `{order ID OLDBELOW NEWBELOW}`, where BELOW is the id of the item below, or 0 at the bottom.
+            - `get STEP` gives the records of the step STEP, from 0: `{create ID TYPE COORDS OPTIONS}`, `{delete ID TYPE COORDS OPTIONS}`, `{coords ID OLD NEW}`, `{config ID OPTION OLD NEW}`, `{order ID OLDBELOW NEWBELOW}`, where BELOW is the id of the item below, or 0 at the bottom, and `{layer ID OLD NEW}` with the names of the layers. A step that changes the layers starts with `{layers OLD NEW}`: each is a list of the names and the options of the layers from the bottom.
             - `quiet SCRIPT` runs SCRIPT, and its changes of the items are no record and send no `<<CanvasChanged>>`, as the handles of `ztk::canvas` are. Use it for the marks of an editor: the outline of a shape that the user draws, or the guides of a snap. It gives the result of SCRIPT.
             - `on -limit N` keeps at most N steps (0 for no limit). `off` stops the record and drops the steps. `clear` drops the steps.
 
-            An undo and a redo use the commands of the canvas, so `changes` and `<<CanvasChanged>>` see their changes. An item that an undo brings back keeps its id. The coordinates of a path are its path data.
+            An undo and a redo use the commands of the canvas, so `changes` and `<<CanvasChanged>>` see their changes. An item that an undo brings back keeps its id, its layer, and its place. A paint that `svg import` made stays after an undo. The coordinates of a path are its path data.
         }
         returns {1 or 0 for `undo`, `redo`, and no argument; a list for `steps` and `get`; else an empty result.}
         see {{canvas changes} {canvas bulk}}
@@ -1194,6 +1194,17 @@ command canvas {
             .hq history mark Draw
             list [.hq history steps] [llength [.hq find all]]
         } {{Draw 1} 2}
+        example {
+            canvas .hl
+            .hl history on
+            .hl create rectangle 0 0 10 10
+            .hl history mark Draw
+            .hl layer create Notes
+            .hl layer set 1 Notes
+            .hl history mark Move
+            .hl history undo
+            list [.hl layer names] [.hl layer of 1] [.hl history steps]
+        } {default default {{Draw Move} 1}}
         error {canvas .hi2; .hi2 history get 0} {bad step "0": must be from 0 to the count of steps less 1} {NONE}
         error {canvas .hi3; .hi3 history spin} {bad option "spin": must be clear, get, mark, off, on, quiet, redo, steps, or undo} {TCL LOOKUP INDEX option spin}
         option -limit {
@@ -1216,6 +1227,7 @@ command canvas {
             - `coords`: the points or the transform changed, by `coords`, `move`, `moveto`, `scale`, `rotate`, `transform`, or `path reverse`.
             - `config`: `itemconfigure` with a value, `addtag`, `dtag`, or a change of the text of a text item.
             - `order`: `raise` or `lower`.
+            - `layer`: `layer set`, or `layer delete` with `-into`.
 
             The handles and the selection of `ztk::canvas` are not recorded.
         }
@@ -1589,7 +1601,7 @@ command canvas {
             - `rename` gives a layer a new name. `delete` deletes a layer and its items, or with `-into` moves its items to the top of OTHER in their order. The last layer can't go.
             - `of` gives the layer of the first item that matches, or an empty string. `items` gives the items of a layer in display order. `set` moves each item that matches to the top of a layer, in their display order.
 
-            `raise` and `lower` with no reference move an item to the top or the bottom of its own layer. With a reference in another layer, the item moves into the layer of the reference. A canvas uses no memory for layers until the first `layer` command that changes one. `history` does not record the changes of the layers.
+            `raise` and `lower` with no reference move an item to the top or the bottom of its own layer. With a reference in another layer, the item moves into the layer of the reference. A canvas uses no memory for layers until the first `layer` command that changes one. `history` records each change of the layers.
         }
         returns {A list for `names`, `items`, and `configure` with no option; a name for `current` and `of`; a value for `cget`; else an empty result.}
         see {{canvas pick} {canvas raise} {canvas lower}}

@@ -6,19 +6,34 @@
 //! and after it. A snapshot is the state of the item as a script reads
 //! it: the type, the coordinates (the path data for a path), each option
 //! with its value from `itemconfigure` and each option of ztk (`-transform`,
-//! `-opacity`, and the others that `itemconfigure` does not list), and the id of the item below it
-//! (`find below`), or no snapshot for no item. The records of the
-//! changes after the last `mark` make the open step. A second change of
-//! an item in the same step keeps the first "before" and the last
-//! "after", so a step holds one record for each item.
+//! `-opacity`, and the others that `itemconfigure` does not list), its
+//! layer, and the id of the item below it, or no snapshot for no item.
+//! The records of the changes after the last `mark` make the open step. A
+//! second change of an item in the same step keeps the first "before" and
+//! the last "after", so a step holds one record for each item.
 //!
-//! An undo puts each item of the step back to its "before", from the
-//! last record to the first, and a redo to its "after", from the first
-//! to the last. A state goes back through the commands of the canvas, as
-//! a script would do it: `delete`, `create`, `coords`, `itemconfigure`,
-//! `raise`, and `lower`. So the bindings and `<<CanvasChanged>>` see the
-//! same changes. An item that comes back gets its old id: `create` takes
-//! the id of `Data.reuse_id` once.
+//! The places of the items (ztk#2535). Two items of a step can be
+//! neighbors, and a later command of the step can move a neighbor, so the
+//! item below at the time of the snapshot is not enough. The first command
+//! of a step that moves or deletes an item, or changes a layer, keeps the
+//! order of all ids. The mark then gives each record the item below it
+//! in that order and in the order of now, and drops the list. Only the
+//! items of a step move in it: the others keep their order inside each
+//! layer. So `place` takes the items of the step out of the order, sorts
+//! the rest by the layers, and puts each item back above its item below.
+//!
+//! A command that changes the layers keeps the table of the layers of
+//! before and after it in the step (`layers.Table`). The current layer is
+//! no change of the drawing: `layer current` makes no step.
+//!
+//! An undo puts back the table, each item of the step to its "before",
+//! from the last record to the first, and then the places. A redo does
+//! the same with "after", from the first to the last. A state goes back
+//! through the commands of the canvas, as a script would do it: `delete`,
+//! `create`, `coords`, and `itemconfigure`. So the bindings see the same
+//! changes, and `<<CanvasChanged>>` also sees the places. An item that
+//! comes back gets its old id: `create` takes the id of `Data.reuse_id`
+//! once.
 //!
 //! A trace on the canvas can run a script while the history reads a
 //! snapshot or applies a step. A `clear` or an `off` of that script waits
@@ -49,8 +64,13 @@ const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const canvas = @import("canvas.zig");
+const changes = @import("changes.zig");
+const create = @import("create.zig");
+const layers = @import("layers.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
+
+const Unset = std.bit_set.ArrayBitSet(usize, 128);
 
 /// The state of an item, in strings of the memory of the canvas.
 pub const Snap = struct {
@@ -61,6 +81,11 @@ pub const Snap = struct {
     opts: []u8,
     /// The id of the item below, or 0 at the bottom.
     below: u32,
+    /// The id of the layer.
+    layer: u8,
+    /// Bit i is 1 when the option i of the type has no text: it has the
+    /// default, and a color follows the theme.
+    unset: Unset,
 
     fn deinit(s: Snap, gpa: std.mem.Allocator) void {
         gpa.free(s.type);
@@ -83,9 +108,14 @@ const Rec = struct {
 const Step = struct {
     label: []u8,
     recs: []Rec,
+    /// The layers before and after, for a step that can change them.
+    tabs: ?[2]layers.Table = null,
+    /// The step moves or deletes items.
+    order: bool = false,
     id: u64 = 0,
 
     fn deinit(s: Step, gpa: std.mem.Allocator) void {
+        if (s.tabs) |t| for (t) |x| x.deinit(gpa);
         for (s.recs) |r| r.deinit(gpa);
         gpa.free(s.recs);
         gpa.free(s.label);
@@ -103,6 +133,14 @@ pub const History = struct {
     /// The count of the steps that are done; the rest are to redo.
     done: usize = 0,
     open: std.ArrayListUnmanaged(Rec) = .empty,
+    /// The place of each id in `open`.
+    open_at: std.AutoHashMapUnmanaged(u32, u32) = .empty,
+    /// The ids from the bottom to the top at the first command of the open
+    /// step that changes the order.
+    open_order: ?[]u32 = null,
+    /// The layers at that time, and true when a command changed them.
+    open_tab: ?layers.Table = null,
+    tab_changed: bool = false,
     /// The position with no step, the id of the open step, and the last id.
     base: u64 = 0,
     open_id: u64 = 0,
@@ -110,9 +148,23 @@ pub const History = struct {
 
     /// The position: see the head of the file.
     pub fn position(h: *const History) u64 {
-        if (h.open.items.len > 0) return h.open_id;
+        if (h.isOpen()) return h.open_id;
         if (h.done > 0) return h.steps.items[h.done - 1].id;
         return h.base;
+    }
+
+    /// True when the open step has a change.
+    fn isOpen(h: *const History) bool {
+        return h.open.items.len > 0 or h.tab_changed;
+    }
+
+    /// Drops the order and the layers of the open step.
+    fn dropOrder(h: *History, gpa: std.mem.Allocator) void {
+        if (h.open_order) |o| gpa.free(o);
+        h.open_order = null;
+        if (h.open_tab) |t| t.deinit(gpa);
+        h.open_tab = null;
+        h.tab_changed = false;
     }
 
     /// True when a subcommand must keep snapshots now.
@@ -124,6 +176,7 @@ pub const History = struct {
         h.clear(gpa);
         h.steps.deinit(gpa);
         h.open.deinit(gpa);
+        h.open_at.deinit(gpa);
     }
 
     /// Ends a part of the work that `busy` marks. `was` is the value of
@@ -142,7 +195,16 @@ pub const History = struct {
         h.steps.clearRetainingCapacity();
         for (h.open.items) |r| r.deinit(gpa);
         h.open.clearRetainingCapacity();
+        h.open_at.clearRetainingCapacity();
+        h.dropOrder(gpa);
         h.done = 0;
+    }
+
+    /// Adds a record to the open step.
+    fn add(h: *History, gpa: std.mem.Allocator, r: Rec) !void {
+        try h.open.ensureUnusedCapacity(gpa, 1);
+        try h.open_at.put(gpa, r.id, @intCast(h.open.items.len));
+        h.open.appendAssumeCapacity(r);
     }
 
     fn dropRedo(h: *History, gpa: std.mem.Allocator) void {
@@ -151,14 +213,40 @@ pub const History = struct {
     }
 
     /// Closes the open step with LABEL. An empty open step makes no step.
-    fn mark(h: *History, gpa: std.mem.Allocator, label: []const u8) !void {
-        if (h.open.items.len == 0) return;
+    fn mark(h: *History, w: *Widget, label: []const u8) !void {
+        const gpa = w.app.gpa;
+        if (!h.isOpen()) return h.dropOrder(gpa);
         h.dropRedo(gpa);
         const l = try gpa.dupe(u8, label);
         errdefer gpa.free(l);
+        const now: ?layers.Table = if (h.open_tab != null) try layers.Table.of(w) else null;
+        errdefer if (now) |t| t.deinit(gpa);
+        try h.steps.ensureUnusedCapacity(gpa, 1);
         const recs = try h.open.toOwnedSlice(gpa);
-        errdefer gpa.free(recs);
-        try h.steps.append(gpa, .{ .label = l, .recs = recs, .id = h.open_id });
+        const moved = h.open_order != null;
+        if (h.open_order) |o| {
+            // The items below in the old order, with no item that the step
+            // made, and in the order of now.
+            var under: u32 = 0;
+            for (o) |id| {
+                if (h.open_at.get(id)) |i| {
+                    if (recs[i].before) |*s| s.below = under else continue;
+                }
+                under = id;
+            }
+            under = 0;
+            var it = canvas.dataOf(w).order.iterator();
+            while (it.next()) |x| {
+                if (h.open_at.get(x.id)) |i| if (recs[i].after) |*s| {
+                    s.below = under;
+                };
+                under = x.id;
+            }
+        }
+        h.steps.appendAssumeCapacity(.{ .label = l, .recs = recs, .id = h.open_id, .order = moved, .tabs = if (now) |t| .{ h.open_tab.?, t } else null });
+        if (now != null) h.open_tab = null;
+        h.open_at.clearRetainingCapacity();
+        h.dropOrder(gpa);
         h.done = h.steps.items.len;
         if (h.limit > 0) while (h.steps.items.len > h.limit) {
             h.steps.items[0].deinit(gpa);
@@ -207,20 +295,52 @@ pub fn snap(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!?Snap {
         try pairs.append(a, try eval(it, &.{ p, .{ .str = "itemcget" }, idv, .{ .str = o.name } }));
     };
     const opts = try it.str(try ztcl.value.wrapList(a, pairs.items));
-    const below_v = try it.str(try eval(it, &.{ p, .{ .str = "find" }, .{ .str = "below" }, idv }));
-    const below: u32 = std.fmt.parseInt(u32, below_v, 10) catch 0;
+    // A trace on the canvas can delete the item in the commands above.
+    const now = d.store.get(id) orelse return null;
+    if (now.deleted) return null;
+    const below: u32 = if (d.order.below(now)) |b| b.id else 0;
+    const layer = now.pos.layer;
+    var unset: Unset = .empty;
+    for (now.style.vals, 0..) |v, i| if (v == null) unset.set(i);
     const t = try gpa.dupe(u8, ty);
     errdefer gpa.free(t);
     const c = try gpa.dupe(u8, coords);
     errdefer gpa.free(c);
-    return .{ .type = t, .coords = c, .opts = try gpa.dupe(u8, opts), .below = below };
+    return .{ .type = t, .coords = c, .opts = try gpa.dupe(u8, opts), .below = below, .layer = layer, .unset = unset };
+}
+
+/// Keeps the order and the layers for the first command of the open step
+/// that changes one of them. `tabs` is true for a command of the layers.
+pub fn beforeOrder(w: *Widget, tabs: bool) ztcl.Error!void {
+    const gpa = w.app.gpa;
+    const d = canvas.dataOf(w);
+    const h = &d.history;
+    if (h.open_tab == null and (tabs or d.layers != null)) h.open_tab = try layers.Table.of(w);
+    if (h.open_order != null) return;
+    const ids = try gpa.alloc(u32, d.order.count);
+    var it = d.order.iterator();
+    var k: usize = 0;
+    while (it.next()) |x| : (k += 1) ids[k] = x.id;
+    h.open_order = ids[0..k];
+}
+
+/// Looks for a change of the layers after a command, also one that failed.
+pub fn afterLayers(w: *Widget) void {
+    const h = &canvas.dataOf(w).history;
+    const old = h.open_tab orelse return;
+    if (!h.on or h.busy or old.same(w)) return;
+    h.dropRedo(w.app.gpa);
+    h.tab_changed = true;
+    h.serial += 1;
+    h.open_id = h.serial;
+    w.app.historyChanged(w);
 }
 
 /// Puts the item ID in the open step with its state before a change:
 /// the first change of the item in the step keeps it.
 pub fn before(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!void {
     const h = &canvas.dataOf(w).history;
-    for (h.open.items) |r| if (r.id == id) return;
+    if (h.open_at.contains(id)) return;
     const s = try snap(w, it, id);
     errdefer if (s) |x| x.deinit(w.app.gpa);
     if (!h.on) {
@@ -228,7 +348,7 @@ pub fn before(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!void {
         if (s) |x| x.deinit(w.app.gpa);
         return;
     }
-    try h.open.append(w.app.gpa, .{ .id = id, .before = s, .after = null });
+    try h.add(w.app.gpa, .{ .id = id, .before = s, .after = null });
 }
 
 /// Keeps the state of the item ID after a change. A change after an
@@ -240,15 +360,13 @@ pub fn after(w: *Widget, it: *ztcl.Interp, id: u32, new: bool) ztcl.Error!void {
     const s = try snap(w, it, id);
     errdefer if (s) |x| x.deinit(gpa);
     h.dropRedo(gpa);
-    const i = for (h.open.items, 0..) |r, i| {
-        if (r.id == id) break i;
-    } else blk: {
+    const i = h.open_at.get(id) orelse blk: {
         if (!new or !h.on) {
             if (s) |x| x.deinit(gpa);
             return;
         }
         // A create: no item before.
-        try h.open.append(gpa, .{ .id = id, .before = null, .after = null });
+        try h.add(gpa, .{ .id = id, .before = null, .after = null });
         break :blk h.open.items.len - 1;
     };
     const r = &h.open.items[i];
@@ -277,9 +395,7 @@ pub fn failed(w: *Widget, it: *ztcl.Interp, ids: []const u32) void {
     for (ids) |id| {
         const s = snap(w, it, id) catch null;
         defer if (s) |x| x.deinit(gpa);
-        const i = for (h.open.items, 0..) |r, i| {
-            if (r.id == id) break i;
-        } else continue;
+        const i = h.open_at.get(id) orelse continue;
         const r = h.open.items[i];
         // A record of an earlier subcommand has its state after it. A
         // record with none is new, or is of a deleted item, which no
@@ -289,6 +405,8 @@ pub fn failed(w: *Widget, it: *ztcl.Interp, ids: []const u32) void {
         } else if (r.after == null and (s != null or r.before == null)) {
             r.deinit(gpa);
             _ = h.open.orderedRemove(i);
+            _ = h.open_at.remove(id);
+            for (h.open.items[i..], i..) |x, k| h.open_at.getPtr(x.id).?.* = @intCast(k);
         }
     }
 }
@@ -297,7 +415,7 @@ fn same(x: ?Snap, y: ?Snap) bool {
     const a = x orelse return y == null;
     const b = y orelse return false;
     const eql = std.mem.eql;
-    return a.below == b.below and eql(u8, a.type, b.type) and eql(u8, a.coords, b.coords) and eql(u8, a.opts, b.opts);
+    return a.below == b.below and a.unset.eql(b.unset) and a.layer == b.layer and eql(u8, a.type, b.type) and eql(u8, a.coords, b.coords) and eql(u8, a.opts, b.opts);
 }
 
 /// The position of the history of the canvas `w`.
@@ -343,11 +461,76 @@ fn apply(w: *Widget, it: *ztcl.Interp, id: u32, s: ?Snap) ztcl.Error!void {
         try words.appendSlice(a, opts);
         _ = try eval(it, words.items);
     }
-    if (st.below == 0) {
-        _ = try eval(it, &.{ p, .{ .str = "lower" }, idv });
-    } else if (d.store.get(st.below)) |b| if (!b.deleted) {
-        _ = try eval(it, &.{ p, .{ .str = "raise" }, idv, .{ .int = st.below } });
+    // The texts of the defaults that the commands above set.
+    const item = d.store.get(id) orelse return;
+    if (item.deleted or !std.mem.eql(u8, @tagName(item.type), st.type)) return;
+    var any = false;
+    for (item.style.vals, 0..) |v, i| any = any or (v != null and st.unset.isSet(i));
+    if (!any) return;
+    for (try create.ownVals(w, item), 0..) |*v, i| if (st.unset.isSet(i)) {
+        if (v.*) |x| w.app.gpa.free(x);
+        v.* = null;
     };
+    create.reparse(w, item);
+}
+
+/// Puts the items of STEP in their layers and places. `undo` selects the
+/// states of before the step.
+fn place(w: *Widget, step: Step, undo: bool) !void {
+    const d = canvas.dataOf(w);
+    const gpa = w.app.gpa;
+    var any = step.order or step.tabs != null;
+    for (step.recs) |r| any = any or (if (undo) r.after else r.before) == null;
+    if (!any) return;
+    // Each item of the step by the id of the item below it.
+    var above: std.AutoHashMapUnmanaged(u32, *canvas.ItemT) = .empty;
+    defer above.deinit(gpa);
+    var moved: std.AutoHashMapUnmanaged(u32, void) = .empty;
+    defer moved.deinit(gpa);
+    for (step.recs) |r| {
+        const s = (if (undo) r.before else r.after) orelse continue;
+        const item = d.store.get(r.id) orelse continue;
+        if (item.deleted) continue;
+        try moved.put(gpa, r.id, {});
+        // An item with the place of another one, after a change that no
+        // step has, goes to the top of its layer.
+        const got = try above.getOrPut(gpa, s.below);
+        if (!got.found_existing) got.value_ptr.* = item;
+        layers.put(w, item, s.layer);
+    }
+    if (moved.count() == 0 and step.tabs == null) return;
+    const all = try d.order.toSlice(gpa);
+    defer gpa.free(all);
+    var rest: std.ArrayListUnmanaged(*canvas.ItemT) = .empty;
+    defer rest.deinit(gpa);
+    try rest.ensureTotalCapacity(gpa, all.len);
+    for (all) |x| if (!moved.contains(x.id)) rest.appendAssumeCapacity(x);
+    layers.sortSlice(w, rest.items);
+    var out: std.ArrayListUnmanaged(*canvas.ItemT) = .empty;
+    defer out.deinit(gpa);
+    try out.ensureTotalCapacity(gpa, all.len);
+    var i: usize = 0;
+    var under: u32 = 0;
+    while (true) {
+        while (above.fetchRemove(under)) |e| {
+            out.appendAssumeCapacity(e.value);
+            _ = moved.remove(e.value.id);
+            under = e.value.id;
+        }
+        if (i == rest.items.len) break;
+        out.appendAssumeCapacity(rest.items[i]);
+        under = rest.items[i].id;
+        i += 1;
+    }
+    if (moved.count() > 0) for (all) |x| if (moved.contains(x.id)) out.appendAssumeCapacity(x);
+    layers.sortSlice(w, out.items);
+    d.order.rebuild(gpa, out.items);
+    canvas.changed(w);
+    for (step.recs) |r| {
+        const b = r.before orelse continue;
+        const f = r.after orelse continue;
+        if (b.layer != f.layer) changes.record(w, r.id, .layer) else if (b.below != f.below) changes.record(w, r.id, .order);
+    }
 }
 
 /// Puts the item ID back in the selection of the editor, or out of it,
@@ -366,9 +549,10 @@ fn keepSelection(w: *Widget, it: *ztcl.Interp, id: u32, tag: []const u8, selecte
 }
 
 /// The records of a step as a list for `history get`.
-fn recsValue(it: *ztcl.Interp, recs: []const Rec) ztcl.Error!Value {
+fn recsValue(it: *ztcl.Interp, recs: []const Rec, tabs: ?[2]layers.Table) ztcl.Error!Value {
     const a = it.alloc();
     var out: std.ArrayListUnmanaged(Value) = .empty;
+    if (tabs) |tb| if (!tb[0].eql(tb[1])) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "layers" }, try tb[0].value(it), try tb[1].value(it) }));
     for (recs) |r| {
         const idv: Value = .{ .int = r.id };
         if (r.before == null or r.after == null) {
@@ -388,6 +572,7 @@ fn recsValue(it: *ztcl.Interp, recs: []const Rec) ztcl.Error!Value {
             const nv = try it.str(fo[k + 1]);
             if (!std.mem.eql(u8, ov, nv)) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "config" }, idv, bo[k], bo[k + 1], fo[k + 1] }));
         }
+        if (b.layer != f.layer) if (tabs) |tb| try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "layer" }, idv, .{ .str = tb[0].nameOf(b.layer) }, .{ .str = tb[1].nameOf(f.layer) } }));
         if (b.below != f.below) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "order" }, idv, .{ .int = b.below }, .{ .int = f.below } }));
     }
     return ztcl.value.wrapList(a, out.items);
@@ -445,20 +630,21 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     if (eql(u8, op, "mark")) {
         if (args.len > 2) return it.fail(usage, .{w.path});
         if (h.busy) return Value.empty;
-        try h.mark(gpa, if (args.len == 2) try it.str(args[1]) else "");
+        try h.mark(w, if (args.len == 2) try it.str(args[1]) else "");
         return Value.empty;
     }
     if (eql(u8, op, "undo") or eql(u8, op, "redo")) {
         if (args.len != 1) return it.fail(usage, .{w.path});
         if (h.busy) return .{ .int = 0 };
         // Changes after the last mark are a step of their own.
-        try h.mark(gpa, "");
+        try h.mark(w, "");
         const undo = eql(u8, op, "undo");
         if (undo and h.done == 0) return .{ .int = 0 };
         if (!undo and h.done == h.steps.items.len) return .{ .int = 0 };
         const step = h.steps.items[if (undo) h.done - 1 else h.done];
         h.busy = true;
         defer h.endWork(w, false);
+        if (step.tabs) |t| try layers.restore(w, t[if (undo) 1 else 0], t[if (undo) 0 else 1]);
         if (undo) {
             var i = step.recs.len;
             while (i > 0) {
@@ -470,6 +656,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             for (step.recs) |r| try apply(w, it, r.id, r.after);
             h.done += 1;
         }
+        try place(w, step, undo);
         w.app.historyChanged(w);
         if (canvas.dataOf(w).editor) |e| try @import("editor.zig").refresh(w, it, e);
         return .{ .int = 1 };
@@ -485,7 +672,8 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (args.len != 2) return it.fail(usage, .{w.path});
         const k = try it.int(args[1]);
         if (k < 0 or k >= h.steps.items.len) return it.fail("bad step \"{d}\": must be from 0 to the count of steps less 1", .{k});
-        return recsValue(it, h.steps.items[@intCast(k)].recs);
+        const step = h.steps.items[@intCast(k)];
+        return recsValue(it, step.recs, step.tabs);
     }
     return options.failCode(it, "TCL LOOKUP INDEX option", op, "bad option \"{s}\": must be clear, get, mark, off, on, quiet, redo, steps, or undo", .{op});
 }
