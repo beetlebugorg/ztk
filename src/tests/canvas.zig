@@ -2824,6 +2824,111 @@ test "ztk::canvas: the round handle turns the selection, and groups select toget
     try t.expectEqualStrings("1 2", try h.eval(".c history undo; foreach {e x y} {press 95 95 motion 145 145 release 145 145} {ztk::canvas event .c $e $x $y 0}; ztk::canvas selection .c"));
 }
 
+test "canvas: history undoes and redoes the layers, the order, and an import" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc st {} {set r {}; foreach l [.c layer names] {lappend r $l [.c layer configure $l] [.c layer items $l]}; return $r}
+        \\proc go args {
+        \\    catch {destroy .c}; canvas .c; foreach {i t} {1 a 2 a 3 b 4 b 5 a} {.c create rectangle $i $i 9 9 -tags $t}
+        \\    .c layer create A; .c layer create B; .c layer set {1 || 2} A; .c layer current default; .c history on
+        \\    set s0 [st]; foreach x $args {.c {*}$x}; .c history mark; set s1 [st]
+        \\    set r [.c history undo]; append r [expr {[st] eq $s0}] [.c history redo] [expr {[st] eq $s1}] [expr {$s0 ne $s1}]
+        \\}
+    );
+    for ([_][]const u8{
+        "{layer move A below default}",
+        "{layer set b B} {layer rename B C}",
+        "{layer create D -below A -visible 0} {create oval 1 1 5 5}",
+        "{layer delete A}",
+        "{layer delete default -into B}",
+        "{layer configure A -visible 0 -locked 1}",
+        "{layer current A} {create oval 1 1 5 5} {layer current B}",
+        "{layer set 3 B}",
+        "{raise 2 5} {layer set 3 B}",
+        "{delete 4} {layer set 3 B}",
+        "{raise 1 4}",
+        "{raise a}",
+        "{lower b} {delete 1 5}",
+        "{raise 3} {raise 4} {lower 5}",
+        "{bulk create rectangle {10 10 90 90 5 5 20 20}}",
+        "{svg import {<svg xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\"><g inkscape:groupmode=\"layer\" inkscape:label=\"I\"><rect width=\"5\" height=\"5\"/></g></svg>}}",
+        "{path outline 3}",
+    }) |words| {
+        var buf: [512]u8 = undefined;
+        const got = try h.eval(try std.fmt.bufPrint(&buf, "go {s}", .{words}));
+        if (!std.mem.eql(u8, got, "11111")) {
+            std.debug.print("{s}: {s}\n", .{ words, got });
+            return error.TestUnexpectedResult;
+        }
+    }
+    // The current layer alone is no step.
+    try t.expectEqualStrings("0 {{} 0}", try h.eval("catch {destroy .c}; canvas .c; .c layer create A; .c history on; .c layer current default; .c history mark; list [.c history undo] [.c history steps]"));
+    try t.expectEqualStrings("{layers {default {-locked 0 -space canvas -visible 1}} {default {-locked 0 -space canvas -visible 1} N {-locked 0 -space canvas -visible 1}}} {layer 1 default N}", try h.eval("destroy .c; canvas .c; .c create line 0 0 1 1; .c history on; .c layer create N; .c layer set 1 N; .c history mark; .c history get 0"));
+    try t.expectEqualStrings("{1 create} {1 layer}", try h.eval("destroy .c; canvas .c; .c changes on; .c svg import {<svg><rect width=\"5\" height=\"5\"/></svg>}; .c layer create N; .c layer set 1 N; .c changes get"));
+    // An option that is not set stays so: its color follows the theme.
+    try t.expectEqualStrings("1 1", try h.eval(
+        \\destroy .c; canvas .c -width 60 -height 60; pack .c; .c create rectangle 5 5 40 40; update; set a [ztk::snapshot .c -format png]
+        \\.c history on; .c itemconfigure 1 -outline red; .c history mark; .c delete 1; .c history mark; .c history undo; .c history undo; update
+        \\set b [ztk::snapshot .c -format png]; .c history redo; .c history redo; .c history undo; .c history undo; update
+        \\list [expr {$a eq $b}] [expr {$a eq [ztk::snapshot .c -format png]}]
+    ));
+}
+
+test "canvas: random edits with layers, undone and redone" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each program walks its steps back and forth, and compares each item,
+    // each layer, and the order with the state after the step.
+    _ = try h.eval(
+        \\expr {srand(2535)}
+        \\proc R n {expr {int(rand() * $n)}}
+        \\proc pick l {lindex $l [R [llength $l]]}
+        \\proc st {} {
+        \\    set r {}
+        \\    foreach l [.c layer names] {lappend r $l [.c layer configure $l] [.c layer items $l]}
+        \\    foreach i [.c find all] {lappend r $i [.c type $i] [.c coords $i] [.c gettags $i] [.c itemcget $i -fill]}
+        \\    return $r
+        \\}
+        \\proc sel {} {set a [.c find all]; if {[R 3] == 0 || $a eq ""} {return [pick {t1 t2 all none}]}; pick $a}
+        \\proc op {} {
+        \\    set L [.c layer names]
+        \\    switch [R 19] {
+        \\        0 - 1 - 2 {.c create [pick {rectangle oval}] [R 90] [R 90] [R 90] [R 90] -fill [pick {red green}] -tags [pick {t1 t2}]}
+        \\        3 {.c delete [sel] [sel]} 4 {.c raise [sel]} 5 {.c lower [sel]} 6 {.c raise [sel] [sel]} 7 {.c lower [sel] [sel]}
+        \\        8 {.c move [sel] 3 4} 9 {.c itemconfigure [sel] -fill blue}
+        \\        10 {.c layer create L[R 9] {*}[pick [list {} [list -above [pick $L]] [list -below [pick $L] -visible 0]]]}
+        \\        11 {.c layer delete [pick $L]} 12 {.c layer delete [pick $L] -into [pick $L]}
+        \\        13 {.c layer move [pick $L] [pick {above below}] [pick $L]} 14 {.c layer rename [pick $L] L[R 9]}
+        \\        15 {.c layer configure [pick $L] [pick {-visible -locked}] [R 2]} 16 - 17 {.c layer set [sel] [pick $L]}
+        \\        18 {.c layer current [pick $L]}
+        \\    }
+        \\}
+        \\proc program {} {
+        \\    canvas .c; for {set i [R 7]} {$i > 0} {incr i -1} {catch op}
+        \\    .c history on; set S [list [st]]; set at 0
+        \\    for {set i 0} {$i < 20} {incr i} {
+        \\        if {[R 5] == 0} {
+        \\            for {set k [R 6]} {$k >= 0} {incr k -1} {
+        \\                set d [pick {undo redo}]; set to [expr {$d eq "undo" ? $at - 1 : $at + 1}]
+        \\                if {[.c history $d]} {set at $to}
+        \\                if {[st] ne [lindex $S $at]} {error "$d to $at: want [lindex $S $at], got [st]"}
+        \\            }
+        \\            continue
+        \\        }
+        \\        set was [.c history steps]; for {set k [R 4]} {$k >= 0} {incr k -1} {catch op}; .c history mark
+        \\        if {[.c history steps] ne $was} {
+        \\            set S [lrange $S 0 $at]; lappend S [st]; incr at
+        \\        } elseif {[st] ne [lindex $S $at]} {error "no step: want [lindex $S $at], got [st]"}
+        \\    }
+        \\    destroy .c; return $at
+        \\}
+    );
+    for (0..40) |_| _ = try h.eval("program");
+}
+
 test "canvas: history quiet keeps the marks of an editor out of the steps" {
     var h: Harness = undefined;
     try h.init();
