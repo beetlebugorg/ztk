@@ -8,6 +8,7 @@
 #   tclsh tools/land.tcl fix-x           land a local branch or commit
 #   tclsh tools/land.tcl land/fix-x      land a pushed branch land/NAME
 #   tclsh tools/land.tcl -watch          land each pushed branch land/NAME
+#   tclsh tools/land.tcl -watch -once    one pass of -watch, then end (CI)
 #   tclsh tools/land.tcl fix-x -dry      check only: no push, no comment
 #   tclsh tools/land.tcl fix-x -tksuite  also run the Tk suite (about 15 min)
 #
@@ -1005,6 +1006,17 @@ proc land::checkMain {from o} {
     puts "land: main [string range $main 0 9] is red: [join $bad {, }]"
 }
 
+# The branches of a pass of -watch, oldest first: each NAME of the lines
+# "NAME SHA" whose SHA is not in the list FAILED of the failed lands.
+proc land::todo {lines failed} {
+    set todo {}
+    foreach {name sha} [split $lines " \n"] {
+        if {$name eq "" || $sha in $failed} continue
+        lappend todo $name
+    }
+    return $todo
+}
+
 proc land::main {argv} {
     if {[lindex $argv 0] eq "-counts"} {exit [counts {*}[lrange $argv 1 2]]}
     if {[lindex $argv 0] eq "-copyright"} {copyrightFix [lrange $argv 1 end]; return}
@@ -1016,16 +1028,17 @@ proc land::main {argv} {
         puts "checks: [plan [list $file] 0]"
         return
     }
-    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 every 60 main ""]
+    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 once 0 every 60 main ""]
     set refs {}
     for {set i 0} {$i < [llength $argv]} {incr i} {
         set a [lindex $argv $i]
         if {[string index $a 0] ne "-"} {lappend refs $a; continue}
         set a [string range $a 1 end]
-        if {$a in {dry full tksuite keep watch}} {dict set o $a 1
+        if {$a in {dry full tksuite keep watch once}} {dict set o $a 1
         } elseif {$a in {wrap tries every main}} {dict set o $a [lindex $argv [incr i]]
         } else {puts stderr "land: no option -$a"; exit 2}
     }
+    if {[dict get $o once]} {dict set o watch 1}
     # A dry run comments on no issue, records no failure, and writes no
     # line of the record of the lander builds.
     set ::land::quiet [dict get $o dry]
@@ -1035,7 +1048,7 @@ proc land::main {argv} {
         # the lander would: the author runs it before a push of land/NAME.
         if {![llength $refs] && [dict get $o dry]} {set refs [list [git rev-parse HEAD]]}
         if {![llength $refs]} {
-            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? | -why FILE"
+            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once? | -why FILE"
             exit 2
         }
         # A land or a dry run that fails, or a branch that does not rebase
@@ -1057,10 +1070,22 @@ proc land::main {argv} {
         set failed {}
         if {[file exists $failedFile]} {set ch [open $failedFile]; set failed [split [read $ch] \n]; close $ch}
         set lines [git for-each-ref --sort=committerdate {--format=%(refname:lstrip=3) %(objectname)} refs/remotes/origin/land]
-        set todo {}
-        foreach {name sha} [split $lines " \n"] {
-            if {$name eq "" || $sha in $failed} continue
-            lappend todo $name
+        set todo [todo $lines $failed]
+        # One pass (-once) lands the branches that wait and ends, as a job
+        # of CI does. It starts no check of main in the background: the
+        # job ends before it, and the workflow Main check of the push
+        # checks main.
+        if {[dict get $o once]} {
+            if {[file exists $redFile]} {
+                set ch [open $redFile]; set red [string trim [read $ch]]; close $ch
+                puts "land: main is red ($red): no land until a fix lands with tools/land.tcl REF"
+                return
+            }
+            if {![llength $todo]} {puts "land: no branch land/NAME waits"; return}
+            set ::land::bad 0
+            if {[catch {many $todo $o} err]} {puts "land: [join $todo {, }]: $err"; exit 1}
+            if {$::land::bad} {exit 1}
+            return
         }
         # The check of main runs only when no land waits: a land stops it,
         # so that it never holds a build slot that a land needs.

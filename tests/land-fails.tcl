@@ -47,6 +47,11 @@ check "new failure" [land::newFails $dir B [file join $dir more.log] $wt cli] {{
 # No lines of main for the check: no new line.
 check "no lines of main" [land::newFails $dir B [file join $dir more.log] $wt site] {}
 
+# The branches of a pass of -watch and -once: oldest first, with no
+# failed commit and no empty name.
+check "todo" [land::todo "a 111\nb 222\nc 333\n" {222}] {a c}
+check "todo none" [land::todo "" {}] {}
+
 file delete -force $dir
 if {$bad} {exit 1}
 puts "land-fails: ok"
