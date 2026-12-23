@@ -160,6 +160,40 @@ g push -q origin main; g fetch -q origin
 check "fast: main changed its file again" [land::fast [item $big land/big] [g rev-parse origin/main]] 0
 check "passed: another tip" [land::passedBase $topic] ""
 
+# The fast path lands its branches as one stack, with one compile check.
+# A stack that fails splits, and the branch that breaks the build is
+# refused alone. The check here fails on a file bad.txt.
+proc fastBranch {name file} {
+    g checkout -q -B $name origin/main
+    write repo/$file "$file\n"; g add $file; g commit -qm "add $file"
+    g push -q -f origin $name:refs/heads/land/$name
+    g fetch -q origin
+    item [g rev-parse HEAD] land/$name
+}
+set f1 [fastBranch f1 f1.txt]
+set f2 [fastBranch f2 f2.txt]
+set f3 [fastBranch f3 f3.txt]
+set savedChecks $::land::checks
+set ::land::checks [dict create build {{} {test ! -f bad.txt}}]
+set fo [dict create dry 0 keep 0 tries 1 wrap "" tksuite 0 full 0 only "" limit 0]
+set ::env(ZTK_ZIG_CACHE) [file join $dir cache]
+set ::land::handoff [file join $dir hf]
+set ::land::events {}
+set ::land::stop 0
+check "fast stack: none moved" [land::stack [list $f1 $f2 $f3] $fo build] {}
+check "fast stack: one land of the three" [lmap e $::land::events {list [lindex $e 0] [llength [lindex $e 1]] [lindex $e 3]}] {{landed 3 build}}
+set bad1 [fastBranch b1 bad.txt]
+set ::land::events {}
+set ::land::stop 0
+land::stack [list $bad1 $f1 $f2] $fo build
+check "fast stack: split, the bad branch alone" [lmap e $::land::events {
+    if {[lindex $e 0] eq "refused"} {list refused [dict get [lindex $e 1] ref] [lindex $e 3]} else {list landed [lmap i [lindex $e 1] {dict get $i ref}]}
+}] {{refused land/b1 {the compile check failed}} {landed {land/f1 land/f2}}}
+set ::land::checks $savedChecks
+set ::land::handoff ""
+set ::land::stop 0
+unset ::env(ZTK_ZIG_CACHE)
+
 # A refused branch that names no issue gets the reason on its tip commit.
 set ::ghcalls {}
 proc land::exec {args} {
