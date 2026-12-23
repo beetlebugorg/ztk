@@ -946,11 +946,15 @@ pub const StyleSet = struct {
     }
 
     /// Adds a diagnostic to the sheet of `m` for a declaration whose var()
-    /// reads more than `max_var_tokens`.
-    fn noteVarLimit(s: *StyleSet, m: Match, d: css_parse.Decl) void {
+    /// reads more than `max_var_tokens`, or takes its style past
+    /// `max_style_var_tokens`.
+    fn noteVarLimit(s: *StyleSet, m: Match, d: css_parse.Decl, style: bool) void {
         const id = s.sheets.items[m.sheet_index].id;
         var buf: [256]u8 = undefined;
-        const msg = std.fmt.bufPrint(&buf, "{s}: var() reads more than {d} tokens", .{ d.name, max_var_tokens }) catch return;
+        const msg = (if (style)
+            std.fmt.bufPrint(&buf, "{s}: the var() of one style read more than {d} tokens", .{ d.name, max_style_var_tokens })
+        else
+            std.fmt.bufPrint(&buf, "{s}: var() reads more than {d} tokens", .{ d.name, max_var_tokens })) catch return;
         for (s.diagnostics(id)) |dg| if (dg.line == d.line and std.mem.eql(u8, dg.message, msg)) return;
         s.addDiagnostic(id, d.line, msg) catch {};
     }
@@ -1167,8 +1171,10 @@ pub const StyleSet = struct {
             st.caret_color = p.caret_color;
         }
         const parent_font_size = st.font.size;
-        var past = false;
-        const ctx: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = parent, .parent_font_size = parent_font_size, .over = &past };
+        var budget: VarBudget = .{};
+        // One diagnostic is enough for the limit of the style.
+        var noted = false;
+        const ctx: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = parent, .parent_font_size = parent_font_size, .budget = &budget };
 
         // Pass 1: the font. Pass 2: the other properties.
         for ([2]u8{ 0, 1 }) |pass| {
@@ -1177,8 +1183,10 @@ pub const StyleSet = struct {
                 if (d.prop == .custom) continue;
                 if (is_font != (pass == 0)) continue;
                 ctx.apply(&st, d);
-                if (past) s.noteVarLimit(m, d);
-                past = false;
+                if (budget.spent() and !noted) {
+                    noted = budget.style == 0;
+                    s.noteVarLimit(m, d, noted);
+                }
                 if (d.prop == .color) st.color_named = m.origin > @backingInt(Origin.platform);
             };
         }
@@ -1468,6 +1476,25 @@ fn tokensText(a: std.mem.Allocator, tokens: []const Token) ![]const u8 {
 /// can ask for a value of any size (CSS Variables, section 3.3).
 const max_var_tokens = 65536;
 
+/// The most tokens that the var() of all declarations of one style can
+/// read: a sheet can have thousands of declarations at the limit above.
+const max_style_var_tokens = 8 * max_var_tokens;
+
+/// What the var() of a declaration, and of its style, can still read.
+const VarBudget = struct {
+    declaration: usize = max_var_tokens,
+    style: usize = max_style_var_tokens,
+
+    fn take(b: *VarBudget, n: usize) void {
+        b.declaration -|= n;
+        b.style -|= n;
+    }
+
+    fn spent(b: VarBudget) bool {
+        return b.declaration == 0 or b.style == 0;
+    }
+};
+
 const Ctx = struct {
     s: *StyleSet,
     /// Null for the check of a sheet, which looks up no variable.
@@ -1476,8 +1503,8 @@ const Ctx = struct {
     env: Env,
     parent: ?*const Style,
     parent_font_size: f32,
-    /// Set to true when a declaration reads more than `max_var_tokens`.
-    over: ?*bool = null,
+    /// The budget of the style, or null for one declaration on its own.
+    budget: ?*VarBudget = null,
 
     /// The value of a custom property: the widget, then its ancestors.
     fn lookupVar(c: Ctx, name: []const u8) ?[]const Token {
@@ -1489,13 +1516,15 @@ const Ctx = struct {
     }
 
     /// Replaces each var() in the tokens. Null means the value is invalid.
-    /// `left` is the count of tokens that the declaration can still read.
-    /// At 0 each call fails, also the call for a fallback, so the time has
-    /// the same limit as the size.
-    fn expand(c: Ctx, tokens: []const Token, depth: u32, left: *usize, out: *std.ArrayListUnmanaged(Token)) ?void {
+    /// `left` counts the tokens of the variables, and each copy of them to
+    /// the level above. When it is spent, each call fails, also the call
+    /// for a fallback, so the time has the same limit as the size.
+    fn expand(c: Ctx, tokens: []const Token, depth: u32, left: *VarBudget, out: *std.ArrayListUnmanaged(Token)) ?void {
         if (depth > 16) return null;
-        left.* -|= tokens.len + 1;
-        if (left.* == 0) return null;
+        if (depth > 0) {
+            left.take(tokens.len + 1);
+            if (left.spent()) return null;
+        }
         var i: usize = 0;
         while (i < tokens.len) : (i += 1) {
             const t = tokens[i];
@@ -1529,6 +1558,8 @@ const Ctx = struct {
                 if (c.lookupVar(name)) |v| {
                     var tmp: std.ArrayListUnmanaged(Token) = .empty;
                     if (c.expand(v, depth + 1, left, &tmp) != null) {
+                        left.take(tmp.items.len);
+                        if (left.spent()) return null;
                         for (trim(tmp.items)) |x| out.append(c.a, x) catch return null;
                         i = j;
                         continue;
@@ -1537,6 +1568,8 @@ const Ctx = struct {
                 if (fallback) |fb| {
                     var tmp: std.ArrayListUnmanaged(Token) = .empty;
                     c.expand(trim(fb), depth + 1, left, &tmp) orelse return null;
+                    left.take(tmp.items.len);
+                    if (left.spent()) return null;
                     for (tmp.items) |x| out.append(c.a, x) catch return null;
                     i = j;
                     continue;
@@ -1599,13 +1632,10 @@ const Ctx = struct {
 
     fn apply(c: Ctx, st: *Style, d: css_parse.Decl) void {
         var buf: std.ArrayListUnmanaged(Token) = .empty;
-        var left: usize = max_var_tokens;
-        if (c.expand(d.value, 0, &left, &buf) == null) {
-            if (left == 0) if (c.over) |o| {
-                o.* = true;
-            };
-            return;
-        }
+        var one: VarBudget = .{};
+        const left = c.budget orelse &one;
+        left.declaration = max_var_tokens;
+        c.expand(d.value, 0, left, &buf) orelse return;
         const v = trim(buf.items);
         if (v.len == 0) return;
         const em = st.font.size;
