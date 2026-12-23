@@ -5,6 +5,7 @@ These files are the plan, the task lists, the reviews, and the reports of ztk. T
 | File | What it has |
 |---|---|
 | [plan.md](plan.md) | The goal, the architecture, the decisions, the performance targets, the verification strategy, and the stages. |
+| [commands.md](commands.md) | The commands for the tests of each platform, the tools, the pictures, and the site: the rows that AGENTS.md does not have. |
 | [architecture.md](architecture.md) | The module map of `src/` by area, the target layout by folder, the rules of the layers, file sizes, names, and the folder of a new feature (#304). |
 | [generated.md](generated.md) | The files that the build, the docs build, or the release makes, which are not in git, and the files that stay in git with the reason for each (ztk#2327). |
 | [api-style.md](api-style.md) | The one scheme of the names, verbs, arguments, values, errors, and handles of the native API, the breaks of today, and the check in `zig build bindings`. |

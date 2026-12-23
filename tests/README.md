@@ -37,7 +37,7 @@ The first word of the name is the subject.
 | `webview*` | `ztk::webview` with the engine of the system, or with Chromium | The engine |
 | `release-*`, `kitpaths`, `land-fails` | The release and the lander | See the top of the file |
 
-The comment at the top of each script has its use, its arguments, and its tools. [AGENTS.md](../AGENTS.md) has a longer line for many of them.
+The comment at the top of each script has its use, its arguments, and its tools. [The page of the commands](../docs/dev/commands.md) has a longer line for many of them.
 
 ## The folders
 
