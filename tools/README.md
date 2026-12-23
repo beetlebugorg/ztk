@@ -122,7 +122,7 @@ The first form runs in any Tcl. The second form needs the ztk that you built. A 
 | `libztk/` | The Python wheel, a build of `_tkinter`, and a benchmark of tkinter. |
 | `macos/`, `windows/` | Helpers for real windows: the accessibility tree, a drag of a corner, and window pictures. |
 | `native-ref/` | Draws the controls of AppKit, the reference for the macOS look. |
-| `claude/` | The hook that checks the shell commands of a coding agent. |
+| `tools/claude/` | The hook that checks the shell commands of a coding agent. |
 
 ## What to watch out for
 
