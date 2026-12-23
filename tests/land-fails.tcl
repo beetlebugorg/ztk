@@ -133,6 +133,21 @@ check "no issue: a comment on the commit" $::ghcalls [list [list gh api "repos/{
 rename land::exec {}
 set ::land::root $saved
 
+# A failed check that passes on main and has no fixer stops the run: the
+# checks after it do not run. A check that fails on main runs to the end.
+set savedChecks $::land::checks
+set ::land::checks [dict create a {{} {true}} b {{} {false}} c {{} {true}}]
+file mkdir [file join $dir logs]
+set rows [land::runChecks $dir {a b c} "" [file join $dir logs] {b}]
+check "stop: the checks after a check ok on main" [lmap r $rows {lrange $r 0 1}] {{a ok} {b fail}}
+set rows [land::runChecks $dir {a b c} "" [file join $dir logs] {}]
+check "stop: no stop when main fails it" [lmap r $rows {lrange $r 0 1}] {{a ok} {b fail} {c ok}}
+set ::land::checks $savedChecks
+write main-B9.tsv "build ok\nfmt ok\nunit fail\nrepo ok\n"
+set fx [dict keys $::land::fixers]
+check "okOnMain: ok and no fixer" [lsort [land::okOnMain $dir B9]] [lsort [lmap n {build fmt repo} {if {$n in $fx} continue; set n}]]
+check "okOnMain: no file" [land::okOnMain $dir NONE] {}
+
 file delete -force $dir
 if {$bad} {exit 1}
 puts "land-fails: ok"
