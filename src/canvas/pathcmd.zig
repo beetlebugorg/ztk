@@ -288,7 +288,7 @@ fn outline(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!?Value {
             const g = xform.apply(m, q[0], q[1]);
             o.* = .{ .x = @floatCast(g[0]), .y = @floatCast(g[1]) };
         }
-        strokeInto(a, &sh, pts, @floatCast(wd * k), cap, join, s.closed) catch return error.OutOfMemory;
+        strokeInto(a, &sh, pts, @floatCast(wd * k), cap, join, at.miter_limit, s.closed) catch return error.OutOfMemory;
     }
     // Each piece turned the same way, as path data in canvas space.
     var out: std.ArrayListUnmanaged(pathdata.Seg) = .empty;

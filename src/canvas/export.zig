@@ -515,6 +515,7 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
         if (sh.evenodd) try words.appendSlice(a, &.{ .{ .str = "-fillrule" }, .{ .str = "evenodd" } });
         if (sh.cap != .butt) try words.appendSlice(a, &.{ .{ .str = "-capstyle" }, .{ .str = if (sh.cap == .round) "round" else "projecting" } });
         if (sh.join != .miter) try words.appendSlice(a, &.{ .{ .str = "-joinstyle" }, .{ .str = @tagName(sh.join) } });
+        if (sh.join == .miter and sh.miter != items.miter_limit_default and (sh.stroke != null or sh.stroke_grad != null)) try words.appendSlice(a, &.{ .{ .str = "-miterlimit" }, .{ .str = try options.formatDouble(a, sh.miter) } });
         try addTransform(a, &words, sh.m);
         if (sh.fill_grad) |g| {
             const name = try paintOf(w, it, doc.gradients, names, g);

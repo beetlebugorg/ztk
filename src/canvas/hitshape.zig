@@ -120,7 +120,7 @@ const Probe = struct {
     }
 
     /// The stroke of a polyline, `w` wide.
-    fn stroke(pr: *Probe, pts: []const P, w: f64, cap: items.Cap, join: items.Join, closed: bool) void {
+    fn stroke(pr: *Probe, pts: []const P, w: f64, cap: items.Cap, join: items.Join, closed: bool, limit: f64) void {
         if (pts.len == 0) return;
         const h = w / 2;
         const start = pts[0];
@@ -133,7 +133,7 @@ const Probe = struct {
             const len = std.math.hypot(q[0] - prev[0], q[1] - prev[1]);
             if (len == 0) continue;
             const u: P = .{ (q[0] - prev[0]) / len, (q[1] - prev[1]) / len };
-            if (first == null) first = u else pr.joint(prev, dir, u, h, join);
+            if (first == null) first = u else pr.joint(prev, dir, u, h, join, limit);
             pr.segment(prev, u, len, h);
             if (pr.done()) return;
             prev = q;
@@ -144,7 +144,7 @@ const Probe = struct {
             if (cap == .round or join == .round) return pr.disc(start, h);
             return pr.segment(.{ start[0] - h, start[1] }, .{ 1, 0 }, w, h);
         };
-        if (closed) return pr.joint(start, dir, begin, h, join);
+        if (closed) return pr.joint(start, dir, begin, h, join, limit);
         switch (cap) {
             .butt => {},
             .round => {
@@ -159,7 +159,7 @@ const Probe = struct {
     }
 
     /// The joint at `p` of a segment along `u` and the next one along `v`.
-    fn joint(pr: *Probe, p: P, u: P, v: P, h: f64, join: items.Join) void {
+    fn joint(pr: *Probe, p: P, u: P, v: P, h: f64, join: items.Join, limit: f64) void {
         if (join == .round) return pr.disc(p, h);
         const cross = u[0] * v[1] - u[1] * v[0];
         if (@abs(cross) < 1e-12) return;
@@ -167,7 +167,7 @@ const Probe = struct {
         const s: f64 = if (cross > 0) -h else h;
         const a: P = .{ p[0] - u[1] * s, p[1] + u[0] * s };
         const b: P = .{ p[0] - v[1] * s, p[1] + v[0] * s };
-        if (join == .miter) if (items.miterTip(p, .{ -u[0], -u[1] }, v, h)) |tip| return pr.polygon(&.{ p, a, tip, b });
+        if (join == .miter) if (items.miterTip(p, .{ -u[0], -u[1] }, v, h, limit)) |tip| return pr.polygon(&.{ p, a, tip, b });
         pr.polygon(&.{ p, a, b });
     }
 };
@@ -270,7 +270,7 @@ fn walk(gpa: std.mem.Allocator, pr: *Probe, item: *const ItemT, width: f64) void
                 items.smoothPoints(al, &curve, cs, a.spline_steps, a.smooth == .raw, false) catch return;
                 pts = curve.items;
             }
-            pr.stroke(pts, @max(width, 1), a.cap, a.join, false);
+            pr.stroke(pts, @max(width, 1), a.cap, a.join, false, a.miter_limit);
         },
         .polygon => {
             if (a.smooth != .none and pts.len >= 3) {
@@ -279,14 +279,14 @@ fn walk(gpa: std.mem.Allocator, pr: *Probe, item: *const ItemT, width: f64) void
             }
             // The inside is a part of a polygon with no fill too.
             pr.polygon(pts);
-            if (outlineOf(item, width) > 0 and !pr.done()) pr.stroke(pts, width, .butt, a.join, true);
+            if (outlineOf(item, width) > 0 and !pr.done()) pr.stroke(pts, width, .butt, a.join, true, a.miter_limit);
         },
         .rectangle => {
             if (c.len < 4) return;
             const k = items.corners(c);
             const box = [4]P{ .{ k[0], k[1] }, .{ k[2], k[1] }, .{ k[2], k[3] }, .{ k[0], k[3] } };
             if (!hollow(item, width)) pr.polygon(&box);
-            if (outlineOf(item, width) > 0) pr.stroke(&box, width, .butt, .miter, true);
+            if (outlineOf(item, width) > 0) pr.stroke(&box, width, .butt, .miter, true, a.miter_limit);
         },
         .oval, .arc => {
             if (c.len < 4) return;
@@ -300,16 +300,16 @@ fn walk(gpa: std.mem.Allocator, pr: *Probe, item: *const ItemT, width: f64) void
             const n = curve.items.len;
             const w = outlineOf(item, width);
             // The outline of the curve, then the chord or the two radii.
-            pr.stroke(curve.items, w, .butt, .miter, oval);
+            pr.stroke(curve.items, w, .butt, .miter, oval, a.miter_limit);
             if (!oval and a.arc_style == .arc) return;
             if (!oval) {
                 const from = curve.items[0];
                 const to = curve.items[n - 1];
                 if (a.arc_style == .pieslice) {
                     const center: P = .{ (k[0] + k[2]) / 2, (k[1] + k[3]) / 2 };
-                    pr.stroke(&.{ from, center, to }, w, .butt, .bevel, false);
+                    pr.stroke(&.{ from, center, to }, w, .butt, .bevel, false, a.miter_limit);
                     curve.appendAssumeCapacity(center);
-                } else pr.stroke(&.{ from, to }, w, .butt, .bevel, false);
+                } else pr.stroke(&.{ from, to }, w, .butt, .bevel, false, a.miter_limit);
             }
             if (!hollow(item, width)) pr.polygon(curve.items);
         },
@@ -369,9 +369,9 @@ fn arcDist(item: *const ItemT, w: f64, x: f64, y: f64) f64 {
     // A straight side of one pixel has no thickness, as in wish.
     const side = if (w <= 1) 0 else w;
     if (a.arc_style == .pieslice) {
-        pr.stroke(&.{ ends[0], .{ cx, cy }, ends[1] }, side, .butt, .bevel, false);
+        pr.stroke(&.{ ends[0], .{ cx, cy }, ends[1] }, side, .butt, .bevel, false, a.miter_limit);
     } else {
-        pr.stroke(&ends, side, .butt, .bevel, false);
+        pr.stroke(&ends, side, .butt, .bevel, false, a.miter_limit);
         // The triangle of the center and the chord is on the other side of
         // the chord for less than a half turn, and in the shape for more.
         const in_tri = items.inPolygon(&.{ .{ cx, cy }, ends[0], ends[1] }, x, y);
