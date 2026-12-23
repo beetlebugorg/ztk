@@ -2,6 +2,255 @@
 
 ## Unreleased
 
+## v1.0.0-beta.28 (2026-12-23)
+
+**Update now** if your program shows pictures, style sheets, or scripts of other people, or uses `http`: this release corrects faults of memory in the canvas, photos, `text`, `menu`, `ttk::treeview`, and child interpreters, and it has ztcl 1.0.0-beta.28 inside, with its security repairs.
+
+**Look at these in your own program:** the focus ring shows only when you use the keyboard (#2525), a tag expression of a canvas reads from left to right as in Tk (#2502), `vwait x` in a proc waits on the global `x` (#2519), and `bgerror` runs in the idle time (#2504).
+
+Drag and drop with other apps on X11; text along a path, text with several fonts, and paths that you unite, subtract, and intersect on the canvas; more of SVG in `svg import`; the title bar of your desktop on Wayland; and faster lines, texts, and gradients on the canvas.
+
+- **Drops on Wayland go to the widget under the pointer** (ztk#62). A drop of another app went to the widget in the top left corner of the window. The other app now also sees that a drop is possible only over a widget of `tkdnd::drop_target` that accepts the data, not over the whole window.
+- **Drags to other apps on X11** (ztk#62). `ztk::dnd drag` on X11 drags files and text to other apps through the XDND protocol, as it does on Wayland. It runs until the drag ends, with the timers and the redraws of the app, and gives `copy`, `move`, or `none`. Before, it was a drag inside the app that returned at once with an empty result. `ztk::has drag-out` is 1 on X11.
+- **Drops from other apps on X11** (ztk#62). A widget of `tkdnd::drop_target` on X11 gets files, text, and links from the file manager and other apps through the XDND protocol, with the same `<<Drop>>` events as on Wayland. The other app can drop only over such a widget. The window goes on while the data of a drop comes. On Wayland and X11, a drop of links on a target of text gives the links, one on each line.
+- **Settings at startup in 500 ms at most** (#68): on Wayland and X11 the reads of the desktop settings over the session bus (less motion, the color scheme, the accent, the fonts) share one limit of about 500 ms. A bus that does not answer gives the defaults, and a later change of a watched setting still applies.
+- **Reduced motion on X11** (#68): `ztk::animate` follows the setting of the desktop for less motion on X11 too: `Gtk/EnableAnimations` of XSETTINGS, which changes live, else the settings portal.
+- **tkinter runs on the Tcl/Tk 9.0 and 9.1 levels of libztk** (ztk#884): `$tk_version` is now a string, as in Tk, so the check of `tkinter.Tk()` no longer fails with `tk.h version (9.0) doesn't match libtk.a version (9.0)`. `tools/libztk/tkinter9.sh LEVEL` builds the `_tkinter` of the local Python against the 9 libraries and runs the tkinter tests on them.
+- **`ttk::setTheme` sets `ttk::currentTheme`** (ztk#885): as in Tk, so `ttk.Style().theme_use()` of Python's tkinter gives the theme in place of an error. `tools/libztk/cpython-tests.sh LEVEL` runs the tkinter tests of CPython at the 9.0 and 9.1 levels of libztk.
+- **The value of a widget option has the type of Tk** (#885). `cget` and
+  `configure` give the int 0 or 1 for a boolean, and a double for a
+  fractional distance and for a floating-point option such as `-from`,
+  as Tk does. An option that Tk keeps as an object, such as `-onvalue`,
+  `-value`, and `-text`, gives back the double or the list of the
+  script. A list option, such as `-values` and `-padding` of a `ttk`
+  widget, is a list. The list of `configure` has the same types as
+  `cget`. Python's `tkinter` reads these types, so
+  `widget["exportselection"]` is an `int`.
+- **`ttk::style element create` registers an element in one theme** (#885). Two themes can have an element of one name, and `element names` gives the elements of one theme. A layout finds an element in the current theme and then in its parents, as in Tk. An element made while the current theme is one that Tk does not have, such as `ember` at the start, is an element of `default` too, so each built-in theme finds it. A layout made in `ember` is only a layout of `ember`, as before: `clam` does not find it. Before, an element of any theme was an element of each theme, and the same name in a second theme gave `Duplicate element`. `ttk::style theme use` now measures each themed widget again, so an image element of the new theme gives the widget its size, and at the level of Tcl 9.1 a `ttk::scrollbar` gets the size of the new theme. `element create NAME from THEME ?ELEMENT?` copies an image element with its options. Before, the new element had no image.
+- **The Wayland window gets its size limits** (ztk#1031): `wm maxsize` goes to the compositor with `set_max_size`, and `wm minsize` and `wm maxsize` count the height of the drawn title bar. A window of `wm resizable . 0 0` keeps its size: its least and largest size are the current size.
+- **The drawn title bar follows the settings of the desktop** (ztk#1033): on Wayland, ztk reads `button-layout`, `titlebar-font`, and the click actions of `org.gnome.desktop.wm.preferences`, and the double click time of the mouse, through the settings portal, and follows their changes. The buttons go to the left or the right as `button-layout` places them. A drag of 8 pixels on the title starts the move, as in GTK, and a long title ends with an ellipsis.
+- **`CANVAS path unite`, `subtract`, `intersect`, and `exclude`** (ztk#1250, ztk#1251): boolean operations on paths, rectangles, ovals, arcs, polygons, and lines. Each one makes one new path item with the options of the bottom item, gives its ID, and deletes the items, or keeps them with `-keep`. The curves stay curves, and the fill rule and the `-transform` of each item count.
+- **Styled spans in a canvas text item (#1259).** `-spans {{TEXT ?font F? ?fill C? ?underline B? ?baseline OFFSET?} ...}` gives parts of a text item a font, a color, an underline, and a base line of their own. `-text` gives the joined text. `index`, `insert`, `dchars`, the insert cursor, and the selection count its characters, and an edit moves the spans with the text. The wrap of `-width`, `-justify`, `-angle`, `-transform`, and the exports as SVG, PDF, and PostScript follow the spans.
+- **Canvas text along a path** (ztk#1260): a text item with `-along TAGORID` follows a path, a line, a polygon, an arc, an oval, or a rectangle, and moves with it. `-alongoffset` sets the place on the path as a distance or in percent, `-alongalign none` keeps the glyphs upright, and `-alongnormal` moves the text off the path. `bbox`, `find`, `index`, the selection, `-spans`, `move`, the history, `path fromtext`, and the exports to SVG, PDF, and PostScript follow the glyphs.
+- **tools/tksuite.tcl runs winWm.test and wm.test with real windows** with
+  `-ws win32` on a Windows desktop, one at a time; a host with no desktop
+  runs them headless, says so, and writes no record (#1851).
+- **Classic buttons with a bitmap on Windows**: a button, a check
+  button, or a radio button that shows only an image or a bitmap has
+  the size of Tk on Windows: `-default` adds one pixel on each side of
+  a button, and a check or radio button has one more pixel on each
+  side (#1851).
+- **fontchooser.test with win32 skips the tests of the script dialog**, as
+  wish on Windows does, whose font dialog is the one of the system (#1851).
+- **`wm iconify` of an embedded toplevel on Windows in Tcl 9** gives the
+  message of wish 9.1: `can't iconify ".t2": the container does not
+  support the request` (#1851).
+- **Classic scrollbar on Windows**: in the classic look, a scrollbar
+  fills its window as the native control does, with arrows of its
+  width, so `identify`, `delta`, and `fraction` give the values of Tk on
+  Windows. The test library has `testmetrics` on Windows (#1851).
+- **Windows `tk sysnotify` and text selection**: `tk sysnotify` gives an
+  error with no `tk systray` icon, as on Windows a notification comes
+  from the tray icon, and the tag `sel` of a text widget has a flat
+  relief on Windows, as in Tk (#1851).
+- **`toplevel -use` on Windows in Tcl 9** gives the messages and codes of
+  wish 9.1: "the window to use is not a Tk container" for a window that
+  is no container, and "window ... does not exist" for `configure -use`
+  of a window that does not exist (#1851).
+- **The window manager on Windows matches wish 9.1 in wm.test with real
+  windows**: `wm geometry` gives the size of the screen right after
+  `wm attributes -fullscreen 1` and the old size after 0; `lower` and
+  `raise` map a new toplevel at once; and a window that opens while
+  another program is in front leaves the focus of the app where it was.
+  On each platform a new toplevel gives `1x1` at the position of the
+  script, or at `+0+0`, until its first layout, as in Tk (#1851).
+- **Three more answers of Tk on Windows** (#1851): a widget takes the stock fonts of Windows by name, so a label in `systemfixed` is monospace; `configure -use` of a toplevel names a window that does not exist, as Tk 8.6 does; and the box of a rectangle or an oval with no outline is 1 pixel larger at each side.
+- **A shape of an SVG with an end tag, such as `<rect ...></rect>`, no longer ends its group** (#2018). The shapes after it in the group lost its colors and its transform, in a photo and in `CANVAS svg import`.
+- **`CANVAS svg import` reads images of files**: an `image` with the path of a file becomes a photo through `image create photo -file`, with the file capability (#2018).
+- **`CANVAS svg import` reads gradients**: a fill or a stroke of a `linearGradient` or a `radialGradient` becomes a layer of `-fills` or `-strokes` with a new paint of `CANVAS paint`, with its stops, units, spread, and transform (#2018).
+- **`CANVAS svg import` reads the layers of Inkscape**: the items of a layer go to the canvas layer of its label, made when the canvas has none (#2018).
+- **`CANVAS svg import` reads text and images**: a `text` with its `tspan` elements becomes a text item with its font, fill, and `text-anchor` at its baseline, and an `image` of a `data:` URI becomes an image item of a new photo, scaled to its box (#2018).
+- **`CANVAS svg import` reads `use`**: a `use` makes the items of the element of its `href`, or of a `symbol`, with its style, its transform, and its `x` and `y` (#2018).
+- **`ztk bundle` adds the extensions of a project to an Android bundle (beetlebugorg/ztcl#2379).** An APK has the modules and their loader in `assets/ext.zip`, which the app mounts read only as a macOS app does, and runs the loader on the first line of the main script. Before, it gave an error. A web bundle still gives the error: the web build has no `ztcl::wasm`.
+- **A canvas text follows its named font** (#2385). After `font configure`, a text item of a canvas kept its old size until a change of one of its options. It now takes the new font at once, as in Tk.
+- **A change of most of a window draws each pixel one time.** The changed rectangles lay over each other, and the CPU renderer drew each one.
+- **A canvas with many texts draws faster on the CPU.** A frame with no window, such as `--headless` or `ztk::snapshot`, cut each glyph to each tile of the canvas. It now reads the box of the glyph first.
+- **A turn of many canvas texts is faster** (#2385). A change of `-angle`, `-fill`, or `-anchor` of a text item keeps its shaped lines, and a text in a zoomed view or on a dense screen keeps its layout for the box next to the one for the paint. A large frame with no window, or with a renderer on the CPU, draws on several threads, as a window on Wayland does. With 10,000 texts, a frame of a turn takes 22 to 24 ms in place of 54 to 60 ms, and a frame of a zoom 12 to 13 ms in place of 19 to 22 ms (median, headless, 4 CPUs).
+- **A canvas line of tens of thousands of points draws many times faster** (#2470). The time of the CPU renderer now grows with the count of points.
+- **A canvas line or polygon of many points draws about twice as fast again** with the CPU renderer: each tile reads the triangles of a mesh once (ztk#2470).
+- **The polyglot example runs on Tcl 9** (ztk#2478): `examples/polyglot` reads its colors by their full names. Tcl 9 does not look up a relative name such as `app::color` in the global namespace, so the example failed in its check.
+- **`ztk::document create`** (ztk#2501): a `create` that fails removes its own document, also when `wm` made another document.
+- **`text` `dump -command`** (ztk#2501): the dump goes on with the text, the tags, and the marks that the command leaves, as in Tk. A command that deleted a tag gave a crash or text of freed memory. The command runs at the global level, and its error is a background error. The result of the dump is the result of the last command.
+- **`listbox` `-listvariable`** (ztk#2501): a trace can set the option again, and the list then has the last variable, as in Tk.
+- **`wm manage` in a binding of `wm manage`** (ztk#2501): an `<Unmap>` binding that manages the same frame gives one window. It gave two entries, and `destroy` left one of them.
+- **`wm forget` in a Map or Configure binding** (ztk#2501): the frame of the window ends with no crash.
+- **`menu` `clone` onto the menu of a cascade** (ztk#2501): `. configure -menu` ends. It made clones with no end.
+- **The id of a new `menu` entry** (ztk#2501): `add` and `insert` give the entry its id before a trace of its variable runs. A trace that deleted the entry gave a crash.
+- **An error of a variable trace in `menu` `add`** (ztk#2501): the entry stays in the menu, and `add` gives no error, as in Tk. The menu kept an entry of freed memory.
+- **A variable trace that deletes entries of a `menu`** (ztk#2501): `invoke` runs the `-command` that the entry had before the trace. A paint of a menu runs no read trace, as in Tk.
+- **`ttk::notebook`, `text`, and `canvas` windows** (ztk#2501): a window that goes into a second widget of the same kind leaves the first one, as in Tk.
+- **`configure` gives back the old value after a nested `configure`**
+  (#2501). When `configure` set an option to its same text, a write
+  trace configured the widget again, and the first `configure` then
+  failed, `cget` read freed memory. The option now gets its old text
+  back, as in `wish`. The error of a write trace of the `-variable` of a
+  `scale` or a `ttk::scale` no longer reaches the script, as in `wish`.
+- **`ztk::shortcut add` keeps a command value** (ztk#2501): a callback of the C API works as its `-command`, and a second `add` of the same action frees the old one. Before, the action failed with an invalid command name.
+- **A `ztk::document create` that fails gives the close button back** (ztk#2501): after an error in `wm`, the close button of the window did nothing.
+- **`text` `edit undo` with a wrapped widget command** (ztk#2501): a command that destroys the text, makes a peer, or fails during the undo no longer damages the memory of the other peers.
+- **`text` `window configure -window`** (ztk#2501): an `<Unmap>` binding of the old window can delete the embedded window.
+- **`text` `delete` with an embedded window** (ztk#2501): a `<Destroy>` binding of the window can change the text.
+- **`ttk::treeview` `sort -command`** (ztk#2501): the command can delete and move items or destroy the widget.
+- **`ttk::treeview` tag bindings** (ztk#2501): a `<Leave>` binding can delete the item under the pointer, and a binding can delete its own item.
+- **`ttk::entry` `-validatecommand`** (ztk#2501): an edit ends when the script changes the text, as in Tk. This also applies to `ttk::spinbox` and `ttk::combobox`.
+- **`event generate -warp`** (ztk#2501): a binding of the event can destroy the widget. The pointer then stays.
+- **canvas and photo: crashes and a loop with no end** (ztk#2502). These commands
+  read freed memory or memory past a list, and now give the result of Tk or an
+  error: `CANVAS paint create -stops {}`, a photo `copy` with a -zoom or
+  -subsample of more than 32 bits, a window item that takes the window of an
+  item in another canvas, a `-command` of `ztk::canvas select` that turns the
+  editor off or destroys the canvas, a trace on the canvas that turns the
+  editor off during `CANVAS history undo`, a `<Leave>` binding that deletes the item
+  under the pointer, and a trace on `open` that deletes an item while it gets
+  an `@file` bitmap, also in `CANVAS bulk create`. `ztk::canvas rulers` ends at a view far from 0, and the
+  origin of a canvas with no `-scrollregion` stays in the range of 32 bits.
+- **A trace can end the drag of a canvas item** (#2502): `ztk::canvas drag .c off` in a trace of a canvas command read freed memory during the drag. A pen or a text of 1e9 centimeters is no longer a crash.
+- **Canvas items follow Tk in more places** (#2502): `bind` takes a tag expression such as `a||b`. A drag sends `<Leave>` and `<Enter>` as the pointer leaves the current item and comes back. `moveto` uses the box of the lowest item. The indices of a polygon wrap, and `imove` at `end` of a line appends the point. `insert` of a bad coordinate changes no item. A scale factor of 0, the canvas as its own window item, and `select` with no text item are errors. The messages, the error codes, and the default color `#000000` of `itemcget` are those of Tk.
+- **Two canvases that scroll each other no longer hang `update`**: `xview`, `yview`, and `scan dragto` of a `canvas` call `-xscrollcommand` and `-yscrollcommand` only when the view moves, as in Tk (#2502).
+- **`canvas` finds the shape that it paints**: `find closest`, `find overlapping`, `find enclosed`, and the item bindings test the curve of `-smooth`, the arrowheads, the caps, and the joints of a line, a polygon, or an arc, and an area no longer counts as the circle around it. The inside of a polygon with no fill, and of a rectangle or an oval with no fill and no outline, is a part of the item, and an image, a bitmap, or a window item with no content is found at its point. `bbox` has the miters of a line, the size of a one-point polygon and of a flat rectangle, the sides of an arc, and `-activewidth` of the current item. A `-smooth raw` curve with too few points draws its last curve. All as in Tk 8.6.16 and 9.1.0 (#2502).
+- **canvas: errors and scripts leave the state right** (ztk#2502). After a
+  subcommand that fails, `history undo` and `redo` keep the item. A
+  `history clear` from a script that runs during an undo waits for its end. A
+  failed `layer create` or `layer configure` changes no layer, and a failed
+  `create window` lets go of the window. `ztk::canvas select -tag` during a
+  drag no longer frees the tag of the drag. `xview scroll nan units` is an
+  error, and `svg` and `pdf` give an error for an area out of range.
+- **A canvas tag expression reads from left to right, as in Tk** (ztk#2502): `{a&&b||c}` can now find other items than before. ztk gave `&&` a higher precedence than `^` and `||`, as C does. Tk 8.6 and 9.1 give the operators no precedence: when the part before `&&` is false, or the part before `||` is true, the rest up to the closing parenthesis does not count. So `{a&&b||c}` is now `{a&&(b||c)}`, and an item with only the tag `c` no longer matches it. Write `{(a&&b)||c}` for the old meaning. An expression with one kind of operator, or with parentheses around each part, does not change. Inside an expression, `all` is now a plain tag, as in Tk, so `{all&&!a}` finds no item: write `{!a}`.
+- **`canvas` follows Tk in more details**: the window draws `-dashoffset`, dash patterns have the lengths of Tk, and `-smooth raw` completes its last curve with the first points. `coords` gives the corners of a rectangle, an oval, and an arc in order. A configure, a new size, and `scan dragto` keep the view to the scroll increment and the region, a scroll moves by whole pixels, and `-confine 0` lets the view leave the region. `itemcget` gives the full words, `postscript` closes a closed smooth line, and `scan`, `-arrowshape`, and `postscript -file -channel` give the errors of Tk (#2502).
+- **A long program no longer crashes on `image delete`** (#2502): after ztk frees the memory of old evaluations, a delete of an image or a widget read the freed record of its command.
+- **An image that its own file read deletes no longer leaves freed memory in use** (#2502). A trace on `open` that ran `image delete` during `PHOTO configure -file`, `PHOTO read`, or `BITMAP configure -file` made the command write into freed memory, or into another image. The image now stays allocated until the command ends. When the read of `image create -file` makes another image with the same name, the new image replaces it, so `image names` gives the name one time.
+- **Photo and bitmap images** (ztk#2502): `image inuse` finds the images of canvas states, texts, menus, treeview items, image lists, and style elements. `-format` reads only data of that format, a photo with a `-file` does not read its `-data`, and an empty `-file` or `-data` keeps the pixels. `put` at the level 8.6 fills and clips a `-to` region and changes no pixel after an error. `copy`, `read`, and the options of a bitmap image accept prefixes. `image delete` and `destroy` run the delete traces of the command. A canvas image item keeps its `bbox` after the delete of its image. A boolean option accepts each number of Tcl, such as `2` or `0x1`.
+- **`ttk::combobox` `current`** (ztk#2503): with two equal values in `-values`, `current` gives the index that `current N` or the list set, as in Tk. It gave the first one.
+- **`ttk::combobox` `current`** (ztk#2503): an error of a write trace of `-textvariable` is the error of `current N`, as in Tk. The value stays.
+- **`text` `window create -create`** (ztk#2503): the script runs at the global level. In an `update` of a procedure it changed the variables of the procedure.
+- **`text` `tag delete sel`** (ztk#2503): the selection stays, as in Tk.
+- **`text` `<<Selection>>`** (ztk#2503): a delete of selected text by a script sends the event, as in Tk.
+- **`text` `end display lineend`** (ztk#2503): the index is the end of the last display line, as in Tk.
+- **`text` drag after a double click** (ztk#2503): when the text got shorter during the press, such as by a key, the drag crashed. It selects from the word that is left, as in Tk.
+- **`text` `insert` of an empty text with a tag list** (ztk#2503): the command makes the tags, as in Tk.
+- **`text` with `-startline` equal to `-endline`** (ztk#2503): an index with `display lines` gives 1.0, as in Tk. It gave a panic or an index before the view.
+- **Emacs keys in the entries on Linux** (ztk#2503): `entry`, `spinbox`, `ttk::entry`, `ttk::spinbox`, and `ttk::combobox` have Control-b, Control-f, Control-d, Control-h, and Control-k, as in Tk. `entry` and `spinbox` also have Control-t, Meta-b, Meta-f, Meta-d, Meta-BackSpace, and Meta-Delete (Meta is the Alt key). A binding of the app for the key, a `ztk::shortcut`, or the underlined letter of a menu comes first.
+- **Indexes of the entries** (ztk#2503): as in Tk, an index name can be short (`ins`, `anch`), and `ttk::entry`, `ttk::spinbox`, and `ttk::combobox` have no index `anchor`. `selection` of a disabled `entry` or `spinbox` does not read its indexes.
+- **`text` `<<UndoStack>>` and `<<Modified>>`** (ztk#2503): the events of an edit come in the order of Tk, `<<UndoStack>>` first after an insert or a delete.
+- **The wheel over a field of a form** (ztk#2503): in the modern look, the wheel over a closed `ttk::combobox` or a `ttk::spinbox` scrolls the container with `overflow` around it. Before, the combobox stopped the scroll.
+- **`text` `tag nextrange`, `tag prevrange`, and `delete`** (ztk#2503): a bad index gives no error with a tag that does not exist, or in a disabled text, as in Tk.
+- **`listbox` with Shift** (ztk#2503): a click with Shift, Control-Shift-space, and Shift-Select change the selection only with `-selectmode extended`, as in Tk.
+- **`listbox` `-listvariable`** (ztk#2503): the rows follow a write trace that changes the variable during `insert` or `delete`, as in Tk. `delete` of no row does not write the variable, and `insert` of no element writes it.
+- **`text` marks** (ztk#2503): `mark set` and `mark gravity` put the mark after the marks with left gravity and before the marks with right gravity at its index, and a delete gives the marks the order of Tk. So `dump`, `mark next`, and `mark previous` give the marks in the order of Tk.
+- **`text` `-maxundo`** (ztk#2503): `configure` drops the oldest undo steps at once, as in Tk, not at the next edit.
+- **`menu` with an open submenu** (ztk#2503): `delete` of its cascade entry closes the submenu. After an insert or a delete before that entry, `unpost` closes the submenu too, where before it stayed on the screen.
+- **`menu entryconfigure`** (ztk#2503): a bad option or value gives its error before any change of the entry. The options before the bad one were set.
+- **`menu insert`** (ztk#2503): an index past the last entry adds the entry at the end, where before it went before the last entry. At 9.1 the `end` of `end-1` is the place after the last entry. `none`, an empty index, and `active` with no active entry are errors, as in `wish`. At 8.6 a number after a space or a sign, such as `-0`, is an error too, and at 9.1 `end` with a space. After an `insert` at the active entry, no entry is active.
+- **`menu` cascades at 9.1** (ztk#2503): `add`, `insert`, and `entryconfigure` give an error for a `-menu` that leads back to the same menu, directly or through other menus: `cannot add recursive cascade menu` of `wish` 9.1.
+- **`menu` variables** (ztk#2503): a new radio entry sets its unset variable to the empty text, and `entryconfigure` of a check or radio entry sets an unset variable too, as in `wish`. Before, only a new check entry did.
+- **`text` `edit modified`** (ztk#2503): an undo or a redo back to the text of the last `edit modified 0` gives 0, and an embedded window or image does not set the flag, as in Tk.
+- **`ttk::notebook` disabled tab** (ztk#2503): when the current tab gets `-state disabled`, or a tab is added with it, the notebook selects the next normal tab, then the one before it, else none. A disabled tab was the current tab before.
+- **`ttk::notebook` indexes and tab options at 9.1** (ztk#2503): `end` in an index such as `end-1` is the place after the last tab, `index` and `insert` of a new page accept that place as a number, and the other subcommands give `Tab index "N" out of bounds` for it. `-underline` of a tab is an index with `{}` as its default. At both levels, `-compound` of a tab checks its word, `-state` accepts a unique prefix, and the name of a tab option can be a prefix.
+- **`ttk::notebook` pages and `pack`** (ztk#2503): `pack` and `grid` can manage a page of a notebook that has other pages, and the page leaves the notebook. Before, the page left the notebook and the command also gave an error. `add` moves a packed page back into the notebook. When `pack`, `grid`, or `add` fails because of the other content, the page keeps its manager.
+- **`ttk::notebook` and the wheel** (ztk#2503): at the level of Tk 9.1, the wheel over the notebook outside its page selects the next or the previous tab, as in `wish` 9.1. A wheel across (Shift with the wheel) and a scroll across of a touchpad do this too, and Alt with the wheel moves ten tabs for each step. An app of the level of Tk 8.6 on the web or on a Raspberry Pi has the wheel of 8.6.
+- **`text` `<<Modified>>` and `<<UndoStack>>`** (ztk#2503): the newest peer gets the event first, as in Tk.
+- **`text` `edit redo` with no step to redo** (ztk#2503): the next edit starts a new undo step, as in Tk.
+- **`text` `replace`** (ztk#2503): an insert cursor inside the replaced range keeps its place, at most to the end of the new text, as in Tk.
+- **`text` `search -all -regexp`** (ztk#2503): an empty match at the start of a line counts, also when the match before ends there, as in Tk.
+- **`text` `search -all -overlap -regexp`** (ztk#2503): a match inside an earlier match over several lines is dropped, except on the last line of that match, as in Tk.
+- **`text` `search -regexp` over lines** (ztk#2503): a pattern such as `(?s)a.*b` stops in the first line that has a match, as in Tk. It gave the longest match over all lines.
+- **`text` `search -overlap`** (ztk#2503): the switch with no `-all` is an error, as in Tk.
+- **`text` `search -regexp` over many lines** (ztk#2503): the time of a match grows with its length and no longer with the square of its lines, and a pattern with a group in a repeat such as `(line.*\n)+` is fast. A match over more than 64 lines ends at the same line as in Tk.
+- **`text` `search -regexp` with `\A`** (ztk#2503): `\A`, and `^` after `(?s)`, match at the start of each line, as in Tk. They matched only where the search starts.
+- **`text` `<<Selection>>`** (ztk#2503): a text that owns PRIMARY with no selected character gets the event when it loses PRIMARY, and the new owner gets its event first, as in Tk.
+- **`text` `<<Selection>>`** (ztk#2503): an insert into the selection of another peer sends the event to that peer, a delete of its text sends the event, and an insert of an empty text in a selection sends it too, as in Tk.
+- **`text` `insert`** (ztk#2503): the text of an insert with a tag list is not in the selection of another peer, as in Tk.
+- **`text` `<<Selection>>`** (ztk#2503): `tag remove sel` of text with no selection sends no event, as in Tk.
+- **The wheel on a `ttk::spinbox`** (ztk#2503): in the themes of Tk, such as `clam`, the wheel steps the value, as in Tk. The modern look keeps the value, so a scroll of a form changes no field.
+- **`text` `<<WidgetViewSync>>`** (ztk#2503): `update` returns when a binding of the event inserts text, and a loop of `update` until `pendingsync` is 0 ends, also after an insert of thousands of lines. Neither ended.
+- **Tab into an entry** (ztk#2503): the Tab key selects the text of the entry and moves the insert cursor to its end, as in Tk, for `entry`, `spinbox`, `ttk::entry`, `ttk::spinbox`, and an editable `ttk::combobox`. The old widget gets `<<TraverseOut>>` and the new one gets `<<TraverseIn>>`.
+- **`text` `tag add` and `tag remove`** (ztk#2503): a range with its end at or before its start ends the command, as in Tk.
+- **`ttk::treeview -selecttype cell`** (ztk#2503): a double click that opens or closes an item keeps its focus cell.
+- **`ttk::treeview` clicks** (ztk#2503): a click with Shift keeps the focus item, and at 8.6 a click with Control keeps it too. At 8.6 the range of a Shift-click starts at the focus item. A fast second click with Control toggles the item again. Return and a double click do not open an item with no children. At 9.1, Shift and Control with a click have no effect with `-selectmode browse` or `none`, as in `wish`.
+- **`ttk::treeview` keys with Control and Shift at 9.1** (ztk#2503): Control with Left or Right selects the focus item and does not open or close it. Shift with Left keeps the range of the selection, and Shift with Right opens the item at the end of the range, or extends the range to its first child. Control with Return has no effect. After the space key, with or without Control, the next range of Shift starts at the focus item, as in `wish` 9.1.
+- **`ttk::treeview` columns and moves** (ztk#2503): `configure -columns` that leaves out a column of `-displaycolumns` is an error and changes nothing. At 8.6, `move` in the same parent counts INDEX in the list without the item. At 9.1, `see` of an item under a detached item opens no item. A column number can have the forms of an integer of Tcl, such as `0x1`, in `-displaycolumns` and in the subcommands.
+- **`ttk::treeview` keys at 9.1** (ztk#2503): Up, Down, Left, and Right with Shift go on from the end of the last range, for items and for cells, where before they stopped after one step. With no focus item, a key starts at the first row: Down goes to the second row, and End to the last one. Up in the first row and Down in the last row keep the selection. Shift-Home and Shift-End go to the first and last sibling. Shift with space selects the focus item only. With `-selecttype cell`, Return goes to the cell below, and space toggles the focus cell, or selects its row with Shift and its column with Control.
+- **`ttk::treeview` keys and ranges** (ztk#2503): Left and Right that close or open an item select it, and Right on an item with no children selects it. A range of items or cells over a closed item also has the hidden items below it. At 9.1, Return and a double click select an item with no children, and the space key works only with `-selectmode extended`, as in `wish`.
+- **A delete key in a readonly `ttk::entry` moves the insert cursor**
+  (#2503). BackSpace, Delete, Control-h, and Control-d with a selection
+  put the cursor at the start of the selection and keep the text, as in
+  `wish`; so do a disabled entry, `ttk::spinbox`, and `ttk::combobox`.
+  At Tcl 8.6 the index `{}` of these widgets is the end of the text.
+- **`ttk::entry`, `ttk::spinbox`, and `ttk::combobox`** (ztk#2503): a typed character replaces the selection also when the insert cursor is outside it, and BackSpace, Delete, and a paste leave the insert cursor at the place of the selection, as in Tk.
+- **`ttk::entry`, `ttk::spinbox`, and `ttk::combobox`** (ztk#2503): an error of `-invalidcommand`, and a result of `-validatecommand` that is not a boolean, are the error of `insert` and `delete`, as in Tk. An error of `-validatecommand` for a typed key goes to `bgerror`.
+- **`validate` of a ttk entry** (ztk#2503): an error of `-validatecommand` or `-invalidcommand` sets `-validate` to `none`, as in Tk. The state `invalid` changes after `-invalidcommand`, and not after an error of it.
+- **`text` `edit undo` and `edit redo` of a disabled text** (ztk#2503): the text stays, as in Tk.
+- **`text` `edit undo` and `edit redo`** (ztk#2503): the step edits the range that the edit had when it was made, as in Tk, so an undo after `window create` no longer panics or leaves text.
+- **`text` `<<UndoStack>>`** (ztk#2503): a change of `-undo` sends no event, as in Tk.
+- **`entry` and `spinbox` validation** (ztk#2503): an error of `-validatecommand` or `-invalidcommand` goes to `bgerror` from the event loop, after the command that edits, as in Tk. A handler that opens a dialog does not run inside `insert`.
+- **The web build compiles again** (#2503). A step count of the spinbox wheel had 64 bits, and a loop on a 32-bit target takes 32.
+- **`text` `wordstart` and `wordend`** (ztk#2503): an embedded window or image does not end a word, as in Tk.
+- **A child interpreter that is deleted in its own event** (ztk#2504): a handler of `interp bgerror`, a timer, or a binding of a child interpreter with Tk can delete that interpreter through an alias. The program crashed.
+- **An error with no caller** (ztk#2504): `bgerror` gets the error of a binding, a timer, or a callback in the idle time, after the script that runs, as in Tk. The errors keep their order. It got the error of a binding inside `event generate`. A script that waits for the error calls `update` or `update idletasks` first.
+- **`Double` and `Triple` count as in Tk** (ztk#2504): `<Double-Key>` and `<Triple-Key>` need presses of the same key, so typing h and i runs no `<Double-Key>` binding. A key with and without Shift, such as `a` and `A`, is the same key. `<Double-ButtonRelease-1>` counts the releases before it, so generated releases with no press match, and one release after three presses does not.
+- **`tk_focusNext` and `tk_focusPrev` in a withdrawn toplevel** (ztk#2504): they skip the widgets of a withdrawn or iconic toplevel, as in Tk.
+- **The size of a container that loses its content before its first layout** (ztk#2504): a frame or a toplevel with `-width` and `-height` keeps that size after a `pack` and a `pack forget` of its only content with no update between them, as in Tk. It was 1 by 1 pixel, and a toplevel was 200 by 200.
+- **`%X` and `%Y` of `event generate`** (ztk#2504): with `-x` and `-y`, and no `-rootx` and `-rooty`, `%X` and `%Y` are the place of the widget on the screen plus `-x` and `-y`, as in Tk. They were the corner of the toplevel less one pixel.
+- **`grab current WINDOW`** (ztk#2504): it gives the grab also when the grab is in another toplevel than the window, as in Tk.
+- **`grid` with windows that it has already** (ztk#2504): in `grid .a .b .c`, a window that has a place in the grid does not move the new windows after it. `^` extends only a window that starts in its column and is no wider than the run of `^`, as in Tk.
+- **`grid columnconfigure` in a container of `pack`** (ztk#2504): `grid columnconfigure`, `rowconfigure`, `anchor`, and `propagate` work in a container whose content `pack`, a notebook, or a panedwindow manages, as in Tk. They gave the error "cannot use geometry manager grid inside". The settings stay when `pack` manages the content for a time.
+- **The content of a frame inside a later container** (ztk#2504): a frame that `pack`, `grid`, or `place` puts with `-in` into a container made after it shows its content at the first update. The content had no size and stayed hidden until another change of the layout.
+- **`pack` and `place` with a container in another toplevel** (ztk#2504): `pack .a -in .t` and `place .a -in .t` give the error of Tk when `.t` is another toplevel than that of `.a`.
+- **The order of `place slaves`** (ztk#2504): `place slaves` and `place content` give the newest widget first, as in Tk. They gave the oldest one first.
+- **`pack propagate` and `grid propagate` with 0 after a layout** (ztk#2504): a container with `-width` or `-height` keeps the size that its content gave it, as in Tk, until a `configure` of the container. It went back to `-width` and `-height` at once.
+- **A sequence of events matches again after a match** (ztk#2504): a binding such as `gg` runs at each second press of g, as in Tk. It ran only once until another event ended the sequence. A sequence also matches in the other cases where Tk gives a match, such as `ab` for the keys a a a b. A `Double`, `Triple`, or `Quadruple` pattern before the last one takes that many events, at any time and place, as in Tk.
+- **A toplevel with only `-width` or only `-height`** (ztk#2504): `toplevel .t -width 20` has the size 20x1, as in Tk. It had the size 200x200.
+- **The place of a toplevel in `winfo geometry` and `<Configure>`** (ztk#2504): `winfo geometry` of a toplevel, and `%x` and `%y` of its `<Configure>`, give its place on the screen, as `winfo x` and `winfo y` do. They were 0 on each platform.
+- **`-open` of the root item of a `ttk::treeview`** (ztk#2504): `see` and `expand` open the root item of a tree that was not on the screen yet, and `collapse` closes it, as in Tk.
+- **`<Unmap>` and `<Map>` of the content** (ztk#2504): the content of `place` leaves the screen with its container, and the content of a withdrawn or iconic toplevel gets `<Unmap>`, and `<Map>` when the toplevel comes back. A widget gets `<Unmap>` after its content. `winfo ismapped` gives 0 for the content of a container at once after `pack forget`.
+- **`flex-wrap` with lengths in percent** (ztk#2505): a row that wraps is as high as its lines when `flex-basis`, the width, the margin, or the gap of its children is in percent. A child of `flex: 0 0 100%` no longer lies over the widget below the row. A column that wraps does the same with its width.
+- **`--direct` moves a layer with a CSS `transform` on the GPU** (ztk#2508): the Vulkan renderer maps the layer, as in a window on Wayland. Each frame made a picture of the layer on the CPU before.
+- **A widget that loses its CSS `transform` leaves no copy on the screen** (ztk#2508): on Wayland, on Android, and in each other window that Vulkan draws, the frame after a `transform` kept the pixels of the moved widget, until something else drew over them.
+- **`--direct` gives the console back after each stop signal** (ztk#2509): with `ZTK_FRAME_STATS`, the third SIGTERM or SIGINT ended the program and left the console in graphics mode. A second signal in the moment of the change back could do the same.
+- **A script can rename a dialog command and wrap it again** (#2510): `rename tk_messageBox orig` before the first dialog, with a proc of the script that calls `orig`, failed with "too many nested evaluations". `tk_messageBox`, `tk_dialog`, `tk_chooseColor`, `tk_getOpenFile`, `tk_getSaveFile`, and `tk_chooseDirectory` are procs from the start, as in Tk, so `info procs` finds them. The three file commands stay commands of the program where the system has its own file dialog. A proc of the script with the name of a dialog command, or of a part of a dialog, stays when another dialog opens.
+- **Wayland: the clipboard before the first key** (ztk#2511): a program that sets the clipboard before the first key or click gives its text to the compositor at the first focus. sway ignored that text.
+- **Wayland: a slow compositor** (ztk#2511): ztk waits for a compositor that does not answer yet, and says so after 5 s. It stopped with `WaylandTimeout`. A lost connection still ends the program.
+- **The `ztk::animate` animations of a widget end with it**. After a `destroy` during an animation, the next frame read the memory of the widget, which was free.
+- **`ttk::combobox`** (ztk#2513): a pick from the list selects the full text of the value, as in Tk. A small move of the mouse during the click left only a part of it selected. A drag or a double click on a readonly combobox selects no part of its text.
+- **`vwait` and `tkwait variable` in a proc wait on the global variable**,
+  as in Tcl and Tk: a write to a new global variable of the name ends the
+  wait (#2519).
+- **A `linear-gradient` of more than two stops fills each pixel about once on a GPU** (#2520). It filled the whole box one time for each pair of stops: three times with 4 stops.
+- **A click on a widget shows no focus ring, and no widget grows when it gets the focus** (ztk#2525): the ring of a button, a check button, a radio button, a tab, a scale, or a list shows only for a focus of the keyboard, as in a browser. The new pseudo-class `:focus-visible` gives this state to the style sheets, and `:focus` still matches each focus. Before this change, `:focus-visible` was a second name of `:focus`. The ring has its full size from its first frame, and only its color fades. An entry, a spinbox, a combobox, and a text show their focus on their border, inside their box, so they keep their size. The selected tab of a notebook now shows the ring of the keyboard. In the macOS look a text field keeps the ring of AppKit. The themes of Tk do not change.
+- **Broken bytes before an Arabic letter stop no program** (#2526). The code that joins the letters read the bytes before a letter as one code point without a check of their count. With bytes that are not UTF-8, a debug build stopped. The letter joins nothing now.
+- **The open list of a `ttk::combobox` is as wide as its longest value** (#2526). It had the width of the field, and a longer value drew over the edge of the list and over the widgets beside it. The list is now at least as wide as the field, and it moves to the left near the right edge of the window. A value that is wider than the window ends with an ellipsis. The text of the values starts at the same place as the text of the field. A value that is too long for the field of a readonly combobox ends with an ellipsis too, and the field shows the start of the value after a choice. The Tk themes clip a long value in the field, as before. The popdown window of the Tk themes and the sheet of a phone keep their width.
+- **The stroke of a curve in an SVG photo has no gaps, and `stroke-dasharray` works** (#2529). Each straight piece of a flattened curve met the next one with a thin light line across the stroke. The stroke is now one shape. A dash pattern of `stroke-dasharray`, with `stroke-dashoffset`, runs along the whole length of each path. Before, an SVG photo drew a dashed line as a full line.
+- **A program that makes and destroys widgets for a long time keeps its memory flat** (ztk#2532): each destroyed widget left 24 bytes until the program stopped. In a safe build on Linux, that kept a block of memory for each one, and a program stopped at the 65,530 memory maps of the system. An event whose binding destroys its toplevel also reads no freed memory now.
+- **A very large letter no longer stops the program** (#2533). A letter higher than 1,022 device pixels, such as one of 300 pixels on a canvas at a zoom of 8, went past the end of the glyph page. It is now left out of the picture, as a letter wider than the page is.
+- **A very long line of a canvas paints at once with the CPU renderer** (#2534). A path of 10,000,000,000 pixels took 15 seconds to paint, and a longer one did not end. The time now depends only on the part that shows.
+- **A finger is up again after the widget under it was destroyed** (#2538). `ztk::game pointers` kept it as held until the program ended, and an action of the finger stayed on. The widget above the destroyed one now gets the rest of the finger, with its `<<TouchEnded>>`.
+- **A finger is no longer dropped after taps made while no game loop runs** (#2539). Five taps filled the 10 places of `ztk::game pointers`, and the next finger was never in the list. It now takes the place of a pointer that is up.
+- **A trace can cancel or start a `ztk::animate` animation while the animations write their values**. The program stopped, or an animation of another widget ended. An animation that a script starts there gets its first value in the next frame.
+- **The section Unreleased of the changelog**: `tools/changelog.tcl --release VERSION` makes the section of the release with its date, and leaves an empty section Unreleased above it, which the docs site needs. `tools/check-repo.tcl` fails when that section is missing.
+- **A style sheet can nest `@media` blocks 32 levels deep**. A block past the limit is left out with a line in `ztk::style diagnostics`. Before, a sheet with thousands of levels stopped the program.
+- **A negative percent in the margins of a flex or grid item and in `letter-spacing` has effect**, such as `margin-left: -10%`. Before, it counted as 0.
+- **A style selector with many descendant combinators no longer slows down a frame**. The time of a match grew with each choice of ancestors: `* * * * * * * * * * Label` in a tree of 28 frames needed seconds.
+- **`var()` in a style sheet has a limit of 65,536 tokens for one declaration**. A declaration past it is not valid, has no effect, and gives a line in `ztk::style diagnostics`. Before, a sheet of 689 bytes with variables in variables used more than 1 GB of memory.
+- **A `display: grid` item that ends past line 1,000 is cut at that line**, as in CSS. Before, `grid-column: 1000 / span 2` stopped the program, or the layout did not end.
+- **Items of a `display: grid` with only `grid-row` go side by side when the columns are full**. The grid adds columns, as in CSS. Before, such items lay on each other in the last column. The items with only `grid-column` in `grid-auto-flow: column` do the same in rows.
+- **A widget can show an image whose name has a space.** `label .a -image {my img}` gave `image "my" doesn't exist`. The `-image` of a Tk widget is now one name, as in Tk. The `-image` of a `ttk` widget and of a tab of `ttk::notebook` is a list, whose first element is the name.
+- **A JPEG with more than 100 scans is an error.** A file of 240 KB with 4,000 small scans blocked the program for 23 seconds, because the decoder reads each scan over the whole image. The progressive files of the common encoders have 10 to 20 scans.
+- **A photo of more than 8192 pixels on a side keeps its size.** `PHOTO put`, `read`, and `copy` cut such a photo to 8192 pixels and lost the pixels past that. A photo now never gets smaller to hold new pixels. A photo with no `-width` or `-height` can take a whole larger picture from `copy`, `read`, or `put`. A picture that does not fit gives the error `not enough free memory for image buffer` with the largest size, and ztk no longer cuts it with no message.
+- **An SVG polygon or polyline keeps all its points**, in a photo and in `CANVAS svg import`. The points after the first 2,048 were left out with no error. In an SVG photo, a path that goes on after `z` with no `M` now starts the next subpath at the start of the closed one, as SVG says.
+- **An SVG photo with a long line decodes in a time that follows the pixels of the line.** Each segment and each join of a stroke, and each shape, read the whole image, so a chart of 300 points at 1024 by 1024 blocked the program for seconds. A shape of many thousand points no longer reads all its edges for each line of the image.
+- **`ttk::style layout` has a limit of 100 levels of `-children`**. A layout past it gives the error "Invalid -children value: more than 100 levels". Before, a layout with thousands of levels, or with tens of thousands of elements in one list, stopped the program.
+- **`ttk::style` cuts large sizes to the range of pixels**. A `-font`, `-borderwidth`, or `-padding` of a style and the `-padding`, `-width`, and `-height` of an image element stopped the program at sizes near 2,000,000,000.
+
 ## v1.0.0-beta.27 (2026-12-22)
 
 **Warning:** at the level 9.1, the default, `cget` gives some sizes in points or millimeters when the script did not set them, as Tk 9.1 does: `75p` for `-length` of a scale, and `3m` for `-padx` of a button under the classic look. A script that computes with such a value gets an error. Use `winfo pixels`, as in `winfo pixels .s [.s cget -length]`, or the level 8.6 (`--tcl 8.6`), where a scale and a scrollbar give pixels.
