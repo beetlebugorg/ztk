@@ -997,7 +997,10 @@ fn mainHost(init: std.process.Init) !void {
                         chromium = true;
                         continue;
                     }
-                    allow_bits |= ztcl.interp.Capability.parse(n) orelse fail(err, "ztk: unknown capability in \"{s}\"\n", .{args[i]});
+                    allow_bits |= ztcl.interp.Capability.parse(n) orelse {
+                        ztk.clihint.unknownCapability(err, n) catch {};
+                        fail(err, "", .{});
+                    };
                 }
             }
         } else if (ztcl.limitflags.isFlag(a)) {
@@ -1176,7 +1179,7 @@ fn mainHost(init: std.process.Init) !void {
             break;
         } else if (a.len > 1 and a[0] == '-' and script == null) {
             // A usage error has the exit code 2.
-            err.print("ztk: unknown flag {s}\n{s}", .{ a, usage }) catch {};
+            ztk.clihint.unknownFlag(err, usage, a) catch {};
             err.flush() catch {};
             std.process.exit(2);
         } else {
