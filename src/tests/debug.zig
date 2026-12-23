@@ -84,7 +84,7 @@ test "debug: the computed style" {
     defer h.deinit();
     _ = try h.eval("ztk::style add {Button.t { padding: 4px 12px; border: 1px solid #102030; border-radius: 3px; background-color: #ffffff; outline: 2px solid #e4d8cf; box-shadow: inset 0 -1px 4px 0 rgba(70,35,15,0.14); }}; button .b -text x; ztk::class .b add t; pack .b; update");
     try t.expectEqualStrings("{1.0 1.0 1.0 1.0} {4.0 12.0 4.0 12.0} {3.0 3.0 3.0 3.0}", try h.eval("set s [ztk::debug style .b]; list [dict get $s border] [dict get $s padding] [dict get $s radius]"));
-    try t.expectEqualStrings("#ffffffff #102030ff 2.0 0.0 #e4d8cfff", try h.eval("join [concat [dict get $s background] [dict get $s border-color] [dict get $s outline]]"));
+    try t.expectEqualStrings("#ffffffff #102030ff 2.0 1.0 #e4d8cfff", try h.eval("join [concat [dict get $s background] [dict get $s border-color] [dict get $s outline]]"));
     try t.expectEqualStrings("0.0 -1.0 4.0 0.0 1", try h.eval("lassign [dict get $s shadow] dx dy b sp c in; list $dx $dy $b $sp $in"));
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::debug style .nope"));
 }

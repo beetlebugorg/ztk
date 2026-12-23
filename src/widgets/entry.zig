@@ -453,6 +453,7 @@ pub fn configured(w: *Widget, changed_list: []const usize) ztcl.Error!void {
                 w.state.disabled = w.opts[i].value == .word and w.opts[i].value.word == 0;
                 w.state.readonly = isReadonly(w);
             }
+            focus.refresh(w);
             if (!isNormal(w)) cancelTimer(w, d);
         } else if (std.mem.eql(u8, name, "-validate")) {
             d.mode = if (w.opts[i].value == .word) @fromBackingInt(@intCast(w.opts[i].value.word)) else .none;

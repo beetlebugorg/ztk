@@ -16,7 +16,8 @@ fn pseudoMatches(p: parse.Pseudo, w: *const Widget) bool {
     return switch (p) {
         .hover => w.state.hover,
         .active => w.state.pressed,
-        .focus, .focus_visible => w.state.focus,
+        .focus => w.state.focus,
+        .focus_visible => w.state.focus_visible,
         .disabled => w.state.disabled,
         .checked => w.state.selected,
         .read_only => w.state.readonly,

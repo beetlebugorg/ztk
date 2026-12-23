@@ -476,6 +476,7 @@ test {
         _ = wm;
         _ = @import("tests/bind.zig");
         _ = @import("tests/focus.zig");
+        _ = @import("tests/focus_visible.zig");
         _ = @import("tests/button.zig");
         _ = @import("tests/photo.zig");
         _ = @import("tests/external.zig");
