@@ -14,8 +14,8 @@
 # for the tests.
 #
 # `indirect PATH ...` names files with tests that src/ztk.zig does not
-# import by name. Their tests run only when the program of the tests uses
-# the file, and the tests of a file that only src/main.zig uses never run.
+# import by name: the rasterizer has a test program of its own, and the
+# test of src/pi.zig, the root of a program with no system, does not run.
 #
 # build.zig reads the table for `zig build test -Dtest-area=NAME`, and
 # tools/test.tcl reads it to find the area of a changed file.
@@ -135,7 +135,7 @@ app         src/tkload.zig src/splash.zig
 app         src/library/tk.tcl src/library/tklib/ src/library/permissions.tcl
 app         src/library/code_claude.tcl src/scriptpaths.zig src/main.zig
 app         src/tests/hub.zig src/tests/childapp.zig src/tests/capask.zig
-app         src/tests/splash.zig
+app         src/tests/splash.zig src/userdirs.zig
 
 desk        src/dnd.zig src/clipboard.zig src/dialogs.zig src/filedialog.zig
 desk        src/document.zig src/documents.zig src/recent.zig src/recents.zig
@@ -197,11 +197,4 @@ also style  examples/platform-gallery.tcl
 also bundle docs/web-port.md tests/wasm/
 also api    tools/api-gen/
 
-indirect src/main.zig src/pi.zig src/runproject.zig
-indirect src/bundle/imagecmd.zig src/bundle/pifirmware.zig
-indirect src/bundle/piimage.zig src/bundle/runtimecmd.zig
-indirect src/bundle/webapp.zig src/bundle/webcheck.zig
-indirect src/bundle/webserve.zig src/bundle/webzip.zig
-indirect src/platform/direct_perf.zig src/platform/apple/
-indirect src/platform/ios/ src/platform/macos/macdrag.zig src/sys/wic.zig
-indirect src/base/codecs/heif_apple.zig src/render/raster/
+indirect src/pi.zig src/render/raster/
