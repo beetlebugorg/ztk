@@ -14,6 +14,7 @@ const cpu = @import("../render/cpu.zig");
 const png = @import("../base/png.zig");
 const r = @import("../render/renderer.zig");
 const atlas_mod = @import("../text/atlas.zig");
+const external = @import("../text/external.zig");
 const mtl = if (build_options.appkit) @import("../render/metal.zig") else @import("../render/metal_off.zig");
 const scene_tests = @import("scene.zig");
 const text_tests = @import("text.zig");
@@ -393,11 +394,67 @@ fn extTexel(x: usize, y: usize) [4]u8 {
 fn moveExt(ui: *atlas_mod.Atlas, rs: *atlas_mod.Atlas, seen: *u32) !void {
     var patches: std.ArrayListUnmanaged(scene_mod.AtlasPatch) = .empty;
     defer {
-        for (patches.items) |p| t.allocator.free(p.bytes);
+        for (patches.items) |p| p.deinit(t.allocator);
         patches.deinit(t.allocator);
     }
     try ui.takePatchesFor(t.allocator, &patches, seen);
     for (patches.items) |p| try rs.applyPatch(p);
+}
+
+fn keepTexture(_: *external.Texture) void {}
+
+test "metal: textures of the program show each pixel with no copy" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    const w = 320;
+    const h = 200;
+    var ui = atlas_mod.Atlas.init(t.allocator);
+    defer ui.deinit();
+    var rs = atlas_mod.Atlas.init(t.allocator);
+    defer rs.deinit();
+    var seen: u32 = atlas_mod.Atlas.seen_none;
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(w, h);
+    var b = scene_mod.Builder.init(t.allocator, &s, 1);
+    try b.external(.{ .x = 0, .y = 0, .w = w, .h = h }, 4, w, h, 1);
+    const target = try v.createOffscreen(w, h);
+    defer v.destroyTarget(target);
+    var img = try newImage(w, h);
+    defer t.allocator.free(img.pixels);
+    var want = try newImage(w, h);
+    defer t.allocator.free(want.pixels);
+    // The renderer draws the pictures itself, into two other targets.
+    var made: [2]*mtl.Target = undefined;
+    var tex: [2]external.Texture = undefined;
+    for (&made, &tex) |*m, *x| {
+        m.* = try v.createOffscreen(w, h);
+        x.* = .init(w, h, .{ .metal = @ptrCast(m.*.texture) }, keepTexture);
+    }
+    defer for (made) |m| v.destroyTarget(m);
+    var none = atlas_mod.Atlas.init(t.allocator);
+    defer none.deinit();
+    for (0..4) |step| {
+        const k = step % 2;
+        var pic: Scene = .{};
+        defer pic.deinit(t.allocator);
+        pic.reset(w, h);
+        var pb = scene_mod.Builder.init(t.allocator, &pic, 1);
+        for (0..32) |i| try pb.box(.{ .x = @intCast(i * 10), .y = 0, .w = 10, .h = h }, .{ .fill = .{ .r = @intCast(i * 7 + step), .g = @intCast(255 - i * 8), .b = @intCast(step * 60), .a = 255 } });
+        try t.expect(tex[k].idle());
+        v.setTarget(made[k]);
+        try v.draw(&pic, &none);
+        try v.readPixels(made[k], &want);
+        try ui.ext.show(t.allocator, 4, &tex[k]);
+        try moveExt(&ui, &rs, &seen);
+        v.syncExternals(&rs);
+        try t.expect(!tex[k].refused.load(.acquire));
+        v.setTarget(target);
+        try v.draw(&s, &rs);
+        try v.readPixels(target, &img);
+        try t.expectEqualSlices(u8, want.pixels, img.pixels);
+    }
+    try t.expectEqual(@as(usize, 1), v.exts.items.len);
 }
 
 test "metal: an external image of 1920x1200 at scale 2 shows each pixel, and a change uploads its part" {

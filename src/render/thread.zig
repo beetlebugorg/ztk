@@ -23,6 +23,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const external = @import("../text/external.zig");
 const scene = @import("../scene.zig");
 const Frame = scene.Frame;
 const host = @import("../sys/host.zig");
@@ -209,6 +210,7 @@ pub const RenderThread = struct {
             // The patches of the replaced frame come first.
             if (f.patches.insertSlice(r.gpa, 0, old.patches.items)) |_| {
                 old.patches.clearRetainingCapacity();
+                external.dropReplaced(r.gpa, &f.patches);
                 // The new frame shows the input of the replaced one too.
                 if (old.input_us != 0 and (f.input_us == 0 or old.input_us < f.input_us)) f.input_us = old.input_us;
                 _ = r.replaced.fetchAdd(1, .monotonic);
@@ -250,6 +252,7 @@ pub const RenderThread = struct {
                 return;
             };
             old.patches.clearRetainingCapacity();
+            external.dropReplaced(r.gpa, &f.patches);
             if (old.input_us != 0 and (f.input_us == 0 or old.input_us < f.input_us)) f.input_us = old.input_us;
             _ = r.replaced.fetchAdd(1, .monotonic);
             r.pushFree(old);
@@ -400,6 +403,7 @@ pub const RenderThread = struct {
         r.target.draw(r.target.ctx, f) catch {
             _ = r.errors.fetchAdd(1, .monotonic);
         };
+        f.releaseTextures();
         const t1 = host.nowUs();
         if (r.samples) |g| g.draw_us[r.draw_count % g.draw_us.len] = t1 - t0;
         if (f.input_us != 0) {

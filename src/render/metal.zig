@@ -33,8 +33,9 @@ const Kind = scene_mod.Kind;
 const Atlas = @import("../text/atlas.zig").Atlas;
 const external = @import("../text/external.zig");
 
-/// The texture of an external image.
-const ExtTexture = struct { id: u32, w: u32, h: u32, texture: Id };
+/// The texture of an external image. `serial` is the `Texture.serial` of a
+/// texture of the program, or 0.
+const ExtTexture = struct { id: u32, w: u32, h: u32, texture: Id, serial: u64 = 0 };
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
 const meshgpu = @import("meshgpu.zig");
@@ -676,7 +677,7 @@ pub const Metal = struct {
         while (k < m.exts.items.len) {
             const e = m.exts.items[k];
             const keep = for (ext.images.items) |im| {
-                if (im.id == e.id and im.w == e.w and im.h == e.h) break true;
+                if (im.id == e.id and im.w == e.w and im.h == e.h and (im.tex != null) == (e.serial != 0)) break true;
             } else false;
             if (keep) {
                 k += 1;
@@ -686,6 +687,10 @@ pub const Metal = struct {
             }
         }
         for (ext.images.items, 0..) |im, i| {
+            if (im.tex) |tex| {
+                if (ext.takeDirty(i) != null) m.showShared(im.id, tex) catch tex.refused.store(true, .release);
+                continue;
+            }
             const have = m.extTexture(im.id) != null;
             if (!have) {
                 const desc = objc.call(fn (objc.Class, Sel, usize, usize, usize, bool) callconv(.c) Id, objc.class("MTLTextureDescriptor").?, "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", .{ pixel_rgba8, im.w, im.h, false });
@@ -701,6 +706,27 @@ pub const Metal = struct {
                 uploadPart(m.extTexture(im.id).?, im, d);
             }
         }
+    }
+
+    /// Makes the `MTLTexture` of TEX the texture of image `id`, with no
+    /// copy. The last draw has ended, so the GPU reads no old one.
+    fn showShared(m: *Metal, id: u32, tex: *const external.Texture) !void {
+        const h: Id = switch (tex.handle) {
+            .metal => |h| @ptrCast(@alignCast(h)),
+            else => return error.OtherApi,
+        };
+        // A texture works only on its own device.
+        if (call(Id, h, "device", .{}) != m.device) return error.OtherDevice;
+        for (m.exts.items) |*e| if (e.id == id) {
+            if (e.serial == tex.serial) return;
+            _ = call(Id, h, "retain", .{});
+            objc.release(e.texture);
+            e.texture = h;
+            e.serial = tex.serial;
+            return;
+        };
+        try m.exts.append(m.gpa, .{ .id = id, .w = tex.w, .h = tex.h, .texture = h, .serial = tex.serial });
+        _ = call(Id, h, "retain", .{});
     }
 
     /// Copies the part D (x0, y0, x1, y1) of an external image to its texture.

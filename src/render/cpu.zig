@@ -490,11 +490,14 @@ fn pagesOf(scene: *const Scene, atlas_ptr: ?*const anyopaque, exts: *[max_exts]r
         // The copies of a render side, or the pixels that the owners gave on
         // the UI side, for a draw of the UI thread such as `ztk::snapshot`.
         var n: usize = 0;
-        for (a.ext.images.items) |im| if (n < max_exts) {
+        for (a.ext.images.items) |im| if (im.tex) |tex| {
+            // The CPU cannot read a texture of the program.
+            tex.refused.store(true, .release);
+        } else if (n < max_exts) {
             exts[n] = .{ .id = im.id, .w = im.w, .h = im.h, .pixels = im.pixels.ptr };
             n += 1;
         };
-        for (a.ext.live.items) |im| if (n < max_exts) {
+        for (a.ext.live.items) |im| if (n < max_exts and im.pixels.len > 0) {
             exts[n] = .{ .id = im.id, .w = im.w, .h = im.h, .pixels = im.pixels.ptr };
             n += 1;
         };
