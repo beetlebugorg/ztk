@@ -146,10 +146,30 @@ pub const table = [_]Entry{
     .{ "toplevel", "-highlightcolor", "SystemWindowFrame" },
 };
 
+/// The default that `configure` lists in wish 9.1 on Windows where it is
+/// not the value of a new widget: a menu of Tk 9.1 lists the defaults 0
+/// and TkMenuFont, and gets the border and the font of the menus of the
+/// system when it is made (the value table above).
+pub const listed9 = [_]Entry{
+    .{ "menu", "-activeborderwidth", "0" },
+    .{ "menu", "-borderwidth", "0" },
+    .{ "menu", "-font", "TkMenuFont" },
+};
+
 /// The default on Windows of option `opt` of the widgets of `class`, or
 /// null when it is the default of X11.
 pub fn find(class: []const u8, opt: []const u8) ?[]const u8 {
-    for (table) |e| {
+    return findIn(&table, class, opt);
+}
+
+/// The default that `configure` lists in Tcl 9 on Windows, or null when it
+/// is the one of `find`.
+pub fn findListed9(class: []const u8, opt: []const u8) ?[]const u8 {
+    return findIn(&listed9, class, opt);
+}
+
+fn findIn(entries: []const Entry, class: []const u8, opt: []const u8) ?[]const u8 {
+    for (entries) |e| {
         if (std.mem.eql(u8, e[0], class) and std.mem.eql(u8, e[1], opt)) return e[2];
     }
     return null;

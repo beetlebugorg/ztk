@@ -537,6 +537,20 @@ test "options: the other defaults of the classic widgets of win32 (ztk#2400)" {
     try t.expectEqualStrings("1", try h.eval("scale .s2 -highlightthickness 2; expr {[winfo reqheight .s] == [winfo reqheight .s2]}"));
 }
 
+test "options: configure of a menu of win32 in Tcl 9 lists the defaults of wish 9.1 (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; ztk::style theme classic; menu .m");
+    // Tcl 8.6 lists the value of a new menu.
+    try t.expectEqualStrings("{-borderwidth borderWidth BorderWidth 1 1} {-font font Font {{Segoe UI} 9} {{Segoe UI} 9}}", try h.eval("list [.m configure -borderwidth] [.m configure -font]"));
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("{-activeborderwidth activeBorderWidth BorderWidth 0 1} {-borderwidth borderWidth BorderWidth 0 1} {-font font Font TkMenuFont {{Segoe UI} 9}}", try h.eval("list [.m configure -activeborderwidth] [.m configure -borderwidth] [.m configure -font]"));
+    // On X11 the menu keeps the defaults of X11.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; menu .x");
+    try t.expectEqualStrings("{-font font Font TkMenuFont TkMenuFont}", try h.eval("list [.x configure -font]"));
+}
+
 test "options: a widget made before the classic look takes the defaults of win32 at the change (ztk#2400)" {
     var h: Harness = undefined;
     try h.init();

@@ -1026,9 +1026,20 @@ pub fn defaultOf(sp: Spec, it: *const ztcl.Interp) []const u8 {
 /// The default of Tk on Windows of an option of a classic widget, with the
 /// classic theme and the windowing system win32, or null.
 fn winDefault(w: *Widget, sp: Spec) ?[]const u8 {
-    if (w.class.ttk or !w.app.classic_look) return null;
-    if (!std.mem.eql(u8, @import("wm.zig").windowingOf(w.app), "win32")) return null;
+    if (!isWin32Classic(w)) return null;
     return @import("widgets/windefaults.zig").find(w.class.command, sp.name);
+}
+
+/// The default that `configure` lists for an option of a classic widget on
+/// Windows in Tcl 9, where wish 9.1 lists another value than the one that
+/// a new widget gets, or null.
+fn winListed(w: *Widget, sp: Spec, it: *const ztcl.Interp) ?[]const u8 {
+    if (!it.tcl9() or !isWin32Classic(w)) return null;
+    return @import("widgets/windefaults.zig").findListed9(w.class.command, sp.name);
+}
+
+fn isWin32Classic(w: *Widget) bool {
+    return !w.class.ttk and w.app.classic_look and std.mem.eql(u8, @import("wm.zig").windowingOf(w.app), "win32");
 }
 
 /// The default of an option of widget `w`: that of Windows, else
@@ -1044,7 +1055,7 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
         const to = if (w.class.synonym_db_name) w.class.specs[try resolve(it, w.class.specs, i)].db_name else sp.target;
         return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = to } });
     }
-    const default = sp.listed_default orelse winDefault(w, sp) orelse classicOf(w, sp) orelse defaultOf(sp, it);
+    const default = sp.listed_default orelse winListed(w, sp, it) orelse winDefault(w, sp) orelse classicOf(w, sp) orelse defaultOf(sp, it);
     return ztcl.value.newList(a, &.{
         .{ .str = sp.name },
         .{ .str = sp.db_name },

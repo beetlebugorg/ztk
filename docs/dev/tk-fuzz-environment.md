@@ -61,4 +61,19 @@ X11 are of the host there too. Six more come from the scaling and the
 metrics of Windows: `cget -width` of a scrollbar, where wish gives
 the width of a scroll bar of the system, and in wish 8.6 `cget -width`
 and `-height` of a canvas and `cget -padx` and `-pady` of a menubutton,
-which wish 8.6 gives in pixels at the scaling of the screen.
+which wish 8.6 gives in pixels at the scaling of the screen. These are of
+the host on Windows too:
+
+- `configure` of a menubutton in wish 8.6 lists the same `-padx` and
+  `-pady` in pixels.
+- `coords` of a classic scale: x comes from the width of the value text
+  in the font of Windows, as the table of the fonts above says.
+- `winfo rootx .`, `winfo rooty .`, and `wm minsize .` come from the window
+  manager of Windows: the place of the window on the screen, and the
+  width of its title bar.
+- The errorcode of a value that is no integer, at the level 8.6 (175
+  calls, such as `button .w -height x`). Tcl 8.6.16 gives `TCL VALUE
+  NUMBER` on Windows and `TCL VALUE INTEGER` on Linux. ztcl gives one
+  answer on each host, the one of Linux, so that a script does not get
+  another errorcode on another system. At the level 9.1 both give
+  `TCL VALUE NUMBER`.

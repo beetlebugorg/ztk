@@ -550,6 +550,19 @@ test "toplevel: -use after the creation on win32 in Tk 8.6" {
     _ = try h.eval("destroy .t; unset ::ztk::priv::windowingsystem");
 }
 
+// ztk#2400: Tk on Windows names a window of -use that does not exist when
+// a toplevel is made: "doesn't exist" in 8.6, "does not exist" in 9.1.
+test "toplevel: -use of a window that does not exist, at the creation on win32" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    try t.expectEqualStrings("{window \"1\" doesn't exist} {TK EMBED EXIST}", try h.eval("catch {toplevel .w -use 1} m o; list $m [dict get $o -errorcode]"));
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("{window \"1\" does not exist} {TK EMBED EXIST}", try h.eval("catch {toplevel .w -use 1} m o; list $m [dict get $o -errorcode]"));
+    _ = try h.eval("unset ::ztk::priv::windowingsystem");
+}
+
 // ztk#1851: Tk on Windows makes the box of a rectangle or an oval with no
 // outline 1 pixel larger at each side (canvRect-5.1).
 test "canvas: the box of a rectangle with no outline on win32" {

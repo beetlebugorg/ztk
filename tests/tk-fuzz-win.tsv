@@ -57,8 +57,8 @@
 8.6		toplevel .w -screen {}	crc:1619565830	same
 8.6	toplevel	.w cget -screen	crc:4291182041	same
 8.6		toplevel .w -use x	crc:3868657917	same
-8.6		toplevel .w -use 1	1 {window "1" does not exist} {TK EMBED EXIST}	differs
-8.6		toplevel .w -use -1	1 {window "-1" does not exist} {TK EMBED EXIST}	differs
+8.6		toplevel .w -use 1	crc:1520219501	same
+8.6		toplevel .w -use -1	crc:2760438560	same
 8.6		toplevel .w -use {}	crc:1619565830	same
 8.6	toplevel	.w cget -use	crc:4291182041	same
 8.6		toplevel .w -background red	crc:1619565830	same
@@ -560,7 +560,7 @@
 8.6		winfo rootx 1c	crc:3656295977	same
 8.6		winfo rootx -3	crc:1086127588	same
 8.6		winfo rootx .w	crc:1680405830	same
-8.6		winfo rootx .	0 0 {}	differs
+8.6		winfo rootx .	0 0 {}	environment
 8.6		winfo rooty	crc:1724710148	same
 8.6		winfo rooty {}	crc:434440757	same
 8.6		winfo rooty x	crc:2485008957	same
@@ -575,7 +575,7 @@
 8.6		winfo rooty 1c	crc:3656295977	same
 8.6		winfo rooty -3	crc:1086127588	same
 8.6		winfo rooty .w	crc:1680405830	same
-8.6		winfo rooty .	0 0 {}	differs
+8.6		winfo rooty .	0 0 {}	environment
 8.6		winfo screen	crc:890447895	same
 8.6		winfo screen {}	crc:434440757	same
 8.6		winfo screen x	crc:2485008957	same
@@ -1220,7 +1220,7 @@
 8.6		wm minsize 1c	crc:3656295977	same
 8.6		wm minsize -3	crc:1086127588	same
 8.6		wm minsize .w	crc:1680405830	same
-8.6		wm minsize .	0 {1 1} {}	differs
+8.6		wm minsize .	0 {1 1} {}	environment
 8.6		wm overrideredirect	crc:2141927528	same
 8.6		wm overrideredirect {}	crc:434440757	same
 8.6		wm overrideredirect x	crc:2485008957	same
@@ -1428,7 +1428,7 @@
 8.6	button	.w cget -disabledforeground	crc:2336791759	same
 8.6		button .w -font {Helvetica 12}	crc:1619565830	same
 8.6		button .w -font {}	crc:3091329830	same
-8.6		button .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		button .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	button	.w cget -font	crc:3812271271	same
 8.6		button .w -foreground red	crc:1619565830	same
 8.6		button .w -foreground #123456	crc:1619565830	same
@@ -1437,8 +1437,8 @@
 8.6	button	.w cget -foreground	crc:3555729238	same
 8.6		button .w -height 3	crc:1619565830	same
 8.6		button .w -height -1	crc:1619565830	same
-8.6		button .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		button .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		button .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		button .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	button	.w cget -height	crc:1583389431	same
 8.6		button .w -highlightbackground red	crc:1619565830	same
 8.6		button .w -highlightbackground #123456	crc:1619565830	same
@@ -1488,13 +1488,13 @@
 8.6	button	.w cget -relief	crc:1654175546	same
 8.6		button .w -repeatdelay 3	crc:1619565830	same
 8.6		button .w -repeatdelay -1	crc:1619565830	same
-8.6		button .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		button .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		button .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		button .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	button	.w cget -repeatdelay	crc:1583389431	same
 8.6		button .w -repeatinterval 3	crc:1619565830	same
 8.6		button .w -repeatinterval -1	crc:1619565830	same
-8.6		button .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		button .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		button .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		button .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	button	.w cget -repeatinterval	crc:1583389431	same
 8.6		button .w -state normal	crc:1619565830	same
 8.6		button .w -state disabled	crc:1619565830	same
@@ -1517,13 +1517,13 @@
 8.6	button	.w cget -textvariable	crc:4291182041	same
 8.6		button .w -underline 3	crc:1619565830	same
 8.6		button .w -underline -1	crc:1619565830	same
-8.6		button .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		button .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		button .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		button .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	button	.w cget -underline	crc:2572673079	same
 8.6		button .w -width 3	crc:1619565830	same
 8.6		button .w -width -1	crc:1619565830	same
-8.6		button .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		button .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		button .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		button .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	button	.w cget -width	crc:1583389431	same
 8.6		button .w -wraplength 10	crc:1619565830	same
 8.6		button .w -wraplength 1c	crc:1619565830	same
@@ -1617,7 +1617,7 @@
 8.6	checkbutton	.w cget -disabledforeground	crc:2336791759	same
 8.6		checkbutton .w -font {Helvetica 12}	crc:1619565830	same
 8.6		checkbutton .w -font {}	crc:3091329830	same
-8.6		checkbutton .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		checkbutton .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	checkbutton	.w cget -font	crc:3812271271	same
 8.6		checkbutton .w -foreground red	crc:1619565830	same
 8.6		checkbutton .w -foreground #123456	crc:1619565830	same
@@ -1626,8 +1626,8 @@
 8.6	checkbutton	.w cget -foreground	crc:2076810565	same
 8.6		checkbutton .w -height 3	crc:1619565830	same
 8.6		checkbutton .w -height -1	crc:1619565830	same
-8.6		checkbutton .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		checkbutton .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		checkbutton .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		checkbutton .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	checkbutton	.w cget -height	crc:1583389431	same
 8.6		checkbutton .w -highlightbackground red	crc:1619565830	same
 8.6		checkbutton .w -highlightbackground #123456	crc:1619565830	same
@@ -1734,8 +1734,8 @@
 8.6	checkbutton	.w cget -tristatevalue	crc:4291182041	same
 8.6		checkbutton .w -underline 3	crc:1619565830	same
 8.6		checkbutton .w -underline -1	crc:1619565830	same
-8.6		checkbutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		checkbutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		checkbutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		checkbutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	checkbutton	.w cget -underline	crc:2572673079	same
 8.6		checkbutton .w -variable x	crc:1619565830	same
 8.6		checkbutton .w -variable 1	crc:1619565830	same
@@ -1744,8 +1744,8 @@
 8.6	checkbutton	.w cget -variable	crc:1487141491	same
 8.6		checkbutton .w -width 3	crc:1619565830	same
 8.6		checkbutton .w -width -1	crc:1619565830	same
-8.6		checkbutton .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		checkbutton .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		checkbutton .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		checkbutton .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	checkbutton	.w cget -width	crc:1583389431	same
 8.6		checkbutton .w -wraplength 10	crc:1619565830	same
 8.6		checkbutton .w -wraplength 1c	crc:1619565830	same
@@ -1864,7 +1864,7 @@
 8.6	entry	.w cget -exportselection	crc:3873242514	same
 8.6		entry .w -font {Helvetica 12}	crc:1619565830	same
 8.6		entry .w -font {}	crc:3091329830	same
-8.6		entry .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		entry .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	entry	.w cget -font	crc:473905229	same
 8.6		entry .w -foreground red	crc:1619565830	same
 8.6		entry .w -foreground #123456	crc:1619565830	same
@@ -1900,13 +1900,13 @@
 8.6	entry	.w cget -insertborderwidth	crc:1583389431	same
 8.6		entry .w -insertofftime 3	crc:1619565830	same
 8.6		entry .w -insertofftime -1	crc:1619565830	same
-8.6		entry .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		entry .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		entry .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		entry .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	entry	.w cget -insertofftime	crc:646212592	same
 8.6		entry .w -insertontime 3	crc:1619565830	same
 8.6		entry .w -insertontime -1	crc:1619565830	same
-8.6		entry .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		entry .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		entry .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		entry .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	entry	.w cget -insertontime	crc:1984559683	same
 8.6		entry .w -insertwidth 10	crc:1619565830	same
 8.6		entry .w -insertwidth 1c	crc:1619565830	same
@@ -1985,8 +1985,8 @@
 8.6	entry	.w cget -validatecommand	crc:4291182041	same
 8.6		entry .w -width 3	crc:1619565830	same
 8.6		entry .w -width -1	crc:1619565830	same
-8.6		entry .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		entry .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		entry .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		entry .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	entry	.w cget -width	crc:3277555457	same
 8.6		entry .w -xscrollcommand x	crc:1619565830	same
 8.6		entry .w -xscrollcommand 1	crc:1619565830	same
@@ -2314,7 +2314,7 @@
 8.6	label	.w cget -disabledforeground	crc:2336791759	same
 8.6		label .w -font {Helvetica 12}	crc:1619565830	same
 8.6		label .w -font {}	crc:3091329830	same
-8.6		label .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		label .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	label	.w cget -font	crc:3812271271	same
 8.6		label .w -foreground red	crc:1619565830	same
 8.6		label .w -foreground #123456	crc:1619565830	same
@@ -2323,8 +2323,8 @@
 8.6	label	.w cget -foreground	crc:3555729238	same
 8.6		label .w -height 3	crc:1619565830	same
 8.6		label .w -height -1	crc:1619565830	same
-8.6		label .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		label .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		label .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		label .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	label	.w cget -height	crc:1583389431	same
 8.6		label .w -highlightbackground red	crc:1619565830	same
 8.6		label .w -highlightbackground #123456	crc:1619565830	same
@@ -2392,13 +2392,13 @@
 8.6	label	.w cget -textvariable	crc:4291182041	same
 8.6		label .w -underline 3	crc:1619565830	same
 8.6		label .w -underline -1	crc:1619565830	same
-8.6		label .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		label .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		label .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		label .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	label	.w cget -underline	crc:2572673079	same
 8.6		label .w -width 3	crc:1619565830	same
 8.6		label .w -width -1	crc:1619565830	same
-8.6		label .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		label .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		label .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		label .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	label	.w cget -width	crc:1583389431	same
 8.6		label .w -wraplength 10	crc:1619565830	same
 8.6		label .w -wraplength 1c	crc:1619565830	same
@@ -2424,7 +2424,7 @@
 8.6	labelframe	.w cget -class	crc:3728911348	same
 8.6		labelframe .w -font {Helvetica 12}	crc:1619565830	same
 8.6		labelframe .w -font {}	crc:3091329830	same
-8.6		labelframe .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		labelframe .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	labelframe	.w cget -font	crc:3812271271	same
 8.6		labelframe .w -foreground red	crc:1619565830	same
 8.6		labelframe .w -foreground #123456	crc:1619565830	same
@@ -2554,7 +2554,7 @@
 8.6	listbox	.w cget -exportselection	crc:3873242514	same
 8.6		listbox .w -font {Helvetica 12}	crc:1619565830	same
 8.6		listbox .w -font {}	crc:3091329830	same
-8.6		listbox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		listbox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w cget -font	crc:3812271271	same
 8.6		listbox .w -foreground red	crc:1619565830	same
 8.6		listbox .w -foreground #123456	crc:1619565830	same
@@ -2563,8 +2563,8 @@
 8.6	listbox	.w cget -foreground	crc:3555729238	same
 8.6		listbox .w -height 3	crc:1619565830	same
 8.6		listbox .w -height -1	crc:1619565830	same
-8.6		listbox .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		listbox .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		listbox .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		listbox .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w cget -height	crc:2231107025	same
 8.6		listbox .w -highlightbackground red	crc:1619565830	same
 8.6		listbox .w -highlightbackground #123456	crc:1619565830	same
@@ -2637,8 +2637,8 @@
 8.6	listbox	.w cget -takefocus	crc:4291182041	same
 8.6		listbox .w -width 3	crc:1619565830	same
 8.6		listbox .w -width -1	crc:1619565830	same
-8.6		listbox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		listbox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		listbox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		listbox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w cget -width	crc:3277555457	same
 8.6		listbox .w -xscrollcommand x	crc:1619565830	same
 8.6		listbox .w -xscrollcommand 1	crc:1619565830	same
@@ -2799,20 +2799,20 @@
 8.6	listbox	.w itemconfigure .w	crc:2706182140	same
 8.6	listbox	.w itemconfigure .	crc:3498717826	same
 8.6	listbox	.w nearest	crc:2402691894	same
-8.6	listbox	.w nearest {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	differs
-8.6	listbox	.w nearest x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6	listbox	.w nearest {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	environment
+8.6	listbox	.w nearest x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w nearest 99999999999999999999	crc:1532354802	same
-8.6	listbox	.w nearest 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
+8.6	listbox	.w nearest 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w nearest -1	crc:2572673079	same
-8.6	listbox	.w nearest end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	differs
-8.6	listbox	.w nearest hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	differs
-8.6	listbox	.w nearest -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	differs
-8.6	listbox	.w nearest red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	differs
+8.6	listbox	.w nearest end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	environment
+8.6	listbox	.w nearest hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	environment
+8.6	listbox	.w nearest -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	environment
+8.6	listbox	.w nearest red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w nearest 10	crc:2572673079	same
-8.6	listbox	.w nearest 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	differs
+8.6	listbox	.w nearest 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w nearest -3	crc:2572673079	same
-8.6	listbox	.w nearest .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	differs
-8.6	listbox	.w nearest .	1 {expected integer but got "."} {TCL VALUE INTEGER}	differs
+8.6	listbox	.w nearest .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	environment
+8.6	listbox	.w nearest .	1 {expected integer but got "."} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w scan	crc:2444045107	same
 8.6	listbox	.w scan {}	crc:2444045107	same
 8.6	listbox	.w scan x	crc:2444045107	same
@@ -2874,20 +2874,20 @@
 8.6	listbox	.w size .w	crc:1225649702	same
 8.6	listbox	.w size .	crc:1225649702	same
 8.6	listbox	.w xview	crc:3817236668	same
-8.6	listbox	.w xview {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	differs
-8.6	listbox	.w xview x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6	listbox	.w xview {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	environment
+8.6	listbox	.w xview x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w xview 99999999999999999999	crc:1532354802	same
-8.6	listbox	.w xview 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
+8.6	listbox	.w xview 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w xview -1	crc:4291182041	same
-8.6	listbox	.w xview end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	differs
-8.6	listbox	.w xview hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	differs
-8.6	listbox	.w xview -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	differs
-8.6	listbox	.w xview red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	differs
+8.6	listbox	.w xview end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	environment
+8.6	listbox	.w xview hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	environment
+8.6	listbox	.w xview -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	environment
+8.6	listbox	.w xview red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w xview 10	crc:4291182041	same
-8.6	listbox	.w xview 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	differs
+8.6	listbox	.w xview 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w xview -3	crc:4291182041	same
-8.6	listbox	.w xview .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	differs
-8.6	listbox	.w xview .	1 {expected integer but got "."} {TCL VALUE INTEGER}	differs
+8.6	listbox	.w xview .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	environment
+8.6	listbox	.w xview .	1 {expected integer but got "."} {TCL VALUE INTEGER}	environment
 8.6	listbox	.w yview	crc:3817236668	same
 8.6	listbox	.w yview {}	crc:3002880200	same
 8.6	listbox	.w yview x	crc:2201638494	same
@@ -2947,7 +2947,7 @@
 8.6	menu	.w cget -disabledforeground	crc:2336791759	same
 8.6		menu .w -font {Helvetica 12}	crc:1619565830	same
 8.6		menu .w -font {}	crc:3091329830	same
-8.6		menu .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		menu .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	menu	.w cget -font	crc:1566255006	same
 8.6		menu .w -foreground red	crc:1619565830	same
 8.6		menu .w -foreground #123456	crc:1619565830	same
@@ -3268,7 +3268,7 @@
 8.6	menubutton	.w cget -disabledforeground	crc:2336791759	same
 8.6		menubutton .w -font {Helvetica 12}	crc:1619565830	same
 8.6		menubutton .w -font {}	crc:3091329830	same
-8.6		menubutton .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		menubutton .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	menubutton	.w cget -font	crc:3812271271	same
 8.6		menubutton .w -foreground red	crc:1619565830	same
 8.6		menubutton .w -foreground #123456	crc:1619565830	same
@@ -3277,8 +3277,8 @@
 8.6	menubutton	.w cget -foreground	crc:3555729238	same
 8.6		menubutton .w -height 3	crc:1619565830	same
 8.6		menubutton .w -height -1	crc:1619565830	same
-8.6		menubutton .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		menubutton .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		menubutton .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		menubutton .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	menubutton	.w cget -height	crc:1583389431	same
 8.6		menubutton .w -highlightbackground red	crc:1619565830	same
 8.6		menubutton .w -highlightbackground #123456	crc:1619565830	same
@@ -3357,13 +3357,13 @@
 8.6	menubutton	.w cget -textvariable	crc:4291182041	same
 8.6		menubutton .w -underline 3	crc:1619565830	same
 8.6		menubutton .w -underline -1	crc:1619565830	same
-8.6		menubutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		menubutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		menubutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		menubutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	menubutton	.w cget -underline	crc:2572673079	same
 8.6		menubutton .w -width 3	crc:1619565830	same
 8.6		menubutton .w -width -1	crc:1619565830	same
-8.6		menubutton .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		menubutton .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		menubutton .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		menubutton .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	menubutton	.w cget -width	crc:1583389431	same
 8.6		menubutton .w -wraplength 10	crc:1619565830	same
 8.6		menubutton .w -wraplength 1c	crc:1619565830	same
@@ -3372,7 +3372,7 @@
 8.6		menubutton .w -wraplength x	crc:1286612544	same
 8.6	menubutton	.w cget -wraplength	crc:1583389431	same
 8.6	menubutton	.w	crc:1515532442	same
-8.6	menubutton	.w configure	0 crc:1458:4083021680 {}	differs
+8.6	menubutton	.w configure	0 crc:1458:4083021680 {}	environment
 8.6	menubutton	.w no_such_subcommand	crc:2158946156	same
 8.6		message .w	crc:1619565830	same
 8.6		message .w -no_such_option 1	crc:2754376312	same
@@ -3382,8 +3382,8 @@
 8.6	message	.w cget -anchor	crc:4038715783	same
 8.6		message .w -aspect 3	crc:1619565830	same
 8.6		message .w -aspect -1	crc:1619565830	same
-8.6		message .w -aspect 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		message .w -aspect x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		message .w -aspect 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		message .w -aspect x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	message	.w cget -aspect	crc:2745976203	same
 8.6		message .w -background red	crc:1619565830	same
 8.6		message .w -background #123456	crc:1619565830	same
@@ -3402,7 +3402,7 @@
 8.6	message	.w cget -cursor	crc:4291182041	same
 8.6		message .w -font {Helvetica 12}	crc:1619565830	same
 8.6		message .w -font {}	crc:3091329830	same
-8.6		message .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		message .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	message	.w cget -font	crc:3812271271	same
 8.6		message .w -foreground red	crc:1619565830	same
 8.6		message .w -foreground #123456	crc:1619565830	same
@@ -3739,7 +3739,7 @@
 8.6	radiobutton	.w cget -disabledforeground	crc:2336791759	same
 8.6		radiobutton .w -font {Helvetica 12}	crc:1619565830	same
 8.6		radiobutton .w -font {}	crc:3091329830	same
-8.6		radiobutton .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		radiobutton .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	radiobutton	.w cget -font	crc:3812271271	same
 8.6		radiobutton .w -foreground red	crc:1619565830	same
 8.6		radiobutton .w -foreground #123456	crc:1619565830	same
@@ -3748,8 +3748,8 @@
 8.6	radiobutton	.w cget -foreground	crc:2076810565	same
 8.6		radiobutton .w -height 3	crc:1619565830	same
 8.6		radiobutton .w -height -1	crc:1619565830	same
-8.6		radiobutton .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		radiobutton .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		radiobutton .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		radiobutton .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	radiobutton	.w cget -height	crc:1583389431	same
 8.6		radiobutton .w -highlightbackground red	crc:1619565830	same
 8.6		radiobutton .w -highlightbackground #123456	crc:1619565830	same
@@ -3846,8 +3846,8 @@
 8.6	radiobutton	.w cget -tristatevalue	crc:4291182041	same
 8.6		radiobutton .w -underline 3	crc:1619565830	same
 8.6		radiobutton .w -underline -1	crc:1619565830	same
-8.6		radiobutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		radiobutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		radiobutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		radiobutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	radiobutton	.w cget -underline	crc:2572673079	same
 8.6		radiobutton .w -value x	crc:1619565830	same
 8.6		radiobutton .w -value 1	crc:1619565830	same
@@ -3861,8 +3861,8 @@
 8.6	radiobutton	.w cget -variable	crc:572056165	same
 8.6		radiobutton .w -width 3	crc:1619565830	same
 8.6		radiobutton .w -width -1	crc:1619565830	same
-8.6		radiobutton .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		radiobutton .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		radiobutton .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		radiobutton .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	radiobutton	.w cget -width	crc:1583389431	same
 8.6		radiobutton .w -wraplength 10	crc:1619565830	same
 8.6		radiobutton .w -wraplength 1c	crc:1619565830	same
@@ -3966,12 +3966,12 @@
 8.6	scale	.w cget -cursor	crc:4291182041	same
 8.6		scale .w -digits 3	crc:1619565830	same
 8.6		scale .w -digits -1	crc:1619565830	same
-8.6		scale .w -digits 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		scale .w -digits x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		scale .w -digits 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		scale .w -digits x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	scale	.w cget -digits	crc:1583389431	same
 8.6		scale .w -font {Helvetica 12}	crc:1619565830	same
 8.6		scale .w -font {}	crc:3091329830	same
-8.6		scale .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		scale .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	scale	.w cget -font	crc:3812271271	same
 8.6		scale .w -foreground red	crc:1619565830	same
 8.6		scale .w -foreground #123456	crc:1619565830	same
@@ -4020,13 +4020,13 @@
 8.6	scale	.w cget -relief	crc:1008960190	same
 8.6		scale .w -repeatdelay 3	crc:1619565830	same
 8.6		scale .w -repeatdelay -1	crc:1619565830	same
-8.6		scale .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		scale .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		scale .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		scale .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	scale	.w cget -repeatdelay	crc:646212592	same
 8.6		scale .w -repeatinterval 3	crc:1619565830	same
 8.6		scale .w -repeatinterval -1	crc:1619565830	same
-8.6		scale .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		scale .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		scale .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		scale .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	scale	.w cget -repeatinterval	crc:1800194811	same
 8.6		scale .w -resolution 2.5	crc:1619565830	same
 8.6		scale .w -resolution -1	crc:1619565830	same
@@ -4085,14 +4085,14 @@
 8.6	scale	.w coords	0 {36 -18} {}	environment
 8.6	scale	.w coords {}	crc:4052014778	same
 8.6	scale	.w coords x	crc:2820171735	same
-8.6	scale	.w coords 99999999999999999999	0 {36 19} {}	differs
-8.6	scale	.w coords 1.5	0 {36 19} {}	differs
+8.6	scale	.w coords 99999999999999999999	0 {36 19} {}	environment
+8.6	scale	.w coords 1.5	0 {36 19} {}	environment
 8.6	scale	.w coords -1	0 {36 -18} {}	environment
 8.6	scale	.w coords end-1	crc:1331741513	same
 8.6	scale	.w coords hé中	crc:2937656060	same
 8.6	scale	.w coords -no_such_option	crc:3308707645	same
 8.6	scale	.w coords red	crc:716220466	same
-8.6	scale	.w coords 10	0 {36 19} {}	differs
+8.6	scale	.w coords 10	0 {36 19} {}	environment
 8.6	scale	.w coords 1c	crc:747542336	same
 8.6	scale	.w coords -3	0 {36 -18} {}	environment
 8.6	scale	.w coords .w	crc:2930381765	same
@@ -4209,13 +4209,13 @@
 8.6	scrollbar	.w cget -relief	crc:3364733620	same
 8.6		scrollbar .w -repeatdelay 3	crc:1619565830	same
 8.6		scrollbar .w -repeatdelay -1	crc:1619565830	same
-8.6		scrollbar .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		scrollbar .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		scrollbar .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		scrollbar .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	scrollbar	.w cget -repeatdelay	crc:646212592	same
 8.6		scrollbar .w -repeatinterval 3	crc:1619565830	same
 8.6		scrollbar .w -repeatinterval -1	crc:1619565830	same
-8.6		scrollbar .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		scrollbar .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		scrollbar .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		scrollbar .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	scrollbar	.w cget -repeatinterval	crc:1800194811	same
 8.6		scrollbar .w -takefocus x	crc:1619565830	same
 8.6		scrollbar .w -takefocus 1	crc:1619565830	same
@@ -4386,7 +4386,7 @@
 8.6	spinbox	.w cget -exportselection	crc:3873242514	same
 8.6		spinbox .w -font {Helvetica 12}	crc:1619565830	same
 8.6		spinbox .w -font {}	crc:3091329830	same
-8.6		spinbox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		spinbox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	spinbox	.w cget -font	crc:473905229	same
 8.6		spinbox .w -foreground red	crc:1619565830	same
 8.6		spinbox .w -foreground #123456	crc:1619565830	same
@@ -4435,13 +4435,13 @@
 8.6	spinbox	.w cget -insertborderwidth	crc:1583389431	same
 8.6		spinbox .w -insertofftime 3	crc:1619565830	same
 8.6		spinbox .w -insertofftime -1	crc:1619565830	same
-8.6		spinbox .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		spinbox .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		spinbox .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		spinbox .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	spinbox	.w cget -insertofftime	crc:646212592	same
 8.6		spinbox .w -insertontime 3	crc:1619565830	same
 8.6		spinbox .w -insertontime -1	crc:1619565830	same
-8.6		spinbox .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		spinbox .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		spinbox .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		spinbox .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	spinbox	.w cget -insertontime	crc:1984559683	same
 8.6		spinbox .w -insertwidth 10	crc:1619565830	same
 8.6		spinbox .w -insertwidth 1c	crc:1619565830	same
@@ -4475,13 +4475,13 @@
 8.6	spinbox	.w cget -readonlybackground	crc:1203062478	same
 8.6		spinbox .w -repeatdelay 3	crc:1619565830	same
 8.6		spinbox .w -repeatdelay -1	crc:1619565830	same
-8.6		spinbox .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		spinbox .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		spinbox .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		spinbox .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	spinbox	.w cget -repeatdelay	crc:998333256	same
 8.6		spinbox .w -repeatinterval 3	crc:1619565830	same
 8.6		spinbox .w -repeatinterval -1	crc:1619565830	same
-8.6		spinbox .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		spinbox .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		spinbox .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		spinbox .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	spinbox	.w cget -repeatinterval	crc:1800194811	same
 8.6		spinbox .w -selectbackground red	crc:1619565830	same
 8.6		spinbox .w -selectbackground #123456	crc:1619565830	same
@@ -4534,8 +4534,8 @@
 8.6	spinbox	.w cget -values	crc:4291182041	same
 8.6		spinbox .w -width 3	crc:1619565830	same
 8.6		spinbox .w -width -1	crc:1619565830	same
-8.6		spinbox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		spinbox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		spinbox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		spinbox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	spinbox	.w cget -width	crc:3277555457	same
 8.6		spinbox .w -wrap 1	crc:1619565830	same
 8.6		spinbox .w -wrap no	crc:1619565830	same
@@ -4820,8 +4820,8 @@
 8.6	ttk::button	.w cget -textvariable	crc:4291182041	same
 8.6		ttk::button .w -underline 3	crc:1619565830	same
 8.6		ttk::button .w -underline -1	crc:1619565830	same
-8.6		ttk::button .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::button .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::button .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		ttk::button .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::button	.w cget -underline	crc:2572673079	same
 8.6		ttk::button .w -width 3	crc:1619565830	same
 8.6		ttk::button .w -width -1	crc:1619565830	same
@@ -4963,8 +4963,8 @@
 8.6	ttk::checkbutton	.w cget -textvariable	crc:4291182041	same
 8.6		ttk::checkbutton .w -underline 3	crc:1619565830	same
 8.6		ttk::checkbutton .w -underline -1	crc:1619565830	same
-8.6		ttk::checkbutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::checkbutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::checkbutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		ttk::checkbutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::checkbutton	.w cget -underline	crc:2572673079	same
 8.6		ttk::checkbutton .w -variable x	crc:1619565830	same
 8.6		ttk::checkbutton .w -variable 1	crc:1619565830	same
@@ -5061,7 +5061,7 @@
 8.6	ttk::combobox	.w cget -exportselection	crc:3873242514	same
 8.6		ttk::combobox .w -font {Helvetica 12}	crc:1619565830	same
 8.6		ttk::combobox .w -font {}	crc:3091329830	same
-8.6		ttk::combobox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::combobox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::combobox	.w cget -font	crc:473905229	same
 8.6		ttk::combobox .w -foreground red	crc:1619565830	same
 8.6		ttk::combobox .w -foreground #123456	crc:1619565830	same
@@ -5145,8 +5145,8 @@
 8.6	ttk::combobox	.w cget -values	crc:4291182041	same
 8.6		ttk::combobox .w -width 3	crc:1619565830	same
 8.6		ttk::combobox .w -width -1	crc:1619565830	same
-8.6		ttk::combobox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::combobox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::combobox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		ttk::combobox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::combobox	.w cget -width	crc:3277555457	same
 8.6		ttk::combobox .w -xscrollcommand x	crc:1619565830	same
 8.6		ttk::combobox .w -xscrollcommand 1	crc:1619565830	same
@@ -5388,7 +5388,7 @@
 8.6	ttk::entry	.w cget -exportselection	crc:3873242514	same
 8.6		ttk::entry .w -font {Helvetica 12}	crc:1619565830	same
 8.6		ttk::entry .w -font {}	crc:3091329830	same
-8.6		ttk::entry .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::entry .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::entry	.w cget -font	crc:473905229	same
 8.6		ttk::entry .w -foreground red	crc:1619565830	same
 8.6		ttk::entry .w -foreground #123456	crc:1619565830	same
@@ -5470,8 +5470,8 @@
 8.6	ttk::entry	.w cget -validatecommand	crc:4291182041	same
 8.6		ttk::entry .w -width 3	crc:1619565830	same
 8.6		ttk::entry .w -width -1	crc:1619565830	same
-8.6		ttk::entry .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::entry .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::entry .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		ttk::entry .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::entry	.w cget -width	crc:3277555457	same
 8.6		ttk::entry .w -xscrollcommand x	crc:1619565830	same
 8.6		ttk::entry .w -xscrollcommand 1	crc:1619565830	same
@@ -5790,7 +5790,7 @@
 8.6	ttk::label	.w cget -cursor	crc:4291182041	same
 8.6		ttk::label .w -font {Helvetica 12}	crc:1619565830	same
 8.6		ttk::label .w -font {}	crc:1619565830	same
-8.6		ttk::label .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::label .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::label	.w cget -font	crc:4291182041	same
 8.6		ttk::label .w -foreground red	crc:1619565830	same
 8.6		ttk::label .w -foreground #123456	crc:1619565830	same
@@ -5846,8 +5846,8 @@
 8.6	ttk::label	.w cget -textvariable	crc:4291182041	same
 8.6		ttk::label .w -underline 3	crc:1619565830	same
 8.6		ttk::label .w -underline -1	crc:1619565830	same
-8.6		ttk::label .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::label .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::label .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		ttk::label .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::label	.w cget -underline	crc:2572673079	same
 8.6		ttk::label .w -width 3	crc:1619565830	same
 8.6		ttk::label .w -width -1	crc:1619565830	same
@@ -5967,8 +5967,8 @@
 8.6	ttk::labelframe	.w cget -text	crc:4291182041	same
 8.6		ttk::labelframe .w -underline 3	crc:1619565830	same
 8.6		ttk::labelframe .w -underline -1	crc:1619565830	same
-8.6		ttk::labelframe .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::labelframe .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::labelframe .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		ttk::labelframe .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::labelframe	.w cget -underline	crc:2572673079	same
 8.6		ttk::labelframe .w -width 10	crc:1619565830	same
 8.6		ttk::labelframe .w -width 1c	crc:1619565830	same
@@ -6091,8 +6091,8 @@
 8.6	ttk::menubutton	.w cget -textvariable	crc:4291182041	same
 8.6		ttk::menubutton .w -underline 3	crc:1619565830	same
 8.6		ttk::menubutton .w -underline -1	crc:1619565830	same
-8.6		ttk::menubutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::menubutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::menubutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		ttk::menubutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::menubutton	.w cget -underline	crc:2572673079	same
 8.6		ttk::menubutton .w -width 3	crc:1619565830	same
 8.6		ttk::menubutton .w -width -1	crc:1619565830	same
@@ -6365,10 +6365,10 @@
 8.6		ttk::panedwindow .w -cursor bad	crc:1378436803	same
 8.6	ttk::panedwindow	.w cget -cursor	crc:4291182041	same
 8.6		ttk::panedwindow .w -height 10	crc:1619565830	same
-8.6		ttk::panedwindow .w -height 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	differs
-8.6		ttk::panedwindow .w -height 2.5p	1 {expected integer but got "2.5p"} {TCL VALUE INTEGER}	differs
+8.6		ttk::panedwindow .w -height 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	environment
+8.6		ttk::panedwindow .w -height 2.5p	1 {expected integer but got "2.5p"} {TCL VALUE INTEGER}	environment
 8.6		ttk::panedwindow .w -height -3	crc:1619565830	same
-8.6		ttk::panedwindow .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::panedwindow .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::panedwindow	.w cget -height	crc:1583389431	same
 8.6		ttk::panedwindow .w -orient horizontal	crc:1619565830	same
 8.6		ttk::panedwindow .w -orient vertical	crc:1619565830	same
@@ -6385,10 +6385,10 @@
 8.6		ttk::panedwindow .w -takefocus {}	crc:1619565830	same
 8.6	ttk::panedwindow	.w cget -takefocus	crc:4291182041	same
 8.6		ttk::panedwindow .w -width 10	crc:1619565830	same
-8.6		ttk::panedwindow .w -width 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	differs
-8.6		ttk::panedwindow .w -width 2.5p	1 {expected integer but got "2.5p"} {TCL VALUE INTEGER}	differs
+8.6		ttk::panedwindow .w -width 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	environment
+8.6		ttk::panedwindow .w -width 2.5p	1 {expected integer but got "2.5p"} {TCL VALUE INTEGER}	environment
 8.6		ttk::panedwindow .w -width -3	crc:1619565830	same
-8.6		ttk::panedwindow .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::panedwindow .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::panedwindow	.w cget -width	crc:1583389431	same
 8.6	ttk::panedwindow	.w	crc:1515532442	same
 8.6	ttk::panedwindow	.w configure	crc:1871227965	same
@@ -6469,20 +6469,20 @@
 8.6	ttk::panedwindow	.w panes .w	crc:2414498399	same
 8.6	ttk::panedwindow	.w panes .	crc:2414498399	same
 8.6	ttk::panedwindow	.w sashpos	crc:362781090	same
-8.6	ttk::panedwindow	.w sashpos {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	differs
-8.6	ttk::panedwindow	.w sashpos x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6	ttk::panedwindow	.w sashpos {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	environment
+8.6	ttk::panedwindow	.w sashpos x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::panedwindow	.w sashpos 99999999999999999999	crc:1532354802	same
-8.6	ttk::panedwindow	.w sashpos 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
+8.6	ttk::panedwindow	.w sashpos 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
 8.6	ttk::panedwindow	.w sashpos -1	crc:1289900337	same
-8.6	ttk::panedwindow	.w sashpos end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	differs
-8.6	ttk::panedwindow	.w sashpos hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	differs
-8.6	ttk::panedwindow	.w sashpos -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	differs
-8.6	ttk::panedwindow	.w sashpos red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	differs
+8.6	ttk::panedwindow	.w sashpos end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	environment
+8.6	ttk::panedwindow	.w sashpos hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	environment
+8.6	ttk::panedwindow	.w sashpos -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	environment
+8.6	ttk::panedwindow	.w sashpos red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	environment
 8.6	ttk::panedwindow	.w sashpos 10	crc:2507256478	same
-8.6	ttk::panedwindow	.w sashpos 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	differs
+8.6	ttk::panedwindow	.w sashpos 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	environment
 8.6	ttk::panedwindow	.w sashpos -3	crc:2524150094	same
-8.6	ttk::panedwindow	.w sashpos .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	differs
-8.6	ttk::panedwindow	.w sashpos .	1 {expected integer but got "."} {TCL VALUE INTEGER}	differs
+8.6	ttk::panedwindow	.w sashpos .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	environment
+8.6	ttk::panedwindow	.w sashpos .	1 {expected integer but got "."} {TCL VALUE INTEGER}	environment
 8.6	ttk::panedwindow	.w identify	crc:2522946780	same
 8.6	ttk::panedwindow	.w identify {}	crc:2522946780	same
 8.6	ttk::panedwindow	.w identify x	crc:2522946780	same
@@ -6576,8 +6576,8 @@
 8.6	ttk::progressbar	.w cget -orient	crc:2071370245	same
 8.6		ttk::progressbar .w -phase 3	crc:1619565830	same
 8.6		ttk::progressbar .w -phase -1	crc:1619565830	same
-8.6		ttk::progressbar .w -phase 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::progressbar .w -phase x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::progressbar .w -phase 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		ttk::progressbar .w -phase x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::progressbar	.w cget -phase	crc:1583389431	same
 8.6		ttk::progressbar .w -style x	crc:3941874972	same
 8.6		ttk::progressbar .w -style 1	crc:2467118467	same
@@ -6763,8 +6763,8 @@
 8.6	ttk::radiobutton	.w cget -textvariable	crc:4291182041	same
 8.6		ttk::radiobutton .w -underline 3	crc:1619565830	same
 8.6		ttk::radiobutton .w -underline -1	crc:1619565830	same
-8.6		ttk::radiobutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::radiobutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::radiobutton .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		ttk::radiobutton .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::radiobutton	.w cget -underline	crc:2572673079	same
 8.6		ttk::radiobutton .w -value x	crc:1619565830	same
 8.6		ttk::radiobutton .w -value 1	crc:1619565830	same
@@ -7299,7 +7299,7 @@
 8.6	ttk::spinbox	.w cget -exportselection	crc:3873242514	same
 8.6		ttk::spinbox .w -font {Helvetica 12}	crc:1619565830	same
 8.6		ttk::spinbox .w -font {}	crc:3091329830	same
-8.6		ttk::spinbox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::spinbox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::spinbox	.w cget -font	crc:473905229	same
 8.6		ttk::spinbox .w -foreground red	crc:1619565830	same
 8.6		ttk::spinbox .w -foreground #123456	crc:1619565830	same
@@ -7387,8 +7387,8 @@
 8.6	ttk::spinbox	.w cget -values	crc:4291182041	same
 8.6		ttk::spinbox .w -width 3	crc:1619565830	same
 8.6		ttk::spinbox .w -width -1	crc:1619565830	same
-8.6		ttk::spinbox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::spinbox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		ttk::spinbox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		ttk::spinbox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::spinbox	.w cget -width	crc:3277555457	same
 8.6		ttk::spinbox .w -wrap 1	crc:1619565830	same
 8.6		ttk::spinbox .w -wrap no	crc:1619565830	same
@@ -8485,35 +8485,35 @@
 8.6	ttk::treeview	.w current .w	crc:2052616557	same
 8.6	ttk::treeview	.w current .	crc:2052616557	same
 8.6	ttk::treeview	.w xview	crc:3817236668	same
-8.6	ttk::treeview	.w xview {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	differs
-8.6	ttk::treeview	.w xview x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w xview {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	environment
+8.6	ttk::treeview	.w xview x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::treeview	.w xview 99999999999999999999	crc:1532354802	same
-8.6	ttk::treeview	.w xview 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w xview 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
 8.6	ttk::treeview	.w xview -1	crc:4291182041	same
-8.6	ttk::treeview	.w xview end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	differs
-8.6	ttk::treeview	.w xview hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	differs
-8.6	ttk::treeview	.w xview -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	differs
-8.6	ttk::treeview	.w xview red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w xview end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	environment
+8.6	ttk::treeview	.w xview hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	environment
+8.6	ttk::treeview	.w xview -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	environment
+8.6	ttk::treeview	.w xview red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	environment
 8.6	ttk::treeview	.w xview 10	crc:4291182041	same
-8.6	ttk::treeview	.w xview 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w xview 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	environment
 8.6	ttk::treeview	.w xview -3	crc:4291182041	same
-8.6	ttk::treeview	.w xview .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	differs
-8.6	ttk::treeview	.w xview .	1 {expected integer but got "."} {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w xview .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	environment
+8.6	ttk::treeview	.w xview .	1 {expected integer but got "."} {TCL VALUE INTEGER}	environment
 8.6	ttk::treeview	.w yview	crc:3817236668	same
-8.6	ttk::treeview	.w yview {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	differs
-8.6	ttk::treeview	.w yview x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w yview {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	environment
+8.6	ttk::treeview	.w yview x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	ttk::treeview	.w yview 99999999999999999999	crc:1532354802	same
-8.6	ttk::treeview	.w yview 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w yview 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
 8.6	ttk::treeview	.w yview -1	crc:4291182041	same
-8.6	ttk::treeview	.w yview end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	differs
-8.6	ttk::treeview	.w yview hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	differs
-8.6	ttk::treeview	.w yview -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	differs
-8.6	ttk::treeview	.w yview red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w yview end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	environment
+8.6	ttk::treeview	.w yview hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	environment
+8.6	ttk::treeview	.w yview -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	environment
+8.6	ttk::treeview	.w yview red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	environment
 8.6	ttk::treeview	.w yview 10	crc:4291182041	same
-8.6	ttk::treeview	.w yview 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w yview 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	environment
 8.6	ttk::treeview	.w yview -3	crc:4291182041	same
-8.6	ttk::treeview	.w yview .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	differs
-8.6	ttk::treeview	.w yview .	1 {expected integer but got "."} {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w yview .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	environment
+8.6	ttk::treeview	.w yview .	1 {expected integer but got "."} {TCL VALUE INTEGER}	environment
 8.6	ttk::treeview	.w state	crc:4291182041	same
 8.6	ttk::treeview	.w state {}	crc:4291182041	same
 8.6	ttk::treeview	.w state x	crc:3729890988	same
@@ -9069,13 +9069,13 @@
 8.6	canvas	.w cget -insertborderwidth	crc:1583389431	same
 8.6		canvas .w -insertofftime 3	crc:1619565830	same
 8.6		canvas .w -insertofftime -1	crc:1619565830	same
-8.6		canvas .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		canvas .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		canvas .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		canvas .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	canvas	.w cget -insertofftime	crc:646212592	same
 8.6		canvas .w -insertontime 3	crc:1619565830	same
 8.6		canvas .w -insertontime -1	crc:1619565830	same
-8.6		canvas .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		canvas .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		canvas .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		canvas .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	canvas	.w cget -insertontime	crc:1984559683	same
 8.6		canvas .w -insertwidth 10	crc:1619565830	same
 8.6		canvas .w -insertwidth 1c	crc:1619565830	same
@@ -9854,8 +9854,8 @@
 8.6	text	.w cget -direction	0 auto {}	extension
 8.6		text .w -endline 3	crc:1619565830	same
 8.6		text .w -endline -1	crc:1619565830	same
-8.6		text .w -endline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		text .w -endline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		text .w -endline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		text .w -endline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	text	.w cget -endline	crc:4291182041	same
 8.6		text .w -exportselection 1	crc:1619565830	same
 8.6		text .w -exportselection no	crc:1619565830	same
@@ -9863,7 +9863,7 @@
 8.6	text	.w cget -exportselection	crc:3873242514	same
 8.6		text .w -font {Helvetica 12}	crc:1619565830	same
 8.6		text .w -font {}	crc:3091329830	same
-8.6		text .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		text .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	text	.w cget -font	crc:3622038607	same
 8.6		text .w -foreground red	crc:1619565830	same
 8.6		text .w -foreground #123456	crc:1619565830	same
@@ -9910,13 +9910,13 @@
 8.6	text	.w cget -insertborderwidth	crc:1583389431	same
 8.6		text .w -insertofftime 3	crc:1619565830	same
 8.6		text .w -insertofftime -1	crc:1619565830	same
-8.6		text .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		text .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		text .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		text .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	text	.w cget -insertofftime	crc:646212592	same
 8.6		text .w -insertontime 3	crc:1619565830	same
 8.6		text .w -insertontime -1	crc:1619565830	same
-8.6		text .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		text .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		text .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		text .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	text	.w cget -insertontime	crc:1984559683	same
 8.6		text .w -insertunfocussed x	crc:1337616043	same
 8.6		text .w -insertunfocussed 1	crc:1642718072	same
@@ -9936,8 +9936,8 @@
 8.6	text	.w cget -locale	crc:3907286144	same
 8.6		text .w -maxundo 3	crc:1619565830	same
 8.6		text .w -maxundo -1	crc:1619565830	same
-8.6		text .w -maxundo 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		text .w -maxundo x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		text .w -maxundo 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		text .w -maxundo x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	text	.w cget -maxundo	crc:1583389431	same
 8.6		text .w -padx 10	crc:1619565830	same
 8.6		text .w -padx 1c	crc:1619565830	same
@@ -9995,8 +9995,8 @@
 8.6	text	.w cget -spacing3	crc:1583389431	same
 8.6		text .w -startline 3	crc:1619565830	same
 8.6		text .w -startline -1	crc:1619565830	same
-8.6		text .w -startline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		text .w -startline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		text .w -startline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		text .w -startline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	text	.w cget -startline	crc:4291182041	same
 8.6		text .w -state normal	crc:1619565830	same
 8.6		text .w -state disabled	crc:1619565830	same
@@ -10023,8 +10023,8 @@
 8.6	text	.w cget -undo	crc:1583389431	same
 8.6		text .w -width 3	crc:1619565830	same
 8.6		text .w -width -1	crc:1619565830	same
-8.6		text .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		text .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+8.6		text .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	environment
+8.6		text .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	environment
 8.6	text	.w cget -width	crc:2313920416	same
 8.6		text .w -wrap x	crc:2633539584	same
 8.6		text .w -wrap 1	crc:3389364509	same
@@ -11878,7 +11878,7 @@
 9.1		winfo rootx 1c	crc:3656295977	same
 9.1		winfo rootx -3	crc:1086127588	same
 9.1		winfo rootx .w	crc:1680405830	same
-9.1		winfo rootx .	0 0 {}	differs
+9.1		winfo rootx .	0 0 {}	environment
 9.1		winfo rooty	crc:1724710148	same
 9.1		winfo rooty {}	crc:434440757	same
 9.1		winfo rooty x	crc:2485008957	same
@@ -11893,7 +11893,7 @@
 9.1		winfo rooty 1c	crc:3656295977	same
 9.1		winfo rooty -3	crc:1086127588	same
 9.1		winfo rooty .w	crc:1680405830	same
-9.1		winfo rooty .	0 0 {}	differs
+9.1		winfo rooty .	0 0 {}	environment
 9.1		winfo screen	crc:890447895	same
 9.1		winfo screen {}	crc:434440757	same
 9.1		winfo screen x	crc:2485008957	same
@@ -12538,7 +12538,7 @@
 9.1		wm minsize 1c	crc:3656295977	same
 9.1		wm minsize -3	crc:1086127588	same
 9.1		wm minsize .w	crc:1680405830	same
-9.1		wm minsize .	0 {1 1} {}	differs
+9.1		wm minsize .	0 {1 1} {}	environment
 9.1		wm overrideredirect	crc:2141927528	same
 9.1		wm overrideredirect {}	crc:434440757	same
 9.1		wm overrideredirect x	crc:2485008957	same
@@ -14311,7 +14311,7 @@
 9.1		menu .w -type {}	crc:173495717	same
 9.1	menu	.w cget -type	crc:1373057437	same
 9.1	menu	.w	crc:1515532442	same
-9.1	menu	.w configure	0 crc:996:1583732305 {}	differs
+9.1	menu	.w configure	crc:3095220214	same
 9.1	menu	.w no_such_subcommand	crc:3267981648	same
 9.1	menu	.w activate	crc:433605938	same
 9.1	menu	.w activate {}	crc:4291182041	same
