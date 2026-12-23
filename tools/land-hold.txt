@@ -70,3 +70,6 @@ b02bae660478c956c954a30419ee93ea801870c6 land/changelog-unreleased
 01a0554fa3550b059947a84d7da46386ce643956 land/site-empty-pictures
 26dedb2dae5751c406b0bb9a7f3ef678cd1099f8 land/train-w2-1
 c515c2468ba5aa839f362214c94f35edeeb985d7 land/workshop-art-ship
+675cb83ab974213f9c38756ff089caa54c08fdf5 land/train-w2-3
+a947ac91668fc0cb0578721566ce5b1269dc7fa9 land/2529-svg-stroke
+906ee6143b8d6cfdd3ae3bc250f2deba3ce2ab39 land/2503-text-trees
