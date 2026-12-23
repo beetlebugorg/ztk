@@ -40,10 +40,11 @@
 # the state "extension" in place of "differs": it is not in the count of
 # the calls that differ, and it keeps the state while it differs. A call
 # whose result comes from the host (the display, the window manager, the
-# fonts and their metrics, the scaling) has the state "environment" in the
-# same way: a check showed that ztk agrees with its own host there, as
-# docs/dev/tk-fuzz-environment.md records. Any
-# change of a line is a failure;
+# fonts and their metrics, the scaling, the clock) has the state
+# "environment", also when wish gives the same: a check showed that ztk
+# agrees with its own host there, as docs/dev/tk-fuzz-environment.md
+# records. Run with a UTF-8 locale: wish cannot open a name such as hé中
+# in the C locale. Any change of a line is a failure;
 # -accept writes the new file. A random call that differs from wish is a
 # failure when its command has no "differs" line in the record. Each
 # failure prints a line FAIL; the last line has the counts. -diff FILE
@@ -478,8 +479,11 @@ proc tkfuzz::main {argv} {
             # A call of an extension of ztk, which wish lacks, keeps the
             # state "extension" of the record while it differs, and a call
             # of the host keeps the state "environment".
-            if {$same eq "differs" && [dict exists $old $key] && [lindex [split [dict get $old $key] \t] end] in {extension environment}} {
-                set same [lindex [split [dict get $old $key] \t] end]
+            # The host can agree by chance: a call of the host keeps its
+            # state then too, so the record is the same on each host.
+            if {[dict exists $old $key]} {
+                set was [lindex [split [dict get $old $key] \t] end]
+                if {$was eq "environment" || ($was eq "extension" && $same eq "differs")} { set same $was }
             }
             set cmd [expr {$setup ne "" ? $setup : [lindex $call 0]}]
             if {[lindex $b 0] in {timeout crash}} { puts "note: $v wish [lindex $b 0]: [esc $setup] [esc $call]" }

@@ -143,7 +143,6 @@
 8.6	toplevel	.w no_such_subcommand	crc:2158946156	same
 8.6		winfo	crc:3998177116	same
 8.6		winfo x	crc:270607654	same
-8.6		winfo x	crc:270607654	same
 8.6		winfo 99999999999999999999	crc:2616575092	same
 8.6		winfo 1.5	crc:3088319924	same
 8.6		winfo -1	crc:2210065702	same
@@ -862,6 +861,7 @@
 8.6		winfo width -3	crc:1086127588	same
 8.6		winfo width .w	crc:1680405830	same
 8.6		winfo width .	crc:3990403157	same
+8.6		winfo x	crc:270607654	same
 8.6		winfo x {}	crc:434440757	same
 8.6		winfo x x	crc:2485008957	same
 8.6		winfo x 99999999999999999999	crc:3412867866	same
@@ -1250,7 +1250,7 @@
 8.6		wm positionfrom 1c	crc:3656295977	same
 8.6		wm positionfrom -3	crc:1086127588	same
 8.6		wm positionfrom .w	crc:1680405830	same
-8.6		wm positionfrom .	0 {} {}	environment
+8.6		wm positionfrom .	0 user {}	environment
 8.6		wm protocol	crc:2141927528	same
 8.6		wm protocol {}	crc:434440757	same
 8.6		wm protocol x	crc:2485008957	same
@@ -4917,6 +4917,10 @@
 8.6		ttk::checkbutton .w -image -1	crc:3983525567	same
 8.6		ttk::checkbutton .w -image {}	crc:1619565830	same
 8.6	ttk::checkbutton	.w cget -image	crc:4291182041	same
+8.6		ttk::checkbutton .w -justify left	crc:3107020337	same
+8.6		ttk::checkbutton .w -justify right	crc:3107020337	same
+8.6		ttk::checkbutton .w -justify bad	crc:3107020337	same
+8.6	ttk::checkbutton	.w cget -justify	crc:3107020337	same
 8.6		ttk::checkbutton .w -offvalue x	crc:1619565830	same
 8.6		ttk::checkbutton .w -offvalue 1	crc:1619565830	same
 8.6		ttk::checkbutton .w -offvalue -1	crc:1619565830	same
@@ -5079,6 +5083,11 @@
 8.6		ttk::combobox .w -justify -1	crc:1085320480	same
 8.6		ttk::combobox .w -justify {}	crc:287881229	same
 8.6	ttk::combobox	.w cget -justify	crc:226250792	same
+8.6		ttk::combobox .w -locale x	crc:3907286144	same
+8.6		ttk::combobox .w -locale 1	crc:3907286144	same
+8.6		ttk::combobox .w -locale -1	crc:3907286144	same
+8.6		ttk::combobox .w -locale {}	crc:3907286144	same
+8.6	ttk::combobox	.w cget -locale	crc:3907286144	same
 8.6		ttk::combobox .w -placeholder x	0 .w {}	extension
 8.6		ttk::combobox .w -placeholder 1	0 .w {}	extension
 8.6		ttk::combobox .w -placeholder -1	0 .w {}	extension
@@ -5396,6 +5405,11 @@
 8.6		ttk::entry .w -justify -1	crc:1085320480	same
 8.6		ttk::entry .w -justify {}	crc:287881229	same
 8.6	ttk::entry	.w cget -justify	crc:226250792	same
+8.6		ttk::entry .w -locale x	crc:3907286144	same
+8.6		ttk::entry .w -locale 1	crc:3907286144	same
+8.6		ttk::entry .w -locale -1	crc:3907286144	same
+8.6		ttk::entry .w -locale {}	crc:3907286144	same
+8.6	ttk::entry	.w cget -locale	crc:3907286144	same
 8.6		ttk::entry .w -placeholder x	0 .w {}	extension
 8.6		ttk::entry .w -placeholder 1	0 .w {}	extension
 8.6		ttk::entry .w -placeholder -1	0 .w {}	extension
@@ -6036,6 +6050,10 @@
 8.6		ttk::menubutton .w -image -1	crc:3983525567	same
 8.6		ttk::menubutton .w -image {}	crc:1619565830	same
 8.6	ttk::menubutton	.w cget -image	crc:4291182041	same
+8.6		ttk::menubutton .w -justify left	crc:3107020337	same
+8.6		ttk::menubutton .w -justify right	crc:3107020337	same
+8.6		ttk::menubutton .w -justify bad	crc:3107020337	same
+8.6	ttk::menubutton	.w cget -justify	crc:3107020337	same
 8.6		ttk::menubutton .w -menu x	crc:1619565830	same
 8.6		ttk::menubutton .w -menu 1	crc:1619565830	same
 8.6		ttk::menubutton .w -menu -1	crc:1619565830	same
@@ -6709,6 +6727,10 @@
 8.6		ttk::radiobutton .w -image -1	crc:3983525567	same
 8.6		ttk::radiobutton .w -image {}	crc:1619565830	same
 8.6	ttk::radiobutton	.w cget -image	crc:4291182041	same
+8.6		ttk::radiobutton .w -justify left	crc:3107020337	same
+8.6		ttk::radiobutton .w -justify right	crc:3107020337	same
+8.6		ttk::radiobutton .w -justify bad	crc:3107020337	same
+8.6	ttk::radiobutton	.w cget -justify	crc:3107020337	same
 8.6		ttk::radiobutton .w -padding x	crc:1619565830	same
 8.6		ttk::radiobutton .w -padding 1	crc:1619565830	same
 8.6		ttk::radiobutton .w -padding -1	crc:1619565830	same
@@ -7305,6 +7327,11 @@
 8.6		ttk::spinbox .w -justify -1	crc:1085320480	same
 8.6		ttk::spinbox .w -justify {}	crc:287881229	same
 8.6	ttk::spinbox	.w cget -justify	crc:226250792	same
+8.6		ttk::spinbox .w -locale x	crc:3907286144	same
+8.6		ttk::spinbox .w -locale 1	crc:3907286144	same
+8.6		ttk::spinbox .w -locale -1	crc:3907286144	same
+8.6		ttk::spinbox .w -locale {}	crc:3907286144	same
+8.6	ttk::spinbox	.w cget -locale	crc:3907286144	same
 8.6		ttk::spinbox .w -placeholder x	0 .w {}	extension
 8.6		ttk::spinbox .w -placeholder 1	0 .w {}	extension
 8.6		ttk::spinbox .w -placeholder -1	0 .w {}	extension
@@ -9065,9 +9092,9 @@
 8.6		canvas .w -relief flat	crc:1619565830	same
 8.6		canvas .w -relief bad	crc:939575537	same
 8.6	canvas	.w cget -relief	crc:1008960190	same
-8.6		canvas .w -scrollregion x	1 {bad scrollRegion "x"} NONE	differs
-8.6		canvas .w -scrollregion 1	1 {bad scrollRegion "1"} NONE	differs
-8.6		canvas .w -scrollregion -1	1 {bad scrollRegion "-1"} NONE	differs
+8.6		canvas .w -scrollregion x	crc:1624521112	same
+8.6		canvas .w -scrollregion 1	crc:3686669257	same
+8.6		canvas .w -scrollregion -1	crc:580874220	same
 8.6		canvas .w -scrollregion {}	crc:1619565830	same
 8.6	canvas	.w cget -scrollregion	crc:4291182041	same
 8.6		canvas .w -selectbackground red	crc:1619565830	same
@@ -9241,20 +9268,20 @@
 8.6	canvas	.w coords .w	crc:4291182041	same
 8.6	canvas	.w coords .	crc:4291182041	same
 8.6	canvas	.w create	crc:1960056792	same
-8.6	canvas	.w create {}	1 {unknown or ambiguous item type ""} NONE	differs
-8.6	canvas	.w create x	1 {unknown or ambiguous item type "x"} NONE	differs
-8.6	canvas	.w create 99999999999999999999	1 crc:53:3314129096 NONE	differs
-8.6	canvas	.w create 1.5	1 {unknown or ambiguous item type "1.5"} NONE	differs
-8.6	canvas	.w create -1	1 {unknown or ambiguous item type "-1"} NONE	differs
-8.6	canvas	.w create end-1	1 {unknown or ambiguous item type "end-1"} NONE	differs
-8.6	canvas	.w create hé中	1 {unknown or ambiguous item type "hé中"} NONE	differs
-8.6	canvas	.w create -no_such_option	1 crc:48:4176927865 NONE	differs
-8.6	canvas	.w create red	1 {unknown or ambiguous item type "red"} NONE	differs
-8.6	canvas	.w create 10	1 {unknown or ambiguous item type "10"} NONE	differs
-8.6	canvas	.w create 1c	1 {unknown or ambiguous item type "1c"} NONE	differs
-8.6	canvas	.w create -3	1 {unknown or ambiguous item type "-3"} NONE	differs
-8.6	canvas	.w create .w	1 {unknown or ambiguous item type ".w"} NONE	differs
-8.6	canvas	.w create .	1 {unknown or ambiguous item type "."} NONE	differs
+8.6	canvas	.w create {}	crc:3565848541	same
+8.6	canvas	.w create x	crc:76877260	same
+8.6	canvas	.w create 99999999999999999999	crc:2163195444	same
+8.6	canvas	.w create 1.5	crc:4226508645	same
+8.6	canvas	.w create -1	crc:1017728615	same
+8.6	canvas	.w create end-1	crc:2519274236	same
+8.6	canvas	.w create hé中	crc:3130968259	same
+8.6	canvas	.w create -no_such_option	crc:4145002934	same
+8.6	canvas	.w create red	crc:3372518402	same
+8.6	canvas	.w create 10	crc:1453439263	same
+8.6	canvas	.w create 1c	crc:3884374711	same
+8.6	canvas	.w create -3	crc:1255277876	same
+8.6	canvas	.w create .w	crc:3563261533	same
+8.6	canvas	.w create .	crc:2149019269	same
 8.6	canvas	.w dchars	crc:2826099043	same
 8.6	canvas	.w dchars {}	crc:2826099043	same
 8.6	canvas	.w dchars x	crc:2826099043	same
@@ -9375,21 +9402,21 @@
 8.6	canvas	.w image -3	1 {image "-3" doesn't exist} {TK LOOKUP IMAGE -3}	extension
 8.6	canvas	.w image .w	1 {image ".w" doesn't exist} {TK LOOKUP IMAGE .w}	extension
 8.6	canvas	.w image .	1 {image "." doesn't exist} {TK LOOKUP IMAGE .}	extension
-8.6	canvas	.w path	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path {}	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path x	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path 99999999999999999999	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path 1.5	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path -1	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path end-1	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path hé中	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path -no_such_option	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path red	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path 10	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path 1c	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path -3	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path .w	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-8.6	canvas	.w path .	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path {}	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path x	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path 99999999999999999999	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path 1.5	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path -1	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path end-1	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path hé中	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path -no_such_option	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path red	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path 10	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path 1c	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path -3	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path .w	1 crc:128:375576984 {TCL WRONGARGS}	extension
+8.6	canvas	.w path .	1 crc:128:375576984 {TCL WRONGARGS}	extension
 8.6	canvas	.w paint	1 crc:79:2951747495 {TCL WRONGARGS}	extension
 8.6	canvas	.w paint {}	1 crc:50:1374436865 {TCL WRONGARGS}	extension
 8.6	canvas	.w paint x	1 crc:51:1016776811 {TCL WRONGARGS}	extension
@@ -11260,7 +11287,7 @@
 8.6		tk caret -3	crc:1086127588	same
 8.6		tk caret .w	crc:1680405830	same
 8.6		tk caret .	crc:3639556007	same
-8.6		tk inactive	crc:2572673079	same
+8.6		tk inactive	0 0 {}	environment
 8.6		tk inactive {}	crc:3796018624	same
 8.6		tk inactive x	crc:2622140311	same
 8.6		tk inactive 99999999999999999999	crc:4094919051	same
@@ -11433,7 +11460,6 @@
 9.1	toplevel	.w configure	crc:2241543227	same
 9.1	toplevel	.w no_such_subcommand	crc:2158946156	same
 9.1		winfo	crc:3998177116	same
-9.1		winfo x	crc:270607654	same
 9.1		winfo x	crc:270607654	same
 9.1		winfo 99999999999999999999	crc:3576205120	same
 9.1		winfo 1.5	crc:4143429581	same
@@ -12153,6 +12179,7 @@
 9.1		winfo width -3	crc:1086127588	same
 9.1		winfo width .w	crc:1680405830	same
 9.1		winfo width .	crc:3990403157	same
+9.1		winfo x	crc:270607654	same
 9.1		winfo x {}	crc:434440757	same
 9.1		winfo x x	crc:2485008957	same
 9.1		winfo x 99999999999999999999	crc:3412867866	same
@@ -12541,7 +12568,7 @@
 9.1		wm positionfrom 1c	crc:3656295977	same
 9.1		wm positionfrom -3	crc:1086127588	same
 9.1		wm positionfrom .w	crc:1680405830	same
-9.1		wm positionfrom .	0 {} {}	environment
+9.1		wm positionfrom .	0 user {}	environment
 9.1		wm protocol	crc:2141927528	same
 9.1		wm protocol {}	crc:434440757	same
 9.1		wm protocol x	crc:2485008957	same
@@ -12672,7 +12699,7 @@
 9.1		button .w -activeforeground red	crc:1619565830	same
 9.1		button .w -activeforeground #123456	crc:1619565830	same
 9.1		button .w -activeforeground #zz	crc:2656754763	same
-9.1		button .w -activeforeground {}	0 .w {}	differs
+9.1		button .w -activeforeground {}	crc:1619565830	same
 9.1	button	.w cget -activeforeground	crc:3252116804	same
 9.1		button .w -anchor nw	crc:1619565830	same
 9.1		button .w -anchor center	crc:1619565830	same
@@ -12865,7 +12892,7 @@
 9.1		checkbutton .w -activeforeground red	crc:1619565830	same
 9.1		checkbutton .w -activeforeground #123456	crc:1619565830	same
 9.1		checkbutton .w -activeforeground #zz	crc:2656754763	same
-9.1		checkbutton .w -activeforeground {}	0 .w {}	differs
+9.1		checkbutton .w -activeforeground {}	crc:1619565830	same
 9.1	checkbutton	.w cget -activeforeground	crc:3252116804	same
 9.1		checkbutton .w -anchor nw	crc:1619565830	same
 9.1		checkbutton .w -anchor center	crc:1619565830	same
@@ -13567,7 +13594,7 @@
 9.1		label .w -activeforeground red	crc:1619565830	same
 9.1		label .w -activeforeground #123456	crc:1619565830	same
 9.1		label .w -activeforeground #zz	crc:2656754763	same
-9.1		label .w -activeforeground {}	0 .w {}	differs
+9.1		label .w -activeforeground {}	crc:1619565830	same
 9.1	label	.w cget -activeforeground	crc:3252116804	same
 9.1		label .w -anchor nw	crc:1619565830	same
 9.1		label .w -anchor center	crc:1619565830	same
@@ -13837,7 +13864,7 @@
 9.1		listbox .w -disabledforeground red	crc:1619565830	same
 9.1		listbox .w -disabledforeground #123456	crc:1619565830	same
 9.1		listbox .w -disabledforeground #zz	crc:2656754763	same
-9.1		listbox .w -disabledforeground {}	0 .w {}	differs
+9.1		listbox .w -disabledforeground {}	crc:1619565830	same
 9.1	listbox	.w cget -disabledforeground	crc:1048696490	same
 9.1		listbox .w -exportselection 1	crc:1619565830	same
 9.1		listbox .w -exportselection no	crc:1619565830	same
@@ -13906,7 +13933,7 @@
 9.1		listbox .w -selectforeground red	crc:1619565830	same
 9.1		listbox .w -selectforeground #123456	crc:1619565830	same
 9.1		listbox .w -selectforeground #zz	crc:2656754763	same
-9.1		listbox .w -selectforeground {}	0 .w {}	differs
+9.1		listbox .w -selectforeground {}	crc:1619565830	same
 9.1	listbox	.w cget -selectforeground	crc:3252116804	same
 9.1		listbox .w -selectmode x	crc:1619565830	same
 9.1		listbox .w -selectmode 1	crc:1619565830	same
@@ -14987,7 +15014,7 @@
 9.1		radiobutton .w -activeforeground red	crc:1619565830	same
 9.1		radiobutton .w -activeforeground #123456	crc:1619565830	same
 9.1		radiobutton .w -activeforeground #zz	crc:2656754763	same
-9.1		radiobutton .w -activeforeground {}	0 .w {}	differs
+9.1		radiobutton .w -activeforeground {}	crc:1619565830	same
 9.1	radiobutton	.w cget -activeforeground	crc:3252116804	same
 9.1		radiobutton .w -anchor nw	crc:1619565830	same
 9.1		radiobutton .w -anchor center	crc:1619565830	same
@@ -16208,6 +16235,10 @@
 9.1		ttk::checkbutton .w -image -1	crc:515251603	same
 9.1		ttk::checkbutton .w -image {}	crc:1619565830	same
 9.1	ttk::checkbutton	.w cget -image	crc:4291182041	same
+9.1		ttk::checkbutton .w -justify left	crc:1619565830	same
+9.1		ttk::checkbutton .w -justify right	crc:1619565830	same
+9.1		ttk::checkbutton .w -justify bad	crc:1902830339	same
+9.1	ttk::checkbutton	.w cget -justify	crc:4291182041	same
 9.1		ttk::checkbutton .w -offvalue x	crc:1619565830	same
 9.1		ttk::checkbutton .w -offvalue 1	crc:1619565830	same
 9.1		ttk::checkbutton .w -offvalue -1	crc:1619565830	same
@@ -16370,6 +16401,11 @@
 9.1		ttk::combobox .w -justify -1	crc:4177768767	same
 9.1		ttk::combobox .w -justify {}	crc:1619565830	same
 9.1	ttk::combobox	.w cget -justify	crc:4291182041	same
+9.1		ttk::combobox .w -locale x	crc:1181919538	same
+9.1		ttk::combobox .w -locale 1	crc:1181919538	same
+9.1		ttk::combobox .w -locale -1	crc:1181919538	same
+9.1		ttk::combobox .w -locale {}	crc:1181919538	same
+9.1	ttk::combobox	.w cget -locale	crc:669685125	same
 9.1		ttk::combobox .w -placeholder x	crc:1619565830	same
 9.1		ttk::combobox .w -placeholder 1	crc:1619565830	same
 9.1		ttk::combobox .w -placeholder -1	crc:1619565830	same
@@ -16687,6 +16723,11 @@
 9.1		ttk::entry .w -justify -1	crc:4177768767	same
 9.1		ttk::entry .w -justify {}	crc:1619565830	same
 9.1	ttk::entry	.w cget -justify	crc:4291182041	same
+9.1		ttk::entry .w -locale x	crc:1181919538	same
+9.1		ttk::entry .w -locale 1	crc:1181919538	same
+9.1		ttk::entry .w -locale -1	crc:1181919538	same
+9.1		ttk::entry .w -locale {}	crc:1181919538	same
+9.1	ttk::entry	.w cget -locale	crc:669685125	same
 9.1		ttk::entry .w -placeholder x	crc:1619565830	same
 9.1		ttk::entry .w -placeholder 1	crc:1619565830	same
 9.1		ttk::entry .w -placeholder -1	crc:1619565830	same
@@ -17327,6 +17368,10 @@
 9.1		ttk::menubutton .w -image -1	crc:515251603	same
 9.1		ttk::menubutton .w -image {}	crc:1619565830	same
 9.1	ttk::menubutton	.w cget -image	crc:4291182041	same
+9.1		ttk::menubutton .w -justify left	crc:1619565830	same
+9.1		ttk::menubutton .w -justify right	crc:1619565830	same
+9.1		ttk::menubutton .w -justify bad	crc:1902830339	same
+9.1	ttk::menubutton	.w cget -justify	crc:4291182041	same
 9.1		ttk::menubutton .w -menu x	crc:1619565830	same
 9.1		ttk::menubutton .w -menu 1	crc:1619565830	same
 9.1		ttk::menubutton .w -menu -1	crc:1619565830	same
@@ -17635,7 +17680,7 @@
 9.1	ttk::panedwindow	.w cget -class	crc:4291182041	same
 9.1		ttk::panedwindow .w -cursor watch	crc:1619565830	same
 9.1		ttk::panedwindow .w -cursor {}	crc:1619565830	same
-9.1		ttk::panedwindow .w -cursor bad	1 {bad cursor spec "bad"} {TK VALUE CURSOR}	differs
+9.1		ttk::panedwindow .w -cursor bad	crc:1378436803	same
 9.1	ttk::panedwindow	.w cget -cursor	crc:4291182041	same
 9.1		ttk::panedwindow .w -height 10	crc:1619565830	same
 9.1		ttk::panedwindow .w -height 1c	crc:4152087033	same
@@ -17746,14 +17791,14 @@
 9.1	ttk::panedwindow	.w sashpos x	crc:3868657917	same
 9.1	ttk::panedwindow	.w sashpos 99999999999999999999	crc:1532354802	same
 9.1	ttk::panedwindow	.w sashpos 1.5	crc:3776146348	same
-9.1	ttk::panedwindow	.w sashpos -1	1 {sash index -1 out of range} {TTK PANE SASH_INDEX}	differs
+9.1	ttk::panedwindow	.w sashpos -1	crc:1289900337	same
 9.1	ttk::panedwindow	.w sashpos end-1	crc:3994806301	same
 9.1	ttk::panedwindow	.w sashpos hé中	crc:3284073530	same
 9.1	ttk::panedwindow	.w sashpos -no_such_option	crc:1703653485	same
 9.1	ttk::panedwindow	.w sashpos red	crc:2564183644	same
-9.1	ttk::panedwindow	.w sashpos 10	1 {sash index 10 out of range} {TTK PANE SASH_INDEX}	differs
+9.1	ttk::panedwindow	.w sashpos 10	crc:2507256478	same
 9.1	ttk::panedwindow	.w sashpos 1c	crc:4152087033	same
-9.1	ttk::panedwindow	.w sashpos -3	1 {sash index -3 out of range} {TTK PANE SASH_INDEX}	differs
+9.1	ttk::panedwindow	.w sashpos -3	crc:2524150094	same
 9.1	ttk::panedwindow	.w sashpos .w	crc:1969182076	same
 9.1	ttk::panedwindow	.w sashpos .	crc:4158602235	same
 9.1	ttk::panedwindow	.w identify	crc:2522946780	same
@@ -18000,6 +18045,10 @@
 9.1		ttk::radiobutton .w -image -1	crc:515251603	same
 9.1		ttk::radiobutton .w -image {}	crc:1619565830	same
 9.1	ttk::radiobutton	.w cget -image	crc:4291182041	same
+9.1		ttk::radiobutton .w -justify left	crc:1619565830	same
+9.1		ttk::radiobutton .w -justify right	crc:1619565830	same
+9.1		ttk::radiobutton .w -justify bad	crc:1902830339	same
+9.1	ttk::radiobutton	.w cget -justify	crc:4291182041	same
 9.1		ttk::radiobutton .w -padding x	crc:1619565830	same
 9.1		ttk::radiobutton .w -padding 1	crc:1619565830	same
 9.1		ttk::radiobutton .w -padding -1	crc:1619565830	same
@@ -18596,6 +18645,11 @@
 9.1		ttk::spinbox .w -justify -1	crc:4177768767	same
 9.1		ttk::spinbox .w -justify {}	crc:1619565830	same
 9.1	ttk::spinbox	.w cget -justify	crc:4291182041	same
+9.1		ttk::spinbox .w -locale x	crc:1181919538	same
+9.1		ttk::spinbox .w -locale 1	crc:1181919538	same
+9.1		ttk::spinbox .w -locale -1	crc:1181919538	same
+9.1		ttk::spinbox .w -locale {}	crc:1181919538	same
+9.1	ttk::spinbox	.w cget -locale	crc:669685125	same
 9.1		ttk::spinbox .w -placeholder x	crc:1619565830	same
 9.1		ttk::spinbox .w -placeholder 1	crc:1619565830	same
 9.1		ttk::spinbox .w -placeholder -1	crc:1619565830	same
@@ -19064,7 +19118,7 @@
 9.1	ttk::treeview	.w cget -columns	crc:4291182041	same
 9.1		ttk::treeview .w -cursor watch	crc:1619565830	same
 9.1		ttk::treeview .w -cursor {}	crc:1619565830	same
-9.1		ttk::treeview .w -cursor bad	1 {bad cursor spec "bad"} {TK VALUE CURSOR}	differs
+9.1		ttk::treeview .w -cursor bad	crc:1378436803	same
 9.1	ttk::treeview	.w cget -cursor	crc:4291182041	same
 9.1		ttk::treeview .w -displaycolumns x	crc:4189844537	same
 9.1		ttk::treeview .w -displaycolumns 1	crc:569255103	same
@@ -19086,7 +19140,7 @@
 9.1		ttk::treeview .w -height 1.5	crc:1619565830	same
 9.1		ttk::treeview .w -height x	crc:4183598035	same
 9.1	ttk::treeview	.w cget -height	crc:2231107025	same
-9.1		ttk::treeview .w -padding x	0 .w {}	differs
+9.1		ttk::treeview .w -padding x	crc:1619565830	same
 9.1		ttk::treeview .w -padding 1	crc:1619565830	same
 9.1		ttk::treeview .w -padding -1	crc:1619565830	same
 9.1		ttk::treeview .w -padding {}	crc:1619565830	same
@@ -19099,7 +19153,7 @@
 9.1		ttk::treeview .w -selectmode x	crc:473787440	same
 9.1		ttk::treeview .w -selectmode 1	crc:2458244467	same
 9.1		ttk::treeview .w -selectmode -1	crc:1360999184	same
-9.1		ttk::treeview .w -selectmode {}	1 crc:76:1631773899 {TCL LOOKUP INDEX selectmode {}}	differs
+9.1		ttk::treeview .w -selectmode {}	crc:3177936286	same
 9.1	ttk::treeview	.w cget -selectmode	crc:2519579268	same
 9.1		ttk::treeview .w -selecttype x	crc:135000919	same
 9.1		ttk::treeview .w -selecttype 1	crc:1749925914	same
@@ -19110,9 +19164,9 @@
 9.1		ttk::treeview .w -striped no	crc:1619565830	same
 9.1		ttk::treeview .w -striped maybe	crc:2602392848	same
 9.1	ttk::treeview	.w cget -striped	crc:1583389431	same
-9.1		ttk::treeview .w -show x	1 {bad value "x": must be tree or headings} {TCL LOOKUP INDEX value x}	differs
-9.1		ttk::treeview .w -show 1	1 {bad value "1": must be tree or headings} {TCL LOOKUP INDEX value 1}	differs
-9.1		ttk::treeview .w -show -1	1 {bad value "-1": must be tree or headings} {TCL LOOKUP INDEX value -1}	differs
+9.1		ttk::treeview .w -show x	crc:689928982	same
+9.1		ttk::treeview .w -show 1	crc:4045008625	same
+9.1		ttk::treeview .w -show -1	crc:2037452717	same
 9.1		ttk::treeview .w -show {}	crc:1619565830	same
 9.1	ttk::treeview	.w cget -show	crc:2930375212	same
 9.1		ttk::treeview .w -style x	crc:1255362131	same
@@ -20356,9 +20410,9 @@
 9.1		canvas .w -relief flat	crc:1619565830	same
 9.1		canvas .w -relief bad	crc:2039424473	same
 9.1	canvas	.w cget -relief	crc:1008960190	same
-9.1		canvas .w -scrollregion x	1 {bad scrollRegion "x"} NONE	differs
-9.1		canvas .w -scrollregion 1	1 {bad scrollRegion "1"} NONE	differs
-9.1		canvas .w -scrollregion -1	1 {bad scrollRegion "-1"} NONE	differs
+9.1		canvas .w -scrollregion x	crc:1624521112	same
+9.1		canvas .w -scrollregion 1	crc:3686669257	same
+9.1		canvas .w -scrollregion -1	crc:580874220	same
 9.1		canvas .w -scrollregion {}	crc:1619565830	same
 9.1	canvas	.w cget -scrollregion	crc:4291182041	same
 9.1		canvas .w -selectbackground red	crc:1619565830	same
@@ -20375,7 +20429,7 @@
 9.1		canvas .w -selectforeground red	crc:1619565830	same
 9.1		canvas .w -selectforeground #123456	crc:1619565830	same
 9.1		canvas .w -selectforeground #zz	crc:2656754763	same
-9.1		canvas .w -selectforeground {}	0 .w {}	differs
+9.1		canvas .w -selectforeground {}	crc:1619565830	same
 9.1	canvas	.w cget -selectforeground	crc:3252116804	same
 9.1		canvas .w -state normal	crc:1619565830	same
 9.1		canvas .w -state disabled	crc:1619565830	same
@@ -20532,20 +20586,20 @@
 9.1	canvas	.w coords .w	crc:4291182041	same
 9.1	canvas	.w coords .	crc:4291182041	same
 9.1	canvas	.w create	crc:1960056792	same
-9.1	canvas	.w create {}	1 {unknown or ambiguous item type ""} NONE	differs
-9.1	canvas	.w create x	1 {unknown or ambiguous item type "x"} NONE	differs
-9.1	canvas	.w create 99999999999999999999	1 crc:53:3314129096 NONE	differs
-9.1	canvas	.w create 1.5	1 {unknown or ambiguous item type "1.5"} NONE	differs
-9.1	canvas	.w create -1	1 {unknown or ambiguous item type "-1"} NONE	differs
-9.1	canvas	.w create end-1	1 {unknown or ambiguous item type "end-1"} NONE	differs
-9.1	canvas	.w create hé中	1 {unknown or ambiguous item type "hé中"} NONE	differs
-9.1	canvas	.w create -no_such_option	1 crc:48:4176927865 NONE	differs
-9.1	canvas	.w create red	1 {unknown or ambiguous item type "red"} NONE	differs
-9.1	canvas	.w create 10	1 {unknown or ambiguous item type "10"} NONE	differs
-9.1	canvas	.w create 1c	1 {unknown or ambiguous item type "1c"} NONE	differs
-9.1	canvas	.w create -3	1 {unknown or ambiguous item type "-3"} NONE	differs
-9.1	canvas	.w create .w	1 {unknown or ambiguous item type ".w"} NONE	differs
-9.1	canvas	.w create .	1 {unknown or ambiguous item type "."} NONE	differs
+9.1	canvas	.w create {}	crc:3565848541	same
+9.1	canvas	.w create x	crc:76877260	same
+9.1	canvas	.w create 99999999999999999999	crc:2163195444	same
+9.1	canvas	.w create 1.5	crc:4226508645	same
+9.1	canvas	.w create -1	crc:1017728615	same
+9.1	canvas	.w create end-1	crc:2519274236	same
+9.1	canvas	.w create hé中	crc:3130968259	same
+9.1	canvas	.w create -no_such_option	crc:4145002934	same
+9.1	canvas	.w create red	crc:3372518402	same
+9.1	canvas	.w create 10	crc:1453439263	same
+9.1	canvas	.w create 1c	crc:3884374711	same
+9.1	canvas	.w create -3	crc:1255277876	same
+9.1	canvas	.w create .w	crc:3563261533	same
+9.1	canvas	.w create .	crc:2149019269	same
 9.1	canvas	.w dchars	crc:2826099043	same
 9.1	canvas	.w dchars {}	crc:2826099043	same
 9.1	canvas	.w dchars x	crc:2826099043	same
@@ -20666,21 +20720,21 @@
 9.1	canvas	.w image -3	crc:3597018564	same
 9.1	canvas	.w image .w	crc:3597018564	same
 9.1	canvas	.w image .	crc:3597018564	same
-9.1	canvas	.w path	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path {}	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path x	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path 99999999999999999999	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path 1.5	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path -1	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path end-1	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path hé中	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path -no_such_option	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path red	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path 10	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path 1c	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path -3	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path .w	1 crc:95:3955832938 {TCL WRONGARGS}	extension
-9.1	canvas	.w path .	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path {}	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path x	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path 99999999999999999999	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path 1.5	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path -1	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path end-1	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path hé中	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path -no_such_option	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path red	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path 10	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path 1c	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path -3	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path .w	1 crc:128:375576984 {TCL WRONGARGS}	extension
+9.1	canvas	.w path .	1 crc:128:375576984 {TCL WRONGARGS}	extension
 9.1	canvas	.w paint	1 crc:79:2951747495 {TCL WRONGARGS}	extension
 9.1	canvas	.w paint {}	1 crc:50:1374436865 {TCL WRONGARGS}	extension
 9.1	canvas	.w paint x	1 crc:51:1016776811 {TCL WRONGARGS}	extension
@@ -21233,7 +21287,7 @@
 9.1		text .w -selectforeground red	crc:1619565830	same
 9.1		text .w -selectforeground #123456	crc:1619565830	same
 9.1		text .w -selectforeground #zz	crc:2656754763	same
-9.1		text .w -selectforeground {}	0 .w {}	differs
+9.1		text .w -selectforeground {}	crc:1619565830	same
 9.1	text	.w cget -selectforeground	crc:3252116804	same
 9.1		text .w -setgrid 1	crc:1619565830	same
 9.1		text .w -setgrid no	crc:1619565830	same
@@ -22027,35 +22081,35 @@
 9.1		bindtags .	crc:3908848276	same
 9.1		bindtags a b c d e f g h	crc:2583203822	same
 9.1		event	crc:2973416942	same
-9.1		event x	1 crc:54:2863067687 {TCL LOOKUP INDEX option x}	differs
-9.1		event 99999999999999999999	1 crc:73:3150651434 {TCL LOOKUP INDEX option 99999999999999999999}	differs
-9.1		event 1.5	1 crc:56:1942500912 {TCL LOOKUP INDEX option 1.5}	differs
-9.1		event -1	1 crc:55:473697509 {TCL LOOKUP INDEX option -1}	differs
-9.1		event end-1	1 crc:58:4127123895 {TCL LOOKUP INDEX option end-1}	differs
-9.1		event hé中	1 crc:56:816123236 {TCL LOOKUP INDEX option hé中}	differs
-9.1		event -no_such_option	1 crc:68:1859761568 {TCL LOOKUP INDEX option -no_such_option}	differs
-9.1		event red	1 crc:56:537415085 {TCL LOOKUP INDEX option red}	differs
-9.1		event 10	1 crc:55:2234421899 {TCL LOOKUP INDEX option 10}	differs
-9.1		event 1c	1 crc:55:3808089390 {TCL LOOKUP INDEX option 1c}	differs
-9.1		event -3	1 crc:55:2235433848 {TCL LOOKUP INDEX option -3}	differs
-9.1		event .w	1 crc:55:3920012470 {TCL LOOKUP INDEX option .w}	differs
-9.1		event .	1 crc:54:2235443223 {TCL LOOKUP INDEX option .}	differs
+9.1		event x	crc:2421991350	same
+9.1		event 99999999999999999999	crc:239267711	same
+9.1		event 1.5	crc:3624495649	same
+9.1		event -1	crc:1397409132	same
+9.1		event end-1	crc:3568415213	same
+9.1		event hé中	crc:2280848036	same
+9.1		event -no_such_option	crc:385453368	same
+9.1		event red	crc:650197463	same
+9.1		event 10	crc:925863114	same
+9.1		event 1c	crc:1497373140	same
+9.1		event -3	crc:3860530823	same
+9.1		event .w	crc:1348330405	same
+9.1		event .	crc:2389708151	same
 9.1		event a b c d e f g h	crc:3726321536	same
 9.1		event add	crc:2714906549	same
-9.1		event add {}	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add x	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add 99999999999999999999	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add 1.5	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add -1	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add end-1	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add hé中	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add -no_such_option	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add red	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add 10	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add 1c	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add -3	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add .w	1 crc:67:624981672 {TCL WRONGARGS}	differs
-9.1		event add .	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add {}	crc:2714906549	same
+9.1		event add x	crc:2714906549	same
+9.1		event add 99999999999999999999	crc:2714906549	same
+9.1		event add 1.5	crc:2714906549	same
+9.1		event add -1	crc:2714906549	same
+9.1		event add end-1	crc:2714906549	same
+9.1		event add hé中	crc:2714906549	same
+9.1		event add -no_such_option	crc:2714906549	same
+9.1		event add red	crc:2714906549	same
+9.1		event add 10	crc:2714906549	same
+9.1		event add 1c	crc:2714906549	same
+9.1		event add -3	crc:2714906549	same
+9.1		event add .w	crc:2714906549	same
+9.1		event add .	crc:2714906549	same
 9.1		event delete	crc:1906658667	same
 9.1		event delete {}	crc:3625766126	same
 9.1		event delete x	crc:4269432795	same
@@ -22132,20 +22186,20 @@
 9.1		font create .w	crc:1619565830	same
 9.1		font create .	crc:4003904091	same
 9.1		font configure	crc:2241080141	same
-9.1		font configure {}	0 crc:73:3417119426 {}	differs
-9.1		font configure x	0 crc:73:3417119426 {}	differs
-9.1		font configure 99999999999999999999	0 crc:73:3417119426 {}	differs
-9.1		font configure 1.5	0 crc:73:3417119426 {}	differs
-9.1		font configure -1	1 {named font "-1" does not exist} {TK LOOKUP FONT -1}	differs
-9.1		font configure end-1	0 crc:73:3417119426 {}	differs
-9.1		font configure hé中	0 crc:73:3417119426 {}	differs
-9.1		font configure -no_such_option	1 crc:43:3628040690 {TK LOOKUP FONT -no_such_option}	differs
-9.1		font configure red	0 crc:73:3417119426 {}	differs
-9.1		font configure 10	0 crc:73:3417119426 {}	differs
-9.1		font configure 1c	0 crc:73:3417119426 {}	differs
-9.1		font configure -3	1 {named font "-3" does not exist} {TK LOOKUP FONT -3}	differs
-9.1		font configure .w	0 crc:73:3417119426 {}	differs
-9.1		font configure .	0 crc:73:3417119426 {}	differs
+9.1		font configure {}	crc:3137471757	same
+9.1		font configure x	crc:3137471757	same
+9.1		font configure 99999999999999999999	crc:3137471757	same
+9.1		font configure 1.5	crc:3137471757	same
+9.1		font configure -1	crc:2749256785	same
+9.1		font configure end-1	crc:3137471757	same
+9.1		font configure hé中	crc:3137471757	same
+9.1		font configure -no_such_option	crc:691516067	same
+9.1		font configure red	crc:3137471757	same
+9.1		font configure 10	crc:3137471757	same
+9.1		font configure 1c	crc:3137471757	same
+9.1		font configure -3	crc:1367919446	same
+9.1		font configure .w	crc:3137471757	same
+9.1		font configure .	crc:3137471757	same
 9.1		font actual	crc:1395282954	same
 9.1		font actual {}	0 crc:80:3592665417 {}	environment
 9.1		font actual x	0 crc:80:3592665417 {}	environment
@@ -22282,20 +22336,20 @@
 9.1		option get .w	crc:3309312546	same
 9.1		option get .	crc:3309312546	same
 9.1		option clear	crc:4291182041	same
-9.1		option clear {}	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear x	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear 99999999999999999999	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear 1.5	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear -1	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear end-1	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear hé中	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear -no_such_option	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear red	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear 10	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear 1c	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear -3	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear .w	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
-9.1		option clear .	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear {}	crc:1595549714	same
+9.1		option clear x	crc:1595549714	same
+9.1		option clear 99999999999999999999	crc:1595549714	same
+9.1		option clear 1.5	crc:1595549714	same
+9.1		option clear -1	crc:1595549714	same
+9.1		option clear end-1	crc:1595549714	same
+9.1		option clear hé中	crc:1595549714	same
+9.1		option clear -no_such_option	crc:1595549714	same
+9.1		option clear red	crc:1595549714	same
+9.1		option clear 10	crc:1595549714	same
+9.1		option clear 1c	crc:1595549714	same
+9.1		option clear -3	crc:1595549714	same
+9.1		option clear .w	crc:1595549714	same
+9.1		option clear .	crc:1595549714	same
 9.1		option readfile	crc:2790010373	same
 9.1		option readfile {}	crc:2377352549	same
 9.1		option readfile x	crc:902102447	same
@@ -22310,7 +22364,7 @@
 9.1		option readfile 1c	crc:1120741459	same
 9.1		option readfile -3	crc:3328423317	same
 9.1		option readfile .w	crc:1989359718	same
-9.1		option readfile .	1 crc:56:1617372134 {POSIX EISDIR {illegal operation on a directory}}	differs
+9.1		option readfile .	crc:2579742184	same
 9.1		ttk::style	crc:858296720	same
 9.1		ttk::style x	crc:993989993	same
 9.1		ttk::style 99999999999999999999	crc:1379661644	same
@@ -22551,7 +22605,7 @@
 9.1		tk caret -3	crc:1086127588	same
 9.1		tk caret .w	crc:1680405830	same
 9.1		tk caret .	crc:3639556007	same
-9.1		tk inactive	crc:2572673079	same
+9.1		tk inactive	0 0 {}	environment
 9.1		tk inactive {}	crc:3796018624	same
 9.1		tk inactive x	crc:2622140311	same
 9.1		tk inactive 99999999999999999999	crc:4094919051	same

@@ -2,12 +2,13 @@
 
 `tools/tk-fuzz.tcl` compares each fixed call of ztk with wish 8.6 and wish
 9.1. A call whose result comes from the host has the state `environment`
-in `tests/tk-fuzz.tsv`. It keeps that state while it differs, and it is
-counted apart from the calls that differ. A change of the result of ztk
+in `tests/tk-fuzz.tsv`. It keeps that state on each host, also where wish
+gives the same result, and it is counted apart from the calls that
+differ. A change of the result of ztk
 is still a failure.
 
-The record was made with wish on macOS, and the checks below ran with
-wish 8.6.16 and 9.1.0 under Xvfb on Linux. ztk draws with its own fonts
+The record was first made with wish on macOS. The checks below, and the
+record of today, ran with wish 8.6.16 and 9.1.0 under Xvfb on Linux. ztk draws with its own fonts
 and has no display, so these results cannot be equal.
 
 ## The display and the window manager
@@ -18,6 +19,10 @@ stack order, position source), `tk inactive`, and `tk useinputmethods`
 come from the X server or the window system. `menu invoke` of a tear-off
 entry makes a window of the window manager in wish 8.6. These results are
 of the host, with no rule of Tk to follow.
+
+`tk inactive` is the time since the last input of the user, so it is
+different at each call. Wish gives -1 where it has no screen saver
+extension.
 
 ## The fonts
 
