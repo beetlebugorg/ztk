@@ -1989,83 +1989,81 @@ proc ::ztk::priv::wmgrid {w} {
 }
 
 # tk_setPalette and tk_bisque of palette.n. With one argument, the
-# argument is the background, and the other colors come from it: the
-# foreground is black on a light background and white on a dark one,
-# the active and trough colors are the background 10 percent lighter or
-# darker, and the disabled foreground is between the two. Each color
-# goes in the option database, and each widget that has the option
-# gets it.
-proc ::ztk::priv::shade {color pct} {
-    lassign [winfo rgb . $color] r g b
-    set out "#"
-    foreach c [list $r $g $b] {
-        set c [expr {$c / 257}]
-        if {$pct >= 0} {
-            set c [expr {$c + (255 - $c) * $pct / 100}]
-        } else {
-            set c [expr {$c * (100 + $pct) / 100}]
-        }
-        append out [format %02x [expr {max(0, min(255, int($c)))}]]
+# argument is the background, and the other colors come from it with the
+# rule that the colors of wish 8.6.14 and 9.1.0 follow: the foreground is
+# black or white by the sum r + 1.5 g + 0.5 b, the disabled foreground is
+# a quarter of the way from the background to the foreground, the trough
+# and the selection are 10 percent darker, and the active background is
+# 15 percent of each channel lighter, or a third of the way to white when
+# that is more. The colors go in ::tk::Palette, in the option database at
+# widgetDefault, and in each widget that has the option.
+proc ::ztk::priv::palette {given} {
+    array set p $given
+    if {![info exists p(background)]} {
+        return -code error -level 2 "must specify a background color"
     }
-    return $out
+    set bg $p(background)
+    set back [winfo rgb . $bg]
+    lassign $back r g b
+    set light [expr {$r + 1.5 * $g + 0.5 * $b > 100000}]
+    set nine [expr {[info tclversion] >= 9}]
+    if {![info exists p(foreground)]} { set p(foreground) [expr {$light ? "black" : "white"}] }
+    set fg $p(foreground)
+    set active "#"
+    set trough "#"
+    set disabled "#"
+    foreach c $back f [winfo rgb . $fg] {
+        set c8 [expr {$c >> 8}]
+        append active [format %02x [expr {min(255, $c8 + max(int(0.15 * $c8), (255 - $c8) / 3))}]]
+        append trough [format %02x [expr {int(0.9 * $c) >> 8}]]
+        append disabled [format %02x [expr {(3 * $c + $f) / 4 >> 8}]]
+    }
+    set made [list activeBackground $active activeForeground $fg disabledForeground $disabled \
+        highlightBackground $bg highlightColor $fg insertBackground $fg \
+        selectBackground $trough selectForeground $fg troughColor $trough]
+    if {$nine} { lappend made buttonBackground $bg selectColor [expr {$light ? "white" : "black"}] }
+    foreach {name value} $made {
+        if {![info exists p($name)]} { set p($name) $value }
+    }
+    return [array get p]
 }
 
 proc ::tk_setPalette {args} {
-    if {[llength $args] == 1} {
-        set bg [lindex $args 0]
-        set new [list background $bg]
-    } elseif {[llength $args] % 2 == 0 && [llength $args] > 0} {
-        set new $args
-    } else {
-        return -code error "wrong # args: should be \"tk_setPalette ?option value ...?\""
+    if {[llength $args] == 1} { set args [list background [lindex $args 0]] }
+    if {[llength $args] % 2} {
+        return -code error -errorcode {TCL ARGUMENT FORMAT} "list must have an even number of elements"
     }
-    array set p $new
-    if {![info exists p(background)]} {
-        return -code error "must specify a background color"
-    }
-    lassign [winfo rgb . $p(background)] r g b
-    set light [expr {0.299 * $r + 0.587 * $g + 0.114 * $b > 32768}]
-    if {![info exists p(foreground)]} {
-        set p(foreground) [expr {$light ? "#000000" : "#ffffff"}]
-    }
-    set step [expr {$light ? -10 : 10}]
-    foreach {name value} [list \
-            activeBackground [::ztk::priv::shade $p(background) [expr {-$step}]] \
-            activeForeground $p(foreground) \
-            highlightBackground $p(background) \
-            highlightColor $p(foreground) \
-            insertBackground $p(foreground) \
-            selectColor [::ztk::priv::shade $p(background) [expr {2 * $step}]] \
-            selectBackground [::ztk::priv::shade $p(background) [expr {2 * $step}]] \
-            selectForeground $p(foreground) \
-            troughColor [::ztk::priv::shade $p(background) $step] \
-            disabledForeground [::ztk::priv::shade $p(foreground) [expr {$light ? 60 : -40}]]] {
-        if {![info exists p($name)]} {set p($name) $value}
-    }
-    foreach name [array names p] {
-        option add *$name $p($name) widgetDefault
-    }
-    ::ztk::priv::paletteApply . p
+    set colors [::ztk::priv::palette $args]
+    ::ztk::priv::paletteApply . $colors [expr {[info tclversion] >= 9}]
+    foreach {name value} $colors { option add *$name $value widgetDefault }
+    array set ::tk::Palette $colors
     return
 }
 
-proc ::ztk::priv::paletteApply {w pVar} {
-    upvar 1 $pVar p
-    foreach name [array names p] {
-        catch {$w configure -$name $p($name)}
+# Tk 9.1 sets each option. Tk 8.6 keeps a color that the script gave: it
+# sets an option only when the option still has the value of the option
+# database, or its default when the database has none.
+proc ::ztk::priv::paletteApply {w colors all} {
+    foreach {name value} $colors {
+        set opt -[string tolower $name]
+        if {[catch {$w configure $opt} conf] || [llength $conf] != 5} { continue }
+        lassign $conf - db class default now
+        if {!$all && [::ztk::priv::optionset $w $opt]} {
+            set old [option get $w $db $class]
+            if {$old eq ""} { set old $default }
+            if {[catch {expr {[winfo rgb . $old] eq [winfo rgb . $now]}} same] || !$same} { continue }
+        }
+        catch {$w configure $opt $value}
     }
-    foreach c [winfo children $w] {
-        ::ztk::priv::paletteApply $c p
-    }
+    foreach c [winfo children $w] { ::ztk::priv::paletteApply $c $colors $all }
 }
 
 proc ::tk_bisque {} {
     tk_setPalette activeBackground #e6ceb1 activeForeground black \
         background #ffe4c4 disabledForeground #b0b0b0 foreground black \
         highlightBackground #ffe4c4 highlightColor black \
-        insertBackground black selectColor #b03060 \
-        selectBackground #e6ceb1 selectForeground black \
-        troughColor #cdb79e
+        insertBackground black selectBackground #e6ceb1 \
+        selectForeground black troughColor #cdb79e
 }
 
 # ::tk::TraverseToMenu posts the cascade of the menu bar of the

@@ -144,6 +144,7 @@ pub fn register(app: *App) !void {
     if (comptime features.on("treeview")) try @import("ttk/treeview.zig").register(app);
     try it.register("font", @import("fontcmd.zig").cmdFont);
     try it.register("option", @import("optiondb.zig").cmdOption);
+    try it.register("ztk::priv::optionset", @import("optiondb.zig").cmdOptionSet);
     try @import("fontcmd.zig").init(app);
     try it.register("clipboard", @import("clipboard.zig").command);
     try it.register("ztk::priv::sel::serial", @import("clipboard.zig").cmdSerial);
