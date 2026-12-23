@@ -186,7 +186,7 @@ const line_px = 2;
 const dot_px = 6;
 
 /// Paints the insert line of the target under the drag (`dropline.zig`),
-/// in the accent color of the target: its focus outline.
+/// in the accent color of the target: the color of its focus.
 fn paintInsertLine(app: *App, top: *Widget, b: *scene.Builder, s: Session) !void {
     const w = app.find(app.dnd.over) orelse return;
     if (!w.alive() or !w.mapped or w.toplevel() != top) return;
@@ -194,7 +194,7 @@ fn paintInsertLine(app: *App, top: *Widget, b: *scene.Builder, s: Session) !void
     const at = inTop(w);
     const r = hook(w, num.pxFloor(s.x) - at.x, num.pxFloor(s.y) - at.y) orelse return;
     if (r.w <= 0) return;
-    const color = w.style.outline_color;
+    const color = paint.focusColor(w);
     const x = at.x + r.x;
     const y = at.y + r.y;
     try b.box(.{ .x = x, .y = y - @divTrunc(line_px, 2), .w = r.w, .h = line_px }, .{ .fill = color });

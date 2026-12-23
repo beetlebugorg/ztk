@@ -967,6 +967,7 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
                 // The style of the widget with the focus, as a probe.
                 var probe = w.*;
                 probe.state.focus = true;
+                probe.state.focus_visible = true;
                 const st = w.app.styles.compute(&probe, null, null, w.app.env);
                 return try std.fmt.allocPrint(it.alloc(), "{d}", .{@as(i32, @intFromFloat(@ceil(st.outline_width)))});
             },

@@ -94,7 +94,7 @@ The pointer shows the cursor of each widget, from `-cursor` or the style `cursor
 
 ## The keyboard focus
 
-Tab and Shift-Tab move the focus between the widgets that take it. The widget with the focus shows its focus ring.
+Tab and Shift-Tab move the focus between the widgets that take it. The widget with the focus shows its focus ring. A click shows no ring, as in WinUI. A text field shows its focus on its lower line for both.
 
 <!-- figure: windows-gallery-focus | The gallery on Windows with the focus ring around the entry | The focus in the entry: `ztk examples/platform-gallery.tcl focus=entry`. -->
 

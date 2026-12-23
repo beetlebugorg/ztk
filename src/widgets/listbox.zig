@@ -1117,7 +1117,7 @@ fn paintListbox(w: *Widget, b: *scene.Builder) anyerror!void {
             const style_word: u8 = if (as == .word) as.word else 0;
             if (style_word == 2) {
                 try b.box(.{ .x = tx, .y = ty + lh - 1, .w = tw, .h = 1 }, .{ .fill = fg });
-            } else if (style_word == 0) {
+            } else if (style_word == 0 and focus.marksInside(w)) {
                 const act = paint.partStyle(w, "active", &d.active_anim).style;
                 var box = row;
                 if (moving_hl and d.active == d.hl_row) box.y = hl_y;
