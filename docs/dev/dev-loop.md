@@ -23,6 +23,13 @@ top of `tools/dev.tcl` tells how it works.
   part of Zig is new. Run `./dev clean`, or `zig build`, before you search for
   a bug that only this build has.
 
+## When it starts again
+
+The build starts again, which takes as long as a first build, when
+`build.zig` changes, when a file of `src/` is gone, and when an edit changes a
+generated file. One case stays: when the import of a file goes and the file
+does not, the tests of that file still run.
+
 ## Cost
 
 Two compilers stay in memory, about 1.1 GB each. The cache in `zig-out/dev`

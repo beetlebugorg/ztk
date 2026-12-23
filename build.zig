@@ -630,10 +630,34 @@ fn devSteps(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.built
     const ready = b.addInstallFile(ask, "dev/ask-done");
     ready.step.dependOn(&put_exe.step);
     ready.step.dependOn(&put_tests.step);
+    copyGenerated(b, exe.root_module, &ready.step);
     prog.dependOn(&seen.step);
     prog.dependOn(&ready.step);
     unit.dependOn(&seen.step);
     unit.dependOn(&ready.step);
+}
+
+/// Copies each generated file that `root` or a module below it imports into
+/// zig-out/dev/gen/, before the step `ready`. The path of such a file in the
+/// cache has a hash of its inputs, and a compiler that stays up does not get
+/// a new path, so the loop compares the copies with the file of the compiler.
+/// Two modules can have imports of one name: the copies are NAME/0, NAME/1.
+fn copyGenerated(b: *std.Build, root: *std.Build.Module, ready: *std.Build.Step) void {
+    var modules: std.array_hash_map.Auto(*std.Build.Module, void) = .empty;
+    var names: std.array_hash_map.String(usize) = .empty;
+    modules.put(b.allocator, root, {}) catch @panic("OOM");
+    var i: usize = 0;
+    while (i < modules.count()) : (i += 1) {
+        const imports = &modules.keys()[i].import_table;
+        for (imports.keys(), imports.values()) |name, m| {
+            if ((modules.getOrPut(b.allocator, m) catch @panic("OOM")).found_existing) continue;
+            const file = m.root_source_file orelse continue;
+            if (file != .generated) continue;
+            const n = names.getOrPutValue(b.allocator, name, 0) catch @panic("OOM");
+            ready.dependOn(&b.addInstallFile(file, b.fmt("dev/gen/{s}/{d}", .{ name, n.value_ptr.* })).step);
+            n.value_ptr.* += 1;
+        }
+    }
 }
 
 /// The `ztk` program of one target.
