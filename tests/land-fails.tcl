@@ -52,6 +52,32 @@ check "no lines of main" [land::newFails $dir B [file join $dir more.log] $wt si
 check "todo" [land::todo "a 111\nb 222\nc 333\n" {222}] {a c}
 check "todo none" [land::todo "" {}] {}
 
+# The handoff of a check job is no proof: a stack lands only when each
+# commit has the patch of a commit of its branches.
+set repo [file join $dir repo]
+file mkdir $repo
+proc g {args} { exec git -C $::repo {*}$args 2>@1 }
+g init -q
+g config user.name T; g config user.email t@example.com
+write repo/a.txt "a\n"; g add a.txt; g commit -qm base
+set base [g rev-parse HEAD]
+g checkout -qb topic
+write repo/b.txt "b\n"; g add b.txt; g commit -qm "add b"
+set topic [g rev-parse HEAD]
+g checkout -q $base
+write repo/m.txt "m\n"; g add m.txt; g commit -qm "main moved"
+set main [g rev-parse HEAD]
+g cherry-pick $topic
+set good [g rev-parse HEAD]
+write repo/evil.txt "x\n"; g add evil.txt; g commit -qm "not in the branch"
+set evil [g rev-parse HEAD]
+set saved $::land::root
+set ::land::root $repo
+set item [dict create commit $topic branch topic ref land/topic]
+check "stack of the branch" [land::checkStack [list $item] $main $good] 1
+check "stack with a commit of no branch" [land::checkStack [list $item] $main $evil] 0
+set ::land::root $saved
+
 file delete -force $dir
 if {$bad} {exit 1}
 puts "land-fails: ok"

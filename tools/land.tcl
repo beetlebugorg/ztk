@@ -9,6 +9,9 @@
 #   tclsh tools/land.tcl land/fix-x      land a pushed branch land/NAME
 #   tclsh tools/land.tcl -watch          land each pushed branch land/NAME
 #   tclsh tools/land.tcl -watch -once    one pass of -watch, then end (CI)
+#   tclsh tools/land.tcl -watch -once -handoff DIR   the pass of a job with
+#                                        no rights: no push, no comment
+#   tclsh tools/land.tcl -publish DIR    push and comment what DIR hands on
 #   tclsh tools/land.tcl fix-x -dry      check only: no push, no comment
 #   tclsh tools/land.tcl fix-x -tksuite  also run the Tk suite (about 15 min)
 #
@@ -71,6 +74,14 @@
 
 namespace eval land {
     variable quiet 0
+    # -handoff DIR: the folder of the handoff of a check job with no
+    # rights. The job pushes nothing and comments on nothing: it writes
+    # the events of its pass to DIR/events, and the first stack that
+    # passes as DIR/land.bundle, and stops there. -publish DIR in a job
+    # with rights pushes that stack and writes the comments.
+    variable handoff ""
+    variable events {}
+    variable stop 0
     variable root [file dirname [file dirname [file normalize [info script]]]]
     variable ztk zig-out/bin/ztk
     variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
@@ -752,6 +763,11 @@ proc land::attemptRuns {items o mode} {
         dict set out sha [exec git -C $wt rev-parse HEAD]
         if {$code} {dict set out result failed; break}
         if {$dry} {dict set out result dry; break}
+        if {$::land::handoff ne ""} {
+            exec git -C $wt bundle create [file join $::land::handoff land.bundle] $base..HEAD 2>@1
+            dict set out result handoff
+            break
+        }
         git fetch -q origin +refs/heads/main:refs/remotes/origin/main
         if {[git rev-parse origin/main] eq $base
                 && ![catch {exec git -C $wt push -q origin HEAD:refs/heads/main 2>@1}]} {
@@ -792,6 +808,12 @@ proc land::landed {items res mode secs} {
 }
 
 proc land::refused {item res why} {
+    if {$::land::handoff ne ""} {
+        lappend ::land::events [list refused $item $res $why]
+        set ::land::bad 1
+        puts "land: [dict get $item ref] failed: $why (handoff)"
+        return
+    }
     set dir [file join [gitdir] ztk-land]
     set commit [dict get $item commit]
     set base [git rev-parse origin/main]
@@ -809,12 +831,13 @@ proc land::refused {item res why} {
 # Lands a stack with the checks. A failed stack splits in two halves,
 # and each half lands alone (a bisection).
 proc land::stack {items o} {
-    if {![llength $items]} return
+    if {![llength $items] || $::land::stop} return
     set start [clock seconds]
     set res [attempt $items $o full]
     set secs [expr {[clock seconds] - $start}]
     switch [dict get $res result] {
         landed {landed $items $res full $secs}
+        handoff {handed $items $res full $secs}
         dry {puts "land: [names $items] passed (-dry: no push)"}
         conflict {
             set i [dict get $res index]
@@ -836,6 +859,89 @@ proc land::stack {items o} {
     }
 }
 
+# A stack that passed in a check job with no rights (-handoff): its event
+# goes to the handoff, and the pass stops, since the next stack needs
+# this one on main.
+proc land::handed {items res mode secs} {
+    lappend ::land::events [list landed $items $res $mode $secs]
+    set ::land::stop 1
+    puts "land: [names $items] passed: handed to the job that pushes"
+}
+
+# Writes the events of a pass with -handoff to DIR/events.
+proc land::writeHandoff {} {
+    set ch [open [file join $::land::handoff events] w]
+    puts -nonewline $ch $::land::events
+    close $ch
+}
+
+# The check job runs the code of the branches, so its handoff is no
+# proof. 1 when each commit of BASE..SHA has the patch of a commit of
+# the branches of ITEMS, or is a commit of a fixer of the lander.
+proc land::checkStack {items base sha} {
+    variable fixers
+    variable root
+    set ids {}
+    foreach item $items {
+        set c [dict get $item commit]
+        set from [git merge-base $c $base]
+        foreach line [split [exec git -C $root log -p $from..$c | git -C $root patch-id --stable] \n] {
+            lappend ids [lindex $line 0]
+        }
+    }
+    set messages [lmap {n f} $fixers {lindex $f 0}]
+    foreach c [split [git rev-list $base..$sha] \n] {
+        if {$c eq ""} continue
+        set id [lindex [exec git -C $root show $c | git -C $root patch-id --stable] 0]
+        if {$id in $ids} continue
+        if {[git log -1 --format=%s $c] in $messages} continue
+        return 0
+    }
+    return 1
+}
+
+# -publish DIR: the job with rights. It writes the comments of the
+# refused branches, and pushes the stack of DIR/land.bundle to main when
+# main is still its base. When main moved, the stack waits for the next
+# pass. Gives 1 when a stack landed.
+proc land::publish {hdir} {
+    set dir [file join [gitdir] ztk-land]
+    file mkdir $dir
+    set f [file join $hdir events]
+    if {![file exists $f]} {puts "land: no handoff"; return 0}
+    set ch [open $f]; set events [read $ch]; close $ch
+    git fetch -q origin +refs/heads/main:refs/remotes/origin/main +refs/heads/land/*:refs/remotes/origin/land/*
+    set done 0
+    foreach e $events {
+        switch [lindex $e 0] {
+            refused {
+                lassign $e - item res why
+                refused $item $res $why
+            }
+            landed {
+                lassign $e - items res mode secs
+                set sha [dict get $res sha]
+                git fetch -q [file join $hdir land.bundle] $sha
+                if {![checkStack $items [dict get $res base] $sha]} {
+                    puts "land: the stack of [names $items] has a commit that is in no branch: no push"
+                    continue
+                }
+                if {[git rev-parse origin/main] ne [dict get $res base]} {
+                    puts "land: main moved since the checks of [names $items]: the next pass"
+                    continue
+                }
+                if {[catch {git push -q origin $sha:refs/heads/main} err]} {
+                    puts "land: push of [names $items] failed: $err"
+                    continue
+                }
+                landed $items $res $mode $secs
+                set done 1
+            }
+        }
+    }
+    return $done
+}
+
 # Lands the refs: each branch of the fast path alone after a compile
 # check, then the other refs as one stack with the checks.
 proc land::many {refs o} {
@@ -854,12 +960,14 @@ proc land::many {refs o} {
         set main [git rev-parse origin/main]
         set full {}
         foreach item $items {
+            if {$::land::stop} break
             if {[dict get $o full] || ![fast $item $main]} {lappend full $item; continue}
             set start [clock seconds]
             set res [attempt [list $item] $o build]
             set secs [expr {[clock seconds] - $start}]
             switch [dict get $res result] {
                 landed {landed [list $item] $res build $secs}
+                handoff {handed [list $item] $res build $secs}
                 dry {puts "land: [names [list $item]] passed the fast path (-dry: no push)"}
                 conflict {refused $item $res [dict get $res message]}
                 failed {refused $item $res "the compile check failed"}
@@ -1028,17 +1136,23 @@ proc land::main {argv} {
         puts "checks: [plan [list $file] 0]"
         return
     }
-    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 once 0 every 60 main ""]
+    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 once 0 every 60 main "" handoff "" publish ""]
     set refs {}
     for {set i 0} {$i < [llength $argv]} {incr i} {
         set a [lindex $argv $i]
         if {[string index $a 0] ne "-"} {lappend refs $a; continue}
         set a [string range $a 1 end]
         if {$a in {dry full tksuite keep watch once}} {dict set o $a 1
-        } elseif {$a in {wrap tries every main}} {dict set o $a [lindex $argv [incr i]]
+        } elseif {$a in {wrap tries every main handoff publish}} {dict set o $a [lindex $argv [incr i]]
         } else {puts stderr "land: no option -$a"; exit 2}
     }
     if {[dict get $o once]} {dict set o watch 1}
+    if {[dict get $o publish] ne ""} {publish [dict get $o publish]; return}
+    if {[dict get $o handoff] ne ""} {
+        set ::land::handoff [file normalize [dict get $o handoff]]
+        file mkdir $::land::handoff
+        set ::land::quiet 1
+    }
     # A dry run comments on no issue, records no failure, and writes no
     # line of the record of the lander builds.
     set ::land::quiet [dict get $o dry]
@@ -1048,7 +1162,7 @@ proc land::main {argv} {
         # the lander would: the author runs it before a push of land/NAME.
         if {![llength $refs] && [dict get $o dry]} {set refs [list [git rev-parse HEAD]]}
         if {![llength $refs]} {
-            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once? | -why FILE"
+            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once ?-handoff DIR?? | -publish DIR | -why FILE"
             exit 2
         }
         # A land or a dry run that fails, or a branch that does not rebase
@@ -1084,6 +1198,7 @@ proc land::main {argv} {
             if {![llength $todo]} {puts "land: no branch land/NAME waits"; return}
             set ::land::bad 0
             if {[catch {many $todo $o} err]} {puts "land: [join $todo {, }]: $err"; exit 1}
+            if {$::land::handoff ne ""} {writeHandoff; return}
             if {$::land::bad} {exit 1}
             return
         }
