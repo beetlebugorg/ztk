@@ -1,0 +1,2 @@
+<!-- area: Compatibility -->
+- **A handler of background errors that runs the event loop** (ztk#2514): an error in the event loop of a handler of `interp bgerror` waits for the end of the handler, and the errors that wait come first, as in Tk. The handler was entered again. An error of the handler goes to the error output with the line `error in background error handler:` and its trace, also when the handler deleted its own interpreter.

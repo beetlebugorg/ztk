@@ -534,3 +534,19 @@ test "treeview: see and expand open the root of a tree that was not on the scree
         };
     }
 }
+
+test "treeview: the keys, the clicks, and the drags of wish 9.1 (ztk#2523)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("0", try h.eval(@embedFile("tree_keys.tcl")));
+}
+
+test "treeview: a page of yview scroll is all the rows of the window, as in wish (ztk#2523)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::treeview .v -height 5; for {set i 0} {$i < 20} {incr i} {.v insert {} end -id r$i -text $i}; pack .v; update");
+    try t.expectEqualStrings("r5 r10 r5", try h.eval("lmap n {1 1 -1} {.v yview scroll $n pages; update; set y 0; while {[set i [.v identify item 30 [incr y]]] eq {}} {}; set i}"));
+}

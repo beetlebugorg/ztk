@@ -25,6 +25,7 @@ command text {
     }
     returns {PATHNAME.}
     difference {`-blockcursor`, `-insertunfocussed`, `-insertborderwidth`, `-setgrid`, `-tabstyle`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
+    difference {A double click selects a word of UAX #29, such as `3.14`, and a drag after it goes by these words. Tk 8.6.16 ends a word at the point.}
     difference {`-spellcheck`, `-spelllanguage`, and `-autocorrect` are additions of ztk. Tk 8.6.16 has no such options.}
     difference {The text moves, deletes, and wraps by grapheme cluster, where Tk 8.6.16 steps by character. The index unit `graphemes` is an addition of ztk.}
     difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK TEXT BAD_INDEX`, `TK LOOKUP TEXT_TAG`, or `TCL WRONGARGS`.}

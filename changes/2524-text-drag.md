@@ -1,0 +1,1 @@
+- **`text` clicks and drags** (ztk#2524): a click puts the cursor at the nearest gap between two characters, where it went to the left of the character. A drag after a double or a triple click starts at the place of the click, which moves with the edits of the text. The old end of the word could be past the end of a shorter line, and the program then stopped.

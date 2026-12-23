@@ -290,6 +290,16 @@ test "child: a handler of a background error can delete its own interpreter" {
     }
 }
 
+test "child: an error that waits for a deleted interpreter goes to the error output, as in wish (ztk#2514)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval("proc kill {m o} {interp delete c}; interp create c; load {} Tk c; interp alias c kill {} kill; c eval {interp bgerror {} kill; button .b; pack .b; update; bind .b <<A>> {error cb%d}; event generate .b <<A>> -data 1; event generate .b <<A>> -data 2}; update");
+    try t.expect(std.mem.startsWith(u8, h.err.items, "error in background error handler:\nattempt to call eval in deleted interpreter\n    while executing\n\"kill cb2 {-code 1"));
+    try t.expectEqual(@as(usize, 1), std.mem.count(u8, h.err.items, "attempt to call"));
+}
+
 test "child: the pass of one app can delete the interpreter of the next one" {
     var h: Harness = undefined;
     try h.init();

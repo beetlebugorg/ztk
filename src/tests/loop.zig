@@ -224,7 +224,25 @@ test "loop: an error in the interp bgerror handler goes to the error output" {
     defer h.deinit();
     _ = try h.eval("interp bgerror {} [list apply {{m o} {error inner}}]; after 0 {error boom}");
     _ = try h.eval("update");
-    try t.expect(std.mem.startsWith(u8, h.err.items, "inner"));
+    try t.expect(std.mem.startsWith(u8, h.err.items, "error in background error handler:\ninner\n    while executing"));
+}
+
+// The results are the ones of wish 8.6.16 and 9.1.0.
+test "loop: a handler of interp bgerror that runs the event loop is not entered again (ztk#2514)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    for ([_][2][]const u8{
+        .{ "after idle [list error i$m]; update idletasks", "h c1 back c1 h c2 back c2 h ic1 back ic1 h ic2 h iic1" },
+        .{ "after 0 [list error t$m]; update", "h c1 back c1 h c2 back c2 h tc1 back tc1 h tc2 h ttc1" },
+        .{ "after 0 {set ::done$::k 1}; after 0 [list error v$m]; vwait ::done$::k", "h c1 back c1 h c2 back c2 h vc1 back vc1 h vc2 h vvc1" },
+    }) |c| {
+        _ = try h.it.setVar("::body", .{ .str = c[0] });
+        _ = try h.eval("set L {}; set k 0; proc h {m o} {lappend ::L h $m; if {[incr ::k] < 4} {eval $::body; lappend ::L back $m}}; interp bgerror {} h; after 0 {error c1}; after 0 {error c2}; update; update; update; update; update");
+        try t.expectEqualStrings(c[1], try h.eval("set L"));
+    }
+    // A break drops the errors that wait, and not a later one.
+    try t.expectEqualStrings("a c", try h.eval("set L {}; proc h {m o} {lappend ::L $m; return -code break}; after 0 {error a}; after 0 {error b}; update; after 0 {error c}; update; set L"));
 }
 
 test "loop: interp bgerror reset to the default uses bgerror again" {

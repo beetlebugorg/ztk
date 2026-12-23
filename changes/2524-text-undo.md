@@ -1,0 +1,1 @@
+- **`text` undo stack as in Tk** (ztk#2524): two `replace` in a row are one step. With `-autoseparators 0`, an edit after an undo joins the action before it. `<<Undo>>`, `<<Redo>>`, `edit undo`, and `edit redo` of a disabled text keep the characters and move the action to the other stack. `-maxundo` counts the steps as Tk does.

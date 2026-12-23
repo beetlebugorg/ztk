@@ -600,7 +600,11 @@ test "callback: an Unmap binding that shows the window again gives one Map" {
     try t.expectEqualStrings("U.h.b U.h M.h M.h.b", try h.eval("run {pack forget .h}"));
     // Each window gets its events once, also when the content does it.
     _ = try h.eval("bind .h <Unmap> {lappend log U%W}; bind .h.b <Unmap> {lappend log U%W; pack .h; update}");
-    try t.expectEqualStrings("M.h M.h.b U.h U.h.b", try h.eval("lsort [run {pack forget .h}]"));
+    try t.expectEqualStrings("U.h.b M.h M.h.b U.h", try h.eval("run {pack forget .h}"));
+    // A window whose Map binding hides it again gets Unmap, and its
+    // content gets no event.
+    _ = try h.eval("bind .h.b <Unmap> {lappend log U%W}; pack .h; update; pack forget .h; update; bind .h <Map> {lappend log M%W; pack forget .h}");
+    try t.expectEqualStrings("M.h U.h", try h.eval("run {pack .h}"));
 }
 
 // The results are the ones of wish 8.6.16 and 9.1.0.

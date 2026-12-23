@@ -386,7 +386,8 @@ test "ttk: the tree view selects items and cells as in Tk 9.1" {
     _ = try h.eval(".t configure -columns {z}");
     try t.expectEqualStrings("0", try h.eval(".t cellselection present"));
     _ = try h.eval(".t cellfocus {c #0}");
-    try t.expectEqualStrings("{c #0} c", try h.eval("list [.t cellfocus] [.t focus]"));
+    // A focus on a cell is no focus of an item, as in wish 9.1.0.
+    try t.expectEqualStrings("{c #0} {}", try h.eval("list [.t cellfocus] [.t focus]"));
     _ = try h.eval(".t focus a");
     try t.expectEqualStrings("", try h.eval(".t cellfocus"));
     try t.expectEqualStrings("Cell id must be a list of two elements", try h.evalError(".t cellfocus x"));
@@ -450,11 +451,13 @@ test "ttk: the keys of the tree view move items and cells as in Tk 9.1" {
     try t.expectEqualStrings("a3 a3", try h.eval("list [.t focus] [.t selection]"));
     _ = try h.eval("k home 4");
     try t.expectEqualStrings("a", try h.eval(".t focus"));
-    // With Shift the focus stays and the range grows from the anchor.
-    _ = try h.eval(".t selection set a2; .t selection anchor a2; .t focus a2; k down 1");
+    // With Shift the focus stays and the range grows from the anchor. The
+    // key goes on from the item of the last key, not from a focus of the
+    // script, as in Tk.
+    _ = try h.eval(".t focus a1; k down; k down 1");
     try t.expectEqualStrings("a2 {a2 a3}", try h.eval("list [.t focus] [.t selection]"));
     _ = try h.eval("k end 1");
-    try t.expectEqualStrings("a2 {a2 a3 b}", try h.eval("list [.t focus] [.t selection]"));
+    try t.expectEqualStrings("a2 {a2 a3}", try h.eval("list [.t focus] [.t selection]"));
     // The cells.
     _ = try h.eval(".t configure -selecttype cell; .t cellfocus {a1 x}; k right");
     try t.expectEqualStrings("{a1 y} {{a1 y}}", try h.eval("list [.t cellfocus] [.t cellselection]"));

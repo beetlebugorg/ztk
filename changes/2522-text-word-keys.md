@@ -1,0 +1,1 @@
+- **`text` keys by a word** (ztk#2522): Control-Left goes to the place of Tk. In `ab cd` with the cursor at 1.4 it goes to 1.0, where it went to 1.3. Embedded windows and elided text are no part of a word for Control-Left and Control-Right.

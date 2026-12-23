@@ -38,7 +38,7 @@ focus .t
 - `-wrap char`, `word`, and `none` wrap the lines, and tabs go to the stops of `-tabs`. A buffer of 1 MB scrolls at the full frame rate: the widget lays out only the lines in the window.
 - Right-to-left text follows the bidirectional algorithm of Unicode (UAX #9): Hebrew and Arabic go from right to left, a paragraph whose first strong letter runs from right to left goes to the right edge, and Left and Right move in the order of the screen. `-direction` is a ztk option: with `auto` (the default) each paragraph gets the direction of its first strong letter, and `ltr` and `rtl` set it. A bare `configure` does not list it, as Tk has no such option.
 - `-undo 1` turns on undo and redo, with `edit undo`, `edit redo`, `edit separator`, and Control-z. `<<Modified>>` comes when the text changes.
-- The keys and the pointer edit the text as in `wish`. A scroll eases, and a touchpad scrolls by pixels with momentum. The caret blinks while the widget has the focus. Text from an input method shows at the caret until it is committed.
+- The keys and the pointer edit the text as in `wish`. Control-Left and Control-Right go by words, Control-Up and Control-Down by paragraphs, and Prior and Next by a page with the cursor at its place in the window. On Linux, the text has the Emacs keys of Tk, such as Control-k and Meta-b. When the app binds one of these keys, for example `bind . <Control-f>`, the text leaves the key to the app. A scroll eases, and a touchpad scrolls by pixels with momentum. The caret blinks while the widget has the focus. Text from an input method shows at the caret until it is committed.
 - The part `::selection` gives the colors of the tag `sel` in the modern theme.
 
 <!-- end more -->

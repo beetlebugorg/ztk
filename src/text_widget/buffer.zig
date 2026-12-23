@@ -763,6 +763,18 @@ pub const Buffer = struct {
         b.gpa.free(key);
     }
 
+    /// Removes each mark whose name starts with `prefix`, in one pass.
+    pub fn unsetMarks(b: *Buffer, prefix: []const u8) void {
+        var kept: std.StringArrayHashMapUnmanaged(Mark) = .empty;
+        kept.ensureTotalCapacity(b.gpa, b.marks.count()) catch return;
+        for (b.marks.keys(), b.marks.values()) |name, m| {
+            if (std.mem.startsWith(u8, name, prefix)) b.gpa.free(name) else kept.putAssumeCapacity(name, m);
+        }
+        b.marks.deinit(b.gpa);
+        b.marks = kept;
+        b.gen +%= 1;
+    }
+
     /// The name of the first mark after the mark `after` (by position and
     /// key), or the first mark at or after the position `at`.
     pub fn nextMark(b: *const Buffer, at: Pos, after: ?Mark) ?[]const u8 {

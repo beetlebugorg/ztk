@@ -156,7 +156,7 @@ fn moved(w: *Widget, p: Pos, select: bool) void {
         setSel(w, anchorPos(w), p);
     } else if (selRange(w) != null) setSel(w, p, p);
     setInsert(w, p);
-    textview.see(w, p);
+    textview.see(w, insertPos(w));
 }
 
 /// The place that a proc of `tk.tcl` gives, with the path of `w` as its
@@ -198,10 +198,9 @@ fn doMove(w: *Widget, how: Move, select: bool) ztcl.Error!void {
     const step: Move = if (!flip) how else if (how == .left) .right else .left;
     const np: Pos = switch (step) {
         .left => buf.prevCluster(p),
-        .right => blk: {
-            const q = buf.nextCluster(p);
-            break :blk if (q.line >= buf.lineCount()) buf.last() else q;
-        },
+        // At the last newline the place is `end`: the caret stays, and a
+        // selection gets the newline, as in Tk.
+        .right => buf.nextCluster(p),
         .home => textview.displayEdge(w, p, false),
         .end => textview.displayEdge(w, p, true),
         .wordleft => try prevWord(w),
@@ -223,7 +222,15 @@ fn doMove(w: *Widget, how: Move, select: bool) ztcl.Error!void {
             // tk::TextUpDownLine does when the new index is `end`
             // (textMark-6.6, in a peer with -endline), and a move up from
             // the first one goes to its start.
-            if (std.meta.eql(textview.displayEdge(w, np, false), textview.displayEdge(w, p, false))) break :blk textview.displayEdge(w, p, n > 0);
+            // The next key starts at that place.
+            if (np.line >= buf.lineCount()) {
+                goal_widget = null;
+                break :blk if (select) np else buf.last();
+            }
+            if (std.meta.eql(textview.displayEdge(w, np, false), textview.displayEdge(w, p, false))) {
+                goal_widget = null;
+                break :blk textview.displayEdge(w, p, n > 0);
+            }
             break :blk np;
         },
     };
@@ -317,17 +324,20 @@ var drag: struct {
 
 /// The gap between two characters that is nearest to a point: the one
 /// after the character under the point, for a point on its second half
-/// (tk::TextClosestGap). In right-to-left text the second half is left.
+/// (tk::TextClosestGap). In right-to-left text the second half is left. A
+/// point past the end of a line gives the end of the line, where Tk gives
+/// the next line for a point in the right half of the free space.
 fn gapAt(w: *Widget, x: i64, y: i64) ztcl.Error!Pos {
     const it = w.app.it;
     const p = text.nearestChar(w, x, y);
+    const buf = text.data(w).buf;
+    if (p.line >= buf.lineCount() or p.ch >= buf.lineChars(p.line)) return p;
     const box = try it.list(try textview.cmdBox(w, it, p, false));
     if (box.len != 4 or y < try it.int(box[1])) return p;
     const half = @divTrunc(try it.int(box[2]), 2);
     const second = x - try it.int(box[0]) >= half;
     if (second == textview.rtlAt(w, p)) return p;
-    const next = text.data(w).buf.forward(p, 1);
-    return if (next.line >= text.data(w).buf.lineCount()) p else next;
+    return buf.forward(p, 1);
 }
 
 /// Puts the caret and the anchor at the gap `p` for a click at `x`.
@@ -353,8 +363,16 @@ fn selectTo(w: *Widget, p: Pos, x: i64) void {
             var first = if (on_right) a else buf.backward(a, 1);
             var last = if (on_right) buf.forward(a, 1) else a;
             if (p.lt(first)) first = p else if (last.lt(p)) last = p;
-            const end = buf.wordSegment(buf.backward(last, 1))[1];
-            setSel(w, buf.wordSegment(first)[0], end);
+            // The empty lines at an end are one word, as in Tk.
+            var lo = buf.wordSegment(first)[0];
+            var hi = buf.wordSegment(buf.backward(last, 1))[1];
+            if (first.ch == buf.lineChars(@min(first.line, buf.lineCount() - 1))) {
+                while (lo.ch == 0 and lo.line > buf.first) lo = buf.backward(lo, 1);
+            }
+            if (hi.ch == 0) while (hi.line < buf.lineCount() and buf.lineChars(hi.line) == 0) {
+                hi = buf.forward(hi, 1);
+            };
+            setSel(w, lo, hi);
         },
         .line => {
             const d = text.data(w);
@@ -366,7 +384,7 @@ fn selectTo(w: *Widget, p: Pos, x: i64) void {
     setInsert(w, p);
 }
 
-/// The anchor for a click with Shift at `p`: the end of the selection
+/// The anchor for a click with Shift on the character `p`: the end of the selection
 /// that is far from `p` (tk::TextResetAnchor).
 fn resetAnchor(w: *Widget, p: Pos) void {
     const r = selRange(w) orelse return;
@@ -467,7 +485,7 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
         .drag, .shift => {
             const p = try gapAt(w, xy[0], xy[1]);
             if (act == .shift) {
-                resetAnchor(w, p);
+                resetAnchor(w, text.nearestChar(w, xy[0], xy[1]));
                 drag.mode = .char;
             }
             selectTo(w, p, xy[0]);

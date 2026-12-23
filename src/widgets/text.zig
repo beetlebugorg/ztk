@@ -1170,10 +1170,54 @@ fn undoMarks(w: *Widget, act: undo_mod.Action) ztcl.Error!void {
     }
 }
 
-/// The ranges of the last undo or redo with Tcl 9, from its marks.
+const undo_mark = "tk::undoMark";
+
+/// The ranges of the last undo or redo with Tcl 9, from its marks, which
+/// go away. The rules are those of `::tk::TextUndoRedoProcessMarks`,
+/// which runs for a wrapped command. Its time grows with the third power
+/// of the count of edits, so this function sorts the ranges and joins
+/// them in one pass (ztk#2524).
 fn undoRanges(w: *Widget) ztcl.Error!Value {
     const it = w.app.it;
-    return it.evalTopWords(&.{ .{ .str = "::tk::TextUndoRedoProcessMarks" }, .{ .str = w.path } }) catch Value.empty;
+    if (widget.commandWrapped(w)) return it.evalTopWords(&.{ .{ .str = "::tk::TextUndoRedoProcessMarks" }, .{ .str = w.path } }) catch Value.empty;
+    const a = it.alloc();
+    const buf = data(w).buf;
+    const Item = struct {
+        id: u64,
+        l: Pos,
+        r: Pos,
+        fn less(_: void, x: @This(), y: @This()) bool {
+            const o = x.l.order(y.l);
+            return if (o == .eq) x.id < y.id else o == .lt;
+        }
+    };
+    var ids: std.AutoArrayHashMapUnmanaged(u64, [2]?Pos) = .empty;
+    for (buf.marks.keys(), buf.marks.values()) |name, m| {
+        if (name.len <= undo_mark.len or !std.mem.startsWith(u8, name, undo_mark)) continue;
+        const id = std.fmt.parseInt(u64, name[undo_mark.len + 1 ..], 10) catch continue;
+        const e = try ids.getOrPut(a, id);
+        if (!e.found_existing) e.value_ptr.* = .{ null, null };
+        e.value_ptr[@intFromBool(name[undo_mark.len] == 'R')] = m.pos;
+    }
+    var list: std.ArrayList(Item) = .empty;
+    for (ids.keys(), ids.values()) |id, v| if (v[0]) |l| if (v[1]) |r| try list.append(a, .{ .id = id, .l = l, .r = r });
+    buf.unsetMarks(undo_mark);
+    std.mem.sort(Item, list.items, {}, Item.less);
+    var out: std.ArrayList(Value) = .empty;
+    var i: usize = 0;
+    while (i < list.items.len) {
+        const x = list.items[i];
+        var end = x.r;
+        i += 1;
+        // A later range that starts in this one goes into it. Tk compares
+        // with the first end each time, and takes the last end past it.
+        while (i < list.items.len and !x.r.lt(list.items[i].l)) : (i += 1) {
+            if (x.r.lt(list.items[i].r)) end = list.items[i].r;
+        }
+        try out.append(a, try posValue(w, it, x.l));
+        try out.append(a, try posValue(w, it, end));
+    }
+    return ztcl.value.newList(a, out.items);
 }
 
 /// Runs one edit of an undo through the command of the widget: `insert`
