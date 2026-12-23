@@ -12,7 +12,7 @@ Zig runs only the tests that the root file reaches. The root is `src/ztk.zig`. I
 _ = @import("tests/button.zig");
 ```
 
-**A new test file with no such line does not run, and no error tells you.** The block has 5 groups, so that a computer with little memory can compile one part at a time (`-Dtest-group=N`). Put the line in any group.
+**A new test file with no such line does not run.** Add the line to the `test` block, and add the file to a line of [areas.txt](areas.txt), which gives each file its area. `tclsh tools/test.tcl -check` finds a file with no line in one of the two. `tools/check-repo.tcl` runs this check, so a land fails without them.
 
 Tests of one module can also be in the module, in its own `test` blocks. The rule is in [architecture.md](../../docs/dev/architecture.md): new tests of one module go in that module or beside it in `NAME_tests.zig`, and this folder is for tests of two or more modules. Many older files here test one widget and have not moved.
 
@@ -72,9 +72,14 @@ try t.expectEqualStrings("1", try h.eval("set n"));
 ## Run them
 
 ```sh
-zig build test
-zig build test -Dtest-filter=button
+tclsh tools/test.tcl                  # the areas of the changed files
+tclsh tools/test.tcl button           # one area
+tclsh tools/test.tcl button hover     # the tests of the area with this text in the name
+tclsh tools/test.tcl -on origin/main  # the new tests on the old source: each must fail
+zig build test                        # each test, as a land runs them
 ZTK_TEST_VERBOSE=1 zig build test
 ```
+
+`tools/test.tcl` prints the names of the failed tests and the path of the full log. An area compiles only its own tests, and still compiles the rest of ztk.
 
 The filter is a part of the test name, and most names start with the name of the subject. The verbose run gives the reason of each skip. The first compile needs about 7.7 GB of memory. [AGENTS.md](../../AGENTS.md) has the memory cap to use.

@@ -27,6 +27,8 @@ if {[auto_execok systemd-run] ne "" &&
 # The output goes on to the terminal line by line, and stays for the check.
 set out ""
 set f [open |[list {*}$cmd 2>@1] r]
+# Tcl 9 stops at a byte that is not UTF-8 without this profile.
+catch {fconfigure $f -profile replace}
 while {[gets $f line] >= 0} {
     puts $line
     flush stdout
