@@ -1010,6 +1010,50 @@ test "scene: a cpu back image shifts the pixels of a node that moves, and draws 
     try t.expectEqualSlices(u8, img.pixels, back2.image.?.pixels);
 }
 
+/// Triangles and boxes in a node at (DX, DY), over a box with a border and
+/// round corners, and two boxes over the node.
+fn buildRoundScroll(gpa: std.mem.Allocator, s: *Scene, dx: f32, dy: f32, side: i32) !void {
+    s.reset(260, 180);
+    s.clear = .{ 0.2, 0.3, 0.4, 1 };
+    var b = Builder.init(gpa, s, 1);
+    try b.box(.{ .x = 0, .y = 0, .w = 260, .h = 180 }, .{ .fill = c(0x93aebb, 255), .radii = @splat(9), .border = @splat(@floatFromInt(side)), .border_color = c(0x203040, 255) });
+    _ = try b.pushNode(dx, dy, .{ @floatFromInt(side), @floatFromInt(side), @floatFromInt(260 - 2 * side), @floatFromInt(180 - 2 * side) });
+    for (0..40) |i| {
+        const x: i32 = @intCast(i % 8 * 47);
+        const y: i32 = @intCast(i / 8 * 53);
+        try b.box(.{ .x = x - 40, .y = y - 40, .w = 31, .h = 19 }, .{ .fill = c(@intCast(i * 0x51731 & 0xffffff), 160), .radii = @splat(4) });
+    }
+    b.popNode();
+    try b.box(.{ .x = 200, .y = 20, .w = 40, .h = 40 }, .{ .fill = c(0xffffff, 200), .radii = @splat(20) });
+    try b.box(.{ .x = 12, .y = 150, .w = 70, .h = 18 }, .{ .fill = c(0x101010, 90) });
+}
+
+test "scene: a shift keeps the round corners and the quads over the node" {
+    const gpa = t.allocator;
+    for ([_]i32{ 0, 2 }) |side| {
+        var back: @import("../render/cpuframe.zig").Back = .{};
+        defer back.deinit(gpa);
+        var s: Scene = .{};
+        defer s.deinit(gpa);
+        var x: f32 = 0;
+        var y: f32 = 0;
+        try buildRoundScroll(gpa, &s, x, y, side);
+        _ = try back.draw(gpa, &s, null, &.{});
+        for ([_][2]f32{ .{ 0, 4 }, .{ 3, -2 }, .{ -1, 1 }, .{ -30, 25 }, .{ 0, -90 }, .{ 200, 0 }, .{ 7, 7 } }) |d| {
+            x += d[0];
+            y += d[1];
+            try buildRoundScroll(gpa, &s, x, y, side);
+            const drawn = try back.draw(gpa, &s, null, &.{});
+            // A small step draws a small part of the window.
+            if (@abs(d[0]) + @abs(d[1]) < 10) try t.expect(drawn.drawn * 3 < 260 * 180);
+            var img = try newImage(gpa, 260, 180);
+            defer gpa.free(img.pixels);
+            cpu.render(&s, null, &img);
+            try t.expectEqualSlices(u8, img.pixels, back.image.?.pixels);
+        }
+    }
+}
+
 test "cpu: headless draw gives an image" {
     var h: testing_h.Harness = undefined;
     try h.init();

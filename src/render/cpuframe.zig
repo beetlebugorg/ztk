@@ -10,7 +10,9 @@
 //! of the node's clip show only an opaque flat box and the quads of the
 //! node, the moved pixels equal the old pixels shifted, so `draw` moves
 //! them inside the image and draws only the strip that comes into view.
-//! Else it draws the damage of the moved quads.
+//! The round corners of the box and the quads over the node do not move:
+//! `draw` also draws their pixels, and the pixels that the shift took
+//! them to. Else it draws the damage of the moved quads.
 //!
 //! Each buffer of the compositor records the frame that it has, as a
 //! count (`seq`). `copy` puts into a buffer the union of the damage of
@@ -58,8 +60,10 @@ pub const Back = struct {
     /// The first frame of the current image. A buffer with an older frame gets a whole copy.
     base: u64 = 1,
 
-    /// The result of a draw: the damage, and the most threads of one rectangle.
-    pub const Drawn = struct { damage: Damage, threads: u32 };
+    /// The result of a draw: the damage, the most threads of one rectangle,
+    /// and the count of pixels that the raster drew: fewer than the damage
+    /// has when `draw` moved the others.
+    pub const Drawn = struct { damage: Damage, threads: u32, drawn: u64 = 0 };
 
     pub fn deinit(b: *Back, gpa: std.mem.Allocator) void {
         b.drop(gpa);
@@ -143,7 +147,7 @@ pub const Back = struct {
             cpu.renderLayers(scene, atlas, &out);
             b.seq += 1;
             b.hist[@intCast(b.seq % b.hist.len)] = damage;
-            return .{ .damage = damage, .threads = 1 };
+            return .{ .damage = damage, .threads = 1, .drawn = strips.pixels() };
         }
         const on_gpu = gpu: {
             var out = back;
@@ -161,7 +165,7 @@ pub const Back = struct {
         };
         b.seq += 1;
         b.hist[@intCast(b.seq % b.hist.len)] = damage;
-        return .{ .damage = damage, .threads = most };
+        return .{ .damage = damage, .threads = most, .drawn = strips.pixels() };
     }
 
     /// The rows that changed since the frame `seen.*` (0: none): the
@@ -200,8 +204,9 @@ pub const Back = struct {
     }
 };
 
-/// A move of one node: the clip of the node in pixels, and the distance.
-const Shift = struct { clip: Rect, dx: i32, dy: i32 };
+/// A move of one node: the clip of the node in pixels, the distance, and
+/// the parts of the clip whose pixels do not move with the node.
+const Shift = struct { clip: Rect, dx: i32, dy: i32, still: Damage = .{} };
 
 /// The move of the last frame to NEW, when the two differ only in the
 /// translation of one node by whole pixels, and the shift of the old
@@ -238,7 +243,9 @@ fn nodeShift(b: *const Back, new: *const Scene) ?Shift {
     if (c[2] <= c[0] or c[3] <= c[1]) return null;
     // The quads of the node are one run. Before it, the last quad over the
     // clip must be an opaque box of one color that covers the clip. After
-    // it, no quad touches the clip.
+    // it, a quad over the clip, such as a widget over a canvas, stays in
+    // its place.
+    var out: Shift = .{ .clip = c, .dx = @intFromFloat(ddx), .dy = @intFromFloat(ddy) };
     var first: ?usize = null;
     var last: usize = 0;
     for (new.quads.items, 0..) |q, i| if (q.node == k) {
@@ -251,35 +258,65 @@ fn nodeShift(b: *const Back, new: *const Scene) ?Shift {
         if (q.node == k) continue;
         // A quad of another node is not resolved here.
         if (q.node != 0) return null;
-        if (!touches(q, c, new.width, new.height)) continue;
-        if (i > last or i >= f and i <= last) return null;
-        cover = i;
+        const bq = @import("raster").quadBounds(q, new.width, new.height);
+        const over = common(bq, c) orelse continue;
+        if (i < f) {
+            cover = i;
+        } else if (i > last and new.backdrops.items.len == 0) {
+            out.still.add(over);
+        } else return null;
     }
     const cv = cover orelse return null;
-    if (!coversFlat(&new.quads.items[cv], c)) return null;
-    return .{ .clip = c, .dx = @intFromFloat(ddx), .dy = @intFromFloat(ddy) };
-}
-
-fn touches(q: *const Quad, c: Rect, width: u32, height: u32) bool {
-    const bq = @import("raster").quadBounds(q, width, height);
-    return bq[0] < c[2] and c[0] < bq[2] and bq[1] < c[3] and c[1] < bq[3];
-}
-
-/// True when the box paints one opaque color over all of C.
-fn coversFlat(q: *const Quad, c: Rect) bool {
-    if (q.kind != @backingInt(scene_mod.Kind.box)) return false;
-    if (!std.mem.eql(f32, &q.fill, &q.fill2) or q.uv[3] > 0) return false;
-    if (!(q.fill[3] * q.params[3] >= 1)) return false;
-    for (q.radii ++ q.border) |v| if (v != 0) return false;
-    const cf: [4]f32 = .{ @floatFromInt(c[0]), @floatFromInt(c[1]), @floatFromInt(c[2]), @floatFromInt(c[3]) };
-    for ([2][4]f32{ q.rect, q.clip }) |r| {
-        if (r[0] > cf[0] or r[1] > cf[1] or r[0] + r[2] < cf[2] or r[1] + r[3] < cf[3]) return false;
+    const side = flatCover(&new.quads.items[cv], c) orelse return null;
+    if (side > 0) {
+        const q = new.quads.items[cv].rect;
+        const x0: i32 = @intFromFloat(@floor(q[0]));
+        const y0: i32 = @intFromFloat(@floor(q[1]));
+        const x1: i32 = @intFromFloat(@ceil(q[0] + q[2]));
+        const y1: i32 = @intFromFloat(@ceil(q[1] + q[3]));
+        for ([_]Rect{
+            .{ x0, y0, x0 + side, y0 + side },
+            .{ x1 - side, y0, x1, y0 + side },
+            .{ x0, y1 - side, x0 + side, y1 },
+            .{ x1 - side, y1 - side, x1, y1 },
+        }) |corner| if (common(corner, c)) |r| out.still.add(r);
     }
-    return true;
+    // Each still part draws in two places. With half of the clip still,
+    // the draw of the whole clip costs less.
+    if (out.still.pixels() * 2 > area(c)) return null;
+    return out;
+}
+
+/// The pixels in both rectangles, or null for none.
+fn common(a: Rect, b: Rect) ?Rect {
+    const r: Rect = .{ @max(a[0], b[0]), @max(a[1], b[1]), @min(a[2], b[2]), @min(a[3], b[3]) };
+    return if (r[2] > r[0] and r[3] > r[1]) r else null;
+}
+
+/// The side of the squares at the corners of the box Q outside which it
+/// paints one opaque color over all of C, or null when it does not.
+fn flatCover(q: *const Quad, c: Rect) ?i32 {
+    if (q.kind != @backingInt(scene_mod.Kind.box)) return null;
+    if (!std.mem.eql(f32, &q.fill, &q.fill2) or q.uv[3] > 0) return null;
+    if (!(q.fill[3] * q.params[3] >= 1)) return null;
+    const cf: [4]f32 = .{ @floatFromInt(c[0]), @floatFromInt(c[1]), @floatFromInt(c[2]), @floatFromInt(c[3]) };
+    // The border (top, right, bottom, left) is outside C.
+    const x0 = q.rect[0] + @ceil(q.border[3]);
+    const y0 = q.rect[1] + @ceil(q.border[0]);
+    const x1 = q.rect[0] + q.rect[2] - @ceil(q.border[1]);
+    const y1 = q.rect[1] + q.rect[3] - @ceil(q.border[2]);
+    if (x0 > cf[0] or y0 > cf[1] or x1 < cf[2] or y1 < cf[3]) return null;
+    if (q.clip[0] > cf[0] or q.clip[1] > cf[1] or q.clip[0] + q.clip[2] < cf[2] or q.clip[1] + q.clip[3] < cf[3]) return null;
+    // A radius stops at half the short side of the box. One pixel more
+    // for the blend of the edge.
+    const most = @max(q.radii[0], q.radii[1], q.radii[2], q.radii[3]);
+    if (most <= 0) return 0;
+    return @as(i32, @intFromFloat(@ceil(@min(most, @max(q.rect[2], q.rect[3]))))) + 1;
 }
 
 /// Moves the pixels of the clip by the shift, inside the image, and gives
-/// the strips that no old pixel fills.
+/// the parts to draw: the strips that no old pixel fills, and the still
+/// parts in their place and where the shift took them.
 fn shiftImage(img: Image, sh: Shift) Damage {
     const c = sh.clip;
     const stride: usize = @as(usize, img.width) * 4;
@@ -307,11 +344,26 @@ fn shiftImage(img: Image, sh: Shift) Damage {
     const dx1 = sx1 + sh.dx;
     const dy0 = sy0 + sh.dy;
     const dy1 = sy1 + sh.dy;
-    out.add(.{ c[0], c[1], c[2], dy0 });
-    out.add(.{ c[0], dy1, c[2], c[3] });
-    out.add(.{ c[0], dy0, dx0, dy1 });
-    out.add(.{ dx1, dy0, c[2], dy1 });
+    put(&out, .{ c[0], c[1], c[2], dy0 });
+    put(&out, .{ c[0], dy1, c[2], c[3] });
+    put(&out, .{ c[0], dy0, dx0, dy1 });
+    put(&out, .{ dx1, dy0, c[2], dy1 });
+    for (sh.still.items()) |r| {
+        put(&out, r);
+        if (common(.{ r[0] + sh.dx, r[1] + sh.dy, r[2] + sh.dx, r[3] + sh.dy }, c)) |m| put(&out, m);
+    }
+    out.join();
     return out;
+}
+
+/// Adds R to D as a rectangle of its own. `Damage.add` joins two that only
+/// touch: the strips of a slanted move, one along the top and one along a
+/// side, would become the whole clip.
+fn put(d: *Damage, r: Rect) void {
+    if (r[2] <= r[0] or r[3] <= r[1]) return;
+    if (d.n == d.rects.len) return d.add(r);
+    d.rects[d.n] = r;
+    d.n += 1;
 }
 
 fn area(r: Rect) u64 {
