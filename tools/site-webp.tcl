@@ -48,6 +48,9 @@ set npng 0
 set pngBytes 0
 set webpBytes 0
 foreach png [walk $out *.png] {
+    # An empty file is no picture: site-prepare.tcl writes one at each
+    # path of the Ember guide on a host with no guide (SITE_GUIDE=optional).
+    if {[file size $png] == 0} continue
     set webp [file rootname $png].webp
     image create photo pic -file $png
     pic write $webp -format webp
