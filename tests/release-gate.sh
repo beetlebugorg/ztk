@@ -77,7 +77,10 @@ case "$1 $2" in
 "release upload") ;;
 "release edit") ;;
 "api repos/beetlebugorg/ztk/commits/v1.0.0") echo "$FAKE_COMMIT" ;;
-"api repos/beetlebugorg/ztk/compare/$FAKE_COMMIT...main") echo "$FAKE_WHERE" ;;
+"api repos/beetlebugorg/ztk/compare/"*) c=${2#*compare/}; c=${c%...main}
+    case " $FAKE_ONMAIN " in *" $c "*) echo ahead ;; *) echo diverged ;; esac ;;
+"api repos/beetlebugorg/ztk/git/commits/"*) cat "$FAKE_GIT/commit-${2##*/}" ;;
+"api repos/beetlebugorg/ztk/git/trees/"*) t=${2##*/}; cat "$FAKE_GIT/tree-${t%%\?*}" ;;
 "attestation verify")
     # A file named in FAKE_NOPROOF has no attestation; each check must
     # name the workflow, the tag, and the commit.
@@ -93,11 +96,23 @@ FAKE
     rm -rf "$tmp/fake"; mkdir "$tmp/fake"
     cp "$tmp/dist/ztk-runtime-1.0.0-x86_64-linux.gz" "$tmp/dist/ztk-runtimes-1.0.0.json" "$tmp/fake/"
     (cd "$tmp/fake" && sums > ../sums.txt && mv ../sums.txt SHA256SUMS)
-    export FAKE_LOG=$tmp/gh.log FAKE_REL=$tmp/fake FAKE_NOPROOF= FAKE_WHERE=ahead
+    export FAKE_LOG=$tmp/gh.log FAKE_REL=$tmp/fake FAKE_NOPROOF= FAKE_GIT=$tmp/git
     export FAKE_COMMIT=0123456789abcdef0123456789abcdef01234567 FAKE_TAGGED=0123456789abcdef0123456789abcdef01234567
+    export FAKE_ONMAIN=$FAKE_COMMIT
+    # The commit of a tag of tools/release-tag.tcl: its parent P is on
+    # main and it adds bindings/go/w.go. Trees with "x" change src/.
+    mkdir "$FAKE_GIT"; P=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    echo "T1 $P" > "$FAKE_GIT/commit-$FAKE_COMMIT"; echo "T0" > "$FAKE_GIT/commit-$P"
+    printf '040000 S0 src\n040000 B0 bindings\n100644 R0 README.md\n' > "$FAKE_GIT/tree-T0"
+    printf '040000 S0 src\n040000 B1 bindings\n100644 R0 README.md\n' > "$FAKE_GIT/tree-T1"
+    printf '040000 S1 src\n040000 B1 bindings\n100644 R0 README.md\n' > "$FAKE_GIT/tree-T1x"
+    printf '100644 L0 langs.md\n' > "$FAKE_GIT/tree-B0"
+    printf '100644 L0 langs.md\n040000 G1 go\n100644 W1 go/w.go\n' > "$FAKE_GIT/tree-B1"
+    printf '100644 L1 langs.md\n040000 G1 go\n100644 W1 go/w.go\n' > "$FAKE_GIT/tree-B1x"
     sign() { draft=$1; shift; FAKE_DRAFT=$draft PATH="$bin:$PATH" TMPDIR=$tmp tclsh "$tmp/tree/tools/release-sign.tcl" 1.0.0 "$@" > "$tmp/sign.out" 2>&1; }
     : > "$FAKE_LOG"
     sign true --dry --key-cmd "echo $secret" && ok "release-sign --dry" || bad "release-sign --dry: $(tail -5 "$tmp/sign.out")"
+    grep -q "the tag v1.0.0 is the commit $FAKE_COMMIT" "$tmp/sign.out" && ok "the commit of the tag is shown" || bad "the commit of the tag is not shown"
     grep -q "release upload\|release edit" "$FAKE_LOG" && bad "--dry uploads or publishes" || ok "--dry uploads nothing"
     grep -q "$secret" "$tmp/sign.out" && bad "the key is printed" || ok "the key is not printed"
     : > "$FAKE_LOG"
@@ -105,12 +120,17 @@ FAKE
     : > "$FAKE_LOG"
     sign true --dry --key-cmd "echo $other" && bad "a wrong key passes" || ok "a wrong key stops"
     sign false --dry --key-cmd "echo $secret" && bad "a published release passes" || ok "a release that is not a draft stops"
-    grep -q "the tag v1.0.0 is the commit $FAKE_COMMIT" "$tmp/sign.out" && ok "the commit of the tag is shown" || bad "the commit of the tag is not shown"
     : > "$FAKE_LOG"
     FAKE_NOPROOF=SHA256SUMS sign true --dry --key-cmd "echo $secret" && bad "a file with no attestation passes" || ok "a file with no attestation stops"
     grep -q "release upload\|release edit" "$FAKE_LOG" && bad "a file with no attestation uploads" || ok "a file with no attestation uploads nothing"
     FAKE_NOPROOF=ztk-runtime-1.0.0-x86_64-linux.gz sign true --dry --key-cmd "echo false-key-cmd-ran" && bad "an archive with no attestation passes" || { grep -q "false-key-cmd-ran\|key is not" "$tmp/sign.out" && bad "the key is read before the attestations" || ok "an archive with no attestation stops before the key"; }
-    FAKE_WHERE=diverged sign true --dry --key-cmd "echo $secret" && bad "a commit off main passes" || ok "a commit off main stops"
+    FAKE_ONMAIN=$P sign true --dry --key-cmd "echo $secret" && grep -q "added under bindings/ only" "$tmp/sign.out" && ok "the tag of release-tag.tcl passes" || bad "the tag of release-tag.tcl: $(tail -3 "$tmp/sign.out")"
+    echo "T1x $P" > "$FAKE_GIT/commit-$FAKE_COMMIT"
+    FAKE_ONMAIN=$P sign true --dry --key-cmd "echo $secret" && bad "a tag that changes src/ passes" || ok "a tag that changes src/ stops"
+    printf '040000 S0 src\n040000 B1x bindings\n100644 R0 README.md\n' > "$FAKE_GIT/tree-T1x"
+    FAKE_ONMAIN=$P sign true --dry --key-cmd "echo $secret" && bad "a tag that changes a file of bindings/ passes" || ok "a tag that changes a file of bindings/ stops"
+    echo "T1 $P" > "$FAKE_GIT/commit-$FAKE_COMMIT"
+    FAKE_ONMAIN= sign true --dry --key-cmd "echo $secret" && bad "a commit off main passes" || ok "a commit off main stops"
     FAKE_TAGGED=1111111111111111111111111111111111111111 sign true --dry --key-cmd "echo $secret" && bad "an attestation of another commit passes" || ok "an attestation of another commit stops"
     echo x >> "$tmp/fake/ztk-runtime-1.0.0-x86_64-linux.gz"
     sign true --dry --key-cmd "echo $secret" && bad "a changed file passes" || ok "a changed file of the draft stops"
