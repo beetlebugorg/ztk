@@ -947,7 +947,7 @@ pub fn destroy(w: *Widget) void {
     defer app.leave();
     w.life = .destroying;
     app.segmentsChanged();
-    @import("widgets/textdebug.zig").windowGone(w);
+    if (w.cfg_mapped) @import("widgets/textdebug.zig").windowGone(w);
     // The window with the pointer: the window under the pointer gets
     // Enter at the idle time, when this one is gone.
     if (app.dispatch.hover == w and !app.closing) @import("dispatch.zig").hoverGone(app, w);

@@ -976,6 +976,11 @@ fn maxUndo(w: *Widget) i64 {
     return if (v == .int) v.int else 0;
 }
 
+/// Adds a separator to the undo stack, unless it ends in one.
+pub fn separate(w: *Widget) void {
+    data(w).undo.separator(w.app.gpa, maxUndo(w)) catch {};
+}
+
 /// Sets the flag of `edit modified`. A change sends `<<Modified>>` as
 /// an idle callback.
 pub fn setModified(w: *Widget, on: bool) void {
@@ -1034,7 +1039,7 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     const gpa = w.app.gpa;
     const u = data(w).undo;
     const from = if (redo) &u.redo else &u.undo;
-    const to = if (redo) &u.undo else &u.redo;
+    u.before(gpa, redo, maxUndo(w)) catch return error.OutOfMemory;
     const has = if (redo) u.canRedo() else u.canUndo();
     if (!has) return false;
     const group = undo_mod.Stack.pop(from, gpa) catch return error.OutOfMemory;
@@ -1049,11 +1054,8 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     // `pop` gives the last action first, and the group goes on the other
     // stack in that order, so the next `pop` gives it in the order of
     // its first run: a redo inserts "A\n" before the "B\n" after it.
-    if (to.items.len > 0 and to.items[to.items.len - 1].kind != .sep) to.append(gpa, .{ .kind = .sep }) catch {};
     moved = true;
-    for (group) |act| to.append(gpa, act) catch gpa.free(act.text);
-    to.append(gpa, .{ .kind = .sep }) catch {};
-    d.undo.last = .sep;
+    d.undo.finish(gpa, redo, group);
     if (at.line < d.buf.first) at = d.buf.start();
     if (at.line >= d.buf.lineCount()) at = d.buf.last();
     at.ch = @min(at.ch, d.buf.lineChars(at.line));
@@ -1100,8 +1102,12 @@ fn replay(w: *Widget, group: []const undo_mod.Action, redo: bool) ztcl.Error!?Po
         if (widget.commandWrapped(w)) {
             // A wrapped command sees each edit of the undo, with the move
             // of the insert cursor and `see`, as in Tk (text.test 8.22).
-            at = try replayVia(w, ins, act.pos, act.text);
+            at = try replayVia(w, ins, act);
             if (!w.live()) return null;
+        } else if (disabled(w)) {
+            // The text stays, and the insert cursor goes to the place of
+            // the edit, as in Tk.
+            at = data(w).buf.clamp(if (ins) act.end() else act.pos);
         } else {
             // A wrapped command can make the text shorter and end its
             // own wrapping.
@@ -1109,7 +1115,7 @@ fn replay(w: *Widget, group: []const undo_mod.Action, redo: bool) ztcl.Error!?Po
             if (ins) {
                 at = try insertText(w, p, act.text);
             } else {
-                deleteRange(w, p, data(w).buf.forward(p, buffer.countChars(act.text)));
+                deleteRange(w, p, data(w).buf.clamp(act.end()));
                 at = p;
             }
         }
@@ -1130,17 +1136,7 @@ fn undoMarks(w: *Widget, act: undo_mod.Action) ztcl.Error!void {
     const it = w.app.it;
     const a = it.alloc();
     const d = data(w);
-    // The end follows from the text, on the lines of the edit.
-    var end = act.pos;
-    var k: usize = 0;
-    while (k < act.text.len) {
-        const len = std.unicode.utf8ByteSequenceLength(act.text[k]) catch 1;
-        if (act.text[k] == '\n') {
-            end.line += 1;
-            end.ch = 0;
-        } else end.ch += 1;
-        k += len;
-    }
+    const end = act.end();
     const first: i64 = d.buf.first;
     const idx = [2][]const u8{
         try std.fmt.allocPrint(a, "{d}.{d}", .{ @as(i64, act.pos.line) - first + 1, act.pos.ch }),
@@ -1177,14 +1173,16 @@ fn undoRanges(w: *Widget) ztcl.Error!Value {
 /// Runs one edit of an undo through the command of the widget: `insert`
 /// or `delete`, then `mark set insert` and `see insert`. Gives the place
 /// of the insert cursor.
-fn replayVia(w: *Widget, ins: bool, p: Pos, s: []const u8) ztcl.Error!Pos {
+fn replayVia(w: *Widget, ins: bool, act: undo_mod.Action) ztcl.Error!Pos {
+    const p = act.pos;
+    const s = act.text;
     const it = w.app.it;
     const a = it.alloc();
     const d = data(w);
     var b1: [48]u8 = undefined;
     var b2: [48]u8 = undefined;
     const at = try a.dupe(u8, index.format(&b1, d.buf, p));
-    const e = if (ins) p else d.buf.forward(p, buffer.countChars(s));
+    const e = if (ins) p else d.buf.clamp(act.end());
     const words: []const Value = if (ins)
         &.{ .{ .str = w.path }, .{ .str = "insert" }, .{ .str = at }, .{ .str = s } }
     else
@@ -1346,7 +1344,7 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             return Value.empty;
         },
         else => {
-            d.undo.separator(gpa) catch return error.OutOfMemory;
+            d.undo.separator(gpa, maxUndo(w)) catch return error.OutOfMemory;
             return Value.empty;
         },
     }
@@ -1570,15 +1568,17 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const z = try getIndex(w, it, argv[3]);
         if (z.lt(p)) return it.fail("index \"{s}\" before \"{s}\" in the text", .{ try it.str(argv[3]), try it.str(argv[2]) });
         if (disabled(w)) return Value.empty;
-        // The delete and the insert are one action of the undo stack, with
-        // the separators of `-autoseparators` around it (text.test 8.24).
+        // The delete and the insert are one action of the undo stack. With
+        // `-autoseparators` a separator goes before the first replace of a
+        // run, so replaces in a row are one compound action, as in Tk
+        // (text.test 8.24, ztk#2524).
         const d = data(w);
-        const sep = autoSep(w);
-        if (sep) d.undo.separator(w.app.gpa) catch {};
+        if (autoSep(w) and d.undo.last != .replace) d.undo.separator(w.app.gpa, maxUndo(w)) catch {};
+        const was = d.compound;
         d.compound = true;
         defer {
-            d.compound = false;
-            if (sep) d.undo.separator(w.app.gpa) catch {};
+            d.compound = was;
+            d.undo.last = .replace;
         }
         deleteRange(w, p, z);
         try insertChars(w, d.buf.clamp(p), argv[4..], it);

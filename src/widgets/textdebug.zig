@@ -138,7 +138,7 @@ fn inTop(w: *const Widget) geom.Point {
 /// The window `gone` leaves the screen: the area that it had on the
 /// screen, at its last Configure, is exposed in each text under it.
 pub fn windowGone(gone: *Widget) void {
-    if (!enabled or !gone.cfg_mapped or gone.isToplevel()) return;
+    if (!enabled or gone.isToplevel()) return;
     const o = inTop(gone);
     const area: geom.Rect = .{ .x = o.x, .y = o.y, .w = gone.cfg_geom.w, .h = gone.cfg_geom.h };
     exposeIn(gone.toplevel(), gone, area);

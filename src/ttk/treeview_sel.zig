@@ -79,7 +79,9 @@ pub fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
         .anchor => {
             if (args.len == 0) return if (d.anchor) |x| Value{ .str = x.id } else Value.empty;
             const t = try it.str(args[0]);
+            // The items and the cells have one anchor, as in Tk 9.1.
             d.anchor = if (t.len == 0) null else try tv.find(w, it, args[0]);
+            d.cell_anchor = null;
             return Value.empty;
         },
         .has, .includes => {
@@ -245,8 +247,15 @@ pub fn cellselection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Err
         .present => return .{ .int = @intFromBool(sel.len > 0) },
         .size => return .{ .int = @intCast(sel.len) },
         .anchor => {
-            if (args.len == 0) return if (d.cell_anchor) |c| try cellValue(it, d, c) else Value.empty;
+            if (args.len == 0) {
+                const c = d.cell_anchor orelse return Value.empty;
+                const shown = try tv.shownCols(w, a);
+                const k = std.mem.indexOfScalar(usize, shown, c.col) orelse return cellValue(it, d, c);
+                const col = try std.fmt.allocPrint(a, "#{d}", .{k + @intFromBool(shown[0] != 0)});
+                return ztcl.value.newList(a, &.{ .{ .str = c.item.id }, .{ .str = col } });
+            }
             d.cell_anchor = if ((try it.str(args[0])).len == 0) null else try parseCell(w, it, args[0]);
+            d.anchor = if (d.cell_anchor) |c| c.item else null;
             return Value.empty;
         },
         .has, .includes => {
@@ -302,23 +311,4 @@ pub fn setCellFocus(w: *Widget, it: *ztcl.Interp, c: ?Cell) ztcl.Error!void {
     const word = try it.str(try ztcl.value.newList(it.alloc(), &.{.{ .str = detail }}));
     const script = try std.fmt.allocPrint(it.alloc(), "event generate {{{s}}} <<TreeviewFocus>> -when tail -data {s}", .{ w.path, if (word.len == 0) "{}" else word });
     _ = try it.eval(script);
-}
-
-/// Sets the cell selection to a list of cells.
-pub fn selectCells(w: *Widget, list: []const Cell) !void {
-    const d = tv.data(w);
-    var same = list.len == d.cells.count();
-    if (same) for (list) |c| if (!d.cells.contains(c)) {
-        same = false;
-    };
-    if (same) return;
-    d.cells.clearRetainingCapacity();
-    for (list) |c| try d.cells.put(w.app.gpa, c, {});
-    tv.queueSelect(w);
-    tv.repaint(w);
-}
-
-/// Adds a cell to the selection or takes it away.
-pub fn toggleCell(w: *Widget, c: Cell) !void {
-    try setCell(w, c, !tv.data(w).cells.contains(c));
 }

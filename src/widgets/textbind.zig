@@ -5,12 +5,20 @@
 //! page `text.n` gives them: a click puts the mark `insert` at the
 //! character under the pointer and sets the mark `tk::anchor1`, a drag
 //! and a click with Shift select from the anchor, a double click selects
-//! a word segment of UAX #29, and a triple click selects a line.
+//! a word segment of UAX #29, and a triple click selects a line. A drag
+//! after them starts at the anchor, which moves with the edits of the
+//! text. The gravity of the anchor says which character the click was on:
+//! the one after it (right) or the one before it (left).
 //! Backspace and Delete remove one grapheme cluster. The arrow keys move by
 //! grapheme clusters (UAX #29) and by display lines, Home and End go to the ends of the
-//! display line, and Prior and Next move by the lines of a page. Shift
-//! with a move selects from the anchor. A typed character replaces the
-//! selection when the mark `insert` is in it.
+//! display line, and Prior and Next scroll by a page and keep the place of
+//! the caret in the window. The moves by a page, a word, and a paragraph
+//! call the procs of `text.tcl` (`::tk::TextScrollPages`, `TextPrevPos`,
+//! `TextNextPos`, `TextPrevPara`, and `TextNextPara` of `tk.tcl`), which
+//! pass over elided text and embedded windows as Tk does. Shift with a
+//! move selects from the anchor, or from the caret when there is no
+//! selection. A typed character replaces the selection when the mark
+//! `insert` is in it.
 //!
 //! The selection is the tag `sel`. A change of it by the user sends
 //! `<<Selection>>`. A `sel` with characters and `-exportselection` makes
@@ -44,9 +52,9 @@ const Pos = buffer.Pos;
 
 const anchor_mark = "tk::anchor1";
 
-const Action = enum { press, drag, shift, double, triple, move, insert, backspace, delete, copy, cut, paste, clear, selectall, selectnone, undo, redo, focusin, focusout, separator };
+const Action = enum { press, drag, shift, double, triple, move, insert, backspace, delete, copy, cut, paste, clear, selectall, selectnone, undo, redo, focusin, focusout, separator, emacs };
 
-const Move = enum { left, right, up, down, home, end, wordleft, wordright, docstart, docend, pageup, pagedown };
+const Move = enum { left, right, up, down, home, end, wordleft, wordright, docstart, docend, pageup, pagedown, paraup, paradown };
 
 fn normal(w: *const Widget) bool {
     return !text.disabled(w);
@@ -123,7 +131,7 @@ fn insideSel(w: *Widget, p: Pos) bool {
 
 fn separator(w: *Widget) void {
     const v = options.get(w, "-autoseparators").value;
-    if (v == .boolean and v.boolean) text.data(w).undo.separator(w.app.gpa) catch {};
+    if (v == .boolean and v.boolean) text.separate(w);
 }
 
 fn anchorPos(w: *Widget) Pos {
@@ -131,64 +139,59 @@ fn anchorPos(w: *Widget) Pos {
     return if (d.buf.getMark(anchor_mark)) |m| m.pos else insertPos(w);
 }
 
-fn setAnchor(w: *Widget, p: Pos) void {
-    text.data(w).buf.setMark(anchor_mark, p, .left) catch {};
+fn setMark(w: *Widget, p: Pos) void {
+    text.data(w).buf.setMark(anchor_mark, p, null) catch {};
 }
 
-/// The goal x of Up and Down: it stays while the keys repeat.
+/// The goal x of Up and Down: it stays while the keys repeat, and until
+/// the caret is at another place than the last of these keys left it.
 var goal_widget: ?*Widget = null;
 var goal_x: i32 = 0;
+var goal_pos: Pos = .{};
 
 fn moved(w: *Widget, p: Pos, select: bool) void {
     if (select) {
+        // With no selection, it starts at the caret (tk::TextKeySelect).
+        if (selRange(w) == null) setMark(w, insertPos(w));
         setSel(w, anchorPos(w), p);
-    } else {
-        if (selTag(w).ranges.items.len > 0) setSel(w, p, p);
-        setAnchor(w, p);
-    }
+    } else if (selRange(w) != null) setSel(w, p, p);
     setInsert(w, p);
     textview.see(w, p);
 }
 
-fn wordLeft(buf: *const buffer.Buffer, p0: Pos) Pos {
-    var p = buf.backward(p0, 1);
-    // Skip the characters of no word, then go to the start of the word.
-    while (p.lt(p0) and !p.eql(buf.start())) {
-        const c = buf.charAt(p);
-        if (c == '_' or (c < 0x80 and std.ascii.isAlphanumeric(@intCast(c))) or c >= 0xC0) break;
-        p = buf.backward(p, 1);
-    }
-    return index.wordStart(buf, p);
+/// The place that a proc of `tk.tcl` gives, with the path of `w` as its
+/// first argument.
+fn placeOf(w: *Widget, proc: []const u8, args: []const []const u8) ztcl.Error!Pos {
+    const it = w.app.it;
+    const words = try it.alloc().alloc(Value, args.len + 2);
+    words[0] = .{ .str = proc };
+    words[1] = .{ .str = w.path };
+    for (args, words[2..]) |x, *v| v.* = .{ .str = x };
+    const r = try it.evalTopWords(words);
+    if (!w.live()) return .{};
+    const p = try text.getIndex(w, it, r);
+    return if (p.line >= text.data(w).buf.lineCount()) text.data(w).buf.last() else p;
 }
 
-fn wordRight(buf: *const buffer.Buffer, p0: Pos) Pos {
-    var p = p0;
-    const end = buf.last();
-    while (p.lt(end)) {
-        const c = buf.charAt(p);
-        if (c == '_' or (c < 0x80 and std.ascii.isAlphanumeric(@intCast(c))) or c >= 0xC0) break;
-        p = buf.forward(p, 1);
-    }
-    return index.wordEnd(buf, p);
+/// The end of the word at the caret or after it. Tk 9.1 moves to the start
+/// of the next word, and a selection ends at the end of the word.
+fn nextWord(w: *Widget, select: bool) ztcl.Error!Pos {
+    const e = try placeOf(w, "::tk::TextNextPos", &.{ "insert", "tcl_endOfWord" });
+    if (select or !w.app.it.tcl9()) return e;
+    var b: [48]u8 = undefined;
+    const at = try w.app.it.alloc().dupe(u8, index.format(&b, text.data(w).buf, e));
+    return placeOf(w, "::tk::TextNextPos", &.{ at, "tcl_startOfNextWord" });
 }
 
-/// The start of the word at or after `p0`, else the end.
-fn nextWordStart(buf: *const buffer.Buffer, p0: Pos) Pos {
-    var p = p0;
-    const end = buf.last();
-    while (p.lt(end)) {
-        const c = buf.charAt(p);
-        if (c == '_' or (c < 0x80 and std.ascii.isAlphanumeric(@intCast(c))) or c >= 0xC0) break;
-        p = buf.forward(p, 1);
-    }
-    return p;
+fn prevWord(w: *Widget) ztcl.Error!Pos {
+    return placeOf(w, "::tk::TextPrevPos", &.{ "insert", "tcl_startOfPreviousWord" });
 }
 
-fn doMove(w: *Widget, how: Move, select: bool) void {
+fn doMove(w: *Widget, how: Move, select: bool) ztcl.Error!void {
     const d = text.data(w);
     const p = insertPos(w);
     const buf = d.buf;
-    if (how != .up and how != .down and how != .pageup and how != .pagedown) goal_widget = null;
+    if (how != .up and how != .down) goal_widget = null;
     // Left and Right go in the order of the screen: in a run from right
     // to left, Left goes on in the text and Right goes back.
     const flip = (how == .left or how == .right) and textview.rtlAt(w, p);
@@ -201,27 +204,20 @@ fn doMove(w: *Widget, how: Move, select: bool) void {
         },
         .home => textview.displayEdge(w, p, false),
         .end => textview.displayEdge(w, p, true),
-        .wordleft => wordLeft(buf, p),
-        .wordright => blk: {
-            const e = wordRight(buf, p);
-            // Tk 9.1 moves to the start of the next word, and a selection
-            // ends at the end of the word (tk::TextNextWord of text.tcl).
-            if (select or !w.app.it.tcl9()) break :blk e;
-            break :blk nextWordStart(buf, e);
-        },
+        .wordleft => try prevWord(w),
+        .wordright => try nextWord(w, select),
+        .pageup => try placeOf(w, "::tk::TextScrollPages", &.{"-1"}),
+        .pagedown => try placeOf(w, "::tk::TextScrollPages", &.{"1"}),
+        .paraup => try placeOf(w, "::tk::TextPrevPara", &.{"insert"}),
+        .paradown => try placeOf(w, "::tk::TextNextPara", &.{"insert"}),
         .docstart => .{},
         .docend => buf.last(),
-        .up, .down, .pageup, .pagedown => blk: {
-            if (goal_widget != w) {
+        .up, .down => blk: {
+            if (goal_widget != w or !goal_pos.eql(p)) {
                 goal_widget = w;
                 goal_x = textview.xOf(w, p);
             }
-            const n: i32 = switch (how) {
-                .up => -1,
-                .down => 1,
-                .pageup => -textview.pageLines(w),
-                else => textview.pageLines(w),
-            };
+            const n: i32 = if (how == .up) -1 else 1;
             const np = textview.moveLines(w, p, n, goal_x);
             // A move down from the last display line goes to its end, as
             // tk::TextUpDownLine does when the new index is `end`
@@ -230,8 +226,11 @@ fn doMove(w: *Widget, how: Move, select: bool) void {
             break :blk np;
         },
     };
-    separator(w);
+    if (!w.live()) return;
+    // A move that selects adds no separator, as in Tk.
+    if (!select) separator(w);
     moved(w, np, select);
+    if (how == .up or how == .down) goal_pos = insertPos(w);
 }
 
 fn deleteSel(w: *Widget) bool {
@@ -305,14 +304,120 @@ fn insertTyped(w: *Widget, s: []const u8) ztcl.Error!void {
     textview.see(w, insertPos(w));
 }
 
-/// The mode of a drag after a press: a double click selects by words,
-/// and a triple click by lines, from the first word or line.
+/// The state of a press and its drag: a double click selects by words,
+/// and a triple click by lines. `moved`: the pointer went to another gap
+/// or 3 pixels to the side, so a drag by characters selects.
 var drag: struct {
     widget: ?*Widget = null,
     mode: enum { char, word, line } = .char,
-    first: Pos = .{},
-    last: Pos = .{},
+    moved: bool = false,
+    x: i64 = 0,
 } = .{};
+
+/// Puts the caret and the anchor at the gap `p` for a click at `x`.
+fn pressAt(w: *Widget, p: Pos, x: i64) void {
+    const d = text.data(w);
+    drag = .{ .widget = w, .x = x };
+    setInsert(w, p);
+    const right = x - text.content(w).x + @as(i64, @intFromFloat(@round(d.vx.pos))) > textview.xOf(w, p);
+    d.buf.setMark(anchor_mark, p, if (right) .right else .left) catch {};
+}
+
+/// Selects from the anchor to the gap `p` in the mode of the drag, and
+/// puts the caret there (tk::TextSelectTo).
+fn selectTo(w: *Widget, p: Pos, x: i64) void {
+    const buf = text.data(w).buf;
+    const a = anchorPos(w);
+    if (!p.eql(a) or @abs(x - drag.x) >= 3) drag.moved = true;
+    const mode = if (drag.widget == w) drag.mode else .char;
+    switch (mode) {
+        .char => if (drag.moved) setSel(w, a, p) else return,
+        .word => {
+            const on_right = if (buf.getMark(anchor_mark)) |m| m.gravity == .right else true;
+            var first = if (on_right) a else buf.backward(a, 1);
+            var last = if (on_right) buf.forward(a, 1) else a;
+            if (p.lt(first)) first = p else if (last.lt(p)) last = p;
+            const end = buf.wordSegment(buf.backward(last, 1))[1];
+            setSel(w, buf.wordSegment(first)[0], end);
+        },
+        .line => {
+            const d = text.data(w);
+            const l0 = @min(a.line, p.line);
+            const l1 = @min(@max(a.line, p.line), buf.lineCount() - 1);
+            setSel(w, .{ .line = l0, .ch = 0 }, lineEnd(d, l1));
+        },
+    }
+    setInsert(w, p);
+}
+
+/// The anchor for a click with Shift at `p`: the end of the selection
+/// that is far from `p` (tk::TextResetAnchor).
+fn resetAnchor(w: *Widget, p: Pos) void {
+    const r = selRange(w) orelse return;
+    const buf = text.data(w).buf;
+    if (p.lt(r[0])) return setMark(w, r[1]);
+    if (r[1].lt(p)) return setMark(w, r[0]);
+    const near_first = if (r[0].line < r[1].line + 2) blk: {
+        const total = buf.charsBetween(r[0], r[1]);
+        if (total <= 2) return;
+        break :blk buf.charsBetween(r[0], p) < total / 2;
+    } else p.line - r[0].line < r[1].line - p.line;
+    setMark(w, if (near_first) r[1] else r[0]);
+}
+
+/// The class of the text, whose bindings are not the ones of the app.
+const class_tags = [_][]const u8{"Text"};
+
+const Emacs = enum { b, f, n, p, h, d, k, o, t, @"M-b", @"M-f", @"M-less", @"M-greater", @"M-d", @"M-BackSpace", @"M-Delete" };
+
+/// Runs a key of Emacs with the rules of the bindings of Tk on X11. The
+/// keys that delete look at the caret, and leave the selection alone. The
+/// edits go through the command of the widget, which an app can wrap.
+fn emacs(w: *Widget, key: Emacs) ztcl.Error!void {
+    if (@import("appkeys.zig").appHas(w, @tagName(key), &class_tags)) return;
+    const how: Move = switch (key) {
+        .b => .left,
+        .f => .right,
+        .n => .down,
+        .p => .up,
+        .@"M-b" => .wordleft,
+        .@"M-f" => .wordright,
+        .@"M-less" => .docstart,
+        .@"M-greater" => .docend,
+        else => return emacsEdit(w, key),
+    };
+    try doMove(w, how, false);
+}
+
+fn emacsEdit(w: *Widget, key: Emacs) ztcl.Error!void {
+    if (!normal(w)) return;
+    const it = w.app.it;
+    const buf = text.data(w).buf;
+    const at = insertPos(w);
+    if (key == .t) {
+        _ = try it.evalTopWords(&.{ .{ .str = "::tk::TextTranspose" }, .{ .str = w.path } });
+        return;
+    }
+    if (key == .o) {
+        try viaCommand(w, &.{ .{ .str = "insert" }, .{ .str = "insert" }, .{ .str = "\n" } });
+        if (w.live()) try viaCommand(w, &.{ .{ .str = "mark" }, .{ .str = "set" }, .{ .str = "insert" }, .{ .str = "insert-1c" } });
+        return;
+    }
+    const line_end: Pos = .{ .line = at.line, .ch = buf.lineChars(@min(at.line, buf.lineCount() - 1)) };
+    const r: [2]Pos = switch (key) {
+        .h => .{ buf.prevCluster(at), at },
+        .d => .{ at, buf.nextCluster(at) },
+        .k => .{ at, if (at.eql(line_end)) buf.forward(at, 1) else line_end },
+        .@"M-d" => .{ at, try nextWord(w, false) },
+        else => .{ try prevWord(w), at },
+    };
+    if (!w.live() or !r[0].lt(r[1])) return;
+    var b: [2][48]u8 = undefined;
+    const a = it.alloc();
+    const words = [2][]const u8{ try a.dupe(u8, index.format(&b[0], buf, r[0])), try a.dupe(u8, index.format(&b[1], buf, r[1])) };
+    try viaCommand(w, &.{ .{ .str = "delete" }, .{ .str = words[0] }, .{ .str = words[1] } });
+    if (key == .h and w.live()) textview.see(w, insertPos(w));
+}
 
 /// The start of the line after `line`: the end of a selection of a line
 /// with its newline.
@@ -336,62 +441,37 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     } else .{ 0, 0 };
     switch (act) {
         .press => {
-            drag = .{};
             const p = text.nearestChar(w, xy[0], xy[1]);
             separator(w);
-            if (selTag(w).ranges.items.len > 0) setSel(w, p, p);
-            setAnchor(w, p);
-            setInsert(w, p);
+            if (selRange(w) != null) setSel(w, p, p);
+            pressAt(w, p, xy[0]);
             _ = try it.eval(try std.fmt.allocPrint(a, "focus {{{s}}}", .{w.path}));
         },
         .drag, .shift => {
             const p = text.nearestChar(w, xy[0], xy[1]);
-            if (act == .drag and drag.widget == w and drag.mode != .char) {
-                // After a double or a triple click, a drag selects whole
-                // words or lines from the first ones, as TextSelectTo of
-                // Tk: the insert cursor follows the pointer.
-                var first = drag.first;
-                var last = drag.last;
-                if (p.lt(first)) {
-                    first = if (drag.mode == .word) d.buf.wordSegment(p)[0] else .{ .line = p.line, .ch = 0 };
-                } else if (last.lt(p)) {
-                    last = if (drag.mode == .word) d.buf.wordSegment(d.buf.backward(p, 1))[1] else lineEnd(d, p.line);
-                }
-                if (drag.mode == .word and last.line >= d.buf.lineCount()) last = d.buf.last();
-                setSel(w, first, last);
-                setInsert(w, p);
-                textview.see(w, p);
-                return Value.empty;
+            if (act == .shift) {
+                resetAnchor(w, p);
+                drag.mode = .char;
             }
-            setSel(w, anchorPos(w), p);
-            setInsert(w, p);
+            selectTo(w, p, xy[0]);
             textview.see(w, p);
         },
-        .double => {
+        .double, .triple => {
             const p = text.nearestChar(w, xy[0], xy[1]);
-            const r = d.buf.wordSegment(p);
-            const s = r[0];
-            var e = r[1];
-            if (e.line >= d.buf.lineCount()) e = d.buf.last();
-            setAnchor(w, s);
-            setSel(w, s, e);
-            // The insert cursor goes to the start of the word, as in Tk.
-            setInsert(w, s);
-            drag = .{ .widget = w, .mode = .word, .first = s, .last = e };
+            if (drag.widget != w) pressAt(w, p, xy[0]);
+            drag.mode = if (act == .double) .word else .line;
+            selectTo(w, p, xy[0]);
+            // The caret goes to the start of the selection, as in Tk.
+            if (selRange(w)) |r| setInsert(w, r[0]);
         },
-        .triple => {
-            const p = text.nearestChar(w, xy[0], xy[1]);
-            const s: Pos = .{ .line = p.line, .ch = 0 };
-            const e = lineEnd(d, p.line);
-            setAnchor(w, s);
-            setSel(w, s, e);
-            setInsert(w, s);
-            drag = .{ .widget = w, .mode = .line, .first = s, .last = e };
+        .emacs => {
+            if (argv.len < 4) return it.wrongArgs("::ztk::priv::text emacs window key");
+            try emacs(w, std.meta.stringToEnum(Emacs, try it.str(argv[3])) orelse return Value.empty);
         },
         .move => {
             if (argv.len != 5) return it.wrongArgs("::ztk::priv::text move window how select");
             const how = std.meta.stringToEnum(Move, try it.str(argv[3])) orelse return Value.empty;
-            doMove(w, how, std.mem.eql(u8, try it.str(argv[4]), "1"));
+            try doMove(w, how, std.mem.eql(u8, try it.str(argv[4]), "1"));
         },
         .insert => {
             if (argv.len != 4) return it.wrongArgs("::ztk::priv::text insert window chars");
@@ -447,7 +527,9 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
             // The next typed text does not join the edit before.
             separator(w);
         },
-        .undo, .redo => if (normal(w)) {
+        // A disabled text keeps its characters, and the actions still go
+        // to the other stack, as in Tk (ztk#2524).
+        .undo, .redo => {
             const v = options.get(w, "-undo").value;
             if (v == .boolean and v.boolean) _ = try text.undoStep(w, act == .redo);
         },
@@ -545,10 +627,17 @@ const bindings =
     \\bind Text <Key-Next> {::ztk::priv::text move %W pagedown 0}
     \\bind Text <Shift-Key-Prior> {::ztk::priv::text move %W pageup 1}
     \\bind Text <Shift-Key-Next> {::ztk::priv::text move %W pagedown 1}
+    \\bind Text <Control-Key-Prior> {%W xview scroll -1 page}
+    \\bind Text <Control-Key-Next> {%W xview scroll 1 page}
+    \\bind Text <Control-Key-Up> {::ztk::priv::text move %W paraup 0}
+    \\bind Text <Control-Key-Down> {::ztk::priv::text move %W paradown 0}
+    \\bind Text <Control-Shift-Key-Up> {::ztk::priv::text move %W paraup 1}
+    \\bind Text <Control-Shift-Key-Down> {::ztk::priv::text move %W paradown 1}
     \\bind Text <Key-BackSpace> {::ztk::priv::text backspace %W}
     \\bind Text <Key-Delete> {::ztk::priv::text delete %W}
     \\bind Text <Key-Return> {::ztk::priv::text insert %W \n; ::ztk::priv::text separator %W}
     \\bind Text <Key-Tab> {::ztk::priv::text insert %W \t; break}
+    \\bind Text <Shift-Key-Tab> {# no edit}
     \\bind Text <Control-Key-Tab> {focus [tk_focusNext %W]}
     \\bind Text <Control-Shift-Key-Tab> {focus [tk_focusPrev %W]}
     \\bind Text <Control-Key-x> {event generate %W <<Cut>>}
@@ -577,6 +666,10 @@ const bindings =
     \\bind Text <<LineEnd>> {::ztk::priv::text move %W end 0}
     \\bind Text <<SelectLineStart>> {::ztk::priv::text move %W home 1}
     \\bind Text <<SelectLineEnd>> {::ztk::priv::text move %W end 1}
+    \\bind Text <<PrevPara>> {::ztk::priv::text move %W paraup 0}
+    \\bind Text <<NextPara>> {::ztk::priv::text move %W paradown 0}
+    \\bind Text <<SelectPrevPara>> {::ztk::priv::text move %W paraup 1}
+    \\bind Text <<SelectNextPara>> {::ztk::priv::text move %W paradown 1}
     \\bind Text <<PasteSelection>> {::tk::TextPasteSelection %W %x %y}
     \\bind Text <<Cut>> {::ztk::priv::text cut %W}
     \\bind Text <<Copy>> {::ztk::priv::text copy %W}
@@ -646,10 +739,40 @@ const win_bindings =
     \\bind Text <Shift-Key-Insert> {event generate %W <<Paste>>}
 ;
 
+/// The keys of Tk on X11, for Linux (ztk#2524): the clipboard keys with
+/// Insert and Delete, Insert for the PRIMARY selection, and the keys of
+/// Emacs, which the app can have for itself (`appkeys.zig`).
+const linux_bindings =
+    \\bind Text <Shift-Key-Delete> {event generate %W <<Cut>>}
+    \\bind Text <Control-Key-Insert> {event generate %W <<Copy>>}
+    \\bind Text <Shift-Key-Insert> {event generate %W <<Paste>>}
+    \\bind Text <Key-Insert> {catch {::ztk::priv::text insert %W [::tk::GetSelection %W PRIMARY]}}
+    \\bind Text <Control-Key-b> {::ztk::priv::text emacs %W b}
+    \\bind Text <Control-Key-f> {::ztk::priv::text emacs %W f}
+    \\bind Text <Control-Key-n> {::ztk::priv::text emacs %W n}
+    \\bind Text <Control-Key-p> {::ztk::priv::text emacs %W p}
+    \\bind Text <Control-Key-h> {::ztk::priv::text emacs %W h}
+    \\bind Text <Control-Key-d> {::ztk::priv::text emacs %W d}
+    \\bind Text <Control-Key-k> {::ztk::priv::text emacs %W k}
+    \\bind Text <Control-Key-o> {::ztk::priv::text emacs %W o}
+    \\bind Text <Control-Key-t> {::ztk::priv::text emacs %W t}
+    \\bind Text <Meta-Key-b> {::ztk::priv::text emacs %W M-b}
+    \\bind Text <Meta-Key-f> {::ztk::priv::text emacs %W M-f}
+    \\bind Text <Meta-Key-less> {::ztk::priv::text emacs %W M-less}
+    \\bind Text <Meta-Key-greater> {::ztk::priv::text emacs %W M-greater}
+    \\bind Text <Meta-Key-d> {::ztk::priv::text emacs %W M-d}
+    \\bind Text <Meta-Key-BackSpace> {::ztk::priv::text emacs %W M-BackSpace}
+    \\bind Text <Meta-Key-Delete> {::ztk::priv::text emacs %W M-Delete}
+;
+
 pub fn register(app: *App) !void {
     try app.it.register("ztk::priv::text", cmdText);
     _ = try app.it.eval(bindings);
     const look = app.platform.nativeLook() orelse "";
-    if (std.mem.eql(u8, look, "macos") or app.host_mac) _ = try app.it.eval(mac_bindings);
-    if (std.mem.eql(u8, look, "windows")) _ = try app.it.eval(win_bindings);
+    const linux = comptime std.mem.eql(u8, @import("../wm.zig").osName(), "linux");
+    if (std.mem.eql(u8, look, "macos") or app.host_mac) {
+        _ = try app.it.eval(mac_bindings);
+    } else if (std.mem.eql(u8, look, "windows")) {
+        _ = try app.it.eval(win_bindings);
+    } else if (linux) _ = try app.it.eval(linux_bindings);
 }

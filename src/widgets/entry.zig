@@ -2083,30 +2083,13 @@ const Emacs = enum { b, f, d, h, k, t, @"M-b", @"M-f", @"M-d", @"M-BackSpace", @
 /// The tags of the class bindings of `bindClass`.
 const class_tags = [_][]const u8{ "Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox" };
 
-/// True when the app has its own use for a key of Emacs: a binding of the
-/// widget, its toplevel, or `all`, which `ztk::shortcut` also makes, or
-/// the underlined letter of a menu. The key then does no edit.
-fn appHasKey(w: *Widget, key: Emacs) bool {
-    const name = @tagName(key);
-    const meta = std.mem.startsWith(u8, name, "M-");
-    const sym = if (meta) name[2..] else name;
-    const ev: bind.WidgetEvent = .{
-        .type = .key_press,
-        .widget = w,
-        .keysym = @import("../base/keysym.zig").fromName(sym) orelse return false,
-        .mods = if (meta) .{ .mod1 = true } else .{ .control = true },
-    };
-    if (bind.appBindsKey(w.app, &ev, &class_tags)) return true;
-    return meta and sym.len == 1 and @import("menudraw.zig").hasAltKey(w, sym);
-}
-
 /// Runs a key of Emacs with the rules of the bindings of wish. The keys
 /// that delete look at the insert cursor, not at the selection, except
 /// Control-h, and Control-d in a ttk entry.
 fn emacs(w: *Widget, key: Emacs) ztcl.Error!void {
     const d = dataOf(w);
     const e = &d.edit;
-    if (appHasKey(w, key)) return;
+    if (@import("appkeys.zig").appHas(w, @tagName(key), &class_tags)) return;
     switch (key) {
         .b, .f, .@"M-b", .@"M-f" => {
             e.moveTo(switch (key) {

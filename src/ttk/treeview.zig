@@ -257,6 +257,10 @@ pub const Data = struct {
     enter_cell: ?Cell = null,
     cell_focus: ?Cell = null,
     cell_anchor: ?Cell = null,
+    /// The place of the last key or click, and a flag that is true in a
+    /// drag that selects (Tk 9.1, `treeview_nav.zig`).
+    nav: ?nav9.Spot = null,
+    nav_drag: bool = false,
     /// A command of Tcl 9 changed the selection: `flushSelect` sends one
     /// `<<TreeviewSelect>>` for it.
     sel_dirty: bool = false,
@@ -398,7 +402,7 @@ pub fn optText(w: *const Widget, comptime name: []const u8) []const u8 {
     return "";
 }
 
-fn showTree(w: *const Widget) bool {
+pub fn showTree(w: *const Widget) bool {
     return hasWord(optText(w, "-show"), "tree");
 }
 
@@ -473,6 +477,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             }
             d.cell_focus = null;
             d.cell_anchor = null;
+            d.nav = null;
             tag9.clear(w);
             d.enter_cell = null;
             // The columns with the same id keep their options.
@@ -1287,6 +1292,9 @@ fn removeItem(w: *Widget, item: *Item) void {
     if (d.focus == item) d.focus = null;
     if (d.anchor == item) d.anchor = null;
     if (d.hover == item) d.hover = null;
+    if (d.nav) |n| if (n.item == item) {
+        d.nav = null;
+    };
     if (d.cell_focus) |c| if (c.item == item) {
         d.cell_focus = null;
     };
@@ -1575,7 +1583,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "selection")) return try cmdSelection(w, it, argv);
     if (eq(u8, name, "focus")) {
         if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} focus {s}\"", .{ w.path, if (it.tcl9()) "?item?" else "?newFocus?" });
-        if (argv.len == 2) return if (d.focus) |f| Value{ .str = f.id } else Value.empty;
+        // A focus on a cell is the value of `cellfocus` only, as in Tk 9.1.
+        if (argv.len == 2) return if (d.cell_focus == null and d.focus != null) Value{ .str = d.focus.?.id } else Value.empty;
         const t = try it.str(argv[2]);
         const item = if (t.len == 0) null else try find(w, it, argv[2]);
         if (it.tcl9()) if (item) |x| if (tree9.isDetached(d, x)) return it.fail("detached item", .{});
@@ -1604,7 +1613,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         sync(w);
         const y = name[0] == 'y';
         const v = if (y) &d.vy else &d.vx;
-        const st: scroll.Steps = if (y) .{ .unit = @floatFromInt(rowH(w)), .page = @max(v.visible - @as(f64, @floatFromInt(rowH(w))), 1) } else .{ .unit = 10, .page = @max(v.visible - 10, 10) };
+        // A page is all the rows, or the columns, that the window shows,
+        // as in Tk.
+        const rh: f64 = @floatFromInt(@max(rowH(w), 1));
+        const st: scroll.Steps = if (y) .{ .unit = rh, .page = @max(@floor(v.visible / rh), 1) * rh } else .{ .unit = 10, .page = @max(v.visible, 10) };
         const idx_unit: f64 = if (y) st.unit else 1;
         const r = try scroll.command(w, it, argv, v, st, true);
         if (r == null) {
@@ -1896,6 +1908,19 @@ fn seeColumn(w: *Widget, col: usize) void {
 }
 
 const Region = enum { nothing, heading, separator, tree, cell };
+
+/// The number `#N` of a shown column: 0 for the tree column.
+pub fn displayNumber(w: *Widget, col: usize) usize {
+    if (col == 0) return 0;
+    for (data(w).display.items, 1..) |c, k| if (c == col) return k;
+    return 0;
+}
+
+/// The item and the column at a point of the widget, or null.
+pub fn itemAt(w: *Widget, x: i64, y: i64) ?struct { item: *Item, col: ?usize } {
+    const h = hitTest(w, x, y);
+    return .{ .item = h.item orelse return null, .col = h.col };
+}
 
 const Hit = struct { region: Region = .nothing, item: ?*Item = null, col: ?usize = null, shown_col: usize = 0, x_in: i32 = 0, depth: i32 = 0 };
 
@@ -2583,7 +2608,7 @@ fn blockHeight(item: *const Item) i32 {
 
 // ---- The class bindings ----
 
-const Action = enum { press, shift, control, double, motion, release, leave, key, toggle };
+const Action = enum { press, shift, control, double, motion, release, leave, key };
 
 /// `::ztk::priv::treeview action path ?args?`
 fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -2602,11 +2627,12 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             const x = try it.int(argv[3]);
             const y = try it.int(argv[4]);
             if (act == .motion) {
-                if (d.drag_col) |k| try dragColumn(w, k, x);
+                if (d.drag_col) |k| try dragColumn(w, k, x) else if (it.tcl9() and !disabled) try nav9.drag(w, it, x, y);
                 return Value.empty;
             }
             if (act == .release) {
                 d.drag_col = null;
+                d.nav_drag = false;
                 const pk = d.pressed_heading orelse return Value.empty;
                 d.pressed_heading = null;
                 const h = hitTest(w, x, y);
@@ -2622,13 +2648,28 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (disabled) return Value.empty;
             if (focus.accepts(w)) focus.set(app, w);
             const h = hitTest(w, x, y);
+            const on9 = it.tcl9();
             switch (h.region) {
                 .separator => d.drag_col = h.col,
-                .heading => d.pressed_heading = h.col,
+                .heading => if (on9 and (act == .shift or act == .control)) {
+                    if (h.col) |k| try nav9.clickHeading(w, it, displayNumber(w, k));
+                } else {
+                    d.pressed_heading = h.col;
+                },
                 .tree, .cell => {
                     const item = h.item.?;
                     const indent = indentOf(w);
                     const on_arrow = h.region == .tree and h.x_in >= levelPx(h.depth, indent) and h.x_in < levelPx(h.depth + 1, indent) and item.children.items.len > 0;
+                    if (on9) {
+                        const col: ?usize = if (h.col) |k| displayNumber(w, k) else null;
+                        try nav9.click(w, it, item, col, on_arrow, switch (act) {
+                            .shift => .extend,
+                            .control => .toggle,
+                            .double => .double,
+                            else => .press,
+                        });
+                        return Value.empty;
+                    }
                     if (act == .double) {
                         try toggle(w, item);
                         return Value.empty;
@@ -2637,14 +2678,6 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                         try toggle(w, item);
                         return Value.empty;
                     }
-                    if (it.tcl9() and nav9.cellMode(w)) if (h.col) |k| {
-                        try nav9.clickCell(w, it, .{ .item = item, .col = k }, switch (act) {
-                            .shift => .extend,
-                            .control => .toggle,
-                            else => .set,
-                        });
-                        return Value.empty;
-                    };
                     try choose(w, item, switch (act) {
                         .shift => .extend,
                         .control => .toggle,
@@ -2661,18 +2694,13 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 repaint(w);
             }
         },
-        .toggle => {
-            if (disabled) return Value.empty;
-            if (d.focus) |f| try toggle(w, f);
-        },
         .key => {
             if (argv.len < 4 or disabled) return Value.empty;
             const key = try it.str(argv[3]);
             const extend = argv.len > 4 and std.mem.eql(u8, try it.str(argv[4]), "extend");
             // The last word is the state of the modifiers (%s).
             const state: i64 = if (argv.len > 4) it.int(argv[argv.len - 1]) catch 0 else 0;
-            if (it.tcl9() and try nav9.key(w, it, key, state)) return Value.empty;
-            try keynav(w, key, extend);
+            if (it.tcl9()) try nav9.key(w, it, key, state) else try keynav(w, key, extend);
         },
     }
     return Value.empty;
@@ -2775,6 +2803,17 @@ fn keynav(w: *Widget, key: []const u8, extend: bool) ztcl.Error!void {
     const at = if (cur) |c| std.mem.indexOfScalar(*Item, rs, c) else null;
     const eq = std.mem.eql;
     var next: ?*Item = null;
+    if (eq(u8, key, "prior") or eq(u8, key, "next")) {
+        _ = try w.app.it.evalTopWords(&.{ .{ .str = w.path }, .{ .str = "yview" }, .{ .str = "scroll" }, .{ .str = if (key[0] == 'p') "-1" else "1" }, .{ .str = "pages" } });
+        return;
+    }
+    if (eq(u8, key, "return")) return if (cur) |c| toggle(w, c);
+    if (eq(u8, key, "space")) {
+        const id = if (cur) |c| c.id else return;
+        const it = w.app.it;
+        _ = try it.evalTopWords(&.{ .{ .str = w.path }, .{ .str = "selection" }, .{ .str = "toggle" }, try ztcl.value.newList(it.alloc(), &.{.{ .str = id }}) });
+        return;
+    }
     if (eq(u8, key, "up")) {
         next = if (at) |k| rs[if (k > 0) k - 1 else 0] else rs[0];
     } else if (eq(u8, key, "down")) {
@@ -2829,10 +2868,14 @@ pub fn register(app: *App) !void {
         \\bind Treeview <Key-Right> {::ztk::priv::treeview key %W right %s}
         \\bind Treeview <Key-Home> {::ztk::priv::treeview key %W home %s}
         \\bind Treeview <Key-End> {::ztk::priv::treeview key %W end %s}
-        \\bind Treeview <Key-Prior> {%W yview scroll -1 pages}
-        \\bind Treeview <Key-Next> {%W yview scroll 1 pages}
-        \\bind Treeview <Key-Return> {::ztk::priv::treeview toggle %W}
-        \\bind Treeview <Key-space> {if {[%W focus] ne ""} {%W selection toggle [list [%W focus]]}}
+        \\bind Treeview <Control-Shift-Button-1> {::ztk::priv::treeview control %W %x %y}
+        \\bind Treeview <Key-Prior> {::ztk::priv::treeview key %W prior %s}
+        \\bind Treeview <Key-Next> {::ztk::priv::treeview key %W next %s}
+        \\bind Treeview <Key-Return> {::ztk::priv::treeview key %W return %s}
+        \\bind Treeview <Key-space> {::ztk::priv::treeview key %W space %s}
+        \\bind Treeview <Key-plus> {::ztk::priv::treeview key %W plus %s}
+        \\bind Treeview <Key-minus> {::ztk::priv::treeview key %W minus %s}
+        \\bind Treeview <Key-asterisk> {::ztk::priv::treeview key %W asterisk %s}
         \\bind Treeview <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
         \\bind Treeview <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
         \\bind Treeview <Shift-MouseWheel> {%W xview scroll [expr {-%D / 4.0}] units}
