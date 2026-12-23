@@ -1,0 +1,1 @@
+- **`%K` of a key such as `{`, `[`, `"`, or `;` is one word in the script of a binding** (#2545). It stood there with no quotes, so the script failed, and an entry with such a binding lost the character. Found by danslaughter2.

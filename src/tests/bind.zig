@@ -305,6 +305,26 @@ test "dispatch: motion events collapse and no key is lost" {
     try t.expectEqualStrings("200", try h.eval("set n"));
 }
 
+test "bind-subst: %K of a key whose name is its character is one word (#2545)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    const text = "a{b}c[d]e\"f;g$h\\i j";
+    _ = try h.it.setVar("typed_text", .{ .str = text });
+    for ([_][]const u8{ "typed %K", "typed \"%K\"", "typed %A" }) |script| {
+        _ = try h.it.setVar("script", .{ .str = script });
+        // Each key gives one word and no error, and the entry has each character.
+        try t.expectEqualStrings("19 {} 1", try h.eval(
+            \\catch {destroy .e}; set n 0; set errs {}
+            \\proc typed {word} { incr ::n }
+            \\interp bgerror {} {apply {{m o} { lappend ::errs $m }}}
+            \\grid [entry .e]; bind .e <Key> $script; update; focus -force .e; update
+            \\ztk::inject . text $typed_text; update
+            \\list $n $errs [string equal [.e get] $typed_text]
+        ));
+    }
+}
+
 test "bind-speed: 100000 motion events" {
     var h: Harness = undefined;
     try setup(&h);

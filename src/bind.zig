@@ -1187,7 +1187,8 @@ fn substituteAs(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetEve
             'K' => if (is_key and ev.keysym == 0) try out.appendSlice(gpa, "??") else if (is_key) {
                 var name_buf: [12]u8 = undefined;
                 const name = if (ev.widget.app.it.tcl9()) keysym.toName9(ev.keysym, &name_buf) else keysym.toName(ev.keysym);
-                if (name) |n| try out.appendSlice(gpa, n) else try out.print(gpa, "{d}", .{ev.keysym});
+                // In Tcl 9, the name of a key can be its character, such as `{`.
+                if (name) |n| try field(gpa, &out, raw, n) else try out.print(gpa, "{d}", .{ev.keysym});
             } else try out.appendSlice(gpa, "??"),
             'A' => if (is_key) try field(gpa, &out, raw, ev.text) else try out.appendSlice(gpa, "??"),
             's' => if (ev.state_name.len > 0) try out.appendSlice(gpa, ev.state_name) else if (has_state) try out.print(gpa, "{d}", .{@as(u16, @bitCast(ev.mods))}) else try out.appendSlice(gpa, "??"),
