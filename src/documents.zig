@@ -445,10 +445,10 @@ fn raise(it: *ztcl.Interp, w: []const u8) void {
 
 fn current(app: *App, it: *ztcl.Interp) ztcl.Error![]const u8 {
     const a = it.alloc();
-    const list = app.documents.list.items;
     const f = try it.str(try it.callWords(&.{.{ .str = "focus" }}));
     if (f.len > 0) {
         const top = try it.str(try it.callWords(&.{ .{ .str = "winfo" }, .{ .str = "toplevel" }, .{ .str = try a.dupe(u8, f) } }));
+        const list = app.documents.list.items;
         var i = list.len;
         while (i > 0) {
             i -= 1;
@@ -456,6 +456,8 @@ fn current(app: *App, it: *ztcl.Interp) ztcl.Error![]const u8 {
             if (!d.dead and std.mem.eql(u8, d.window, top)) return a.dupe(u8, d.name);
         }
     }
+    // A script can replace focus and winfo, so the list is read after them.
+    const list = app.documents.list.items;
     var i = list.len;
     while (i > 0) {
         i -= 1;
@@ -619,19 +621,23 @@ fn baseName(p: []const u8) []const u8 {
 /// files with one name show their full paths.
 fn fillMenu(it: *ztcl.Interp, r: *const Recents, m: []const u8) ztcl.Error!void {
     const a = it.alloc();
+    // A script can have its own command for the path of the menu, and it
+    // can change the recent documents: the entries come from a copy.
+    const paths = try a.alloc([]const u8, r.paths.items.len);
+    for (r.paths.items, paths) |p, *slot| slot.* = try a.dupe(u8, p);
     // The tear-off entry of a menu stays.
     const first = it.callWords(&.{ .{ .str = m }, .{ .str = "type" }, .{ .str = "0" } }) catch Value{ .str = "" };
     const torn = std.mem.eql(u8, it.str(first) catch "", "tearoff");
     _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "delete" }, .{ .str = if (torn) "1" else "0" }, .{ .str = "end" } });
-    for (r.paths.items) |p| {
+    for (paths) |p| {
         var same: usize = 0;
-        for (r.paths.items) |q| same += @intFromBool(std.mem.eql(u8, baseName(p), baseName(q)));
+        for (paths) |q| same += @intFromBool(std.mem.eql(u8, baseName(p), baseName(q)));
         const label = if (same > 1) p else baseName(p);
-        const cmd = try ztcl.value.newList(a, &.{ .{ .str = "ztk::documents" }, .{ .str = "open" }, .{ .str = try a.dupe(u8, p) } });
-        _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "add" }, .{ .str = "command" }, .{ .str = "-label" }, .{ .str = try a.dupe(u8, label) }, .{ .str = "-command" }, cmd });
+        const cmd = try ztcl.value.newList(a, &.{ .{ .str = "ztk::documents" }, .{ .str = "open" }, .{ .str = p } });
+        _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "add" }, .{ .str = "command" }, .{ .str = "-label" }, .{ .str = label }, .{ .str = "-command" }, cmd });
     }
-    if (r.paths.items.len > 0) _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "add" }, .{ .str = "separator" } });
-    _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "add" }, .{ .str = "command" }, .{ .str = "-label" }, .{ .str = "Clear Menu" }, .{ .str = "-command" }, .{ .str = "ztk::documents recent clear" }, .{ .str = "-state" }, .{ .str = if (r.paths.items.len > 0) "normal" else "disabled" } });
+    if (paths.len > 0) _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "add" }, .{ .str = "separator" } });
+    _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "add" }, .{ .str = "command" }, .{ .str = "-label" }, .{ .str = "Clear Menu" }, .{ .str = "-command" }, .{ .str = "ztk::documents recent clear" }, .{ .str = "-state" }, .{ .str = if (paths.len > 0) "normal" else "disabled" } });
 }
 
 /// Fills each menu of `recent menu` again, and forgets a menu that is

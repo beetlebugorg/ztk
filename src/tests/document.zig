@@ -206,6 +206,20 @@ test "documents: closeall, the options, and argv" {
     });
 }
 
+test "documents: a script that replaces focus or the menu command changes the lists" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try expectEvals(&h, &.{
+        .{ controller, "" },
+        .{ "llength [ztk::documents open /w/a.ztv /w/b.ztv /w/c.ztv /w/d.ztv]", "4" },
+        .{ "rename focus tkfocus; proc focus args { foreach d {doc2 doc3 doc4} { catch {$d destroy} }; return {} }; ztk::documents current", "doc1" },
+        .{ "rename focus {}; rename tkfocus focus; menu .m -tearoff 0; rename .m m; set ::busy 0", "0" },
+        .{ "proc .m args { if {[lindex $args 0] eq {add} && !$::busy} { set ::busy 1; ztk::documents recent clear }; uplevel 1 [list m {*}$args] }; ztk::documents recent menu .m; ztk::documents recent", "" },
+    });
+}
+
 test "documents: the recent documents and their menu" {
     var h: Harness = undefined;
     try h.init();
@@ -412,8 +426,8 @@ test "document: autosave writes a recovery file, and recover opens it" {
     });
     // The files of another run: the record is not owned by a document.
     const doc2 = @import("../document.zig").find(&h.it, "doc2").?;
-    a.free(doc2.rec_base);
-    a.free(doc2.rec_data);
+    h.app.gpa.free(doc2.rec_base);
+    h.app.gpa.free(doc2.rec_data);
     doc2.rec_base = &.{};
     doc2.rec_data = &.{};
     try expectEvals(&h, &.{
