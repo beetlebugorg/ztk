@@ -107,6 +107,19 @@ g fetch -q origin
 land::publish [handoff h2 $good]
 check "the checked tree: the push" [exec git -C $bare rev-parse main^{tree}] $good
 check "the branch is gone" [catch {exec git -C $bare rev-parse -q --verify land/topic}] 1
+
+# A tip of tools/land-hold.txt of origin/main does not land; a new tip
+# of the same name does.
+file mkdir [file join $repo tools]
+write repo/tools/land-hold.txt "# held\n$topic land/topic\n"
+g checkout -q -B main $base
+g add tools/land-hold.txt; g commit -qm hold
+g push -q -f origin main
+g fetch -q origin
+check "held" [land::held] [list $topic]
+check "held tip: no land" [land::todo "land/topic $topic" [land::held]] {}
+check "held tip: no push" [land::trusted [list [item $topic land/topic]] $base] "land/topic is held at [string range $topic 0 9] (tools/land-hold.txt)"
+check "new tip: lands" [land::todo "land/topic $evil" [land::held]] {land/topic}
 set ::land::root $saved
 
 file delete -force $dir

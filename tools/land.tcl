@@ -887,6 +887,7 @@ proc land::trusted {items base} {
         if {![regexp {^[0-9a-f]{40}$} $c]} {return "a commit with no form of a hash"}
         if {![regexp {^land/[A-Za-z0-9._/-]+$} $b] || [string match *..* $b]} {return "a branch with no form of land/NAME"}
         if {[dict get $item ref] ne $b} {return "a ref that is not its branch"}
+        if {$c in [held]} {return "$b is held at [string range $c 0 9] (tools/land-hold.txt)"}
         if {[catch {git rev-parse -q --verify refs/remotes/origin/$b} tip] || $tip ne $c} {
             return "$b is not at [string range $c 0 9] on origin"
         }
@@ -1126,6 +1127,17 @@ proc land::checkMain {from o} {
     puts "land: main [string range $main 0 9] is red: [join $bad {, }]"
 }
 
+# The tips that do not land: the hashes of tools/land-hold.txt of
+# origin/main, the file of main and not the one of a branch.
+proc land::held {} {
+    if {[catch {git show origin/main:tools/land-hold.txt} text]} {return {}}
+    set out {}
+    foreach line [split $text \n] {
+        if {[regexp {^([0-9a-f]{40})\s} $line -> sha]} {lappend out $sha}
+    }
+    return $out
+}
+
 # The branches of a pass of -watch, oldest first: each NAME of the lines
 # "NAME SHA" whose SHA is not in the list FAILED of the failed lands.
 proc land::todo {lines failed} {
@@ -1196,7 +1208,7 @@ proc land::main {argv} {
         set failed {}
         if {[file exists $failedFile]} {set ch [open $failedFile]; set failed [split [read $ch] \n]; close $ch}
         set lines [git for-each-ref --sort=committerdate {--format=%(refname:lstrip=3) %(objectname)} refs/remotes/origin/land]
-        set todo [todo $lines $failed]
+        set todo [todo $lines [concat $failed [held]]]
         # One pass (-once) lands the branches that wait and ends, as a job
         # of CI does. It starts no check of main in the background: the
         # job ends before it, and the workflow Main check of the push
