@@ -131,6 +131,26 @@ check "empty by an earlier branch of the stack: no error" [catch {land::prepare 
 check "one commit left: no error" [catch {land::prepare $wt2 [list [item $evil land/topic]]}] 0
 catch {g worktree remove --force $wt2}
 
+# A full run that passed while main moved: the next pass takes the fast
+# path for its tip, until main changes the files of the branch again.
+g checkout -q -b big $base
+write repo/c.txt "c\n"; g add c.txt; g commit -qm "add c"
+set big [g rev-parse HEAD]
+g checkout -q main
+write repo/c.txt "main c\n"; g add c.txt; g commit -qm "c on main"
+g push -q origin main; g fetch -q origin
+set m1 [g rev-parse origin/main]
+check "fast: main changed its file" [land::fast [item $big land/big] $m1] 0
+land::rememberPass [list [item $big land/big]] $m1
+check "fast: passed on this main" [land::fast [item $big land/big] $m1] 1
+write repo/d.txt "d\n"; g add d.txt; g commit -qm "d on main"
+g push -q origin main; g fetch -q origin
+check "fast: main moved, not on its file" [land::fast [item $big land/big] [g rev-parse origin/main]] 1
+write repo/c.txt "main c 2\n"; g add c.txt; g commit -qm "c again"
+g push -q origin main; g fetch -q origin
+check "fast: main changed its file again" [land::fast [item $big land/big] [g rev-parse origin/main]] 0
+check "passed: another tip" [land::passedBase $topic] ""
+
 # A refused branch that names no issue gets the reason on its tip commit.
 set ::ghcalls {}
 proc land::exec {args} {
