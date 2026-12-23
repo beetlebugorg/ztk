@@ -127,6 +127,7 @@ g cherry-pick $topic
 g push -q origin main
 set wt2 [file join $dir wt2]
 check "on main in another form: empty" [list [catch {land::prepare $wt2 [list [item $topic land/topic]]} m o] [expr {[dict exists $o -errorcode] ? [lrange [dict get $o -errorcode] 0 1] : ""}]] {1 {LAND 0}}
+check "empty by an earlier branch of the stack: no error" [catch {land::prepare $wt2 [list [item $evil land/topic] [item $topic land/topic]]}] 0
 check "one commit left: no error" [catch {land::prepare $wt2 [list [item $evil land/topic]]}] 0
 catch {g worktree remove --force $wt2}
 
