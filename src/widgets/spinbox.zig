@@ -94,6 +94,7 @@ pub const class: widget.Class = .{
     .specs = &specs,
     .init = init,
     .deinit = entry.deinit,
+    .shake = @import("../poison.zig").shaker(entry.Data),
     .configured = configured,
     .teardown = entry.teardown,
     .retrace = entry.retrace,

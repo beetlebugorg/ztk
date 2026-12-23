@@ -142,6 +142,7 @@ const progress_base: widget.Class = .{
     .role = "progress bar",
     .init = init,
     .deinit = deinit,
+    .shake = @import("../poison.zig").shaker(Data),
     .teardown = teardown,
     .retrace = retrace,
     .trace_command = progress_trace,

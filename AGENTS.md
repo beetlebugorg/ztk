@@ -43,6 +43,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tclsh tools/ztcl-package.tcl [-pkg DIR]` | Checks that the ztcl package of the pin (after `zig build --fetch`, in `zig-pkg/`) has each file of ztcl that `build.zig` reads: a release fetches only the `.paths` of ztcl (ztk#2456). The lander runs it as `ztcl-package` on a change of the build files. |
 | `zig build` | Builds `zig-out/bin/ztk`. |
 | `zig build test` | Runs all unit tests. `-Dtest-filter=<text>` runs the tests with that text in the name. A run that passes writes no line to stderr. `ZTK_TEST_VERBOSE=1` prints the times, the counts, and the reason of each skip. |
+| `zig build test -Dpoison` | Runs the unit tests with the check of `src/poison.zig`: a pointer that code keeps over a script is a fault at its first use, and the output names the call that ended the memory. It needs Linux or macOS and a Debug build. On Linux, `sysctl vm.max_map_count=4000000` first: each allocation has its own pages. `zig build -Dpoison` gives a `ztk` for `tools/tksuite.tcl -r`. `ZTK_POISON=1` leaves out the moves of the tables. |
 | `zig run tools/modmap.zig` | Prints the module map of `src/`: the imports, the importers, and the tests of each file, the cycles, and the layering breaks (`docs/dev/architecture.md`). |
 | `zig build run -- file.tcl` | Runs a script. |
 | `tclsh tools/oracle.tcl script.tcl args` | Runs a script in `wish` and in `ztk --headless`, and prints the difference. |

@@ -439,6 +439,8 @@ pub const Class = struct {
     synonym_db_name: bool = false,
     init: ?*const fn (w: *Widget) anyerror!void = null,
     deinit: ?*const fn (w: *Widget) void = null,
+    /// `poison.shaker(Data)` of a class with tables in `Widget.data`.
+    shake: ?*const fn (k: *@import("poison.zig").Walk, data: *anyopaque) void = null,
     specs: []const options.Spec = &.{},
     /// The requested size from the content, the style, and the options.
     measure: ?*const fn (w: *Widget) geom.Size = null,

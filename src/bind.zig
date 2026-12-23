@@ -1372,7 +1372,10 @@ pub fn deliver(app: *App, ev: *const WidgetEvent) void {
     // The actions of `ztk::game` see each key and pointer event first.
     if (app.game) |g| g.see(app, ev);
     app.enter();
-    defer app.leave();
+    defer {
+        app.leave();
+        @import("poison.zig").afterScript(app);
+    }
     const w = ev.widget;
     const saved_cur = app.history.cur;
     app.history.cur = app.history.push(ev);
@@ -1424,7 +1427,10 @@ pub fn deliver(app: *App, ev: *const WidgetEvent) void {
 pub fn runTags(app: *App, table: *Table, tags: []const []const u8, ev: *const WidgetEvent) void {
     if (app.closing) return;
     app.enter();
-    defer app.leave();
+    defer {
+        app.leave();
+        @import("poison.zig").afterScript(app);
+    }
     // A binding can deliver another event: it keeps its own count.
     const saved = app.bind_matched;
     defer app.bind_matched = saved;

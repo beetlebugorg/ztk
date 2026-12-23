@@ -282,7 +282,7 @@ fn ndkIncludes(b: *std.Build, t: std.Target) ?[2][]const u8 {
 /// `cext`: the ztcl of the module has the C API of Tcl (libztk).
 /// `tcl_api`: the Tcl C API level of the ztcl of libztk (`-Dtcl-api` of
 /// ztcl, ztk#883).
-const Config = struct { backends: []const u8, vulkan: bool, test_group: u8 = 0, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
+const Config = struct { backends: []const u8, vulkan: bool, test_group: u8 = 0, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, poison: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
 
 /// The full GUI backend of each platform: Wayland, X11, and the direct
 /// backend with Vulkan on Linux, AppKit with Metal on macOS, and Win32
@@ -377,6 +377,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     opts.addOption(bool, "heif", heif_on);
     opts.addOption([]const u8, "version", @import("build.zig.zon").version);
     opts.addOption(u8, "test_group", cfg.test_group);
+    opts.addOption(bool, "poison", cfg.poison);
     opts.addOption([]const u8, "commit", commitOption(b));
     // The public key of the signature of the manifests of the runtimes
     // (`ztk runtime`, src/bundle/runtimes.zig): -Druntime-key=HEX, else
@@ -1006,7 +1007,9 @@ pub fn build(b: *std.Build) void {
     const heif_on = b.option(bool, "heif", "Compile in libheif and libde265 (LGPL-3.0) for HEIC where the system has no decoder (default: false)") orelse false;
     // `-Dtcl-api`: the Tcl and Tk level of `zig build libztk` (ztk#883).
     const tcl_api = b.option([]const u8, "tcl-api", "The Tcl and Tk level of libztk: 9.1 (the default), 9.0, or 8.6") orelse "9.1";
-    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_group = test_group };
+    const poison = b.option(bool, "poison", "Make each pointer that code keeps over a script a fault: for tests, in a Debug build (src/poison.zig)") orelse false;
+    if (poison and (optimize != .debug or (target.result.os.tag != .linux and target.result.os.tag != .macos))) @panic("-Dpoison is for a Debug build of Linux or macOS");
+    const cfg: Config = .{ .poison = poison, .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_group = test_group };
     const shaders: Shaders = .{
         .vert = shader(b, target, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),
         .frag = shader(b, target, "fragment", "src/render/shaders/quad.frag", "quad.frag.spv"),

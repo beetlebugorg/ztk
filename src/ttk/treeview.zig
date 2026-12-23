@@ -127,6 +127,7 @@ const base: widget.Class = .{
     .specs = &specs,
     .init = init,
     .deinit = deinit,
+    .shake = @import("../poison.zig").shaker(Data),
     .configured = configured,
     .cget_value = cgetValue,
     .measure = measure,

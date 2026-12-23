@@ -14,6 +14,7 @@ const flex_mod = @import("flex.zig");
 const scriptpaths = @import("scriptpaths.zig");
 const ztcl = @import("ztcl");
 const widget = @import("widget.zig");
+const poison = @import("poison.zig");
 const style_mod = @import("style.zig");
 const cmds = @import("cmds.zig");
 const loop = @import("loop.zig");
@@ -170,6 +171,10 @@ pub const App = struct {
     app_name: []const u8,
     /// The count of open `enter` calls. The dead list is freed at 0.
     callback_depth: u32 = 0,
+    /// The count of the calls of `poison.shake`.
+    shakes: if (poison.on) u32 else u0 = 0,
+    /// The allocator of `gpa` in a build with `-Dpoison`.
+    fence: if (poison.on) ?*@import("base/fence.zig").Fence else void = if (poison.on) null else {},
     /// Logical pixels for each point. `tk scaling` sets it.
     scaling: f64 = 96.0 / 72.0,
     platform: Platform,
@@ -555,7 +560,12 @@ pub const App = struct {
     file_bitmaps: @import("canvas/bitmaps.zig").Store = .{},
 
     pub fn init(gpa: std.mem.Allocator, it: *ztcl.Interp, opts: Options) !*App {
-        const app = try create(gpa, it, opts);
+        const fence = poison.create(gpa);
+        const app = create(if (fence) |f| f.allocator() else gpa, it, opts) catch |e| {
+            if (fence) |f| f.destroy();
+            return e;
+        };
+        if (poison.on) app.fence = fence;
         // From here `deinit` owns each part, so no other cleanup runs.
         app.start(opts) catch |e| {
             app.deinit();
@@ -985,7 +995,9 @@ pub const App = struct {
         app.hub.remove(app);
         // The owner goes last: the apps of child interpreters end first.
         if (app.hub_owned) app.hub.destroy();
+        const fence = if (poison.on) app.fence else null;
         app.gpa.destroy(app);
+        if (poison.on) if (fence) |f| f.destroy();
     }
 
     /// The class bindings of the library go to the hub: the first app
@@ -1030,9 +1042,12 @@ pub const App = struct {
     /// Call it with `defer`, so that an error path also runs it.
     pub fn leave(app: *App) void {
         app.callback_depth -= 1;
-        if (app.callback_depth != 0) return;
-        widget.dropGoneKeys(app);
-        app.sweepAll();
+        if (app.callback_depth == 0) {
+            widget.dropGoneKeys(app);
+            app.sweepAll();
+            return;
+        }
+        poison.shake(app);
     }
 
     /// Reads a file for `ztk::style load`, up to 1 MiB. See `readAppFile`.
@@ -3136,6 +3151,7 @@ pub const App = struct {
             it.ns = saved_ns;
             it.result = saved_result;
             app.leave();
+            poison.afterScript(app);
         }
         _ = it.eval(script) catch |e| app.finishedBackgroundError(e);
     }
@@ -3163,6 +3179,7 @@ pub const App = struct {
             it.ns = saved_ns;
             it.result = saved_result;
             app.leave();
+            poison.afterScript(app);
         }
         const runList = struct {
             fn f(i: *ztcl.Interp, v: ztcl.Value, t: []const u8) ztcl.Error!void {
