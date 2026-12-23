@@ -1493,15 +1493,19 @@ inline fn meshEdge(cells: [*]f32, w: usize, fx0: f32, fy: f32, a0: [2]f32, b0: [
         return null;
     }
     if (lo >= wf) return null;
-    const c0: i64 = @intFromFloat(@floor(lo));
-    const c1: i64 = @intFromFloat(@floor(hi));
+    // Column -1 stands for all columns on the left, and column w for all on
+    // the right: an edge can be 1e12 pixels long.
+    const c0: i64 = @intFromFloat(@floor(@max(lo, -1)));
+    const c1: i64 = @intFromFloat(@floor(@min(hi, wf)));
     if (c0 == c1 or hi - lo < 1e-6) {
         const xm = (lo + hi) * 0.5;
         meshCell(cells, w, @intFromFloat(@floor(xm)), dy, xm - @floor(xm));
         return .{ lo, hi };
     }
-    var i = c0;
-    while (i <= c1) : (i += 1) {
+    if (lo < 0) cells[0] += dy * -lo / (hi - lo);
+    var i = @max(c0, 0);
+    const last = @min(c1, @as(i64, @intCast(w)) - 1);
+    while (i <= last) : (i += 1) {
         const fi: f32 = @floatFromInt(i);
         const l = @max(lo, fi);
         const h = @min(hi, fi + 1);
@@ -2190,6 +2194,34 @@ test "raster: a tile of a mesh of many triangles has the coverage of the same co
         some = some or tile[y * 64 + x] != 0;
     };
     try std.testing.expect(some);
+}
+
+test "raster: a line of a very large length costs its columns in the tile" {
+    // A band from x = 10 to the far point, 2 pixels high at the start. With
+    // a step for each column of the line, the test does not end.
+    var last: [64 * 16]u8 = undefined;
+    for ([_]f32{ 1e5, 1e12, 1e30 }, 0..) |far, n| {
+        for ([_]bool{ false, true }) |left| {
+            const x0: f32 = if (left) 54 else 10;
+            const x1: f32 = if (left) -far else far;
+            const pts = [_][6]f32{ .{ x0, 4, 0, 0, 0, 0 }, .{ x0, 6, 0, 0, 0, 0 }, .{ x1, 5, 0, 0, 0, 0 } };
+            const idx = [_]u32{ 0, 1, 2 };
+            const pages: Pages = .{ .mesh_pts = &pts, .mesh_idx = &idx };
+            var q = std.mem.zeroes(Quad);
+            q.kind = @backingInt(Kind.mesh);
+            q.mesh = .{ 0, 3 };
+            var mask: [64 * 16]u8 = undefined;
+            _ = meshCoverage(&q, pages, .{ 0, 0, 64, 16 }, &mask);
+            // The rows 4 and 5 are full from the start of the band on.
+            for (4..6) |y| for (0..64) |x| {
+                const in = if (left) x < 54 else x >= 10;
+                const m = mask[y * 64 + x];
+                try std.testing.expect(if (in) m >= 254 else m == 0);
+            };
+            if (n == 0 and left) last = mask;
+            if (n > 0 and left) try std.testing.expectEqualSlices(u8, &last, &mask);
+        }
+    }
 }
 
 /// The coverage of `meshCoverage` with a sum over each full row, as its
