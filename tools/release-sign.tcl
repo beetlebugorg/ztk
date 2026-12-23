@@ -7,10 +7,14 @@
 #   tclsh tools/release-sign.tcl VERSION ?--key-cmd CMD? ?--dry? ?--repo OWNER/NAME?
 #
 # 1. It downloads each file of the draft release vVERSION into a temp
-#    folder. It shows the commit of the tag and stops when the commit is
-#    not on main, or when a file has no build attestation of GitHub from
-#    release.yml at that commit (gh attestation verify). It checks each
-#    file against SHA256SUMS (tools/release-verify.zig).
+#    folder. It shows the commit of the tag. A commit off main must be
+#    the commit of tools/release-tag.tcl: its one parent on main plus the
+#    bindings that `zig build bindings` makes again here from the parent,
+#    byte for byte. It stops when a file has no build attestation of
+#    GitHub from release.yml at that commit (gh attestation verify). It
+#    checks each file against SHA256SUMS (tools/release-verify.zig).
+#    It runs in a git checkout of the repository with zig, for the
+#    bindings.
 # 2. It reads the secret key (64 hex digits) from the output of CMD, for
 #    example a command of a password manager, or else asks for it on the
 #    terminal with the echo off. The key stays in memory: it goes to
@@ -37,7 +41,7 @@ proc die {msg} {
 set work ""
 proc cleanup {} {
     global work
-    if {$work ne ""} { catch {file delete -force $work} }
+    if {$work ne ""} { catch {file delete -force $work}; catch {exec git worktree prune} }
 }
 
 proc run {args} {
@@ -113,42 +117,41 @@ proc gh {args} {
     return [string trim $out]
 }
 proc onMain {repo c} { expr {[gh api repos/$repo/compare/$c...main --jq .status] in {identical ahead}} }
-# The entries {MODE SHA PATH} of a tree, recursive with -r.
-proc treeLines {repo tree {recursive 0}} {
-    set q [expr {$recursive ? "?recursive=1" : ""}]
-    set out {}
-    foreach l [split [gh api repos/$repo/git/trees/$tree$q --jq {.tree[] | "\(.mode) \(.sha) \(.path)"}] \n] {
-        if {[regexp {^(\S+) (\S+) (.+)$} $l -> mode sha path]} { lappend out [list $mode $sha $path] }
-    }
-    return $out
-}
 # tools/release-tag.tcl tags a commit on top of main that adds the
-# generated files of bindings/ (ztk#2327). Such a commit has one parent on
-# main, the same tree outside bindings/, and each file of bindings/ of the
-# parent with no change.
+# generated files of bindings/ (ztk#2327). Such a commit must have one
+# parent on main and be that parent plus the files that `zig build
+# bindings` makes from it. The tool makes them again in a worktree of the
+# parent, stages them as release-tag.tcl does, and compares the trees:
+# the same tree is the same bytes in each file. A fix release made off
+# main goes to main first, and this check refuses it until then.
 if {![onMain $repo $commit]} {
-    lassign [gh api repos/$repo/git/commits/$commit --jq {"\(.tree.sha) \(.parents | map(.sha) | join(" "))"}] tree parent extra
+    lassign [gh api repos/$repo/git/commits/$commit --jq {.parents | map(.sha) | join(" ")}] parent extra
     if {$parent eq "" || $extra ne ""} { die "the commit $commit of $tag is not on main and has no single parent" }
     if {![onMain $repo $parent]} { die "the commit $commit of $tag is not on main, and its parent $parent is not on main" }
-    set ptree [lindex [gh api repos/$repo/git/commits/$parent --jq .tree.sha] 0]
-    set top {}; foreach l [treeLines $repo $tree] { dict set top [lindex $l 2] $l }
-    set ptop {}; foreach l [treeLines $repo $ptree] { dict set ptop [lindex $l 2] $l }
-    dict for {name l} $ptop {
-        if {$name eq "bindings"} continue
-        if {![dict exists $top $name] || [dict get $top $name] ne $l} { die "the commit $commit of $tag changes $name: only bindings/ may change" }
+    puts "the commit $commit of $tag is off main; its parent $parent is on main"
+    foreach c [list $parent $commit] {
+        if {[catch {exec git cat-file -e $c^{commit}}]} { run git fetch -q origin $c }
     }
-    dict for {name l} $top {
-        if {![dict exists $ptop $name]} { die "the commit $commit of $tag adds $name: only bindings/ may change" }
+    set rebuild $work/rebuild
+    run git worktree add -q --detach $rebuild $parent
+    set here [pwd]
+    try {
+        cd $rebuild
+        run zig build bindings
+        source $root/tools/release-bindings.tcl
+        set files [releaseBindings]
+        if {![llength $files]} { die "zig build bindings at $parent wrote no file" }
+        exec -ignorestderr git -c core.autocrlf=false -c core.safecrlf=false add -f {*}$files
+        set made [string trim [exec git write-tree]]
+    } finally {
+        cd $here
+        catch {exec git worktree remove --force $rebuild}
     }
-    if {[dict exists $ptop bindings]} {
-        set new {}; foreach l [treeLines $repo [lindex [dict get $top bindings] 1] 1] { dict set new [lindex $l 2] $l }
-        foreach l [treeLines $repo [lindex [dict get $ptop bindings] 1] 1] {
-            set f [lindex $l 2]
-            if {[lindex $l 0] eq "040000"} continue
-            if {![dict exists $new $f] || [dict get $new $f] ne $l} { die "the commit $commit of $tag changes bindings/$f: it may only add files" }
-        }
+    set want [string trim [exec git rev-parse $commit^{tree}]]
+    if {$made ne $want} {
+        die "the commit $commit of $tag is not its parent $parent plus the bindings that zig build bindings makes from it (tree $want, made $made)"
     }
-    puts "the commit $commit is the parent $parent on main with files added under bindings/ only"
+    puts "the commit $commit is its parent $parent plus [llength $files] generated files of bindings/, byte for byte"
 }
 foreach f [lsort [glob -directory $dl -tails *]] {
     if {[catch {exec gh attestation verify $dl/$f -R $repo \
