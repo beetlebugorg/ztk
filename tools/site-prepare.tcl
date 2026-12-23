@@ -323,6 +323,8 @@ say "api.json"
 # guide needs a ztcl program (ZTCL, or ztcl on the PATH) and a Chromium
 # (CHROME, or chromium or google-chrome on the PATH). With no ztcl
 # program it keeps the guide of an earlier run, and with none it fails.
+# SITE_GUIDE=kept takes the guide of tools/guide/out as it is, with no
+# run: the Docs run sets it when the guide comes from its cache.
 set guide [file join $out guide]
 # The first program of NAMES in the folders of PATH, or "". (auto_execok
 # of ztk does not read PATH.) It needs the capability env.
@@ -338,7 +340,10 @@ proc onPath {names} {
 }
 set ztclProg [expr {[info exists ::env(ZTCL)] ? $::env(ZTCL) : [onPath ztcl]}]
 set chromeProg [expr {[info exists ::env(CHROME)] ? $::env(CHROME) : [onPath {chromium google-chrome}]}]
-if {$ztclProg ne "" && $chromeProg ne ""} {
+set guideFrom ""
+if {[info exists ::env(SITE_GUIDE)] && $::env(SITE_GUIDE) eq "kept" && [file isfile tools/guide/out/guide-letter.html]} {
+    set guideFrom ", from the cache"
+} elseif {$ztclProg ne "" && $chromeProg ne ""} {
     # An old ztcl program gives no path for info nameofexecutable: the
     # guide reads the program from ZTCL then.
     set ::env(ZTCL) $ztclProg
@@ -380,7 +385,7 @@ if {![info exists noGuide]} {
     foreach f {guide-letter.html guide-poster.html ember-guide-letter.pdf ember-guide-poster.pdf ember.tokens.json ember.light.tokens.json ember.dark.tokens.json ember.sets.tokens.json ember.spec.json hero-light.png hero-dark.png fonts shots} {
         file copy [file join tools guide out $f] $guide
     }
-    say "the Ember guide in guide/"
+    say "the Ember guide in guide/$guideFrom"
 }
 
 # The extension of the search panel (docs/site/search-ext.tcl) with its

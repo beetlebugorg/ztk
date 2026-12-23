@@ -171,11 +171,34 @@ jobs:
         with:
           path: tools/guide/out/fonts
           key: guide-fonts-${{ hashFiles('tools/guide/build.tcl') }}
+      # The Ember guide (tools/guide/run.tcl) is about 70 s of the next
+      # step. Its files come from the guide, the two style sheets of Ember
+      # that its rules read, the fonts of assets/fonts/, the releases of
+      # ztk and ztcl that run it, and the Chrome that prints its PDFs. A
+      # run with the same ones takes the guide of the cache.
+      - name: Find the key of the Ember guide
+        id: guide
+        run: |
+          chrome=$(/usr/bin/google-chrome --version | tr -cd '0-9.')
+          echo "key=guide-$ZTK_VERSION-$ZTCL_VERSION-chrome-$chrome-${{ hashFiles('tools/guide/*', 'src/themes/ember.css', 'docs/site/ember.css', 'assets/fonts/**') }}" >> "$GITHUB_OUTPUT"
+      - name: Restore the Ember guide
+        id: guide-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/guide/out
+          key: ${{ steps.guide.outputs.key }}
       - name: Make the pictures, the samples, and the Ember guide
         run: zig-out/release/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock,env tools/site-prepare.tcl zig-out/fm
         env:
           ZTK_PICTURE_PRUNE: "1"
           CHROME: /usr/bin/google-chrome
+          SITE_GUIDE: ${{ steps.guide-cache.outputs.cache-hit == 'true' && 'kept' || '' }}
+      - name: Keep the Ember guide
+        if: steps.guide-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/guide/out
+          key: ${{ steps.guide.outputs.key }}
       # The model of the ranking by meaning of the search, by the hash of
       # its inputs (.fm-cache/ of Flight Manual): a build with the same
       # text does not train it again.
