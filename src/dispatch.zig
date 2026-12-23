@@ -16,6 +16,7 @@ const flex = @import("flex.zig");
 const num = @import("base/num.zig");
 const ztcl = @import("ztcl");
 const bind = @import("bind.zig");
+const focus_mod = @import("focus.zig");
 const grab = @import("grab.zig");
 const event = @import("base/event.zig");
 const keysym = @import("base/keysym.zig");
@@ -769,6 +770,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
         },
         .button => |b| {
             if (b.pressed) {
+                focus_mod.pointerInput(app);
                 grab.press(app);
                 // The mods have the buttons that were down before this press.
                 dropStaleGrab(app, b.mods);
@@ -893,6 +895,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
             updateHover(app, null, 0, 0, .{}, 0);
         },
         .key => |k| {
+            if (k.pressed) focus_mod.keyInput(app, k.keysym, k.mods);
             const target = app.keyTarget() orelse root;
             var e: WidgetEvent = .{
                 .type = if (k.pressed) .key_press else .key_release,
@@ -1238,12 +1241,18 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             return Value.empty;
         };
     }
+    // An event of a script stands for an input, as in a test of an app. One
+    // that a binding makes while it handles an input does not: a button
+    // that types a key into an entry stays a click.
+    const alone = app.input == 0 and app.synthetic == 0;
+    if (alone and ev.type == .button_press) focus_mod.pointerInput(app);
     // As in Tk, a key goes to the focus widget of the app, and to no
     // widget while the app has no focus widget (#1105).
     if (ev.type == .key_press or ev.type == .key_release) {
         const menu: ?*Widget = if (app.menu_root) |m| (if (m.alive()) m else null) else null;
         ev.widget = menu orelse app.focus.current orelse return Value.empty;
         if (!ev.widget.alive()) return Value.empty;
+        if (alone and ev.type == .key_press) focus_mod.keyInput(app, ev.keysym, ev.mods);
         // Tk computes %x and %y of a key from its place on the screen, for
         // the window with the focus.
         const from = @import("wm.zig").rootOffset(app, ev.widget);

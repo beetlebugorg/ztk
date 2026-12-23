@@ -68,7 +68,7 @@ lifetime    src/tests/review3.zig src/tests/review4.zig
 
 event       src/bind.zig src/dispatch.zig src/focus.zig src/grab.zig
 event       src/gesture.zig src/textinput.zig src/hotkey.zig src/shortcut.zig
-event       src/tests/bind.zig src/tests/focus.zig src/tests/gesture.zig
+event       src/tests/bind.zig src/tests/focus.zig src/tests/focus_visible.zig src/tests/gesture.zig
 event       src/tests/ime.zig src/tests/mackeys.zig src/tests/winkeys.zig
 event       src/tests/cursor.zig src/tests/hotkey.zig src/tests/shortcut.zig
 

@@ -15,7 +15,9 @@
 #     var(--B) checks A on B. A var of color in a rule with no background
 #     is checked on --bg and --surface.
 #   - a part of a control, 3: a var of outline-color, border-color, or
-#     outline in a rule of :focus is checked on --bg and --surface; the
+#     outline in a rule of :focus is checked on --bg and --surface, but
+#     the ring of a selected tab, which modern.css draws inside the tab,
+#     on the background of the tab; the
 #     background of ::trough and ::separator on --surface and --bg;
 #     the background of ::thumb, ::slider, ::bar, and ::fill on the
 #     background of ::trough of the same widget. A part with a border
@@ -290,7 +292,9 @@ proc tc::pairs {rules scheme} {
         if {[string match *:focus* $sel]} {
             foreach k {outline-color outline border-color} {
                 if {[dict exists $d $k] && [set v [varIn [dict get $d $k]]] ne ""} {
-                    foreach b {--bg --surface} { lappend out [list $v $b 3 $sel] }
+                    set on {--bg --surface}
+                    if {$bg ne "" && $k ne "border-color" && [string match *::tab-selected $sel]} { set on [list $bg] }
+                    foreach b $on { lappend out [list $v $b 3 $sel] }
                 }
             }
         }

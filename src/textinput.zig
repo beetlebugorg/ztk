@@ -69,7 +69,7 @@ pub const State = struct {
 };
 
 /// True while the class hook `wants_text` says the widget takes typed text.
-fn wantsText(w: *const Widget) bool {
+pub fn wantsText(w: *const Widget) bool {
     const hook = w.class.wants_text orelse return false;
     return hook(w);
 }
