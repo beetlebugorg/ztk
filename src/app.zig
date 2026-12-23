@@ -162,6 +162,8 @@ pub const App = struct {
     classes: std.StringHashMapUnmanaged(*const Class) = .empty,
     /// Each command handle. `deinit` frees them.
     handles: ?*widget.Handle = null,
+    /// The handles that no command has. The next widgets take them.
+    spare_handles: ?*widget.Handle = null,
     /// True when a handle lost its widget and `leave` has keys to remove.
     keys_pending: bool = false,
     /// The cache of option lookups (`options.findFor`).
@@ -2492,6 +2494,10 @@ pub const App = struct {
     }
 
     pub fn handleEvent(app: *App, ev: event.Event) void {
+        // A binding can destroy the toplevel of the event, and the code
+        // after the binding reads its state.
+        app.enter();
+        defer app.leave();
         if (ev == .app_command) return app.appCommand(ev.app_command.command);
         if (ev == .lifecycle) return app.lifecycle(ev.lifecycle.state);
         if (ev == .open) return app.openEvent(ev.open.text, ev.open.file);

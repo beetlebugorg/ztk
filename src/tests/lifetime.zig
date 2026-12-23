@@ -650,3 +650,75 @@ test "destroy: a delete trace runs subcommands of the widget (#2502)" {
         try h.update();
     }
 }
+
+/// The handles that the App has, with the ones that wait for a widget.
+fn handleCount(h: *Harness) usize {
+    var n: usize = 0;
+    var at = h.app.handles;
+    while (at) |x| : (at = x.next) n += 1;
+    return n;
+}
+
+test "destroy: a new widget takes the memory of the handle of a gone one (#2532)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const before = handleCount(&h);
+    for ([_][]const u8{ "destroy .f", "rename .f {}", "rename .f g; destroy .f", "interp hide {} .f; destroy .f" }) |end| {
+        var buf: [160]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "for {{set i 0}} {{$i < 50}} {{incr i}} {{frame .f; pack .f; {s}}}; update", .{end}));
+        try t.expectEqualStrings("0", try h.eval("winfo exists .f"));
+        try t.expect(handleCount(&h) <= before + 1);
+    }
+}
+
+test "destroy: the command of a gone widget does not reach the widget with its handle (#2532)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The trace runs inside the call of .f, and .g takes the handle of .f.
+    _ = try h.eval("frame .f -width 3; trace add execution .f enter {apply {{a b} {destroy .f; frame .g -width 7}}}");
+    try t.expectEqualStrings("invalid command name \".f\"", try h.evalError(".f configure -width 5"));
+    try t.expectEqualStrings("7", try h.eval(".g cget -width"));
+    // The key of an import, with a new widget before the keys go away.
+    _ = try h.eval("frame .k -width 3; namespace eval n {namespace export g}; rename .k ::n::g; namespace eval m {namespace import ::n::g}");
+    _ = try h.eval("after 0 {destroy .k; frame .l -width 8; catch {::m::g configure -width 5} ::r}; update");
+    try t.expectEqualStrings("{invalid command name \"::m::g\"} 8 {} {}", try h.eval("list $r [.l cget -width] [info commands ::m::g] [info commands ::n::g]"));
+}
+
+test "destroy: a handle of the C ABI does not reach a later widget (#2532)" {
+    const abi = @import("../abi.zig");
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var c = abi.Ui.init(t.allocator, h.app);
+    defer c.deinit();
+    _ = try h.eval("frame .f");
+    const old = try c.handle(".f");
+    const memory = h.app.find(".f").?.handle;
+    _ = try h.eval("destroy .f; frame .f");
+    try t.expectEqual(memory, h.app.find(".f").?.handle);
+    try t.expectError(error.Destroyed, c.widget(old));
+    try t.expect(try c.handle(".f") != old);
+}
+
+/// The memory maps of this process.
+fn mapCount(io: std.Io) !usize {
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "/proc/self/maps", t.allocator, .limited(16 << 20));
+    defer t.allocator.free(text);
+    return std.mem.countScalar(u8, text, '\n');
+}
+
+test "destroy: 2,000 widgets leave the count of the memory maps flat (#2532)" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cycle = "for {set i 0} {$i < 1000} {incr i} {[lindex {frame entry} [expr {$i % 2}]] .f; pack .f; update; destroy .f}";
+    // The caches and the tables of the App fill first.
+    _ = try h.eval(cycle);
+    const before = try mapCount(t.io);
+    _ = try h.eval(cycle);
+    _ = try h.eval(cycle);
+    try t.expect(try mapCount(t.io) < before + 200);
+}

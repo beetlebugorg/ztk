@@ -19,8 +19,9 @@
 //! The `ctx` of a widget command is a `Handle`. The interpreter can keep a
 //! command after its widget is freed: a `namespace import` adds a second
 //! key, and an execution trace runs a script before the command. The
-//! handle has a nullable widget and lives until `App.deinit`, so each
-//! such call finds null and gives `invalid command name`.
+//! handle has a nullable widget, and the command loses its `ctx`, so each
+//! such call finds null and gives `invalid command name`. The memory of a
+//! handle lives until `App.deinit`, and a later widget takes it again.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -97,6 +98,8 @@ pub const Handle = struct {
     command: ?*ztcl.interp.Command = null,
     /// The next handle of the App, for `App.deinit`.
     next: ?*Handle,
+    /// The next handle that no command has, for the next widget.
+    spare: ?*Handle = null,
 };
 
 /// A widget whose width changes again within `layout.hold_us` keeps its
@@ -913,9 +916,15 @@ pub fn makeNode(app: *App, class: *const Class, path: []const u8, parent: ?*Widg
         _ = app.it.commands.remove(owned);
         app.it.epoch += 1;
     }
-    const handle = try gpa.create(Handle);
-    handle.* = .{ .widget = w, .next = app.handles };
-    app.handles = handle;
+    const handle = app.spare_handles orelse blk: {
+        const h = try gpa.create(Handle);
+        h.* = .{ .widget = null, .next = app.handles };
+        app.handles = h;
+        break :blk h;
+    };
+    app.spare_handles = handle.spare;
+    handle.spare = null;
+    handle.widget = w;
     errdefer handle.widget = null;
     w.handle = handle;
     const command = app.it.findCommand(owned).?;
@@ -1029,7 +1038,21 @@ pub fn commandGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
     // A delete of the command, such as `rename .b {}`, destroys the
     // widget, as in Tk. A delete of an import key leaves it.
     if (c.imported) return;
-    if (h.widget) |w| destroy(w);
+    const w = h.widget orelse return;
+    const app = w.app;
+    app.enter();
+    defer app.leave();
+    destroy(w);
+    // A destroy that runs already ends later and keeps the handle.
+    if (h.widget == null and !app.closing) spareHandle(app, h, c);
+}
+
+/// Takes the handle of a gone widget from its command, for the next widget.
+fn spareHandle(app: *App, h: *Handle, c: *ztcl.interp.Command) void {
+    if (c.ctx != @as(?*anyopaque, h)) return;
+    c.ctx = null;
+    h.spare = app.spare_handles;
+    app.spare_handles = h;
 }
 
 /// Ends the command of the widget. The handle gets null at once. The key
@@ -1045,6 +1068,11 @@ fn removeCommand(w: *Widget) void {
     // is there, as in Tk. `rename PATH {}` ran them already, and then the
     // handle has no command.
     if (!app.closing) if (h.command) |c| ztcl.trace.commandEvent(it, c, c.name, "", 2) catch {};
+    // The command loses the handle last. With no command known here, one
+    // can still have it, and no other widget gets the handle. At the end
+    // of the App no widget needs it.
+    const command = if (app.closing) null else h.command;
+    defer if (command) |c| spareHandle(app, h, c);
     h.widget = null;
     h.command = null;
     w.handle = null;
@@ -1073,8 +1101,8 @@ pub fn dropGoneKeys(app: *App) void {
     var iter = it.commands.iterator();
     while (iter.next()) |e| {
         if (!isWidgetCommand(e.value_ptr.*)) continue;
-        const h: *Handle = @ptrCast(@alignCast(e.value_ptr.*.ctx orelse continue));
-        if (h.widget == null) _ = it.commands.remove(e.key_ptr.*);
+        const h: ?*Handle = @ptrCast(@alignCast(e.value_ptr.*.ctx));
+        if (h == null or h.?.widget == null) _ = it.commands.remove(e.key_ptr.*);
     }
     it.epoch += 1;
 }
