@@ -56,6 +56,8 @@ pub const Vert = extern struct {
     paint: u32 = 0,
 };
 
+const appendQuad = append;
+
 /// Appends the vertices of the mesh quad `q` of `scene` to `out`. A quad
 /// in a node gets the translation and the clip of the node
 /// (`Scene.resolve`), as a renderer that reads the node table draws it.
@@ -74,6 +76,85 @@ pub fn append(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, index
         v.paint = q.shape;
     }
 }
+
+/// The fills of the last frames with their bands, for the quads of a node
+/// that only moves and scales: a canvas that scrolls has the same meshes in
+/// each frame, and to find the outer edges costs far more than to move the
+/// vertices. An entry has the vertices at the scale of the node, before its
+/// move. The key has the hash of the points and the indices
+/// (`Builder.meshHash`), so a changed mesh gets a new entry.
+///
+/// A renderer has one cache, calls `next` for each frame, and `append` in
+/// place of the `append` above.
+pub const Cache = struct {
+    map: std.AutoHashMapUnmanaged(Key, Entry) = .empty,
+    /// The vertices of all entries.
+    size: usize = 0,
+    frame: u32 = 0,
+    /// The fills whose bands were made, and not taken from an entry.
+    made: usize = 0,
+
+    /// 64 MB. A frame that goes above it frees the entries that it and the
+    /// frame before it did not use: a zoom makes new ones in each frame.
+    pub const limit = (64 << 20) / @sizeOf(Local);
+
+    const Key = struct { hash: u32, count: u32, scale: u32, rect: [4]u32 };
+    const Local = struct { pos: [2]f32, cov: f32 };
+    const Entry = struct { verts: []const Local, used: u32 };
+
+    pub fn deinit(c: *Cache, gpa: std.mem.Allocator) void {
+        var it = c.map.valueIterator();
+        while (it.next()) |e| gpa.free(e.verts);
+        c.map.deinit(gpa);
+        c.* = .{};
+    }
+
+    /// Starts a frame.
+    pub fn next(c: *Cache, gpa: std.mem.Allocator) void {
+        if (c.size > limit) {
+            var it = c.map.iterator();
+            while (it.next()) |e| {
+                if (c.frame -% e.value_ptr.used < 2) continue;
+                c.size -= e.value_ptr.verts.len;
+                gpa.free(e.value_ptr.verts);
+                c.map.removeByPtr(e.key_ptr);
+            }
+        }
+        c.frame +%= 1;
+    }
+
+    pub fn append(c: *Cache, gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, index: u32, out: *std.ArrayList(Vert)) !void {
+        const fill = q.params[2] == 0 and q.uv[0] != 0 and q.mesh[1] > 0;
+        if (!fill or q.node == 0 or q.node >= scene.nodes.items.len or scene.nodes.items[q.node].mapped())
+            return appendQuad(gpa, scene, q, index, out);
+        const nd = scene.nodes.items[q.node];
+        const r = scene.resolve(q.*);
+        const g = try c.map.getOrPut(gpa, .{ .hash = @bitCast(q.uv[0]), .count = q.mesh[1], .scale = @bitCast(nd.s), .rect = @bitCast(q.rect) });
+        if (!g.found_existing) {
+            errdefer c.map.removeByPtr(g.key_ptr);
+            var still = nd;
+            still.tx = 0;
+            still.ty = 0;
+            const start = out.items.len;
+            defer out.shrinkRetainingCapacity(start);
+            try appendFlat(gpa, scene, &r, still, out);
+            const verts = try gpa.alloc(Local, out.items.len - start);
+            for (verts, out.items[start..]) |*d, v| d.* = .{ .pos = v.pos, .cov = v.cov };
+            g.value_ptr.* = .{ .verts = verts, .used = c.frame };
+            c.size += verts.len;
+            c.made += 1;
+        }
+        g.value_ptr.used = c.frame;
+        const a = r.fill[3] * r.params[3];
+        const color: [4]f32 = .{ r.fill[0] * a, r.fill[1] * a, r.fill[2] * a, a };
+        const verts = g.value_ptr.verts;
+        for (try out.addManyAsSlice(gpa, verts.len), verts) |*d, v| {
+            d.* = vert(.{ v.pos[0] + nd.tx, v.pos[1] + nd.ty }, v.cov, color, r.clip);
+            d.quad = index;
+            d.paint = q.shape;
+        }
+    }
+};
 
 /// The mesh points of a scene under the scale and the move of a node.
 const Pts = struct {
@@ -278,6 +359,60 @@ test "meshgpu: a fill square gets 2 triangles and 4 bands; a stroke grows by hal
     try std.testing.expectEqual(@as(usize, 6), out.items.len);
     try std.testing.expectEqual(@as(f32, 2.5), out.items[1].off[1]);
     try std.testing.expectEqual(@as(f32, 2.5), out.items[1].pos[1]);
+}
+
+test "meshgpu: the cache gives a moved fill the vertices of a new one, and makes them one time" {
+    const gpa = std.testing.allocator;
+    var s: Scene = .{};
+    defer s.deinit(gpa);
+    try s.mesh_pts.appendSlice(gpa, &.{ .{ 0, 0, 0, 0, 0, 0 }, .{ 10, 0, 0, 0, 0, 0 }, .{ 10, 10, 0, 0, 0, 0 }, .{ 0, 10, 0, 0, 0, 0 } });
+    try s.mesh_idx.appendSlice(gpa, &.{ 0, 1, 2, 0, 2, 3 });
+    try s.nodes.appendSlice(gpa, &.{ .{}, .{} });
+    var q = std.mem.zeroes(Quad);
+    q.rect = .{ 0, 0, 10, 10 };
+    q.clip = scene_mod.no_clip;
+    q.kind = @backingInt(scene_mod.Kind.mesh);
+    q.node = 1;
+    q.params[3] = 1;
+    q.uv[0] = @bitCast(@as(u32, 77));
+    q.mesh = .{ 0, 6 };
+    var cache: Cache = .{};
+    defer cache.deinit(gpa);
+    var want: std.ArrayList(Vert) = .empty;
+    defer want.deinit(gpa);
+    var got: std.ArrayList(Vert) = .empty;
+    defer got.deinit(gpa);
+    const Step = struct { x: f32, s: f32, red: f32, clip: f32, made: usize };
+    for ([_]Step{
+        .{ .x = 0, .s = 1, .red = 1, .clip = 100, .made = 1 },
+        // A move, another color, and another clip need no new vertices.
+        .{ .x = 7, .s = 1, .red = 0.5, .clip = 12, .made = 1 },
+        // The band stays one pixel wide, so a scale needs new ones.
+        .{ .x = 7, .s = 2, .red = 0.5, .clip = 12, .made = 2 },
+        .{ .x = 3, .s = 1, .red = 0.5, .clip = 12, .made = 2 },
+    }) |step| {
+        s.nodes.items[1].tx = step.x;
+        s.nodes.items[1].s = step.s;
+        s.nodes.items[1].clip = .{ 0, 0, step.clip, 50 };
+        q.fill = .{ step.red, 0, 0, 1 };
+        want.clearRetainingCapacity();
+        got.clearRetainingCapacity();
+        try append(gpa, &s, &q, 5, &want);
+        cache.next(gpa);
+        try cache.append(gpa, &s, &q, 5, &got);
+        try std.testing.expectEqualSlices(Vert, want.items, got.items);
+        try std.testing.expectEqual(step.made, cache.made);
+    }
+    // Above the limit, a frame frees what it and the last one did not use.
+    cache.size += Cache.limit;
+    cache.next(gpa);
+    try std.testing.expectEqual(2, cache.map.count());
+    // The entry of the scale 2 is from the frame before the last.
+    cache.next(gpa);
+    try std.testing.expectEqual(1, cache.map.count());
+    cache.next(gpa);
+    try std.testing.expectEqual(0, cache.map.count());
+    try std.testing.expectEqual(Cache.limit, cache.size);
 }
 
 test "meshgpu: two trapezoids with their own copies of a point share their edge (ztk#2405)" {

@@ -139,6 +139,8 @@ pub const D3D12 = struct {
     damage: ?renderer_mod.Damage = null,
     instances: Buffer = .{},
     mesh: Buffer = .{},
+    /// The fills of the last frames (`meshgpu.Cache`).
+    mesh_cache: meshgpu.Cache = .{},
     mesh_verts: std.ArrayList(meshgpu.Vert) = .empty,
     /// The run of each mesh quad of the scene, in paint order.
     mesh_runs: std.ArrayList(MeshRun) = .empty,
@@ -219,6 +221,7 @@ pub const D3D12 = struct {
         v.waitIdle();
         v.destroyBuffer(&v.instances);
         v.destroyBuffer(&v.mesh);
+        v.mesh_cache.deinit(v.gpa);
         v.mesh_verts.deinit(v.gpa);
         v.mesh_runs.deinit(v.gpa);
         v.destroyBuffer(&v.atlas);
@@ -804,12 +807,13 @@ pub const D3D12 = struct {
     /// `scene`, and copies them to the mesh buffer, with the run of each
     /// mesh quad in `mesh_runs`.
     fn syncMeshes(v: *D3D12, scene: *const Scene, quads: []const Quad) !void {
+        v.mesh_cache.next(v.gpa);
         v.mesh_verts.clearRetainingCapacity();
         v.mesh_runs.clearRetainingCapacity();
         for (quads, 0..) |*q, i| {
             if (q.kind != @backingInt(Kind.mesh)) continue;
             const first = v.mesh_verts.items.len;
-            try meshgpu.append(v.gpa, scene, q, @intCast(i), &v.mesh_verts);
+            try v.mesh_cache.append(v.gpa, scene, q, @intCast(i), &v.mesh_verts);
             try v.mesh_runs.append(v.gpa, .{ .first = @intCast(first), .count = @intCast(v.mesh_verts.items.len - first) });
         }
         const need = v.mesh_verts.items.len * @sizeOf(meshgpu.Vert);

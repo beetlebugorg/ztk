@@ -524,6 +524,8 @@ pub const Vulkan = struct {
     mesh_vert_module: c.VkShaderModule = null,
     mesh_frag_module: c.VkShaderModule = null,
     mesh_buf: Buffer = .{},
+    /// The fills of the last frames (`meshgpu.Cache`).
+    mesh_cache: meshgpu.Cache = .{},
     mesh_verts: std.ArrayList(meshgpu.Vert) = .empty,
     mesh_runs: std.ArrayList(MeshRun) = .empty,
     atlas_image: c.VkImage = null,
@@ -617,6 +619,7 @@ pub const Vulkan = struct {
 
     pub fn deinit(v: *Vulkan) void {
         const gpa = v.gpa;
+        v.mesh_cache.deinit(gpa);
         v.mesh_verts.deinit(gpa);
         v.mesh_runs.deinit(gpa);
         var lib = v.lib;
@@ -1987,12 +1990,13 @@ pub const Vulkan = struct {
         v.stats.sliced = v.batch.sliced;
         const n = v.batch.kept.items.len;
         // The vertices of the mesh quads that the cull kept, and where each one is.
+        v.mesh_cache.next(v.gpa);
         v.mesh_verts.clearRetainingCapacity();
         v.mesh_runs.clearRetainingCapacity();
         for (v.batch.kept.items, 0..) |*q, i| {
             if (q.kind != @backingInt(scene_mod.Kind.mesh)) continue;
             const first = v.mesh_verts.items.len;
-            try meshgpu.append(v.gpa, scene, q, @intCast(i), &v.mesh_verts);
+            try v.mesh_cache.append(v.gpa, scene, q, @intCast(i), &v.mesh_verts);
             try v.mesh_runs.append(v.gpa, .{ .quad = @intCast(i), .first = @intCast(first), .count = @intCast(v.mesh_verts.items.len - first) });
         }
         const mesh_need: u64 = @as(u64, v.mesh_verts.items.len) * @sizeOf(meshgpu.Vert);

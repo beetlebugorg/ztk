@@ -485,6 +485,8 @@ pub const Metal = struct {
     instances_size: usize = 0,
     mesh_buf: ?Id = null,
     mesh_buf_size: usize = 0,
+    /// The fills of the last frames (`meshgpu.Cache`).
+    mesh_cache: meshgpu.Cache = .{},
     mesh_verts: std.ArrayList(meshgpu.Vert) = .empty,
     mesh_runs: std.ArrayList(MeshRun) = .empty,
     readback: ?Id = null,
@@ -600,6 +602,7 @@ pub const Metal = struct {
     pub fn deinit(m: *Metal) void {
         if (m.instances) |b| objc.release(b);
         if (m.mesh_buf) |b| objc.release(b);
+        m.mesh_cache.deinit(m.gpa);
         m.mesh_verts.deinit(m.gpa);
         m.mesh_runs.deinit(m.gpa);
         if (m.readback) |b| objc.release(b);
@@ -812,13 +815,14 @@ pub const Metal = struct {
         m.syncAtlas(atlas);
 
         // The vertices of the mesh quads that the batch kept, and where each one is.
+        m.mesh_cache.next(m.gpa);
         m.mesh_verts.clearRetainingCapacity();
         m.mesh_runs.clearRetainingCapacity();
         const mesh_kind: u32 = @backingInt(Kind.mesh);
         for (kept, 0..) |*q, i| {
             if (q.kind != mesh_kind) continue;
             const first = m.mesh_verts.items.len;
-            try meshgpu.append(m.gpa, scene, q, @intCast(i), &m.mesh_verts);
+            try m.mesh_cache.append(m.gpa, scene, q, @intCast(i), &m.mesh_verts);
             try m.mesh_runs.append(m.gpa, .{ .quad = @intCast(i), .first = @intCast(first), .count = @intCast(m.mesh_verts.items.len - first) });
         }
         const mesh_need = m.mesh_verts.items.len * @sizeOf(meshgpu.Vert);
