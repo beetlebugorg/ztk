@@ -282,6 +282,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     head.finger_events = false;
     head.taskbar_ready = badge_on;
     if (share_on) head.share_host = webShare;
+    head.zoom_host = webZoom;
     // tk_getOpenFile and tk_getSaveFile are the box that ztk draws, on
     // the files in memory; tk_chooseDirectory is the picker of the browser.
     var pl = head.platform();
@@ -308,6 +309,9 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     // empty module src/web_ext_none.zig.
     web_extensions.register(&it) catch return false;
     const win = app.window orelse return false;
+    page_w = @floatFromInt(w);
+    page_h = @floatFromInt(h);
+    page_scale = scale;
     win.scale = scale;
     head.resize(win, .{ .w = w, .h = h });
     ready = true;
@@ -605,18 +609,96 @@ export fn ztk_images() ?[*]const u8 {
     return page.ptr;
 }
 
-export fn ztk_resize(w: i32, h: i32, scale: f32) void {
-    const win = app.window orelse return;
+// ---- The size, the scale, and the zoom of the window ----
+//
+// The page gives the size and the scale of the window of "." at a zoom
+// of 1 (`ztk_init`, `ztk_resize`, `ztk_scale`), as the screen of a phone
+// gives its pixels and its density. A script zooms its window with `wm
+// attributes -zoom`, as `ztk::game view` does to fit a game. At the zoom
+// z the window has the size of the page divided by z and the scale of
+// the page times z, as on a phone. So the content shows z times larger,
+// and the canvas of the page keeps its size and one pixel for each pixel
+// of the screen (`pagePixels`).
+
+/// The size that the page gave for the window of ".": its size at a zoom
+/// of 1. It has a fraction after a script gave the window a size at
+/// another zoom (`webZoom`).
+var page_w: f32 = 1;
+var page_h: f32 = 1;
+
+/// The scale that the page gave: the scale of the window at a zoom of 1.
+var page_scale: f32 = 1;
+
+/// The size of the window at the zoom of the script, for `page_w` by
+/// `page_h` at a zoom of 1. It rounds to the nearest pixel, as the size
+/// of a window on Android does.
+fn zoomedSize() ztk.geom.Size {
+    const z: f64 = head.zoom;
+    return .{ .w = @max(1, ztk.num.pxRound(page_w / z)), .h = @max(1, ztk.num.pxRound(page_h / z)) };
+}
+
+/// The pixels that the page has for the window: its size at a zoom of 1
+/// times the scale of the page. The size of a zoom rounds, so the window
+/// at a zoom can be a part of a logical pixel larger or smaller than
+/// the page gave. A frame has these pixels at each zoom
+/// (`Window.pixels`), so the canvas keeps its size on the page.
+fn pagePixels() ztk.platform.Window.Pixels {
+    return .{ .size = zoomedSize(), .px = .{
+        @intCast(@max(1, ztk.num.pxRound(@as(f64, page_w) * page_scale))),
+        @intCast(@max(1, ztk.num.pxRound(@as(f64, page_h) * page_scale))),
+    } };
+}
+
+/// Gives the window of "." the size and the scale of the page at the
+/// zoom of the script.
+fn sizeWindow(win: *ztk.platform.Window) void {
+    const scale = page_scale * head.zoom;
     win.scale = scale;
-    head.resize(win, .{ .w = w, .h = h });
+    win.pixels = pagePixels();
+    head.resize(win, zoomedSize());
     head.setScale(win, scale);
     placeTops();
 }
 
-/// A new scale (devicePixelRatio) for the window, with its size kept.
+/// `setZoom` of the backend for a page (`Headless.zoom_host`).
+fn webZoom(w: *ztk.platform.Window, factor: f32) void {
+    const win = app.window orelse return;
+    // A toplevel on a layer has the scale of the window of "." (`placeTops`).
+    if (w != win) return;
+    // The window has another size than the page gave: it comes from the
+    // script (`wm geometry`, or the size that the toplevel asks for), at
+    // the old zoom. The window keeps that size on the page.
+    if (!std.meta.eql(win.size, zoomedSize())) {
+        page_w = @as(f32, @floatFromInt(win.size.w)) * head.zoom;
+        page_h = @as(f32, @floatFromInt(win.size.h)) * head.zoom;
+    }
+    head.zoom = factor;
+    sizeWindow(win);
+}
+
+/// The zoom of the window of "." (`wm attributes . -zoom`). The scene of
+/// a frame is at the scale of the page times this zoom: the page needs
+/// it for the place of a pointer in the window (`web/ztk.js`).
+export fn ztk_zoom() f32 {
+    return head.zoom;
+}
+
+/// A new size and a new scale of the page for the window, at a zoom of 1.
+export fn ztk_resize(w: i32, h: i32, scale: f32) void {
+    const win = app.window orelse return;
+    page_w = @floatFromInt(w);
+    page_h = @floatFromInt(h);
+    page_scale = scale;
+    sizeWindow(win);
+}
+
+/// A new scale of the page (devicePixelRatio) for the window, with its
+/// size kept.
 export fn ztk_scale(scale: f32) void {
     const win = app.window orelse return;
-    head.setScale(win, scale);
+    page_scale = scale;
+    win.pixels = pagePixels();
+    head.setScale(win, scale * head.zoom);
     placeTops();
 }
 

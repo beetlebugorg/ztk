@@ -106,7 +106,7 @@ Controllers come in a later stage. `-pad` names are kept now, so a script can na
 
 ## The fit
 
-`game view . -fit letterbox` zooms the window so that the game fills the most room inside the insets of the screen, with the game in the middle. `-fit integer` zooms by whole numbers only, for pixel art, and `-fit fill` covers the window. `-size {320 180}` gives the logical size of the game, and with no `-size` the game has the requested size of its widgets. The fit runs again at each resize and each change of the insets. `-orientation landscape` keeps a phone in landscape.
+`game view . -fit letterbox` zooms the window so that the game fills the most room inside the insets of the screen, with the game in the middle. `-fit integer` zooms by whole numbers only, for pixel art, and `-fit fill` covers the window. `-size {320 180}` gives the logical size of the game, and with no `-size` the game has the requested size of its widgets. The fit runs again at each resize and each change of the insets. `-orientation landscape` keeps a phone in landscape. In the page of `ztk bundle --target web`, the game fills the page, and the fit follows each resize of the page and each turn of a phone.
 
 ## Saves
 

@@ -192,7 +192,7 @@ The window `.` fills the screen. Sizes are in logical pixels: a point on iOS, an
 | `wm attributes . -zoom 1.5` | Makes the content of the window larger. The window keeps its pixels, and its size in logical pixels divides by the factor. The factor is from 0.25 to 8. |
 | `tk insets ?window?` | Gives the parts of a toplevel under the bars of the system and the soft keyboard. |
 
-A desktop keeps the values of `-orientation` and `-zoom` with no effect, so one script runs on both:
+A desktop keeps the values of `-orientation` and `-zoom` with no effect, so one script runs on both. A web page zooms its window as a phone does ([The zoom of the window](../web.md#the-zoom-of-the-window)).
 
 ```tcl
 if {[tk touchscreen]} {

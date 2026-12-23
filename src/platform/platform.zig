@@ -717,6 +717,14 @@ pub const Window = struct {
     /// Logical pixels.
     size: geom.Size,
     scale: f32 = 1,
+    /// The pixels of the window at one size in logical pixels, for a
+    /// backend whose window keeps its pixels at each zoom (the canvas of a
+    /// page). The size of a zoom rounds, so the size times the scale can
+    /// be a few pixels more or less. A frame for that size has these
+    /// pixels (`framePixels`): its last pixels are cut, or they show the
+    /// background of the toplevel. Null: a frame has the size times the
+    /// scale.
+    pixels: ?Pixels = null,
     /// The toplevel widget.
     user: ?*anyopaque = null,
     /// The data of the backend.
@@ -729,6 +737,16 @@ pub const Window = struct {
     /// The render thread of the window, for the pointer positions that the
     /// backend gives it from any thread. Null when the window has none.
     render: std.atomic.Value(?*RenderThread) = .init(null),
+
+    pub const Pixels = struct { size: geom.Size, px: [2]u32 };
+
+    /// The pixels of a frame for a toplevel of the size `size`: `px`, its
+    /// size times the scale, or the pixels that the window keeps for
+    /// that size (`pixels`).
+    pub fn framePixels(w: *const Window, size: geom.Size, px: [2]u32) [2]u32 {
+        const p = w.pixels orelse return px;
+        return if (p.size.w == size.w and p.size.h == size.h) p.px else px;
+    }
 
     /// Gives a pointer position to the render thread of the window.
     pub fn feedPointer(w: *Window, x: f32, y: f32) void {
