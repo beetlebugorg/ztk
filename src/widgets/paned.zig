@@ -933,7 +933,7 @@ fn parseSticky(it: *ztcl.Interp, text: []const u8) ztcl.Error!u4 {
         's', 'S' => v |= 4,
         'w', 'W' => v |= 8,
         ' ', ',', '\t' => {},
-        else => return it.fail("bad stickyness value \"{s}\": must be a string containing zero or more of n, e, s, and w", .{text}),
+        else => return it.failCode("TK VALUE STICKY", "bad stickyness value \"{s}\": must be a string containing zero or more of n, e, s, and w", .{text}),
     };
     return v;
 }
@@ -1035,7 +1035,7 @@ fn parsePaneOpts(it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!P
                 o.pad_text[2] = text;
             },
             7 => o.sticky = try parseSticky(it, text),
-            8 => o.stretch = stretchWord(text) orelse return it.fail("bad stretch \"{s}\": must be always, first, last, middle, or never", .{text}),
+            8 => o.stretch = stretchWord(text) orelse return options.failWord(it, "stretch", text, &stretch_words, "always, first, last, middle, or never"),
             9 => o.width = text,
             else => unreachable,
         }

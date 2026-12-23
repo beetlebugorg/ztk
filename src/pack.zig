@@ -503,7 +503,7 @@ fn oldWords(it: *ztcl.Interp, app: *App, list: Value, o: *Old) ztcl.Error!void {
             k += 1;
             if (k >= words.len) return it.failCode("TCL WRONGARGS", "wrong # args: \"frame\" option must be followed by anchor point", .{});
             const text = try it.str(words[k]);
-            const a = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+            const a = options.anchorIndex(text) orelse return options.failAnchor(it, text);
             o.anchor = @fromBackingInt(@intCast(a));
         } else if (pre(wd, "expand")) {
             o.expand = true;
@@ -605,7 +605,7 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Option
                 if (found.idx == 0) o.after = other else o.before = other;
             },
             1 => {
-                const k = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+                const k = options.anchorIndex(text) orelse return options.failAnchor(it, text);
                 o.anchor = @fromBackingInt(@intCast(k));
             },
             3 => o.expand = try grid.boolArg(it, v),

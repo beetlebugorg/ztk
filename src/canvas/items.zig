@@ -759,15 +759,13 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                 return std.fmt.bufPrint(buf, "bad -style option \"{s}\": must be arc, chord, or pieslice", .{text}) catch "bad";
         },
         .anchor => {
-            const words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
-            _ = words;
             const found = @import("../options.zig").anchorIndex(text);
             // Tk 9.1 says "bad anchor" (canvText.test 1.2).
-            a.anchor = @fromBackingInt(@intCast(found orelse return std.fmt.bufPrint(buf, "bad anchor{s} \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{ if (names.tcl9) "" else " position", text }) catch "bad"));
+            a.anchor = @fromBackingInt(@intCast(found orelse return std.fmt.bufPrint(buf, "{s} \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{ if (!names.tcl9) "bad anchor position" else if (text.len == 0) "ambiguous anchor" else "bad anchor", text }) catch "bad"));
         },
         .justify => {
             const j = word(options.Justify, text, &.{ "left", "center", "right" }) orelse
-                return std.fmt.bufPrint(buf, "bad justification \"{s}\": must be left, right, or center", .{text}) catch "bad";
+                return std.fmt.bufPrint(buf, "{s} justification \"{s}\": must be left, right, or center", .{ if (names.tcl9 and text.len == 0) "ambiguous" else "bad", text }) catch "bad";
             a.justify = j;
         },
         .font => {

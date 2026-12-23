@@ -1765,7 +1765,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
 }
 
 fn parseAnchor(it: *ztcl.Interp, v: []const u8) ztcl.Error!options.Anchor {
-    return std.meta.stringToEnum(options.Anchor, v) orelse options.failCode(it, "TCL LOOKUP INDEX anchor", v, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v});
+    return std.meta.stringToEnum(options.Anchor, v) orelse options.failAnchor(it, v);
 }
 
 fn cmdSelection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {

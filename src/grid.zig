@@ -1204,7 +1204,7 @@ fn anchorCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
     }
     const text = try strOf(it, args[1]);
     const an: options.Anchor = @fromBackingInt(@intCast(options.anchorIndex(text) orelse
-        return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text})));
+        return options.failAnchor(it, text)));
     const c = try ensureContainer(w);
     if (c.anchor != an) {
         c.anchor = an;

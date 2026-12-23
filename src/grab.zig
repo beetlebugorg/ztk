@@ -2,7 +2,8 @@
 //! tree of the program: a pointer event whose widget is outside the tree
 //! goes to the grab widget. ztk has local grabs only. `-global` is
 //! accepted and gives a local grab, because a program cannot take the
-//! pointer of other programs on Wayland. A tooltip is a short text that
+//! pointer of other programs on Wayland. It fails for a window that is
+//! not on the screen, as in Tk. A tooltip is a short text that
 //! shows below a widget after the pointer rests on it for 600 ms. It is
 //! drawn in the window of the widget, over the other widgets, and fades
 //! in. A press or a leave hides it.
@@ -64,7 +65,7 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     }
     if (std.mem.eql(u8, first, "-global")) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"grab ?-global? window\"", .{});
-        return set(app, try findWidget(it, app, try it.str(argv[2])), true);
+        return setGlobal(it, app, try findWidget(it, app, try it.str(argv[2])));
     }
     const subs = [_][]const u8{ "current", "release", "set", "status" };
     const which = for (subs, 0..) |s, i| {
@@ -96,7 +97,7 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (argv.len == 4) {
                 const opt = try it.str(argv[2]);
                 if (!std.mem.eql(u8, opt, "-global")) return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", opt }, "bad option \"{s}\": must be -global", .{opt});
-                return set(app, try findWidget(it, app, try it.str(argv[3])), true);
+                return setGlobal(it, app, try findWidget(it, app, try it.str(argv[3])));
             }
             if (argv.len != 3) return it.wrongArgs("grab set ?-global? window");
             return set(app, try findWidget(it, app, try it.str(argv[2])), false);
@@ -109,6 +110,14 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         else => unreachable,
     }
+}
+
+/// Sets a global grab. As in Tk, a window that is not on the screen is an
+/// error, and the grab of before is gone then.
+fn setGlobal(it: *ztcl.Interp, app: *App, w: *Widget) ztcl.Error!Value {
+    if (@import("focus.zig").viewable(w)) return set(app, w, true);
+    if (app.grab.widget != w) app.grab.widget = null;
+    return it.failCode("TK GRAB UNVIEWABLE", "grab failed: window not viewable", .{});
 }
 
 fn set(app: *App, w: *Widget, global: bool) Value {

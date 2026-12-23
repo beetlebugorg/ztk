@@ -23,15 +23,6 @@ pub fn childOf(it: *ztcl.Interp, path: []const ztcl.Value) ztcl.Error!?*ztcl.Int
     return cur;
 }
 
-/// The class of `.` for the name of an app: the name with a capital
-/// letter, as Tk gives.
-fn className(buf: []u8, name: []const u8) []const u8 {
-    const n = @min(name.len, buf.len);
-    @memcpy(buf[0..n], name[0..n]);
-    if (n > 0) buf[0] = std.ascii.toUpper(buf[0]);
-    return buf[0..n];
-}
-
 /// Makes the Tk app of the child interpreter `child`, named `name`.
 /// The heap owner before `chargeTo`.
 pub const Charge = @FieldType(@typeInfo(@FieldType(ztcl.Interp, "heap")).pointer.child, "own");
@@ -59,7 +50,7 @@ pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8, use: ?i64) ztcl
         .platform = parent.platform,
         .hub = parent.hub,
         .app_name = name,
-        .root_class = className(&cbuf, name),
+        .root_class = @import("base/appclass.zig").of(&cbuf, name),
         .err_output = parent.err_output,
         .io = parent.io,
         .on_exit = parent.on_exit,
