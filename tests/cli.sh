@@ -121,6 +121,9 @@ else
     check "tk appdata on a desktop (#905)" "$(env HOME=/h XDG_DATA_HOME= $cap "$ztk" --headless "$work/notes.tcl" 2>/dev/null)" "/h/.local/share/notes"
     check "tk appdata with XDG_DATA_HOME (#905)" "$(env HOME=/h XDG_DATA_HOME=/d $cap "$ztk" --headless "$work/notes.tcl" 2>/dev/null)" "/d/notes"
 fi
+# The program gives ztcl the random bytes of the system (ztk#2551).
+printf 'package require ztcl::crypto; puts [string length [ztcl::crypto random 32]]; exit\n' >"$work/random.tcl"
+check "ztcl::crypto random needs --allow random, and works with it" "$($cap "$ztk" --headless --allow random "$work/random.tcl" 2>&1)" "32"
 # exec and auto_execok search the PATH of the process with --allow exec
 # alone, as in the ztcl program: exec includes env.
 mkdir -p "$work/bin"

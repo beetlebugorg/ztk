@@ -240,6 +240,7 @@ pub const Badge = api.Badge;
 pub const Webview = api.Webview;
 pub const kinds = api.kinds;
 pub const testproject = @import("testproject.zig");
+pub const entropy = @import("entropy.zig");
 pub const observedata = @import("observedata.zig");
 pub const topclient = @import("topclient.zig");
 pub const layout = @import("layout.zig");
