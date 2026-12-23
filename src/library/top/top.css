@@ -144,7 +144,8 @@ Label.logo { background-color: var(--accent); color: var(--accent-fg); font-fami
 Label.app-title { font-size: 13px; font-weight: bold; }
 Button { font-family: Inter; font-size: 12px; background-color: var(--card); border-color: var(--border-strong); padding: 4px 10px; }
 Button:hover { background-color: var(--hover); border-color: var(--accent); }
-Button:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+Button { outline: 2px solid transparent; outline-offset: 1px; }
+Button:focus-visible { outline-color: var(--focus-ring); }
 Button.search { color: var(--muted); padding: 5px 12px; border-radius: 999px; min-width: 280px; text-align: left; }
 Button.icon { padding: 4px 8px; min-width: 28px; }
 Button.primary { color: var(--accent-fg); background-color: var(--accent); border-color: var(--accent); }

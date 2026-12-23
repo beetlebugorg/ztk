@@ -66,11 +66,12 @@ Button, TButton, Menubutton, TMenubutton { padding: 3px 14px; border: 1px solid 
 TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton { margin: 0; }
 Button:hover, Menubutton:hover, TMenubutton:hover { background-color: var(--control); border-color: var(--line); }
 Button:active, Menubutton:active, TMenubutton:active { background-color: var(--accent); color: var(--accent-fg); border-color: var(--line); }
-Button:focus, Menubutton:focus, TMenubutton:focus { outline-color: var(--focus); }
+Button:focus-visible, Menubutton:focus-visible, TMenubutton:focus-visible { outline-color: var(--focus); }
 Button:disabled, Menubutton:disabled, TMenubutton:disabled { background-color: var(--control); color: var(--off-fg); border-color: var(--off-line); }
 Button.primary, Button:default { background-color: var(--control); color: var(--fg); border-color: var(--line); outline: 2px solid var(--line); outline-offset: 1px; }
 Button.primary:hover, Button:default:hover { background-color: var(--control); }
 Button.primary:active, Button:default:active { background-color: var(--accent); color: var(--accent-fg); }
+Button.primary:focus-visible, Button:default:focus-visible { outline-width: 4px; }
 Button.primary:disabled, Button:default:disabled { color: var(--off-fg); border-color: var(--off-line); outline-color: var(--off-line); }
 Button.danger { background-color: var(--control); color: var(--fg); border-color: var(--line); border-width: 2px; }
 Button.danger:active { background-color: var(--accent); color: var(--accent-fg); }
@@ -78,7 +79,7 @@ Menubutton, TMenubutton { padding: 3px 24px 3px 10px; border-radius: 0; box-shad
 Menubutton::indicator, TMenubutton::indicator { color: var(--fg); }
 
 /* Fields: square, a line of 1 pixel. */
-Entry, Spinbox, TCombobox { padding: 3px 6px; border: 1px solid var(--line); border-radius: 0; background-color: var(--field); color: var(--fg); box-shadow: none; caret-color: var(--fg); outline: 1px solid transparent; outline-offset: 0; }
+Entry, Spinbox, TCombobox { padding: 3px 6px; border: 1px solid var(--line); border-radius: 0; background-color: var(--field); color: var(--fg); box-shadow: none; caret-color: var(--fg); outline: 1px solid transparent; outline-offset: -2px; }
 Entry:hover, Spinbox:hover, TCombobox:hover { border-color: var(--line); }
 Entry:focus, Spinbox:focus, TCombobox:focus { border-color: var(--line); outline-color: var(--focus); }
 Entry:invalid, Spinbox:invalid { border-width: 2px; }
@@ -112,7 +113,7 @@ Scale::trough, TScale::trough { background-color: var(--track); border-radius: 0
 Scale::fill, TScale::fill { background-color: var(--accent); border-radius: 0; }
 Scale::slider, TScale::slider { background-color: var(--control); border: 1px solid var(--line); border-radius: 0; box-shadow: 1px 1px 0 0 var(--line); }
 Scale:hover::slider, Scale:active::slider { border-color: var(--line); }
-Scale:focus { outline-color: var(--focus); }
+Scale:focus-visible { outline-color: var(--focus); }
 TProgressbar::trough { background-color: var(--field); border: 1px solid var(--line); border-radius: 0; }
 TProgressbar::bar { background-color: var(--accent); border-radius: 0; }
 Scrollbar::trough { background-color: var(--track); border-radius: 0; }
@@ -154,7 +155,9 @@ TNotebook TFrame { background-color: var(--surface); }
 
 /* Lists and text. */
 Listbox, Text, Treeview, Terminal, Canvas { background-color: var(--field); color: var(--fg); border: 1px solid var(--line); border-radius: 0; padding: 2px; }
-Listbox:focus, Text:focus, Treeview:focus, Terminal:focus { border-color: var(--line); outline: 1px solid var(--focus); }
+Text:focus, Terminal:focus { border-color: var(--line); outline: 1px solid var(--focus); outline-offset: -2px; }
+Listbox:focus, Treeview:focus { border-color: var(--line); }
+Listbox:focus-visible, Treeview:focus-visible { outline: 1px solid var(--focus); }
 Listbox::selection, Treeview::selection { background-color: var(--accent); color: var(--accent-fg); border-radius: 0; }
 Treeview::hover { background-color: var(--track); border-radius: 0; }
 Treeview::item, Treeview::heading { padding: 2px 8px; }

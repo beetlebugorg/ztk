@@ -595,6 +595,8 @@ pub const App = struct {
         app.env.dark = opts.dark;
         app.host_mac = opts.host_mac;
         app.env.coarse = opts.platform.touch;
+        // On a touch screen only a key of a keyboard shows the focus.
+        if (opts.hub == null and opts.platform.touch) hub.focus_shown = false;
         // With no --dark, the scheme follows the system when the backend gives it.
         if (!opts.dark) app.followSystem();
         app.followMotion();
