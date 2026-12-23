@@ -284,6 +284,7 @@ test {
         _ = style;
         _ = @import("base/appclass.zig");
         _ = @import("tests/tkwords.zig");
+        _ = @import("tests/palette.zig");
         _ = @import("tests/style.zig");
         _ = @import("css/colors.zig");
         _ = @import("tests/css.zig");
