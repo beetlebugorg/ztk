@@ -74,7 +74,14 @@ fn lerpByte(a: u8, b: u8, t: f32) u8 {
     return num.byte(lerp(@floatFromInt(a), @floatFromInt(b), t));
 }
 
-pub fn lerpColor(a: geom.Color, b: geom.Color, t: f32) geom.Color {
+/// The color between two colors. A clear end has no color of its own, so
+/// a fade from or to `transparent` keeps the color of the other end, as
+/// the premultiplied mix of CSS does.
+pub fn lerpColor(from: geom.Color, to: geom.Color, t: f32) geom.Color {
+    var a = from;
+    var b = to;
+    if (a.a == 0) a = .{ .r = b.r, .g = b.g, .b = b.b, .a = 0 };
+    if (b.a == 0) b = .{ .r = a.r, .g = a.g, .b = a.b, .a = 0 };
     return .{ .r = lerpByte(a.r, b.r, t), .g = lerpByte(a.g, b.g, t), .b = lerpByte(a.b, b.b, t), .a = lerpByte(a.a, b.a, t) };
 }
 

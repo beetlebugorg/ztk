@@ -26,6 +26,7 @@ ztk::class .go add big
 | `Button.primary` | A style class on a classic widget gives the same look as a `ttk` style: `ztk::class .b add primary` on a `button` looks the same as `-style Primary.TButton` on a `ttk::button`, because the rules of `Button` also match `TButton`. |
 | `A B`, `A > B` | A descendant and a child in the widget tree. |
 | `:hover`, `:active`, `:focus`, `:disabled`, `:checked`, `:read-only`, `:invalid`, `:indeterminate`, `:placeholder-shown`, `:scrolling` | The states of the widget. |
+| `:focus-visible` | The widget has the focus and shows it: the last input before the focus was a key, or the widget takes typed text. See [The focus ring](#the-focus-ring). |
 | `:default` | A button with `-default active`, of Tk or of ttk: the default button of a dialog. The themes draw it as `Button.primary`. |
 | `:state(user1)`, `:state(!hover)` | Any state flag of Tk, and its negation. |
 | `::indicator`, `::thumb`, `::trough`, `::slider`, `::tooltip`, `::placeholder` | A part of a widget. Each widget page names its parts. |
@@ -96,6 +97,32 @@ From the lowest to the highest:
 Inside one level, the specificity and then the order decide, as in CSS.
 
 A `-background` of the script with no text color of the script keeps text that can be read on it. When the `color` comes from the theme (level 1) and has less than 4.5 to 1 on that fill, ztk draws the text black or white, whichever has more contrast: 3 to 1 for a disabled widget, and 4.5 to 1 for the placeholder of an entry. A `color` of levels 2 to 4, or an `-foreground`, stays as it is ([Differences from Tk](differences.md)).
+
+## The focus ring
+
+`:focus` matches the widget with the focus. `:focus-visible` matches it only while it shows the focus, as in a browser:
+
+| The last input | `:focus-visible` |
+|---|---|
+| A key: Tab, an arrow in a group, a mnemonic, or a key after a click | It matches. |
+| A button of the mouse, or a tap | It does not match. |
+| None yet | It matches. On a touch screen it does not. |
+
+- `focus .w` of a script follows the last input. A dialog that a click opens shows no ring on its first button, and one that a key opens shows it.
+- A modifier key alone and a shortcut such as Control-S do not show the ring where the focus is.
+- An entry, a spinbox, a combobox, a text, and a terminal always match. A readonly combobox is a button, so it follows the last input.
+- `ttk` has the one state `focus` for both. A script that sets it on a widget with no focus (`.b state focus`) shows the ring.
+
+A ring that fades has its place and its size at rest, and only its color changes. With `outline` only in the rule `:focus-visible`, the transition also moves its width:
+
+```css
+Button { outline: 2px solid transparent; outline-offset: 1px; transition: outline-color 120ms ease; }
+Button:focus-visible { outline-color: #588af5; }
+```
+
+A negative `outline-offset` puts the ring inside the box, so a field shows its focus and keeps its size: `Entry { outline: 2px solid transparent; outline-offset: -2px; }`.
+
+The themes `classic`, `default`, `clam`, and `alt` show each focus, as Tk does.
 
 ## Themes
 
@@ -197,7 +224,7 @@ The classic widgets take their space from the same scale, and `cget` gives the v
 |---|---|---|---|---|
 | `button` | `Button { padding: var(--space-2) var(--space-4) }` | 12 | 4 | 2, the focus ring |
 | `label` | no padding | 0 | 0 | 0 |
-| `entry` | `Entry { padding: var(--space-2) var(--space-3) }` | | | 2, the focus ring |
+| `entry` | `Entry { padding: var(--space-2) var(--space-3) }` | | | 2, the focus line inside the border |
 | `checkbutton`, `radiobutton` | `Checkbutton { padding: var(--space-1) }` | 2 | 2 | 2, the focus ring |
 | `labelframe` | `Labelframe { padding: var(--space-3) var(--space-4) }` | 12 | 8 | 0 |
 

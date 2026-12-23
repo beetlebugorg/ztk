@@ -345,6 +345,25 @@ pub fn hasOutline(style: *const Style) bool {
     return style.outline_width > 0 and style.outline_color.a > 0;
 }
 
+/// The color of the focus of a widget, also while it shows none: a theme
+/// has its ring clear at rest. A field of some themes shows its focus with
+/// its border alone.
+pub fn focusColor(w: *const Widget) geom.Color {
+    if (w.style.outline_color.a > 0) return w.style.outline_color;
+    var probe = w.*;
+    probe.state.focus = true;
+    probe.state.focus_visible = true;
+    const st = w.app.styles.compute(&probe, null, null, w.app.env);
+    return if (st.outline_color.a > 0) st.outline_color else st.border_color;
+}
+
+/// How far the outer edge of the outline is outside the box, in whole
+/// pixels. It is negative for a ring inside the box: `outline-offset: -4px`
+/// with a width of 2.
+fn outlineGrow(style: *const Style) i32 {
+    return num.pxCeil(style.outline_offset + style.outline_width);
+}
+
 /// Adds the focus outline of the widget, around its box, at the offset
 /// of the builder.
 pub fn outline(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
@@ -354,10 +373,9 @@ pub fn outline(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
 fn outlineIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.Rect) !void {
     if (!hasOutline(style)) return;
     const rad = radii(w, style);
-    const grow: i32 = ceilPx(style.outline_offset + style.outline_width);
-    const orad = @as(f32, @floatFromInt(grow));
+    const grow = outlineGrow(style);
     var rr: [4]f32 = undefined;
-    for (rad, 0..) |v, i| rr[i] = v + orad;
+    for (rad, 0..) |v, i| rr[i] = @max(v + @as(f32, @floatFromInt(grow)), 0);
     const ow = style.outline_width;
     try b.box(.{ .x = r.x - grow, .y = r.y - grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{
         .border = .{ ow, ow, ow, ow },
@@ -936,9 +954,9 @@ pub fn styledBox(b: *scene.Builder, r: geom.Rect, style: *const Style) !void {
     }
     try flares(b, r, style);
     if (style.outline_width > 0 and style.outline_color.a > 0) {
-        const grow: i32 = ceilPx(style.outline_offset + style.outline_width);
+        const grow = outlineGrow(style);
         var rr: [4]f32 = undefined;
-        for (rad, 0..) |v, i| rr[i] = v + @as(f32, @floatFromInt(grow));
+        for (rad, 0..) |v, i| rr[i] = @max(v + @as(f32, @floatFromInt(grow)), 0);
         const ow = style.outline_width;
         try b.box(.{ .x = r.x - grow, .y = r.y - grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{ .border = .{ ow, ow, ow, ow }, .border_color = style.outline_color, .radii = rr, .opacity = style.opacity });
     }

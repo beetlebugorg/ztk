@@ -55,7 +55,10 @@ pub const State = packed struct(u16) {
     default_button: bool = false,
     /// A `ttk` widget has the state `active` that a script set, and no `hover`.
     active_only: bool = false,
-    _pad: u3 = 0,
+    /// The widget has the focus and shows it (`:focus-visible`): the focus
+    /// came from the keyboard, or the widget takes typed text (`focus.zig`).
+    focus_visible: bool = false,
+    _pad: u2 = 0,
 };
 
 pub const Dirty = packed struct(u8) {
