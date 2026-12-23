@@ -120,6 +120,17 @@ check "held" [land::held] [list $topic]
 check "held tip: no land" [land::todo "land/topic $topic" [land::held]] {}
 check "held tip: no push" [land::trusted [list [item $topic land/topic]] $base] "land/topic is held at [string range $topic 0 9] (tools/land-hold.txt)"
 check "new tip: lands" [land::todo "land/topic $evil" [land::held]] {land/topic}
+
+# A refused branch that names no issue gets the reason on its tip commit.
+set ::ghcalls {}
+proc land::exec {args} {
+    if {[lindex $args 0] eq "gh"} {lappend ::ghcalls [lrange $args 0 2]; return ""}
+    uplevel 1 [list ::exec {*}$args]
+}
+set ::land::quiet 0
+land::refused [item $topic land/topic] [dict create rows {} onMain {}] "a conflict"
+check "no issue: a comment on the commit" $::ghcalls [list [list gh api "repos/{owner}/{repo}/commits/$topic/comments"]]
+rename land::exec {}
 set ::land::root $saved
 
 file delete -force $dir

@@ -806,6 +806,13 @@ proc land::landed {items res mode secs} {
     }
 }
 
+# Comments TEXT on the commit SHA of the repo.
+proc land::sayOnCommit {sha text} {
+    if {[catch {exec gh api "repos/{owner}/{repo}/commits/$sha/comments" -f body=$text} err]} {
+        puts "land: no comment on [string range $sha 0 9]: $err"
+    }
+}
+
 proc land::refused {item res why} {
     if {$::land::handoff ne ""} {
         lappend ::land::events [list refused $item $res $why]
@@ -821,7 +828,11 @@ proc land::refused {item res why} {
     if {[llength $bad]} {append text " ([join $bad {, }])"}
     append text ". The branch stays. Fix it and push it again."
     if {[llength [dict get $res rows]]} {append text "\n\n[table [dict get $res rows] [dict get $res onMain]]"}
-    tell $dir [issuesOf $item $base] $text 0
+    set issues [issuesOf $item $base]
+    tell $dir $issues $text 0
+    # A branch that names no issue gets the reason on its tip commit, so
+    # its author sees why it waits.
+    if {![dict size $issues] && !$::land::quiet} {sayOnCommit $commit $text}
     set ::land::bad 1
     if {!$::land::quiet} {addLine [file join $dir failed] $commit}
     puts "land: [dict get $item ref] failed: $why[expr {[llength $bad] ? " ([join $bad {, }])" : ""}]"
