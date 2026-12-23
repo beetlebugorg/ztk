@@ -946,34 +946,39 @@ proc land::refused {item res why} {
     puts "land: [dict get $item ref] failed: $why[expr {[llength $bad] ? " ([join $bad {, }])" : ""}]"
 }
 
-# Lands a stack with the checks. A failed stack splits in two halves,
-# and each half lands alone (a bisection).
-proc land::stack {items o} {
+# Lands a stack: with the checks (mode full), or with the compile check
+# of the fast path (mode build). A failed stack splits in two halves, and
+# each half lands alone (a bisection). Gives the items of mode build that
+# main moved under in each run: they go to the full run.
+proc land::stack {items o {mode full}} {
     if {![llength $items] || $::land::stop} return
     set start [clock seconds]
-    set res [attempt $items $o full]
+    set res [attempt $items $o $mode]
     set secs [expr {[clock seconds] - $start}]
     switch [dict get $res result] {
-        landed {landed $items $res full $secs}
-        handoff {handed $items $res full $secs}
-        dry {puts "land: [names $items] passed (-dry: no push)"}
+        landed {landed $items $res $mode $secs}
+        handoff {handed $items $res $mode $secs}
+        dry {puts "land: [names $items] passed[expr {$mode eq "build" ? " the fast path" : ""}] (-dry: no push)"}
         conflict {
             set i [dict get $res index]
             refused [lindex $items $i] $res [dict get $res message]
-            stack [lreplace $items $i $i] $o
+            return [stack [lreplace $items $i $i] $o $mode]
         }
         failed {
             if {[llength $items] == 1} {
                 if {[dict get $o dry]} {puts "land: [names $items] failed (-dry)"; set ::land::bad 1; return}
-                refused [lindex $items 0] $res "the checks failed (logs: [file join [gitdir] ztk-land logs])"
+                refused [lindex $items 0] $res [expr {$mode eq "build" ? "the compile check failed" : "the checks failed (logs: [file join [gitdir] ztk-land logs])"}]
                 return
             }
             set half [expr {[llength $items] / 2}]
             puts "land: the stack failed: bisect it"
-            stack [lrange $items 0 $half-1] $o
-            stack [lrange $items $half end] $o
+            set moved [stack [lrange $items 0 $half-1] $o $mode]
+            return [concat $moved [stack [lrange $items $half end] $o $mode]]
         }
-        moved {foreach item $items {refused $item $res "main moved in each of [dict get $o tries] runs"}}
+        moved {
+            if {$mode eq "build"} {return $items}
+            foreach item $items {refused $item $res "main moved in each of [dict get $o tries] runs"}
+        }
         limit {
             foreach item $items {
                 refused $item $res "the full run passed its limit of [dict get $o limit] min: rebase it on main, and it lands by the fast path"
@@ -1090,8 +1095,8 @@ proc land::pickFull {full o} {
     return $full
 }
 
-# Lands the refs: each branch of the fast path alone after a compile
-# check, then the other refs as one stack with the checks.
+# Lands the refs: the branches of the fast path as one stack after a
+# compile check, then the other refs as one stack with the checks.
 proc land::many {refs o} {
     set dir [file join [gitdir] ztk-land]
     set lock [lock $dir [join $refs]]
@@ -1107,24 +1112,12 @@ proc land::many {refs o} {
         git fetch -q origin +refs/heads/main:refs/remotes/origin/main
         set main [git rev-parse origin/main]
         set full {}
+        set quick {}
         foreach item $items {
-            if {$::land::stop} break
             if {[dict get $o full] || ![fast $item $main]} {lappend full $item; continue}
-            if {[dict get $o only] eq "full"} continue
-            set start [clock seconds]
-            set res [attempt [list $item] $o build]
-            set secs [expr {[clock seconds] - $start}]
-            switch [dict get $res result] {
-                landed {landed [list $item] $res build $secs}
-                handoff {handed [list $item] $res build $secs}
-                dry {puts "land: [names [list $item]] passed the fast path (-dry: no push)"}
-                conflict {refused $item $res [dict get $res message]}
-                failed {refused $item $res "the compile check failed"}
-                moved {lappend full $item}
-            }
-            git fetch -q origin +refs/heads/main:refs/remotes/origin/main
-            set main [git rev-parse origin/main]
+            if {[dict get $o only] ne "full"} {lappend quick $item}
         }
+        lappend full {*}[stack $quick $o build]
         stack [pickFull $full $o] $o
     } finally {
         file delete -force $lock
