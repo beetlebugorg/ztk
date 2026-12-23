@@ -8,9 +8,9 @@ Follow `Button:hover { background-color: #e00 }` from `ztk::style add`.
 
 1. `parse` in [parse.zig](parse.zig) copies the text and reads it through the tokenizer ([token.zig](token.zig)).
 2. The part before `{` becomes a `Selector`: the type `Button` with the pseudo-class `hover`. The rest becomes a `Decl`: the property and the tokens of its value. The value stays as tokens, because a `var()` in it has no meaning until a widget uses it.
-3. [support.zig](support.zig) adds a message when the value has a part that ztk does not support.
+3. When the sheet is added, `checkValues` in `../style.zig` calls [support.zig](support.zig), which gives a message for a value that ztk does not support.
 4. Later the pointer enters a button. The `hover` bit of the widget changes, and its style is computed again. `matches` in [select.zig](select.zig) now returns true.
-5. `StyleSet.compute` in `../style.zig` sorts the matching rules and applies each declaration. For the color it calls `parseColor` in [value.zig](value.zig).
+5. `StyleSet.compute` in `../style.zig` sorts the matching rules and applies each declaration with `Ctx.apply`. For the color it calls `parseColor` in [value.zig](value.zig).
 
 ## Where to look
 
@@ -26,7 +26,7 @@ Follow `Button:hover { background-color: #e00 }` from `ztk::style add`.
 To add a property:
 
 1. Add it to `Prop` and to `prop_names` in `parse.zig`.
-2. Add a field to `Style` in `../style.zig`, and set the field in `Ctx.apply`. That function has one switch for `inherit` and `initial` and one for the other values.
+2. Add a field to `Style` in `../style.zig`, and set the field in `Ctx.apply`.
 3. Use the field in the paint or the layout.
 4. Add a row to `docs/styling.md` and a test.
 

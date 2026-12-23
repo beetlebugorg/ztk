@@ -6,7 +6,7 @@ This folder is the memory of the `text` widget: its lines, marks, tags, and undo
 
 Follow a typed letter.
 
-1. The binding `<Key>` of the class `Text` calls `insertTyped` in [../widgets/textbind.zig](../widgets/textbind.zig), and that calls `insertText` in [../widgets/text.zig](../widgets/text.zig).
+1. The binding `<Key>` of the class `Text` runs `insertTyped` in [../widgets/textbind.zig](../widgets/textbind.zig). It runs the widget command `insert`, which calls `insertText` in [../widgets/text.zig](../widgets/text.zig).
 2. With `-undo 1`, `Stack.record` in [undo.zig](undo.zig) saves the change, so that it can be reversed.
 3. `Buffer.insert` in [buffer.zig](buffer.zig) puts the letter in its line. It then moves the marks and the ranges of the tags that come after it. The caret is the mark `insert`, so it moves too.
 4. Back in the widget, `textview.noteTextEdit` records which lines changed, and the next frame lays them out again and draws them.

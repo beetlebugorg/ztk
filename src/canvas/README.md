@@ -11,9 +11,9 @@ The path of `.c create rectangle 10 10 60 40 -fill red`:
 1. `subcommand` in `canvas.zig` calls `around` in `changes.zig`, which runs the subcommand. When the undo history or `<<CanvasChanged>>` is on, `around` also records what the subcommand changed.
 2. `subcommands.zig` finds `create` and calls `createItem` in `create.zig`. The item gets the next id, a slot (`store.zig`), its coordinates (`coords.zig`), and a style record that items with equal options share (`styles.zig`).
 3. `order.zig` puts the item on top of the display order, and `changed` asks for a paint.
-4. In the next frame, `paintCanvas` in `canvas.zig` finds the items in view and calls `Painter.item` (`painter.zig`) for each one. The painter adds quads to the scene.
+4. In the next frame, `paintCanvas` in `canvas.zig` calls `Painter.item` (`painter.zig`) for each item in view. The painter adds quads to the scene.
 
-A click comes in through `itemEvent` in `events.zig`. `pick` finds the top item under the pointer by its true shape, and `runItem` runs the bindings of its tags. `deliver` in `src/bind.zig` calls `itemEvent` first and runs the bindings of the widget after it, so the item bindings run first, as in Tk.
+A click comes in through `itemEvent` in `events.zig`. `pick` finds the top item under the pointer by its true shape, and `runItem` runs the bindings of its tags. `deliver` in `src/bind.zig` calls the `event` function of the widget class (`itemEvent`) first and runs the bindings of the widget after it, so the item bindings run first, as in Tk.
 
 ## Where to look
 
@@ -52,6 +52,6 @@ The unit tests are in `src/tests/canvas.zig` and in the files here. `tests/canva
 ## More
 
 - [The canvas page for users](https://beetlebug.org/ztk/widgets/canvas/)
-- [The plan of the drawing features](../../docs/dev/canvas-scene.md). The file headers here name its tickets. Its section "the state today" is from before the work.
+- [The plan of the drawing features](../../docs/dev/canvas-scene.md). The file headers here name its tickets.
 - [The canvas against the manual of Tk](../../docs/dev/canvas-audit.md)
 - The geometry of paths and snaps is in [draw](../draw/README.md).

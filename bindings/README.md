@@ -43,7 +43,7 @@ Rust has the same path with other names: `ztk.button(...)`, `rust/src/widgets/bu
 
 - **Do not edit or commit a generated file.** The first line names api-gen. Only the commit of a release tag has these files, so that `go get` and Cargo work.
 - **The user interface stays on one thread.** `go/ztk.go` locks the main goroutine to the main thread. An app on another thread than the one that made it finds no window.
-- **The level of Tcl must match.** libztk can have the interface of Tcl 9.1, the default, or of 8.6. Go reads the level from `ztk.pc`, and Rust from the names of the libraries.
+- **The level of Tcl must match.** libztk can have the interface of Tcl 9.1, the default, or of 8.6. Go reads the level from `ztk.pc` (or the build tag `tcl9`), and Rust from `ZTK_TCL_LEVEL` and the feature `tcl9` in `rust/build.rs`.
 - **A new method goes in both languages.** A handwritten method in only one of them is a gap that `tools/api-parity.tcl` does not see.
 
 ## How to test it

@@ -25,12 +25,12 @@ The path of a jump, after `ztk::game action jump -keys space` and `ztk::game loo
 
 ## What to watch out for
 
-- The same input must give the same game on each platform. The accumulator and the random numbers use integers only, so keep floats out of them.
+- The same input must give the same game on each platform. The accumulator counts in integers, and the random numbers come from integer state, so keep floats out of the timing.
 - A press between two steps must not get lost. Change the input state only through the pending flags and `latch`.
 - An error in a step, or a step over its budget, stops the loop. The error goes to `bgerror`.
-- `game loop` and `game step` give an error inside a step.
+- `ztk::game step` and a change of the loop with `ztk::game loop` give an error when they run inside a step.
 - A save is data. The name is checked before it becomes a path, and the text is read as a list and never evaluated.
-- `ztk::game action` and `ztk::game axis` store the texts of `-pad` and `-tilt` and give them back. No code in this folder reads a gamepad or a motion sensor, so the two options change no action and no axis. The design page has them as a later stage.
+- `ztk::game action` and `ztk::game axis` store the texts of `-pad` and `-tilt` and give them back. No code in this folder reads a gamepad or a motion sensor, so the two options change no action and no axis, and `ztk::game pad list` gives an empty list. The design page has them as a later stage.
 
 ## How to test it
 

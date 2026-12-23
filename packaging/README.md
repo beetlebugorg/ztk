@@ -6,7 +6,7 @@ This folder has the recipes that let a person install ztk with a tool that they 
 |---|---|---|
 | `homebrew/` | The formula for macOS and Linux | A workflow of the Homebrew tap, which the owner starts |
 | `scoop/` | The manifest for Scoop on Windows | A Scoop bucket, which does not exist yet |
-| `winget/` | The three manifests for winget on Windows | The release workflow |
+| `winget/` | The three manifests for winget on Windows | The release workflow writes them. A person sends them to winget. |
 | `arch/` | A `PKGBUILD` that builds ztk from main | A person on Arch Linux |
 | `python/` | `ztk_tkinter`, which runs Python's tkinter on ztk | The wheel of `tools/libztk/wheel.tcl` |
 | `libztk/include/` | `tk.h`, the header of the Tk C API of libztk | `zig build libztk` |

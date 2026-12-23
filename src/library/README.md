@@ -18,7 +18,7 @@ A Zig file loads each script, with `@embedFile`. Some run at the start of an app
 | `debug.tcl` | `../debug.zig` | The short answers of `ztk::debug` and the tools of `ztk --mcp`. |
 | `permissions.tcl` | `../runperm.zig` | The permissions dialog of `ztk run`. |
 | `top/` | `../main.zig` | The panel of `ztk top`. |
-| `code_claude.tcl` | `../main.zig` | The window of the coding harness, a terminal with a side panel. |
+| `code_claude.tcl` | `../main.zig` | The window of `ztk code claude`: a terminal with a side panel. |
 | `tklib/` | `../cmds.zig` | The files of `tk_library`: the console. |
 | `wasm/` | `../wasmapp.zig`, at the first app | The functions of ztk that a WebAssembly app can import. |
 

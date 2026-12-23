@@ -6,7 +6,7 @@
 
 The path of the up arrow in a terminal that runs `sh`:
 
-1. `onKey` in `widget.zig` gets the key event. `encode` in `keys.zig` turns it into the bytes `ESC [ A`.
+1. `onEvent` in `widget.zig` passes the key event to `onKey`. `encode` in `keys.zig` turns it into the bytes `ESC [ A`.
 2. `send` writes the bytes to the pseudo-terminal of the program.
 3. The program answers. `tick`, on a timer of the widget, reads the output and calls `Screen.write` (`core.zig`), which gives the bytes to libghostty-vt.
 4. `afterOutput` asks for a paint. `paintTerminal` draws each row in two passes: the backgrounds of the cells, then the text, with each glyph at the left edge of its cell.

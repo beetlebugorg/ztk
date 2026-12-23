@@ -12,7 +12,7 @@ Zig runs only the tests that the root file reaches. The root is `src/ztk.zig`. I
 _ = @import("tests/button.zig");
 ```
 
-**A new test file with no such line does not run, and no error tells you.** The block has 5 groups, so that a computer with little memory can compile one part at a time (`-Dtest-group=N`). Put the line in any group.
+**A new test file with no such line does not run, and no error tells you.** The block has several groups, so that a computer with little memory can compile one part at a time (`-Dtest-group=N`). Put the line in any group.
 
 Tests of one module can also be in the module, in its own `test` blocks. The rule is in [architecture.md](../../docs/dev/architecture.md): new tests of one module go in that module or beside it in `NAME_tests.zig`, and this folder is for tests of two or more modules. Many older files here test one widget and have not moved.
 
@@ -77,4 +77,4 @@ zig build test -Dtest-filter=button
 ZTK_TEST_VERBOSE=1 zig build test
 ```
 
-The filter is a part of the test name, and most names start with the name of the subject. The verbose run gives the reason of each skip. The first compile needs about 7.7 GB of memory. [AGENTS.md](../../AGENTS.md) has the memory cap to use.
+The filter is a part of the test name, and most names start with the name of the subject. The verbose run gives the reason of each skip. The compile of the test binary needs a lot of memory. [AGENTS.md](../../AGENTS.md) has the memory cap to use.

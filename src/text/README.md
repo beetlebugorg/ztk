@@ -30,8 +30,8 @@ The path of the word "Hi" in a label:
 ## What to watch out for
 
 - A font file is untrusted data. Each read in `ttf.zig`, `vary.zig`, and `morx.zig` checks its offset. A bad font gives `error.BadFont`.
-- The layout of `shape.zig` has no ligatures. The text engine of a system has them. The top of `ttf.zig` lists the tables that it reads. A font with CFF outlines gives `error.Unsupported`.
-- The glyph page of the atlas has a fixed size. When it is full, the atlas drops the row of glyphs used longest ago and sets `restarted`, and the frame paints again (`paintAgain`). Do not keep the place of a glyph across frames without a check of `Atlas.epoch`.
+- The layout of `shape.zig` applies no ligatures. The text engine of a system does. The top of `ttf.zig` lists the tables that it reads. A font with CFF outlines gives `error.Unsupported`.
+- The glyph page of the atlas has a fixed size. When it is full, the atlas starts one row of glyphs again and sets `restarted`, and the frame paints again. The header of `atlas.zig` has the rules. Do not keep the place of a glyph across frames without a check of `Atlas.epoch`.
 - The positions in a run are device pixels. The widths that a widget reads are logical pixels.
 - An index in `edit.zig` counts characters. The cluster of a glyph is a byte offset.
 - With the headless backend, `ztk` uses only the built-in fonts, so its output is the same on each machine. The finder of the installed fonts is set in `src/main.zig`, on Linux with a window.
@@ -44,7 +44,7 @@ zig build test -Dtest-filter=shape
 zig build test -Dtest-filter=atlas
 ```
 
-The filters `ttf`, `raster`, `hint`, `vary`, and `edit` select the other parts. The tests are in `src/tests/text.zig`, `ttf.zig`, `grapheme.zig`, and `external.zig` of the same folder, and in the files here. The reference pictures are `tests/golden/text-*`.
+The filters `ttf`, `raster`, `hint`, `vary`, and `edit` select the other parts. The tests are in `src/tests/text.zig`, `ttf.zig`, `grapheme.zig`, and `external.zig`, and in the files here. The reference pictures are `tests/golden/text-*`.
 
 ## More
 

@@ -22,8 +22,8 @@ The other files have the same shape: one small interface, with the difference be
 | `linux.zig` | Structures and numbers of the Linux kernel, for the direct backend. |
 | `android.zig` | The C functions of the Android NDK. |
 | `crash.zig` | The message that `ztk` prints when it stops on a fatal signal. |
-| `timezone.zig` | The time zones of `clock`. |
-| `https.zig` | A download of one URL, with a size limit. |
+| `timezone.zig` | The time zones of `clock`, from `NSTimeZone` on Apple systems and `/usr/share/zoneinfo` elsewhere. |
+| `https.zig` | A download of one URL into memory, with a size limit. |
 | `elf/` | Loading a system library, such as the Vulkan driver, into a static Linux program. |
 | `macos-stubs/` | Lists of the Apple symbols that ztk uses, so that a macOS program links on any host. |
 
@@ -34,8 +34,8 @@ The other files have the same shape: one small interface, with the difference be
 - **A block must live as long as the system can call it.** `create` and `make` leave the memory to you. Use `createHeap` for an API that releases the block itself.
 - **A new Apple symbol needs a line in `macos-stubs/`.** Without it, the link on Linux and Windows fails.
 - **A crash handler cannot allocate.** Keep that rule in `crash.zig`.
-- **`elf/libc_names.zig` is a generated table.** The loader gives a system library only the C functions that are in it.
-- **This layer imports only `base/`.** Code for one window system goes in `../platform/`.
+- **`elf/libc_names.zig` is a table that the loader reads.** The loader gives a system library only the C functions that are in it. A new function that a library needs goes in the table.
+- **This layer may import only `base/`** ([tools/modmap.areas](../../tools/modmap.areas)). Code for one window system goes in `../platform/`.
 
 ## Test it
 

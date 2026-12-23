@@ -15,7 +15,7 @@ ztk bundle -o hello.exe --target x86_64-windows main.tcl
 ```
 
 1. `src/main.zig` gives the words after `bundle` to `run` in `src/bundle.zig`. `run` reads the flags, or the file `ztcl.project` when there is no script. It then picks the form of the output from `--target` and the end of the output name.
-2. `singleFiles` asks `runtimePath` for the ztk program of Windows. It looks at `--runner`, then at `lib/ztk/runtime/` next to the program, then in the cache of the user. With the consent of the user it downloads the runtime (`runtimes.zig`), and the runtime installs only when its signature and its hash are correct. For the target of this computer, the running `ztk` program is the runtime.
+2. `singleFiles` asks `runtimePath` for the ztk program of Windows. The order is: `--runner`, then `../lib/ztk/runtime/TARGET/` next to the running program, then the running program itself when the target is the host, then the cache of the user. With the consent of the user it downloads the runtime (`runtimes.zig`), and the runtime installs only when its signature and its hash are correct.
 3. `windowsProgram` adds the icon, the manifest, and the version as resources (`peres.zig`).
 4. `appbin.buildFor` packs the scripts in a zip with a manifest of the capabilities, and puts the zip in the slot of the program.
 5. `pesign.sign` signs the result when `--sign-cert` is there.

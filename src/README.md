@@ -2,7 +2,7 @@
 
 ztk runs Tk scripts in a window that it draws itself. This folder has the toolkit, the `ztk` program, the web build, and the C library. A script talks to the Tcl commands here. They change a tree of widgets, and each frame turns that tree into a picture.
 
-Most of the core is still in loose files at the top of this folder. The table below puts them in groups by job. The groups are a reading aid: the areas that the tools check are in [tools/modmap.areas](../tools/modmap.areas). [docs/dev/architecture.md](../docs/dev/architecture.md) has the target folders. Its table is older than some files here and does not list them.
+Most of the core is still in loose files at the top of this folder. The table below puts them in groups by job. The groups are a reading aid: the areas that the tools check are in [tools/modmap.areas](../tools/modmap.areas). [docs/dev/architecture.md](../docs/dev/architecture.md) has the target folders.
 
 ## How a click becomes a new picture
 
@@ -41,7 +41,7 @@ To learn the code, read the top comment of `widget.zig`, then all of `widgets/bu
 | Entry points: the program, the module, the Zig API, the web, Android, the Raspberry Pi image, and the C library | `main.zig`, `ztk.zig`, `api.zig`, `web.zig`, `web_ext_none.zig`, `android_main.zig`, `pi.zig`, `libztk.zig`, `libztk_tk.zig`, `abi.zig`, `abi_export.zig`, `backend.zig` |
 | The app, the widget tree, and options | `app.zig`, `widget.zig`, `options.zig`, `optiondb.zig`, `varlink.zig`, `compact.zig`, `stats.zig` |
 | More than one app in a process, `load {} Tk`, and `toplevel -use` | `hub.zig`, `childapp.zig`, `tkload.zig`, `embed.zig`, `xembed.zig` |
-| Events, focus, and the event loop | `dispatch.zig`, `bind.zig`, `focus.zig`, `grab.zig`, `gesture.zig`, `textinput.zig`, `loop.zig`, `chanwake.zig` |
+| Events, focus, and the event loop | `dispatch.zig`, `bind.zig`, `focus.zig`, `grab.zig`, `gesture.zig`, `textinput.zig`, `loop.zig`, `chanwake.zig`, `stopsignal.zig` |
 | Layout and scrolling | `layout.zig`, `pack.zig`, `place.zig`, `grid.zig`, `grid_solve.zig`, `flex.zig`, `flex_solve.zig`, `scroll.zig` |
 | Style, animation, and paint | `style.zig`, `anim.zig`, `animate.zig`, `paint.zig`, `scene.zig`, `path.zig`, `layers.zig`, `record.zig`, `segments.zig` |
 | Images and drawing | `image.zig`, `imagefile.zig`, `icon.zig`, `tkicons.zig`, `photo_ops.zig`, `photo_export.zig`, `photo_list.zig`, `drawcmd.zig`, `scenecmd.zig`, `pdfview.zig` |

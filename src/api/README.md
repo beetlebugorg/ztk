@@ -47,8 +47,8 @@ To add a widget: write its file in `widgets/`, add its class to `classOf` in `sp
 
 ```sh
 zig build test -Dtest-filter="api:"
-zig build bindings
-zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec,webview tools/api-parity.tcl check
+zig build bindings        # writes the Go, Rust, and C files
+zig-out/bin/ztk --headless --exit-after-frames 1 --allow exec,webview tools/api-parity.tcl check
 ```
 
 The tests are in [../tests/api.zig](../tests/api.zig) and [../tests/api2.zig](../tests/api2.zig). The second file also has the tests of the C ABI. The last command fails when a widget, an option, or a command of Tk has no form here and the gaps grow.
