@@ -122,6 +122,36 @@ test "photo: a rectangle far past the photo fills only the photo, in a short tim
     try t.expectEqualStrings("", h.err.items);
 }
 
+test "photo: -data with a byte array gives the pixels and the value of the same text" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The byte array and its text, which `append` makes: a PPM, a PGM, a
+    // PPM of 16 bits, a PNG, and base64 text as bytes.
+    _ = try h.eval(
+        \\set png [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAEklEQVR4nGP4zwAE/4GQ4X8DABpzBH0Cun2NAAAAAElFTkSuQmCC]
+        \\set all [list [binary format a*H* "P6 2 1 255\n" ff00800180fe] [binary format a*H* "P5 2 1 255\n" 80ff] \
+        \\    [binary format a*H* "P6 1 1 65535\n" ffff80000000] $png [binary format a* [binary encode base64 $png]]]
+        \\proc same {b} {
+        \\    set t $b; append t ""; set t [string cat $t ""]
+        \\    image create photo x -data $b; image create photo y -data $t
+        \\    image create photo u; u put $b; image create photo v; v put $t
+        \\    set r [list [expr {[x data] eq [y data]}] [expr {[u data] eq [v data]}] [expr {[x cget -data] eq $t}] [expr {[image width x] > 0}]]
+        \\    # The next load reads the held bytes.
+        \\    x blank; x configure -format {}; lappend r [expr {[x data] eq [y data]}]
+        \\    image delete x y u v
+        \\    return $r
+        \\}
+    );
+    try expectAll(&h, &.{
+        .{ "lmap b $all {same $b}", "{1 1 1 1 1} {1 1 1 1 1} {1 1 1 1 1} {1 1 1 1 1} {1 1 1 1 1}" },
+        .{ "image create photo p -data [lindex $all 0]; list [p get 0 0] [p get 1 0]", "{255 0 128} {1 128 254}" },
+        // Text after bytes, and a file that is too short.
+        .{ "p configure -data \"P6 1 1 255\\nabc\"; list [p cget -data] [p get 0 0]", "{P6 1 1 255\nabc} {97 98 99}" },
+        .{ "list [catch {p configure -data [binary format a*H* \"P6 2 1 255\\n\" ff]} m] $m", "1 {truncated PPM data}" },
+    });
+}
+
 test "photo: data and write give the colors, the PPM, and the PNG of wish 8.6 (#968)" {
     var h: Harness = undefined;
     try h.init();

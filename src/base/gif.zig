@@ -445,6 +445,11 @@ pub fn decodePpm(gpa: std.mem.Allocator, bytes: []const u8) PpmError!Image {
     const h: u32 = @intCast(hd.height);
     const count = @as(usize, w) * h;
     const pixels = try gpa.alloc(u8, count * 4);
+    // Three bytes a pixel, as most PPM files have.
+    if (hd.color and max == 255) {
+        for (0..count) |i| pixels[i * 4 ..][0..4].* = bytes[pos + i * 3 ..][0..3].* ++ .{255};
+        return .{ .width = w, .height = h, .pixels = pixels };
+    }
     for (0..count) |i| {
         const src = bytes[pos + i * chans * per ..];
         for (0..3) |c| {

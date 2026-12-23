@@ -35,6 +35,9 @@ pub const Photo = struct {
     set_h: u32 = 0,
     file: []u8 = &.{},
     data: []u8 = &.{},
+    /// `data` has the bytes of a byte array, and not a text: a text of a
+    /// large picture costs more time than its pixels.
+    data_binary: bool = false,
     /// The options -format and -palette, owned, and -gamma, which Tk keeps
     /// for the dither of a display with few colors: ztk keeps them for
     /// `cget` alone.
@@ -1152,22 +1155,31 @@ fn looksPpm(t: []const u8) bool {
     return t.len >= 3 and t[0] == 'P' and (t[1] == '5' or t[1] == '6') and std.ascii.isWhitespace(t[2]);
 }
 
-fn decodeData(app: *App, it: *ztcl.Interp, text: []const u8, format: []const u8) ztcl.Error!@import("render/renderer.zig").Image {
-    return decodeImage(app, it, try dataBytes(it, text), format, .data, null);
+fn decodeData(app: *App, it: *ztcl.Interp, data: Value, format: []const u8) ztcl.Error!@import("render/renderer.zig").Image {
+    return decodeImage(app, it, try dataBytes(it, data), format, .data, null);
 }
 
 /// The bytes of -data or of `put`: the text itself when it is PPM, as
 /// StringMatchPPM of Tk reads the bytes of the string, else base64 text
 /// or the bytes of a file as a binary string.
-fn dataBytes(it: *ztcl.Interp, text: []const u8) ztcl.Error![]const u8 {
-    const raw = try binaryBytes(it, .{ .str = text });
+fn dataBytes(it: *ztcl.Interp, data: Value) ztcl.Error![]const u8 {
+    const raw = try binaryBytes(it, data);
     if (imagefile.gif.ppmHeader(raw) != null) return raw;
-    return (try base64Lenient(it.alloc(), text)) orelse raw;
+    // A byte of 0x80 or more ends the base64 text, as its character does.
+    return (try base64Lenient(it.alloc(), if (data == .bytes) raw else try it.str(data))) orelse raw;
+}
+
+/// The value of -data of `p`: a copy, since a script can set -data again.
+fn heldData(it: *ztcl.Interp, p: *const Photo) ztcl.Error!Value {
+    const a = it.alloc();
+    const copy = try a.dupe(u8, p.data);
+    return if (p.data_binary) ztcl.value.newBytes(a, copy) else .{ .str = copy };
 }
 
 /// The bytes of a binary string of Tcl: each character below 256 is one
 /// byte. The string keeps the characters as UTF-8.
 pub fn binaryBytes(it: *ztcl.Interp, v: Value) ztcl.Error![]const u8 {
+    if (v == .bytes) return v.bytes.data;
     const t = try it.str(v);
     const out = try it.alloc().alloc(u8, t.len);
     var n: usize = 0;
@@ -1189,15 +1201,20 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     while (k < args.len) : (k += 2) {
         const name = try photoOption(it, try it.str(args[k]));
         if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
+        if (std.mem.eql(u8, name, "-data")) {
+            const raw = args[k + 1] == .bytes;
+            const data = try gpa.dupe(u8, if (raw) args[k + 1].bytes.data else try it.str(args[k + 1]));
+            gpa.free(p.data);
+            p.data = data;
+            p.data_binary = raw;
+            data_set = true;
+            continue;
+        }
         const v = try it.str(args[k + 1]);
         if (std.mem.eql(u8, name, "-file")) {
             gpa.free(p.file);
             p.file = try gpa.dupe(u8, v);
             file_set = true;
-        } else if (std.mem.eql(u8, name, "-data")) {
-            gpa.free(p.data);
-            p.data = try gpa.dupe(u8, v);
-            data_set = true;
         } else if (std.mem.eql(u8, name, "-width") or std.mem.eql(u8, name, "-height")) {
             const n = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return options.notInt(it, v);
             const c: u32 = @intCast(std.math.clamp(n, 0, 8192));
@@ -1246,7 +1263,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
         .none => {},
         .data => if (tcl9) {
             // Tk 9: the formats of files, then the list format.
-            const img = try stringImage9(app, it, .{ .str = p.data }, format, &meta);
+            const img = try stringImage9(app, it, try heldData(it, p), format, &meta);
             pixelGpa(app).free(p.pixels);
             p.pixels = img.pixels;
             p.width = img.width;
@@ -1254,7 +1271,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
         } else {
             // -data is base64 text, or the bytes of the file as a binary
             // string, as in Tk 8.6.
-            try loadPng(app, it, p, try dataBytes(it, p.data), format, .data, null);
+            try loadPng(app, it, p, try dataBytes(it, try heldData(it, p)), format, .data, null);
         },
         .file => {
             // The file comes through `open`, so the file capability and
@@ -1320,7 +1337,7 @@ fn photoCget(it: *ztcl.Interp, p: *Photo, given: []const u8) ztcl.Error!Value {
     const a = it.alloc();
     const name = try photoOption(it, given);
     if (std.mem.eql(u8, name, "-file")) return .{ .str = try a.dupe(u8, p.file) };
-    if (std.mem.eql(u8, name, "-data")) return .{ .str = try a.dupe(u8, p.data) };
+    if (std.mem.eql(u8, name, "-data")) return heldData(it, p);
     if (std.mem.eql(u8, name, "-width")) return .{ .int = p.set_w };
     if (std.mem.eql(u8, name, "-height")) return .{ .int = p.set_h };
     if (std.mem.eql(u8, name, "-density")) return .{ .int = p.density };
@@ -1507,8 +1524,7 @@ fn badSubOption(it: *ztcl.Interp, word: []const u8, allowed: []const []const u8)
 fn stringImage9(app: *App, it: *ztcl.Interp, data: Value, format: []const u8, meta: ?*imagefile.gif.Meta) ztcl.Error!@import("render/renderer.zig").Image {
     if (format.len == 0 or photo_list.isDefault(format)) {
         if (format.len > 0) return listImage(app, it, data, format);
-        const text = try it.str(data);
-        const bytes = try dataBytes(it, text);
+        const bytes = try dataBytes(it, data);
         // Data that a format of files knows by its start keeps the error
         // of its reader.
         const known = imagefile.gif.isGif(bytes) or imagefile.gif.ppmHeader(bytes) != null or std.mem.startsWith(u8, bytes, "\x89PNG");
@@ -1517,7 +1533,7 @@ fn stringImage9(app: *App, it: *ztcl.Interp, data: Value, format: []const u8, me
         return listImage(app, it, data, null);
     }
     try checkFormat(it, format, .data);
-    return decodeImage(app, it, try dataBytes(it, try it.str(data)), format, .data, meta);
+    return decodeImage(app, it, try dataBytes(it, data), format, .data, meta);
 }
 
 fn listImage(app: *App, it: *ztcl.Interp, data: Value, format: ?[]const u8) ztcl.Error!@import("render/renderer.zig").Image {
@@ -1637,10 +1653,11 @@ fn putPhoto(app: *App, it: *ztcl.Interp, p: *Photo, name: []const u8, argv: []co
 /// or bytes, or a list of rows of colors. The caller frees the pixels
 /// with `pixelGpa`.
 fn stringImage8(app: *App, it: *ztcl.Interp, src: Value, format: ?[]const u8) ztcl.Error!@import("render/renderer.zig").Image {
+    if (src == .bytes and imagefile.gif.ppmHeader(src.bytes.data) != null) return decodeData(app, it, src, format orelse "");
     const text = try it.str(src);
     const as_list = it.list(src) catch null;
     if (format != null or as_list == null or !colorRows(it, as_list.?)) {
-        if (decodeData(app, it, text, format orelse "")) |img| return img else |e| {
+        if (decodeData(app, it, src, format orelse "")) |img| return img else |e| {
             // Data that no format reads is a list of colors: `put
             // {{blahgle}}` gives the error of the color. Text that starts
             // as a PPM header keeps the error of the PPM reader
