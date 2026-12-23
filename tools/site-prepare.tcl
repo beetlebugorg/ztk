@@ -40,12 +40,21 @@
 #   docs/site/shots/, shots/, looks/, samples/, sheets/, and why/, a line "PATH W H",
 #   with PATH from the top of the checkout.
 #
-# It prints one line for each step.
+# It prints one line for each step, at its end, with the seconds that the
+# step took, so the log of a run shows where its time goes.
 
 set root [file dirname [file dirname [file normalize [info script]]]]
 set out [file normalize [expr {[llength $argv] ? [lindex $argv 0] : [file join $root zig-out fm]}]]
 set ztk [info nameofexecutable]
 cd $root
+
+# The line of a step, with its seconds since the line before.
+set stepStart [clock milliseconds]
+proc say {text} {
+    set now [clock milliseconds]
+    puts "site-prepare: $text ([format %.1f [expr {($now - $::stepStart) / 1000.0}]] s)"
+    set ::stepStart $now
+}
 
 proc fail {message} {
     # stdout first: in a log the message comes after the lines before it.
@@ -94,7 +103,7 @@ foreach scheme {light dark} {
     ztk --scale 2 {*}[expr {$scheme eq "dark" ? "--dark" : ""}] --allow file,channels,event \
         tools/ref-looks.tcl [file join $out looks.txt] [file join $out looks] $scheme
 }
-puts "site-prepare: pages.json, looks/"
+say "pages.json, looks/"
 
 # changes.tsv: the name of each entry of changes/, the time (ISO-8601
 # UTC) of the commit that added it, or now when git has none. The site
@@ -114,7 +123,7 @@ puts $fh [join $rows \n]
 close $fh
 
 # The samples, in each look.
-puts [ztk --allow exec,file,channels,event,interp tools/samples.tcl [file join $out samples]]
+say [ztk --allow exec,file,channels,event,interp tools/samples.tcl [file join $out samples]]
 file rename -force [file join $out samples boxes.txt] [file join $out boxes.txt]
 
 # The contact sheets. The cursor shapes are the names of the enum Cursor
@@ -138,7 +147,7 @@ foreach scheme {light dark} {
 }
 file delete $cursors
 file rename -force [file join $out sheets cells.txt] [file join $out sheets.txt]
-puts "site-prepare: sheets/"
+say "sheets/"
 
 # The bytes of a picture.
 proc bytes {path} {
@@ -188,18 +197,18 @@ foreach p [ztcl::json parse [readFile [file join $out pages.json]]] {
 if {[llength $bad]} {
     fail "pictures with the same pixels and no note that says why:\n[join $bad \n]"
 }
-puts "site-prepare: no picture with the same pixels as another and no note"
+say "no picture with the same pixels as another and no note"
 
 # The pictures that the build makes, with the cache of tools/pictures.py.
 set python [expr {[auto_execok python3] ne "" ? "python3" : "python"}]
 if {[catch {exec $python -I tools/pictures.py [file join $out shots] 2>@1} text]} { fail "tools/pictures.py failed:\n$text" }
-puts "site-prepare: shots/, [lindex [split [string trim $text] \n] end]"
+say "shots/, [lindex [split [string trim $text] \n] end]"
 # The pictures of the row "On the desktop": each app in the window frame
 # of the theme, made by the ztk of the build (tools/desk-shots.tcl).
 if {[catch {exec $ztk --headless --allow exec,file,channels,env tools/desk-shots.tcl [file join $out shots] $ztk 2>@1} text]} {
     fail "tools/desk-shots.tcl failed:\n$text"
 }
-puts "site-prepare: shots/, the pictures of the desktop apps"
+say "shots/, the pictures of the desktop apps"
 # The pictures of the page Themes (docs/themes.md): the window of
 # examples/theme-gallery.tcl in each theme of ztk::style themes, light and
 # dark, at a scale of 2, as theme-NAME-SCHEME.png.
@@ -212,12 +221,12 @@ foreach theme [ztk::style themes] {
         }
     }
 }
-puts "site-prepare: shots/, the pictures of [llength [ztk::style themes]] themes"
+say "shots/, the pictures of [llength [ztk::style themes]] themes"
 # The still pictures of the apps of the site that run from a bundle
 # (build-docs.py APPS): NAME-live-SCHEME.png.
 foreach {name still} [list observe examples/observe-mock/shots/observe-overview-live vector [file join $out shots vector]] {
     if {[set m [missing $name]] ne ""} {
-        puts "site-prepare: no still of $name: this ztk has no [join $m {, }]"
+        say "no still of $name: this ztk has no [join $m {, }]"
         continue
     }
     foreach scheme {light dark} {
@@ -261,7 +270,7 @@ puts $fh "runs\t7"
 puts $fh "sha\t[string range [lindex $sums 0] 0 15]"
 close $fh
 file rename -force [file join $why values.tsv] [file join $out why.tsv]
-puts "site-prepare: why/, why.tsv"
+say "why/, why.tsv"
 
 # The web build (zig build wasm) as play/, and each app of the site that
 # runs from a bundle as apps/NAME/ (build-docs.py APPS and bundle_apps):
@@ -281,7 +290,7 @@ if {[file isfile zig-out/web/ztk.wasm]} {
         vector examples/vector {} vector.css
     } {
         if {[set m [missing $name]] ne ""} {
-            puts "site-prepare: no app $name: this ztk has no [join $m {, }]"
+            say "no app $name: this ztk has no [join $m {, }]"
             continue
         }
         set dest [file normalize [file join $out apps $name]]
@@ -294,9 +303,9 @@ if {[file isfile zig-out/web/ztk.wasm]} {
         file delete -force [file join $dest fonts]
         file copy -force [file join $dir $css] [file join $dest app.css]
     }
-    puts "site-prepare: play/, apps/"
+    say "play/, apps/"
 } else {
-    puts "site-prepare: no zig-out/web/ztk.wasm (zig build wasm): play/ and apps/ stay empty"
+    say "no zig-out/web/ztk.wasm (zig build wasm): play/ and apps/ stay empty"
 }
 
 # The API index for agents: each command, and each widget command with
@@ -307,7 +316,7 @@ if {[catch {exec $ztk --headless --exit-after-frames 1 [file join $root tools ap
 set fh [open [file join $out api.json] w]
 puts $fh $json
 close $fh
-puts "site-prepare: api.json"
+say "api.json"
 
 # The Ember guide (tools/guide/run.tcl): the guide as HTML, its letter
 # and poster PDFs, and the tokens, for the page design/ of the site. The
@@ -354,7 +363,7 @@ if {$ztclProg ne "" && $chromeProg ne ""} {
     if {[info exists ::env(SITE_GUIDE)] && $::env(SITE_GUIDE) eq "optional"} {
         # Empty files at the paths of the guide keep the links of the
         # pages whole. The land check deletes the site after its checks.
-        puts "site-prepare: no Ember guide: no ztcl program (ZTCL) or no Chromium (CHROME); empty files in guide/"
+        say "no Ember guide: no ztcl program (ZTCL) or no Chromium (CHROME); empty files in guide/"
         file delete -force $guide
         file mkdir [file join $guide fonts] [file join $guide shots]
         foreach f {guide-letter.html guide-poster.html ember-guide-letter.pdf ember-guide-poster.pdf ember.tokens.json ember.light.tokens.json ember.dark.tokens.json ember.sets.tokens.json ember.spec.json hero-light.png hero-dark.png} {
@@ -371,7 +380,7 @@ if {![info exists noGuide]} {
     foreach f {guide-letter.html guide-poster.html ember-guide-letter.pdf ember-guide-poster.pdf ember.tokens.json ember.light.tokens.json ember.dark.tokens.json ember.sets.tokens.json ember.spec.json hero-light.png hero-dark.png fonts shots} {
         file copy [file join tools guide out $f] $guide
     }
-    puts "site-prepare: the Ember guide in guide/"
+    say "the Ember guide in guide/"
 }
 
 # The extension of the search panel (docs/site/search-ext.tcl) with its
@@ -406,7 +415,7 @@ puts -nonewline $fh [readFile docs/site/ref-widget.tcl]
 puts -nonewline $fh [readFile docs/site/langopt.tcl]
 puts -nonewline $fh [readFile docs/site/search-ext.tcl]
 close $fh
-puts "site-prepare: ztk-search.tcl, [llength $widgets] widgets, [llength $samples] samples, [expr {[llength $make] / 2}] live"
+say "ztk-search.tcl, [llength $widgets] widgets, [llength $samples] samples, [expr {[llength $make] / 2}] live"
 
 # The size of a PNG file, from its IHDR chunk.
 proc pngSize {path} {
@@ -440,5 +449,5 @@ foreach f [concat [lsort [glob -nocomplain docs/site/shots/*.png]] [pngs [file j
 set fh [open [file join $out sizes.txt] w]
 puts -nonewline $fh [join $lines \n]\n
 close $fh
-puts "site-prepare: sizes.txt, [llength $lines] pictures"
+say "sizes.txt, [llength $lines] pictures"
 exit
