@@ -257,6 +257,8 @@ pub const Data = struct {
     enter_cell: ?Cell = null,
     cell_focus: ?Cell = null,
     cell_anchor: ?Cell = null,
+    /// The column of the anchor was given as `#N`: its value has that form.
+    cell_anchor_num: bool = false,
     /// The place of the last key or click, and a flag that is true in a
     /// drag that selects (Tk 9.1, `treeview_nav.zig`).
     nav: ?nav9.Spot = null,

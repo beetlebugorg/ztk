@@ -3,7 +3,7 @@
 //! The bindings call `::ztk::priv::text action window ?args?`. Each
 //! action follows the bindings of `text.tcl` of Tk 8.6 as the manual
 //! page `text.n` gives them: a click puts the mark `insert` at the
-//! character under the pointer and sets the mark `tk::anchor1`, a drag
+//! gap between two characters nearest to the pointer and sets the mark `tk::anchor1`, a drag
 //! and a click with Shift select from the anchor, a double click selects
 //! a word segment of UAX #29, and a triple click selects a line. A drag
 //! after them starts at the anchor, which moves with the edits of the
@@ -152,7 +152,7 @@ var goal_pos: Pos = .{};
 fn moved(w: *Widget, p: Pos, select: bool) void {
     if (select) {
         // With no selection, it starts at the caret (tk::TextKeySelect).
-        if (selRange(w) == null) setMark(w, insertPos(w));
+        if (selRange(w) == null or text.data(w).buf.getMark(anchor_mark) == null) setMark(w, insertPos(w));
         setSel(w, anchorPos(w), p);
     } else if (selRange(w) != null) setSel(w, p, p);
     setInsert(w, p);
@@ -169,8 +169,8 @@ fn placeOf(w: *Widget, proc: []const u8, args: []const []const u8) ztcl.Error!Po
     for (args, words[2..]) |x, *v| v.* = .{ .str = x };
     const r = try it.evalTopWords(words);
     if (!w.live()) return .{};
-    const p = try text.getIndex(w, it, r);
-    return if (p.line >= text.data(w).buf.lineCount()) text.data(w).buf.last() else p;
+    // The place can be `end`: a selection then has the last newline too.
+    return text.getIndex(w, it, r);
 }
 
 /// The end of the word at the caret or after it. Tk 9.1 moves to the start
@@ -221,8 +221,9 @@ fn doMove(w: *Widget, how: Move, select: bool) ztcl.Error!void {
             const np = textview.moveLines(w, p, n, goal_x);
             // A move down from the last display line goes to its end, as
             // tk::TextUpDownLine does when the new index is `end`
-            // (textMark-6.6, in a peer with -endline).
-            if (n > 0 and std.meta.eql(textview.displayEdge(w, np, false), textview.displayEdge(w, p, false))) break :blk textview.displayEdge(w, p, true);
+            // (textMark-6.6, in a peer with -endline), and a move up from
+            // the first one goes to its start.
+            if (std.meta.eql(textview.displayEdge(w, np, false), textview.displayEdge(w, p, false))) break :blk textview.displayEdge(w, p, n > 0);
             break :blk np;
         },
     };
@@ -313,6 +314,21 @@ var drag: struct {
     moved: bool = false,
     x: i64 = 0,
 } = .{};
+
+/// The gap between two characters that is nearest to a point: the one
+/// after the character under the point, for a point on its second half
+/// (tk::TextClosestGap). In right-to-left text the second half is left.
+fn gapAt(w: *Widget, x: i64, y: i64) ztcl.Error!Pos {
+    const it = w.app.it;
+    const p = text.nearestChar(w, x, y);
+    const box = try it.list(try textview.cmdBox(w, it, p, false));
+    if (box.len != 4 or y < try it.int(box[1])) return p;
+    const half = @divTrunc(try it.int(box[2]), 2);
+    const second = x - try it.int(box[0]) >= half;
+    if (second == textview.rtlAt(w, p)) return p;
+    const next = text.data(w).buf.forward(p, 1);
+    return if (next.line >= text.data(w).buf.lineCount()) p else next;
+}
 
 /// Puts the caret and the anchor at the gap `p` for a click at `x`.
 fn pressAt(w: *Widget, p: Pos, x: i64) void {
@@ -411,7 +427,8 @@ fn emacsEdit(w: *Widget, key: Emacs) ztcl.Error!void {
         .@"M-d" => .{ at, try nextWord(w, false) },
         else => .{ try prevWord(w), at },
     };
-    if (!w.live() or !r[0].lt(r[1])) return;
+    // The last newline stays.
+    if (!w.live() or !r[0].lt(r[1]) or r[0].eql(buf.last())) return;
     var b: [2][48]u8 = undefined;
     const a = it.alloc();
     const words = [2][]const u8{ try a.dupe(u8, index.format(&b[0], buf, r[0])), try a.dupe(u8, index.format(&b[1], buf, r[1])) };
@@ -441,14 +458,14 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     } else .{ 0, 0 };
     switch (act) {
         .press => {
-            const p = text.nearestChar(w, xy[0], xy[1]);
+            const p = try gapAt(w, xy[0], xy[1]);
             separator(w);
             if (selRange(w) != null) setSel(w, p, p);
             pressAt(w, p, xy[0]);
             _ = try it.eval(try std.fmt.allocPrint(a, "focus {{{s}}}", .{w.path}));
         },
         .drag, .shift => {
-            const p = text.nearestChar(w, xy[0], xy[1]);
+            const p = try gapAt(w, xy[0], xy[1]);
             if (act == .shift) {
                 resetAnchor(w, p);
                 drag.mode = .char;
@@ -457,7 +474,7 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
             textview.see(w, p);
         },
         .double, .triple => {
-            const p = text.nearestChar(w, xy[0], xy[1]);
+            const p = try gapAt(w, xy[0], xy[1]);
             if (drag.widget != w) pressAt(w, p, xy[0]);
             drag.mode = if (act == .double) .word else .line;
             selectTo(w, p, xy[0]);
@@ -491,7 +508,7 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
                 const p = insertPos(w);
                 if (act == .backspace) {
                     if (p.line != 0 or p.ch != 0) text.deleteText(w, d.buf.prevCluster(p), p);
-                } else text.deleteText(w, p, d.buf.nextCluster(p));
+                } else if (!p.eql(d.buf.last())) text.deleteText(w, p, d.buf.nextCluster(p));
             }
             textview.see(w, insertPos(w));
         },
@@ -531,7 +548,7 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
         // to the other stack, as in Tk (ztk#2524).
         .undo, .redo => {
             const v = options.get(w, "-undo").value;
-            if (v == .boolean and v.boolean) _ = try text.undoStep(w, act == .redo);
+            if (v == .boolean and v.boolean) try text.undoKey(w, act == .redo);
         },
         .separator => separator(w),
         .focusin => restartCaret(w),

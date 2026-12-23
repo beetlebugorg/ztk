@@ -249,6 +249,7 @@ pub fn cellselection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Err
         .anchor => {
             if (args.len == 0) {
                 const c = d.cell_anchor orelse return Value.empty;
+                if (!d.cell_anchor_num) return cellValue(it, d, c);
                 const shown = try tv.shownCols(w, a);
                 const k = std.mem.indexOfScalar(usize, shown, c.col) orelse return cellValue(it, d, c);
                 const col = try std.fmt.allocPrint(a, "#{d}", .{k + @intFromBool(shown[0] != 0)});
@@ -256,6 +257,7 @@ pub fn cellselection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Err
             }
             d.cell_anchor = if ((try it.str(args[0])).len == 0) null else try parseCell(w, it, args[0]);
             d.anchor = if (d.cell_anchor) |c| c.item else null;
+            if (d.cell_anchor != null) d.cell_anchor_num = std.mem.startsWith(u8, try it.str((try it.list(args[0]))[1]), "#");
             return Value.empty;
         },
         .has, .includes => {

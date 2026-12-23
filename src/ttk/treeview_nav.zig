@@ -48,7 +48,9 @@ const option_mask = 16;
 pub const Spot = struct { item: *Item, col: ?usize = null };
 
 /// A place that a key moves to: an item by its id, and a display column.
-const Place = struct { id: []const u8, col: ?usize };
+/// `named`: the column goes to a subcommand by its id, as Tk gives the
+/// column of `cellfocus` back.
+const Place = struct { id: []const u8, col: ?usize, named: bool = false };
 
 pub fn cellMode(w: *const Widget) bool {
     return std.mem.eql(u8, tv.optText(w, "-selecttype"), "cell");
@@ -95,8 +97,11 @@ fn colText(it: *ztcl.Interp, col: usize) ztcl.Error![]const u8 {
     return std.fmt.allocPrint(it.alloc(), "#{d}", .{col});
 }
 
-fn cellText(it: *ztcl.Interp, at: Place) ztcl.Error![]const u8 {
-    return listOf(it, &.{ at.id, try colText(it, at.col.?) });
+fn cellText(w: *Widget, it: *ztcl.Interp, at: Place) ztcl.Error![]const u8 {
+    const d = tv.data(w);
+    const k = at.col.?;
+    const name = if (at.named and k > 0 and k <= d.display.items.len) try it.alloc().dupe(u8, d.cols.items[d.display.items[k - 1]].id) else try colText(it, k);
+    return listOf(it, &.{ at.id, name });
 }
 
 /// The number of the first display column: 0 for the tree column, or 1.
@@ -116,7 +121,7 @@ fn current(w: *Widget, it: *ztcl.Interp, extend: bool) ztcl.Error!Place {
     const cells = cellMode(w);
     if (extend) if (d.nav) |n| if (!cells or n.col != null) return .{ .id = try a.dupe(u8, n.item.id), .col = if (cells) n.col else null };
     if (cells) {
-        if (d.cell_focus) |c| return .{ .id = try a.dupe(u8, c.item.id), .col = tv.displayNumber(w, c.col) };
+        if (d.cell_focus) |c| return .{ .id = try a.dupe(u8, c.item.id), .col = tv.displayNumber(w, c.col), .named = true };
     } else if (d.focus != null and d.cell_focus == null) return .{ .id = try a.dupe(u8, d.focus.?.id), .col = null };
     return .{ .id = try run(w, it, &.{ "identifier", "", "0" }), .col = if (cells) firstCol(w) else null };
 }
@@ -141,7 +146,7 @@ fn pageCol(w: *Widget, right: bool) ztcl.Error!usize {
     var x: i64 = 0;
     var pick: usize = if (right) 0 else firstCol(w);
     for (cols, firstCol(w)..) |c, k| {
-        const end = x + d.cols.items[c].w;
+        const end = x + d.cols.items[c].width;
         if (right and end > hi) break;
         pick = k;
         if (!right and x >= lo) break;
@@ -201,6 +206,7 @@ fn keyNav(w: *Widget, it: *ztcl.Interp, f: Fn, op: Op) ztcl.Error!void {
         .scroll_left, .scroll_right, .scroll_up, .scroll_down => return pageNav(w, it, f),
     }
     if (cells) at.col = col;
+    at.named = false;
     if (at.id.len > 0) try select(w, it, at, op);
 }
 
@@ -214,8 +220,9 @@ fn pageNav(w: *Widget, it: *ztcl.Interp, f: Fn) ztcl.Error!void {
     const box = try it.list(.{ .str = try run(w, it, if (cells) &.{ "bbox", at.id, try colText(it, at.col.?) } else &.{ "bbox", at.id }) });
     const seen = box.len == 4;
     const y_axis = f == .scroll_up or f == .scroll_down;
-    if (!seen and y_axis) {
-        at.id = try pageItem(w, it, f == .scroll_down);
+    const to_edge = f == .page_top or f == .page_bottom;
+    if (to_edge or (!seen and y_axis)) {
+        at.id = try pageItem(w, it, f == .scroll_down or f == .page_bottom);
         if (at.id.len > 0) try select(w, it, at, .moveto);
         return;
     }
@@ -227,7 +234,10 @@ fn pageNav(w: *Widget, it: *ztcl.Interp, f: Fn) ztcl.Error!void {
     if (edge) {
         if (y_axis) {
             at.id = if (back) try run(w, it, &.{ "identifier", "", "first" }) else try endItem(w, it, true);
-        } else if (cells) at.col = if (back) firstCol(w) else lastCol(w);
+        } else if (cells) {
+            at.col = if (back) firstCol(w) else lastCol(w);
+            at.named = false;
+        }
     } else {
         _ = try run(w, it, &.{ if (y_axis) "yview" else "xview", "scroll", if (back) "-1" else "1", "pages" });
         if (seen) {
@@ -240,6 +250,7 @@ fn pageNav(w: *Widget, it: *ztcl.Interp, f: Fn) ztcl.Error!void {
             } else if (cells) {
                 const c = try run(w, it, &.{ "identify", "column", xs, ys });
                 at.col = std.fmt.parseInt(usize, std.mem.trimStart(u8, c, "#"), 10) catch return;
+                at.named = false;
             }
         }
     }
@@ -266,7 +277,7 @@ fn select(w: *Widget, it: *ztcl.Interp, at: Place, op: Op) ztcl.Error!void {
 /// and with it the place is the anchor too.
 fn browseTo(w: *Widget, it: *ztcl.Interp, at: Place, how: ?[]const u8) ztcl.Error!void {
     if (at.col) |c| {
-        const cell = try cellText(it, at);
+        const cell = try cellText(w, it, at);
         if (how) |h| {
             _ = try run(w, it, &.{ "cellselection", "anchor", cell });
             _ = try run(w, it, &.{ "cellselection", h, try listOf(it, &.{cell}) });
@@ -289,7 +300,7 @@ fn extendTo(w: *Widget, it: *ztcl.Interp, at: Place, how: []const u8) ztcl.Error
     const anchor = try run(w, it, &.{ name, "anchor" });
     if (anchor.len == 0) return browseTo(w, it, at, how);
     if (at.col) |c| {
-        _ = try run(w, it, &.{ name, how, anchor, try cellText(it, at) });
+        _ = try run(w, it, &.{ name, how, anchor, try cellText(w, it, at) });
         _ = try run(w, it, &.{ "see", at.id, try colText(it, c) });
     } else {
         _ = try run(w, it, &.{ name, how, anchor, at.id });
@@ -340,7 +351,7 @@ fn focusId(w: *Widget, it: *ztcl.Interp) ztcl.Error!?Place {
     const d = tv.data(w);
     if (cellMode(w)) {
         const c = d.cell_focus orelse return null;
-        return .{ .id = try it.alloc().dupe(u8, c.item.id), .col = tv.displayNumber(w, c.col) };
+        return .{ .id = try it.alloc().dupe(u8, c.item.id), .col = tv.displayNumber(w, c.col), .named = true };
     }
     const f = d.focus orelse return null;
     if (d.cell_focus != null) return null;
@@ -353,7 +364,7 @@ fn invoke(w: *Widget, it: *ztcl.Interp, at: Place) ztcl.Error!void {
     if (!try isTrue(w, it, &.{ "haschildren", at.id })) return select(w, it, at, .choose);
     try toggleOpen(w, it, at.id);
     if (!w.live() or !try isTrue(w, it, &.{ "exists", at.id })) return;
-    _ = if (at.col != null) try run(w, it, &.{ "cellfocus", try cellText(it, at) }) else try run(w, it, &.{ "focus", at.id });
+    _ = if (at.col != null) try run(w, it, &.{ "cellfocus", try cellText(w, it, at) }) else try run(w, it, &.{ "focus", at.id });
 }
 
 /// Selects a whole row, or in the cell mode a whole column, with the
@@ -367,11 +378,11 @@ fn selectLine(w: *Widget, it: *ztcl.Interp, column: ?usize) ztcl.Error!void {
         const first = try endItem(w, it, false);
         const last = try endItem(w, it, true);
         if (first.len == 0) return;
-        _ = try run(w, it, &.{ "cellselection", "set", "-nohidden", "-recurse", try cellText(it, .{ .id = first, .col = c }), try cellText(it, .{ .id = last, .col = c }) });
+        _ = try run(w, it, &.{ "cellselection", "set", "-nohidden", "-recurse", try cellText(w, it, .{ .id = first, .col = c }), try cellText(w, it, .{ .id = last, .col = c }) });
     } else if (at.id.len == 0) {
         return;
     } else if (cells) {
-        _ = try run(w, it, &.{ "cellselection", "set", "-nohidden", try cellText(it, .{ .id = at.id, .col = firstCol(w) }), try cellText(it, .{ .id = at.id, .col = lastCol(w) }) });
+        _ = try run(w, it, &.{ "cellselection", "set", "-nohidden", try cellText(w, it, .{ .id = at.id, .col = firstCol(w) }), try cellText(w, it, .{ .id = at.id, .col = lastCol(w) }) });
     } else _ = try run(w, it, &.{ "selection", "set", try listOf(it, &.{at.id}) });
 }
 
@@ -401,7 +412,8 @@ pub fn key(w: *Widget, it: *ztcl.Interp, name: []const u8, state: i64) ztcl.Erro
         .prior, .next => {
             const back = k == .prior;
             const f: Fn = if (ctrl) (if (shift) (if (back) .page_left else .page_right) else (if (back) .page_top else .page_bottom)) else if (shift or alt) (if (back) .scroll_left else .scroll_right) else (if (back) .scroll_up else .scroll_down);
-            try keyNav(w, it, f, .moveto);
+            // With Control the column keeps its id, as in PageNav of Tk.
+            if (ctrl and !shift) try pageNav(w, it, f) else try keyNav(w, it, f, .moveto);
         },
         .@"return" => {
             if (ctrl) return;
@@ -477,7 +489,7 @@ pub fn drag(w: *Widget, it: *ztcl.Interp, x0: i64, y0: i64) ztcl.Error!void {
     const same = if (d.nav) |n| n.item == hit.item else false;
     const browse = std.mem.eql(u8, tv.optText(w, "-selectmode"), "browse");
     if (at.col != null) {
-        const cell = try cellText(it, at);
+        const cell = try cellText(w, it, at);
         if (browse) {
             _ = try run(w, it, &.{ "cellselection", "set", try listOf(it, &.{cell}) });
             _ = try run(w, it, &.{ "cellfocus", cell });

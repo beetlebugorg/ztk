@@ -1067,6 +1067,11 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     return true;
 }
 
+/// `<<Undo>>` and `<<Redo>>`: with Tcl 9 the marks of the ranges go too.
+pub fn undoKey(w: *Widget, redo: bool) ztcl.Error!void {
+    if (try undoStep(w, redo) and w.app.it.tcl9() and w.live()) _ = try undoRanges(w);
+}
+
 /// Edits the text with the actions of a compound action. Gives the place
 /// after the last edit, or null when a wrapped command destroyed `w`.
 ///
@@ -1113,11 +1118,12 @@ fn replay(w: *Widget, group: []const undo_mod.Action, redo: bool) ztcl.Error!?Po
             // own wrapping.
             const p = data(w).buf.clamp(act.pos);
             if (ins) {
-                at = try insertText(w, p, act.text);
+                _ = try insertText(w, p, act.text);
             } else {
                 deleteRange(w, p, data(w).buf.clamp(act.end()));
-                at = p;
             }
+            // The place is an index of the text after the edit.
+            at = data(w).buf.clamp(if (ins) act.end() else act.pos);
         }
         if (w.app.it.tcl9()) {
             try undoMarks(w, act);

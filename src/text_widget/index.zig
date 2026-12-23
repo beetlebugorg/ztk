@@ -70,9 +70,10 @@ fn displayStep(c: Ctx, p0: Pos, n: i64, skip: Skip) Pos {
         }
         // A display index forward lands on a character that shows, as in
         // Tk: `1.0 + 0 displaychars` of an elided 1.0 is the first shown
-        // character (textDisp-32.2).
+        // character (textDisp-32.2), and `display chars` passes the
+        // embeds there too (ztk#2522).
         if (skip != .embeds) {
-            while (p.lt(buf.end()) and c.hidden.?(c.ptr, p, .elided)) p = buf.forward(p, 1);
+            while (p.lt(buf.end()) and c.hidden.?(c.ptr, p, skip)) p = buf.forward(p, 1);
         }
     } else {
         while (k > 0 and buf.start().lt(p)) {
