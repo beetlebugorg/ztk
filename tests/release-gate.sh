@@ -72,9 +72,21 @@ if command -v tclsh > /dev/null; then
 #!/bin/sh
 echo "$*" >> "$FAKE_LOG"
 case "$1 $2" in
-"release view") echo "$FAKE_DRAFT" ;;
+"release view")
+    case "$*" in
+    *"--json assets"*)
+        # The files of the draft and the uploaded ones, with their sha256.
+        # FAKE_SWAP names a file that has another digest at each look, and
+        # FAKE_SWAP_AFTER one that has it after the publish.
+        for f in "$FAKE_REL"/* "$FAKE_UP"/*; do
+            [ -f "$f" ] || continue; n=$(basename "$f"); d=$( (sha256sum "$f" 2>/dev/null || shasum -a 256 "$f") | cut -d" " -f1)
+            if [ "$n" = "$FAKE_SWAP" ] || { [ "$n" = "$FAKE_SWAP_AFTER" ] && grep -q -- "--draft=false" "$FAKE_LOG"; }; then d=0000; fi
+            echo "$n sha256:$d"
+        done ;;
+    *) echo "$FAKE_DRAFT" ;;
+    esac ;;
 "release download") while [ $# -gt 0 ]; do [ "$1" = -D ] && d=$2; shift; done; cp "$FAKE_REL"/* "$d"/ ;;
-"release upload") ;;
+"release upload") shift 3; for f in "$@"; do case "$f" in -*) break ;; esac; cp "$f" "$FAKE_UP"/; done ;;
 "release edit") ;;
 "api repos/beetlebugorg/ztk/commits/v1.0.0") echo "$FAKE_COMMIT" ;;
 "api repos/beetlebugorg/ztk/compare/"*) c=${2#*compare/}; c=${c%...main}
@@ -126,7 +138,10 @@ FAKE
     T=$(tagged :)
     T2=$(tagged "echo 'const a = 2;' > src/a.zig")
     T3=$(tagged "echo '// extra' >> bindings/go/w.go")
-    sign() { draft=$1; shift; FAKE_DRAFT=$draft PATH="$bin:$PATH" TMPDIR=$tmp tclsh "$tmp/tree/tools/release-sign.tcl" 1.0.0 "$@" > "$tmp/sign.out" 2>&1; }
+    export FAKE_UP=$tmp/up FAKE_SWAP= FAKE_SWAP_AFTER=
+    # Append mode: on Windows tclsh and the programs that it starts each
+    # write at their own offset of the file and overwrite each other.
+    sign() { rm -rf "$FAKE_UP"; mkdir "$FAKE_UP"; : > "$tmp/sign.out"; draft=$1; shift; FAKE_DRAFT=$draft PATH="$bin:$PATH" TMPDIR=$tmp tclsh "$tmp/tree/tools/release-sign.tcl" 1.0.0 "$@" >> "$tmp/sign.out" 2>&1; }
     : > "$FAKE_LOG"
     sign true --dry --key-cmd "echo $secret" && ok "release-sign --dry" || bad "release-sign --dry: $(tail -5 "$tmp/sign.out")"
     grep -q "the tag v1.0.0 is the commit $FAKE_COMMIT" "$tmp/sign.out" && ok "the commit of the tag is shown" || bad "the commit of the tag is not shown"
@@ -147,6 +162,12 @@ FAKE
     (FAKE_COMMIT=$T FAKE_TAGGED=$T FAKE_ONMAIN=; export FAKE_COMMIT FAKE_TAGGED FAKE_ONMAIN; sign true --dry --key-cmd "echo $secret") && bad "a commit whose parent is off main passes" || ok "a commit whose parent is off main stops"
     (FAKE_ONMAIN=; export FAKE_ONMAIN; sign true --dry --key-cmd "echo $secret") && bad "a commit off main passes" || ok "a commit off main with no parent stops"
     (FAKE_TAGGED=1111111111111111111111111111111111111111 ; export FAKE_TAGGED; sign true --dry --key-cmd "echo $secret") && bad "an attestation of another commit passes" || ok "an attestation of another commit stops"
+    : > "$FAKE_LOG"
+    (FAKE_SWAP=SHA256SUMS; export FAKE_SWAP; sign true --dry --key-cmd "echo $secret") && bad "a draft that changes during a dry run passes" || ok "a draft that changes during a dry run stops"
+    : > "$FAKE_LOG"
+    (FAKE_SWAP=ztk-runtimes-1.0.0.json; export FAKE_SWAP; sign true --key-cmd "echo $secret") && bad "a draft that changes before the publish passes" || { grep -q -- "--draft=false" "$FAKE_LOG" && bad "a changed draft is published" || ok "a draft that changes before the publish stays a draft"; }
+    : > "$FAKE_LOG"
+    (FAKE_SWAP_AFTER=ztk-runtimes-1.0.0.json; export FAKE_SWAP_AFTER; sign true --key-cmd "echo $secret") && bad "a release that changes after the publish passes" || { grep -q -- "--draft=true" "$FAKE_LOG" && ok "a release that changes after the publish is a draft again" || bad "a release that changes after the publish stays published"; }
     echo x >> "$tmp/fake/ztk-runtime-1.0.0-x86_64-linux.gz"
     sign true --dry --key-cmd "echo $secret" && bad "a changed file passes" || ok "a changed file of the draft stops"
 fi

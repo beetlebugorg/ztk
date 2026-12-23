@@ -23,8 +23,11 @@
 # 3. It signs SHA256SUMS and the manifest of the runtimes, and checks
 #    SHA256SUMS.sig against the public key of src/bundle/runtime-key.txt,
 #    so a wrong key stops here.
-# 4. It uploads SHA256SUMS.sig and ztk-runtimes-VERSION.json.sig, then
-#    publishes the draft as the latest release.
+# 4. It uploads SHA256SUMS.sig and ztk-runtimes-VERSION.json.sig, checks
+#    that the names and the sha256 of the files of the draft are those
+#    that it checked and signed, publishes the draft as the latest
+#    release, and checks again. After a failed check of the published
+#    release, the release goes back to a draft.
 #
 # --dry does everything but the upload and the publish.
 # Exit status: 0 on success, 1 on a failed check, 2 on a wrong call.
@@ -177,7 +180,7 @@ if {![regexp {^[0-9a-fA-F]{64}$} $key]} { die "the key is not 64 hex digits" }
 
 # The key goes to the signer on its standard input.
 proc sign {bin file key} {
-    set ch [open [list |$bin/runtime-sign sign-file $file 2>@1] r+]
+    set ch [open "|[list $bin/runtime-sign sign-file $file] 2>@1" r+]
     puts $ch $key
     close $ch write
     set out [read $ch]
@@ -191,12 +194,45 @@ set key ""
 # A key that is not the key of the release stops here.
 run $bin/release-verify $dl
 
+# The draft can change between the download and the publish. GitHub gives
+# the sha256 of each file of a release, so the tool compares the names and
+# the digests of the draft with the files that it checked and signed:
+# before the publish, and again after it. After a failed check of the
+# published release, the release goes back to a draft.
+proc sha256 {f} {
+    foreach cmd {{sha256sum} {shasum -a 256}} {
+        if {![catch {exec {*}$cmd < $f} out]} { return [lindex $out 0] }
+    }
+    die "no sha256sum or shasum for $f"
+}
+proc filesOf {dir {pattern *}} {
+    lsort [lmap f [glob -nocomplain -directory $dir -tails $pattern] {string cat $f " sha256:" [sha256 $dir/$f]}]
+}
+proc assetsOf {repo tag} {
+    lsort [split [gh release view $tag -R $repo --json assets --jq {.assets[] | "\(.name) \(.digest)"}] \n]
+}
+proc sameDraft {repo tag want when} {
+    set have [assetsOf $repo $tag]
+    if {$have eq $want} { return 1 }
+    foreach l $have { if {$l ni $want} { puts stderr "release-sign.tcl: $when, the release has $l" } }
+    foreach l $want { if {$l ni $have} { puts stderr "release-sign.tcl: $when, the release lacks $l" } }
+    return 0
+}
+set checked [filesOf $dl]
+
 if {$dry} {
+    set unsigned [lmap l $checked {expr {[string match *.sig* [lindex $l 0]] ? [continue] : $l}}]
+    if {![sameDraft $repo $tag $unsigned "at the end of the dry run"]} { die "the draft $tag changed during the run" }
     puts "dry run: not uploaded, not published: SHA256SUMS.sig $manifest.sig of $tag in $repo"
     cleanup
     exit 0
 }
 run gh release upload $tag $dl/SHA256SUMS.sig $dl/$manifest.sig -R $repo --clobber
+if {![sameDraft $repo $tag $checked "before the publish"]} { die "the draft $tag is not the files that were checked and signed: it stays a draft" }
 run gh release edit $tag -R $repo --draft=false --latest
+if {![sameDraft $repo $tag $checked "after the publish"]} {
+    catch {exec gh release edit $tag -R $repo --draft=true}
+    die "the published release $tag is not the files that were checked and signed: it is a draft again"
+}
 puts "published $tag"
 cleanup
