@@ -1064,7 +1064,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     const pat = try bind.parsePattern(it, ptext);
     if (pat.prefix.len > 0) return it.fail("only one event specification allowed", .{});
     if (pat.count > 1) return it.fail("Double, Triple, or Quadruple modifier not allowed", .{});
-    var ev: WidgetEvent = .{ .type = pat.type, .widget = w, .mods = pat.mods, .virtual = pat.virtual, .serial = nextSerial(app) };
+    var ev: WidgetEvent = .{ .type = pat.type, .widget = w, .mods = pat.mods, .own_mods = pat.own_mods, .virtual = pat.virtual, .serial = nextSerial(app) };
     if (pat.type == .key_press or pat.type == .key_release) ev.keysym = pat.detail;
     if (pat.type == .button_press or pat.type == .button_release) ev.button = std.math.cast(u8, pat.detail) orelse 0;
     var state_bits: ?u16 = null;
@@ -1190,10 +1190,17 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     }
     // An upper case letter is on the shifted level of its key: Tk sets
     // Shift in the state of the event, as the key gives it.
-    if ((ev.type == .key_press or ev.type == .key_release) and ev.keysym >= 'A' and ev.keysym <= 'Z') ev.mods.shift = true;
+    const is_key = ev.type == .key_press or ev.type == .key_release;
+    if (is_key and ev.mods.lock and !ev.mods.shift and ev.keysym >= 'a' and ev.keysym <= 'z') {
+        // Lock gives the upper case letter with no Shift.
+        ev.keysym -= 32;
+    } else if (is_key and ev.keysym >= 'A' and ev.keysym <= 'Z') ev.mods.shift = true;
     if ((ev.type == .key_press or ev.type == .key_release) and ev.keysym >= 0x20 and ev.keysym < 0x7f) {
         const ch = try it.alloc().alloc(u8, 1);
         ch[0] = @intCast(ev.keysym);
+        // A key with Control gives its control character, as the keyboard
+        // map of X11 does: 0x1a for Control-z.
+        if (ev.mods.control and ch[0] >= '@' and ch[0] != 0x7f) ch[0] &= 0x1f;
         ev.text = ch;
     }
     countEvent(app, &ev);

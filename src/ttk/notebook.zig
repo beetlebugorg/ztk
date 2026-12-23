@@ -602,6 +602,21 @@ fn selectAt(w: *Widget, i: ?usize) void {
     queueChanged(w);
 }
 
+/// `selectAt` for a click, a key, and `select`: the page of before gets its
+/// `<Unmap>` and the new page its `<Map>` at once, as in Tk (ztk#2518). A
+/// binding can destroy the notebook.
+fn showTab(w: *Widget, i: usize) void {
+    const d = data(w);
+    if (d.current == i) return;
+    const old: ?*Widget = if (d.current) |k| (if (k < d.tabs.items.len) d.tabs.items[k].w else null) else null;
+    selectAt(w, i);
+    if (!w.mapped or !w.cfg_mapped) return;
+    if (old) |o| w.app.reportGeometry(o);
+    if (!w.alive()) return;
+    const now = d.current orelse return;
+    if (now < d.tabs.items.len) w.app.reportGeometry(d.tabs.items[now].w);
+}
+
 /// The nearest tab to `i` that is not hidden: `i` itself, then after, then before.
 fn nearest(d: *const Data, i: usize) ?usize {
     var k = i;
@@ -1168,7 +1183,7 @@ pub fn select(nb: *Widget, page: *Widget) Error!void {
     const d = try check(nb);
     const i = indexOf(d, page) orelse return error.NotAPage;
     if (d.tabs.items[i].state == .disabled) return error.PageDisabled;
-    selectAt(nb, i);
+    showTab(nb, i);
 }
 
 /// The page that shows, or null with no page.
@@ -1253,8 +1268,8 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             }
             const k = i orelse return Value.empty;
             if (d.tabs.items[k].state == .disabled or w.state.disabled) return Value.empty;
-            selectAt(w, k);
-            if (focus.accepts(w)) focus.set(app, w);
+            showTab(w, k);
+            if (w.alive() and focus.accepts(w)) focus.set(app, w);
         },
         // `ttk::notebook::ActivateTab`: a click on tab N with no place. A
         // notebook with -takefocus 0 leaves the focus where it is.
@@ -1262,8 +1277,8 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (argv.len < 4) return Value.empty;
             const k = try tabArg(w, it, argv[3], false);
             if (k >= d.tabs.items.len or d.tabs.items[k].state == .disabled or w.state.disabled) return Value.empty;
-            selectAt(w, k);
-            if (focus.accepts(w)) focus.set(app, w);
+            showTab(w, k);
+            if (w.alive() and focus.accepts(w)) focus.set(app, w);
         },
         .leave => {
             if (d.hot != null) {
@@ -1275,8 +1290,8 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (argv.len < 4 or w.state.disabled) return Value.empty;
             const dir: i32 = if (std.mem.eql(u8, try it.str(argv[3]), "-1")) -1 else 1;
             const cur = d.current orelse return Value.empty;
-            if (step(d, cur, dir)) |k| selectAt(w, k);
-            if (act == .step and focus.accepts(w)) focus.set(app, w);
+            if (step(d, cur, dir)) |k| showTab(w, k);
+            if (act == .step and w.alive() and focus.accepts(w)) focus.set(app, w);
         },
         .mnemonic => {
             if (argv.len < 4) return Value.empty;
@@ -1285,7 +1300,7 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             for (d.tabs.items, 0..) |t, i| {
                 if (t.state != .normal or t.underline < 0 or t.underline >= t.text.len) continue;
                 if (std.ascii.toLower(t.text[@intCast(t.underline)]) == std.ascii.toLower(key[0])) {
-                    selectAt(w, i);
+                    showTab(w, i);
                     return .{ .int = 1 };
                 }
             }
