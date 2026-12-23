@@ -4260,3 +4260,25 @@ test "canvas: a turn in a zoomed view gives the pixels of a fresh text, with spa
         try t.expectEqualStrings("0", try h.eval(".c delete a; update; expr {$kept eq [ztk::snapshot .c]}"));
     }
 }
+
+test "canvas: new spans of a text drop its shaped lines (#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 300 -height 200 -background white; pack .c; .c view zoom 1.5 0 0; proc shot {args} {.c itemconfigure 1 {*}$args; update; list [.c bbox 1] [ztk::snapshot .c]}; proc new {args} {.c create text 60 40 {*}$args -tags n; .c itemconfigure 1 -state hidden; update; set r [list [.c bbox n] [ztk::snapshot .c]]; .c delete n; .c itemconfigure 1 -state normal; update; set r}; .c create text 60 40 -text {a longer plain text} -fill #123456; update");
+    for ([_][]const u8{
+        "-spans {{hello fill red font {Helvetica 18}} { world}}",
+        "-spans {{hi fill blue}}",
+        "-spans {{a much longer text} { of two spans underline 1}} -fill red -anchor nw",
+        "-spans {} -text {a much longer text of two spans underline 1}",
+        "-spans {{one\ntwo fill red}} -width 1e9i",
+    }) |o| {
+        var buf: [600]u8 = undefined;
+        // The old options stay in the item, so the new one gets them too.
+        const got = try h.eval(try std.fmt.bufPrint(&buf, "set a [shot {s}]; expr {{$a eq [new -anchor [.c itemcget 1 -anchor] -fill [.c itemcget 1 -fill] {s}]}}", .{ o, o }));
+        t.expectEqualStrings("1", got) catch |e| {
+            std.debug.print("{s}: box {s}\n", .{ o, try h.eval("lindex $a 0") });
+            return e;
+        };
+    }
+}

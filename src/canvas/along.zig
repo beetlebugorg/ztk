@@ -487,7 +487,11 @@ pub fn sorted(w: *Widget) void {
 pub fn picked(w: *Widget) void {
     const st = &dataOf(w).along;
     if (!st.any()) return;
-    for (st.broad.items) |g| _ = mark(w, g);
+    for (st.broad.items) |g| {
+        // `all` and an expression with other tags find the same item. A
+        // backslash can hide a letter of the tag.
+        if (std.mem.indexOf(u8, g.text, "current") != null or std.mem.indexOfScalar(u8, g.text, '\\') != null) _ = mark(w, g);
+    }
 }
 
 /// Marks each group whose first match is now `item`.

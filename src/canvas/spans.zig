@@ -254,7 +254,13 @@ pub fn layout(w: *Widget, item: *ItemT, c: *TextCache, scale: f32) !void {
     var arena = std.heap.ArenaAllocator.init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    errdefer c.free(gpa);
+    // The layout at the other scale stays, as in `extent.textLayout`.
+    errdefer {
+        const device = c.device;
+        c.device = null;
+        c.free(gpa);
+        c.device = device;
+    }
     var msg: []const u8 = "";
     var buf: [256]u8 = undefined;
     const list = try parse(a, at.spans, w.app.scaling, &msg, &buf);
@@ -288,7 +294,7 @@ pub fn layout(w: *Widget, item: *ItemT, c: *TextCache, scale: f32) !void {
     var lines: std.ArrayListUnmanaged([]const u8) = .empty;
     if (at.text_width > 0) {
         const m: Widths = .{ .fonts = &w.app.fonts, .faces = faces, .text = text };
-        try lines.appendSlice(a, try paint.wrapWith(a, text, m, @intFromFloat(at.text_width)));
+        try lines.appendSlice(a, try paint.wrapWith(a, text, m, num.pxFloor(at.text_width)));
     } else {
         var it = std.mem.splitScalar(u8, text, '\n');
         while (it.next()) |l| try lines.append(a, l);
