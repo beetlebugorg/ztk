@@ -582,8 +582,10 @@ fn waitTrace(it: *ztcl.Interp, verb: []const u8, name: []const u8, id: u64) ztcl
     _ = try App.of(it).callTrace(&words);
 }
 
-/// True for a command that is a top-level command of the main script:
-/// no script, proc, or substitution is on the stack around it.
+/// True for a wait that is a top-level command of the main script: no
+/// script, proc, or substitution is on the stack around it. The level is
+/// not enough, because the body of a loop has the level of the loop.
+/// `script_top` is true only when the top-level command itself is a wait.
 fn atScriptTop(it: *ztcl.Interp) bool {
     const app = App.of(it);
     // `runScript` opens a scan range of the collector (one level), and

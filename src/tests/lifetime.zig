@@ -412,6 +412,28 @@ test "compact: vwait in a body or a proc still waits in place" {
     try t.expectEqualStrings("proc if1 catch1 top", try h.eval("set log"));
 }
 
+// ztcl runs the body of a loop at the nesting level of the loop, so the
+// level alone does not tell a top-level wait from a wait in the body.
+test "vwait and tkwait window wait in the body of a loop at the top of a script" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.app.runScript(
+        \\set log {}
+        \\set i 0
+        \\while {$i < 2} { incr i; after 0 {set ::a $i}; vwait ::a; lappend log while$::a }
+        \\for {set i 1} {$i < 3} {incr i} { after 0 {set ::b $i}; vwait ::b; lappend log for$::b }
+        \\foreach i {1 2} { after 0 {set ::c $i}; if 1 { vwait ::c }; lappend log foreach$::c }
+        \\foreach i {1 2} { toplevel .d; after 0 {destroy .d}; tkwait window .d; lappend log window[winfo exists .d] }
+        \\after 0 {set ::d 1}
+        \\::vwait ::d
+        \\lappend log top$::d
+    );
+    try t.expectEqualStrings("while1 while2 for1 for2 foreach1 foreach2 window0 window0 top1", try h.eval("set log"));
+    try t.expectEqualStrings("", try h.eval("concat [trace info variable ::a] [trace info variable ::b] [trace info variable ::c]"));
+    try t.expectEqual(@as(usize, 0), h.app.loop.waits.items.len);
+}
+
 test "compact: the main script keeps return, errors, and a window wait" {
     var h: Harness = undefined;
     try h.init();

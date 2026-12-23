@@ -274,7 +274,7 @@ pub const App = struct {
     dispatch: dispatch.State = .{},
     /// Counts up when a compact of the interpreter makes compiled scripts invalid.
     script_gen: u32 = 0,
-    /// True while `runScript` runs one top-level command.
+    /// True while `runScript` runs a top-level command that is a `vwait` or a `tkwait`.
     script_top: bool = false,
     /// True while the App is deleted: no Destroy binding runs.
     closing: bool = false,
@@ -3128,7 +3128,7 @@ pub const App = struct {
             var again = false;
             for (s.cmds, 0..) |*c, i| {
                 var one: ztcl.interp.Script = .{ .cmds = s.cmds[i .. i + 1] };
-                app.script_top = true;
+                app.script_top = isWait(c.text);
                 // The collector runs only inside a scan range, as in
                 // `Interp.evalTop` of the ztcl runner (ztk#1462). The range
                 // holds this frame, so `src` and `s` stay live. It ends
@@ -3149,6 +3149,16 @@ pub const App = struct {
             }
             if (!again) return;
         }
+    }
+
+    /// True for the text of a command whose first word is `vwait` or
+    /// `tkwait`. A wait in the body of a loop has the nesting level of the
+    /// loop, and ends in place: its command is the loop. A wait with another
+    /// name, such as an alias, also ends in place.
+    fn isWait(text: []const u8) bool {
+        const name = if (std.mem.startsWith(u8, text, "::")) text[2..] else text;
+        const end = std.mem.indexOfAny(u8, name, " \t\\") orelse return false;
+        return std.mem.eql(u8, name[0..end], "vwait") or std.mem.eql(u8, name[0..end], "tkwait");
     }
 
     /// Runs one top-level command. Gives true when a `return` ended the script.
