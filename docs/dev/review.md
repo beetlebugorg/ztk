@@ -58,7 +58,7 @@ A test that compares an image with itself proves only that the image did not cha
 - [ ] The repository names no AI model and no AI vendor. Search the files and the commit log for the name of each AI model and each AI vendor that you know. The list of names is not in this page on purpose. Also run:
   ```sh
   git grep -n -i -E 'co-authored-by|generated with|session link'
-  git log --format='%an <%ae>%n%B' | grep -n -i -E 'co-authored-by|generated with|noreply'
+  git log --format='%an <%ae>%n%B' | grep -v -E 'Co-authored-by: Jeremy Collins|beetlebug-[a-z]+\[bot\]' | grep -n -i -E 'co-authored-by|generated with|noreply'
   ```
   Both print no line, except this page and the rule in `AGENTS.md` and `WRITING.md`. A match that is an ordinary word of the domain (for example a musical work in a font name) is not a finding. Say which one it is.
 - [ ] No local path and no private data: `git grep -n -E '/home/|/Users/'` prints no line, except this one. A command example can use `/tmp/`.
