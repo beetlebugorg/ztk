@@ -86,15 +86,30 @@ pub const State = struct {
             s.thumb = null;
         };
         for (&s.fingers) |*f| if (f.widget == w) {
-            f.widget = null;
+            f.widget = heir(w);
         };
+    }
+
+    /// The widget that gets the rest of a finger when `w` is deleted under
+    /// it: the nearest one above that stays, as the release of a mouse
+    /// button goes on to the window under the pointer. So the end of each
+    /// finger arrives (ztk#2538). Null when the window of the finger goes.
+    fn heir(w: *const Widget) ?*Widget {
+        var cur = w;
+        while (!cur.isToplevel()) {
+            const p = cur.parent orelse return null;
+            if (p.alive()) return p;
+            cur = p;
+        }
+        return null;
     }
 };
 
 /// Sends the virtual event of one finger to the widget where the finger
 /// began: `<<TouchBegan>>`, `<<TouchMoved>>`, or `<<TouchEnded>>` (also
 /// for a cancel), with `%x` and `%y` in that widget and `%d` the ID of the
-/// finger. Each finger gives them, the first one too, beside its pointer
+/// finger. When that widget is deleted, the nearest one above it that
+/// stays gets the rest. Each finger gives them, the first one too, beside its pointer
 /// events. At most 10 fingers at a time.
 pub fn touchFinger(app: *App, t: @FieldType(event.Event, "touch"), top: *Widget) void {
     const s = &app.dispatch;

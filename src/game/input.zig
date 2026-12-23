@@ -233,11 +233,19 @@ pub const Input = struct {
     /// A pointer or a finger went down at a point of the view.
     pub fn down(in: *Input, id: u32, x: f64, y: f64, w: f64, h: f64) void {
         if (in.findPointer(id) != null) return;
-        for (&in.pointers) |*p| if (!p.used) {
-            p.* = .{ .used = true, .id = id, .x = x, .y = y, .sx = x, .sy = y, .down_since_latch = true };
-            in.setHolds(p, in.zonesAt(x, y, w, h));
-            return;
-        };
+        const p = in.freePointer() orelse return;
+        p.* = .{ .used = true, .id = id, .x = x, .y = y, .sx = x, .sy = y, .down_since_latch = true };
+        in.setHolds(p, in.zonesAt(x, y, w, h));
+    }
+
+    /// A free place, else that of a pointer that is up and waits for a
+    /// step to show it: with no loop no step comes, and the taps of that
+    /// time must not keep a finger out (ztk#2539). Null when
+    /// `max_pointers` are down.
+    fn freePointer(in: *Input) ?*Pointer {
+        for (&in.pointers) |*p| if (!p.used) return p;
+        for (&in.pointers) |*p| if (p.up) return p;
+        return null;
     }
 
     pub fn move(in: *Input, id: u32, x: f64, y: f64, w: f64, h: f64) void {
@@ -416,4 +424,34 @@ test "input: an axis of keys and a drag" {
     in.move(3, 124, 0, 200, 200);
     in.latch();
     try std.testing.expectEqual(@as(f64, 0.5), ax.value);
+}
+
+test "input: taps with no step keep no finger out, and 10 fingers do (ztk#2539)" {
+    const gpa = std.testing.allocator;
+    var in: Input = .{};
+    defer in.deinit(gpa);
+    try in.setAction(gpa, .{ .name = try gpa.dupe(u8, "left"), .zones = try gpa.dupe(Zone, &.{zoneOf("left-half").?}) });
+    const l = in.findAction("left").?;
+    // 25 taps, and one finger that stays: no step comes.
+    in.down(99, 5, 5, 90, 90);
+    for (0..25) |i| {
+        in.down(1, @floatFromInt(i), 5, 90, 90);
+        in.up(1, @floatFromInt(i), 5, 90, 90);
+    }
+    in.down(1, 40, 60, 90, 90);
+    in.latch();
+    const p = in.findPointer(1).?;
+    try std.testing.expectEqual(PointerState.pressed, p.state);
+    try std.testing.expectEqual(@as(f64, 40), p.x);
+    try std.testing.expect(in.findPointer(99) != null and l.held);
+    // Each place that is taken again lets go of its actions.
+    in.up(1, 40, 60, 90, 90);
+    in.up(99, 5, 5, 90, 90);
+    in.latch();
+    in.latch();
+    try std.testing.expect(!l.held);
+    for (in.pointers) |q| try std.testing.expect(!q.used);
+    // The eleventh finger that is down has no place.
+    for (0..max_pointers + 1) |i| in.down(@intCast(i), 5, 5, 90, 90);
+    try std.testing.expect(in.findPointer(max_pointers) == null and in.findPointer(max_pointers - 1) != null);
 }

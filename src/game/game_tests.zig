@@ -98,6 +98,35 @@ test "game: a key and a finger give one press, read at the next step" {
     try t.expectEqualStrings("bad key \"Nokey\"", try h.evalError("ztk::game action x -keys Nokey"));
 }
 
+test "game: a finger is up after its widget was deleted under it (ztk#2538)" {
+    var h: Harness = undefined;
+    try h.initTouch();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 200x100; frame .f; place .f -width 100 -height 100; frame .f.b; place .f.b -width 80 -height 80; update; ztk::game action jump -touch left-half; set ::ends {}; bind . <<TouchEnded>> {lappend ::ends %W %d}");
+    // The widget alone, and then a new one together with its parent.
+    for ([_][2][]const u8{ .{ "destroy .f.b", ".f 5" }, .{ "destroy .f", ". 5" } }) |c| {
+        h.head.touch(h.win, 5, .began, 10, 10);
+        try h.update();
+        _ = try h.eval("ztk::game step");
+        try t.expectEqualStrings("1", try h.eval("ztk::game held jump"));
+        _ = try h.eval(c[0]);
+        h.head.touch(h.win, 5, .moved, 20, 30);
+        h.head.touch(h.win, 5, .ended, 20, 30);
+        try h.update();
+        _ = try h.eval("ztk::game step");
+        try t.expectEqualStrings("{id 6 x 20.0 y 30.0 state released} 0 1", try h.eval("list {*}[ztk::game pointers] [ztk::game held jump] [ztk::game released jump]"));
+        try t.expectEqualStrings(c[1], try h.eval("set r $::ends; set ::ends {}; set r"));
+        _ = try h.eval("ztk::game step");
+        try t.expectEqualStrings("", try h.eval("ztk::game pointers"));
+        _ = try h.eval("if {[winfo exists .f]} {frame .f.b; place .f.b -width 80 -height 80}; update");
+    }
+    // The next finger with the same ID has its own spot.
+    h.head.touch(h.win, 5, .began, 60, 70);
+    try h.update();
+    _ = try h.eval("ztk::game step");
+    try t.expectEqualStrings("{id 6 x 60.0 y 70.0 state pressed}", try h.eval("ztk::game pointers"));
+}
+
 test "game: on a touch screen with no finger events, the buttons are the finger" {
     // ztk#897: a browser on a phone has a touch screen, and gives the
     // first finger only as the pointer and button 1.

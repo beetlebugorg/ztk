@@ -114,7 +114,7 @@ Each finger, the first one too, also gives virtual events to the widget where it
 | `<<TouchMoved>>` | The finger moves. |
 | `<<TouchEnded>>` | The finger goes up, or the system cancels the touch. |
 
-`%x` and `%y` are the point of the finger in that widget, and `%d` is the number of the finger. The widget keeps the events of a finger when the finger moves out of it. Use these events for two or more fingers at a time, for example for two buttons of a game. This canvas draws a dot under each finger:
+`%x` and `%y` are the point of the finger in that widget, and `%d` is the number of the finger. The widget keeps the events of a finger when the finger moves out of it. When the widget is destroyed, the nearest widget above it gets the rest of the events. Use these events for two or more fingers at a time, for example for two buttons of a game. This canvas draws a dot under each finger:
 
 ```tcl
 canvas .pad -width 300 -height 200 -background white
