@@ -506,6 +506,7 @@ const Pen = struct {
         const a = &item.style.attr;
         const c = item.coords();
         if (c.len < 2) return;
+        if (a.along.len > 0) return p.alongText(item, col);
         if (a.spans.len > 0) return p.spanText(item, col);
         const fill = col.fill orelse return;
         const lay = try canvas.textLines(w, item);
@@ -564,6 +565,41 @@ const Pen = struct {
                 try p.out.put("1 rectfill");
             }
             try p.out.put(" grestore\n");
+        }
+    }
+
+    /// A text along a path (ztk#1260): each cluster in its own space on
+    /// the path, with the y axis up as on the page, in the font and the
+    /// color of its span.
+    fn alongText(p: *Pen, item: *ItemT, col: painter.Colors) !void {
+        const w = p.w;
+        const a = &item.style.attr;
+        if (a.spans.len == 0) try p.font(canvas.itemFontDesc(w, item), a.font, col.fill orelse return, canvas.optionText(item, "-fill"));
+        var us = (try @import("alongexport.zig").Units.init(w, item, col)) orelse return;
+        defer us.deinit(w.app.gpa);
+        var last: ?*const spans.Piece = null;
+        while (try us.next(w.app.gpa)) |u| {
+            if (u.piece) |s| if (last != s) {
+                last = s;
+                const fd = @import("../fontcmd.zig").parse(w.app, s.font, w.style.font) orelse w.style.font;
+                try p.font(fd, s.font, u.color, s.fill orelse canvas.optionText(item, "-fill"));
+            };
+            try p.out.put("gsave [");
+            for ([_]f64{ u.m[0], -u.m[1], -u.m[2], u.m[3], u.m[4], p.top - u.m[5] }) |v| try p.out.g(v);
+            try p.out.put("] concat ");
+            if (u.str.len > 0) {
+                try p.out.strings(u.str);
+                try p.out.put(" dup cstringwidth pop -0.5 mul ");
+                try p.out.g(-u.y);
+                try p.out.put("moveto cstringshow ");
+            }
+            if (u.underline) {
+                try p.out.g(-u.half);
+                try p.out.g(-u.y - 2);
+                try p.out.g(2 * u.half);
+                try p.out.put("1 rectfill ");
+            }
+            try p.out.put("grestore\n");
         }
     }
 
