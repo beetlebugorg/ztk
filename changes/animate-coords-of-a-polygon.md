@@ -1,0 +1,2 @@
+- **`ztk::animate {.c item} -coords` shows a polygon and a line on their way.** They vanished at the start of the move and came back at its end, and so did an oval that changes its size.
+- **A spring takes a canvas item past its end and back.** The item stopped at its end for as long as the spring was past it. The same is true for a `cubic-bezier` that goes past 1.

@@ -19,6 +19,8 @@ const Widget = widget.Widget;
 const Value = ztcl.Value;
 const ItemT = @import("canvas.zig").ItemT;
 const Painter = @import("painter.zig").Painter;
+const Quad = @import("../scene.zig").Quad;
+const Kind = @import("../scene.zig").Kind;
 const changed = @import("canvas.zig").changed;
 const dataOf = @import("canvas.zig").dataOf;
 const deinit = @import("canvas.zig").deinit;
@@ -203,9 +205,32 @@ fn places(w: *Widget, id: u32) bool {
     return false;
 }
 
+/// True when the render thread can make each paint between two paints of an
+/// item. It mixes the rect and the colors of a quad. The triangles of a mesh
+/// are not in the quad, so a mesh with other points has no paint between: the
+/// render thread would cut the triangles of the end with a rect on its way.
+fn canMix(from: []const Quad, to: []const Quad) bool {
+    for (from, to) |a, b| {
+        if (a.kind != b.kind) return false;
+        // `uv[0]` of a mesh is the hash of its points.
+        if (a.kind == @backingInt(Kind.mesh) and @as(u32, @bitCast(a.uv[0])) != @as(u32, @bitCast(b.uv[0]))) return false;
+    }
+    return true;
+}
+
+/// The progress of the second paint of an item: its end. A move that passes
+/// its end, as a spring does, comes close to it on its way, and two paints
+/// that are close to each other say little about a place far from both. Such a
+/// move takes its start in its second half.
+fn otherEnd(timing: easing.Timing, p: f32) f32 {
+    return if (p > 0.5 and timing.passesEnd()) 0 else 1;
+}
+
 /// Paints an item now and at the end of its animation, and gives the
 /// render thread both sets. Returns false, with no quad added, when the
-/// two paints differ in their count of quads.
+/// item paints in the usual way at each tick of the clock. An item whose
+/// two paints do not mix paints here as it is now, with no work for the
+/// render thread.
 pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool {
     const app = p.w.app;
     const fr = app.anim_frame orelse return false;
@@ -217,7 +242,8 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     try p.item(item);
     const n = quads.items.len - at;
     if (n == 0) return true;
-    // The paint at the end: the item with the end values, then its own values again.
+    // The other paint: the item with the values of that end, then its own values again.
+    const other = otherEnd(a.timing, pr.p);
     const gpa = app.gpa;
     const saved_coords = try gpa.dupe(f64, item.coords());
     defer gpa.free(saved_coords);
@@ -227,7 +253,7 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     saved_style.refs += 1;
     var restored = false;
     defer if (!restored) styles.release(gpa, saved_style);
-    _ = applyTracks(p.w, item, a.tracks, 1);
+    _ = applyTracks(p.w, item, a.tracks, other);
     @import("extent.zig").markStale(p.w, item);
     try p.item(item);
     // Put the values of now back.
@@ -237,15 +263,21 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     restored = true;
     reparse(p.w, item);
     const m = quads.items.len - at - n;
-    if (m != n) {
+    // The item stays as it is now, and each tick of the clock paints it again.
+    if (m != n or !canMix(quads.items[at..][0..n], quads.items[at + n ..][0..n])) {
         quads.shrinkRetainingCapacity(at + n);
         return true;
     }
     const mark = fr.anim_quads.items.len;
-    try fr.anim_quads.appendSlice(gpa, quads.items[at .. at + 2 * n]);
+    // The sets go in the order of their progress.
+    const here = quads.items[at..][0..n];
+    const there = quads.items[at + n ..][0..n];
+    try fr.anim_quads.ensureUnusedCapacity(gpa, 2 * n);
+    fr.anim_quads.appendSliceAssumeCapacity(if (other == 0) there else here);
+    fr.anim_quads.appendSliceAssumeCapacity(if (other == 0) here else there);
     quads.shrinkRetainingCapacity(at + n);
     const off_at = fr.anim_offsets.items.len;
-    try fr.anim_offsets.appendSlice(gpa, &.{ pr.p, 1 });
+    try fr.anim_offsets.appendSlice(gpa, if (other == 0) &.{ 0, pr.p } else &.{ pr.p, 1 });
     try fr.anims.append(gpa, .{
         .first = @intCast(at),
         .count = @intCast(n),
