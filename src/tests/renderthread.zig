@@ -184,6 +184,10 @@ test "renderthread: no patch is lost when there is no memory to move them" {
         if (n == 2) {
             // The move of the patches of frame 2 into frame 3 needs memory, and it fails once.
             // The draw of frame 1 ends 40 ms later, and `submit` waits for that.
+            // The list has no room left, so the move cannot succeed without memory.
+            const list = &r.back().patches;
+            list.shrinkAndFree(failing.allocator(), list.items.len);
+            failing.resize_fail_index = failing.resize_index;
             failing.fail_index = failing.alloc_index;
             helper = try std.Thread.spawn(.{}, Unblock.run, .{&u});
         }

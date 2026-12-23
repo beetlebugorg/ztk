@@ -25,9 +25,28 @@ pub const Quad = @import("raster").Quad;
 /// of the coverage page, or of `w * 4` bytes of the image page (`rgba`).
 /// A patch with `ext` is a part of the external image of that id, of
 /// size `ext_w` by `ext_h`, in rows of `w * 4` bytes; a size of 0 frees
-/// the image (`text/external.zig`). The three fields of 16 bits fit in
-/// the padding after `rgba`, so a patch stays 40 bytes.
-pub const AtlasPatch = struct { x: u32, y: u32, w: u32, h: u32, bytes: []const u8, rgba: bool = false, ext: u16 = 0, ext_w: u16 = 0, ext_h: u16 = 0 };
+/// the image (`text/external.zig`). A patch with `tex` has no bytes: it
+/// shows that texture of the program in place of the image, and it has one
+/// use of the texture.
+pub const AtlasPatch = struct {
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+    bytes: []const u8,
+    rgba: bool = false,
+    ext: u16 = 0,
+    ext_w: u16 = 0,
+    ext_h: u16 = 0,
+    tex: ?*Texture = null,
+
+    /// Frees the bytes and ends the use of the texture.
+    pub fn deinit(p: AtlasPatch, gpa: std.mem.Allocator) void {
+        gpa.free(p.bytes);
+        if (p.tex) |t| t.release();
+    }
+};
+const Texture = @import("text/external.zig").Texture;
 
 /// The materials of the system that the CSS property `backdrop` names
 /// (ztk#1073). A backend with materials shows the material under each
@@ -1807,7 +1826,7 @@ pub const Frame = struct {
 
     /// Frees the patches and clears the quads. The capacity stays.
     pub fn reset(f: *Frame, gpa: std.mem.Allocator) void {
-        for (f.patches.items) |p| gpa.free(p.bytes);
+        for (f.patches.items) |p| p.deinit(gpa);
         f.patches.clearRetainingCapacity();
         f.scene.quads.clearRetainingCapacity();
         f.scene.nodes.clearRetainingCapacity();
@@ -1818,8 +1837,24 @@ pub const Frame = struct {
         f.drag_rects.clearRetainingCapacity();
     }
 
+    /// Removes the patches with a texture of the program after their draw.
+    /// The frame stays in memory until a later frame uses it again, and
+    /// the program waits for the end of each use of a texture.
+    pub fn releaseTextures(f: *Frame) void {
+        var n: usize = 0;
+        for (f.patches.items) |p| {
+            if (p.tex) |t| {
+                t.release();
+            } else {
+                f.patches.items[n] = p;
+                n += 1;
+            }
+        }
+        f.patches.shrinkRetainingCapacity(n);
+    }
+
     pub fn deinit(f: *Frame, gpa: std.mem.Allocator) void {
-        for (f.patches.items) |p| gpa.free(p.bytes);
+        for (f.patches.items) |p| p.deinit(gpa);
         f.patches.deinit(gpa);
         f.scene.deinit(gpa);
         f.anims.deinit(gpa);
