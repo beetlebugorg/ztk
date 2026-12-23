@@ -449,6 +449,7 @@ test {
     _ = @import("tests/pesign.zig");
     _ = @import("tests/tree.zig");
     _ = @import("tests/options.zig");
+    _ = @import("tests/palette.zig");
     _ = @import("base/appclass.zig");
     _ = @import("tests/tkwords.zig");
     _ = @import("tests/tkacts.zig");
