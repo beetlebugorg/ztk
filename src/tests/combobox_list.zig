@@ -307,7 +307,7 @@ test "listwidth: the widest of many rows, as the shaped width of each row gives 
     const a = arena.allocator();
     var prng = std.Random.DefaultPrng.init(2526);
     const rand = prng.random();
-    const parts = [_][]const u8{ "A", "V", "To", "fi", "W.", " ", "l", "m", "\u{e9}", "\u{5e9}\u{5dc}", "\u{6f22}", "\t", "\n", "7", "\u{1f600}", "\xff", "\xc6", "\u{c6}", "\xe6\xbc", "\xf0\x9f\x98", "\u{628}\u{64a}\u{62a}", "e\u{301}", "\u{1112}\u{1161}\u{11ab}" };
+    const parts = [_][]const u8{ "A", "V", "To", "fi", "W.", " ", "l", "m", "\u{e9}", "\u{5e9}\u{5dc}", "\u{6f22}", "\t", "\n", "7", "\u{1f600}", "\u{200d}", "\u{1f3fd}", "\u{fe0f}", "\u{1f468}\u{200d}\u{1f469}", "\xff", "\xc6", "\u{c6}", "\xe6\xbc", "\xf0\x9f\x98", "\u{628}\u{64a}\u{62a}", "e\u{301}", "\u{1112}\u{1161}\u{11ab}" };
     for ([_]usize{ 1, 7, 200, 1000 }) |count| {
         const rows = try a.alloc(ztcl.Value, count);
         var want: i32 = 0;
@@ -339,6 +339,23 @@ test "listwidth: the widest of many rows, as the shaped width of each row gives 
     }
     const marks = try listwidth.widest(h.app, desc, rows, 100_000);
     try t.expect(marks >= want and marks <= want + @divTrunc(want, 20) + 1);
+    // A plain row is the widest, and more than 256 others have a tab or an
+    // emoji of several characters: the sum of their characters is wider.
+    for ([_]struct { []const u8, []const u8 }{
+        .{ "{d}\tx", "a plain row, longest" },
+        .{ "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{200d}\u{1f466} {d}", "eleven chars" },
+        .{ "\u{1f44d}\u{1f3fd}\u{1f44d}\u{1f3fd} {d}", "eight chars" },
+    }) |c| {
+        want = 0;
+        for (rows[0..300], 0..) |*r, i| {
+            const cut = std.mem.indexOf(u8, c[0], "{d}").?;
+            const text = try std.fmt.allocPrint(a, "{s}{d}{s}", .{ c[0][0..cut], 100 + i, c[0][cut + 3 ..] });
+            r.* = .{ .str = if (i == 2) c[1] else text };
+            want = @max(want, paint.textSize(h.app, r.str, desc).w);
+        }
+        const plain = try listwidth.widest(h.app, desc, rows[0..300], 100_000);
+        try t.expect(plain >= want and plain <= want + @divTrunc(want, 20) + 1);
+    }
 }
 
 test "fitLine: a line of more than 1,024 bytes, and a line with a tab, end with an ellipsis" {

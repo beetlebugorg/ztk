@@ -46,9 +46,12 @@ const Table = struct {
     /// Below 0: not measured.
     ascii: [128]f32 = @splat(-1),
     other: std.AutoHashMapUnmanaged(u21, f32) = .empty,
+    /// The emoji of more than one character, by the hash of their bytes.
+    joined: std.AutoHashMapUnmanaged(u64, f32) = .empty,
 
     fn deinit(t: *Table) void {
         t.other.deinit(t.app.gpa);
+        t.joined.deinit(t.app.gpa);
     }
 
     fn shaped(t: *Table, text: []const u8) f32 {
@@ -62,13 +65,47 @@ const Table = struct {
         const c = text[0];
         if (c < 128) {
             const w = &t.ascii[c];
-            // A tab ends at a multiple of 8 zeros, so it is at most that wide.
+            // The stop of a tab: 8 zeros.
             if (w.* < 0) w.* = if (c == '\t') 8 * @ceil(t.shaped("0")) else t.shaped(text[0..1]);
             return .{ w.*, 1 };
+        }
+        const all = joinedLen(text);
+        if (all > 0) {
+            const key = std.hash.Wyhash.hash(0, text[0..all]);
+            if (t.joined.get(key)) |w| return .{ w, all };
+            const w = t.shaped(text[0..all]);
+            t.joined.put(t.app.gpa, key, w) catch {};
+            return .{ w, all };
         }
         const n = std.unicode.utf8ByteSequenceLength(c) catch 1;
         if (n == 1 or n > text.len or !std.unicode.utf8ValidateSlice(text[0..n])) return .{ t.wide(bad_byte, text[0..1]), 1 };
         return .{ t.wide(std.unicode.utf8Decode(text[0..n]) catch bad_byte, text[0..n]), n };
+    }
+
+    /// The bytes of the emoji at the start of `text` when it has more than
+    /// one character: parts with U+200D between them, or a skin tone. A
+    /// font draws one glyph for it, or each part. 0: one character.
+    fn joinedLen(text: []const u8) usize {
+        var end = charLen(text) orelse return 0;
+        const one = end;
+        while (end < text.len) {
+            const rest = text[end..];
+            if (std.mem.startsWith(u8, rest, "\u{200d}")) {
+                end += 3 + (charLen(rest[3..]) orelse return if (end > one) end else 0);
+            } else if (rest.len >= 4 and std.mem.startsWith(u8, rest, "\xf0\x9f\x8f") and rest[3] >= 0xbb) {
+                end += 4;
+            } else if (std.mem.startsWith(u8, rest, "\u{fe0f}")) {
+                end += 3;
+            } else break;
+        }
+        return if (end > one) end else 0;
+    }
+
+    /// The bytes of the character at the start of `text`, or null.
+    fn charLen(text: []const u8) ?usize {
+        if (text.len == 0) return null;
+        const n = std.unicode.utf8ByteSequenceLength(text[0]) catch return null;
+        return if (n <= text.len and std.unicode.utf8ValidateSlice(text[0..n])) n else null;
     }
 
     /// The key of a byte that is no character. It is above Unicode.
@@ -106,9 +143,12 @@ const Table = struct {
             }
             if (text[i] >= 128) room = 0.1;
             const w, const n = t.next(text[i..]);
-            x += w;
-            // The start of the tab can round up to the stop after it.
-            if (text[i] == '\t') x += w;
+            // A tab ends at the next stop. The start can be less than the
+            // estimate, so the room counts before the stop, and not twice.
+            if (text[i] == '\t') {
+                const at = x * (1 + room) + 1;
+                x = if (w > 0) (@floor(at / w) + 1) * w / (1 + room) else at;
+            } else x += w;
             i += n;
         }
         return @max(most, x) * (1 + room) + 1;
