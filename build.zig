@@ -581,6 +581,36 @@ fn exampleFolders(b: *std.Build) []const ExampleFolder {
     return out.items;
 }
 
+/// The two steps of `./dev watch` (tools/dev.tcl): the program and the unit
+/// tests with the incremental compile of Zig, on its own x86-64 backend.
+/// They have no Vulkan, which needs libc and LLVM. Only the two large
+/// compiles are incremental. No landing and no release uses them.
+fn devSteps(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, shaders: Shaders) void {
+    const prog = b.step("dev", "Build the program of ./dev watch into zig-out/dev (x86-64 Linux)");
+    const unit = b.step("dev-test", "Build the unit tests of ./dev watch into zig-out/dev (x86-64 Linux)");
+    if (target.result.os.tag != .linux or target.result.cpu.arch != .x86_64) {
+        const fail = b.addFail("the incremental compile of Zig is for x86-64 Linux only");
+        prog.dependOn(&fail.step);
+        unit.dependOn(&fail.step);
+        return;
+    }
+    var c = cfg;
+    c.vulkan = false;
+    const to: std.Build.Step.InstallArtifact.Options = .{ .dest_dir = .{ .override = .{ .custom = "dev" } } };
+    const exe = addProgram(b, target, optimize, c, null, shaders);
+    exe.incremental = true;
+    prog.dependOn(&b.addInstallArtifact(exe, to).step);
+    const m = addZtk(b, target, optimize, c, shaders, false);
+    const tests = b.addTest(.{ .name = "ztk-test", .root_module = m.ztk, .use_llvm = m.use_llvm, .use_lld = m.use_lld, .test_runner = .{ .path = b.path("tools/dev-test.zig"), .mode = .simple } });
+    tests.incremental = true;
+    unit.dependOn(&b.addInstallArtifact(tests, to).step);
+    // `./dev` writes a word into this file and waits for its copy: the
+    // build that copies it has each edit from before it.
+    const ask = b.addInstallFile(b.path("zig-out/dev/ask"), "dev/ask-done");
+    prog.dependOn(&ask.step);
+    unit.dependOn(&ask.step);
+}
+
 /// The `ztk` program of one target.
 fn addProgram(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, strip: ?bool, shaders: Shaders) *std.Build.Step.Compile {
     const m = addZtk(b, target, optimize, cfg, shaders, false);
@@ -1019,6 +1049,8 @@ pub fn build(b: *std.Build) void {
         .ramp_vert = shader(b, target, "vertex", "src/render/shaders/ramp.vert", "ramp.vert.spv"),
         .ramp_frag = shader(b, target, "fragment", "src/render/shaders/ramp.frag", "ramp.frag.spv"),
     };
+
+    devSteps(b, target, optimize, cfg, shaders);
 
     const main_ztk = addZtk(b, target, optimize, cfg, shaders, true);
     const ztk = main_ztk.ztk;
