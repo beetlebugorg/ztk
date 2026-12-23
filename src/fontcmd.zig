@@ -127,6 +127,10 @@ pub fn parse(app: *App, text: []const u8, base: FontDesc) ?FontDesc {
         if (n.attrs.size != null) d.size = @floatCast(d.size * app.font_scale);
         return d;
     }
+    // Then the stock fonts of Windows, as Tk_AllocFontFromObj tries
+    // TkpGetNativeFont after the named fonts: a widget with -font
+    // systemfixed is monospace too (winfont-5.9).
+    if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) if (nativeFont(app, t)) |d| return d;
     // A failed name of X can be a list of options with a family that has a dash.
     if (isXlfd(t)) {
         if (parseXlfd(app, t)) |a| return apply(app, a, false, base);

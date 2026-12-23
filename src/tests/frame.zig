@@ -522,6 +522,45 @@ test "font: Tk 9.1 on win32 keeps the family and knows the stock fonts" {
     _ = try h.eval("unset ::ztk::priv::windowingsystem");
 }
 
+// ztk#1851: on win32 a widget takes the stock fonts of Windows by name
+// too: a label in systemfixed is monospace (winfont-5.9).
+test "font: a widget on win32 takes systemfixed as monospace" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    _ = try h.eval("label .l -padx 0 -pady 0 -bd 0 -highlightthickness 0 -font systemfixed -text {0  0}; pack .l; update");
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo reqwidth .l] == [font measure systemfixed {0  0}]}"));
+    try t.expectEqualStrings("1", try h.eval("expr {[font measure systemfixed { }] == [font measure systemfixed 0]}"));
+    _ = try h.eval("destroy .l; unset ::ztk::priv::windowingsystem");
+}
+
+// ztk#1851: Tk 8.6 on Windows looks for the window of -use of a toplevel
+// after it is made, and names a window that does not exist (frame-2.8).
+test "toplevel: -use after the creation on win32 in Tk 8.6" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    try t.expectEqualStrings("window \"0x44022\" doesn't exist", try h.evalError("toplevel .t; .t configure -use 0x44022"));
+    _ = try h.eval("destroy .t; set ::ztk::priv::windowingsystem x11");
+    try t.expectEqualStrings("can't modify -use option after widget is created", try h.evalError("toplevel .t; .t configure -use 0x44022"));
+    _ = try h.eval("destroy .t; unset ::ztk::priv::windowingsystem");
+}
+
+// ztk#1851: Tk on Windows makes the box of a rectangle or an oval with no
+// outline 1 pixel larger at each side (canvRect-5.1).
+test "canvas: the box of a rectangle with no outline on win32" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; canvas .c; pack .c; update; .c create rectangle 10 20 30 40 -tags x -width 1 -outline {}; .c coords x 20 15 10 5");
+    try t.expectEqualStrings("10 5 20 15", try h.eval(".c bbox x"));
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; .c coords x 20 15 10 5");
+    try t.expectEqualStrings("9 4 21 16", try h.eval(".c bbox x"));
+    _ = try h.eval("destroy .c; unset ::ztk::priv::windowingsystem");
+}
+
 // ztk#2387: an empty font does not exist in Tk 9.1 on X11 (unixfont-1.1).
 test "font: Tk 9.1 on x11 has no empty font" {
     var h: Harness = undefined;
