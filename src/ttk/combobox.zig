@@ -437,7 +437,7 @@ fn post(w: *Widget) ztcl.Error!void {
     if (pd.widget == w and pd.closing) start = now - (move_dur_us - @min(now - pd.move_us, move_dur_us));
     clear(app);
     const cur = try currentIndex(w);
-    pd.* = .{ .widget = w, .active = @intCast(cur), .move_us = start };
+    pd.* = .{ .widget = w, .active = @intCast(@max(cur, 0)), .move_us = start };
     reveal(pd, rowsWanted(w, count), count);
     app.grab = .{ .widget = w, .global = false };
     w.state.pressed = true;
@@ -752,6 +752,14 @@ fn listAction(w: *Widget, act: Action, argv: []const Value) ztcl.Error!Value {
                 }
                 if (w.state.disabled or !in_widget) return .{ .int = 0 };
                 if (onArrow(w, x, y) or w.state.readonly) {
+                    // The keys of the open list go to the widget with the
+                    // focus, so the press takes it, as in Tk. The sheet of
+                    // a phone needs no key, and the focus of an editable
+                    // field would open the keyboard of the screen.
+                    if (!sheetMode(app)) {
+                        _ = try it.callWords(&.{ .{ .str = "focus" }, .{ .str = try it.alloc().dupe(u8, w.path) } });
+                        if (!w.alive()) return .{ .int = 1 };
+                    }
                     try post(w);
                     // A finger lifts where the sheet now shows: no drag select.
                     if (app.popdown.widget == w and !sheetMode(app)) app.popdown.drag = true;
