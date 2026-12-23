@@ -640,7 +640,7 @@ pub const D3D12 = struct {
         while (k < v.exts.items.len) {
             const e = &v.exts.items[k];
             const keep = for (ext.images.items) |im| {
-                if (im.id == e.id and im.w == e.w and im.h == e.h) break true;
+                if (im.id == e.id and im.w == e.w and im.h == e.h and im.tex == null) break true;
             } else false;
             if (keep) {
                 k += 1;
@@ -650,6 +650,11 @@ pub const D3D12 = struct {
             }
         }
         for (ext.images.items, 0..) |im, i| {
+            if (im.tex) |tex| {
+                // No import of a texture of the program yet: it gives the pixels.
+                tex.refused.store(true, .release);
+                continue;
+            }
             if (v.extOf(im.id)) |e| {
                 if (ext.takeDirty(i)) |d| copyPart(e, im, d);
                 continue;

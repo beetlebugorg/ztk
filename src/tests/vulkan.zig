@@ -16,6 +16,7 @@ const png = @import("../base/png.zig");
 const r = @import("../render/renderer.zig");
 const atlas_mod = @import("../text/atlas.zig");
 const vk = @import("../render/vulkan.zig");
+const external = @import("../text/external.zig");
 const scene_tests = @import("scene.zig");
 const text_tests = @import("text.zig");
 const testing_h = @import("../testing.zig");
@@ -810,7 +811,7 @@ fn extTexel(x: usize, y: usize) [4]u8 {
 fn moveExt(ui: *atlas_mod.Atlas, rs: *atlas_mod.Atlas, seen: *u32) !void {
     var patches: std.ArrayListUnmanaged(scene_mod.AtlasPatch) = .empty;
     defer {
-        for (patches.items) |p| t.allocator.free(p.bytes);
+        for (patches.items) |p| p.deinit(t.allocator);
         patches.deinit(t.allocator);
     }
     try ui.takePatchesFor(t.allocator, &patches, seen);
@@ -872,6 +873,125 @@ test "vulkan: an external image of 1920x1200 at scale 2 shows each pixel, and a 
     v.syncExternals(&rs);
     try t.expectEqual(@as(usize, 0), v.exts.items.len);
     try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
+/// A texture that the device V draws, for a renderer on a device of its own.
+const Shared = struct {
+    v: *vk.Vulkan,
+    s: vk.Vulkan.TestShared,
+    tex: external.Texture,
+    gone: bool = false,
+
+    fn init(self: *Shared, v: *vk.Vulkan, w: u32, h: u32) !void {
+        self.* = .{ .v = v, .s = try v.createTestShared(w, h), .tex = undefined };
+        self.tex = .init(w, h, .{ .vulkan = self.s.handle }, destroy);
+    }
+
+    fn destroy(tex: *external.Texture) void {
+        const self: *Shared = @fieldParentPtr("tex", tex);
+        self.v.destroyTestShared(&self.s);
+        self.gone = true;
+    }
+};
+
+/// A picture with a ramp of each color, moved by STEP, and rectangles.
+fn sharedScene(s: *Scene, w: i32, h: i32, step: i32) !void {
+    s.reset(@intCast(w), @intCast(h));
+    var b = scene_mod.Builder.init(t.allocator, s, 1);
+    const blue: u8 = @intCast(@mod(step, 7) * 36);
+    for (0..40) |n| {
+        const i: i32 = @intCast(n);
+        const k: u8 = @intCast(@mod(i + step, 40) * 6);
+        try b.box(.{ .x = @divTrunc(i * w, 40), .y = 0, .w = @divTrunc(w, 40), .h = h }, .{ .fill = .{ .r = k, .g = 255 - k, .b = blue, .a = 255 } });
+        try b.box(.{ .x = @divTrunc(i * w, 40), .y = @divTrunc(i * h, 40), .w = 3, .h = 2 }, .{ .fill = .{ .r = 255, .g = k, .b = 0, .a = 255 } });
+    }
+}
+
+test "vulkan: a texture that another device drew shows each pixel with no copy" {
+    const maker = open() orelse return error.SkipZigTest;
+    defer maker.deinit();
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    const w = 640;
+    const h = 400;
+    var ring: [3]Shared = undefined;
+    ring[0].init(maker, w, h) catch |e| {
+        tst.note("SKIP: the device exports no memory ({s})", .{@errorName(e)});
+        return error.SkipZigTest;
+    };
+    for (ring[1..]) |*x| try x.init(maker, w, h);
+    var none = atlas_mod.Atlas.init(t.allocator);
+    defer none.deinit();
+    const target = try v.createOffscreen(w, h);
+    defer v.destroyTarget(target);
+    v.setTarget(target);
+    const own = try maker.createOffscreen(w, h);
+    defer maker.destroyTarget(own);
+    maker.setTarget(own);
+    var got = try newImage(w, h);
+    defer t.allocator.free(got.pixels);
+    var want = try newImage(w, h);
+    defer t.allocator.free(want.pixels);
+    {
+        var ui = atlas_mod.Atlas.init(t.allocator);
+        defer ui.deinit();
+        var rs = atlas_mod.Atlas.init(t.allocator);
+        defer rs.deinit();
+        var seen: u32 = atlas_mod.Atlas.seen_none;
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        s.reset(w, h);
+        var b = scene_mod.Builder.init(t.allocator, &s, 1);
+        try b.external(.{ .x = 0, .y = 0, .w = w, .h = h }, 4, w, h, 1);
+        var pic: Scene = .{};
+        defer pic.deinit(t.allocator);
+        // More pictures than textures: each texture shows more than once.
+        for (0..8) |step| {
+            try sharedScene(&pic, w, h, @intCast(step * 3));
+            const x = for (&ring) |*x| {
+                if (x.tex.idle()) break x;
+            } else return error.NoIdleTexture;
+            try maker.drawTestShared(&x.s, &pic, &none);
+            try ui.ext.show(t.allocator, 4, &x.tex);
+            try moveExt(&ui, &rs, &seen);
+            v.syncExternals(&rs);
+            try t.expect(!x.tex.refused.load(.acquire));
+            try v.draw(&s, &rs);
+            try v.readPixels(target, &got);
+            try maker.draw(&pic, &none);
+            try maker.readPixels(own, &want);
+            try t.expectEqualSlices(u8, want.pixels, got.pixels);
+        }
+        // Two textures were enough here, and each is imported once.
+        try t.expectEqual(@as(usize, 2), v.exts.items.len);
+
+        // The program goes to pixels, which free the imports.
+        @memset(want.pixels, 255);
+        for (0..w * h) |i| want.pixels[i * 4] = 90;
+        try ui.ext.set(t.allocator, 4, w, h, want.pixels);
+        try moveExt(&ui, &rs, &seen);
+        v.syncExternals(&rs);
+        try v.draw(&s, &rs);
+        try v.readPixels(target, &got);
+        try t.expectEqualSlices(u8, want.pixels, got.pixels);
+        try t.expectEqual(@as(usize, 1), v.exts.items.len);
+        try t.expectEqual(@as(u64, 0), v.exts.items[0].serial);
+
+        // A texture of another GPU: the renderer refuses it.
+        ring[2].tex.handle.vulkan.device[0] ^= 1;
+        try ui.ext.show(t.allocator, 4, &ring[2].tex);
+        try moveExt(&ui, &rs, &seen);
+        v.syncExternals(&rs);
+        try t.expect(ring[2].tex.refused.load(.acquire));
+        try v.draw(&s, &rs);
+    }
+    for (&ring) |*x| {
+        try t.expect(x.tex.idle());
+        x.tex.release();
+        try t.expect(x.gone);
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+    try t.expectEqual(@as(u32, 0), maker.validation_messages);
 }
 
 test "vulkan: a stretched external image is near the CPU renderer, edges included" {

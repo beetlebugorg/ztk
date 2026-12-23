@@ -211,6 +211,9 @@ pub fn renderTop(it: *ztcl.Interp, app: *App, w: *widget.Widget, name: []const u
 /// fade of a menu) at the time of the clock. The render thread keeps the
 /// frame of its last draw, which can be an earlier step of an animation.
 fn drawFrame(app: *App, frame: *const scene_mod.Frame, out: *Image) ztcl.Error!void {
+    // The pixels of the textures that the program draws itself.
+    try app.atlas.ext.readTextures(app.gpa);
+    defer app.atlas.ext.freeRead(app.gpa);
     if (frame.anims.items.len == 0) return cpu.render(&frame.scene, &app.atlas, out);
     const quads = try app.gpa.dupe(scene_mod.Quad, frame.scene.quads.items);
     defer app.gpa.free(quads);
