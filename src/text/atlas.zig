@@ -345,6 +345,8 @@ pub const Atlas = struct {
     fn place(a: *Atlas, bm: raster.Bitmap) !AtlasGlyph {
         var entry: AtlasGlyph = .{ .uv = .{ 0, 0, 0, 0 }, .left = @floatFromInt(bm.left), .top = @floatFromInt(bm.top), .w = 0, .h = 0 };
         if (bm.width > 0 and bm.height > 0) {
+            // Also with a new page, an image larger than it has no place.
+            if (bm.width + 2 > page_size or bm.height + 2 > page_size) return error.AtlasFull;
             if (a.pixels.len == 0) {
                 a.pixels = try a.gpa.alloc(u8, page_size * page_size);
                 a.zeroed = 0;
@@ -354,7 +356,6 @@ pub const Atlas = struct {
                 a.shelf_h = 0;
                 a.cursor_x = 1;
             }
-            if (bm.width + 2 > page_size) return error.AtlasFull;
             if (a.shelf_y + bm.height + 1 > page_size) {
                 if (try a.reuse(bm)) |e| return e;
                 // Glyphs of sizes and scales that are no longer in use
@@ -749,6 +750,31 @@ test "atlas: an image goes in the image page with a border of its edge" {
 fn putSquare(a: *Atlas, glyph: u16, n: u32, bytes: []u8) !AtlasGlyph {
     const font: *const Font = @ptrFromInt(0x1000);
     return a.put(.{ .font = font, .glyph = glyph, .sub = 0 }, .{ .width = n, .height = n, .left = 0, .top = 0, .pixels = bytes[0 .. n * n] });
+}
+
+test "atlas: a glyph taller or wider than the page has no place, also after a restart" {
+    const gpa = std.testing.allocator;
+    var a = Atlas.init(gpa);
+    defer a.deinit();
+    const side = Atlas.page_size - 1;
+    const bytes = try gpa.alloc(u8, side * side);
+    defer gpa.free(bytes);
+    @memset(bytes, 0xff);
+    // Two shelves: the page is in use, and a full page starts again.
+    for (0..15) |g| _ = try putSquare(&a, @intCast(g), 100, bytes);
+    const font: *const Font = @ptrFromInt(0x1000);
+    const restarts = a.restarts;
+    for ([_][2]u32{ .{ 8, side }, .{ 8, side + 40 }, .{ side, 8 } }) |d| {
+        a.beginPaint();
+        const bm: raster.Bitmap = .{ .width = d[0], .height = d[1], .left = 0, .top = 0, .pixels = bytes[0 .. d[0] * d[1]] };
+        try std.testing.expectError(error.AtlasFull, a.put(.{ .font = font, .glyph = 99, .sub = 0 }, bm));
+    }
+    // The page keeps its glyphs.
+    try std.testing.expectEqual(restarts, a.restarts);
+    try std.testing.expectEqual(@as(u32, 15), a.map.count());
+    // The largest image that fits.
+    const n = try putSquare(&a, 100, side - 1, bytes);
+    try std.testing.expectEqual(@as(f32, side - 1), n.uv[3]);
 }
 
 test "atlas: a restart of the image page lets the glyph page start again in the paint" {

@@ -264,6 +264,7 @@ test {
         _ = @import("splash.zig");
         _ = num;
         _ = geom;
+        _ = atlas;
         _ = app;
         _ = widget;
         _ = @import("cmds.zig");
