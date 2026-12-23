@@ -389,14 +389,13 @@ fn configureCmd(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) zt
         const text = try it.str(args[i + 1]);
         switch (found.?.idx) {
             0 => {
-                const k = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+                const k = options.anchorIndex(text) orelse return options.failAnchor(it, text);
                 e.anchor = @fromBackingInt(@intCast(k));
             },
             1 => {
-                const k = for (mode_words, 0..) |wd, k| {
-                    if (std.mem.startsWith(u8, wd, text) and text.len > 0) break k;
-                } else return options.failCode(it, "TCL LOOKUP INDEX bordermode", text, "bad bordermode \"{s}\": must be {s}", .{ text, if (it.tcl9()) "inside, ignore, or outside" else "inside, outside, or ignore" });
-                e.border_mode = @fromBackingInt(@intCast(k));
+                const k = grid.findPrefix(void, &mode_words, text);
+                if (k == null or k.?.ambiguous) return options.failWord(it, "bordermode", text, &mode_words, if (it.tcl9()) "inside, ignore, or outside" else "inside, outside, or ignore");
+                e.border_mode = @fromBackingInt(@intCast(k.?.idx));
             },
             2, 8 => {
                 const v: ?i32 = if (text.len == 0) null else options.parsePixels(text, app.scaling) orelse return options.failPixels(it, null, text, true);
