@@ -35,6 +35,7 @@ pub const direct_perf = if (direct_enabled) @import("platform/direct_perf.zig") 
 pub const vkdisplay = if (@import("build_options").vulkan) @import("platform/vkdisplay.zig") else struct {};
 pub const wayland_enabled = @import("build_options").wayland;
 pub const appkit_enabled = @import("build_options").appkit;
+pub const clihint = @import("clihint.zig");
 pub const userdirs = @import("userdirs.zig");
 pub const uikit_enabled = @import("build_options").uikit;
 pub const objc = if (appkit_enabled or uikit_enabled) @import("sys/objc.zig") else struct {};
@@ -293,6 +294,7 @@ test {
     _ = @import("bundle/webserve.zig");
     _ = @import("bundle/webzip.zig");
     _ = @import("runproject.zig");
+    _ = @import("clihint.zig");
     _ = @import("userdirs.zig");
     _ = @import("platform/apple/location.zig");
     _ = @import("platform/apple/network.zig");
