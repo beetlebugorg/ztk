@@ -1143,7 +1143,7 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     moved = true;
     for (group) |act| to.append(gpa, act) catch gpa.free(act.text);
     to.append(gpa, .{ .kind = .sep }) catch {};
-    d.undo.last = .sep;
+    if (!redo and autoSep(w)) d.undo.separator(gpa) catch {};
     if (at.line < d.buf.first) at = d.buf.start();
     if (at.line >= d.buf.lineCount()) at = d.buf.last();
     at.ch = @min(at.ch, d.buf.lineChars(at.line));
@@ -1257,7 +1257,7 @@ fn undoMarks(w: *Widget, act: undo_mod.Action) ztcl.Error!void {
 }
 
 /// The ranges of the last undo or redo with Tcl 9, from its marks.
-fn undoRanges(w: *Widget) ztcl.Error!Value {
+pub fn undoRanges(w: *Widget) ztcl.Error!Value {
     const it = w.app.it;
     return it.evalTopWords(&.{ .{ .str = "::tk::TextUndoRedoProcessMarks" }, .{ .str = w.path } }) catch Value.empty;
 }
@@ -1664,14 +1664,15 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (z.lt(p)) return it.fail("index \"{s}\" before \"{s}\" in the text", .{ try it.str(argv[3]), try it.str(argv[2]) });
         if (disabled(w)) return Value.empty;
         // The delete and the insert are one action of the undo stack, with
-        // the separators of `-autoseparators` around it (text.test 8.24).
+        // a separator before it (text.test 8.24). As in Tk, a `replace`
+        // after a `replace` has no separator, so an undo takes both.
         const d = data(w);
-        const sep = autoSep(w);
-        if (sep) d.undo.separator(w.app.gpa) catch {};
+        if (recording(w) and autoSep(w) and d.undo.last != .replace) d.undo.separator(w.app.gpa) catch {};
+        const was = d.compound;
         d.compound = true;
         defer {
-            d.compound = false;
-            if (sep) d.undo.separator(w.app.gpa) catch {};
+            d.compound = was;
+            if (recording(w)) d.undo.last = .replace;
         }
         // An insert cursor inside the range keeps its count of characters
         // from the start, at most to the end of the new text, as in Tk.

@@ -122,6 +122,8 @@ Each platform has a native backend of its own, with no toolkit library between z
 - A window run of `ztk` asks the user at the first use of a command of a capability that is off, such as `socket` or `exec`, and the command runs when the user allows it ([Security](../SECURITY.md#asking-at-the-first-use)). An `unknown` of the script does not get those names. A bundled app, `--headless`, and a child interpreter get the error `invalid command name`.
 - `search -regexp` of a text can give other matches than Tk when the pattern matches over the end of a line and the search has `-backwards` or `-strictlimits`. With `-strictlimits`, ztk drops a match that ends after the stop index, where Tk can give a shorter match from the same start.
 - `<<Selection>>` of a text comes in the order of the `after idle` scripts. Tk sends it after the `after idle` scripts that wait at that time.
+- A click in a `text` right of the end of a line puts the insert cursor at the end of that line, and a drag to that place selects to the end of the line. In `wish`, a click past the middle of the space right of the text goes to the start of the next line, so a triple click there selects the next line.
+- A double click in a `text` selects a word of the Unicode rules (UAX #29): `can't` and `3.14` are one word each, and a comma is not in one selection with the space after it. `wish` selects a run of letters, digits, and `_`, or a run of all other characters. A run of spaces and line ends is one selection in both.
 
 ## Absent by design
 

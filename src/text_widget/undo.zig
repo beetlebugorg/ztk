@@ -6,8 +6,11 @@
 //! the redo stack in the same groups. A new edit clears the redo stack.
 //!
 //! With `-autoseparators`, a separator goes in when the kind of edit
-//! changes from insert to delete or back, as in `wish`. `-maxundo`
-//! bounds the count of compound actions, and the oldest go first.
+//! changes, as in `wish`: an insert, a delete, or a `replace`. So two
+//! `replace` in a row are one compound action. An undo also takes the
+//! separator before its actions: with `-autoseparators 0` the next edit
+//! joins the action before it. `-maxundo` bounds the count of compound
+//! actions, and the oldest go first.
 //!
 //! Each action has an id, new at its record, which an undo and a redo
 //! keep. The position of the stack is the id of the last action of the
@@ -23,6 +26,10 @@ const Pos = @import("buffer.zig").Pos;
 
 pub const Kind = enum { insert, delete, sep };
 
+/// The last edit, as `lastEditMode` of tkText.c: an undo, a separator, and
+/// an edit with no undo record keep it.
+pub const Mode = enum { other, insert, delete, replace };
+
 pub const Action = struct {
     kind: Kind,
     /// The start and the end of the text when the edit was made, and its
@@ -37,7 +44,7 @@ pub const Action = struct {
 pub const Stack = struct {
     undo: std.ArrayListUnmanaged(Action) = .empty,
     redo: std.ArrayListUnmanaged(Action) = .empty,
-    last: Kind = .sep,
+    last: Mode = .other,
     /// The position with no action on the undo stack.
     base: u64 = 0,
     /// The id of the last action that the stack made.
@@ -58,7 +65,6 @@ pub const Stack = struct {
         s.base = s.position();
         clear(&s.undo, gpa);
         clear(&s.redo, gpa);
-        s.last = .sep;
     }
 
     /// The id of the last action of the undo stack, or `base`.
@@ -83,7 +89,6 @@ pub const Stack = struct {
 
     /// Adds a separator to the undo stack, unless it ends in one.
     pub fn separator(s: *Stack, gpa: std.mem.Allocator) !void {
-        s.last = .sep;
         if (s.undo.items.len == 0 or s.undo.items[s.undo.items.len - 1].kind == .sep) return;
         try s.undo.append(gpa, .{ .kind = .sep });
     }
@@ -91,12 +96,13 @@ pub const Stack = struct {
     /// Records an edit by a script or by the user.
     pub fn record(s: *Stack, gpa: std.mem.Allocator, kind: Kind, pos: Pos, end: Pos, text: []const u8, auto: bool, max: i64) !void {
         clear(&s.redo, gpa);
-        if (auto and s.last != kind and s.last != .sep) try s.separator(gpa);
+        const mode: Mode = if (kind == .insert) .insert else .delete;
+        if (auto and s.last != mode) try s.separator(gpa);
         const copy = try gpa.dupe(u8, text);
         errdefer gpa.free(copy);
         s.serial += 1;
         try s.undo.append(gpa, .{ .kind = kind, .pos = pos, .end = end, .text = copy, .id = s.serial });
-        s.last = kind;
+        s.last = mode;
         if (max > 0) s.trim(gpa, max);
     }
 
@@ -128,7 +134,7 @@ pub const Stack = struct {
     }
 
     /// Takes the actions of the last compound action of `from`, the last
-    /// action first. The caller frees the texts.
+    /// action first, and the separator before them, as TkUndoRevert does. The caller frees the texts.
     pub fn pop(from: *std.ArrayListUnmanaged(Action), gpa: std.mem.Allocator) ![]Action {
         while (from.items.len > 0 and from.items[from.items.len - 1].kind == .sep) _ = from.pop();
         var k = from.items.len;
@@ -140,7 +146,7 @@ pub const Stack = struct {
             j -= 1;
             out[i] = from.items[j];
         }
-        from.shrinkRetainingCapacity(k);
+        from.shrinkRetainingCapacity(k -| 1);
         return out;
     }
 };

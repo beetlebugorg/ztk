@@ -473,7 +473,9 @@ proc ::tk::TextScrollPages {w count} {
     set bbox [$w bbox insert]
     $w yview scroll $count pages
     if {$bbox eq ""} {return [$w index @[expr {[winfo height $w] / 2}],0]}
-    return [$w index @[lindex $bbox 0],[lindex $bbox 1]]
+    # The left edge of a character can be between two pixels: the next pixel
+    # is in the character.
+    return [$w index @[expr {[lindex $bbox 0] + 1}],[lindex $bbox 1]]
 }
 
 # Swaps the two characters before the insert mark, or around it.
@@ -2336,37 +2338,27 @@ if {[string match 9.* [info tclversion]]} {
                 lappend undoMarks $mark
             }
         }
-        set nUndoMarks [llength $undoMarks]
-        set n [expr {$nUndoMarks / 2}]
+        # The last mark goes first: each other order moves the marks after it.
+        set last [lreverse $undoMarks]
+        set n [expr {[llength $undoMarks] / 2}]
         set undoMarks [lsort -dictionary $undoMarks]
-        set Lmarks [expr {$n > 0 ? [lrange $undoMarks 0 [expr {$n - 1}]] : {}}]
-        set Rmarks [lrange $undoMarks $n end]
-        foreach Lmark $Lmarks Rmark $Rmarks {
-            lappend indices [$w index $Lmark] [$w index $Rmark]
-            $w mark unset $Lmark $Rmark
+        foreach L [lrange $undoMarks 0 $n-1] R [lrange $undoMarks $n end] {
+            lappend indices [$w index $L] [$w index $R]
         }
-        set ind [lsort -dictionary -stride 2 $indices]
-        set indices {}
-        for {set i 0} {$i < $nUndoMarks} {incr i 2} {
-            set il1 [lindex $ind $i]
-            set ir1 [lindex $ind [expr {$i + 1}]]
-            lappend indices $il1 $ir1
-            for {set j [expr {$i + 2}]} {$j < $nUndoMarks} {incr j 2} {
-                set il2 [lindex $ind $j]
-                set ir2 [lindex $ind [expr {$j + 1}]]
-                if {[$w compare $il2 > $ir1]} {
-                    set j $nUndoMarks
-                } else {
-                    if {[$w compare $ir2 > $ir1]} {
-                        set indices [lreplace $indices end-1 end]
-                        lappend indices $il1 $ir2
-                    }
-                    set ind [lreplace $ind $j [expr {$j + 1}]]
-                    incr j -2
-                    incr nUndoMarks -2
-                }
+        if {$n > 0} {$w mark unset {*}$last}
+        # One walk over the sorted ranges: a range that starts in the first
+        # range of a group belongs to it, and the last one of them that ends
+        # after it gives the end of the group.
+        set out {}
+        set limit {}
+        foreach {l r} [lsort -dictionary -stride 2 $indices] {
+            if {$limit ne {} && [$w compare $l <= $limit]} {
+                if {[$w compare $r > $limit]} {lset out end $r}
+            } else {
+                lappend out $l $r
+                set limit $r
             }
         }
-        return $indices
+        return $out
     }
 }
