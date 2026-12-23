@@ -1107,6 +1107,7 @@ pub fn build(b: *std.Build) void {
     // release run the parts one by one.
     const test_group = b.option(u8, "test-group", "Run only the part N (1 to 5) of the unit tests") orelse 0;
     const area_list = test_area orelse if (test_group > 0) groupAreas(b, test_group) else null;
+    const test_fast = b.option(bool, "test-fast", "Compile the unit tests with no LLVM and no Vulkan, on x86_64 Linux only (default: false)") orelse false;
     const full = fullConfig(target.result);
     const backends = b.option([]const u8, "backends", "The backends to build, separated by commas: wayland, direct, appkit, uikit, headless (default: wayland, direct, and headless on Linux, appkit and headless on macOS, uikit and headless on iOS, headless elsewhere)") orelse full.backends;
     const vulkan_on = b.option(bool, "vulkan", "Build the Vulkan renderer (default: true on Linux)") orelse full.vulkan;
@@ -1448,21 +1449,33 @@ pub fn build(b: *std.Build) void {
 
     // The unit tests. `-Dtest-area` and `-Dtest-group` select the files of
     // the tests with the filters of the compiler, so the tests of the
-    // other files do not compile.
+    // other files do not compile. `-Dtest-fast` has a ztk module of its
+    // own with no Vulkan: the program needs libc for Vulkan, and LLVM for
+    // libc.
+    const test_ztk = if (test_fast) addZtk(b, target, optimize, .{ .backends = backends, .vulkan = false, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api }, shaders, false) else main_ztk;
     const filters: []const []const u8 = filter orelse if (area_list) |l| areaFilters(b, l) else &.{};
     const tests = b.addTest(.{
-        .use_llvm = main_ztk.use_llvm,
-        .use_lld = main_ztk.use_lld,
-        .root_module = ztk,
+        .use_llvm = test_ztk.use_llvm,
+        .use_lld = test_ztk.use_lld,
+        .root_module = test_ztk.ztk,
         .filters = filters,
     });
     // The raster is a module of its own, in the area render: its tests run
     // here too.
     const raster_tests = b.addTest(.{ .name = "raster-test", .root_module = rasterModule(b, target, optimize), .filters = filters });
     const test_step = b.step("test", "Run the unit tests");
+    // `zig build test-bin`: the same programs with no run, to check the
+    // compile of another target or to run one test in a debugger.
+    const test_bin = b.step("test-bin", "Build the unit tests into zig-out/test, with no run");
     for ([_]*std.Build.Step.Compile{ tests, raster_tests }) |t| {
         if (t == raster_tests and filter == null and area_list != null and !listHas(area_list.?, "render")) continue;
         test_step.dependOn(&b.addRunArtifact(t).step);
+        test_bin.dependOn(&b.addInstallArtifact(t, .{ .dest_dir = .{ .override = .{ .custom = "test" } } }).step);
+    }
+    if (test_fast and test_ztk.use_llvm) {
+        const fail = b.addFail("-Dtest-fast compiles with no LLVM, for x86_64 Linux only: leave it out on this target");
+        tests.step.dependOn(&fail.step);
+        raster_tests.step.dependOn(&fail.step);
     }
 }
 
