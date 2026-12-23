@@ -81,7 +81,11 @@ proc tcltest::testConstraint {name args} {
     # Windows too, so the proc is not there; the headless backend of a run
     # has no font dialog and gets the dialog that ztk draws. A run with
     # win32 takes the value of wish on Windows.
-    if {$name eq "scriptImpl" && [tk windowingsystem] eq "win32" && [llength $args] > 0} {
+    # wish on Windows has no send, so constraints.tcl and winSend.test
+    # set secureserver and winSend to 0 there. ztk keeps send on Windows
+    # (docs/differences.md), and its unit tests cover it; a run with win32
+    # takes the values of wish, and the tests of send skip.
+    if {$name in {scriptImpl secureserver winSend} && [tk windowingsystem] eq "win32" && [llength $args] > 0} {
         set args {0}
     }
     if {[llength $args] > 0} {
@@ -201,6 +205,9 @@ proc tcltest::test {name desc args} {
     # system gives no window the focus and keeps no stacking order.
     if {$why eq "" && [info exists ::env(ZTK_SUITE_LOCKED)] && [regexp -nocase {focus|stackorder} "$desc $body"]} {
         set why "locked session"
+    }
+    if {$why in {secureserver winSend} && [tk windowingsystem] eq "win32"} {
+        set why "wish on Windows has no send"
     }
     if {$why ne ""} { tt_note skip $name $why; return }
     if {![info exists ::tcltest::match($match)]} { tt_note skip $name "match:$match"; return }
