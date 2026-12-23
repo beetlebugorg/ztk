@@ -53,6 +53,10 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     c.device = null;
     c.free(gpa);
     c.device = device;
+    if (item.style.attr.spans.len > 0) {
+        try @import("spans.zig").layout(w, item, c, scale);
+        return c;
+    }
     const desc = itemFont(w, item);
     const text = item.style.attr.text;
     var lines: std.ArrayListUnmanaged([]const u8) = .empty;
@@ -105,13 +109,13 @@ pub fn textDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
     const tc = textLayout(w, item, 1) catch return std.math.inf(f64);
     const e = item.ex().extent;
     var best: f64 = std.math.inf(f64);
-    const lh: f64 = @floatFromInt(tc.line_h);
     for (tc.lines, 0..) |line, li| {
+        const lh = tc.height(li);
         const shown = std.mem.trimEnd(u8, line, " ");
         if (shown.len == 0) continue;
         const left = e[0] + @import("textedit.zig").lineShift(item, tc, li);
         const right = left + @as(f64, @floatFromInt(tc.runs[li].caretX(line, shown.len)));
-        const top = e[1] + lh * @as(f64, @floatFromInt(li));
+        const top = e[1] + tc.top(li);
         // The box holds pixels: its right and bottom edges are outside it.
         const dx = if (x < left) left - x else if (x >= right) x - right + 1 else 0;
         const dy = if (y < top) top - y else if (y >= top + lh) y - (top + lh) + 1 else 0;
@@ -178,7 +182,7 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         .text => if (c.len >= 2) {
             const tc = textLayout(w, item, 1) catch null;
             if (tc) |t| {
-                const h: f64 = @floatFromInt(t.line_h * @as(i32, @intCast(t.lines.len)));
+                const h = t.total();
                 const wd = @max(t.width, 1);
                 const o = items.anchorOrigin(item.style.attr.anchor, c[0], c[1], wd, h);
                 extra = .{ o[0], o[1], o[0] + wd, o[1] + h };
@@ -225,7 +229,7 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
 /// Turns the point (x, y) by `deg` degrees anticlockwise on the screen
 /// around (px, py), as Tk turns a text item around its anchor. A negative
 /// `deg` turns it back.
-fn turn(x: f64, y: f64, px: f64, py: f64, deg: f64) [2]f64 {
+pub fn turn(x: f64, y: f64, px: f64, py: f64, deg: f64) [2]f64 {
     const r = std.math.degreesToRadians(deg);
     const cs = @cos(r);
     const sn = @sin(r);
