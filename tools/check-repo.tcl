@@ -139,6 +139,32 @@ if {![llength $names]} {
     puts stderr "error: docs/sdks.md has no row for [join [lsort -unique $missing] {, }]"
     set rc 1
 }
+# A README of src/ names files in code spans. Each name that ends in
+# .zig is a file: it exists next to the README, under src/, or as the
+# end of a tracked path. Generated files (prim_lanes), patterns with
+# NAME or *, and a suffix such as _off.zig are not names.
+set tracked [lines git ls-files]
+set stale {}
+foreach readme [lsearch -all -inline -glob $tracked src/*README.md] {
+    set ch [open $readme r]
+    fconfigure $ch -encoding utf-8
+    set text [read $ch]
+    close $ch
+    foreach {- name} [regexp -all -inline {`([^`\s]+\.zig)`} $text] {
+        if {[regexp {[*]|NAME|^_|prim_lanes} $name]} continue
+        set ok 0
+        foreach c [list [file join [file dirname $readme] $name] [file join src $name]] {
+            set rel [string range [file normalize $c] [expr {[string length [pwd]] + 1}] end]
+            if {[lsearch -exact $tracked $rel] >= 0} { set ok 1 }
+        }
+        if {!$ok} { set ok [expr {[lsearch -glob $tracked */$name] >= 0 || [lsearch -exact $tracked $name] >= 0}] }
+        if {!$ok} { lappend stale "$readme: $name" }
+    }
+}
+if {[llength $stale]} {
+    puts stderr "error: a README of src/ names a file that does not exist: [join $stale {, }]"
+    set rc 1
+}
 if {$rc == 0} {
     puts "check-repo: no local path, no restricted name, one version ($zon), and a row of docs/sdks.md for each file of a release"
 }
