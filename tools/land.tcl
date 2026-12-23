@@ -685,10 +685,40 @@ proc land::fast {item main} {
     set base [git merge-base $commit $main]
     if {$base eq $main} {return 1}
     set mine [split [git diff --name-only $base $commit] \n]
+    # A full run of this tip passed on a later main: only the changes of
+    # main since that one count.
+    set passed [passedBase $commit]
+    if {$passed ne "" && ![catch {git merge-base --is-ancestor $passed $main}]} {set base $passed}
+    if {$base eq $main} {return 1}
     foreach f [split [git diff --name-only $base $main] \n] {
         if {$f ne "" && $f in $mine} {return 0}
     }
     return 1
+}
+
+# The record of the full runs that passed while main moved, so that
+# they did not land: GITDIR/ztk-land/passed, one line "TIP BASE" for
+# each. The next pass takes the fast path for TIP when main did not
+# change its files since BASE: else a large branch never lands.
+proc land::passedBase {tip} {
+    set f [file join [gitdir] ztk-land passed]
+    if {![file exists $f]} {return ""}
+    set ch [open $f]; set lines [split [read $ch] \n]; close $ch
+    set base ""
+    foreach l $lines {
+        if {[regexp {^([0-9a-f]{40}) ([0-9a-f]{40})$} $l -> t b] && $t eq $tip} {set base $b}
+    }
+    return $base
+}
+
+proc land::rememberPass {items base} {
+    if {![regexp {^[0-9a-f]{40}$} $base]} return
+    set dir [file join [gitdir] ztk-land]
+    file mkdir $dir
+    foreach item $items {
+        set c [dict get $item commit]
+        if {[regexp {^[0-9a-f]{40}$} $c]} {addLine [file join $dir passed] "$c $base"}
+    }
 }
 
 proc land::names {items} {
@@ -830,7 +860,13 @@ proc land::attemptRuns {items o mode} {
             break
         }
         dict set out result moved
-        puts "land: main moved during the checks: rebase and check again"
+        if {$mode eq "full"} {
+            rememberPass $items $base
+            git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+            set now [git rev-parse origin/main]
+            if {[llength [lmap item $items {if {[fast $item $now]} continue; set item}]] == 0} {set mode build}
+        }
+        puts "land: main moved during the checks: rebase and check again ($mode)"
     }
     if {!$keep} {
         catch {git worktree remove --force $wt}
@@ -997,6 +1033,7 @@ proc land::publish {hdir} {
                 }
                 if {[git rev-parse origin/main] ne $base} {
                     puts "land: main moved since the checks of [names $items]: the next pass"
+                    if {$mode eq "full"} {rememberPass $items $base}
                     continue
                 }
                 # The stack of the push is the one of this job, from the
