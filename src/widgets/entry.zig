@@ -775,7 +775,20 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
             try b.textLifted(&app.atlas, &prun, content.x + gap, base_y, lift, withAlpha(color, ps.style.opacity));
         }
     };
-    var run = try shape.shape(a, pfont, shown);
+    // A text that is too long for a readonly combobox ends with an
+    // ellipsis, and the looks of Tk clip it, as Tk does. A view that a key or `xview` moved shows the text as it is.
+    var fit_buf: [paint.ellipsis_max]u8 = undefined;
+    const fitted = if (d.combo and w.state.readonly and !app.classic_look and run1.width > content.w and x0 == content.x)
+        paint.fitLine(app, mfont, shown, content.w, &fit_buf)
+    else
+        shown;
+    const cut = fitted.ptr != shown.ptr;
+    if (cut) {
+        const short = try shape.shape(a, mfont, fitted);
+        run1.deinit(a);
+        run1 = short;
+    }
+    var run = try shape.shape(a, pfont, fitted);
     defer run.deinit(a);
     const first_quad = b.scene.quads.items.len;
     defer scroll.paintDrag(w, b, &d.view, first_quad, 0) catch {};
@@ -813,7 +826,12 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         // The boxes of the selection, from left to right: more than one
         // when it crosses a run of the other direction (ztk#2390).
         var spans: [16][2]i32 = undefined;
-        const ns = run1.rangeSpans(shown, shownByte(w, shown, d.edit.sel_first), shownByte(w, shown, d.edit.sel_last), &spans);
+        var sel = [2]usize{ shownByte(w, shown, d.edit.sel_first), shownByte(w, shown, d.edit.sel_last) };
+        // The ellipsis stands for the characters that do not show.
+        if (cut) for (&sel) |*at| if (at.* > fitted.len - paint.ellipsis.len) {
+            at.* = fitted.len;
+        };
+        const ns = run1.rangeSpans(fitted, sel[0], sel[1], &spans);
         const ss = app.styles.compute(w, "selection", st, app.env);
         var bg = ss.background;
         var fg = ss.color;
@@ -920,6 +938,14 @@ fn armTimer(w: *Widget, d: *Data, from_us: ?i64) void {
     const now = clock.now(clock.ctx);
     d.due_us = (from_us orelse now) +| interval;
     d.timer = w.app.loop.addNativeWeak(@max(d.due_us -| now, 0), blink, w) catch null;
+}
+
+/// Moves the view to the start of the text, wherever the caret is.
+pub fn showStart(w: *Widget) void {
+    const d = dataOf(w);
+    d.see = false;
+    d.view.jump(0);
+    changed(w);
 }
 
 /// Shows the caret and starts the on time again.

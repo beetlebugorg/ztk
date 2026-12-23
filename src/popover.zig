@@ -133,6 +133,13 @@ pub fn boxOf(app: *App, kind: Kind) ?geom.Rect {
     return .{ .x = p.win.pos.x + p.spec.margin.left, .y = p.win.pos.y + p.spec.margin.top, .w = p.spec.size.w, .h = p.spec.size.h };
 }
 
+/// `boxOf`, or null when the popover is still the one of another anchor.
+pub fn boxAt(app: *App, kind: Kind, top: *const Widget, anchor: geom.Rect) ?geom.Rect {
+    const p = slot(app, kind).* orelse return null;
+    if (p.spec.top != top or !std.meta.eql(p.spec.anchor, anchor)) return null;
+    return boxOf(app, kind);
+}
+
 /// Destroys the popovers of the toplevel `top`, before its window goes away.
 pub fn dropFor(app: *App, top: *const Widget) void {
     for (&app.popovers.items) |*s| if (s.*) |*p| if (p.spec.top == top) {

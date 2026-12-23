@@ -681,7 +681,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
     if (cut) {
         size.w = 0;
         var lines = std.mem.splitScalar(u8, text, '\n');
-        while (lines.next()) |whole| size.w = @max(size.w, shape.measure(&app.fonts, mfont, fitLine(app, mfont, whole, r.w, &buf)));
+        while (lines.next()) |whole| size.w = @max(size.w, lineAdvance(app, mfont, fitLine(app, mfont, whole, r.w, &buf)));
     }
     var bx: i32 = r.x;
     var by: i32 = r.y;
@@ -848,22 +848,22 @@ fn ink(style: *const Style) geom.Color {
     return c;
 }
 
-/// The longest line that `fitLine` shortens; a longer line is clipped.
-const ellipsis_max = 1024;
-const ellipsis = "\u{2026}";
+/// The most bytes of a line that `fitLine` shortened, with the ellipsis.
+pub const ellipsis_max = 1024;
+pub const ellipsis = "\u{2026}";
 
 /// The line itself when it fits in `max_w`, else its longest start, at a
 /// character boundary and with no space at its end, followed by an
 /// ellipsis, that fits; only the ellipsis when no character fits. A line
-/// longer than `ellipsis_max` bytes is given back as it is, and the box
-/// clips it. The text goes into `buf`.
+/// longer than `ellipsis_max` bytes keeps at most that many. The text goes
+/// into `buf`.
 pub fn fitLine(app: *App, font: *font_mod.Font, line: []const u8, max_w: i32, buf: *[ellipsis_max]u8) []const u8 {
-    if (shape.measure(&app.fonts, font, line) <= max_w) return line;
-    if (line.len + ellipsis.len > buf.len) return line;
+    if (lineAdvance(app, font, line) <= max_w) return line;
     // A binary search over the byte ends, each moved back to the start of
     // its character: the width grows with the length of the start.
     var lo: usize = 0;
-    var hi: usize = line.len;
+    var hi: usize = @min(line.len, buf.len - ellipsis.len);
+    while (hi > 0 and hi < line.len and (line[hi] & 0xC0) == 0x80) hi -= 1;
     while (lo < hi) {
         var mid = lo + (hi - lo + 1) / 2;
         while (mid > 0 and mid < line.len and (line[mid] & 0xC0) == 0x80) mid -= 1;
@@ -872,7 +872,7 @@ pub fn fitLine(app: *App, font: *font_mod.Font, line: []const u8, max_w: i32, bu
             break;
         }
         const t = withEllipsis(std.mem.trimEnd(u8, line[0..mid], " \t"), buf);
-        if (shape.measure(&app.fonts, font, t) <= max_w) lo = mid else hi = mid - 1;
+        if (lineAdvance(app, font, t) <= max_w) lo = mid else hi = mid - 1;
     }
     return withEllipsis(std.mem.trimEnd(u8, line[0..lo], " \t"), buf);
 }

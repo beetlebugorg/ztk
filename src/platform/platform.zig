@@ -937,6 +937,10 @@ pub const Platform = struct {
         /// The size of the screen in logical pixels, or null when the
         /// backend does not know it: `winfo screenwidth`.
         screenSize: ?*const fn (ptr: *anyopaque) ?geom.Size = null,
+        /// The area that a popup at the point `at` of `w` can use, in the
+        /// logical pixels of `w`: the work area of the monitor, or the
+        /// viewport of the page. Null: the backend does not know it.
+        popupArea: ?*const fn (ptr: *anyopaque, w: *Window, at: geom.Point) ?geom.Rect = null,
         /// The place of a window on the screen. Null: the backend does
         /// not know it, as on Wayland.
         windowOrigin: ?*const fn (ptr: *anyopaque, w: *Window) ?WindowPlace = null,
@@ -1339,6 +1343,12 @@ pub const Platform = struct {
     pub fn screenSize(p: Platform) ?geom.Size {
         const f = p.vtable.screenSize orelse return null;
         return f(p.ptr);
+    }
+    /// The area that a popup at the point `at` of `w` can use, or null
+    /// when the backend does not know it (`VTable.popupArea`).
+    pub fn popupArea(p: Platform, w: *Window, at: geom.Point) ?geom.Rect {
+        const f = p.vtable.popupArea orelse return null;
+        return f(p.ptr, w, at);
     }
     /// The place of the client area of a window on the screen, or null on
     /// a backend that does not know it.

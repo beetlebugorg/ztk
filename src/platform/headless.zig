@@ -405,6 +405,7 @@ pub const Headless = struct {
         .setTitle = vSetTitle,
         .setVisible = vSetVisible,
         .requestSize = vRequestSize,
+        .popupArea = vPopupArea,
         .setMinSize = vSetMinSize,
         .setMaxSize = vSetMaxSize,
         .requestFrame = vRequestFrame,
@@ -690,6 +691,13 @@ pub const Headless = struct {
         // A toplevel of the web build has its place in the window of "." in `pos`.
         if (h.screen) |s| return .{ .x = s.x - w.pos.x, .y = s.y - w.pos.y, .w = s.w, .h = s.h };
         return .{ .w = w.size.w, .h = w.size.h };
+    }
+
+    fn vPopupArea(ptr: *anyopaque, w: *Window, _: geom.Point) ?geom.Rect {
+        const h: *Headless = @ptrCast(@alignCast(ptr));
+        const base = h.absPos(w);
+        const s = h.screenOf(w);
+        return .{ .x = s.x - base.x, .y = s.y - base.y, .w = s.w, .h = s.h };
     }
 
     /// The place of a new popup in its parent: at its anchor, flipped
