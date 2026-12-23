@@ -98,6 +98,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -134,6 +135,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -248,6 +250,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -304,6 +307,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Install glslc, zip, and tclsh
         run: |
           grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update
@@ -344,6 +348,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -378,6 +383,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -440,6 +446,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
