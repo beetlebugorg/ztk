@@ -245,7 +245,7 @@ test "piimage: one FAT32 partition of 64 MiB with the boot files, the app, and t
 
 test "piimage: WIFI.TXT holds the network in hex in the form of the kernel" {
     const t = wifiText("My Net", "pa ss").?;
-    try std.testing.expectEqualStrings("wifi 1 4d79204e6574 7061207373 ", t[0..29]);
+    try std.testing.expectEqualStrings("wifi 1 4d79204e6574 7061207373 ", t[0..31]);
     try std.testing.expectEqual(@as(u8, '\n'), t[wifi_file_size - 1]);
     try std.testing.expect(wifiText("", "x") == null);
     try std.testing.expect(wifiText("n", &@as([64]u8, @splat('p'))) == null);
