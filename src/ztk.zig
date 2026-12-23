@@ -282,6 +282,7 @@ test {
         _ = keysym;
         _ = png;
         _ = style;
+        _ = @import("tests/tkacts.zig");
         _ = @import("tests/style.zig");
         _ = @import("css/colors.zig");
         _ = @import("tests/css.zig");

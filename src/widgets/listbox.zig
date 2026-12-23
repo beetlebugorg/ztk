@@ -684,12 +684,20 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const c = content(w);
         const rh = rowH(w);
         const y = c.y + @as(i32, @intCast(i)) * rh - num.pxRound(d.vy.pos);
-        if (y + rh <= c.y or y >= c.y + c.h) return Value.empty;
+        // Before its first layout the widget has one pixel, so the first row
+        // shows, as in Tk.
+        if (y + rh <= c.y or y >= c.y + @max(c.h, 1)) return Value.empty;
         const ist = itemStyle(w);
         const tw = paint.textSize(w.app, d.items.items[@intCast(i)].text, w.style.font).w;
         const x = textX(w, c, ist, tw, num.pxRound(d.vx.pos));
         const sbw: i32 = @intCast(int(w, "-selectborderwidth"));
-        return .{ .str = try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ x, y + textTop(w, ist, sbw), tw, paint.lineHeight(w.app, w.style.font) }) };
+        // The box has the height of the row less a border of one pixel, as
+        // in Tk, also where the theme gives the row more room: a script
+        // finds the row N at N times the height (tkinter test_nearest).
+        const th = paint.lineHeight(w.app, w.style.font);
+        const h = @max(rh - 2 * sbw - 2, th);
+        const top = if (h == th) textTop(w, ist, sbw) else sbw + 1;
+        return .{ .str = try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ x, y + top, tw, h }) };
     }
     if (std.mem.eql(u8, sub, "curselection")) {
         if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} curselection\"", .{w.path});

@@ -281,6 +281,16 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     }
 }
 
+/// The arrow of the pointer. A `ttk::spinbox` sends `<<Increment>>` or
+/// `<<Decrement>>`, whose class binding steps the value, as in Tk, so a
+/// script can bind to them or stop the step with `break`.
+fn click(w: *Widget, elem: Elem) ztcl.Error!void {
+    if (!w.class.ttk) return invoke(w, elem);
+    if (w.state.disabled) return;
+    const it = w.app.it;
+    _ = try it.callWords(&.{ .{ .str = "event" }, .{ .str = "generate" }, .{ .str = try it.alloc().dupe(u8, w.path) }, .{ .str = if (elem == .buttonup) "<<Increment>>" else "<<Decrement>>" } });
+}
+
 /// `invoke`: steps the value up or down and runs `-command` with `%d` up or down.
 pub fn invoke(w: *Widget, elem: Elem) ztcl.Error!void {
     if (elem != .buttonup and elem != .buttondown) return;
@@ -315,7 +325,9 @@ pub fn invoke(w: *Widget, elem: Elem) ztcl.Error!void {
         }
         d.e_index = i;
         entry.valueChanged(w, try it.str(list[i]));
-    } else if (d.from != d.to) {
+    } else if (d.from != d.to or w.class.ttk) {
+        // A ttk::spinbox with no range steps to its one value, 0 with no
+        // `-from`, as in Tk.
         const incr = dbl(w, "-increment");
         var v: f64 = d.from;
         if (scanDouble(d.edit.text())) |x| {
@@ -505,7 +517,7 @@ fn repeatFire(ctx: ?*anyopaque) void {
     d.repeat = null;
     if (d.pressed == .none) return;
     if (!d.outside) {
-        invoke(w, d.pressed) catch |e| w.app.backgroundError(e);
+        click(w, d.pressed) catch |e| w.app.backgroundError(e);
         if (w.life == .dead) return;
         d.repeated += 1;
     }
@@ -542,7 +554,7 @@ pub fn pointer(w: *Widget, press: bool, drag: bool, release: bool, x: i32, y: i3
     cancelRepeat(w);
     const elem = d.pressed;
     d.pressed = .none;
-    if (d.repeated == 0) try invoke(w, elem);
+    if (d.repeated == 0) try click(w, elem);
     if (w.life == .dead) return true;
     d.sel_elem = .none;
     entry.changed(w);
