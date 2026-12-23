@@ -1,5 +1,4 @@
-- **A scroll of a canvas with many filled shapes takes less work for a
-  GPU renderer**: Vulkan, Metal, and Direct3D found the edges of each
-  shape again for each frame. Now they keep them while the canvas only
-  moves. For a nautical chart of 7,800 items in a window of 1000x700 this
-  part of a frame takes 39 ms and not 122 ms.
+- **A scroll of a canvas sends no shapes to the GPU**: Vulkan, Metal, and
+  Direct3D made the triangles of each filled shape and each line again for
+  each frame, and copied all of them. Now they stay in a buffer of the GPU,
+  and a frame of a scroll sends only the new place of the canvas.

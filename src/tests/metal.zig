@@ -369,6 +369,27 @@ test "metal: a draw of the damage alone gives the bytes of a full draw" {
     }
 }
 
+test "metal: a mesh of a node that moves goes to the GPU one time" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // The steps of the same test in `vulkan.zig`.
+    for ([_]struct { x: f32, y: f32, s: f32, sends: bool }{
+        .{ .x = 0, .y = 0, .s = 1, .sends = true },
+        .{ .x = 13, .y = -7, .s = 1, .sends = false },
+        .{ .x = 5, .y = 5, .s = 1.5, .sends = true },
+        .{ .x = 3, .y = 9, .s = 1, .sends = false },
+    }) |step| {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildStayingMeshes(t.allocator, &s, step.x, step.y, step.s);
+        try compareWith(v, "mesh-stays", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+        try t.expect(v.meshes.still.used > 0);
+        try t.expectEqual(step.sends, v.meshes.still.wrote > 0);
+    }
+}
+
 test "metal: meshes with a ramp or a tile paint are near the CPU renderer" {
     const v = open() orelse return error.SkipZigTest;
     defer v.deinit();

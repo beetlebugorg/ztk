@@ -56,8 +56,6 @@ pub const Vert = extern struct {
     paint: u32 = 0,
 };
 
-const appendQuad = append;
-
 /// Appends the vertices of the mesh quad `q` of `scene` to `out`. A quad
 /// in a node gets the translation and the clip of the node
 /// (`Scene.resolve`), as a renderer that reads the node table draws it.
@@ -77,81 +75,148 @@ pub fn append(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, index
     }
 }
 
-/// The fills of the last frames with their bands, for the quads of a node
-/// that only moves and scales: a canvas that scrolls has the same meshes in
-/// each frame, and to find the outer edges costs far more than to move the
-/// vertices. An entry has the vertices at the scale of the node, before its
-/// move. The key has the hash of the points and the indices
-/// (`Builder.meshHash`), so a changed mesh gets a new entry.
-///
-/// A renderer has one cache, calls `next` for each frame, and `append` in
-/// place of the `append` above.
-pub const Cache = struct {
-    map: std.AutoHashMapUnmanaged(Key, Entry) = .empty,
-    /// The vertices of all entries.
-    size: usize = 0,
-    frame: u32 = 0,
-    /// The fills whose bands were made, and not taken from an entry.
-    made: usize = 0,
+const FlatVert = Vert;
 
-    /// 64 MB. A frame that goes above it frees the entries that it and the
-    /// frame before it did not use: a zoom makes new ones in each frame.
-    pub const limit = (64 << 20) / @sizeOf(Local);
+/// The meshes that stay in a buffer of the GPU from frame to frame: those
+/// of a node that only moves and scales. The shader moves them, so a scroll
+/// sends no vertices. A renderer gives its mapped buffer to `run`. The
+/// entries fill it from the start, and nothing goes alone: at the end of the
+/// buffer the renderer calls `clear`, and the frame fills it again.
+pub const Still = struct {
+    map: std.AutoHashMapUnmanaged(Key, Run) = .empty,
+    /// The vertices in the buffer.
+    len: u32 = 0,
+    /// The vertices that the runs of the frame have.
+    used: u32 = 0,
+    /// The vertices that the frame wrote.
+    wrote: u32 = 0,
 
-    const Key = struct { hash: u32, count: u32, scale: u32, rect: [4]u32 };
-    const Local = struct { pos: [2]f32, cov: f32 };
-    const Entry = struct { verts: []const Local, used: u32 };
+    pub const Vert = extern struct {
+        /// The position at the scale of the node, before its move.
+        pos: [2]f32,
+        off: [2]f32,
+        ext: [2]f32,
+        cov: f32,
+    };
+    pub const Run = struct { first: u32, count: u32 };
+    const Key = struct { hash: u32, count: u32, scale: u32, hw: u32, rect: [4]u32 };
 
-    pub fn deinit(c: *Cache, gpa: std.mem.Allocator) void {
-        var it = c.map.valueIterator();
-        while (it.next()) |e| gpa.free(e.verts);
+    pub fn deinit(c: *Still, gpa: std.mem.Allocator) void {
         c.map.deinit(gpa);
         c.* = .{};
     }
 
     /// Starts a frame.
-    pub fn next(c: *Cache, gpa: std.mem.Allocator) void {
-        if (c.size > limit) {
-            var it = c.map.iterator();
-            while (it.next()) |e| {
-                if (c.frame -% e.value_ptr.used < 2) continue;
-                c.size -= e.value_ptr.verts.len;
-                gpa.free(e.value_ptr.verts);
-                c.map.removeByPtr(e.key_ptr);
-            }
-        }
-        c.frame +%= 1;
+    pub fn next(c: *Still) void {
+        c.used = 0;
+        c.wrote = 0;
     }
 
-    pub fn append(c: *Cache, gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, index: u32, out: *std.ArrayList(Vert)) !void {
-        const fill = q.params[2] == 0 and q.uv[0] != 0 and q.mesh[1] > 0;
-        if (!fill or q.node == 0 or q.node >= scene.nodes.items.len or scene.nodes.items[q.node].mapped())
-            return appendQuad(gpa, scene, q, index, out);
+    /// Forgets all: the buffer is full, or a new one. True when the frame
+    /// needs a larger buffer than the CAP vertices of this one: with less
+    /// than half of it for the frame, the next scroll or zoom fits too.
+    pub fn clear(c: *Still, cap: usize) bool {
+        const grow = @as(usize, c.used) * 2 > cap;
+        c.map.clearRetainingCapacity();
+        c.len = 0;
+        c.next();
+        return grow;
+    }
+
+    /// The vertices of the mesh quad Q in BUF, written there when they are
+    /// new. Null for a quad whose vertices `append` must make: one with no
+    /// node, or a node with a map. `Full`: BUF has no room.
+    pub fn run(c: *Still, gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, scratch: *std.ArrayList(FlatVert), buf: []Still.Vert) error{ OutOfMemory, Full }!?Run {
+        if (q.uv[0] == 0 or q.mesh[1] == 0 or q.node == 0 or q.node >= scene.nodes.items.len or scene.nodes.items[q.node].mapped()) return null;
         const nd = scene.nodes.items[q.node];
-        const r = scene.resolve(q.*);
-        const g = try c.map.getOrPut(gpa, .{ .hash = @bitCast(q.uv[0]), .count = q.mesh[1], .scale = @bitCast(nd.s), .rect = @bitCast(q.rect) });
-        if (!g.found_existing) {
-            errdefer c.map.removeByPtr(g.key_ptr);
-            var still = nd;
-            still.tx = 0;
-            still.ty = 0;
-            const start = out.items.len;
-            defer out.shrinkRetainingCapacity(start);
-            try appendFlat(gpa, scene, &r, still, out);
-            const verts = try gpa.alloc(Local, out.items.len - start);
-            for (verts, out.items[start..]) |*d, v| d.* = .{ .pos = v.pos, .cov = v.cov };
-            g.value_ptr.* = .{ .verts = verts, .used = c.frame };
-            c.size += verts.len;
-            c.made += 1;
+        const g = try c.map.getOrPut(gpa, .{ .hash = @bitCast(q.uv[0]), .count = q.mesh[1], .scale = @bitCast(nd.s), .hw = @bitCast(q.params[2]), .rect = @bitCast(q.rect) });
+        if (g.found_existing) {
+            c.used += g.value_ptr.count;
+            return g.value_ptr.*;
         }
-        g.value_ptr.used = c.frame;
-        const a = r.fill[3] * r.params[3];
-        const color: [4]f32 = .{ r.fill[0] * a, r.fill[1] * a, r.fill[2] * a, a };
-        const verts = g.value_ptr.verts;
-        for (try out.addManyAsSlice(gpa, verts.len), verts) |*d, v| {
-            d.* = vert(.{ v.pos[0] + nd.tx, v.pos[1] + nd.ty }, v.cov, color, r.clip);
-            d.quad = index;
-            d.paint = q.shape;
+        errdefer c.map.removeByPtr(g.key_ptr);
+        var still = nd;
+        still.tx = 0;
+        still.ty = 0;
+        const r = scene.resolve(q.*);
+        scratch.clearRetainingCapacity();
+        try appendFlat(gpa, scene, &r, still, scratch);
+        const n: u32 = @intCast(scratch.items.len);
+        c.used += n;
+        if (n > buf.len - c.len) return error.Full;
+        for (buf[c.len..][0..n], scratch.items) |*d, v| d.* = .{ .pos = v.pos, .off = v.off, .ext = v.ext, .cov = v.cov };
+        g.value_ptr.* = .{ .first = c.len, .count = n };
+        c.len += n;
+        c.wrote += n;
+        return g.value_ptr.*;
+    }
+};
+/// The meshes of one frame: those of `Still`, and the vertices of the others.
+pub const Meshes = struct {
+    still: Still = .{},
+    /// The vertices of the runs with no `still`, which a renderer sends in
+    /// each frame.
+    verts: std.ArrayList(Vert) = .empty,
+    /// One run for each mesh quad, in paint order.
+    runs: std.ArrayList(Run) = .empty,
+    scratch: std.ArrayList(Vert) = .empty,
+    /// True: the buffer of `still` is at its limit, or there is no memory
+    /// for it, so each mesh goes in each frame.
+    off: bool = false,
+
+    pub const Run = struct { quad: u32, first: u32, count: u32, still: bool = false };
+
+    /// The most bytes of the buffer of `still`.
+    pub const limit = 256 << 20;
+
+    pub fn deinit(m: *Meshes, gpa: std.mem.Allocator) void {
+        m.still.deinit(gpa);
+        m.verts.deinit(gpa);
+        m.runs.deinit(gpa);
+        m.scratch.deinit(gpa);
+    }
+
+    /// The runs of QUADS, the quads of SCENE that the renderer draws. BUF is
+    /// its mapped buffer for `still`. After `Full` it calls `grow` and then
+    /// this again: the buffer has nothing then.
+    pub fn build(m: *Meshes, gpa: std.mem.Allocator, scene: *const Scene, quads: []const Quad, buf: []Still.Vert) error{ OutOfMemory, Full }!void {
+        m.verts.clearRetainingCapacity();
+        m.runs.clearRetainingCapacity();
+        m.still.next();
+        for (quads, 0..) |*q, i| {
+            if (q.kind != @backingInt(scene_mod.Kind.mesh)) continue;
+            if (!m.off) if (try m.still.run(gpa, scene, q, &m.scratch, buf)) |r| {
+                try m.runs.append(gpa, .{ .quad = @intCast(i), .first = r.first, .count = r.count, .still = true });
+                continue;
+            };
+            const first = m.verts.items.len;
+            try append(gpa, scene, q, @intCast(i), &m.verts);
+            try m.runs.append(gpa, .{ .quad = @intCast(i), .first = @intCast(first), .count = @intCast(m.verts.items.len - first) });
+        }
+    }
+
+    /// After `Full` with a buffer of SIZE bytes: null when the same buffer
+    /// fits, or the size of a new one. At the limit it turns `still` off.
+    pub fn grow(m: *Meshes, size: usize) ?usize {
+        if (!m.still.clear(size / @sizeOf(Still.Vert))) return null;
+        if (size >= limit) {
+            m.off = true;
+            return null;
+        }
+        return @min(@max(size * 4, 1 << 20), limit);
+    }
+
+    /// For a renderer whose shader reads no node table: the quads of the
+    /// `still` runs get their node applied, and the move of the node in
+    /// `radii[0..2]`, which a mesh with no paint does not use.
+    pub fn place(m: *const Meshes, scene: *const Scene, quads: []Quad) void {
+        for (m.runs.items) |r| {
+            if (!r.still) continue;
+            const q = &quads[r.quad];
+            const nd = scene.nodes.items[q.node];
+            q.* = scene.resolve(q.*);
+            q.radii[0] = nd.tx;
+            q.radii[1] = nd.ty;
         }
     }
 };
@@ -361,7 +426,7 @@ test "meshgpu: a fill square gets 2 triangles and 4 bands; a stroke grows by hal
     try std.testing.expectEqual(@as(f32, 2.5), out.items[1].pos[1]);
 }
 
-test "meshgpu: the cache gives a moved fill the vertices of a new one, and makes them one time" {
+test "meshgpu: a mesh stays in the buffer while its node moves, and a full buffer starts again" {
     const gpa = std.testing.allocator;
     var s: Scene = .{};
     defer s.deinit(gpa);
@@ -376,43 +441,62 @@ test "meshgpu: the cache gives a moved fill the vertices of a new one, and makes
     q.params[3] = 1;
     q.uv[0] = @bitCast(@as(u32, 77));
     q.mesh = .{ 0, 6 };
-    var cache: Cache = .{};
-    defer cache.deinit(gpa);
+    var m: Meshes = .{};
+    defer m.deinit(gpa);
+    // The square has 30 vertices: there is room for two of them.
+    var buf: [70]Still.Vert = undefined;
     var want: std.ArrayList(Vert) = .empty;
     defer want.deinit(gpa);
-    var got: std.ArrayList(Vert) = .empty;
-    defer got.deinit(gpa);
-    const Step = struct { x: f32, s: f32, red: f32, clip: f32, made: usize };
+    const Step = struct { x: f32, s: f32, red: f32, clip: f32, wrote: u32 };
     for ([_]Step{
-        .{ .x = 0, .s = 1, .red = 1, .clip = 100, .made = 1 },
-        // A move, another color, and another clip need no new vertices.
-        .{ .x = 7, .s = 1, .red = 0.5, .clip = 12, .made = 1 },
+        .{ .x = 0, .s = 1, .red = 1, .clip = 100, .wrote = 30 },
+        // A move, another color, and another clip send no vertices.
+        .{ .x = 7, .s = 1, .red = 0.5, .clip = 12, .wrote = 0 },
         // The band stays one pixel wide, so a scale needs new ones.
-        .{ .x = 7, .s = 2, .red = 0.5, .clip = 12, .made = 2 },
-        .{ .x = 3, .s = 1, .red = 0.5, .clip = 12, .made = 2 },
+        .{ .x = 7, .s = 2, .red = 0.5, .clip = 12, .wrote = 30 },
+        .{ .x = 3, .s = 1, .red = 0.5, .clip = 12, .wrote = 0 },
     }) |step| {
-        s.nodes.items[1].tx = step.x;
-        s.nodes.items[1].s = step.s;
-        s.nodes.items[1].clip = .{ 0, 0, step.clip, 50 };
+        s.nodes.items[1] = .{ .tx = step.x, .s = step.s, .clip = .{ 0, 0, step.clip, 50 } };
         q.fill = .{ step.red, 0, 0, 1 };
         want.clearRetainingCapacity();
-        got.clearRetainingCapacity();
-        try append(gpa, &s, &q, 5, &want);
-        cache.next(gpa);
-        try cache.append(gpa, &s, &q, 5, &got);
-        try std.testing.expectEqualSlices(Vert, want.items, got.items);
-        try std.testing.expectEqual(step.made, cache.made);
+        try append(gpa, &s, &q, 0, &want);
+        try m.build(gpa, &s, &.{q}, &buf);
+        try std.testing.expectEqual(step.wrote, m.still.wrote);
+        // What a shader with the placed quad makes of the vertices.
+        var placed = [1]Quad{q};
+        m.place(&s, &placed);
+        const run = m.runs.items[0];
+        try std.testing.expectEqual(want.items.len, run.count);
+        for (buf[run.first..][0..run.count], want.items) |v, w| {
+            const a = placed[0].fill[3] * placed[0].params[3];
+            try std.testing.expectEqual(w, Vert{
+                .pos = .{ v.pos[0] + placed[0].radii[0], v.pos[1] + placed[0].radii[1] },
+                .off = v.off,
+                .ext = v.ext,
+                .hw = placed[0].params[2],
+                .cov = v.cov,
+                .color = .{ placed[0].fill[0] * a, placed[0].fill[1] * a, placed[0].fill[2] * a, a },
+                .clip = placed[0].clip,
+            });
+        }
     }
-    // Above the limit, a frame frees what it and the last one did not use.
-    cache.size += Cache.limit;
-    cache.next(gpa);
-    try std.testing.expectEqual(2, cache.map.count());
-    // The entry of the scale 2 is from the frame before the last.
-    cache.next(gpa);
-    try std.testing.expectEqual(1, cache.map.count());
-    cache.next(gpa);
-    try std.testing.expectEqual(0, cache.map.count());
-    try std.testing.expectEqual(Cache.limit, cache.size);
+    // A third scale has no room, and half of the buffer is enough for it.
+    s.nodes.items[1].s = 3;
+    try std.testing.expectError(error.Full, m.build(gpa, &s, &.{q}, &buf));
+    try std.testing.expectEqual(null, m.grow(@sizeOf(@TypeOf(buf))));
+    try m.build(gpa, &s, &.{q}, &buf);
+    try std.testing.expectEqual(0, m.runs.items[0].first);
+    // A frame that needs more than half asks for a larger one.
+    _ = m.still.clear(70);
+    try std.testing.expectError(error.Full, m.build(gpa, &s, &.{q}, buf[0..20]));
+    try std.testing.expectEqual(1 << 20, m.grow(20 * @sizeOf(Still.Vert)));
+    // At the limit the meshes go in each frame, as before.
+    try std.testing.expectError(error.Full, m.build(gpa, &s, &.{q}, buf[0..20]));
+    m.still.used = Meshes.limit;
+    try std.testing.expectEqual(null, m.grow(Meshes.limit));
+    try m.build(gpa, &s, &.{q}, buf[0..20]);
+    try std.testing.expect(!m.runs.items[0].still);
+    try std.testing.expectEqual(30, m.verts.items.len);
 }
 
 test "meshgpu: two trapezoids with their own copies of a point share their edge (ztk#2405)" {

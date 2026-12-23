@@ -342,6 +342,40 @@ test "vulkan: a node that moves draws what the same quads moved by hand draw" {
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
+test "vulkan: a mesh of a node that moves goes to the GPU one time" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    const target = try v.createOffscreen(300, 200);
+    defer v.destroyTarget(target);
+    v.setTarget(target);
+    var seen: u64 = 0;
+    // The same at each place: a frame after the first sends no vertices. A
+    // scale makes new ones, and a scale that was there before does not.
+    for ([_]struct { x: f32, y: f32, s: f32, sends: bool }{
+        .{ .x = 0, .y = 0, .s = 1, .sends = true },
+        .{ .x = 13, .y = -7, .s = 1, .sends = false },
+        .{ .x = -40, .y = 25, .s = 1, .sends = false },
+        .{ .x = 5, .y = 5, .s = 1.5, .sends = true },
+        .{ .x = 3, .y = 9, .s = 1, .sends = false },
+    }) |step| {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildStayingMeshes(t.allocator, &s, step.x, step.y, step.s);
+        // A full draw, and not the part that comes into view.
+        target.history.forget();
+        try v.draw(&s, &atlas);
+        try t.expect(v.stats.still_bytes > 0);
+        try t.expectEqual(step.sends, v.stats.mesh_bytes > 0);
+        seen += v.stats.mesh_bytes;
+        try compareWith(v, "mesh-stays", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+        v.setTarget(target);
+    }
+    try t.expect(seen > 0);
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
 test "vulkan: a turned and scaled group is near the CPU renderer" {
     const v = open() orelse return error.SkipZigTest;
     defer v.deinit();

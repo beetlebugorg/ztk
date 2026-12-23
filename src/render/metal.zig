@@ -322,6 +322,32 @@ const shader_source =
     \\    return o;
     \\}
     \\
+    \\// A mesh that stays in its buffer from frame to frame (meshgpu.Still):
+    \\// the vertices are before the move of the node, which is in radii.xy of
+    \\// the quad (meshgpu.Meshes.place). The quad has the rest.
+    \\struct StillVert { packed_float2 pos; packed_float2 off; packed_float2 ext; float cov; };
+    \\
+    \\vertex MeshOut mesh_still_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+    \\                                 const device Quad *quads [[buffer(0)]],
+    \\                                 constant float2 &target [[buffer(1)]],
+    \\                                 const device StillVert *verts [[buffer(3)]]) {
+    \\    StillVert v = verts[vid];
+    \\    Quad q = quads[iid];
+    \\    float2 p = (float2(v.pos) + q.radii.xy) / target * 2.0 - 1.0;
+    \\    float a = q.fill.w * q.params.w;
+    \\    MeshOut o;
+    \\    o.pos = float4(p.x, -p.y, 0.0, 1.0);
+    \\    o.off = float2(v.off);
+    \\    o.ext = float2(v.ext);
+    \\    o.cov = v.cov;
+    \\    o.hw = q.params.z;
+    \\    o.color = float4(q.fill.rgb * a, a);
+    \\    o.clip = q.clip;
+    \\    o.quad = iid;
+    \\    o.paint = 0u;
+    \\    return o;
+    \\}
+    \\
     \\// The texel of the tile of a mesh at p: nearest, and repeated
     \\// (tileColor of render/raster/raster.zig).
     \\static float4 tileColor(float2 p, Quad q, texture2d<float, access::read> images) {
@@ -363,8 +389,6 @@ const shader_source =
     \\}
 ;
 
-/// A mesh quad of a scene and its vertices in the mesh buffer.
-const MeshRun = struct { quad: u32, first: u32, count: u32 };
 /// The functions of the cheap pipelines, compiled after `shader_source` in
 /// a second library: they call its functions, so a pixel has the
 /// arithmetic of `quad_fragment`. The vertex function covers the
@@ -432,6 +456,8 @@ const Pipes = struct {
     hole: Id,
     /// The meshes of the drawing API (Kind.mesh).
     mesh: Id,
+    /// Those that stay in their buffer (`meshgpu.Still`).
+    still: Id,
     solid: ?Id = null,
     grad: ?Id = null,
     ramp: ?Id = null,
@@ -442,6 +468,7 @@ const Pipes = struct {
         objc.release(p.main);
         objc.release(p.hole);
         objc.release(p.mesh);
+        objc.release(p.still);
         inline for (.{ p.solid, p.grad, p.ramp, p.clear }) |o| if (o) |x| objc.release(x);
     }
 
@@ -485,10 +512,12 @@ pub const Metal = struct {
     instances_size: usize = 0,
     mesh_buf: ?Id = null,
     mesh_buf_size: usize = 0,
-    /// The fills of the last frames (`meshgpu.Cache`).
-    mesh_cache: meshgpu.Cache = .{},
-    mesh_verts: std.ArrayList(meshgpu.Vert) = .empty,
-    mesh_runs: std.ArrayList(MeshRun) = .empty,
+    /// The meshes of the frame: with `still` in `still_buf`, else in `mesh_buf`.
+    meshes: meshgpu.Meshes = .{},
+    still_buf: ?Id = null,
+    still_size: usize = 0,
+    /// The lists of `Scene.flattenedForMeshes`, kept from frame to frame.
+    flat: Scene.Flat = .{},
     readback: ?Id = null,
     readback_size: usize = 0,
     target: ?*Target = null,
@@ -522,23 +551,31 @@ pub const Metal = struct {
         defer objc.release(mvname);
         const mfname = objc.nsString("mesh_fragment");
         defer objc.release(mfname);
+        const svname = objc.nsString("mesh_still_vertex");
+        defer objc.release(svname);
+        const svfn = call(Id, lib, "newFunctionWithName:", .{svname});
+        defer objc.release(svfn);
         const mvfn = call(Id, lib, "newFunctionWithName:", .{mvname});
         defer objc.release(mvfn);
         const mffn = call(Id, lib, "newFunctionWithName:", .{mfname});
         defer objc.release(mffn);
 
-        var rgba: Pipes = .{ .main = try makePipeline(device, vfn, ffn, pixel_rgba8, .over), .hole = undefined, .mesh = undefined };
+        var rgba: Pipes = .{ .main = try makePipeline(device, vfn, ffn, pixel_rgba8, .over), .hole = undefined, .mesh = undefined, .still = undefined };
         errdefer objc.release(rgba.main);
         rgba.hole = try makePipeline(device, vfn, ffn, pixel_rgba8, .hole);
         errdefer objc.release(rgba.hole);
         rgba.mesh = try makePipeline(device, mvfn, mffn, pixel_rgba8, .over);
         errdefer objc.release(rgba.mesh);
-        var bgra: Pipes = .{ .main = try makePipeline(device, vfn, ffn, pixel_bgra8, .over), .hole = undefined, .mesh = undefined };
+        rgba.still = try makePipeline(device, svfn, mffn, pixel_rgba8, .over);
+        errdefer objc.release(rgba.still);
+        var bgra: Pipes = .{ .main = try makePipeline(device, vfn, ffn, pixel_bgra8, .over), .hole = undefined, .mesh = undefined, .still = undefined };
         errdefer objc.release(bgra.main);
         bgra.hole = try makePipeline(device, vfn, ffn, pixel_bgra8, .hole);
         errdefer objc.release(bgra.hole);
         bgra.mesh = try makePipeline(device, mvfn, mffn, pixel_bgra8, .over);
         errdefer objc.release(bgra.mesh);
+        bgra.still = try makePipeline(device, svfn, mffn, pixel_bgra8, .over);
+        errdefer objc.release(bgra.still);
         addFast(device, &rgba, pixel_rgba8);
         addFast(device, &bgra, pixel_bgra8);
 
@@ -602,9 +639,9 @@ pub const Metal = struct {
     pub fn deinit(m: *Metal) void {
         if (m.instances) |b| objc.release(b);
         if (m.mesh_buf) |b| objc.release(b);
-        m.mesh_cache.deinit(m.gpa);
-        m.mesh_verts.deinit(m.gpa);
-        m.mesh_runs.deinit(m.gpa);
+        if (m.still_buf) |b| objc.release(b);
+        m.meshes.deinit(m.gpa);
+        m.flat.deinit(m.gpa);
         if (m.readback) |b| objc.release(b);
         objc.release(m.atlas_texture);
         objc.release(m.image_texture);
@@ -761,22 +798,25 @@ pub const Metal = struct {
     /// scissor, so it has the bytes of a full draw.
     fn encode(m: *Metal, texture: Id, width: u32, height: u32, p: *const Pipes, drawable: ?Id, scene_in: *const Scene, atlas: *const Atlas, history: ?*renderer_mod.History) !void {
         // The shader reads no node table yet: apply the nodes on the CPU.
-        var flat_quads: Scene.Flat = .{};
-        defer flat_quads.deinit(m.gpa);
-        const flat = try scene_in.flattened(m.gpa, &flat_quads);
+        // A mesh keeps its node (`meshgpu.Meshes.place`).
+        const flat = try scene_in.flattenedForMeshes(m.gpa, &m.flat);
         const scene = &flat;
+        // The history compares the quads with their nodes applied.
+        var past_quads: Scene.Flat = .{};
+        defer past_quads.deinit(m.gpa);
+        const past = if (history != null) try scene_in.flattened(m.gpa, &past_quads) else flat;
         // A change of an external image changes the key too, so the next
         // draw draws all: the history of damage knows no texture of its own.
         const key = renderer_mod.History.atlasKey(atlas.epoch(), atlas.images.generation ^ (atlas.ext.generation *% 0x9E3779B1));
         var dmg: renderer_mod.Damage = .{};
         const whole = if (history) |h|
-            !m.shortcuts or h.damage(scene, key, &dmg) or renderer_mod.History.mostly(&dmg, width, height)
+            !m.shortcuts or h.damage(&past, key, &dmg) or renderer_mod.History.mostly(&dmg, width, height)
         else
             true;
         if (history) |h| h.forget();
         m.damage = if (history != null and !whole) dmg else null;
         if (!whole and dmg.n == 0) {
-            try history.?.remember(m.gpa, scene, key);
+            try history.?.remember(m.gpa, &past, key);
             return;
         }
         const fast = p.solid != null and (whole or p.clear != null);
@@ -785,6 +825,23 @@ pub const Metal = struct {
         try m.batch.build(scene, .{ .shortcuts = m.shortcuts, .damage = if (all) null else &dmg, .split = fast });
         const kept = m.batch.kept.items;
         const n = kept.len;
+        // The vertices of the mesh quads that the batch kept, and where each one is.
+        while (true) {
+            const room: []meshgpu.Still.Vert = if (m.still_buf) |b| @as([*]meshgpu.Still.Vert, @ptrCast(@alignCast(call(*anyopaque, b, "contents", .{}))))[0 .. m.still_size / @sizeOf(meshgpu.Still.Vert)] else &.{};
+            m.meshes.build(m.gpa, scene, kept, room) catch |e| switch (e) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.Full => {
+                    if (m.meshes.grow(m.still_size)) |size| _ = m.ensureBuffer(&m.still_buf, &m.still_size, size) catch {
+                        m.still_buf = null;
+                        m.still_size = 0;
+                        m.meshes.off = true;
+                    };
+                    continue;
+                },
+            };
+            break;
+        }
+        m.meshes.place(scene, kept);
         // After the quads, one quad for each box of the damage: its clear.
         var boxes: [renderer_mod.Damage.capacity]renderer_mod.Rect = undefined;
         var nb: usize = 0;
@@ -814,22 +871,11 @@ pub const Metal = struct {
         }
         m.syncAtlas(atlas);
 
-        // The vertices of the mesh quads that the batch kept, and where each one is.
-        m.mesh_cache.next(m.gpa);
-        m.mesh_verts.clearRetainingCapacity();
-        m.mesh_runs.clearRetainingCapacity();
-        const mesh_kind: u32 = @backingInt(Kind.mesh);
-        for (kept, 0..) |*q, i| {
-            if (q.kind != mesh_kind) continue;
-            const first = m.mesh_verts.items.len;
-            try m.mesh_cache.append(m.gpa, scene, q, @intCast(i), &m.mesh_verts);
-            try m.mesh_runs.append(m.gpa, .{ .quad = @intCast(i), .first = @intCast(first), .count = @intCast(m.mesh_verts.items.len - first) });
-        }
-        const mesh_need = m.mesh_verts.items.len * @sizeOf(meshgpu.Vert);
+        const mesh_need = m.meshes.verts.items.len * @sizeOf(meshgpu.Vert);
         const mesh_buf: ?Id = if (mesh_need == 0) null else blk: {
             const b = try m.ensureBuffer(&m.mesh_buf, &m.mesh_buf_size, mesh_need);
             const mdst: [*]u8 = @ptrCast(call(*anyopaque, b, "contents", .{}));
-            @memcpy(mdst[0..mesh_need], std.mem.sliceAsBytes(m.mesh_verts.items));
+            @memcpy(mdst[0..mesh_need], std.mem.sliceAsBytes(m.meshes.verts.items));
             break :blk b;
         };
 
@@ -852,6 +898,7 @@ pub const Metal = struct {
             objc.call(fn (Id, Sel, Id, usize) callconv(.c) void, enc, "setFragmentTexture:atIndex:", .{ m.atlas_texture, 0 });
             objc.call(fn (Id, Sel, Id, usize) callconv(.c) void, enc, "setFragmentTexture:atIndex:", .{ m.image_texture, 1 });
             if (mesh_buf) |b| objc.call(fn (Id, Sel, Id, usize, usize) callconv(.c) void, enc, "setVertexBuffer:offset:atIndex:", .{ b, 0, 2 });
+            if (m.still_buf) |b| objc.call(fn (Id, Sel, Id, usize, usize) callconv(.c) void, enc, "setVertexBuffer:offset:atIndex:", .{ b, 0, 3 });
             if (all) {
                 m.encodeRuns(enc, p, kept, fast);
             } else for (boxes[0..nb], 0..) |r, i| {
@@ -874,7 +921,7 @@ pub const Metal = struct {
                 try commitAndWait(cmd);
             }
         } else try commitAndWait(cmd);
-        if (history) |h| try h.remember(m.gpa, scene, key);
+        if (history) |h| try h.remember(m.gpa, &past, key);
     }
 
     /// One draw for each run of QUADS of one pipeline: a hole erases with
@@ -901,11 +948,26 @@ pub const Metal = struct {
             while (end < quads.len and quads[end].kind != @backingInt(Kind.ext) and pipeOf(p, &quads[end], fast) == pipe) end += 1;
             callVoid(enc, "setRenderPipelineState:", .{pipe});
             if (pipe == p.mesh) {
-                // The vertices of the meshes of one run follow each other.
-                const first = m.mesh_runs.items[run].first;
-                var count: usize = 0;
-                while (run < m.mesh_runs.items.len and m.mesh_runs.items[run].quad < end) : (run += 1) count += m.mesh_runs.items[run].count;
-                if (count > 0) objc.call(fn (Id, Sel, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:", .{ primitive_triangle, first, count });
+                const runs = m.meshes.runs.items;
+                var still = false;
+                while (run < runs.len and runs[run].quad < end) {
+                    const r = runs[run];
+                    if (r.still != still) {
+                        still = r.still;
+                        callVoid(enc, "setRenderPipelineState:", .{if (still) p.still else p.mesh});
+                    }
+                    if (still) {
+                        // One instance: its quad has the color, the clip, and the move.
+                        run += 1;
+                        if (r.count > 0) objc.call(fn (Id, Sel, usize, usize, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:", .{ primitive_triangle, r.first, r.count, 1, r.quad });
+                        continue;
+                    }
+                    // The vertices of the others follow each other.
+                    const first = r.first;
+                    var count: usize = 0;
+                    while (run < runs.len and runs[run].quad < end and !runs[run].still) : (run += 1) count += runs[run].count;
+                    if (count > 0) objc.call(fn (Id, Sel, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:", .{ primitive_triangle, first, count });
+                }
             } else objc.call(fn (Id, Sel, usize, usize, usize, usize, usize) callconv(.c) void, enc, "drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:", .{ primitive_triangle_strip, 0, 4, end - start, start });
             start = end;
         }

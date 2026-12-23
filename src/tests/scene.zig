@@ -822,6 +822,43 @@ pub fn buildMoved(gpa: std.mem.Allocator, s: *Scene, dx: i32, dy: i32, by_hand: 
     return buildMovedOn(gpa, s, dx, dy, by_hand, false);
 }
 
+/// A node of meshes, moved by X, Y and scaled by K: a clear fill, a stroke
+/// with a miter, and a fill that a clip inside the node cuts.
+pub fn buildStayingMeshes(gpa: std.mem.Allocator, s: *Scene, x: f32, y: f32, k: f32) !void {
+    s.reset(300, 200);
+    var b = Builder.init(gpa, s, 1);
+    try b.box(.{ .x = 0, .y = 0, .w = 300, .h = 200 }, .{ .fill = c(0xffffff, 255) });
+    const n = try b.pushNode(x, y, .{ 20, 15, 250, 160 });
+    s.nodes.items[n].s = k;
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    try p.moveTo(gpa, 30, 96);
+    try p.lineTo(gpa, 90, 30);
+    try p.lineTo(gpa, 150, 110);
+    try p.close(gpa);
+    try pic.fill(gpa, &p, .{ .color = rgba(0x993399, 0.6) });
+    p.segs.clearRetainingCapacity();
+    try p.moveTo(gpa, 60, 24);
+    try p.lineTo(gpa, 160, 40);
+    try p.lineTo(gpa, 90, 86);
+    try pic.stroke(gpa, &p, .{ .width_px = 5, .join = .miter, .cap = .square }, .{ .color = rgba(0x222222, 1) });
+    try b.picture(&pic, .identity);
+    b.pushClip(.{ .x = 100, .y = 60, .w = 50, .h = 40 });
+    var cut: draw.Picture = .{};
+    defer cut.deinit(gpa);
+    p.segs.clearRetainingCapacity();
+    try p.moveTo(gpa, 90, 50);
+    try p.lineTo(gpa, 170, 70);
+    try p.lineTo(gpa, 110, 120);
+    try p.close(gpa);
+    try cut.fill(gpa, &p, .{ .color = rgba(0x117733, 1) });
+    try b.picture(&cut, .identity);
+    b.popClip();
+    b.popNode();
+}
+
 /// As `buildMoved`; `flat_bg` has one opaque color under the group.
 pub fn buildMovedOn(gpa: std.mem.Allocator, s: *Scene, dx: i32, dy: i32, by_hand: bool, flat_bg: bool) !void {
     s.reset(200, 120);
@@ -1585,4 +1622,24 @@ test "scene: 2,000 glyphs of a picture are glyph quads of a few atlas images (zt
     if (tst.verbose()) std.debug.print("glyph atlas vs paths: mean {d:.3} worst {d}\n", .{ mean, worst });
     try t.expect(mean < 4);
     try t.expect(worst <= 64);
+}
+
+test "scene: the flat list for a renderer that moves meshes keeps their node and their points" {
+    const gpa = t.allocator;
+    var s: Scene = .{};
+    defer s.deinit(gpa);
+    try buildStayingMeshes(gpa, &s, 13, -7, 1);
+    var lists: Scene.Flat = .{};
+    defer lists.deinit(gpa);
+    const flat = try s.flattenedForMeshes(gpa, &lists);
+    var meshes: usize = 0;
+    for (flat.quads.items) |q| {
+        const mesh = q.kind == @backingInt(scene_mod.Kind.mesh);
+        if (mesh) meshes += 1;
+        try t.expectEqual(mesh, q.node != 0);
+    }
+    try t.expectEqual(3, meshes);
+    try t.expectEqual(s.mesh_pts.items.ptr, flat.mesh_pts.items.ptr);
+    // Without that, each has its node applied.
+    for ((try s.flattened(gpa, &lists)).quads.items) |q| try t.expectEqual(0, q.node);
 }

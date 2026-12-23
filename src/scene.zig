@@ -295,9 +295,22 @@ pub const Scene = struct {
     /// the mesh points with those of each such mesh moved. The result owns
     /// nothing: do not free it.
     pub fn flattened(s: *const Scene, gpa: std.mem.Allocator, scratch: *Flat) !Scene {
+        return s.flattenedWith(gpa, scratch, false);
+    }
+
+    /// The same, but a mesh keeps its node and its points, and the result
+    /// keeps the nodes, for a renderer that moves such a mesh itself
+    /// (`render/meshgpu.zig`): a canvas that scrolls then copies no points.
+    /// A mesh with a paint, or in a scene with a map, has its node applied.
+    pub fn flattenedForMeshes(s: *const Scene, gpa: std.mem.Allocator, scratch: *Flat) !Scene {
+        return s.flattenedWith(gpa, scratch, !s.hasXforms());
+    }
+
+    fn flattenedWith(s: *const Scene, gpa: std.mem.Allocator, scratch: *Flat, keep: bool) !Scene {
         var out = s.*;
-        out.nodes = .empty;
+        if (!keep) out.nodes = .empty;
         if (!s.hasNodes()) {
+            out.nodes = .empty;
             out.xforms = .empty;
             return out;
         }
@@ -313,7 +326,9 @@ pub const Scene = struct {
             if (s.xformOf(q.node) != null) {
                 o.node = q.node;
             } else if (q.node != 0 and hidden(&o)) continue;
-            if (q.kind == @backingInt(Kind.mesh) and q.node != 0 and q.node < s.nodes.items.len) moved_mesh = true;
+            if (q.kind == @backingInt(Kind.mesh) and q.node != 0 and q.node < s.nodes.items.len) {
+                if (keep and q.shape == 0) o = q else moved_mesh = true;
+            }
             scratch.quads.appendAssumeCapacity(o);
         }
         out.quads = scratch.quads;
@@ -324,7 +339,7 @@ pub const Scene = struct {
         // move the range from its lowest index to its highest, once.
         const pts = scratch.pts.items;
         for (s.quads.items) |q| {
-            if (q.kind != @backingInt(Kind.mesh) or q.node == 0 or q.node >= s.nodes.items.len) continue;
+            if (q.kind != @backingInt(Kind.mesh) or q.node == 0 or q.node >= s.nodes.items.len or (keep and q.shape == 0)) continue;
             const first: usize = q.mesh[0];
             const count: usize = q.mesh[1];
             if (count == 0 or first + count > s.mesh_idx.items.len) continue;
