@@ -204,15 +204,38 @@ jobs:
       # the search page (ztk#1869), the top bar in Chromium and in
       # Firefox (ztk#1874), and the height of each live demo (ztk#1883).
       # A failure stops the deploy.
+      # The four checks run side by side, each with a browser and a
+      # profile of its own (Chromium over a pipe, Firefox on a port of its
+      # own). The log of each comes after the end of all four, in a group.
       - name: Check the search panel, the top bar, and the live demos
         run: |
-          python3 -m http.server 8765 --directory site --bind 127.0.0.1 &
+          python3 -m http.server 8765 --directory site --bind 127.0.0.1 > "$RUNNER_TEMP/http.log" 2>&1 &
           sleep 1
-          node tests/site-panel.mjs google-chrome "$RUNNER_TEMP/profile" http://127.0.0.1:8765/
-          node tests/site-header.mjs chromium google-chrome "$RUNNER_TEMP/header-chrome" http://127.0.0.1:8765/reference/button/
           mkdir -p "$RUNNER_TEMP/header-firefox"
-          node tests/site-header.mjs firefox firefox "$RUNNER_TEMP/header-firefox" http://127.0.0.1:8765/reference/button/
-          node tests/site-demos.mjs google-chrome "$RUNNER_TEMP/demos" site http://127.0.0.1:8765/
+          check() {
+            name=$1
+            shift
+            start=$(date +%s)
+            if "$@" > "$RUNNER_TEMP/check-$name.log" 2>&1; then rc=0; else rc=$?; fi
+            echo "$rc $(( $(date +%s) - start ))" > "$RUNNER_TEMP/check-$name.rc"
+          }
+          check panel node tests/site-panel.mjs google-chrome "$RUNNER_TEMP/profile" http://127.0.0.1:8765/ &
+          check header-chromium node tests/site-header.mjs chromium google-chrome "$RUNNER_TEMP/header-chrome" http://127.0.0.1:8765/reference/button/ &
+          check header-firefox node tests/site-header.mjs firefox firefox "$RUNNER_TEMP/header-firefox" http://127.0.0.1:8765/reference/button/ &
+          check demos node tests/site-demos.mjs google-chrome "$RUNNER_TEMP/demos" site http://127.0.0.1:8765/ &
+          wait
+          failed=0
+          for name in panel header-chromium header-firefox demos; do
+            read -r rc secs < "$RUNNER_TEMP/check-$name.rc"
+            echo "::group::$name: exit $rc, $secs s"
+            cat "$RUNNER_TEMP/check-$name.log"
+            echo "::endgroup::"
+            if [ "$rc" != 0 ]; then
+              echo "::error::the check $name failed (exit $rc)"
+              failed=1
+            fi
+          done
+          exit $failed
       - name: Add the 404 page of the lamplighter
         run: cp "$GITHUB_WORKSPACE/.github/pages-404.html" "$GITHUB_WORKSPACE/site/404.html"
       - name: Upload the site
