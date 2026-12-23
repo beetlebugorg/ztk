@@ -50,6 +50,7 @@ const peres = @import("peres.zig");
 const Image = @import("render/renderer.zig").Image;
 const ztcl = @import("ztcl");
 const runtimes = @import("bundle/runtimes.zig");
+const mark = @import("bundle/mark.zig");
 const Capability = ztcl.interp.Capability;
 const TclVersion = ztcl.interp.TclVersion;
 const appbin = @import("appbin.zig");
@@ -968,6 +969,14 @@ fn commonDir(x: []const u8, y: []const u8) []const u8 {
 
 /// Runs `ztk bundle`. `args` are the words after `bundle`. Gives the exit code.
 pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, args: []const [:0]const u8, err: *Io.Writer) !u8 {
+    return runWords(io, a, env, args, err) catch |e| switch (e) {
+        // `sameBuild` has printed the message.
+        error.OtherBuild => 1,
+        else => e,
+    };
+}
+
+fn runWords(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, args: []const [:0]const u8, err: *Io.Writer) !u8 {
     rt = .{ .env = env, .err = err, .consent = runtimes.consentOf(env, false) };
     var strip: ztcl.stripbuild.Flags = .{};
     var output: ?[]const u8 = null;
@@ -1556,6 +1565,8 @@ const RuntimeCtx = struct {
     env: ?*const std.process.Environ.Map = null,
     err: ?*Io.Writer = null,
     consent: runtimes.Consent = .ask,
+    /// The runtime of another build that a message has named already.
+    named: ?[]const u8 = null,
 };
 var rt: RuntimeCtx = .{};
 
@@ -1565,17 +1576,50 @@ var rt: RuntimeCtx = .{};
 /// user, downloaded first with the consent of the user
 /// (`runtimes.obtain`). With none, the path next to this program, and its
 /// error names the ways to get the runtime.
+///
+/// A runtime next to this program that is of another build is not used:
+/// the app would run on an old engine. Only the file of `runner` goes in
+/// with no check, because the user chose it. The runtimes of the cache are
+/// in a folder of their version, and `runtimes` checks them.
 fn runtimePath(io: Io, a: std.mem.Allocator, target: []const u8, file: []const u8, runner: ?[]const u8) ![]const u8 {
     if (runner) |r| return r;
     const shipped = try std.fs.path.join(a, &.{ try std.process.executableDirPathAlloc(io, a), "..", "lib", "ztk", "runtime", target, file });
-    if (Io.Dir.cwd().access(io, shipped, .{})) |_| return shipped else |_| {}
-    if (std.mem.eql(u8, target, ztcl.buildnative.hostTarget())) return std.process.executablePathAlloc(io, a);
+    const host = std.mem.eql(u8, target, ztcl.buildnative.hostTarget());
+    const there = if (Io.Dir.cwd().access(io, shipped, .{})) |_| true else |_| false;
+    if (there and try sameBuild(io, a, shipped, host)) return shipped;
+    if (host) return std.process.executablePathAlloc(io, a);
     if (rt.env) |env| if (runtimes.find(target)) |rtt| if (std.mem.eql(u8, rtt.file, file)) {
         const cached = try runtimes.cachedPath(a, env, rtt);
         if (runtimes.exists(io, cached)) return cached;
         if (rt.err) |w| if (runtimes.obtain(io, a, env, target, rt.consent, w)) |p| return p;
     };
-    return shipped;
+    return if (there) error.OtherBuild else shipped;
+}
+
+/// True when the runtime `path` is of the build of this program. Else a
+/// message says of which build it is, one time for each path.
+fn sameBuild(io: Io, a: std.mem.Allocator, path: []const u8, host: bool) !bool {
+    // A file that can not be read gives its error where it is used.
+    const bytes = Io.Dir.cwd().readFileAlloc(io, path, a, .limited(512 << 20)) catch return true;
+    defer a.free(bytes);
+    const mine = mark.mine();
+    const found = mark.find(bytes);
+    if (found) |m| if (m.same(mine)) return true;
+    const w = rt.err orelse return false;
+    if (rt.named) |n| if (std.mem.eql(u8, n, path)) return false;
+    rt.named = try a.dupe(u8, path);
+    try w.print("ztk bundle: the runtime {s} is ", .{path});
+    if (found) |m| try printMark(w, m) else try w.writeAll("of an older ztk, which does not say its version");
+    try w.writeAll(", and this ztk is ");
+    try printMark(w, mine);
+    try w.writeAll(if (host) ". I use this ztk itself.\n" else ". It is not used. Build the runtimes again (`zig build runtimes`), delete this one, or give a runtime with --runner.\n");
+    return false;
+}
+
+fn printMark(w: *Io.Writer, m: mark.Mark) !void {
+    try w.print("ztk {s}", .{m.version});
+    if (m.commit.len > 0) try w.print(" {s}", .{m.commit});
+    try w.print(" with ztcl {s}", .{m.ztcl});
 }
 
 /// Writes one program file: a copy of the ztk program of `target` with
