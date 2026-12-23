@@ -1,0 +1,21 @@
+/* The colors of the map: warm paper and folders, from the tokens of Ember. */
+:root {
+  --bg: #ecebe6; --fg: #1c1d1f; --muted: #585b61; --line: #85827b;
+  --folder: #f3e6c8; --folder-line: #a08a58; --folder-open: #f6ecd6;
+  --sheet: #ffffff; --shade: #dcd5c8; --folder-shade: #dfd0ac;
+  --flow: #7d7a72; --accent: #a3360e; --accent-fg: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131416; --fg: #e7e7e3; --muted: #a9a69e; --line: #73767c;
+    --folder: #3a3222; --folder-line: #8c7a50; --folder-open: #26221a;
+    --sheet: #1c1d20; --shade: #090a0b; --folder-shade: #15120c;
+    --flow: #8c8a83; --accent: #f2a36c; --accent-fg: #131416;
+  }
+}
+.map { background-color: var(--bg); }
+.bar { background-color: var(--bg); }
+.crumb { background-color: transparent; border: none; box-shadow: none; padding: 6px 8px; font-size: 15px; color: var(--accent); }
+.crumb:hover { text-decoration: underline; }
+.now { font-size: 15px; font-weight: 700; color: var(--fg); padding: 6px 8px; background-color: transparent; }
+.sep, .count { font-size: 14px; color: var(--muted); background-color: transparent; }

@@ -42,3 +42,6 @@ __pycache__/
 /bindings/rust/src/enums.rs
 /bindings/langs.json
 /docs/cli.md
+
+# The data of the architecture map: examples/archmap/build.tcl writes it.
+/examples/archmap/map-data.tcl
