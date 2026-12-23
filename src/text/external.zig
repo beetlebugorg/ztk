@@ -38,6 +38,8 @@
 
 const std = @import("std");
 const AtlasPatch = @import("../scene.zig").AtlasPatch;
+const Quad = @import("../scene.zig").Quad;
+const Kind = @import("../scene.zig").Kind;
 
 /// The largest id and side of an image: a patch has 16 bits for each.
 pub const max_id = std.math.maxInt(u16);
@@ -62,6 +64,8 @@ pub const Texture = struct {
     uses: std.atomic.Value(u32) = .init(1),
     /// A number that no other texture of the process has. `init` sets it.
     serial: u64 = 0,
+    /// Counts the pictures of the texture. `Externals.show` adds one.
+    pictures: std.atomic.Value(u32) = .init(0),
 
     pub const Handle = union(enum) {
         /// An `MTLTexture` of the default device, RGBA8 or BGRA8, with the
@@ -137,6 +141,8 @@ pub const Image = struct {
     dirty: [4]u32 = .{ 0, 0, 0, 0 },
     /// The texture that shows in place of `pixels`, which is then empty.
     tex: ?*Texture = null,
+    /// The `Texture.pictures` of the picture that `tex` shows.
+    picture: u32 = 0,
 
     fn deinit(im: *Image, gpa: std.mem.Allocator) void {
         gpa.free(im.pixels);
@@ -213,6 +219,7 @@ pub const Externals = struct {
         if (e.liveIndex(id) == null) try e.live.append(gpa, .{ .id = id, .w = 0, .h = 0, .pixels = &.{} });
         const s = &e.live.items[e.liveIndex(id).?];
         t.retain();
+        _ = t.pictures.fetchAdd(1, .monotonic);
         if (s.tex) |old| old.release();
         s.* = .{ .id = id, .w = t.w, .h = t.h, .pixels = &.{}, .tex = t };
         for (e.pending.items) |*p| if (p.id == id) {
@@ -300,6 +307,26 @@ pub const Externals = struct {
         return .{ .x = r[0], .y = r[1], .w = r[2], .h = r[3], .bytes = bytes, .ext = @intCast(s.id), .ext_w = @intCast(s.w), .ext_h = @intCast(s.h) };
     }
 
+    /// Fits the texture patches of a frame to its QUADS: a texture that they
+    /// show has one patch, and another texture has the patch that frees it.
+    /// A surface gives up a texture only with its next frame. So a menu with
+    /// a texture that it does not show would keep it from the program for as
+    /// long as the menu is open.
+    pub fn keepShown(e: *Externals, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(AtlasPatch), quads: []const Quad) !void {
+        try out.ensureUnusedCapacity(gpa, e.live.items.len);
+        for (e.live.items) |s| {
+            if (s.tex == null) continue;
+            var i: usize = 0;
+            while (i < out.items.len) {
+                if (out.items[i].ext == s.id and out.items[i].tex != null) out.orderedRemove(i).deinit(gpa) else i += 1;
+            }
+            const shows = for (quads) |*q| {
+                if (q.kind == @backingInt(Kind.ext) and q.mesh[0] == s.id) break true;
+            } else false;
+            out.appendAssumeCapacity(if (shows) try copy(gpa, s, .{ 0, 0, s.w, s.h }) else .{ .x = 0, .y = 0, .w = 0, .h = 0, .bytes = &.{}, .ext = @intCast(s.id) });
+        }
+    }
+
     fn put(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(AtlasPatch), p: AtlasPatch) !void {
         out.append(gpa, p) catch |err| {
             p.deinit(gpa);
@@ -334,6 +361,13 @@ pub const Externals = struct {
     /// The render side: copies a patch into the copy of its image, or
     /// frees the copy for a patch of size 0.
     pub fn apply(e: *Externals, gpa: std.mem.Allocator, p: AtlasPatch) !void {
+        // Each frame names its textures, and most show the picture of the
+        // frame before.
+        const same = if (e.index(p.ext)) |i| blk: {
+            const t = p.tex orelse break :blk false;
+            break :blk e.images.items[i].tex == t and e.images.items[i].picture == t.pictures.load(.monotonic);
+        } else p.ext_w == 0 or p.ext_h == 0;
+        if (same) return;
         e.generation +%= 1;
         if (p.ext_w == 0 or p.ext_h == 0) {
             if (e.index(p.ext)) |i| {
@@ -350,7 +384,7 @@ pub const Externals = struct {
             const im = &e.images.items[i];
             t.retain();
             im.deinit(gpa);
-            im.* = .{ .id = p.ext, .w = t.w, .h = t.h, .pixels = &.{}, .dirty = .{ 0, 0, t.w, t.h }, .tex = t };
+            im.* = .{ .id = p.ext, .w = t.w, .h = t.h, .pixels = &.{}, .dirty = .{ 0, 0, t.w, t.h }, .tex = t, .picture = t.pictures.load(.monotonic) };
             return;
         }
         const im = blk: {
@@ -520,6 +554,54 @@ test "external: a texture of the program is idle after the render side shows ano
     try std.testing.expectEqual(@as(u32, 1), a.gone);
     b.t.release();
     try std.testing.expectEqual(@as(u32, 1), b.gone);
+}
+
+test "external: a second surface keeps no texture that it does not show" {
+    const gpa = std.testing.allocator;
+    const quads = [_]Quad{q: {
+        var q = std.mem.zeroes(Quad);
+        q.kind = @backingInt(Kind.ext);
+        q.mesh[0] = 3;
+        break :q q;
+    }};
+    var a = TestTexture.init();
+    var b = TestTexture.init();
+    var ui: Externals = .{};
+    defer ui.deinit(gpa);
+    // A window with the image, and a menu above it.
+    var win: Externals = .{};
+    defer win.deinit(gpa);
+    var menu: Externals = .{};
+    defer menu.deinit(gpa);
+    const Move = struct {
+        fn all(u: *Externals, rs: *Externals, qs: []const Quad) !void {
+            var out: std.ArrayListUnmanaged(AtlasPatch) = .empty;
+            defer {
+                for (out.items) |p| p.deinit(gpa);
+                out.deinit(gpa);
+            }
+            try u.takeAll(gpa, &out);
+            try u.keepShown(gpa, &out, qs);
+            for (out.items) |p| try rs.apply(gpa, p);
+        }
+    };
+    try ui.show(gpa, 3, &a.t);
+    try Move.all(&ui, &win, &quads);
+    try Move.all(&ui, &menu, &.{});
+    try std.testing.expectEqual(@as(usize, 0), menu.images.items.len);
+    try ui.show(gpa, 3, &b.t);
+    try Move.all(&ui, &win, &quads);
+    // The menu draws nothing new, and the program has its texture back.
+    try std.testing.expect(a.t.idle());
+    // A frame with the same picture changes nothing on the render side.
+    const gen = win.generation;
+    try Move.all(&ui, &win, &quads);
+    try std.testing.expectEqual(gen, win.generation);
+    // A window that hides the image gives it up too, and gets it again.
+    try Move.all(&ui, &win, &.{});
+    try std.testing.expectEqual(@as(usize, 0), win.images.items.len);
+    try Move.all(&ui, &win, &quads);
+    try std.testing.expectEqual(&b.t, win.images.items[0].tex.?);
 }
 
 test "external: a replaced frame ends the use of its texture" {

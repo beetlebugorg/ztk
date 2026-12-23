@@ -119,6 +119,8 @@ pub const linux_fonts = if (@import("builtin").os.tag == .linux) @import("platfo
 };
 pub const shape = @import("text/shape.zig");
 pub const atlas = @import("text/atlas.zig");
+/// Images with a texture of their own, also a texture of the program.
+pub const external = @import("text/external.zig");
 pub const style = @import("style.zig");
 pub const themes = @import("themes/themes.zig");
 pub const select = @import("css/select.zig");
