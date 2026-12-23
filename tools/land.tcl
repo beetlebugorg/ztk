@@ -317,8 +317,11 @@ proc land::prepare {wt items} {
             }
         }
         # The rebase drops a commit that main has in another form. With
-        # none left, the work of the branch is on main already.
-        if {[exec git -C $wt rev-parse HEAD] eq $before} {
+        # none left on main itself, the work of the branch is on main
+        # already. A later branch of a stack can be empty by the work of
+        # an earlier one: it goes along, and a half of a failed stack
+        # checks it alone.
+        if {$i == 0 && [exec git -C $wt rev-parse HEAD] eq $before} {
             return -code error -errorcode [list LAND $i "no commit is left after a rebase on main: the work of the branch is on main already"] empty
         }
         incr i
