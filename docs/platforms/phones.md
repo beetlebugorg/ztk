@@ -6,7 +6,7 @@ This page has the parts that are the same on Android and on iOS: touch, the soft
 
 ## Touch
 
-A touch screen of a desktop works the same way: on Windows (`WM_POINTER`, #2416) and on Linux with Wayland, each finger gives the events of this section, and a mouse keeps the events of a mouse.
+A touch screen of a desktop works the same way: on Windows (`WM_POINTER`, #2416) and on Linux with Wayland or X11, each finger gives the events of this section, and a mouse keeps the events of a mouse.
 
 The first finger on the screen is the pointer. A finger down is a press of button 1, a move is `<B1-Motion>`, and a finger up is a release of button 1. So a binding for the mouse works for a finger with no change:
 
