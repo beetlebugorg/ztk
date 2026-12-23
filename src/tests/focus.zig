@@ -161,6 +161,8 @@ test "focus: a label made after its entry, flush in a grid row, leaves the outli
     // The rows of the helper of the sites (ztk#737): the entry exists
     // before its label, so the label paints after it, and the two cells
     // touch with no -padx.
+    // A theme can draw the outline outside of the entry.
+    _ = try h.eval("ztk::style add {Entry:focus { outline: 2px solid #ff0000; outline-offset: 0px; transition: none; }}");
     _ = try h.eval(
         \\wm geometry . 300x80
         \\ttk::frame .f -padding 10
@@ -190,6 +192,7 @@ test "focus: the outline of an entry flush with its frames shows on each side" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    _ = try h.eval("ztk::style add {Entry:focus { outline: 2px solid #ff0000; outline-offset: 0px; transition: none; }}");
     // An entry flush in a frame flush in a frame, and an entry in a window
     // item at the left edge of a canvas.
     _ = try h.eval(

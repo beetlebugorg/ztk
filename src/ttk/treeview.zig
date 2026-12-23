@@ -2388,8 +2388,7 @@ fn paintTree(w: *Widget, b: *scene.Builder) anyerror!void {
                 // height of the heading, so that a person sees where to grab.
                 const grip = (d.sep_hot and d.sep_col == k) or (d.drag_col != null and d.drag_col.? == k);
                 if (grip) {
-                    const ring = app.styles.compute(w, "focus", &w.style, app.env);
-                    const tone = if (ring.outline_color.a > 0) ring.outline_color else sep.background;
+                    const tone = paint.focusColor(w);
                     try b.box(.{ .x = x - 3, .y = c.y + 2, .w = 2, .h = @max(hh - 4, 1) }, .{ .fill = tone });
                     try b.box(.{ .x = x + 1, .y = c.y + 2, .w = 2, .h = @max(hh - 4, 1) }, .{ .fill = tone });
                 } else if (i + 1 < cols.len) try b.box(.{ .x = x - 1, .y = c.y + 4, .w = 1, .h = @max(hh - 8, 1) }, .{ .fill = sep.background });
@@ -2513,7 +2512,7 @@ const Painter = struct {
         } else if (d.hover == item) {
             try paint.styledBox(p.b, rect, &p.hov);
         }
-        if (d.focus == item and w.state.focus) {
+        if (d.focus == item and focus.marksInside(w)) {
             try p.b.box(rect, .{ .border = .{ 1, 1, 1, 1 }, .border_color = p.ind.color, .radii = .{ 4, 4, 4, 4 } });
         }
         var font = w.style.font;
