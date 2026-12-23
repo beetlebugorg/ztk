@@ -107,6 +107,113 @@ pub const Set = struct {
     }
 };
 
+/// A copy of the layers for the history of the canvas (`history.zig`).
+pub const Table = struct {
+    list: []Layer,
+    current: u8,
+
+    /// The layers of now. A canvas with no `Set` has the layer `default`.
+    pub fn of(w: *const Widget) !Table {
+        const gpa = w.app.gpa;
+        const one = [_]Layer{.{ .id = 0, .name = @constCast("default") }};
+        const s = canvas.dataOf(w).layers;
+        const from: []const Layer = if (s) |x| x.list.items else &one;
+        return .{ .list = try copy(gpa, from), .current = if (s) |x| x.current else 0 };
+    }
+
+    fn copy(gpa: std.mem.Allocator, from: []const Layer) ![]Layer {
+        const out = try gpa.alloc(Layer, from.len);
+        errdefer gpa.free(out);
+        var n: usize = 0;
+        errdefer for (out[0..n]) |l| gpa.free(l.name);
+        for (from, out) |l, *o| {
+            o.* = l;
+            o.name = try gpa.dupe(u8, l.name);
+            n += 1;
+        }
+        return out;
+    }
+
+    pub fn deinit(t: Table, gpa: std.mem.Allocator) void {
+        for (t.list) |l| gpa.free(l.name);
+        gpa.free(t.list);
+    }
+
+    /// The same layers in the same order. The current layer does not count.
+    pub fn eql(a: Table, b: Table) bool {
+        return sameList(a.list, b.list);
+    }
+
+    /// True when the canvas has these layers now.
+    pub fn same(t: Table, w: *const Widget) bool {
+        if (canvas.dataOf(w).layers) |s| return sameList(t.list, s.list.items);
+        return t.list.len == 1 and t.list[0].id == 0 and std.mem.eql(u8, t.list[0].name, "default");
+    }
+
+    fn sameList(a: []const Layer, b: []const Layer) bool {
+        if (a.len != b.len) return false;
+        for (a, b) |x, y| {
+            if (x.id != y.id or x.visible != y.visible or x.locked != y.locked or x.screen != y.screen) return false;
+            if (!std.mem.eql(u8, x.name, y.name)) return false;
+        }
+        return true;
+    }
+
+    /// The name of the layer `id`, or an empty text.
+    pub fn nameOf(t: Table, id: u8) []const u8 {
+        for (t.list) |l| if (l.id == id) return l.name;
+        return "";
+    }
+
+    /// The list `NAME OPTIONS NAME OPTIONS ...` for `history get`.
+    pub fn value(t: Table, it: *ztcl.Interp) ztcl.Error!Value {
+        const a = it.alloc();
+        const out = try a.alloc(Value, 2 * t.list.len);
+        for (t.list, 0..) |l, i| {
+            out[2 * i] = .{ .str = try a.dupe(u8, l.name) };
+            out[2 * i + 1] = try optsValue(it, l);
+        }
+        return ztcl.value.wrapList(a, out);
+    }
+};
+
+/// Puts back the layers of TO, after a step that went from TO to FROM.
+/// The current layer changes only when the step changed it, or when it is
+/// gone: a user who picked another layer keeps it. An item of a layer that
+/// is gone goes to the current layer until the history gives it its own.
+pub fn restore(w: *Widget, from: Table, to: Table) !void {
+    if (from.eql(to)) return;
+    const s = try setOf(w);
+    const gpa = w.app.gpa;
+    var top: usize = 0;
+    for (to.list) |l| top = @max(top, l.id);
+    while (s.rank.items.len <= top) _ = s.newId(gpa) catch |e| switch (e) {
+        error.TooMany => unreachable,
+        error.OutOfMemory => return error.OutOfMemory,
+    };
+    const list = try Table.copy(gpa, to.list);
+    for (s.list.items) |l| gpa.free(l.name);
+    s.list.deinit(gpa);
+    s.list = .fromOwnedSlice(list);
+    s.index();
+    if (from.current != to.current or s.rank.items[s.current] == Set.none) s.current = to.current;
+    if (s.rank.items[s.current] == Set.none) s.current = list[list.len - 1].id;
+    var it = canvas.dataOf(w).order.iterator();
+    while (it.next()) |x| if (s.rank.items[x.pos.layer] == Set.none) {
+        x.pos.layer = s.current;
+    };
+    touchAll(w);
+    canvas.changed(w);
+}
+
+/// Puts `item` in the layer `id` and leaves its place in the order.
+pub fn put(w: *Widget, item: *ItemT, id: u8) void {
+    const s = canvas.dataOf(w).layers orelse return;
+    if (item.pos.layer == id or id >= s.rank.items.len or s.rank.items[id] == Set.none) return;
+    item.pos.layer = id;
+    extent.markStale(w, item);
+}
+
 /// True when the layer of `item` is hidden.
 pub fn hidden(w: *const Widget, item: *const ItemT) bool {
     const s = canvas.dataOf(w).layers orelse return false;
@@ -209,10 +316,17 @@ pub fn adopt(w: *Widget, ref: *const ItemT) void {
 /// each layer.
 pub fn sortItems(w: *Widget) !void {
     const d = canvas.dataOf(w);
-    const s = d.layers orelse return;
+    if (d.layers == null) return;
     const gpa = w.app.gpa;
     const all = try d.order.toSlice(gpa);
     defer gpa.free(all);
+    sortSlice(w, all);
+    d.order.rebuild(gpa, all);
+}
+
+/// Sorts `all` by the rank of the layers, as `sortItems` does.
+pub fn sortSlice(w: *Widget, all: []*ItemT) void {
+    const s = canvas.dataOf(w).layers orelse return;
     const C = struct {
         rank: []const u16,
         fn less(c: @This(), a: *ItemT, b: *ItemT) bool {
@@ -221,7 +335,6 @@ pub fn sortItems(w: *Widget) !void {
     };
     // std.mem.sort is stable.
     std.mem.sort(*ItemT, all, C{ .rank = s.rank.items }, C.less);
-    d.order.rebuild(gpa, all);
 }
 
 /// Marks each item of the layer `id` for a new paint and a new box.
@@ -286,6 +399,36 @@ fn optValue(it: *ztcl.Interp, l: Layer, opt: []const u8) ztcl.Error!Value {
     return it.fail("bad option \"{s}\": must be " ++ opt_names, .{opt});
 }
 
+/// Each option of a layer with its value.
+fn optsValue(it: *ztcl.Interp, l: Layer) ztcl.Error!Value {
+    const a = it.alloc();
+    return ztcl.value.wrapList(a, try a.dupe(Value, &.{ .{ .str = "-locked" }, try optValue(it, l, "-locked"), .{ .str = "-space" }, try optValue(it, l, "-space"), .{ .str = "-visible" }, try optValue(it, l, "-visible") }));
+}
+
+/// True when `CANVAS layer` with these words can change a layer.
+pub fn changes(it: *ztcl.Interp, args: []const Value) ztcl.Error!bool {
+    if (args.len < 2) return false;
+    const sub = try it.str(args[0]);
+    if (std.mem.eql(u8, sub, "configure")) return args.len >= 4;
+    for ([_][]const u8{ "create", "delete", "move", "rename", "set" }) |n| if (std.mem.eql(u8, sub, n)) return true;
+    return false;
+}
+
+/// The items that `CANVAS layer` with these words moves or deletes.
+/// Words with an error give no item: the command gives its error.
+pub fn itemsOf(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error![]*ItemT {
+    if (args.len < 2) return &.{};
+    const sub = try it.str(args[0]);
+    if (std.mem.eql(u8, sub, "set")) return search.matching(w, it, args[1]);
+    const s = canvas.dataOf(w).layers orelse return &.{};
+    if (!std.mem.eql(u8, sub, "delete") or s.list.items.len == 1) return &.{};
+    const id = s.list.items[s.find(try it.str(args[1])) orelse return &.{}].id;
+    var out: std.ArrayListUnmanaged(*ItemT) = .empty;
+    var iter = canvas.dataOf(w).order.iterator();
+    while (iter.next()) |x| if (x.pos.layer == id) try out.append(it.alloc(), x);
+    return out.items;
+}
+
 /// `CANVAS layer SUBCOMMAND ?arg ...?`.
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer subcommand ?arg ...?\"", .{w.path});
@@ -341,7 +484,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (rest.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer configure name ?option value ...?\"", .{w.path});
         const i = try layerArg(s, it, rest[0]);
         const l = s.list.items[i];
-        if (rest.len == 1) return ztcl.value.wrapList(a, try a.dupe(Value, &.{ .{ .str = "-locked" }, try optValue(it, l, "-locked"), .{ .str = "-space" }, try optValue(it, l, "-space"), .{ .str = "-visible" }, try optValue(it, l, "-visible") }));
+        if (rest.len == 1) return optsValue(it, l);
         if (rest.len == 2) return optValue(it, l, try it.str(rest[1]));
         setOpts(w, s, i, try readOpts(it, rest[1..]));
         return Value.empty;

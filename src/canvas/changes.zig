@@ -9,8 +9,8 @@
 //! coords, move, moveto, scale, rotate, transform, path reverse, and the
 //! text subcommands on an item with no text), `config` (itemconfigure
 //! with a value, addtag, dtag, and the text subcommands on a text item),
-//! and `order` (raise, lower). `layer` and `group` come with those
-//! subcommands. A change of a paint (`CANVAS paint configure`) names no
+//! `order` (raise, lower), and `layer` (`layer set`, and `layer delete`
+//! with `-into`). A change of a paint (`CANVAS paint configure`) names no
 //! item.
 // Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
@@ -22,6 +22,7 @@ const Value = ztcl.Value;
 const Widget = @import("../widget.zig").Widget;
 const canvas = @import("canvas.zig");
 const history = @import("history.zig");
+const layers = @import("layers.zig");
 const ItemT = canvas.ItemT;
 const search = @import("search.zig");
 
@@ -155,11 +156,24 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
         const sets = args.len == 2 and !eql(u8, op, "canvas") or eql(u8, op, "translate") or eql(u8, op, "rotate") or eql(u8, op, "scale") or eql(u8, op, "skew");
         return if (sets) try one(w, it, args[0], .coords) else null;
     }
+    if (eql(u8, sub, "layer")) {
+        const gone = args.len == 2 and eql(u8, try it.str(args[0]), "delete");
+        return .{ .items = try layers.itemsOf(w, it, args), .kind = if (gone) .delete else .layer };
+    }
     if (eql(u8, sub, "path")) {
         if (args.len < 2 or !eql(u8, try it.str(args[0]), "reverse")) return null;
         return try one(w, it, args[1], .coords);
     }
     return null;
+}
+
+/// True for a subcommand other than `create` and `bulk` that makes items.
+fn makes(it: *ztcl.Interp, sub: []const u8, arg: Value) ztcl.Error!bool {
+    const eql = std.mem.eql;
+    if (eql(u8, sub, "svg")) return eql(u8, try it.str(arg), "import");
+    if (!eql(u8, sub, "path")) return false;
+    const op = try it.str(arg);
+    return eql(u8, op, "fromtext") or eql(u8, op, "outline");
 }
 
 /// Runs INNER, the subcommands of a canvas, and records what it changed.
@@ -212,6 +226,25 @@ pub fn around(
         }
         return r;
     }
+    if (argv.len > 2 and try makes(it, sub, argv[2])) {
+        // The command makes its items, and an import their layers, with
+        // commands of its own: only their result is a change.
+        const from = d.next_id;
+        if (hist) try history.beforeOrder(w, true);
+        d.quiet = true;
+        const r = inner(w, it, argv);
+        if (!w.alive()) return r;
+        d.quiet = false;
+        // An import that fails keeps the items before the error.
+        if (hist) history.afterLayers(w);
+        for (from..d.next_id) |id| {
+            const item = d.store.get(@intCast(id)) orelse continue;
+            if (item.deleted) continue;
+            record(w, @intCast(id), .create);
+            if (hist) try history.after(w, it, @intCast(id), true);
+        }
+        return r;
+    }
     const p = try plan(w, it, argv);
     // The ids before the run: a deleted item can go back to a free list.
     const ids: []u32 = if (p) |pl| try it.alloc().alloc(u32, pl.items.len) else &.{};
@@ -223,8 +256,17 @@ pub fn around(
             k.* = if (pl.text and item.type == .text) .config else pl.kind;
         }
     }
+    const tabs = hist and std.mem.eql(u8, sub, "layer") and try layers.changes(it, argv[2..]);
+    if (tabs) {
+        try history.beforeOrder(w, true);
+    } else if (hist and ids.len > 0) switch (kinds[0]) {
+        .delete, .order => try history.beforeOrder(w, false),
+        else => {},
+    };
+    errdefer if (tabs and w.alive()) history.afterLayers(w);
     const r = try recorded(w, it, argv, if (hist) ids else &.{}, inner);
     if (!w.alive()) return r;
+    if (tabs) history.afterLayers(w);
     for (ids, kinds) |id, k| record(w, id, k);
     if (hist) for (ids) |id| try history.after(w, it, id, false);
     return r;
