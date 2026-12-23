@@ -703,6 +703,13 @@ fn placeSash(w: *Widget, i: usize, pos: i32) i32 {
     return sashAt(w, i);
 }
 
+/// Whether a pass of the layout saw each pane of a `ttk::panedwindow`.
+fn laidOut(w: *const Widget) bool {
+    if (w.mapped) return true;
+    for (data(w).panes.items) |p| if (!p.req_seen) return false;
+    return true;
+}
+
 /// `sashpos i pos` of a `ttk::panedwindow`: the sash goes between its
 /// neighbors, and pushes the sashes on each side that are too near.
 fn setSashpos(w: *Widget, i: usize, pos_in: i32) i32 {
@@ -712,43 +719,47 @@ fn setSashpos(w: *Widget, i: usize, pos_in: i32) i32 {
     var avail: i32 = @max(if (horizontal(w)) w.geom.w else w.geom.h, 0);
     // An unmapped widget has the size of its last placement of the sashes
     // (`placeSashesAtSize`), which `-width` or `-height` set.
-    if (!w.mapped) if (d.last_avail) |la| {
-        avail = la;
-    };
-    const ii: i32 = @intCast(i);
-    const after: i32 = @intCast(n - 1 - i);
+    // It has no size before that.
+    if (!w.mapped) avail = d.last_avail orelse 0;
     const t = ttkSash(w);
-    const pos = std.math.clamp(pos_in, ii * t, @max(avail - after * t, ii * t));
+    // After the first layout the sashes have room at least. Before it the
+    // size is 0, so a sash that moves down goes below 0, as in Tk.
+    const count: i32 = @intCast(n - 1);
+    if (laidOut(w)) avail = @max(avail, count * t);
     // The sash positions now, from the pane sizes.
     var at = std.ArrayListUnmanaged(i32).empty;
     defer at.deinit(w.app.gpa);
-    var x: i32 = 0;
-    for (panes[0 .. n - 1]) |p| {
-        x += p.dim;
-        at.append(w.app.gpa, x) catch return pos;
-        x += ttkSash(w);
+    for (0..n - 1) |k| at.append(w.app.gpa, ttkSashpos(w, k)) catch return pos_in;
+    // A move up pushes the sashes above that are too near, down to the start
+    // of the widget. A move down pushes the sashes below, up to its end.
+    var want = pos_in;
+    var k = i;
+    if (pos_in < at.items[i]) {
+        while (k == i or want < at.items[k]) : (k -= 1) {
+            at.items[k] = @max(want, @as(i32, @intCast(k)) * t);
+            want -|= t;
+            if (k == 0) break;
+        }
+    } else while (k < n - 1 and (k == i or want > at.items[k])) : (k += 1) {
+        at.items[k] = @min(want, avail - (count - @as(i32, @intCast(k))) * t);
+        want +|= t;
     }
-    at.items[i] = pos;
-    var k = i + 1;
-    while (k < n - 1) : (k += 1) at.items[k] = @max(at.items[k], at.items[k - 1] + ttkSash(w));
-    k = i;
-    while (k > 0) : (k -= 1) at.items[k - 1] = @min(at.items[k - 1], at.items[k] - ttkSash(w));
     var start: i32 = 0;
     for (panes, 0..) |p, j| {
         const end = if (j + 1 < n) at.items[j] else avail;
-        p.size = @max(end - start, 0);
-        p.dim = p.size.?;
-        start = end + ttkSash(w);
+        p.dim = end - start;
+        p.size = @max(p.dim, 0);
+        start = end + t;
     }
     d.last_avail = avail;
     w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
-    return pos;
+    return at.items[i];
 }
 
 fn ttkSashpos(w: *const Widget, i: usize) i32 {
     const d = data(w);
     // Before the first layout of a shown widget, each sash is at 0, as in `wish`.
-    if (d.last_avail == null) return 0;
+    if (d.last_avail == null) return if (laidOut(w)) @as(i32, @intCast(i)) * ttkSash(w) else 0;
     var x: i32 = 0;
     for (d.panes.items[0 .. i + 1]) |p| x += p.dim;
     return x + @as(i32, @intCast(i)) * ttkSash(w);

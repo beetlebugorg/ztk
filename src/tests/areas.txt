@@ -59,6 +59,7 @@ core        src/varlink.zig src/loop.zig src/locale.zig
 core        src/stats.zig src/testing.zig
 core        src/widgets/frame.zig src/widgets/labelframe.zig
 core        src/tests/options.zig src/tests/tree.zig src/tests/loop.zig
+core        src/tests/tkacts.zig
 core        src/tests/locale.zig src/tests/headless.zig
 core        src/tests/frame.zig src/tests/demo.zig
 
