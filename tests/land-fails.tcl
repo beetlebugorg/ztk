@@ -101,6 +101,8 @@ proc handoff {name tree} {
     write $name/events [list [list landed [list [item $::topic land/topic]] $res build 1]]
     return $h
 }
+# Quiet: a refusal here writes no comment on GitHub.
+set ::land::quiet 1
 land::publish [handoff h1 0123456789012345678901234567890123456789]
 check "a tree that differs: no push" [exec git -C $bare rev-parse main] $base
 g fetch -q origin

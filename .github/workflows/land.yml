@@ -11,6 +11,8 @@ name: Land
 # - full: one other branch, with the checks of its areas, for at most 40
 #   minutes (-only full -limit 40). A branch past the limit gets the
 #   comment "rebase it on main, and it lands by the fast path".
+# The two publish jobs share one group: each saves the state of the
+# lander (.git/ztk-land) whole, so two at once can lose a line of it.
 #
 # The workflow and tools/land.tcl always come from main: the workflow
 # has no trigger of a push, so a branch cannot change its own lander.
@@ -118,7 +120,7 @@ jobs:
 
   publish-fast:
     concurrency:
-      group: ztk-land-fast-publish
+      group: ztk-land-publish
       cancel-in-progress: false
     name: Push and comment (the fast path)
     needs: check-fast
@@ -229,7 +231,7 @@ jobs:
 
   publish-full:
     concurrency:
-      group: ztk-land-full-publish
+      group: ztk-land-publish
       cancel-in-progress: false
     name: Push and comment (a full run)
     needs: check-full
