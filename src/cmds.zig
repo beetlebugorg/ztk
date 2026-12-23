@@ -731,6 +731,13 @@ const LazyTk = struct {
 const lazy_tk: LazyTk = blk: {
     @setEvalBranchQuota(50_000_000);
     const src = @embedFile("library/tk.tcl");
+    // The places after each `info body `, found once: a search of the
+    // whole text for each proc took 89 s of each compile (ztk#2506).
+    const reader = "info body ";
+    var readers: []const usize = &.{};
+    for (src, 0..) |c, at| {
+        if (c == reader[0] and std.mem.startsWith(u8, src[at..], reader)) readers = readers ++ .{at + reader.len};
+    }
     var out: []const u8 = "";
     var names: []const []const u8 = &.{};
     var texts: []const []const u8 = &.{};
@@ -738,11 +745,13 @@ const lazy_tk: LazyTk = blk: {
     var copied: usize = 0;
     while (i < src.len) {
         const at_line = i == 0 or src[i - 1] == '\n';
-        if (at_line and std.mem.startsWith(u8, src[i..], "proc ")) {
+        if (at_line and src[i] == 'p' and std.mem.startsWith(u8, src[i..], "proc ")) {
             const end = procEnd(src, i);
             const name_end = std.mem.indexOfScalarPos(u8, src, i + 5, ' ').?;
             const name = src[i + 5 .. name_end];
-            const eager = std.mem.indexOf(u8, src, "info body " ++ name) != null;
+            const eager = for (readers) |at| {
+                if (std.mem.startsWith(u8, src[at..], name)) break true;
+            } else false;
             if (!eager) {
                 out = out ++ src[copied..i] ++ "proc " ++ name ++ " args {::ztk::priv::define " ++ name ++ "; tailcall " ++ name ++ " {*}$args}";
                 names = names ++ .{name};
