@@ -3944,6 +3944,75 @@ test "canvas: find enclosed tests the shape of a line and not its box (ztk#2502)
     });
 }
 
+test "canvas: -miterlimit cuts or keeps the corners of each shape in the window, find, and bbox (ztk#2544)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The miter of the first corner is 2.24 times the width, and the one of
+    // the second corner is 5 times. The point is inside the miter and
+    // outside the bevel. `at` gives 1 for a painted point and for a point
+    // that `find` finds on the item, and the top of the box.
+    _ = try h.eval(
+        \\canvas .c -width 120 -height 140 -background white -highlightthickness 0 -borderwidth 0
+        \\pack .c
+        \\image create photo shot
+        \\proc at {x y args} {
+        \\    .c delete all
+        \\    .c create {*}$args
+        \\    update; .c image shot
+        \\    list [expr {[lindex [shot get $x $y] 0] < 128}] [llength [.c find overlapping $x $y $x $y]] [lindex [.c bbox all] 1]
+        \\}
+        \\proc paint {args} {lindex [at {*}$args] 0}
+        \\set wide {20 110 42 66 64 110}
+        \\set thin {51 104 60 60 69 104}
+        \\set o {-width 10 -joinstyle miter}
+        \\set p {-width 10 -joinstyle miter -fill {} -outline black}
+    );
+    const cases = [_]struct { []const u8, []const u8 }{
+        // A line, a polygon, and a path: cut, sharp, and with no option.
+        .{ "at 42 60 line $wide {*}$o -miterlimit 2", "0 0 55" },
+        .{ "at 42 60 line $wide {*}$o -miterlimit 12", "1 1 54" },
+        .{ "at 42 60 line $wide {*}$o", "1 1 54" },
+        .{ "at 60 45 line $thin {*}$o -miterlimit 4", "0 0 49" },
+        .{ "at 60 45 line $thin {*}$o", "1 1 34" },
+        .{ "at 60 45 polygon $thin {*}$p -miterlimit 4", "0 0 54" },
+        .{ "at 60 45 polygon $thin {*}$p", "1 1 34" },
+        .{ "lrange [at 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -miterlimit 2] 0 0", "0" },
+        .{ "lrange [at 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -miterlimit 12] 0 0", "1" },
+        .{ "lrange [at 60 45 path {M 51 104 L 60 60 L 69 104} {*}$p] 0 0", "1" },
+        // A change of the option alone paints again.
+        .{ ".c itemconfigure all -miterlimit 4; update; .c image shot; lindex [shot get 60 45] 0", "255" },
+        // A dash that is longer than the line has the corner in it.
+        .{ "paint 42 60 line $wide {*}$o -dash {200 10} -miterlimit 2", "0" },
+        .{ "paint 42 60 line $wide {*}$o -dash {200 10} -miterlimit 12", "1" },
+        // A layer of -strokes: its own limit, else the one of the item.
+        .{ "paint 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -strokes {{paint black miterlimit 2}}", "0" },
+        .{ "paint 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -strokes {{paint black miterlimit 12}}", "1" },
+        .{ "paint 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -miterlimit 2 -strokes {{paint black}}", "0" },
+        .{ "paint 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -miterlimit 2 -strokes {{paint black miterlimit 12}}", "1" },
+        .{ "paint 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -strokes {{paint black join bevel}}", "0" },
+        // The corner of a rectangle has a miter of 1.41 times the width.
+        .{ "paint 16 16 rectangle 20 20 80 80 -width 10", "1" },
+        .{ "paint 16 16 rectangle 20 20 80 80 -width 10 -miterlimit 1.5", "1" },
+        .{ "paint 16 16 rectangle 20 20 80 80 -width 10 -miterlimit 1.4", "0" },
+        // The path of the stroke has the corners of the stroke.
+        .{ ".c delete all; set a [.c create line $wide {*}$o -miterlimit 2]; set b [.c create line $wide {*}$o]; list [lindex [.c bbox [.c path outline $a]] 1] [lindex [.c bbox [.c path outline $b]] 1]", "62 53" },
+        // The default, and the exports with it.
+        .{ ".c delete all; .c create path {M 0 0 L 9 9} -width 2 -outline red; .c itemcget all -miterlimit", "10" },
+        .{ "regexp {stroke-miterlimit=\"10\"} [.c svg]", "1" },
+        // The default of SVG is 4. A bad limit counts as none.
+        .{ ".c delete all; .c svg import {<svg><path d='M0 0L9 9L9 0' stroke='red'/><path d='M0 0L9 9' stroke='red' stroke-miterlimit='7'/><path d='M0 0L9 9' stroke='red' stroke-miterlimit='0.5'/><g stroke-miterlimit='10'><path d='M0 0L9 9' stroke='red'/></g></svg>}; lmap i [.c find all] {.c itemcget $i -miterlimit}", "4.0 7.0 4.0 10" },
+    };
+    var bad: usize = 0;
+    for (cases) |c| {
+        const got = try h.eval(c[0]);
+        if (std.mem.eql(u8, got, c[1])) continue;
+        std.debug.print("{s}\n    gives {s}, and must give {s}\n", .{ c[0], got, c[1] });
+        bad += 1;
+    }
+    try t.expectEqual(0, bad);
+}
+
 test "canvas: the bbox of a line has its miters (ztk#2502)" {
     try expectShapes(&.{
         .{

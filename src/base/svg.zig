@@ -111,6 +111,9 @@ pub const Style = struct {
     stroke_width: f32 = 1,
     cap: Cap = .butt,
     join: Join = .miter,
+    /// `stroke-miterlimit`, for the reader of the shapes (`svgread.zig`).
+    /// The raster of this file always uses 4.
+    miter: f32 = 4,
     /// The text of `stroke-dasharray` in the document, and the offset.
     dash: []const u8 = "",
     dash_offset: f32 = 0,
@@ -897,6 +900,9 @@ fn setProp(st: *Style, name: []const u8, value: []const u8) void {
         st.cap = std.meta.stringToEnum(Cap, v) orelse st.cap;
     } else if (eql(u8, name, "stroke-linejoin")) {
         st.join = std.meta.stringToEnum(Join, v) orelse st.join;
+    } else if (eql(u8, name, "stroke-miterlimit")) {
+        const n = (number(v) orelse return).v;
+        if (n >= 1) st.miter = n;
     } else if (eql(u8, name, "stroke-dasharray")) {
         // A bad value keeps the pattern of the parent.
         var buf: [max_pattern]f32 = undefined;

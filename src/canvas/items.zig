@@ -203,8 +203,12 @@ const paint_ext = [_]Opt{
     xo("-strokes", "", .strokes),           xo("-strokescale", "1", .stroke_scale),
 };
 
+/// The default of `-miterlimit`: a corner of less than about 11 degrees
+/// has a bevel, as in X11 and Tk. PostScript and PDF have the same default.
+pub const miter_limit_default = 10;
+
 /// The paint options of a shape of Tk: those of a path and `-miterlimit`.
-const shape_ext = paint_ext ++ [_]Opt{xo("-miterlimit", "4", .miter_limit)};
+const shape_ext = paint_ext ++ [_]Opt{xo("-miterlimit", "10", .miter_limit)};
 
 /// The options of a text item: its place along a path (`along.zig`,
 /// ztk#1260), its paint, and its spans (`spans.zig`).
@@ -277,7 +281,7 @@ const line_opts = [_]Opt{
 const path_opts = shape_common ++ [_]Opt{
     o("-capstyle", "butt", .cap),     o("-d", "", .d),
     o("-fill", "", .fill),            o("-fillrule", "nonzero", .fill_rule),
-    o("-joinstyle", "miter", .join),  o("-miterlimit", "4", .miter_limit),
+    o("-joinstyle", "miter", .join),  o("-miterlimit", "10", .miter_limit),
     o("-outline", "black", .outline), o("-state", "", .state),
     o("-tags", "", .tags),            o("-width", "1.0", .width),
 } ++ ext_common ++ paint_ext;
@@ -405,7 +409,7 @@ pub const Attr = struct {
     /// in pixels of the photo (ztk#1264), or null for all of it.
     crop: ?[4]u32 = null,
     fill_rule: FillRule = .nonzero,
-    miter_limit: f64 = 4,
+    miter_limit: f64 = miter_limit_default,
     /// The texts of `-fills` and `-strokes` (`paintlist.zig`): empty for none.
     fills: []const u8 = "",
     strokes: []const u8 = "",
@@ -906,10 +910,15 @@ fn boxOfPoints(c: []const f64) Box {
 /// line: it reaches past the corner along the bisector of the angle, `h`
 /// over the sine of half the angle. `u` and `v` are the unit vectors from
 /// `p` along its two segments. Null for a straight line, and for a corner
-/// sharper than 11 degrees, which has a bevel, as in X11.
-pub fn miterTip(p: [2]f64, u: [2]f64, v: [2]f64, h: f64) ?[2]f64 {
+/// with a bevel: one whose miter is longer than `limit` times the width of
+/// the line. With the default limit it is one sharper than 11 degrees, as
+/// in X11.
+pub fn miterTip(p: [2]f64, u: [2]f64, v: [2]f64, h: f64, limit: f64) ?[2]f64 {
     const ang = std.math.acos(std.math.clamp(u[0] * v[0] + u[1] * v[1], -1, 1));
-    if (ang < 11.0 * std.math.pi / 180.0 or ang >= std.math.pi - 1e-9) return null;
+    if (ang >= std.math.pi - 1e-9) return null;
+    if (limit == miter_limit_default) {
+        if (ang < 11.0 * std.math.pi / 180.0) return null;
+    } else if (!(@sin(ang / 2) * limit > 1)) return null;
     const bx = u[0] + v[0];
     const by = u[1] + v[1];
     const lb = @sqrt(bx * bx + by * by);
@@ -919,7 +928,7 @@ pub fn miterTip(p: [2]f64, u: [2]f64, v: [2]f64, h: f64) ?[2]f64 {
 }
 
 /// Adds the miter of each joint of a polyline to the box.
-fn includeMiters(b: *Box, c: []const f64, width: f64, closed: bool) void {
+fn includeMiters(b: *Box, c: []const f64, width: f64, closed: bool, limit: f64) void {
     const n = c.len / 2;
     if (n < 3 and !closed) return;
     for (if (closed) 0 else 1..if (closed) n else n - 1) |k| {
@@ -931,7 +940,7 @@ fn includeMiters(b: *Box, c: []const f64, width: f64, closed: bool) void {
         const lu = @sqrt(u[0] * u[0] + u[1] * u[1]);
         const lv = @sqrt(v[0] * v[0] + v[1] * v[1]);
         if (lu == 0 or lv == 0) continue;
-        if (miterTip(p, .{ u[0] / lu, u[1] / lu }, .{ v[0] / lv, v[1] / lv }, width / 2)) |t| include(b, t[0], t[1]);
+        if (miterTip(p, .{ u[0] / lu, u[1] / lu }, .{ v[0] / lv, v[1] / lv }, width / 2, limit)) |t| include(b, t[0], t[1]);
     }
 }
 
@@ -1022,7 +1031,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             if (first) for (heads[0].poly) |p| include(&b, p[0], p[1]);
             if (last) for (heads[1].poly) |p| include(&b, p[0], p[1]);
-            if (a.join == .miter) includeMiters(&b, coords, width, false);
+            if (a.join == .miter) includeMiters(&b, coords, width, false, a.miter_limit);
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         .polygon => {
@@ -1036,7 +1045,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
                 const wd: i32 = @divTrunc(penSide(width + 0.5) + 1, 2);
                 b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             }
-            if (a.outline != null and a.join == .miter) includeMiters(&b, open, width, true);
+            if (a.outline != null and a.join == .miter) includeMiters(&b, open, width, true, a.miter_limit);
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         // A path: `extra` is the box of its flattened points (`pathitem.zig`).
