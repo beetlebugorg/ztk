@@ -668,6 +668,26 @@ test "style: a var() that expands past the limit is invalid" {
     try t.expectEqualStrings("{1 {background-color: var() reads more than 65536 tokens}}", try h.eval("ztk::style diagnostics $a"));
 }
 
+test "style: the var() of all declarations of a widget have one limit" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each declaration is under its own limit, with 20,000 tokens.
+    _ = try h.eval(
+        \\set css "--v0: 1px; --k: #0a0b0c;"
+        \\for {set i 1} {$i <= 4} {incr i} { append css "--v$i: [string repeat "var(--v[expr {$i-1}]) " 10];" }
+        \\set many [string repeat "background-color: var(--v4);" 200]
+        \\set a [ztk::style add "#a { $css background-color: #010203; $many background-color: var(--k) }"]
+        \\set b [ztk::style add "#b { $css $many background-color: #040506 }"]
+        \\set c [ztk::style add "#c { $css [string repeat "background-color: var(--v3);" 20] background-color: var(--k) }"]
+        \\foreach w {.a .b .c} {frame $w}
+    );
+    try expectBg(&h, ".a", "#010203");
+    try expectBg(&h, ".b", "#040506");
+    try expectBg(&h, ".c", "#0a0b0c");
+    try t.expectEqualStrings("{1 {background-color: the var() of one style read more than 524288 tokens}} 1 0", try h.eval("list {*}[ztk::style diagnostics $a] [llength [ztk::style diagnostics $b]] [llength [ztk::style diagnostics $c]]"));
+}
+
 test "style: a selector of many descendant combinators in a deep tree" {
     var h: Harness = undefined;
     try h.init();
