@@ -580,8 +580,10 @@ test {
         _ = @import("tests/combobox_list.zig");
         _ = @import("tests/canvas.zig");
         _ = @import("tests/canvas_items.zig");
+        _ = @import("tests/along.zig");
         _ = @import("canvas/tags.zig");
         _ = @import("canvas/items.zig");
+        _ = @import("canvas/along.zig");
         _ = @import("canvas/tkps.zig");
         _ = @import("canvas/store.zig");
         _ = @import("canvas/coords.zig");

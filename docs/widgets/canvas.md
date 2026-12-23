@@ -35,8 +35,72 @@ foreach {text color} {"Fix the login bug" #fde68a "Write the release notes" #bfd
 - Items that keep the default black of Tk draw with the text color of the theme, so they show in the dark scheme.
 - A color of an item can be `#rrggbbaa`: the last two digits are the alpha, from `00` (clear) to `ff` (opaque). `-fill #ffffff40` draws a band of light that the items under it show through, and `ztk::animate {.c tag} -fill #ff000000` fades an item out.
 - `-spans` of a text item gives parts of the text a style: `.c create text 20 20 -spans {{{Total: }} {42 font {Helvetica 18 bold} fill red}}`. Each span is a text, in braces of its own when it has a space, then `font`, `fill`, `underline`, and `baseline`. `-text` gives the joined text. `index`, `insert`, `dchars`, and `select` count its characters, and an insert gets the style of the character before it.
+- `-along` of a text item draws the text along the path of another item: `.c create text 0 0 -text "On the curve" -along road -alongoffset 50%`. `-alongoffset` is the place on the path, `-alongalign none` keeps each glyph upright, and `-alongnormal` moves the text off the path. A change of the base item moves the text.
 - `image create photo` reads PNG, GIF, PPM, JPEG, and WebP data from `-data` or a file in the folder of the script. It reads HEIC (HEIF), the photos of an iPhone, through the decoder of the system on macOS, iOS, Android 11 and later, and Windows with the HEIF Image Extensions and HEVC Video Extensions of the Microsoft Store, with the rotation of the photo applied. On Linux, on Windows with no such extensions, and on Android 10, a HEIC file is an error, unless ztk was built with `-Dheif`, which compiles in libheif and libde265 (LGPL-3.0) for these cases ([Dependencies](../references/dependencies.md)).
 - `image create photo` reads SVG too, with a reader of ztk: the subset of icons, such as the images of Tablelist. It draws `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, and `path` (each command, with the curves and the arcs), with fills, strokes with their caps, joins, and dashes, opacity, `transform`, `viewBox`, and the properties of a `g`; gradients, text, masks, and filters are not drawn. `-format {svg -scale S}` sets the size, as Tk 9 has it, with `-dpi`, `-scaletowidth`, and `-scaletoheight` too. The size is the `width` and `height` of the file in px at 96 dpi, else its `viewBox`.
+
+## Text along a path, and text with styles
+
+The text follows the item `road`, and the second text has three spans:
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+canvas .c -width 320 -height 150
+pack .c
+.c create line "20 90 110 10 200 130 300 50" -tags road -smooth 1
+.c create text "0 0" -text "Along the road"
+.c itemconfigure 2 -along road
+.c itemconfigure 2 -alongoffset 50%
+.c create text "160 130" -text -
+.c itemconfigure 3 -spans {{Total:} {{ 42 } font {Helvetica 18}} {items fill red underline 1}}
+```
+
+<!-- tab: Zig -->
+
+```zig
+const c = try ztk.Canvas.create(&ui, ui.root(), .{ .width = 320, .height = 150 });
+try c.pack(.{});
+_ = try c.widget.canvasCreateItem(.{ .kind = "line", .coords = "20 90 110 10 200 130 300 50", .tags = "road" });
+try c.widget.canvasSetItem("road", "-smooth", "1");
+const along = try c.widget.canvasCreateItem(.{ .kind = "text", .coords = "0 0", .text = "Along the road" });
+try c.widget.canvasSetItem(along, "-along", "road");
+try c.widget.canvasSetItem(along, "-alongoffset", "50%");
+const styled = try c.widget.canvasCreateItem(.{ .kind = "text", .coords = "160 130", .text = "-" });
+try c.widget.canvasSetItem(styled, "-spans", "{Total:} {{ 42 } font {Helvetica 18}} {items fill red underline 1}");
+```
+
+<!-- tab: Go -->
+
+```go
+c, _ := ztk.NewCanvas(ztk.Root(), ztk.CanvasOptions{Width: ztk.Ptr(320), Height: ztk.Ptr(150)})
+c.Pack(ztk.Pack{})
+c.CanvasCreateItem("line", "20 90 110 10 200 130 300 50", ztk.CanvasItem{Tags: ztk.Ptr("road")})
+c.CanvasSetItem("road", "-smooth", "1")
+along, _ := c.CanvasCreateItem("text", "0 0", ztk.CanvasItem{Text: ztk.Ptr("Along the road")})
+c.CanvasSetItem(along, "-along", "road")
+c.CanvasSetItem(along, "-alongoffset", "50%")
+styled, _ := c.CanvasCreateItem("text", "160 130", ztk.CanvasItem{Text: ztk.Ptr("-")})
+c.CanvasSetItem(styled, "-spans", "{Total:} {{ 42 } font {Helvetica 18}} {items fill red underline 1}")
+```
+
+<!-- tab: Rust -->
+
+```rust
+let c = ztk.canvas(&ztk.root(), CanvasOptions { width: Some(320), height: Some(150), ..Default::default() })?;
+c.w.pack(Pack::default())?;
+c.w.canvas_create_item("line", "20 90 110 10 200 130 300 50", CanvasItem { tags: Some("road".into()), ..Default::default() })?;
+c.w.canvas_set_item("road", "-smooth", "1")?;
+let along = c.w.canvas_create_item("text", "0 0", CanvasItem { text: Some("Along the road".into()), ..Default::default() })?;
+c.w.canvas_set_item(&along, "-along", "road")?;
+c.w.canvas_set_item(&along, "-alongoffset", "50%")?;
+let styled = c.w.canvas_create_item("text", "160 130", CanvasItem { text: Some("-".into()), ..Default::default() })?;
+c.w.canvas_set_item(&styled, "-spans", "{Total:} {{ 42 } font {Helvetica 18}} {items fill red underline 1}")?;
+```
+
+<!-- end tabs -->
 
 ## Showcase: the spreadsheet
 

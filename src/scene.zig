@@ -821,6 +821,7 @@ pub const Builder = struct {
             .text => |tx| if (res) |rs| try b.pictureText(rs, tx.x, tx.y, tx.str, tx.style, m, opacity),
             .image => |im| if (res) |rs| try b.pictureImage(rs, im.name, im.r, im.style, m, opacity),
             .glyph => |g| try b.pictureGlyph(pic, g, m, opacity, res),
+            .text_path => {},
             .picture => |pp| if (depth < draw.Picture.max_depth) {
                 const other: *draw.Picture = switch (pp.ref) {
                     .ptr => |p| p,

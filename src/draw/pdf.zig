@@ -95,6 +95,7 @@ const State = struct {
             },
             .rect => |r| try s.rect(r.r, r.style),
             .text => |t| try s.text(t.x, t.y, t.str, t.style),
+            .text_path => {},
             .image => |im| try s.image(im.name, im.r, im.style),
             .push => |st| {
                 try stack.append(s.gpa, .{ .scale = s.scale, .opacity = s.opacity });
