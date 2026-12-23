@@ -132,6 +132,10 @@ pub const GameHooks = struct {
     deinit: *const fn (app: *App) void,
 };
 
+/// The windowing system of `wm.windowingOf`: one of the three of Tk, or
+/// another name that the script set (`other`: read the variable).
+pub const Windowing = enum { x11, win32, aqua, other };
+
 pub const App = struct {
     gpa: std.mem.Allocator,
     it: *ztcl.Interp,
@@ -197,6 +201,11 @@ pub const App = struct {
     contrast_sheet: u32 = 0,
     contrast_colors: ?platform_mod.Appearance.ContrastColors = null,
     classic_look: bool = false,
+    /// The answer of `wm.windowingOf`, kept until ::ztk::priv::windowingsystem
+    /// changes (`ws_flag`): the canvas asks it for each box. null: not
+    /// known yet.
+    windowing: ?Windowing = null,
+    ws_flag: @import("ztcl").trace.Flag = .{},
     /// The theme of Tk of the look, or null for the modern look.
     tk_look: ?TkLook = null,
     /// The theme over the modern sheet (an index of `themes.list`), such
