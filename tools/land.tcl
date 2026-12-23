@@ -312,7 +312,7 @@ proc land::prepare {wt items} {
 
 # Runs the checks in the worktree, one line for each. Gives a list of
 # {name state seconds note}.
-proc land::runChecks {wt names wrap logs} {
+proc land::runChecks {wt names wrap logs {stop {}}} {
     variable checks
     set out {}
     foreach n $names {
@@ -349,6 +349,12 @@ proc land::runChecks {wt names wrap logs} {
         lappend out [list $n $state $secs $note]
         # A failed build leaves no program for the other checks.
         if {$n eq "build" && $code} break
+        # A check that passes on main and has no fixer fails the land: the
+        # checks after it cannot change that (`stop`).
+        if {$code && $n in $stop} {
+            puts "land: $n passes on main: the land fails, and the checks after it do not run"
+            break
+        }
     }
     return $out
 }
@@ -357,6 +363,21 @@ proc land::runChecks {wt names wrap logs} {
 # dict: name -> ok, fail, skip, or none (no build of main). The file
 # GITDIR/ztk-land/main-BASE.tsv keeps the states, so each check runs at
 # most once for each commit of main.
+# The checks with no fixer that passed on main at the commit `base`, as
+# GITDIR/ztk-land/main-BASE.tsv knows them. It runs no check.
+proc land::okOnMain {dir base} {
+    variable fixers
+    set f [file join $dir main-$base.tsv]
+    if {![file exists $f]} {return {}}
+    set ch [open $f]
+    set out {}
+    foreach line [split [read $ch] \n] {
+        if {[llength $line] == 2 && [lindex $line 1] eq "ok" && ![dict exists $fixers [lindex $line 0]]} {lappend out [lindex $line 0]}
+    }
+    close $ch
+    return $out
+}
+
 proc land::onMain {dir base names wrap} {
     set f [file join $dir main-$base.tsv]
     foreach old [glob -nocomplain -directory $dir main-*.tsv main-*.fail] {
@@ -719,7 +740,8 @@ proc land::attemptRuns {items o mode} {
         puts "land: [names $items] on main [string range $base 0 9], run $try ($mode): [join $names {, }]"
         file delete -force $logs
         file mkdir $logs
-        set rows [runChecks $wt $names $wrap $logs]
+        set stop [expr {$mode eq "full" ? [okOnMain $dir $base] : {}}]
+        set rows [runChecks $wt $names $wrap $logs $stop]
         set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
         # A failed check with a fixer (format, generated files) gets a
         # commit of the fix, and runs again.
