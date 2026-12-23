@@ -9,7 +9,9 @@
 //! update step: it copies the pending flags into the state that `game
 //! pressed`, `held`, and `released` read, and clears them. A press and a
 //! release between two steps give a step with `pressed` and `released`
-//! and no `held`. The later steps of one frame see no new press.
+//! and no `held`. The later steps of one frame see no new press. A
+//! pointer has one state in a step, so its press and its release between
+//! two steps show in two steps: `pressed`, then `released`.
 //!
 //! A zone is the whole view (`tap`), a named part of it (`left-half`,
 //! `right-half`, `left-third`, `middle-third`, `right-third`), a box of
@@ -299,12 +301,16 @@ pub const Input = struct {
                 p.* = .{};
                 continue;
             }
-            if (p.up_since_latch) {
+            if (p.down_since_latch) {
+                // A press and its release between two steps: this step
+                // shows the press, and the next one the release.
+                p.state = .pressed;
+            } else if (p.up_since_latch) {
                 p.state = .released;
                 p.shown_up = true;
-            } else p.state = if (p.down_since_latch) .pressed else .held;
+                p.up_since_latch = false;
+            } else p.state = .held;
             p.down_since_latch = false;
-            p.up_since_latch = false;
         }
         // The first pointer that is down, for the drag of an axis.
         var first: ?*const Pointer = null;
@@ -408,6 +414,40 @@ test "input: a pointer moves out of a zone, and a swipe gives one press" {
     try std.testing.expectEqual(PointerState.released, in.pointers[0].state);
     in.latch();
     try std.testing.expect(!in.pointers[0].used);
+}
+
+test "input: a tap between two steps shows its press, then its release" {
+    const gpa = std.testing.allocator;
+    var in: Input = .{};
+    defer in.deinit(gpa);
+    try in.setAction(gpa, .{ .name = try gpa.dupe(u8, "hit"), .zones = try gpa.dupe(Zone, &.{zoneOf("tap").?}) });
+    const hit = in.findAction("hit").?;
+    in.down(0, 30, 40, 90, 90);
+    in.up(0, 30, 40, 90, 90);
+    in.latch();
+    try std.testing.expect(hit.pressed and hit.released and !hit.held);
+    try std.testing.expect(in.pointers[0].used);
+    try std.testing.expectEqual(PointerState.pressed, in.pointers[0].state);
+    try std.testing.expectEqual(@as(f64, 30), in.pointers[0].x);
+    in.latch();
+    try std.testing.expectEqual(PointerState.released, in.pointers[0].state);
+    in.latch();
+    try std.testing.expect(!in.pointers[0].used);
+    // The next press of the same pointer in the step of the release.
+    in.down(0, 1, 1, 90, 90);
+    in.up(0, 1, 1, 90, 90);
+    in.latch();
+    in.down(0, 50, 60, 90, 90);
+    in.latch();
+    var pressed: usize = 0;
+    var released: usize = 0;
+    for (in.pointers) |p| if (p.used) switch (p.state) {
+        .pressed => pressed += 1,
+        .released => released += 1,
+        .held => {},
+    };
+    try std.testing.expectEqual(@as(usize, 1), pressed);
+    try std.testing.expectEqual(@as(usize, 1), released);
 }
 
 test "input: an axis of keys and a drag" {
