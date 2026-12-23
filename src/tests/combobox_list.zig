@@ -307,7 +307,7 @@ test "listwidth: the widest of many rows, as the shaped width of each row gives 
     const a = arena.allocator();
     var prng = std.Random.DefaultPrng.init(2526);
     const rand = prng.random();
-    const parts = [_][]const u8{ "A", "V", "To", "fi", "W.", " ", "l", "m", "\u{e9}", "\u{5e9}\u{5dc}", "\u{6f22}", "\t", "\n", "7", "\u{1f600}", "\xff" };
+    const parts = [_][]const u8{ "A", "V", "To", "fi", "W.", " ", "l", "m", "\u{e9}", "\u{5e9}\u{5dc}", "\u{6f22}", "\t", "\n", "7", "\u{1f600}", "\xff", "\xc6", "\u{c6}", "\xe6\xbc", "\xf0\x9f\x98", "\u{628}\u{64a}\u{62a}", "e\u{301}", "\u{1112}\u{1161}\u{11ab}" };
     for ([_]usize{ 1, 7, 200, 1000 }) |count| {
         const rows = try a.alloc(ztcl.Value, count);
         var want: i32 = 0;
@@ -330,7 +330,15 @@ test "listwidth: the widest of many rows, as the shaped width of each row gives 
         want = @max(want, paint.textSize(h.app, r.str, desc).w);
     }
     const got = try listwidth.widest(h.app, desc, rows, 100_000);
-    try t.expect(got >= want and got <= want + 4);
+    try t.expect(got >= want and got <= want + @divTrunc(want, 20) + 1);
+    // Many rows whose marks take no room of their own.
+    want = 0;
+    for (rows, 0..) |*r, i| {
+        r.* = .{ .str = try std.fmt.allocPrint(a, "e\u{301}e\u{301}e\u{301}\u{1112}\u{1161}\u{11ab} {d:0>5}", .{i}) };
+        want = @max(want, paint.textSize(h.app, r.str, desc).w);
+    }
+    const marks = try listwidth.widest(h.app, desc, rows, 100_000);
+    try t.expect(marks >= want and marks <= want + @divTrunc(want, 20) + 1);
 }
 
 test "fitLine: a line of more than 1,024 bytes, and a line with a tab, end with an ellipsis" {

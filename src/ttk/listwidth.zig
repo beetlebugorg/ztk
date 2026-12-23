@@ -1,15 +1,15 @@
 //! The width of the widest row of the list of a `ttk::combobox`, fast
 //! enough for 10,000 rows when the list opens.
 //!
-//! A row with only its characters added up, with no kerning and no
-//! ligature, is at least as wide as the shaped row, except for a pixel of
-//! kerning that moves two letters apart (`slack`). The width of each
-//! character comes from one shape, and a table keeps it. So one pass over
-//! the bytes gives a bound of each row. Then only the rows whose bound is
-//! above the widest shaped row so far are shaped, the row with the largest
-//! bound first. When more than `max_shaped` rows are that near to the
-//! widest one, the bound of the others counts, and the list is at most a
-//! few pixels too wide.
+//! The widths of the characters of a row, added up, estimate its width.
+//! The width of each character comes from one shape, and a table keeps
+//! it, so one pass over the bytes estimates each row. Kerning, ligatures,
+//! joined forms, and marks make the true width differ, so an estimate
+//! only tells which rows to shape: those with the largest estimate first,
+//! until no row can be wider than the widest shaped one. When more than
+//! `max_shaped` rows are that near to it, such as 10,000 numbers of five
+//! digits, the list gets the estimate of the next one, and at most 5% more
+//! than the widest shaped row.
 //!
 //! A width of `limit` or more is `limit`: the list has no room for more.
 //! Copyright (c) 2026 Jeremy Collins
@@ -19,14 +19,25 @@ const std = @import("std");
 const ztcl = @import("ztcl");
 const paint = @import("../paint.zig");
 const shape = @import("../text/shape.zig");
+const num = @import("../base/num.zig");
 const font_mod = @import("../text/font.zig");
 const App = @import("../app.zig").App;
 const Value = ztcl.Value;
 
-/// The room for a kerning pair that moves two letters apart, in logical pixels.
-const slack: f32 = 1;
 /// The most rows that one open of the list shapes.
 const max_shaped = 256;
+/// The bytes of a row that count. A row of more is wider than a screen.
+const max_bytes = 4096;
+
+/// A row: its estimate, with the room for what the estimate leaves out.
+const Row = struct {
+    most: f32,
+    index: u32,
+
+    fn wider(_: void, a: Row, b: Row) bool {
+        return a.most > b.most;
+    }
+};
 
 /// The widths of single characters in one font, in logical pixels.
 const Table = struct {
@@ -55,48 +66,52 @@ const Table = struct {
             if (w.* < 0) w.* = if (c == '\t') 8 * @ceil(t.shaped("0")) else t.shaped(text[0..1]);
             return .{ w.*, 1 };
         }
-        const n = @min(std.unicode.utf8ByteSequenceLength(c) catch 1, text.len);
-        const cp = std.unicode.utf8Decode(text[0..n]) catch return .{ t.replacement(), 1 };
-        return .{ t.wide(cp, text[0..n]), n };
+        const n = std.unicode.utf8ByteSequenceLength(c) catch 1;
+        if (n == 1 or n > text.len or !std.unicode.utf8ValidateSlice(text[0..n])) return .{ t.wide(bad_byte, text[0..1]), 1 };
+        return .{ t.wide(std.unicode.utf8Decode(text[0..n]) catch bad_byte, text[0..n]), n };
     }
 
-    fn replacement(t: *Table) f32 {
-        return t.wide(std.unicode.replacement_character, "\u{FFFD}");
-    }
+    /// The key of a byte that is no character. It is above Unicode.
+    const bad_byte: u21 = 0x1FFFFF;
 
     fn wide(t: *Table, char: u21, bytes: []const u8) f32 {
         // The ideographs have one width, and so have the Hangul syllables:
-        // the width of the first one counts for its block. A list can have
+        // the width of one of them counts for its block. A list can have
         // thousands of them.
-        const cp: u21 = switch (char) {
-            0x3400...0x4DBF, 0x4E00...0x9FFF => 0x4E00,
-            0xAC00...0xD7A3 => 0xAC00,
-            else => char,
+        const cp: u21, const one: []const u8 = switch (char) {
+            0x4E00...0x9FFF => .{ 0x4E00, "\u{4E00}" },
+            0xAC00...0xD7A3 => .{ 0xAC00, "\u{AC00}" },
+            else => .{ char, bytes },
         };
         if (t.other.get(cp)) |w| return w;
-        const w = t.shaped(bytes);
+        const w = t.shaped(one);
         t.other.put(t.app.gpa, cp, w) catch {};
         return w;
     }
 
-    /// The bound of the widest line of `text`. It stops above `most`.
-    fn bound(t: *Table, text: []const u8, most: f32) f32 {
-        var widest_line: f32 = 0;
+    /// The most that the widest line of `text` can be: the sum of its
+    /// characters, and room for the kerning between them. A character
+    /// that is not ASCII can also take another form beside the next one.
+    fn estimate(t: *Table, text: []const u8) f32 {
+        var most: f32 = 0;
         var x: f32 = 0;
+        var room: f32 = 0.02;
         var i: usize = 0;
         while (i < text.len) {
             if (text[i] == '\n') {
-                widest_line = @max(widest_line, x);
+                most = @max(most, x);
                 x = 0;
                 i += 1;
                 continue;
             }
+            if (text[i] >= 128) room = 0.1;
             const w, const n = t.next(text[i..]);
             x += w;
+            // The start of the tab can round up to the stop after it.
+            if (text[i] == '\t') x += w;
             i += n;
-            if (x > most) break;
         }
-        return @max(widest_line, x);
+        return @max(most, x) * (1 + room) + 1;
     }
 };
 
@@ -107,29 +122,23 @@ pub fn widest(app: *App, desc: font_mod.FontDesc, rows: []const Value, limit: i3
     const font = paint.measureFont(app, desc) orelse return 0;
     var table: Table = .{ .app = app, .font = font };
     defer table.deinit();
-    // A shaped row can be narrower than its bound. A bound of 2 limits is
-    // a row that no kerning makes narrower than the limit, and the row of
-    // a megabyte stops there.
-    const most: f32 = 2 * @as(f32, @floatFromInt(limit));
-    const bounds = app.gpa.alloc(f32, rows.len) catch return limit;
-    defer app.gpa.free(bounds);
-    var first: usize = 0;
-    for (rows, bounds, 0..) |v, *b, i| {
-        b.* = table.bound(try app.it.str(v), most);
-        if (b.* > most) return limit;
-        if (b.* > bounds[first]) first = i;
-    }
-    var best = paint.textSize(app, try app.it.str(rows[first]), desc).w;
-    var left: usize = max_shaped;
-    for (rows, bounds) |v, b| {
-        if (best >= limit) return limit;
-        if (b + slack <= @as(f32, @floatFromInt(best))) continue;
-        if (left == 0) {
-            best = @intFromFloat(@ceil(b + slack));
-            continue;
+    const order = app.gpa.alloc(Row, rows.len) catch return limit;
+    defer app.gpa.free(order);
+    for (rows, order, 0..) |v, *o, i| o.* = .{ .most = table.estimate(start(try app.it.str(v))), .index = @intCast(i) };
+    std.mem.sort(Row, order, {}, Row.wider);
+    var best: i32 = 0;
+    for (order, 0..) |o, i| {
+        const now: f32 = @floatFromInt(best);
+        if (best >= limit or o.most <= now) break;
+        if (i == max_shaped) {
+            best = @max(best, num.pxCeil(@min(o.most, now * 1.05)));
+            break;
         }
-        left -= 1;
-        best = @max(best, paint.textSize(app, try app.it.str(v), desc).w);
+        best = @max(best, paint.textSize(app, start(try app.it.str(rows[o.index])), desc).w);
     }
     return @min(best, limit);
+}
+
+fn start(text: []const u8) []const u8 {
+    return text[0..@min(text.len, max_bytes)];
 }

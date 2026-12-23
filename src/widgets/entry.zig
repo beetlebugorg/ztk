@@ -775,10 +775,10 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
             try b.textLifted(&app.atlas, &prun, content.x + gap, base_y, lift, withAlpha(color, ps.style.opacity));
         }
     };
-    // A text that is too long for a combobox that takes no edits ends with
-    // an ellipsis. A view that a key or `xview` moved shows the text as it is.
+    // A text that is too long for a readonly combobox ends with an
+    // ellipsis, and the looks of Tk clip it, as Tk does. A view that a key or `xview` moved shows the text as it is.
     var fit_buf: [paint.ellipsis_max]u8 = undefined;
-    const fitted = if (d.combo and !isNormal(w) and run1.width > content.w and x0 == content.x)
+    const fitted = if (d.combo and w.state.readonly and !app.classic_look and run1.width > content.w and x0 == content.x)
         paint.fitLine(app, mfont, shown, content.w, &fit_buf)
     else
         shown;
