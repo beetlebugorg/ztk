@@ -8,7 +8,8 @@
 #
 #   ztk --headless tools/speed-guard.tcl show            prints the ratios
 #   ztk --headless --allow file,channels tools/speed-guard.tcl check FLOOR
-#       fails when a ratio is more than 1.5 times its floor
+#       fails when a ratio is more than 1.5 times its floor in each of
+#       three measurements
 #   ztk --headless --allow file,channels tools/speed-guard.tcl record FLOOR
 #       writes the ratios of this build as the floor
 #
@@ -20,6 +21,11 @@
 #   slant  a canvas with 48 slanted filled polygons that cover it (ztk#2474)
 # Each time is the fastest of 15 snapshots, after 3 that are not counted:
 # the fastest is the steadiest on a busy machine.
+#
+# One moment of a busy machine can still cover all 15 snapshots, or make the
+# flat frame look fast. So `check` measures a case over its limit again, up
+# to two times, with a new flat frame just before it. The line of the case
+# names each measurement that was over the limit.
 
 set mode [lindex $argv 0]
 set floor_file [lindex $argv 1]
@@ -53,6 +59,7 @@ proc timeIt {} {
 }
 
 proc frameCase {k} {
+    destroy .c
     place forget .l
     ztk::class .f remove flat grad2 grad3
     ztk::class .f add $k
@@ -67,6 +74,7 @@ proc photoCase {p} {
 
 proc slantCase {} {
     place forget .l
+    destroy .c
     canvas .c -highlightthickness 0 -background white
     place .c -x 0 -y 0 -width 800 -height 1280
     for {set i 0} {$i < 48} {incr i} {
@@ -77,13 +85,23 @@ proc slantCase {} {
     return [timeIt]
 }
 
+proc runCase {k} {
+    switch -- $k {
+        photo - fill { return [photoCase $k] }
+        slant { return [slantCase] }
+        default { return [frameCase $k] }
+    }
+}
+
+# The ratio of the case k to a flat frame of the same moment.
+proc again {k} {
+    set flat [frameCase flat]
+    return [format %.2f [expr {double([runCase $k]) / $flat}]]
+}
+
 set t(flat) [frameCase flat]
-set t(grad2) [frameCase grad2]
-set t(grad3) [frameCase grad3]
-set t(photo) [photoCase photo]
-set t(fill) [photoCase fill]
-set t(slant) [slantCase]
 set cases {grad2 grad3 photo fill slant}
+foreach k $cases { set t($k) [runCase $k] }
 foreach k $cases { set r($k) [format %.2f [expr {double($t($k)) / $t(flat)}]] }
 
 switch -- $mode {
@@ -105,9 +123,16 @@ switch -- $mode {
         set bad 0
         foreach k $cases {
             set f [dict get $floor $k]
+            set over {}
+            while {$r($k) > $f * $limit && [llength $over] < 2} {
+                lappend over $r($k)
+                set r($k) [again $k]
+            }
             set ok [expr {$r($k) <= $f * $limit}]
             if {!$ok} { incr bad }
-            puts [format "%-6s %6.2f  floor %5.2f  %s" $k $r($k) $f [expr {$ok ? "ok" : "SLOW: more than $limit times the floor"}]]
+            set line [format "%-6s %6.2f  floor %5.2f  %s" $k $r($k) $f [expr {$ok ? "ok" : "SLOW: more than $limit times the floor"}]]
+            if {$over ne ""} { append line ", measured again after $over" }
+            puts $line
         }
         puts "flat   $t(flat) us"
         exit [expr {$bad > 0}]
