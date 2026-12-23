@@ -34,9 +34,10 @@ const options = @import("../options.zig");
 const clipboard = @import("../clipboard.zig");
 const App = @import("../app.zig").App;
 const buffer = @import("../text_widget/buffer.zig");
-const index = @import("../text_widget/index.zig");
 const text = @import("text.zig");
 const textview = @import("textview.zig");
+const textwords = @import("textwords.zig");
+const index = @import("../text_widget/index.zig");
 const spell = @import("../spell.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
@@ -44,7 +45,7 @@ const Pos = buffer.Pos;
 
 const anchor_mark = "tk::anchor1";
 
-const Action = enum { press, drag, shift, double, triple, move, insert, backspace, delete, copy, cut, paste, clear, selectall, selectnone, undo, redo, focusin, focusout, separator };
+const Action = enum { press, drag, shift, double, triple, move, insert, backspace, delete, copy, cut, paste, clear, selectall, selectnone, undo, redo, focusin, focusout, separator, wordindex };
 
 const Move = enum { left, right, up, down, home, end, wordleft, wordright, docstart, docend, pageup, pagedown };
 
@@ -151,40 +152,6 @@ fn moved(w: *Widget, p: Pos, select: bool) void {
     textview.see(w, p);
 }
 
-fn wordLeft(buf: *const buffer.Buffer, p0: Pos) Pos {
-    var p = buf.backward(p0, 1);
-    // Skip the characters of no word, then go to the start of the word.
-    while (p.lt(p0) and !p.eql(buf.start())) {
-        const c = buf.charAt(p);
-        if (c == '_' or (c < 0x80 and std.ascii.isAlphanumeric(@intCast(c))) or c >= 0xC0) break;
-        p = buf.backward(p, 1);
-    }
-    return index.wordStart(buf, p);
-}
-
-fn wordRight(buf: *const buffer.Buffer, p0: Pos) Pos {
-    var p = p0;
-    const end = buf.last();
-    while (p.lt(end)) {
-        const c = buf.charAt(p);
-        if (c == '_' or (c < 0x80 and std.ascii.isAlphanumeric(@intCast(c))) or c >= 0xC0) break;
-        p = buf.forward(p, 1);
-    }
-    return index.wordEnd(buf, p);
-}
-
-/// The start of the word at or after `p0`, else the end.
-fn nextWordStart(buf: *const buffer.Buffer, p0: Pos) Pos {
-    var p = p0;
-    const end = buf.last();
-    while (p.lt(end)) {
-        const c = buf.charAt(p);
-        if (c == '_' or (c < 0x80 and std.ascii.isAlphanumeric(@intCast(c))) or c >= 0xC0) break;
-        p = buf.forward(p, 1);
-    }
-    return p;
-}
-
 fn doMove(w: *Widget, how: Move, select: bool) void {
     const d = text.data(w);
     const p = insertPos(w);
@@ -202,14 +169,8 @@ fn doMove(w: *Widget, how: Move, select: bool) void {
         },
         .home => textview.displayEdge(w, p, false),
         .end => textview.displayEdge(w, p, true),
-        .wordleft => wordLeft(buf, p),
-        .wordright => blk: {
-            const e = wordRight(buf, p);
-            // Tk 9.1 moves to the start of the next word, and a selection
-            // ends at the end of the word (tk::TextNextWord of text.tcl).
-            if (select or !w.app.it.tcl9()) break :blk e;
-            break :blk nextWordStart(buf, e);
-        },
+        .wordleft => textwords.left(w, p) catch p,
+        .wordright => textwords.right(w, p, select) catch p,
         .docstart => .{},
         .docend => buf.last(),
         .up, .down, .pageup, .pagedown => blk: {
@@ -456,6 +417,14 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
             if (v == .boolean and v.boolean) _ = try text.undoStep(w, act == .redo);
         },
         .separator => separator(w),
+        // The stop of a word key, for a delete to it.
+        .wordindex => {
+            if (argv.len != 4) return it.wrongArgs("::ztk::priv::text wordindex window left|right");
+            const p = insertPos(w);
+            const q = if (std.mem.eql(u8, try it.str(argv[3]), "left")) try textwords.left(w, p) else try textwords.right(w, p, false);
+            var buf: [48]u8 = undefined;
+            return .{ .str = try a.dupe(u8, index.format(&buf, d.buf, q)) };
+        },
         .focusin => restartCaret(w),
         .focusout => {
             cancelTimer(w);
@@ -598,6 +567,17 @@ const bindings =
     \\bind Text <FocusOut> {::ztk::priv::text focusout %W}
 ;
 
+/// The keys with Meta that a text of Tk has on X11 (ztk#2522), for Linux.
+const linux_bindings =
+    \\bind Text <Meta-Key-b> {::ztk::priv::text move %W wordleft 0}
+    \\bind Text <Meta-Key-f> {::ztk::priv::text move %W wordright 0}
+    \\bind Text <Meta-Key-less> {::ztk::priv::text move %W docstart 0}
+    \\bind Text <Meta-Key-greater> {::ztk::priv::text move %W docend 0}
+    \\bind Text <Meta-Key-d> {if {[%W compare end != insert+1c]} {%W delete insert [::ztk::priv::text wordindex %W right]}}
+    \\bind Text <Meta-Key-BackSpace> {%W delete [::ztk::priv::text wordindex %W left] insert}
+    \\bind Text <Meta-Key-Delete> {%W delete [::ztk::priv::text wordindex %W left] insert}
+;
+
 /// The keys of the text system of Cocoa, for the macOS look (ztk#1075):
 /// Command is Mod1 and Option is Mod2. Command with Left and Right goes to
 /// an end of the line, with Up and Down to an end of the text, Option with
@@ -654,6 +634,10 @@ pub fn register(app: *App) !void {
     try app.it.register("ztk::priv::text", cmdText);
     _ = try app.it.eval(bindings);
     const look = app.platform.nativeLook() orelse "";
-    if (std.mem.eql(u8, look, "macos") or app.host_mac) _ = try app.it.eval(mac_bindings);
-    if (std.mem.eql(u8, look, "windows")) _ = try app.it.eval(win_bindings);
+    const linux = comptime std.mem.eql(u8, @import("../wm.zig").osName(), "linux");
+    if (std.mem.eql(u8, look, "macos") or app.host_mac) {
+        _ = try app.it.eval(mac_bindings);
+    } else if (std.mem.eql(u8, look, "windows")) {
+        _ = try app.it.eval(win_bindings);
+    } else if (linux) _ = try app.it.eval(linux_bindings);
 }

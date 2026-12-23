@@ -38,18 +38,14 @@ if {![info exists ::tk_strictMotif]} { set ::tk_strictMotif 0 }
 
 namespace eval ::tk {}
 
-# The word and cluster commands of Tk 9 (library/tk.tcl and
-# generic/tkIcu.c of Tk 9.1.0): the entry and the spinbox bindings call
-# them. Tk without ICU defines the word commands as procs, as here: a word
-# boundary comes from the tcl_* word procs. An index below 0 is -1, and a
-# result below 0 is the empty string. The cluster commands are built in
-# (src/cluster.zig), as with ICU.
+# The word breaks of Tk 9.1: the same places as the tcl_* word procs. An
+# index below 0 is -1, and a result below 0 is the empty string. The other
+# word commands (src/widgets/textwords.zig) and the cluster commands
+# (src/cluster.zig) are built in, as in Tk with ICU.
 if {[string match 9.* [info tclversion]]} {
     # The base_icon array of `wm iconbadge` on X11 lives here, as in Tk 9.
     namespace eval ::tk::icons {}
     foreach {name base} {
-        endOfWord tcl_endOfWord startOfNextWord tcl_startOfNextWord
-        startOfPreviousWord tcl_startOfPreviousWord
         wordBreakBefore tcl_wordBreakBefore wordBreakAfter tcl_wordBreakAfter
     } {
         proc ::tk::$name {str start {locale {}}} [string map [list BASE $base] {
@@ -490,9 +486,12 @@ proc ::tk::TextTranspose {w} {
     if {$sep} {$w edit separator; $w configure -autoseparators $sep}
 }
 
-# The end of the word at or after START; on Windows, the start of the
-# next word.
+# The end of the word at or after START; on Windows and in Tk 9, the
+# start of the next word.
 proc ::tk::TextNextWord {w start} {
+    if {[string match 9.* [info tclversion]]} {
+        return [TextNextPos $w [TextNextPos $w $start tk::endOfWord] tk::startOfNextWord]
+    }
     if {[tk windowingsystem] eq "win32"} {
         return [TextNextPos $w [TextNextPos $w $start tcl_endOfWord] tcl_startOfNextWord]
     }
@@ -506,7 +505,7 @@ proc ::tk::TextNextPos {w start op} {
     while {[$w compare $cur < end]} {
         append text [$w get -displaychars $cur "$cur lineend + 1c"]
         set pos [$op $text 0]
-        if {$pos >= 0} {return [$w index "$start + $pos display chars"]}
+        if {$pos ne "" && $pos >= 0} {return [$w index "$start + $pos display chars"]}
         set cur [$w index "$cur lineend +1c"]
     }
     return end
@@ -519,7 +518,7 @@ proc ::tk::TextPrevPos {w start op} {
     while {[$w compare $cur > 0.0]} {
         set text [$w get -displaychars "$cur linestart - 1c" $cur]$text
         set pos [$op $text end]
-        if {$pos >= 0} {return [$w index "$cur linestart - 1c + $pos display chars"]}
+        if {$pos ne "" && $pos >= 0} {return [$w index "$cur linestart - 1c + $pos display chars"]}
         set cur [$w index "$cur linestart - 1c"]
     }
     return 0.0

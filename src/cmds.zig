@@ -53,6 +53,10 @@ pub fn register(app: *App) !void {
     if (it.tcl9()) {
         try it.register("::tk::startOfCluster", @import("cluster.zig").cmdStart);
         try it.register("::tk::endOfCluster", @import("cluster.zig").cmdEnd);
+        const words = @import("widgets/textwords.zig");
+        try it.register("::tk::startOfPreviousWord", words.cmdStartOfPrevious);
+        try it.register("::tk::endOfWord", words.cmdEnd);
+        try it.register("::tk::startOfNextWord", words.cmdStartOfNext);
     }
     try it.register("ztk::clock", @import("animate.zig").cmdClock);
     try it.register("ztk::game", @import("game/game.zig").cmdGame);
