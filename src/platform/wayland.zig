@@ -1489,12 +1489,6 @@ pub const Wayland = struct {
         return s;
     }
 
-    test "wayland: the first size inside the bounds" {
-        const t = std.testing;
-        try t.expectEqual(geom.Size{ .w = 800, .h = 600 }, clampBounds(.{ .w = 1000, .h = 600 }, .{ .w = 800, .h = 700 }));
-        try t.expectEqual(geom.Size{ .w = 1000, .h = 600 }, clampBounds(.{ .w = 1000, .h = 600 }, .{}));
-    }
-
     fn vRequestFrame(ptr: *anyopaque, win: *Window) void {
         const w = self(ptr);
         if (popOf(win)) |p| {
@@ -3975,4 +3969,10 @@ test "wayland: a compositor that answers after more than 5 s keeps its client, a
     try p.w.roundtrip();
     _ = linux.shutdown(p.server, linux.SHUT.RDWR);
     try t.expect(std.meta.isError(p.w.roundtrip()));
+}
+
+test "wayland: the first size inside the bounds" {
+    const t = std.testing;
+    try t.expectEqual(geom.Size{ .w = 800, .h = 600 }, Wayland.clampBounds(.{ .w = 1000, .h = 600 }, .{ .w = 800, .h = 700 }));
+    try t.expectEqual(geom.Size{ .w = 1000, .h = 600 }, Wayland.clampBounds(.{ .w = 1000, .h = 600 }, .{}));
 }

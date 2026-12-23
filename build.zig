@@ -282,7 +282,7 @@ fn ndkIncludes(b: *std.Build, t: std.Target) ?[2][]const u8 {
 /// `cext`: the ztcl of the module has the C API of Tcl (libztk).
 /// `tcl_api`: the Tcl C API level of the ztcl of libztk (`-Dtcl-api` of
 /// ztcl, ztk#883).
-const Config = struct { backends: []const u8, vulkan: bool, test_group: u8 = 0, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
+const Config = struct { backends: []const u8, vulkan: bool, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
 
 /// The full GUI backend of each platform: Wayland, X11, and the direct
 /// backend with Vulkan on Linux, AppKit with Metal on macOS, and Win32
@@ -376,7 +376,6 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     const heif_on = codecs_on and cfg.heif;
     opts.addOption(bool, "heif", heif_on);
     opts.addOption([]const u8, "version", @import("build.zig.zon").version);
-    opts.addOption(u8, "test_group", cfg.test_group);
     opts.addOption([]const u8, "commit", commitOption(b));
     // The public key of the signature of the manifests of the runtimes
     // (`ztk runtime`, src/bundle/runtimes.zig): -Druntime-key=HEX, else
@@ -578,6 +577,117 @@ fn exampleFolders(b: *std.Build) []const ExampleFolder {
         }
         out.append(b.allocator, .{ .name = b.dupe(e.name), .files = text.items }) catch @panic("OOM");
     }
+    return out.items;
+}
+
+/// The table of the areas of the unit tests: lines of `AREA PATH ...`.
+const test_areas = @embedFile("src/tests/areas.txt");
+
+/// The areas of each `-Dtest-group`. Group 5 has the tests of the C ABI,
+/// which compile src/abi.zig and the generated code of src/abi_export.zig.
+/// The first group has each area that the others do not name.
+const area_groups = [_][]const u8{
+    "",
+    "bundle,platform,mobile,a11y,desk,app",
+    "text,draw,image,render,anim,event,debug,core",
+    "layout,button,scale,entry,listbox,menu,textw,ttk,treeview,canvas,terminal,webview,lifetime",
+    "api",
+};
+
+fn groupAreas(b: *std.Build, group: u8) []const u8 {
+    if (group > area_groups.len) std.process.fatal("-Dtest-group must be 1 to {d}", .{area_groups.len});
+    if (group > 1) return area_groups[group - 1];
+    var out: std.ArrayList(u8) = .empty;
+    var it = areaRows();
+    while (it.next()) |row| {
+        if (listHas(out.items, row.area)) continue;
+        for (area_groups[1..]) |g| {
+            if (listHas(g, row.area)) break;
+        } else out.print(b.allocator, "{s},", .{row.area}) catch @panic("OOM");
+    }
+    return out.items;
+}
+
+fn listHas(list: []const u8, name: []const u8) bool {
+    var it = std.mem.tokenizeScalar(u8, list, ',');
+    while (it.next()) |n| if (std.mem.eql(u8, n, name)) return true;
+    return false;
+}
+
+const AreaRow = struct { area: []const u8, path: []const u8 };
+
+/// Each pair of an area and a path of the table.
+const AreaRows = struct {
+    lines: std.mem.TokenIterator(u8, .scalar),
+    area: []const u8 = "",
+    words: std.mem.TokenIterator(u8, .any),
+
+    fn next(r: *AreaRows) ?AreaRow {
+        while (true) {
+            if (r.words.next()) |path| return .{ .area = r.area, .path = path };
+            const line = r.lines.next() orelse return null;
+            if (line[0] == '#') continue;
+            r.words = std.mem.tokenizeAny(u8, line, " \t\r");
+            r.area = r.words.next() orelse continue;
+            // `also AREA PATH ...` and `indirect PATH ...` are only for
+            // tools/test.tcl.
+            if (std.mem.eql(u8, r.area, "also") or std.mem.eql(u8, r.area, "indirect")) r.words.index = r.words.buffer.len;
+        }
+    }
+};
+
+fn areaRows() AreaRows {
+    return .{ .lines = std.mem.tokenizeScalar(u8, test_areas, '\n'), .words = std.mem.tokenizeAny(u8, "", " ") };
+}
+
+/// The area of a file of src/: the one of the longest path of the table
+/// that fits it.
+fn areaOf(file: []const u8) ?[]const u8 {
+    var best: ?AreaRow = null;
+    var it = areaRows();
+    while (it.next()) |row| {
+        const fits = if (std.mem.endsWith(u8, row.path, "/")) std.mem.startsWith(u8, file, row.path) else std.mem.eql(u8, file, row.path);
+        if (fits and (best == null or row.path.len > best.?.path.len)) best = row;
+    }
+    return if (best) |r| r.area else null;
+}
+
+/// The filters of the compiler for the tests of a list of areas. The name
+/// of a test starts with the path of its file, so `tests.menu.test.`
+/// selects the tests of src/tests/menu.zig. The compiler looks for the text
+/// at each place of a name, so `pi.test.` also selects the tests of
+/// src/tests/api.zig: an area can have a few tests of another one.
+fn areaFilters(b: *std.Build, list: []const u8) []const []const u8 {
+    var names = std.mem.tokenizeScalar(u8, list, ',');
+    while (names.next()) |name| {
+        var it = areaRows();
+        while (it.next()) |row| {
+            if (std.mem.eql(u8, row.area, name)) break;
+        } else std.process.fatal("-Dtest-area: src/tests/areas.txt has no area \"{s}\"", .{name});
+    }
+    const io = b.graph.io;
+    var out: std.ArrayList([]const u8) = .empty;
+    var top = b.root.root_dir.handle.openDir(io, b.root.joinString(b.allocator, "src") catch @panic("OOM"), .{ .iterate = true }) catch @panic("cannot open src");
+    defer top.close(io);
+    // A new file in a folder runs this function again.
+    b.dependOnDirectoryMetadata(b.path("src"));
+    var w = top.walk(b.allocator) catch @panic("OOM");
+    defer w.deinit();
+    while (w.next(io) catch @panic("cannot read src")) |f| {
+        const path = b.fmt("src/{s}", .{f.path});
+        std.mem.replaceScalar(u8, path, '\\', '/');
+        if (f.kind == .directory) b.dependOnDirectoryMetadata(b.path(path));
+        if (f.kind != .file or !std.mem.endsWith(u8, path, ".zig")) continue;
+        if (!listHas(list, areaOf(path) orelse continue)) continue;
+        // The raster is the root of a module, whose names start there.
+        const raster = "src/render/raster/";
+        const from: usize = if (std.mem.startsWith(u8, path, raster)) raster.len else "src/".len;
+        const name = path[from .. path.len - ".zig".len];
+        std.mem.replaceScalar(u8, name, '/', '.');
+        out.append(b.allocator, b.fmt("{s}.test.", .{name})) catch @panic("OOM");
+    }
+    // The compiler takes an empty list as each test.
+    if (out.items.len == 0) std.process.fatal("-Dtest-area: no file in \"{s}\"", .{list});
     return out.items;
 }
 
@@ -988,11 +1098,15 @@ pub fn installWeb(b: *std.Build, web: Web, wasm: *std.Build.Step.Compile, dir: [
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const filter = b.option([]const u8, "test-filter", "Run only the tests whose name has this text");
-    // `zig build test -Dtest-group=N` builds and runs one part of the
-    // tests, 1 to 5: one compile of all the tests needs more than 6 GB of
-    // address space, so CI and the release run the parts one by one.
+    const filter = b.option([]const []const u8, "test-filter", "Run only the tests whose name has this text; more than one -Dtest-filter runs the tests of each");
+    // `zig build test -Dtest-area=menu,entry` builds and runs only the
+    // tests of the areas of src/tests/areas.txt (ztk#2506).
+    const test_area = b.option([]const u8, "test-area", "Run only the unit tests of these areas of src/tests/areas.txt, separated by commas");
+    // `-Dtest-group=N` is one of 5 fixed lists of areas: one compile of all
+    // the tests needs more than 6 GB of address space, so CI and the
+    // release run the parts one by one.
     const test_group = b.option(u8, "test-group", "Run only the part N (1 to 5) of the unit tests") orelse 0;
+    const area_list = test_area orelse if (test_group > 0) groupAreas(b, test_group) else null;
     const full = fullConfig(target.result);
     const backends = b.option([]const u8, "backends", "The backends to build, separated by commas: wayland, direct, appkit, uikit, headless (default: wayland, direct, and headless on Linux, appkit and headless on macOS, uikit and headless on iOS, headless elsewhere)") orelse full.backends;
     const vulkan_on = b.option(bool, "vulkan", "Build the Vulkan renderer (default: true on Linux)") orelse full.vulkan;
@@ -1006,7 +1120,7 @@ pub fn build(b: *std.Build) void {
     const heif_on = b.option(bool, "heif", "Compile in libheif and libde265 (LGPL-3.0) for HEIC where the system has no decoder (default: false)") orelse false;
     // `-Dtcl-api`: the Tcl and Tk level of `zig build libztk` (ztk#883).
     const tcl_api = b.option([]const u8, "tcl-api", "The Tcl and Tk level of libztk: 9.1 (the default), 9.0, or 8.6") orelse "9.1";
-    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_group = test_group };
+    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api };
     const shaders: Shaders = .{
         .vert = shader(b, target, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),
         .frag = shader(b, target, "fragment", "src/render/shaders/quad.frag", "quad.frag.spv"),
@@ -1332,17 +1446,24 @@ pub fn build(b: *std.Build) void {
     }) });
     b.step("test-pointer", "Build the virtual pointer of the Wayland drag test").dependOn(&b.addInstallArtifact(test_pointer, .{}).step);
 
+    // The unit tests. `-Dtest-area` and `-Dtest-group` select the files of
+    // the tests with the filters of the compiler, so the tests of the
+    // other files do not compile.
+    const filters: []const []const u8 = filter orelse if (area_list) |l| areaFilters(b, l) else &.{};
     const tests = b.addTest(.{
         .use_llvm = main_ztk.use_llvm,
         .use_lld = main_ztk.use_lld,
         .root_module = ztk,
-        .filters = if (filter) |f| &.{f} else &.{},
+        .filters = filters,
     });
+    // The raster is a module of its own, in the area render: its tests run
+    // here too.
+    const raster_tests = b.addTest(.{ .name = "raster-test", .root_module = rasterModule(b, target, optimize), .filters = filters });
     const test_step = b.step("test", "Run the unit tests");
-    test_step.dependOn(&b.addRunArtifact(tests).step);
-    // The raster is a module of its own: its tests run here too.
-    const raster_tests = b.addTest(.{ .root_module = rasterModule(b, target, optimize), .filters = if (filter) |f| &.{f} else &.{} });
-    test_step.dependOn(&b.addRunArtifact(raster_tests).step);
+    for ([_]*std.Build.Step.Compile{ tests, raster_tests }) |t| {
+        if (t == raster_tests and filter == null and area_list != null and !listHas(area_list.?, "render")) continue;
+        test_step.dependOn(&b.addRunArtifact(t).step);
+    }
 }
 
 /// Links an Android library with LLVM and LLD, with its segments aligned
