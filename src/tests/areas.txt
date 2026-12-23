@@ -1,0 +1,207 @@
+# The areas of the unit tests (ztk#2506).
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# A line gives an area and its files: `AREA PATH ...`. A path that ends
+# with / is a folder with each file below it. The longest path that fits a
+# file gives the area of the file. A file with no path here is in no area,
+# and `tclsh tools/test.tcl` then runs each test.
+#
+# `also AREA PATH ...` adds an area for a change of the files: `also ttk
+# src/widgets/button.zig` runs the tests of ttk too. The area `all` is each
+# test, for a file that almost each test uses, or that makes code or data
+# for the tests.
+#
+# `indirect PATH ...` names files with tests that src/ztk.zig does not
+# import by name. Their tests run only when the program of the tests uses
+# the file, and the tests of a file that only src/main.zig uses never run.
+#
+# build.zig reads the table for `zig build test -Dtest-area=NAME`, and
+# tools/test.tcl reads it to find the area of a changed file.
+# `tclsh tools/test.tcl -check` finds a file with tests and no area.
+
+base        src/base/
+
+sys         src/sys/ src/chanwake.zig src/errreport.zig
+
+text        src/text/ src/cluster.zig src/fontcmd.zig
+text        src/tests/text.zig src/tests/ttf.zig src/tests/grapheme.zig
+text        src/tests/external.zig src/tests/underline.zig
+
+style       src/css/ src/themes/ src/style.zig
+style       src/tests/style.zig src/tests/css.zig src/tests/appearance.zig
+style       src/tests/density.zig src/tests/materials.zig
+style       src/tests/inset_shadow.zig src/tests/corner_flare.zig
+style       src/tests/aqua_look.zig src/tests/aqua_pixels.zig
+style       src/tests/fluent_look.zig src/tests/dwrite_look.zig
+
+anim        src/anim.zig src/animate.zig src/lamplight.zig src/lift.zig
+anim        src/tests/anim.zig src/tests/anim2.zig
+anim        src/tests/lamplight.zig src/tests/fluid.zig
+
+draw        src/draw/ src/scene.zig src/path.zig src/paint.zig
+draw        src/record.zig src/drawcmd.zig src/scenecmd.zig src/pdfview.zig
+draw        src/tests/scene.zig src/tests/record.zig src/tests/drawcmd.zig
+draw        src/tests/scenecmd.zig src/tests/pdfview.zig
+draw        src/library/scene.tcl src/library/pdfview.tcl
+
+image       src/image.zig src/imagefile.zig src/photo_ops.zig
+image       src/photo_list.zig src/photo_export.zig src/icon.zig
+image       src/tests/photo.zig src/tests/svgphoto.zig src/tests/icon.zig
+
+render      src/render/
+render      src/tests/vulkan.zig src/tests/metal.zig src/tests/d3d12.zig
+render      src/tests/prim_qpu.zig src/tests/renderthread.zig
+
+core        src/app.zig src/widget.zig src/options.zig src/optiondb.zig
+core        src/varlink.zig src/loop.zig src/locale.zig
+core        src/stats.zig src/testing.zig
+core        src/widgets/frame.zig src/widgets/labelframe.zig
+core        src/tests/options.zig src/tests/tree.zig src/tests/loop.zig
+core        src/tests/locale.zig src/tests/headless.zig
+core        src/tests/frame.zig src/tests/demo.zig
+
+lifetime    src/tests/lifetime.zig src/tests/callback.zig
+lifetime    src/tests/stress.zig src/tests/review.zig
+lifetime    src/tests/review3.zig src/tests/review4.zig
+
+event       src/bind.zig src/dispatch.zig src/focus.zig src/grab.zig
+event       src/gesture.zig src/textinput.zig src/hotkey.zig src/shortcut.zig
+event       src/tests/bind.zig src/tests/focus.zig src/tests/gesture.zig
+event       src/tests/ime.zig src/tests/mackeys.zig src/tests/winkeys.zig
+event       src/tests/cursor.zig src/tests/hotkey.zig src/tests/shortcut.zig
+
+layout      src/layout.zig src/layers.zig src/pack.zig src/place.zig
+layout      src/grid.zig src/grid_solve.zig src/flex.zig src/flex_solve.zig
+layout      src/segments.zig src/compact.zig src/scroll.zig
+layout      src/tests/pack.zig src/tests/grid.zig src/tests/flex.zig
+layout      src/tests/fuzz.zig src/tests/resize.zig src/tests/segments.zig
+layout      src/tests/align.zig
+
+button      src/widgets/button.zig src/widgets/check.zig src/widgets/badge.zig
+button      src/widgets/label.zig src/widgets/message.zig
+button      src/tests/button.zig src/tests/check.zig src/tests/badge.zig
+
+scale       src/widgets/scale.zig src/widgets/scrollbar.zig
+scale       src/widgets/paned.zig
+scale       src/tests/scale.zig src/tests/scrollbar.zig src/tests/paned.zig
+
+entry       src/widgets/entry.zig src/widgets/spinbox.zig src/complete.zig
+entry       src/spell.zig
+entry       src/lens.zig
+entry       src/tests/entry.zig src/tests/entry2.zig src/tests/spinbox.zig
+entry       src/tests/complete.zig src/tests/entry_look.zig
+entry       src/tests/spell.zig
+
+listbox     src/widgets/listbox.zig src/tests/listbox.zig
+
+menu        src/widgets/menu.zig src/widgets/menudraw.zig
+menu        src/widgets/menupop.zig src/widgets/menubutton.zig src/popover.zig
+menu        src/tests/menu.zig src/tests/popover.zig
+
+textw       src/text_widget/ src/tests/textw.zig
+textw       src/widgets/text.zig src/widgets/textbind.zig
+textw       src/widgets/textdebug.zig src/widgets/textembed.zig
+textw       src/widgets/textlayout.zig src/widgets/textmenu.zig
+textw       src/widgets/textsearch.zig src/widgets/textsync.zig
+textw       src/widgets/texttag.zig src/widgets/textview.zig
+textw       src/library/textmenu-mac.tcl src/library/textmenu-win.tcl
+
+ttk         src/ttk/ src/tests/ttk.zig src/tests/ttk2.zig
+ttk         src/tests/notebook.zig src/tests/ttk_elements.zig
+ttk         src/library/combobox.tcl
+
+treeview    src/ttk/treeview.zig src/ttk/treeview_find.zig
+treeview    src/ttk/treeview_nav.zig src/ttk/treeview_sel.zig
+treeview    src/ttk/treeview_tag.zig src/ttk/treeview_tree.zig
+treeview    src/tests/treeview.zig
+
+canvas      src/canvas/ src/tests/canvas.zig src/tests/canvas_items.zig
+
+terminal    src/term/ src/tests/terminal.zig
+
+webview     src/webview/ src/tests/webview.zig
+
+wm          src/wm.zig src/titlebar.zig src/titlebar_content.zig
+wm          src/widgets/toplevel.zig src/embed.zig src/xembed.zig
+wm          src/chrome.zig
+wm          src/tests/toplevel.zig src/tests/titlebar.zig
+wm          src/tests/titlebar_content.zig src/tests/xembed.zig
+wm          src/tests/iconphoto.zig
+
+app         src/hub.zig src/childapp.zig src/capask.zig src/cmds.zig
+app         src/tkload.zig src/splash.zig
+app         src/library/tk.tcl src/library/tklib/ src/library/permissions.tcl
+app         src/library/code_claude.tcl src/scriptpaths.zig src/main.zig
+app         src/tests/hub.zig src/tests/childapp.zig src/tests/capask.zig
+app         src/tests/splash.zig
+
+desk        src/dnd.zig src/clipboard.zig src/dialogs.zig src/filedialog.zig
+desk        src/document.zig src/documents.zig src/recent.zig src/recents.zig
+desk        src/recovery.zig src/share.zig src/taskbar.zig src/tray.zig
+desk        src/tests/dnd.zig src/tests/sysclip.zig src/tests/dialogs.zig
+desk        src/tests/filedialog.zig src/tests/document.zig
+desk        src/tests/recent.zig src/tests/share.zig src/tests/taskbar.zig
+desk        src/tests/tray.zig
+desk        src/dragimage.zig src/dropline.zig src/library/dialogs.tcl
+desk        src/library/xmfbox.tcl
+
+a11y        src/a11y.zig src/tests/a11y.zig
+
+mobile      src/native/ src/osk/ src/platform/android/ src/platform/ios/
+mobile      src/platform/apple/ src/platform/android.zig
+mobile      src/platform/android_keys.zig src/platform/textdoc.zig
+mobile      src/android_main.zig
+mobile      src/tests/mobile.zig src/tests/phone.zig src/tests/keyboard.zig
+mobile      src/tests/keyboard.tcl src/tests/keyboard_emoji.tcl
+mobile      src/tests/keyboard_feedback.tcl src/tests/keyboard_width.tcl
+mobile      src/tests/native_choice.zig src/tests/native_views.zig
+
+platform    src/platform/ src/tests/direct.zig src/tests/appkit.zig
+platform    src/tests/mac_access.zig src/tests/win32.zig
+platform    src/tests/windows.zig src/tests/tsf.zig
+platform    src/stopsignal.zig src/tests/stopsignal.zig
+
+debug       src/debug.zig src/debugdiff.zig src/debugtrace.zig
+debug       src/checks.zig src/inject.zig src/snapshot.zig src/observe.zig
+debug       src/observedata.zig src/topclient.zig src/testcmds.zig
+debug       src/testproject.zig
+debug       src/library/debug.tcl src/library/top/
+debug       src/tests/debug.zig src/tests/inject.zig src/tests/snapshot.zig
+debug       src/tests/testcmds.zig
+
+bundle      src/bundle/ src/bundle.zig src/appbin.zig src/machosign.zig
+bundle      src/peres.zig src/pesign.zig src/pi.zig src/runproject.zig
+bundle      src/runperm.zig src/wasmapp.zig
+bundle      src/tests/peres.zig src/tests/pesign.zig src/tests/pesign/
+bundle      src/tests/wasmapp.zig
+bundle      src/library/wasm/
+
+game        src/game/
+game        src/library/game.tcl
+
+api         src/api/ src/api.zig src/abi.zig src/abi_export.zig src/ztk.zig
+api         src/tests/api.zig src/tests/api2.zig
+
+also all    src/app.zig src/widget.zig src/options.zig src/style.zig
+also all    src/testing.zig src/cmds.zig src/layout.zig src/library/tk.tcl
+also all    tools/prim-gen/ tools/emoji-gen/
+also ttk    src/widgets/button.zig src/widgets/check.zig src/widgets/label.zig
+also ttk    src/widgets/entry.zig src/widgets/spinbox.zig
+also ttk    src/widgets/scale.zig src/widgets/scrollbar.zig
+also ttk    src/widgets/paned.zig src/widgets/menubutton.zig
+also core   examples/demo.tcl
+also render examples/demo.tcl
+also style  examples/platform-gallery.tcl
+also bundle docs/web-port.md tests/wasm/
+also api    tools/api-gen/
+
+indirect src/main.zig src/pi.zig src/runproject.zig
+indirect src/bundle/imagecmd.zig src/bundle/pifirmware.zig
+indirect src/bundle/piimage.zig src/bundle/runtimecmd.zig
+indirect src/bundle/webapp.zig src/bundle/webcheck.zig
+indirect src/bundle/webserve.zig src/bundle/webzip.zig
+indirect src/platform/direct_perf.zig src/platform/apple/
+indirect src/platform/ios/ src/platform/macos/macdrag.zig src/sys/wic.zig
+indirect src/base/codecs/heif_apple.zig src/render/raster/
