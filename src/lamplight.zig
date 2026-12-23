@@ -105,7 +105,8 @@ pub fn paint(app: *App, top: *Widget, b: *scene.Builder, now: i64) !void {
     const at = rectAt(app, top, w, now);
     if (at.moving) app.anim_more = true;
     const s = b.scale;
-    const color = l.color orelse w.style.outline_color;
+    // A field of some themes shows its focus with its border alone.
+    const color = l.color orelse if (w.style.outline_color.a > 0) w.style.outline_color else w.style.border_color;
     const rect = [4]f32{ at.rect[0] * s, at.rect[1] * s, at.rect[2] * s, at.rect[3] * s };
     try b.ring(rect, @as(f32, @floatFromInt(l.radius)) * s, @max(1, @round(@as(f32, @floatFromInt(l.width)) * s)), color);
 }

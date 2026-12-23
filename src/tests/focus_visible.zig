@@ -149,6 +149,24 @@ test "focus visible: :focus keeps its meaning in the sheet of an app, and state 
     try t.expect(!visible(&h, ".a") and !visible(&h, ".b"));
 }
 
+test "focus visible: a change of readonly shows or hides the focus" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::combobox .c -state readonly -values {a b}; pack .c; update");
+    h.head.click(h.win, 290, 190);
+    _ = try h.eval("focus .c; update");
+    const w = h.app.find(".c").?;
+    try t.expect(w.state.focus and !w.state.focus_visible);
+    // A field for typed text shows its focus after a click too.
+    _ = try h.eval(".c configure -state normal");
+    try t.expect(w.state.focus_visible);
+    _ = try h.eval(".c state readonly");
+    try t.expect(!w.state.focus_visible);
+    _ = try h.eval(".c state !readonly");
+    try t.expect(w.state.focus_visible);
+}
+
 test "focus visible: a fade from transparent keeps the color" {
     const anim = @import("../anim.zig");
     const blue: @import("../base/geom.zig").Color = .{ .r = 10, .g = 20, .b = 250 };
@@ -408,7 +426,7 @@ fn meant(line: []const u8) bool {
     for ([_][]const u8{ "classic", "default", "alt", "clam" }) |n| if (eql(u8, look, n)) return std.mem.indexOf(u8, line, "text moved") == null;
     // AppKit shows the ring of a text field for a click. The list has no
     // border and the color of the window, so its selection is its edge.
-    if (eql(u8, look, "macos")) for ([_][]const u8{ "entry", "spinbox", "combobox", "listbox" }) |n| if (eql(u8, part, n)) return true;
+    if (eql(u8, look, "macos")) for ([_][]const u8{ "entry", "spinbox", "combobox", "listbox" }) |n| if (eql(u8, part, n)) return std.mem.indexOf(u8, line, "text moved") == null;
     // The pressed button of Pixel loses its hard shadow of 2 px.
     if (eql(u8, look, "pixel") and eql(u8, phase, "press")) return true;
     // The knob of the modern slider has a halo during the press, and the

@@ -78,12 +78,13 @@ fn mark(w: *Widget, on: bool) void {
 /// readonly combobox is a button that opens a list.
 fn takesText(w: *const Widget) bool {
     const ti = @import("textinput.zig");
-    if (ti.wantsText(w)) return true;
+    if (ti.wantsText(w) or std.mem.eql(u8, w.class.role, "terminal")) return true;
     return ti.isTextWidget(w) and !(w.state.readonly and std.mem.eql(u8, w.class.role, "combo box"));
 }
 
-/// Shows or hides the focus where it is, after the last input.
-fn refresh(w: *Widget) void {
+/// Shows or hides the focus where it is, after the last input, or after
+/// a change of the state `readonly`.
+pub fn refresh(w: *Widget) void {
     const now = w.state.focus and (w.app.hub.focus_shown or takesText(w));
     if (w.state.focus_visible == now) return;
     w.state.focus_visible = now;

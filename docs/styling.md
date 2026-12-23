@@ -106,12 +106,12 @@ A `-background` of the script with no text color of the script keeps text that c
 |---|---|
 | A key: Tab, an arrow in a group, a mnemonic, or a key after a click | It matches. |
 | A button of the mouse, or a tap | It does not match. |
-| None yet | It matches. |
+| None yet | It matches. On a touch screen it does not. |
 
 - `focus .w` of a script follows the last input. A dialog that a click opens shows no ring on its first button, and one that a key opens shows it.
 - A modifier key alone and a shortcut such as Control-S do not show the ring where the focus is.
 - An entry, a spinbox, a combobox, a text, and a terminal always match. A readonly combobox is a button, so it follows the last input.
-- `ttk` has the one state `focus` for both. A script that sets it (`.b state focus`) shows the ring.
+- `ttk` has the one state `focus` for both. A script that sets it on a widget with no focus (`.b state focus`) shows the ring.
 
 A ring that fades has its place and its size at rest, and only its color changes. With `outline` only in the rule `:focus-visible`, the transition also moves its width:
 

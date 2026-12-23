@@ -361,7 +361,11 @@ fn setBits(w: *Widget, b: u16) void {
     w.state.background = on(b, 5);
     w.state.alternate = on(b, 6);
     w.state.invalid = on(b, 7);
-    w.state.readonly = on(b, 8);
+    const readonly = on(b, 8);
+    if (w.state.readonly != readonly) {
+        w.state.readonly = readonly;
+        @import("../focus.zig").refresh(w);
+    }
     w.ttk_user = @intCast(b >> 10);
 }
 
