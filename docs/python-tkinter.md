@@ -133,11 +133,11 @@ The tests of `Lib/test/test_tkinter` and `Lib/test/test_ttk` of CPython 3.14.8, 
 | test_tkinter.test_text | 31 | 29 | 31 | 30 | 30 | 31 |
 | test_tkinter.test_tkinter_pipe | 2 | 2 | 2 | 2 | 2 | 2 |
 | test_tkinter.test_variables | 25 | 22 | 25 | 22 | 22 | 24 |
-| test_tkinter.test_widgets | 676 | 421 | 675 | 539 | 637 | 669 |
+| test_tkinter.test_widgets | 676 | 421 | 675 | 539 | 655 | 669 |
 | test_ttk.test_extensions | 30 | 20 | 29 | 25 | 25 | 29 |
 | test_ttk.test_style | 20 | 6 | 20 | 14 | 14 | 16 |
-| test_ttk.test_widgets | 348 | 204 | 348 | 282 | 286 | 343 |
-| Total | 1,412 | 907 | 1,410 | 1,162 | 1,264 | 1,393 |
+| test_ttk.test_widgets | 348 | 204 | 348 | 282 | 289 | 343 |
+| Total | 1,412 | 907 | 1,410 | 1,162 | 1,285 | 1,393 |
 
 A test with subtests counts once. The column Pass counts the lines `ok` of the verbose output, from a ReleaseFast build before the last canvas change of this page (the negative `xview moveto` of a canvas). The first run of the day, before the fixes of this work, passed 834.
 

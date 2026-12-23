@@ -58,13 +58,7 @@ const Widget = widget.Widget;
 const Value = ztcl.Value;
 
 const s = ttk_widgets.s;
-
-/// An integer option of Tk 9.1 that takes no empty value.
-fn noEmpty(comptime sp: options.Spec) options.Spec {
-    var x = sp;
-    x.allow_empty = false;
-    return x;
-}
+const noEmpty = ttk_widgets.noEmpty;
 
 /// The options of `ttk::treeview`, in the order of `wish`, then the
 /// options of Tk 9 (ttk_treeview.n of Tk 9.1, with the names of the
@@ -74,7 +68,7 @@ const specs = [_]Spec{
     s("-displaycolumns", "displayColumns", "DisplayColumns", .string, "#all"),
     s("-show", "show", "Show", .string, "tree headings"),
     .{ .name = "-selectmode", .db_name = "selectMode", .db_class = "SelectMode", .type = .string, .default = "extended" },
-    s("-height", "height", "Height", .pixels, "10"),
+    noEmpty(s("-height", "height", "Height", .pixels, "10")),
     s("-padding", "padding", "Pad", .string, ""),
     s("-xscrollcommand", "xScrollCommand", "ScrollCommand", .string, ""),
     s("-yscrollcommand", "yScrollCommand", "ScrollCommand", .string, ""),
@@ -86,7 +80,7 @@ const specs = [_]Spec{
     listed9(noEmpty(s("-headingheight", "headingHeight", "Height", .int, "0"))),
     listed9(noEmpty(s("-rowheight", "rowHeight", "Height", .int, "0"))),
     .{ .name = "-selecttype", .db_name = "selectType", .db_class = "SelectType", .type = .word, .default = "item", .words = &select_types, .allow_empty = false, .extra = true, .listed9 = true },
-    listed9(s("-striped", "striped", "Striped", .boolean, "0")),
+    listed9(noEmpty(s("-striped", "striped", "Striped", .boolean, "0"))),
     listed9(noEmpty(s("-titlecolumns", "titlecolumns", "Titlecolumns", .int, "0"))),
     listed9(noEmpty(s("-titleitems", "titleitems", "Titleitems", .int, "0"))),
     // An addition of ztk: wish lacks it, so `configure` does not list it.
@@ -416,9 +410,13 @@ fn hasWord(list: []const u8, word: []const u8) bool {
 /// more items (extended and multiple).
 pub fn selectMode(w: *const Widget) u8 {
     const t = optText(w, "-selectmode");
-    if (std.mem.eql(u8, t, "none")) return 0;
-    if (std.mem.eql(u8, t, "browse") or std.mem.eql(u8, t, "single")) return 1;
-    return 2;
+    if (t.len == 0) return 2;
+    // The words differ in the first letter, and Tk 8.6 can keep `b`.
+    return switch (t[0]) {
+        'n' => 0,
+        'b', 's' => 1,
+        else => 2,
+    };
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
@@ -440,7 +438,10 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             const t = optText(w, "-selectmode");
             const n: usize = if (it.tcl9()) 5 else 3;
             for (select_words[0..n]) |x| {
-                if (std.mem.eql(u8, x, t)) break;
+                if (t.len == 0 or !std.mem.startsWith(u8, x, t)) continue;
+                // Tk 9.1 keeps the full word, and 8.6 the text of the script.
+                if (it.tcl9() and x.len != t.len) options.store(w, i, x, .{ .text = x }) catch return error.OutOfMemory;
+                break;
             } else {
                 // An empty name is a prefix of each word (Tcl_GetIndexFromObj).
                 const bad = if (t.len == 0) "ambiguous" else "bad";

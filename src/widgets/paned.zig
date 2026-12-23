@@ -81,10 +81,10 @@ const s = ttk_widgets.s;
 
 /// The options of `ttk::panedwindow`, in the order of `wish`.
 const ttk_specs = options.withHidden(&[_]Spec{
-    .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "vertical", .words = &orient_words, .create_only8 = true },
+    .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "vertical", .words = &orient_words, .create_only = true },
     // Integers in Tk (TK_OPTION_INT of ttkPanedwindow.c).
-    s("-width", "width", "Width", .int, "0"),
-    s("-height", "height", "Height", .int, "0"),
+    ttk_widgets.noEmpty(s("-width", "width", "Width", .int, "0")),
+    ttk_widgets.noEmpty(s("-height", "height", "Height", .int, "0")),
     ttk_widgets.takefocus_none,
     s("-cursor", "cursor", "Cursor", .cursor, ""),
     s("-style", "style", "Style", .string, ""),

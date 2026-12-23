@@ -389,6 +389,7 @@ test {
         _ = @import("tests/pesign.zig");
         _ = @import("tests/tree.zig");
         _ = @import("tests/options.zig");
+        _ = @import("tests/optnorm.zig");
         _ = @import("tests/loop.zig");
         _ = grid;
         _ = fbdev;

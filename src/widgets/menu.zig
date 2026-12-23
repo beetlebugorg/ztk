@@ -94,7 +94,7 @@ const opt_specs = [n_opts]Spec{
     e("-image", .image, ""),
     e("-label", .string, ""),
     .{ .name = "-state", .type = .word, .default = "normal", .words = &state_words, .words9 = &state_words9 },
-    e("-underline", .int, "-1"),
+    .{ .name = "-underline", .type = .int, .default = "-1", .default9 = "" },
     e("-indicatoron", .boolean, "1"),
     e("-offvalue", .string, "0"),
     e("-onvalue", .string, "1"),
@@ -793,12 +793,13 @@ fn initVariables(it: *ztcl.Interp, added: []const Added) ztcl.Error!void {
 fn entryInfo(it: *ztcl.Interp, en: *const Entry, i: usize) ztcl.Error!Value {
     const a = it.alloc();
     const sp = specsOf(en.kind)[i];
-    return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = sp.db_name }, .{ .str = sp.db_class }, .{ .str = sp.default }, .{ .str = try a.dupe(u8, shown(en, kindOpts(en.kind)[i], -1, -2)) } });
+    return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = sp.db_name }, .{ .str = sp.db_class }, .{ .str = options.defaultOf(sp, it) }, .{ .str = try a.dupe(u8, shown(it, en, kindOpts(en.kind)[i], -1, -2)) } });
 }
 
 /// The text of an option for `entrycget`: `-state` is `active` for the active entry.
-fn shown(en: *const Entry, o: Opt, index: i64, active: i64) []const u8 {
+fn shown(it: *const ztcl.Interp, en: *const Entry, o: Opt, index: i64, active: i64) []const u8 {
     if (o == .state and index == active and std.mem.eql(u8, en.get(.state), "normal")) return "active";
+    if (o == .underline and en.vals[@backingInt(o)] == null) return options.defaultOf(opt_specs[@backingInt(o)], it);
     return en.get(o);
 }
 
@@ -1200,7 +1201,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const en = entryAt(w, i) orelse return Value.empty;
         const k = try options.find(it, specsOf(en.kind), try it.str(argv[3]));
         if (kindOpts(en.kind)[k] == .command) if (en.held) |v| return v;
-        return .{ .str = try it.alloc().dupe(u8, shown(en, kindOpts(en.kind)[k], i, d.active)) };
+        return .{ .str = try it.alloc().dupe(u8, shown(it, en, kindOpts(en.kind)[k], i, d.active)) };
     }
     if (eq(u8, sub, "entryconfigure")) {
         if (argv.len < 3) return wrong(it, w, "entryconfigure index ?-option value ...?");

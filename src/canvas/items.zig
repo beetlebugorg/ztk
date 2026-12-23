@@ -232,9 +232,11 @@ const arc_opts = shape_common ++ [_]Opt{
 } ++ ext_common ++ shape_ext;
 
 /// The default text of the option `o` of an item of type `t`. With Tcl
-/// 9.1 a polygon has an outline in the item color, as Tk 9.1 has.
+/// 9.1 a polygon has an outline in the item color, and a text has no
+/// index for its underline, as Tk 9.1 has.
 pub fn defaultOf(t: Type, op: Opt, tcl9: bool) []const u8 {
     if (tcl9 and t == .polygon and op.field == .outline) return @import("canvas.zig").item_color;
+    if (tcl9 and op.field == .underline) return "";
     return op.default;
 }
 
@@ -735,7 +737,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             // -underline of Tk 9 is an index (TK_OPTION_INDEX of
             // generic/tkConfig.c at core-9-1-0).
             if (field == .underline and names.tcl9) {
-                a.underline = options.index9(text, -1) orelse return std.fmt.bufPrint(buf, "bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text}) catch "bad";
+                a.underline = (options.Index9.parse(text) orelse return std.fmt.bufPrint(buf, "bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text}) catch "bad").fromStart();
                 return null;
             }
             const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch return std.fmt.bufPrint(buf, "expected integer but got \"{s}\"", .{text}) catch "bad";

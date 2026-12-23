@@ -58,8 +58,8 @@ const s = ttk_widgets.s;
 
 /// The options of `ttk::notebook`, in the order of `wish`.
 const specs = [_]Spec{
-    s("-width", "width", "Width", .pixels, "0"),
-    s("-height", "height", "Height", .pixels, "0"),
+    ttk_widgets.noEmpty(s("-width", "width", "Width", .pixels, "0")),
+    ttk_widgets.noEmpty(s("-height", "height", "Height", .pixels, "0")),
     s("-padding", "padding", "Padding", .string, ""),
     ttk_widgets.takefocus,
     s("-cursor", "cursor", "Cursor", .cursor, ""),
