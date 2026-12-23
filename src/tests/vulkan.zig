@@ -776,7 +776,7 @@ fn extTexel(x: usize, y: usize) [4]u8 {
 fn moveExt(ui: *atlas_mod.Atlas, rs: *atlas_mod.Atlas, seen: *u32) !void {
     var patches: std.ArrayListUnmanaged(scene_mod.AtlasPatch) = .empty;
     defer {
-        for (patches.items) |p| t.allocator.free(p.bytes);
+        for (patches.items) |p| p.free(t.allocator);
         patches.deinit(t.allocator);
     }
     try ui.takePatchesFor(t.allocator, &patches, seen);

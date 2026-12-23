@@ -1648,7 +1648,7 @@ pub const Vulkan = struct {
         while (k < v.exts.items.len) {
             const e = v.exts.items[k];
             const live = for (ext.images.items) |im| {
-                if (im.id == e.id and im.w == e.w and im.h == e.h) break true;
+                if (im.id == e.id and im.w == e.w and im.h == e.h and im.texture == null) break true;
             } else false;
             if (live) {
                 k += 1;
@@ -1661,6 +1661,8 @@ pub const Vulkan = struct {
         // The parts to copy, and the bytes of the staging buffer they need.
         var need: u64 = 0;
         for (ext.images.items, 0..) |im, i| {
+            // A texture of the program: this renderer does not show it.
+            if (im.texture != null) continue;
             const part: ?[4]u32 = if (v.extOf(im.id) == null) blk: {
                 if (v.exts.items.len >= max_exts) continue;
                 v.createExt(im) catch continue;

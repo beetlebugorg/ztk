@@ -25,7 +25,7 @@ fn texel(x: usize, y: usize) [4]u8 {
 fn moveAll(gpa: std.mem.Allocator, ui: *Atlas, rs: *Atlas, seen: *u32) !usize {
     var patches: std.ArrayListUnmanaged(scene_mod.AtlasPatch) = .empty;
     defer {
-        for (patches.items) |p| gpa.free(p.bytes);
+        for (patches.items) |p| p.free(gpa);
         patches.deinit(gpa);
     }
     try ui.takePatchesFor(gpa, &patches, seen);

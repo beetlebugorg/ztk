@@ -34,7 +34,9 @@ const Atlas = @import("../text/atlas.zig").Atlas;
 const external = @import("../text/external.zig");
 
 /// The texture of an external image.
-const ExtTexture = struct { id: u32, w: u32, h: u32, texture: Id };
+/// The texture of an external image. A texture of the program (`shared`)
+/// belongs to the image of the atlas, which has the reference.
+const ExtTexture = struct { id: u32, w: u32, h: u32, texture: Id, shared: bool = false };
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
 const meshgpu = @import("meshgpu.zig");
@@ -605,7 +607,7 @@ pub const Metal = struct {
         if (m.readback) |b| objc.release(b);
         objc.release(m.atlas_texture);
         objc.release(m.image_texture);
-        for (m.exts.items) |e| objc.release(e.texture);
+        for (m.exts.items) |e| if (!e.shared) objc.release(e.texture);
         m.exts.deinit(m.gpa);
         m.rgba.release();
         m.bgra.release();
@@ -668,25 +670,32 @@ pub const Metal = struct {
     /// Makes the textures of the external images of `atlas` follow its
     /// images: a new image or a new size gets a new texture with all of its
     /// pixels, a change uploads only the part that changed, and the texture
-    /// of an image that the atlas no longer has goes away. Call it before
-    /// each draw, after the patches of the frame.
+    /// of an image that the atlas no longer has goes away. A texture of the
+    /// program is used as it is. Call it before each draw, after the patches
+    /// of the frame. The last draw waited for the GPU, so a texture that goes
+    /// away here has no reader.
     pub fn syncExternals(m: *Metal, atlas: *Atlas) void {
         const ext = &atlas.ext;
         var k: usize = 0;
         while (k < m.exts.items.len) {
             const e = m.exts.items[k];
             const keep = for (ext.images.items) |im| {
-                if (im.id == e.id and im.w == e.w and im.h == e.h) break true;
+                if (im.id != e.id or im.w != e.w or im.h != e.h) continue;
+                break if (im.texture) |x| e.shared and @intFromPtr(x.handle) == @intFromPtr(e.texture) else !e.shared;
             } else false;
             if (keep) {
                 k += 1;
             } else {
-                objc.release(e.texture);
+                if (!e.shared) objc.release(e.texture);
                 _ = m.exts.swapRemove(k);
             }
         }
         for (ext.images.items, 0..) |im, i| {
             const have = m.extTexture(im.id) != null;
+            if (im.texture) |x| {
+                if (!have) m.exts.append(m.gpa, .{ .id = im.id, .w = im.w, .h = im.h, .texture = @ptrCast(@alignCast(x.handle)), .shared = true }) catch {};
+                continue;
+            }
             if (!have) {
                 const desc = objc.call(fn (objc.Class, Sel, usize, usize, usize, bool) callconv(.c) Id, objc.class("MTLTextureDescriptor").?, "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", .{ pixel_rgba8, im.w, im.h, false });
                 callVoid(desc, "setUsage:", .{@as(usize, usage_shader_read)});

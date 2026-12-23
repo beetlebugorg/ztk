@@ -113,6 +113,8 @@ pub const ttf = @import("text/ttf.zig");
 pub const raster = @import("text/raster.zig");
 pub const font = @import("text/font.zig");
 pub const fontdir = @import("text/fontdir.zig");
+/// Images with a texture of their own, also a texture of the program.
+pub const external = @import("text/external.zig");
 /// The installed fonts of Linux for the built-in text path.
 pub const linux_fonts = if (@import("builtin").os.tag == .linux) @import("platform/linux/fonts.zig") else struct {
     pub const SystemFonts = void;

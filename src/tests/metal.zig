@@ -14,6 +14,7 @@ const cpu = @import("../render/cpu.zig");
 const png = @import("../base/png.zig");
 const r = @import("../render/renderer.zig");
 const atlas_mod = @import("../text/atlas.zig");
+const external = @import("../text/external.zig");
 const mtl = if (build_options.appkit) @import("../render/metal.zig") else @import("../render/metal_off.zig");
 const scene_tests = @import("scene.zig");
 const text_tests = @import("text.zig");
@@ -393,7 +394,7 @@ fn extTexel(x: usize, y: usize) [4]u8 {
 fn moveExt(ui: *atlas_mod.Atlas, rs: *atlas_mod.Atlas, seen: *u32) !void {
     var patches: std.ArrayListUnmanaged(scene_mod.AtlasPatch) = .empty;
     defer {
-        for (patches.items) |p| t.allocator.free(p.bytes);
+        for (patches.items) |p| p.free(t.allocator);
         patches.deinit(t.allocator);
     }
     try ui.takePatchesFor(t.allocator, &patches, seen);
@@ -478,4 +479,84 @@ test "metal: a stretched external image is near the CPU renderer, edges included
     var b = scene_mod.Builder.init(t.allocator, &s, 1);
     try b.external(.{ .x = 7, .y = 5, .w = 101, .h = 77 }, 2, 40, 30, 0.9);
     try compare(v, "external-stretched", &s, &rs);
+}
+
+test "metal: a texture that another renderer of the program drew shows with no copy" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    // A second renderer, with a queue of its own on the same device, as a
+    // library in the program has it.
+    const other = try mtl.Metal.init(t.allocator, .{});
+    defer other.deinit();
+    const fw = 64;
+    const fh = 48;
+    const drawn = try other.createOffscreen(fw, fh);
+    defer other.destroyTarget(drawn);
+    var empty = atlas_mod.Atlas.init(t.allocator);
+    defer empty.deinit();
+    var chart: Scene = .{};
+    defer chart.deinit(t.allocator);
+    const paintChart = struct {
+        fn f(m: *mtl.Metal, target: *mtl.Target, s: *Scene, a: *const atlas_mod.Atlas, left: [3]u8) !void {
+            s.reset(fw, fh);
+            s.clear = .{ 0, 0, 1, 1 };
+            var b = scene_mod.Builder.init(t.allocator, s, 1);
+            try b.box(.{ .x = 0, .y = 0, .w = fw / 2, .h = fh }, .{ .fill = .{ .r = left[0], .g = left[1], .b = left[2] } });
+            m.setTarget(target);
+            try m.draw(s, a);
+        }
+    }.f;
+    try paintChart(other, drawn, &chart, &empty, .{ 255, 0, 0 });
+
+    const kept = struct {
+        fn free(_: *external.Texture) void {}
+    }.free;
+    var tex: external.Texture = .{ .handle = drawn.texture, .free = kept };
+    var ui = atlas_mod.Atlas.init(t.allocator);
+    var rs = atlas_mod.Atlas.init(t.allocator);
+    var seen: u32 = atlas_mod.Atlas.seen_none;
+    try ui.ext.setTexture(t.allocator, 4, fw, fh, &tex);
+    try moveExt(&ui, &rs, &seen);
+    v.syncExternals(&rs);
+
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(fw, fh);
+    var b = scene_mod.Builder.init(t.allocator, &s, 1);
+    try b.external(.{ .x = 0, .y = 0, .w = fw, .h = fh }, 4, fw, fh, 1);
+    const target = try v.createOffscreen(fw, fh);
+    defer v.destroyTarget(target);
+    v.setTarget(target);
+    try v.draw(&s, &rs);
+    var img = try newImage(fw, fh);
+    defer t.allocator.free(img.pixels);
+    try v.readPixels(target, &img);
+    const at = struct {
+        fn f(i: *const r.Image, x: usize) [4]u8 {
+            return i.pixels[(20 * fw + x) * 4 ..][0..4].*;
+        }
+    }.f;
+    try t.expectEqual([4]u8{ 255, 0, 0, 255 }, at(&img, 10));
+    try t.expectEqual([4]u8{ 0, 0, 255, 255 }, at(&img, 50));
+
+    // New content of the same texture shows after the next `setTexture`.
+    try paintChart(other, drawn, &chart, &empty, .{ 0, 255, 0 });
+    try ui.ext.setTexture(t.allocator, 4, fw, fh, &tex);
+    try moveExt(&ui, &rs, &seen);
+    v.syncExternals(&rs);
+    try v.draw(&s, &rs);
+    try v.readPixels(target, &img);
+    try t.expectEqual([4]u8{ 0, 255, 0, 255 }, at(&img, 10));
+
+    // Pixels in place of the texture leave the texture alone.
+    const px: [fw * fh * 4]u8 = @splat(255);
+    try ui.ext.set(t.allocator, 4, fw, fh, &px);
+    try moveExt(&ui, &rs, &seen);
+    v.syncExternals(&rs);
+    try v.draw(&s, &rs);
+    try v.readPixels(target, &img);
+    try t.expectEqual([4]u8{ 255, 255, 255, 255 }, at(&img, 10));
+    try t.expect(tex.idle());
+    ui.deinit();
+    rs.deinit();
 }

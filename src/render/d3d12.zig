@@ -625,7 +625,7 @@ pub const D3D12 = struct {
         while (k < v.exts.items.len) {
             const e = &v.exts.items[k];
             const keep = for (ext.images.items) |im| {
-                if (im.id == e.id and im.w == e.w and im.h == e.h) break true;
+                if (im.id == e.id and im.w == e.w and im.h == e.h and im.texture == null) break true;
             } else false;
             if (keep) {
                 k += 1;
@@ -635,6 +635,8 @@ pub const D3D12 = struct {
             }
         }
         for (ext.images.items, 0..) |im, i| {
+            // A texture of the program: this renderer does not show it.
+            if (im.texture != null) continue;
             if (v.extOf(im.id)) |e| {
                 if (ext.takeDirty(i)) |d| copyPart(e, im, d);
                 continue;

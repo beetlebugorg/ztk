@@ -1,0 +1,1 @@
+- **A program in Zig can show a texture of its own GPU library in a widget with no copy of the pixels**, on macOS: `app.atlas.ext.setTexture` takes a `ztk.external.Texture`, a counted reference to a Metal texture. A widget paints it with `Builder.external`, as an image of pixels. The other renderers and `ztk::snapshot` leave such an image out.

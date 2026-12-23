@@ -25,9 +25,39 @@ pub const Quad = @import("raster").Quad;
 /// of the coverage page, or of `w * 4` bytes of the image page (`rgba`).
 /// A patch with `ext` is a part of the external image of that id, of
 /// size `ext_w` by `ext_h`, in rows of `w * 4` bytes; a size of 0 frees
-/// the image (`text/external.zig`). The three fields of 16 bits fit in
-/// the padding after `rgba`, so a patch stays 40 bytes.
-pub const AtlasPatch = struct { x: u32, y: u32, w: u32, h: u32, bytes: []const u8, rgba: bool = false, ext: u16 = 0, ext_w: u16 = 0, ext_h: u16 = 0 };
+/// the image (`text/external.zig`). The three fields of 16 bits and
+/// `shared` fit in the padding after `rgba`, so a patch stays 40 bytes.
+/// With `shared` the image is a texture of the program: `bytes` has a
+/// length of 0, and its pointer is a counted reference to the texture
+/// (`texture`).
+pub const AtlasPatch = struct {
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+    bytes: []const u8,
+    rgba: bool = false,
+    shared: bool = false,
+    ext: u16 = 0,
+    ext_w: u16 = 0,
+    ext_h: u16 = 0,
+
+    const Texture = @import("text/external.zig").Texture;
+
+    /// The texture of the program, or null for a patch with pixels.
+    pub fn texture(p: AtlasPatch) ?*Texture {
+        return if (p.shared) @ptrCast(@alignCast(@constCast(p.bytes.ptr))) else null;
+    }
+
+    /// Frees the bytes, or gives back the reference to the texture.
+    pub fn free(p: AtlasPatch, gpa: std.mem.Allocator) void {
+        if (p.texture()) |x| x.release() else gpa.free(p.bytes);
+    }
+
+    comptime {
+        std.debug.assert(@sizeOf(usize) != 8 or @sizeOf(AtlasPatch) == 40);
+    }
+};
 
 /// The materials of the system that the CSS property `backdrop` names
 /// (ztk#1073). A backend with materials shows the material under each
@@ -1762,7 +1792,7 @@ pub const Frame = struct {
 
     /// Frees the patches and clears the quads. The capacity stays.
     pub fn reset(f: *Frame, gpa: std.mem.Allocator) void {
-        for (f.patches.items) |p| gpa.free(p.bytes);
+        for (f.patches.items) |p| p.free(gpa);
         f.patches.clearRetainingCapacity();
         f.scene.quads.clearRetainingCapacity();
         f.scene.nodes.clearRetainingCapacity();
@@ -1774,7 +1804,7 @@ pub const Frame = struct {
     }
 
     pub fn deinit(f: *Frame, gpa: std.mem.Allocator) void {
-        for (f.patches.items) |p| gpa.free(p.bytes);
+        for (f.patches.items) |p| p.free(gpa);
         f.patches.deinit(gpa);
         f.scene.deinit(gpa);
         f.anims.deinit(gpa);
