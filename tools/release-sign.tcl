@@ -7,7 +7,10 @@
 #   tclsh tools/release-sign.tcl VERSION ?--key-cmd CMD? ?--dry? ?--repo OWNER/NAME?
 #
 # 1. It downloads each file of the draft release vVERSION into a temp
-#    folder and checks each against SHA256SUMS (tools/release-verify.zig).
+#    folder. It shows the commit of the tag and stops when the commit is
+#    not on main, or when a file has no build attestation of GitHub from
+#    release.yml at that commit (gh attestation verify). It checks each
+#    file against SHA256SUMS (tools/release-verify.zig).
 # 2. It reads the secret key (64 hex digits) from the output of CMD, for
 #    example a command of a password manager, or else asks for it on the
 #    terminal with the echo off. The key stays in memory: it goes to
@@ -93,6 +96,29 @@ foreach f [glob -nocomplain -directory $dl *.sig] { file delete $f }
 set manifest ztk-runtimes-$version.json
 if {![file isfile $dl/SHA256SUMS]} { die "the draft has no SHA256SUMS" }
 if {![file isfile $dl/$manifest]} { die "the draft has no $manifest" }
+
+# Where each file comes from. SHA256SUMS and the files are both from the
+# draft, so a token that can write to the draft can change a file and
+# SHA256SUMS together, and the check of SHA256SUMS still passes. Each file
+# must have a build attestation of GitHub: made by release.yml of this
+# repository, for the tag, at the commit of the tag, on a runner of
+# GitHub. The commit must be on main. A file with no such proof stops the
+# run before the key is read.
+if {[catch {exec gh api repos/$repo/commits/$tag --jq .sha} commit] || ![regexp {^[0-9a-f]{40}$} [set commit [string trim $commit]]]} {
+    die "cannot read the commit of $tag: $commit"
+}
+puts "the tag $tag is the commit $commit"
+if {[catch {exec gh api repos/$repo/compare/$commit...main --jq .status} where]} { die "cannot compare $commit with main: $where" }
+if {[string trim $where] ni {identical ahead}} { die "the commit $commit of $tag is not on main ($where)" }
+foreach f [lsort [glob -directory $dl -tails *]] {
+    if {[catch {exec gh attestation verify $dl/$f -R $repo \
+            --signer-workflow $repo/.github/workflows/release.yml \
+            --source-ref refs/tags/$tag --source-digest $commit \
+            --deny-self-hosted-runners 2>@1} out]} {
+        die "$f has no build attestation of release.yml at $commit: [string trim $out]"
+    }
+}
+puts "each file of $tag was built by release.yml at $commit"
 
 run zig build-exe tools/runtime-sign.zig -femit-bin=$bin/runtime-sign
 run zig build-exe tools/release-verify.zig -femit-bin=$bin/release-verify

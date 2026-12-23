@@ -2,8 +2,9 @@
 # Tests the gate of a release: tools/runtime-sign.zig (manifest, sign-file)
 # and tools/release-verify.zig, with keys of the test. A good release, a
 # signature of another key, a changed file, a changed SHA256SUMS, a file that
-# SHA256SUMS does not name, and a release with no signature. The upload and
-# the publish of tools/release-sign.tcl need GitHub and are not tested here.
+# SHA256SUMS does not name, and a release with no signature. With a fake
+# gh: tools/release-sign.tcl, its build attestations and the commit of the
+# tag.
 # Usage: tests/release-gate.sh
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
@@ -75,6 +76,13 @@ case "$1 $2" in
 "release download") while [ $# -gt 0 ]; do [ "$1" = -D ] && d=$2; shift; done; cp "$FAKE_REL"/* "$d"/ ;;
 "release upload") ;;
 "release edit") ;;
+"api repos/beetlebugorg/ztk/commits/v1.0.0") echo "$FAKE_COMMIT" ;;
+"api repos/beetlebugorg/ztk/compare/$FAKE_COMMIT...main") echo "$FAKE_WHERE" ;;
+"attestation verify")
+    # A file named in FAKE_NOPROOF has no attestation; each check must
+    # name the workflow, the tag, and the commit.
+    case " $FAKE_NOPROOF " in *" $(basename "$3") "*) echo "no attestations found" >&2; exit 1 ;; esac
+    case "$*" in *"--signer-workflow beetlebugorg/ztk/.github/workflows/release.yml --source-ref refs/tags/v1.0.0 --source-digest $FAKE_TAGGED --deny-self-hosted-runners"*) ;; *) echo "bad attestation check: $*" >&2; exit 1 ;; esac ;;
 *) exit 1 ;;
 esac
 FAKE
@@ -85,7 +93,8 @@ FAKE
     rm -rf "$tmp/fake"; mkdir "$tmp/fake"
     cp "$tmp/dist/ztk-runtime-1.0.0-x86_64-linux.gz" "$tmp/dist/ztk-runtimes-1.0.0.json" "$tmp/fake/"
     (cd "$tmp/fake" && sums > ../sums.txt && mv ../sums.txt SHA256SUMS)
-    export FAKE_LOG=$tmp/gh.log FAKE_REL=$tmp/fake
+    export FAKE_LOG=$tmp/gh.log FAKE_REL=$tmp/fake FAKE_NOPROOF= FAKE_WHERE=ahead
+    export FAKE_COMMIT=0123456789abcdef0123456789abcdef01234567 FAKE_TAGGED=0123456789abcdef0123456789abcdef01234567
     sign() { draft=$1; shift; FAKE_DRAFT=$draft PATH="$bin:$PATH" TMPDIR=$tmp tclsh "$tmp/tree/tools/release-sign.tcl" 1.0.0 "$@" > "$tmp/sign.out" 2>&1; }
     : > "$FAKE_LOG"
     sign true --dry --key-cmd "echo $secret" && ok "release-sign --dry" || bad "release-sign --dry: $(tail -5 "$tmp/sign.out")"
@@ -96,6 +105,13 @@ FAKE
     : > "$FAKE_LOG"
     sign true --dry --key-cmd "echo $other" && bad "a wrong key passes" || ok "a wrong key stops"
     sign false --dry --key-cmd "echo $secret" && bad "a published release passes" || ok "a release that is not a draft stops"
+    grep -q "the tag v1.0.0 is the commit $FAKE_COMMIT" "$tmp/sign.out" && ok "the commit of the tag is shown" || bad "the commit of the tag is not shown"
+    : > "$FAKE_LOG"
+    FAKE_NOPROOF=SHA256SUMS sign true --dry --key-cmd "echo $secret" && bad "a file with no attestation passes" || ok "a file with no attestation stops"
+    grep -q "release upload\|release edit" "$FAKE_LOG" && bad "a file with no attestation uploads" || ok "a file with no attestation uploads nothing"
+    FAKE_NOPROOF=ztk-runtime-1.0.0-x86_64-linux.gz sign true --dry --key-cmd "echo false-key-cmd-ran" && bad "an archive with no attestation passes" || { grep -q "false-key-cmd-ran\|key is not" "$tmp/sign.out" && bad "the key is read before the attestations" || ok "an archive with no attestation stops before the key"; }
+    FAKE_WHERE=diverged sign true --dry --key-cmd "echo $secret" && bad "a commit off main passes" || ok "a commit off main stops"
+    FAKE_TAGGED=1111111111111111111111111111111111111111 sign true --dry --key-cmd "echo $secret" && bad "an attestation of another commit passes" || ok "an attestation of another commit stops"
     echo x >> "$tmp/fake/ztk-runtime-1.0.0-x86_64-linux.gz"
     sign true --dry --key-cmd "echo $secret" && bad "a changed file passes" || ok "a changed file of the draft stops"
 fi
