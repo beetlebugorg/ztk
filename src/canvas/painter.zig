@@ -1709,13 +1709,17 @@ pub const Painter = struct {
         } else try p.add(quad(ur, p.xf.clip, colorF(color)));
     }
 
+    /// The map of canvas points to device pixels, as a matrix.
+    fn toDevice(p: *const Painter) xform.Mat {
+        const sc = p.xf.s;
+        return .{ sc, 0, 0, sc, p.xf.ox * sc, p.xf.oy * sc };
+    }
+
     /// The transform T of canvas points as a map of device pixels: to the
     /// canvas, then T, then back to the device.
     fn deviceOf(p: *const Painter, t: xform.Mat) xform.Mat {
-        const sc = p.xf.s;
-        const dev: xform.Mat = .{ sc, 0, 0, sc, p.xf.ox * sc, p.xf.oy * sc };
-        const undev: xform.Mat = .{ 1 / sc, 0, 0, 1 / sc, -p.xf.ox, -p.xf.oy };
-        return xform.mul(dev, xform.mul(t, undev));
+        const undev: xform.Mat = .{ 1 / p.xf.s, 0, 0, 1 / p.xf.s, -p.xf.ox, -p.xf.oy };
+        return xform.mul(p.toDevice(), xform.mul(t, undev));
     }
 
     /// The pixels of an image or a bitmap under the transform of its item
@@ -1727,7 +1731,8 @@ pub const Painter = struct {
     fn mappedPixels(p: *Painter, t: xform.Mat, src: PixSrc, pw: u32, ph: u32, density: u32, origin: [2]f64) !void {
         const den: f64 = @floatFromInt(@max(density, 1));
         const img: xform.Mat = .{ 1 / den, 0, 0, 1 / den, origin[0], origin[1] };
-        const m = xform.mul(p.deviceOf(t), img);
+        // IMG gives canvas points, so T comes next and then the device.
+        const m = xform.mul(p.toDevice(), xform.mul(t, img));
         const inv = xform.invert(m) orelse return;
         const fw: f64 = @floatFromInt(pw);
         const fh: f64 = @floatFromInt(ph);
