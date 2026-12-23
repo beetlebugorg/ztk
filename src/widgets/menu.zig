@@ -200,6 +200,9 @@ pub const Data = struct {
     posted: bool = false,
     /// The point of the post, in the coordinates of the window of the toplevel.
     post_at: geom.Point = .{},
+    /// The box of the menu on the screen at its last post, or no size when
+    /// it was never posted (`winfo` gives it after the unpost, as Tk).
+    last_box: geom.Rect = .{ .x = 0, .y = 0, .w = 1, .h = 1 },
     /// The entry with the open cascade, or -1.
     cascade: i64 = -1,
     /// The menu is the menu bar of a toplevel.
