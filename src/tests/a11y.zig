@@ -404,3 +404,16 @@ test "a11y: ztk::announce says a text with no widget, and checks its words (ztk#
     // A bad -live sets nothing.
     try t.expectEqualStrings("1 {}", try h.eval("list [catch {ztk::accessible .l -name Status -live loud}] [tk accessible get_acc_name .l]"));
 }
+
+test "a11y: a script keeps the text of ztk::accessible after a new name (ztk#2550)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("{Depth 5.4 m} {in meters} {Depth 5.1 m, 25 s old}", try h.eval(
+        \\label .a
+        \\ztk::accessible .a -name "Depth 5.4 m" -description "in meters"
+        \\set old [ztk::accessible .a]
+        \\ztk::accessible .a -name "Depth 5.1 m, 25 s old" -description "in feet"
+        \\list [dict get $old -name] [dict get $old -description] [dict get [ztk::accessible .a] -name]
+    ));
+}
