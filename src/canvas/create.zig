@@ -440,7 +440,10 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
             // style other items can share.
             const had = item.style.attr.spans.len > 0;
             try setSpans(w, it, item, text);
-            if (had or item.style.attr.spans.len > 0) styled = true;
+            if (had or item.style.attr.spans.len > 0) {
+                styled = true;
+                shaped = false;
+            }
             continue;
         }
         // A new text has no spans.
