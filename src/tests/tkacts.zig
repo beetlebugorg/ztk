@@ -1,8 +1,8 @@
 //! Tests of what widgets do in the tkinter tests of CPython (ztk#2518):
 //! the state of a generated key, `<Configure>` at a new border, the rows of
-//! a listbox, the arrows of a spinbox, the pages of a notebook, and a sash
-//! before the first layout. Each case has a script, then its result in
-//! `wish` 8.6.14 and 9.1.0.
+//! a listbox, the arrows of a spinbox, the list of a combobox, the
+//! pages of a notebook, and a sash before the first layout. Each case has a
+//! script, then its result in `wish` 8.6.14 and 9.1.0.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -80,6 +80,12 @@ test "acts: the arrows of a ttk::spinbox send <<Increment>> and <<Decrement>>" {
         .{ ".s configure -format %10.3f; click .s uparrow; .s get", "     2.000" },
         .{ "ttk::spinbox .o -format %10.3f; pack .o; update; .o set 7; click .o uparrow; .o get", "     0.000" },
         .{ "bind .s <<Increment>> break; click .s uparrow; .s get", "     2.000" },
+    });
+}
+
+test "acts: the arrow of a ttk::combobox takes the focus, and Return takes the first row" {
+    try expectCases(&.{
+        .{ "ttk::combobox .c -values {a b}; button .b; pack .c .b; update; focus -force .b; bind .c <<ComboboxSelected>> {log sel}; click .c downarrow; update; event generate .c <Return>; update; list [take] [.c get] [focus]", "sel a .c" },
     });
 }
 
