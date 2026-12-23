@@ -25,9 +25,10 @@
 #    so a wrong key stops here.
 # 4. It uploads SHA256SUMS.sig and ztk-runtimes-VERSION.json.sig, checks
 #    that the names and the sha256 of the files of the draft are those
-#    that it checked and signed, publishes the draft as the latest
-#    release, and checks again. After a failed check of the published
-#    release, the release goes back to a draft.
+#    that it checked and signed and that the tag is still at the same
+#    commit, publishes the draft as the latest release, and checks both
+#    again. After a failed check of the published release, or when GitHub
+#    does not answer, the release goes back to a draft.
 #
 # --dry does everything but the upload and the publish.
 # Exit status: 0 on success, 1 on a failed check, 2 on a wrong call.
@@ -111,9 +112,13 @@ if {![file isfile $dl/$manifest]} { die "the draft has no $manifest" }
 # repository, for the tag, at the commit of the tag, on a runner of
 # GitHub. The commit must be on main. A file with no such proof stops the
 # run before the key is read.
-if {[catch {exec gh api repos/$repo/commits/$tag --jq .sha} commit] || ![regexp {^[0-9a-f]{40}$} [set commit [string trim $commit]]]} {
-    die "cannot read the commit of $tag: $commit"
+# With tags/ before the name, a branch of the same name does not count.
+proc tagCommit {repo tag} {
+    set c [string trim [exec gh api repos/$repo/commits/tags/$tag --jq .sha]]
+    if {![regexp {^[0-9a-f]{40}$} $c]} { error "no commit: $c" }
+    return $c
 }
+if {[catch {tagCommit $repo $tag} commit]} { die "cannot read the commit of $tag: $commit" }
 puts "the tag $tag is the commit $commit"
 proc gh {args} {
     if {[catch {exec gh {*}$args} out]} { die "gh [lrange $args 0 1] failed: $out" }
@@ -197,8 +202,11 @@ run $bin/release-verify $dl
 # The draft can change between the download and the publish. GitHub gives
 # the sha256 of each file of a release, so the tool compares the names and
 # the digests of the draft with the files that it checked and signed:
-# before the publish, and again after it. After a failed check of the
-# published release, the release goes back to a draft.
+# before the publish, and again after it. The tag can move too, and then
+# the source archives of the release and `go get` take another commit
+# while each file stays the same, so the tool reads the tag again each
+# time. After a failed check of the published release, the release goes
+# back to a draft.
 proc sha256 {f} {
     foreach cmd {{sha256sum} {shasum -a 256}} {
         if {![catch {exec {*}$cmd < $f} out]} { return [lindex $out 0] }
@@ -208,11 +216,25 @@ proc sha256 {f} {
 proc filesOf {dir {pattern *}} {
     lsort [lmap f [glob -nocomplain -directory $dir -tails $pattern] {string cat $f " sha256:" [sha256 $dir/$f]}]
 }
+# An error goes to the caller, which may have to make a draft again: no `gh`
+# of this file here, as it ends the tool.
 proc assetsOf {repo tag} {
-    lsort [split [gh release view $tag -R $repo --json assets --jq {.assets[] | "\(.name) \(.digest)"}] \n]
+    lsort [split [exec gh release view $tag -R $repo --json assets --jq {.assets[] | "\(.name) \(.digest)"}] \n]
 }
-proc sameDraft {repo tag want when} {
-    set have [assetsOf $repo $tag]
+# 1 when the release has the files WANT, and no others but those with a
+# name in IGNORE, and the tag is at COMMIT. No answer of GitHub gives 0.
+proc sameDraft {repo tag commit want when {ignore {}}} {
+    if {[catch {
+        set have [lmap l [assetsOf $repo $tag] {if {[lindex $l 0] in $ignore} continue; set l}]
+        set now [tagCommit $repo $tag]
+    } err]} {
+        puts stderr "release-sign.tcl: $when, GitHub did not say what is in the release: $err"
+        return 0
+    }
+    if {$now ne $commit} {
+        puts stderr "release-sign.tcl: $when, the tag $tag is at $now, and the files are from $commit"
+        return 0
+    }
     if {$have eq $want} { return 1 }
     foreach l $have { if {$l ni $want} { puts stderr "release-sign.tcl: $when, the release has $l" } }
     foreach l $want { if {$l ni $have} { puts stderr "release-sign.tcl: $when, the release lacks $l" } }
@@ -221,18 +243,23 @@ proc sameDraft {repo tag want when} {
 set checked [filesOf $dl]
 
 if {$dry} {
-    set unsigned [lmap l $checked {expr {[string match *.sig* [lindex $l 0]] ? [continue] : $l}}]
-    if {![sameDraft $repo $tag $unsigned "at the end of the dry run"]} { die "the draft $tag changed during the run" }
+    # The draft has no signature yet, or those of a run that stopped after
+    # its upload. The next run replaces them, so they do not count here.
+    set sigs [list SHA256SUMS.sig $manifest.sig]
+    set unsigned [lmap l $checked {if {[lindex $l 0] in $sigs} continue; set l}]
+    if {![sameDraft $repo $tag $commit $unsigned "at the end of the dry run" $sigs]} { die "the draft $tag or its tag changed during the run" }
     puts "dry run: not uploaded, not published: SHA256SUMS.sig $manifest.sig of $tag in $repo"
     cleanup
     exit 0
 }
 run gh release upload $tag $dl/SHA256SUMS.sig $dl/$manifest.sig -R $repo --clobber
-if {![sameDraft $repo $tag $checked "before the publish"]} { die "the draft $tag is not the files that were checked and signed: it stays a draft" }
+if {![sameDraft $repo $tag $commit $checked "before the publish"]} { die "the draft $tag is not what was checked and signed: it stays a draft" }
 run gh release edit $tag -R $repo --draft=false --latest
-if {![sameDraft $repo $tag $checked "after the publish"]} {
-    catch {exec gh release edit $tag -R $repo --draft=true}
-    die "the published release $tag is not the files that were checked and signed: it is a draft again"
+if {![sameDraft $repo $tag $commit $checked "after the publish"]} {
+    if {[catch {exec gh release edit $tag -R $repo --draft=true} err]} {
+        die "the release $tag is PUBLISHED and is not what was checked and signed, and it did not go back to a draft: make it a draft by hand now ($err)"
+    }
+    die "the published release $tag is not what was checked and signed: it is a draft again"
 }
 puts "published $tag"
 cleanup

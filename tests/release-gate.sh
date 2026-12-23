@@ -77,7 +77,9 @@ case "$1 $2" in
     *"--json assets"*)
         # The files of the draft and the uploaded ones, with their sha256.
         # FAKE_SWAP names a file that has another digest at each look, and
-        # FAKE_SWAP_AFTER one that has it after the publish.
+        # FAKE_SWAP_AFTER one that has it after the publish. With
+        # FAKE_DOWN, GitHub does not answer after the publish.
+        if [ -n "$FAKE_DOWN" ] && grep -q -- "--draft=false" "$FAKE_LOG"; then echo "HTTP 502" >&2; exit 1; fi
         for f in "$FAKE_REL"/* "$FAKE_UP"/*; do
             [ -f "$f" ] || continue; n=$(basename "$f"); d=$( (sha256sum "$f" 2>/dev/null || shasum -a 256 "$f") | cut -d" " -f1)
             if [ "$n" = "$FAKE_SWAP" ] || { [ "$n" = "$FAKE_SWAP_AFTER" ] && grep -q -- "--draft=false" "$FAKE_LOG"; }; then d=0000; fi
@@ -88,7 +90,9 @@ case "$1 $2" in
 "release download") while [ $# -gt 0 ]; do [ "$1" = -D ] && d=$2; shift; done; cp "$FAKE_REL"/* "$d"/ ;;
 "release upload") shift 3; for f in "$@"; do case "$f" in -*) break ;; esac; cp "$f" "$FAKE_UP"/; done ;;
 "release edit") ;;
-"api repos/beetlebugorg/ztk/commits/v1.0.0") echo "$FAKE_COMMIT" ;;
+"api repos/beetlebugorg/ztk/commits/tags/v1.0.0")
+    # The tag moves when a call of gh with the text FAKE_MOVE was made.
+    if [ -n "$FAKE_MOVE" ] && grep -q -- "$FAKE_MOVE" "$FAKE_LOG"; then echo 2222222222222222222222222222222222222222; else echo "$FAKE_COMMIT"; fi ;;
 "api repos/beetlebugorg/ztk/compare/"*) c=${2#*compare/}; c=${c%...main}
     case " $FAKE_ONMAIN " in *" $c "*) echo ahead ;; *) echo diverged ;; esac ;;
 "api repos/beetlebugorg/ztk/git/commits/"*) git log -1 --format=%P "${2##*/}" 2>/dev/null ;;
@@ -138,7 +142,7 @@ FAKE
     T=$(tagged :)
     T2=$(tagged "echo 'const a = 2;' > src/a.zig")
     T3=$(tagged "echo '// extra' >> bindings/go/w.go")
-    export FAKE_UP=$tmp/up FAKE_SWAP= FAKE_SWAP_AFTER=
+    export FAKE_UP=$tmp/up FAKE_SWAP= FAKE_SWAP_AFTER= FAKE_MOVE= FAKE_DOWN=
     # Append mode: on Windows tclsh and the programs that it starts each
     # write at their own offset of the file and overwrite each other.
     sign() { rm -rf "$FAKE_UP"; mkdir "$FAKE_UP"; : > "$tmp/sign.out"; draft=$1; shift; FAKE_DRAFT=$draft PATH="$bin:$PATH" TMPDIR=$tmp tclsh "$tmp/tree/tools/release-sign.tcl" 1.0.0 "$@" >> "$tmp/sign.out" 2>&1; }
@@ -168,6 +172,21 @@ FAKE
     (FAKE_SWAP=ztk-runtimes-1.0.0.json; export FAKE_SWAP; sign true --key-cmd "echo $secret") && bad "a draft that changes before the publish passes" || { grep -q -- "--draft=false" "$FAKE_LOG" && bad "a changed draft is published" || ok "a draft that changes before the publish stays a draft"; }
     : > "$FAKE_LOG"
     (FAKE_SWAP_AFTER=ztk-runtimes-1.0.0.json; export FAKE_SWAP_AFTER; sign true --key-cmd "echo $secret") && bad "a release that changes after the publish passes" || { grep -q -- "--draft=true" "$FAKE_LOG" && ok "a release that changes after the publish is a draft again" || bad "a release that changes after the publish stays published"; }
+    # The tag moves, and each file of the draft stays the same.
+    : > "$FAKE_LOG"
+    (FAKE_MOVE="attestation verify"; export FAKE_MOVE; sign true --dry --key-cmd "echo $secret") && bad "a tag that moves during a dry run passes" || { grep -q "the tag v1.0.0 is at 2222" "$tmp/sign.out" && ok "a tag that moves during a dry run stops" || bad "a tag that moves during a dry run: $(tail -3 "$tmp/sign.out")"; }
+    : > "$FAKE_LOG"
+    (FAKE_MOVE="release upload"; export FAKE_MOVE; sign true --key-cmd "echo $secret") && bad "a tag that moves before the publish passes" || { grep -q -- "--draft=false" "$FAKE_LOG" && bad "a release with a moved tag is published" || ok "a tag that moves before the publish leaves a draft"; }
+    : > "$FAKE_LOG"
+    (FAKE_MOVE="--draft=false"; export FAKE_MOVE; sign true --key-cmd "echo $secret") && bad "a tag that moves after the publish passes" || { grep -q -- "--draft=true" "$FAKE_LOG" && ok "a tag that moves after the publish makes a draft again" || bad "a release whose tag moved stays published"; }
+    : > "$FAKE_LOG"
+    (FAKE_DOWN=1; export FAKE_DOWN; sign true --key-cmd "echo $secret") && bad "a publish that nobody checked passes" || { grep -q -- "--draft=true" "$FAKE_LOG" && ok "no answer after the publish makes a draft again" || bad "no answer after the publish: the release stays published"; }
+    # The signatures of a run that stopped after its upload are in the draft.
+    echo old > "$tmp/fake/SHA256SUMS.sig"; echo old > "$tmp/fake/ztk-runtimes-1.0.0.json.sig"
+    sign true --dry --key-cmd "echo $secret" && ok "a dry run after a run that stopped" || bad "a dry run after a run that stopped: $(tail -3 "$tmp/sign.out")"
+    echo old > "$tmp/fake/other.sig"
+    sign true --dry --key-cmd "echo $secret" && bad "another .sig file in the draft passes" || ok "another .sig file in the draft stops"
+    rm "$tmp/fake"/*.sig
     echo x >> "$tmp/fake/ztk-runtime-1.0.0-x86_64-linux.gz"
     sign true --dry --key-cmd "echo $secret" && bad "a changed file passes" || ok "a changed file of the draft stops"
 fi
