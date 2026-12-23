@@ -25,7 +25,7 @@ command panedwindow {
     returns {PATHNAME.}
     difference {A panedwindow that is smaller than its panes, with no pane that can stretch, cuts the last pane at its end.}
     difference {Over a sash, the pointer shape changes with no change of `-cursor`.}
-    difference {Some errors of a widget command still have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PANEDWINDOW UNMANAGED`, `TK VALUE STICKY`, or `TCL WRONGARGS`.}
+    difference {Some errors of a widget command still have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PANEDWINDOW UNMANAGED` or `TCL WRONGARGS`.}
     difference {`-proxybackground`, `-proxyborderwidth`, `-proxyrelief`, and `-sashrelief` are stored with no effect. The theme draws the sashes.}
     see {frame {panedwindow add} {panedwindow paneconfigure} {panedwindow configure}}
     example {
@@ -462,8 +462,8 @@ command panedwindow {
             .pf2 add .pf2.a
             llength [.pf2 paneconfigure .pf2.a]
         } 10
-        error {panedwindow .pf3; label .pf3.a; .pf3 add .pf3.a; .pf3 paneconfigure .pf3.a -stretch bogus} {bad stretch "bogus": must be always, first, last, middle, or never} {NONE}
-        error {panedwindow .pf4; label .pf4.a; .pf4 add .pf4.a; .pf4 paneconfigure .pf4.a -sticky q} {bad stickyness value "q": must be a string containing zero or more of n, e, s, and w} {NONE}
+        error {panedwindow .pf3; label .pf3.a; .pf3 add .pf3.a; .pf3 paneconfigure .pf3.a -stretch bogus} {bad stretch "bogus": must be always, first, last, middle, or never} {TCL LOOKUP INDEX stretch bogus}
+        error {panedwindow .pf4; label .pf4.a; .pf4 add .pf4.a; .pf4 paneconfigure .pf4.a -sticky q} {bad stickyness value "q": must be a string containing zero or more of n, e, s, and w} {TK VALUE STICKY}
         error {panedwindow .pf5; label .pf5.a; .pf5 add .pf5.a; .pf5 paneconfigure .pf5.a -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }
 
