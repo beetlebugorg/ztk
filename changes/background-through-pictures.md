@@ -1,0 +1,1 @@
+- **The background of a canvas no longer shows through its pictures at a zoom.** With 10 or more pictures of 256 by 256 in the window, some had stripes with the color of the background, at a zoom such as 0.4 or 1.1. The same was so on a screen with a scale such as 1.5.

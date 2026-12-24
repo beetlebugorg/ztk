@@ -27,6 +27,10 @@ pub const Hub = struct {
     /// next safe point, so the garbage of `load` and of the deleted
     /// interpreter goes back to the heap (ztk#2449).
     collect_due: bool = false,
+    /// Counts the callbacks and the bindings that ran, and the passes that
+    /// did work, so a step of the loop knows of a script that ran in a
+    /// frame (`App.doOneEvent`).
+    scripts: u64 = 0,
     /// A child app went: after the collection, the free memory of malloc
     /// goes back to the system (`giveBack`).
     trim_due: bool = false,

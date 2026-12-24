@@ -17,7 +17,7 @@ The path of a tap on the key "a":
 
 | To change | Open |
 |---|---|
-| The keys of a language, or a new language | A record of the list `all` in `layouts.zig` |
+| The keys of a language, or a new language | A record of the list `records` in `layouts.zig` |
 | The size of the keys on a phone or a tablet | `geo` and `formOf` in `keyboard.zig` |
 | A long press, a slide, or the key repeat | `touch`, `holdCheck`, and `tick` in `keyboard.zig` |
 | The colors and the popups | `paintLayer` in `keyboard.zig` |
@@ -27,7 +27,7 @@ The path of a tap on the key "a":
 
 ## What to watch out for
 
-- A language is data. Put its letters, shifted letters, variants, and dead keys in its record, and add no special case for a language to the code.
+- A language is data. Put its letters, shifted letters, and the variants and dead keys of its small letters in its record. `all` adds the variants and dead keys of the capitals. Add no special case for a language to the code.
 - The paint and the touch code use the same boxes from `keys`. Do not compute a box a second time.
 - Backspace deletes at the press. The other keys work at the release, so a finger can slide to correct.
 - A password field must not show its text. `masked` keeps typed characters out of the popup and the strip of recent texts.

@@ -461,6 +461,9 @@ pub const BoxStyle = struct {
     /// with `fill` at [0] and `fill2` at [1]. [2] is 1 for the last
     /// part, which also shows its end.
     window: ?[3]f32 = null,
+    /// True for the outline of a box, which can go past the box of the
+    /// parent, as a shadow does (`Builder.wide`).
+    outside: bool = false,
 };
 
 pub const Shadow = struct {
@@ -520,7 +523,11 @@ pub const Builder = struct {
     n_offs: usize = 0,
     /// The clip in device pixels: x, y, w, h.
     clip: [4]f32,
-    clips: [max_depth][4]f32 = undefined,
+    /// The clip of what a widget draws outside its box: a shadow, an
+    /// outline, and a flare. It holds `clip`, and `pushWide` lets it go
+    /// past the box of a parent (ztk#2578).
+    wide: [4]f32,
+    clips: [max_depth]Clips = undefined,
     n_clips: usize = 0,
     /// Set when a stack is too deep.
     failed: bool = false,
@@ -540,7 +547,7 @@ pub const Builder = struct {
     nodes: [max_depth]struct { node: u16, first: usize } = undefined,
     n_nodes: usize = 0,
     /// The clips that `pushTransform` set aside, one for each open map.
-    xclips: [max_depth][4]f32 = undefined,
+    xclips: [max_depth]Clips = undefined,
     n_xclips: usize = 0,
     /// The recording mode (`record.zig`): each call adds a command here
     /// and adds its quads as before. A call made inside another call
@@ -574,12 +581,16 @@ pub const Builder = struct {
         return r;
     }
 
+    pub const Clips = struct { clip: [4]f32, wide: [4]f32 };
+
     pub fn init(gpa: std.mem.Allocator, scene: *Scene, scale: f32) Builder {
+        const all: [4]f32 = .{ 0, 0, @floatFromInt(scene.width), @floatFromInt(scene.height) };
         return .{
             .gpa = gpa,
             .scene = scene,
             .scale = scale,
-            .clip = .{ 0, 0, @floatFromInt(scene.width), @floatFromInt(scene.height) },
+            .clip = all,
+            .wide = all,
         };
     }
 
@@ -653,19 +664,21 @@ pub const Builder = struct {
         const outer = b.scene.xformOf(b.node);
         const total = if (outer) |o| Xform.compose(o.m, m) else m;
         // The clip cuts after the map: the clip of an outer map stays.
-        const clip = if (outer != null) b.scene.nodes.items[b.node].clip else b.clip;
+        const clip = if (outer != null) b.scene.nodes.items[b.node].clip else b.wide;
         const index: u16 = @intCast(try b.pushNode(0, 0, clip));
         try b.setXform(index, .{ .m = total, .layer = index, .clip = clip });
-        b.xclips[b.n_xclips] = b.clip;
+        b.xclips[b.n_xclips] = .{ .clip = b.clip, .wide = b.wide };
         b.n_xclips += 1;
         b.clip = no_clip;
+        b.wide = no_clip;
     }
 
     pub fn popTransform(b: *Builder) void {
         if (b.n_xclips == 0) return;
         b.popNode();
         b.n_xclips -= 1;
-        b.clip = b.xclips[b.n_xclips];
+        b.clip = b.xclips[b.n_xclips].clip;
+        b.wide = b.xclips[b.n_xclips].wide;
     }
 
     /// Closes the node of the last `pushNode`. The quads added since, which
@@ -703,30 +716,50 @@ pub const Builder = struct {
             b.failed = true;
             return;
         }
-        b.clips[b.n_clips] = b.clip;
+        b.clips[b.n_clips] = .{ .clip = b.clip, .wide = b.wide };
         b.n_clips += 1;
-        b.clip = intersect(b.clip, b.deviceRect(r));
+        const rect = b.deviceRect(r);
+        b.clip = intersect(b.clip, rect);
+        b.wide = intersect(b.wide, rect);
     }
 
-    /// Sets the clip to a rectangle inside the clip `outer`, an earlier
-    /// value of `clip`, in place of the current clip. `popClip` restores
-    /// the current clip.
-    pub fn pushClipIn(b: *Builder, outer: [4]f32, r: geom.Rect) void {
+    /// Sets the clip of the shadows and the outlines (`wide`) to a
+    /// rectangle inside the clip `outer`, an earlier value of `wide`.
+    /// `clip` stays. `popClip` restores the current clips.
+    pub fn pushWide(b: *Builder, outer: [4]f32, r: geom.Rect) void {
         b.unrecorded();
         if (b.n_clips == max_depth) {
             b.failed = true;
             return;
         }
-        b.clips[b.n_clips] = b.clip;
+        b.clips[b.n_clips] = .{ .clip = b.clip, .wide = b.wide };
         b.n_clips += 1;
-        b.clip = intersect(outer, b.deviceRect(r));
+        b.wide = intersect(outer, b.deviceRect(r));
+    }
+
+    /// Puts both clips on one rectangle in device pixels, or in the units
+    /// of a node, for content that has no widget around it (the items of a
+    /// canvas). Gives the clips before, for `restoreClips`. A shadow in
+    /// content that sets `clip` alone keeps the old `wide`.
+    pub fn setClip(b: *Builder, rect: [4]f32) Clips {
+        defer {
+            b.clip = rect;
+            b.wide = rect;
+        }
+        return .{ .clip = b.clip, .wide = b.wide };
+    }
+
+    pub fn restoreClips(b: *Builder, old: Clips) void {
+        b.clip = old.clip;
+        b.wide = old.wide;
     }
 
     pub fn popClip(b: *Builder) void {
         b.note(.pop_clip);
         if (b.n_clips == 0) return;
         b.n_clips -= 1;
-        b.clip = b.clips[b.n_clips];
+        b.clip = b.clips[b.n_clips].clip;
+        b.wide = b.clips[b.n_clips].wide;
     }
 
     fn base(b: *const Builder, kind: Kind, rect: [4]f32) Quad {
@@ -754,8 +787,10 @@ pub const Builder = struct {
     /// logical pixel of the borders and the radii of `style`.
     fn boxAt(b: *Builder, rect: [4]f32, style: BoxStyle, s: f32) !void {
         if (rect[2] <= 0 or rect[3] <= 0) return;
-        if (b.cull and (intersect(rect, b.clip)[2] <= 0 or intersect(rect, b.clip)[3] <= 0)) return;
+        const clip = if (style.outside) b.wide else b.clip;
+        if (b.cull and (intersect(rect, clip)[2] <= 0 or intersect(rect, clip)[3] <= 0)) return;
         var q = b.base(.box, rect);
+        q.clip = clip;
         var has_border = false;
         for (style.border, 0..) |w, i| {
             if (w > 0) {
@@ -1086,7 +1121,9 @@ pub const Builder = struct {
         const vis = intersect(rect, b.clip);
         if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
         const src = rs.image(rs.ctx, name) orelse return;
-        _ = try b.imageTiles(rs.atlas, src, rect, st.opacity * opacity, st.nearest);
+        const refused = rs.atlas.images.refused;
+        const done = try b.imageTiles(rs.atlas, src, rect, st.opacity * opacity, st.nearest);
+        if (!done and rs.atlas.images.refused != refused) rs.atlas.images_dropped +%= 1;
     }
 
     /// Adds an image stretched to `rect` in device pixels. An image that
@@ -1298,7 +1335,10 @@ pub const Builder = struct {
                 else => return,
             };
             defer b.gpa.free(img.pixels);
-            break :blk (try atlas.image(p.key, img.width, img.height, img.pixels)) orelse return;
+            break :blk (try atlas.image(p.key, img.width, img.height, img.pixels)) orelse {
+                atlas.images_dropped +%= 1;
+                return;
+            };
         };
         const rect = [4]f32{ @round(ox + g.x + p.x), @round(baseline + g.y + p.y), @round(p.w), @round(p.h) };
         const vis = intersect(rect, b.clip);
@@ -1335,7 +1375,10 @@ pub const Builder = struct {
                 else => return,
             }) orelse return;
             defer b.gpa.free(px);
-            break :blk (try atlas.image(key, cbox.w, cbox.h, px)) orelse return;
+            break :blk (try atlas.image(key, cbox.w, cbox.h, px)) orelse {
+                atlas.images_dropped +%= 1;
+                return;
+            };
         };
         const rect = [4]f32{ @round(ox + g.x) + @as(f32, @floatFromInt(cbox.left)), baseline + g.y + @as(f32, @floatFromInt(cbox.top)), @floatFromInt(cbox.w), @floatFromInt(cbox.h) };
         const vis = intersect(rect, b.clip);
@@ -1357,6 +1400,7 @@ pub const Builder = struct {
         rect = .{ rect[0] + dx - sp, rect[1] + dy - sp, rect[2] + 2 * sp, rect[3] + 2 * sp };
         if (rect[2] <= 0 or rect[3] <= 0) return;
         var q = b.base(.shadow, rect);
+        q.clip = b.wide;
         for (radii, 0..) |rad, i| q.radii[i] = @max(0, rad * b.scale + sp);
         q.shape = cornerShape(rect, &q.radii, s.smooth, s.step, b.scale);
         q.fill = colorF(s.color);
@@ -1409,6 +1453,7 @@ pub const Builder = struct {
         const rect = b.deviceRect(r);
         if (rect[2] <= 0 or rect[3] <= 0) return;
         var q = b.base(.shadow, rect);
+        q.clip = b.wide;
         q.radii = .{ 0, 0, 0, 0 };
         q.fill = colorF(color);
         q.fill2 = q.fill;

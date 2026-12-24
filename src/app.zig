@@ -1527,24 +1527,20 @@ pub const App = struct {
 
     /// Paints a widget and its children. The children are clipped to the
     /// box of the widget, as a window of Tk is. A focus outline or a shadow
-    /// (`paint.overflow`) is drawn outside the box of its widget, so a
-    /// child gets the box grown by the reach of its subtree (`reach`),
-    /// inside the clip of the widget itself: the outline of an entry flush
+    /// (`paint.overflow`) is drawn outside the box of its widget, so it has
+    /// a clip of its own (`Builder.wide`): the box grown by the reach of
+    /// the subtree of the child (`reach`), inside that clip of the widget
+    /// itself. All else of the child stays in the box (ztk#2578). The outline of an entry flush
     /// with the edge of its frame shows on each side, also when that frame
     /// is flush with its own parent. A class whose children scroll with its
     /// content (`clips_children`) keeps each child inside its box.
     pub fn paintNode(app: *App, w: *widget.Widget, b: *scene_mod.Builder) anyerror!void {
         if (!w.mapped) return;
-        // The time of the frame (`anim.tick`), so each widget moves by one time.
-        var slid: [2]f32 = if (w.slide != null) layout.slideOffset(w, app.anim_last_us) else .{ 0, 0 };
-        // `translate` of the shown style: a keyframe or a transition moves it.
         const shown = anim.shown(app, w);
-        const tr = shown.translate;
-        slid[0] += tr[0];
-        slid[1] += tr[1];
+        const at = app.shownBox(w);
         w.painted = .{ .x = w.geom.x, .y = w.geom.y, .frame = app.paint_frame };
         if (w.slide != null) app.slides_painted = true;
-        b.pushOffset(w.geom.x + num.pxRound(slid[0]), w.geom.y + num.pxRound(slid[1]));
+        b.pushOffset(at.x, at.y);
         defer b.popOffset();
         // `rotate`, `scale`, and `transform` map the paint of the subtree.
         const dr = b.deviceRect(.{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
@@ -1553,15 +1549,15 @@ pub const App = struct {
             break :blk true;
         } else false;
         defer if (mapped) b.popTransform();
-        const outer = b.clip;
+        const outer = b.wide;
         const ov = paint.reach(w, &w.style);
         b.pushClip(.{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
         defer b.popClip();
         // A widget outside the clip draws no pixel, and its children are
         // inside it, so the paint skips it. A child that reaches out of
-        // its parent (a shadow or a focus outline) gets its own wider clip
+        // its parent (a shadow or a focus outline) gets a wider clip for it
         // below, so the check uses the reach of the subtree.
-        if (b.clip[2] <= 0 or b.clip[3] <= 0) {
+        if (b.wide[2] <= 0 or b.wide[3] <= 0) {
             if (reach(w) <= ov) return;
         }
         app.paint_count += 1;
@@ -1573,40 +1569,104 @@ pub const App = struct {
         // A child toplevel has its own window and its own scene.
         // A flex container with `overflow` keeps its items strictly in its box.
         const strict = w.class.clips_children or flex_mod.clips(w);
-        for (w.children.items) |c| if (!c.isToplevel()) {
+        var rings: Rings = .{};
+        defer rings.list.deinit(app.gpa);
+        for (w.children.items, 0..) |c, i| if (!c.isToplevel()) {
+            try app.raiseOutlines(w, b, outer, &rings, i);
             const cov = if (strict) 0 else reach(c);
+            if (!strict) try app.noteOutline(w, &rings, i);
             if (cov == 0) {
                 try app.paintNode(c, b);
                 continue;
             }
-            b.pushClipIn(outer, .{ .x = -cov, .y = -cov, .w = w.geom.w + 2 * cov, .h = w.geom.h + 2 * cov });
+            b.pushWide(outer, app.roomOf(w, c, cov));
             defer b.popClip();
             try app.paintNode(c, b);
         };
-        if (!strict) try app.raiseOutlines(w, b, outer);
+        try app.raiseOutlines(w, b, outer, &rings, w.children.items.len);
         if (w.class.overlay) |f| try f(w, b);
         if (w.container_data != null) try flex_mod.paintThumbs(w, b);
     }
 
+    /// The box of a widget in its parent as this frame shows it: its
+    /// geometry, moved by its slide to a new place and by `translate`.
+    fn shownBox(app: *App, w: *widget.Widget) geom.Rect {
+        // The time of the frame (`anim.tick`), so each widget moves by one time.
+        const slid: [2]f32 = if (w.slide != null) layout.slideOffset(w, app.anim_last_us) else .{ 0, 0 };
+        // `translate` of the shown style: a keyframe or a transition moves it.
+        const tr = anim.shown(app, w).translate;
+        return .{ .x = w.geom.x + num.pxRound(slid[0] + tr[0]), .y = w.geom.y + num.pxRound(slid[1] + tr[1]), .w = w.geom.w, .h = w.geom.h };
+    }
+
+    /// The room of the shadows and the outlines of the child `c` in `w`:
+    /// the box of `w`, grown by `out`. At an edge that the child itself
+    /// goes past, the box ends the child, and its shadow and outline end
+    /// there too: the shadow lies under the whole child, so it would show
+    /// there in place of the child (ztk#2578).
+    fn roomOf(app: *App, w: *const widget.Widget, c: *widget.Widget, out: i32) geom.Rect {
+        const at = app.shownBox(c);
+        const l = if (at.x < 0) 0 else out;
+        const t = if (at.y < 0) 0 else out;
+        const r = if (at.x + at.w > w.geom.w) 0 else out;
+        const b = if (at.y + at.h > w.geom.h) 0 else out;
+        return .{ .x = -l, .y = -t, .w = w.geom.w + l + r, .h = w.geom.h + t + b };
+    }
+
+    /// The outlines that `raiseOutlines` paints again.
+    const Rings = struct {
+        const Ring = struct { child: usize, before: usize };
+        list: std.ArrayListUnmanaged(Ring) = .empty,
+        /// The least `before` of the list that is still to come.
+        next: usize = std.math.maxInt(usize),
+    };
+
     /// The focus outline of a child goes outside its box, and a sibling
     /// painted after the child can cover it: the label of a grid row
     /// flush with its entry (ztk#737). The outline of such a child is
-    /// painted again after its siblings, so no neighbor covers it.
-    fn raiseOutlines(app: *App, w: *widget.Widget, b: *scene_mod.Builder, outer: [4]f32) !void {
+    /// painted again after these neighbors, but before the first sibling
+    /// that lies above the child, such as an open panel (ztk#2571).
+    fn noteOutline(app: *App, w: *widget.Widget, rings: *Rings, i: usize) !void {
         const kids = w.children.items;
-        for (kids, 0..) |c, i| {
-            if (!c.mapped or c.isToplevel()) continue;
+        const c = kids[i];
+        if (!c.mapped) return;
+        const s = anim.shown(app, c);
+        if (!paint.hasOutline(s)) return;
+        const ov = paint.overflow(s);
+        const ring: geom.Rect = .{ .x = c.geom.x - ov, .y = c.geom.y - ov, .w = c.geom.w + 2 * ov, .h = c.geom.h + 2 * ov };
+        var covered = false;
+        const before = for (kids[i + 1 ..], i + 1..) |n, k| {
+            if (!n.mapped or n.isToplevel() or ring.intersect(n.geom).isEmpty()) continue;
+            if (liesAbove(n, c)) break k;
+            covered = true;
+        } else kids.len;
+        if (!covered) return;
+        try rings.list.append(app.gpa, .{ .child = i, .before = before });
+        rings.next = @min(rings.next, before);
+    }
+
+    /// True when the later sibling `n` lies on `c`, and is no neighbor of
+    /// it: it covers a part of the box, or `place` puts it over the
+    /// widgets of another manager.
+    fn liesAbove(n: *const widget.Widget, c: *const widget.Widget) bool {
+        if (!c.geom.intersect(n.geom).isEmpty()) return true;
+        const place = &@import("place.zig").manager;
+        return n.manager == place and c.manager != place;
+    }
+
+    /// Paints the outlines of `rings` that come before the child `at`.
+    fn raiseOutlines(app: *App, w: *widget.Widget, b: *scene_mod.Builder, outer: [4]f32, rings: *Rings, at: usize) !void {
+        if (rings.next != at) return;
+        rings.next = std.math.maxInt(usize);
+        for (rings.list.items) |r| {
+            if (r.before > at) rings.next = @min(rings.next, r.before);
+            if (r.before != at) continue;
+            const c = w.children.items[r.child];
             const s = anim.shown(app, c);
-            if (!paint.hasOutline(s)) continue;
             const ov = paint.overflow(s);
-            const ring: geom.Rect = .{ .x = c.geom.x - ov, .y = c.geom.y - ov, .w = c.geom.w + 2 * ov, .h = c.geom.h + 2 * ov };
-            const covered = for (kids[i + 1 ..]) |n| {
-                if (n.mapped and !n.isToplevel() and !ring.intersect(n.geom).isEmpty()) break true;
-            } else false;
-            if (!covered) continue;
-            b.pushClipIn(outer, .{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
+            b.pushWide(outer, app.roomOf(w, c, ov));
             defer b.popClip();
-            b.pushOffset(c.geom.x, c.geom.y);
+            const box = app.shownBox(c);
+            b.pushOffset(box.x, box.y);
             defer b.popOffset();
             try paint.outline(c, b, s);
         }
@@ -1750,6 +1810,7 @@ pub const App = struct {
             .epoch = app.atlas.epoch(),
             .images = app.images.generation,
             .clip = .{ b.clip[0] - o[0], b.clip[1] - o[1], b.clip[2], b.clip[3] },
+            .wide = .{ b.wide[0] - o[0], b.wide[1] - o[1], b.wide[2], b.wide[3] },
             .cull = b.cull,
             .class = if (w.class.paint_key) |k| k(w) else 0,
         };
@@ -1778,11 +1839,16 @@ pub const App = struct {
         const more = app.anim_more;
         app.anim_more = false;
         defer app.anim_more = app.anim_more or more;
+        // So does a paint that gives a motion to the render thread, as a
+        // running progress bar: a replay draws the quads with no motion
+        // (ztk#2576).
+        const anims = if (app.anim_frame) |fr| fr.anims.items.len else 0;
         try f(w, b);
+        const moves = if (app.anim_frame) |fr| fr.anims.items.len != anims else false;
         // A drag of the frame does not replay: a paint while a thumb
         // drags the view keeps no picture.
         const dragged = if (app.scroll_link) |l| l.target == w else false;
-        if (!pic.rec.broken and app.part_move == .none and !app.anim_more and !dragged) pic.key = key;
+        if (!pic.rec.broken and app.part_move == .none and !app.anim_more and !moves and !dragged) pic.key = key;
     }
 
     /// `ZTK_RECORD_CHECK=1`: the replay, then a paint in its place, and a
@@ -2249,13 +2315,14 @@ pub const App = struct {
         _ = layout.run(top);
         app.stats.end(.layout, wall.*());
         app.fitTop(top, on.wms);
+        top.dirty.style = false;
+        top.dirty.measure = false;
+        top.dirty.layout = false;
+        // A rule of the new width marks the window for the layout below.
         app.mediaCheck(top, on.wms);
         // A live region whose text changed is spoken (ztk#2466).
         if (app.a11y_log.live_widgets > 0) @import("a11y.zig").checkLive(app, top, on.win);
         app.syncMinSize(top, on.wms, on.win);
-        top.dirty.style = false;
-        top.dirty.measure = false;
-        top.dirty.layout = false;
         // The widgets in the title bar: a new room lays out again below.
         @import("titlebar_content.zig").sync(app, top);
         app.reportGeometry(top);
@@ -2270,10 +2337,10 @@ pub const App = struct {
         while ((top.dirty.measure or top.dirty.layout) and passes < max_relayouts) : (passes += 1) {
             _ = layout.run(top);
             app.fitTop(top, on.wms);
-            app.mediaCheck(top, on.wms);
-            app.syncMinSize(top, on.wms, on.win);
             top.dirty.measure = false;
             top.dirty.layout = false;
+            app.mediaCheck(top, on.wms);
+            app.syncMinSize(top, on.wms, on.win);
             app.reportGeometry(top);
             on = app.shownTop(top) orelse return false;
         }
@@ -2336,6 +2403,13 @@ pub const App = struct {
             try app.paintSplash(now, dw, dh, &b);
             if (!app.atlas.paintAgain()) break;
         }
+        // One line when it starts, and not one for each frame (ztk#2574).
+        const dropped = app.atlas.images_dropped;
+        if (dropped > 0 and top.images_dropped == 0) {
+            const Page = @TypeOf(app.atlas.images);
+            std.log.warn("ztk: {d} images of a frame are not drawn: the image page of {d} x {d} pixels has no room for them", .{ dropped, Page.page_size, Page.max_rows });
+        }
+        top.images_dropped = dropped;
         // A renderer that cannot map quads gets the layers of `transform`
         // as external images (layers.zig).
         if (!app.platform.target(on.win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
@@ -2897,9 +2971,19 @@ pub const App = struct {
         if (wait) app.collectIfDue();
         if (wait) if (app.wait_step) |step| if (try step(app)) return true;
         const frames = app.frames;
+        const scripts = app.hub.scripts;
         if (!wait) if (app.platform.vtable.framesNow) |f| f(app.platform.ptr);
-        if (try app.passAll()) return true;
+        if (try app.passAll()) {
+            app.hub.scripts +%= 1;
+            return true;
+        }
         if (!wait) return false;
+        // A frame is no work, but a script that ran in it is: a binding of
+        // <Configure>, or what came in an `update` of it. It can have ended
+        // the wait of the caller, so the caller looks at it before the loop
+        // waits or gives up (ztk#2575). An `update` takes no part in this:
+        // a binding that runs at each frame of an animation would hold it.
+        if (app.hub.scripts != scripts) return true;
         // A pass that only drew a frame did no work of the script, but the
         // frame can be the last one of --exit-after-frames: the loop looks
         // at the count before the wait, so no extra frame comes.
@@ -2941,11 +3025,19 @@ pub const App = struct {
                 if (!app.hookThreads()) timeout = @min(timeout orelse 5000, 5000);
             } else app.unhookThreads();
         }
-        if (timeout == null and !armed and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) return false;
+        if (timeout == null and !armed and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) {
+            // Nothing can come but a frame that the window holds back for
+            // its pace: its bindings run now, before the caller gives up.
+            const f = app.platform.vtable.framesNow orelse return false;
+            f(app.platform.ptr);
+            if (try app.passAll()) app.hub.scripts +%= 1;
+            return app.hub.scripts != scripts;
+        }
         timeout = app.captureTimeout(timeout);
         app.platform.wait(timeout);
         app.captureIdle();
-        return app.passAll();
+        if (try app.passAll()) app.hub.scripts +%= 1;
+        return app.hub.scripts != scripts;
     }
 
     /// One pass of this app, then of the other apps of the hub: Tk has one
@@ -3216,6 +3308,7 @@ pub const App = struct {
     pub fn callback(app: *App, script: []const u8) void {
         const it = app.it;
         if (@import("childapp.zig").deleted(it)) return;
+        app.hub.scripts +%= 1;
         const saved_frame = it.frame;
         const saved_ns = it.ns;
         const saved_result = it.result;
@@ -3243,6 +3336,7 @@ pub const App = struct {
             const all = if (tail.len == 0) text else std.fmt.allocPrint(it.alloc(), "{s} {s}", .{ text, tail }) catch return;
             return app.callback(all);
         }
+        app.hub.scripts +%= 1;
         const saved_frame = it.frame;
         const saved_ns = it.ns;
         const saved_result = it.result;

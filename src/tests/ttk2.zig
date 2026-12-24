@@ -203,6 +203,58 @@ test "ttk2: the list fades in, a close starts from the shown point, and the bar 
     try t.expectEqual(@as(f64, 50), @import("../ttk/range.zig").shownValue(pb));
 }
 
+test "ttk2: a progress bar glides to a new -value from the place that it shows (ztk#2577)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    const shownValue = @import("../ttk/range.zig").shownValue;
+    // A new bar shows its value at once.
+    _ = try h.eval("ttk::progressbar .pb -value 20; ttk::progressbar .pv -variable ::v; pack .pb .pv; update");
+    const pb = h.app.find(".pb").?;
+    try t.expectEqual(@as(f64, 20), shownValue(pb));
+    _ = try h.eval(".pb configure -value 60");
+    try t.expectEqual(@as(f64, 20), shownValue(pb));
+    h.head.advance(60);
+    try h.update();
+    const mid = shownValue(pb);
+    try t.expect(mid > 25 and mid < 59);
+    // A new value on the way starts at the place that shows, with no leap.
+    _ = try h.eval(".pb configure -value 100");
+    try t.expectApproxEqAbs(mid, shownValue(pb), 0.01);
+    // The same value again does not start the glide again.
+    h.head.advance(150);
+    try h.update();
+    _ = try h.eval(".pb configure -value 100");
+    h.head.advance(60);
+    try h.update();
+    try t.expectEqual(@as(f64, 100), shownValue(pb));
+    // The linked variable gives the same glide.
+    _ = try h.eval("set ::v 50");
+    const pv = h.app.find(".pv").?;
+    h.head.advance(60);
+    try h.update();
+    try t.expect(shownValue(pv) > 5 and shownValue(pv) < 49);
+}
+
+test "ttk2: a running progress bar moves on after another widget changes (ztk#2576)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("ttk::label .a -text one; ttk::progressbar .q -mode indeterminate -length 260; pack .a .q; update; .q start; update");
+    for (0..3) |i| {
+        h.head.advance(100);
+        const one = try t.allocator.dupe(u8, try h.eval("ztk::snapshot .q"));
+        defer t.allocator.free(one);
+        h.head.advance(100);
+        const two = try h.eval("ztk::snapshot .q");
+        t.expect(!std.mem.eql(u8, one, two)) catch |e| {
+            std.debug.print("the bar stands still after {d} changes of the label\n", .{i});
+            return e;
+        };
+        _ = try h.eval(".a configure -text \"two[incr ::n]\"; update");
+    }
+}
+
 // The shadow of the slider goes out of the box of the scale, so the paint
 // clip of the scale takes it: the halo of a pressed slider is round, not
 // cut at the top and the bottom of the box (ztk#1314).
@@ -226,6 +278,58 @@ test "ttk2: the shadow of the slider of a scale is not cut by the box" {
     const px = img.pixels[(y * img.width + x) * 4 ..][0..3];
     try std.testing.expectEqual(@as(u8, 0xff), px[0]);
     try std.testing.expect(px[1] < 0x40);
+}
+
+// The clip that lets a shadow of a child go past the edge of its parent
+// let the ground of the child, and of its own children, out too (ztk#2578).
+test "ttk2: only the shadow of a child goes past the edge of its frame" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\. configure -background white
+        \\ztk::style add {
+        \\    Frame.room { background: white }
+        \\    Frame.child { background: #ff0000; box-shadow: 0px 0px 0px 20px #0000ff }
+        \\    Frame.inner { background: #00ff00 }
+        \\}
+        \\frame .room; ztk::class .room add room
+        \\frame .room.c; ztk::class .room.c add child
+        \\frame .room.c.i; ztk::class .room.c.i add inner
+        \\place .room -x 40 -y 40 -width 100 -height 60
+        \\place .room.c -x 0 -y 20 -width 160 -height 20
+        \\place .room.c.i -x 0 -y 0 -width 160 -height 10
+        \\wm geometry . 200x140
+        \\update
+    );
+    const img = h.head.image(h.win).?;
+    const at = struct {
+        fn f(i: @TypeOf(img), x: usize, y: usize) [3]u8 {
+            return i.pixels[(y * i.width + x) * 4 ..][0..3].*;
+        }
+    }.f;
+    const red = [3]u8{ 0xff, 0, 0 };
+    const green = [3]u8{ 0, 0xff, 0 };
+    const blue = [3]u8{ 0, 0, 0xff };
+    // Inside the frame, that ends at x = 140: the child and its child.
+    try t.expectEqual(green, at(img, 135, 65));
+    try t.expectEqual(red, at(img, 135, 75));
+    // The child goes past the right edge, so nothing of it shows there,
+    // also not the part of its shadow that lies under it. At the left
+    // edge the shadow reaches 20 px out of the frame.
+    const white = [3]u8{ 0xff, 0xff, 0xff };
+    for ([_]usize{ 145, 155 }) |x| for ([_]usize{ 50, 65, 75, 90 }) |y| try t.expectEqual(white, at(img, x, y));
+    try t.expectEqual(blue, at(img, 25, 75));
+    // A child that `translate` moves over the edge ends there in the same
+    // way: its box in the layout is inside the frame.
+    _ = try h.eval(
+        \\ztk::style add { Frame.child { translate: 60px 0px } }
+        \\place configure .room.c -width 100; update
+    );
+    const moved = h.head.image(h.win).?;
+    try t.expectEqual(red, at(moved, 135, 75));
+    try t.expectEqual(blue, at(moved, 90, 75));
+    for ([_]usize{ 145, 155 }) |x| for ([_]usize{ 50, 65, 75, 90 }) |y| try t.expectEqual(white, at(moved, x, y));
 }
 
 // A heading of a treeview draws a divider between two columns, and none

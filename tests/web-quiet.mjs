@@ -6,7 +6,9 @@
 //
 // Checks also that the WebGL 2 renderer asks for the quads as often for a
 // frame with many meshes as for a frame with few (ztk#2562): each call of
-// `ztk_quads` builds the quads of the whole scene again.
+// `ztk_quads` builds the quads of the whole scene again. A frame that
+// changes in many boxes builds and uploads its scene one time as well
+// (ztk#2572), and draws all its meshes in each box.
 // Use: node tests/web-quiet.mjs
 // Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
@@ -40,26 +42,37 @@ for (const name of ["ztk_layer_rect", "ztk_layer_image", "ztk_layers", "ztk_popu
   if (src.includes(name) && !quiet.has(name)) { console.log(`FAIL: ${name} is not in quiet`); failed++; }
 }
 // Draws one frame of N meshes with the renderer of web/ztk.js, on a WebGL
-// context and exports that do nothing, and gives the calls of `ztk_quads`
-// and the count of the meshes that it drew.
+// context and exports that do nothing, and gives the calls of `ztk_quads`,
+// the count of the meshes that it drew, and the uploads. The first frame
+// draws all, and with BOXES the second one draws in that many boxes.
 const renderer = await import("data:text/javascript," + encodeURIComponent(src.replace('"./webgpu.js"', '"data:text/javascript,export const createWebGPU = null"') + "\nexport { webgl2 };"));
-function meshes(n) {
-  let calls = 0, drawn = 0;
+function meshes(n, boxes = 0) {
+  let calls = 0, drawn = 0, uploads = 0, scissors = 0, first = true;
   const memory = new WebAssembly.Memory({ initial: 16 });
   const runs = 1024, verts = 65536, quads = 131072;
   // Run i is the mesh in quad i, with 3 vertices from 3 * i.
   new Uint32Array(memory.buffer, runs, n * 3).set(Array.from({ length: n }, (_, i) => [i, i * 3, 3]).flat());
   const known = {
     memory, ztk_quads: () => { calls++; return quads; }, ztk_mesh_runs: () => n, ztk_mesh_run_ptr: () => runs,
-    ztk_mesh_verts: () => verts, ztk_mesh_vert_count: () => n * 3, ztk_damage: () => -1, ztk_clear_color: () => 0,
+    ztk_mesh_verts: () => verts, ztk_mesh_vert_count: () => n * 3, ztk_damage: () => (first ? -1 : boxes), ztk_clear_color: () => 0,
   };
   const ex = new Proxy(known, { get: (o, k) => o[k] ?? (() => 0) });
-  const gl = new Proxy({ TRIANGLES: 4, drawArrays: (mode) => { if (mode === 4) drawn++; }, getProgramParameter: () => true, getShaderParameter: () => true }, { get: (o, k) => o[k] ?? (/^[A-Z]/.test(String(k)) ? 1 : () => ({})) });
-  renderer.webgl2({ getContext: () => gl, addEventListener() {} }, ex).draw(n, 100, 100);
-  return { calls, drawn };
+  const gl = new Proxy({ TRIANGLES: 4, drawArrays: (mode) => { if (mode === 4) drawn++; }, bufferData: () => { uploads++; }, scissor: () => { scissors++; }, getProgramParameter: () => true, getShaderParameter: () => true }, { get: (o, k) => o[k] ?? (/^[A-Z]/.test(String(k)) ? 1 : () => ({})) });
+  const page = renderer.webgl2({ getContext: () => gl, addEventListener() {} }, ex);
+  uploads = 0;
+  page.draw(n, 100, 100);
+  if (boxes) {
+    first = false;
+    calls = drawn = uploads = 0;
+    page.draw(n, 100, 100);
+  }
+  return { calls, drawn, uploads, scissors };
 }
 const few = meshes(2), many = meshes(100);
 if (few.drawn !== 2 || many.drawn !== 100) { console.log(`FAIL: the renderer drew ${few.drawn} of 2 and ${many.drawn} of 100 meshes`); failed++; }
 if (many.calls !== few.calls) { console.log(`FAIL: a frame calls ztk_quads ${few.calls} times for 2 meshes and ${many.calls} times for 100`); failed++; }
-console.log(failed ? `${failed} failed` : "ok: the frame loop calls only quiet exports, and the quads once for all meshes");
+const one = meshes(10, 1), more = meshes(10, 16);
+if (more.scissors !== 16 || more.drawn !== 160) { console.log(`FAIL: a frame of 16 boxes and 10 meshes drew ${more.scissors} boxes and ${more.drawn} meshes, not 160`); failed++; }
+if (more.uploads !== one.uploads || more.calls !== one.calls) { console.log(`FAIL: a frame makes ${one.uploads} uploads for 1 box and ${more.uploads} for 16, and calls ztk_quads ${one.calls} and ${more.calls} times`); failed++; }
+console.log(failed ? `${failed} failed` : "ok: the frame loop calls only quiet exports, and builds and uploads a scene once");
 process.exit(failed ? 1 : 0);

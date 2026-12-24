@@ -554,6 +554,8 @@ pub const Vulkan = struct {
     image_mem: c.VkDeviceMemory = null,
     image_view: c.VkImageView = null,
     image_staging: Buffer = .{},
+    /// The rows of `image_image`: the image page grows (`ImagePage.grow`).
+    image_rows: u32 = atlas_size,
     image_generation: ?u32 = null,
     /// A texture for each external image of the atlas (`text/external.zig`),
     /// each with a descriptor set of its own: the set of the atlas with the
@@ -1636,11 +1638,51 @@ pub const Vulkan = struct {
         try check(v.dfn.vkBeginCommandBuffer.?(v.cmd, &bi));
     }
 
+    /// Makes the image of the image page follow its rows. Call it before
+    /// the command buffer begins. It waits for the device, as an image of
+    /// a frame before cannot go away under it; the page grows at most two
+    /// times.
+    fn growImagePage(v: *Vulkan, rows: u32) !void {
+        if (rows <= v.image_rows) return;
+        _ = v.dfn.vkDeviceWaitIdle.?(v.device);
+        var image: c.VkImage = null;
+        var mem: c.VkDeviceMemory = null;
+        try v.createImage(atlas_size, rows, c.VK_FORMAT_R8G8B8A8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, &image, &mem);
+        errdefer {
+            v.dfn.vkDestroyImage.?(v.device, image, null);
+            v.dfn.vkFreeMemory.?(v.device, mem, null);
+        }
+        const view = try v.createView(image, c.VK_FORMAT_R8G8B8A8_UNORM);
+        errdefer v.dfn.vkDestroyImageView.?(v.device, view, null);
+        var staging: Buffer = .{};
+        try v.createBuffer(&staging, @as(u64, atlas_size) * rows * 4, c.VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+        v.destroyBuffer(&v.image_staging);
+        v.dfn.vkDestroyImageView.?(v.device, v.image_view, null);
+        v.dfn.vkDestroyImage.?(v.device, v.image_image, null);
+        v.dfn.vkFreeMemory.?(v.device, v.image_mem, null);
+        v.image_image = image;
+        v.image_mem = mem;
+        v.image_view = view;
+        v.image_staging = staging;
+        v.image_rows = rows;
+        v.image_generation = null;
+        const info: c.VkDescriptorImageInfo = .{ .sampler = null, .imageView = view, .imageLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        var wr = zero(c.VkWriteDescriptorSet, c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET);
+        wr.dstSet = v.desc_set;
+        wr.dstBinding = 1;
+        wr.descriptorCount = 1;
+        wr.descriptorType = c.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+        wr.pImageInfo = &info;
+        v.dfn.vkUpdateDescriptorSets.?(v.device, 1, &wr, 0, null);
+    }
+
     /// Uploads the pages of the atlas when their generation changed since
     /// the last upload: the coverage page and the RGBA image page.
     fn syncAtlas(v: *Vulkan, atlas: *const Atlas) void {
-        v.syncPage(v.atlas_image, &v.atlas_staging, &v.atlas_generation, atlas.generation, atlas.page());
-        v.syncPage(v.image_image, &v.image_staging, &v.image_generation, atlas.images.generation, atlas.imagePage());
+        v.syncPage(v.atlas_image, &v.atlas_staging, &v.atlas_generation, atlas.generation, atlas.page(), atlas_size);
+        const page = atlas.imagePage();
+        const rows = @min(atlas.images.rowCount(), v.image_rows);
+        v.syncPage(v.image_image, &v.image_staging, &v.image_generation, atlas.images.generation, page[0 .. @as(usize, rows) * atlas_size * 4], rows);
         v.recordExtUploads();
     }
 
@@ -1997,7 +2039,7 @@ pub const Vulkan = struct {
         }
     }
 
-    fn syncPage(v: *Vulkan, image: c.VkImage, staging: *Buffer, seen: *?u32, generation: u32, page: []const u8) void {
+    fn syncPage(v: *Vulkan, image: c.VkImage, staging: *Buffer, seen: *?u32, generation: u32, page: []const u8, rows: u32) void {
         if (seen.*) |g| if (g == generation) return;
         if (page.len == 0) {
             // No page yet: give the image a defined layout so that the shader can read it.
@@ -2010,7 +2052,7 @@ pub const Vulkan = struct {
         v.barrier(image, if (first) c.VK_IMAGE_LAYOUT_UNDEFINED else c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, c.VK_ACCESS_TRANSFER_WRITE_BIT, c.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT | c.VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT);
         var region = std.mem.zeroes(c.VkBufferImageCopy);
         region.imageSubresource = .{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1 };
-        region.imageExtent = .{ .width = atlas_size, .height = atlas_size, .depth = 1 };
+        region.imageExtent = .{ .width = atlas_size, .height = rows, .depth = 1 };
         v.dfn.vkCmdCopyBufferToImage.?(v.cmd, staging.buf, image, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
         v.barrier(image, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, c.VK_ACCESS_TRANSFER_WRITE_BIT, c.VK_ACCESS_SHADER_READ_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT, c.VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         seen.* = generation;
@@ -2255,6 +2297,9 @@ pub const Vulkan = struct {
         const r1 = host.nowUs();
         v.stats.upload_us = r1 - r0;
         v.stats.quad_bytes = need;
+        // With no memory for it, the draw goes on with the rows that the
+        // image has, as with Metal and D3D12 (`syncAtlas`).
+        v.growImagePage(atlas.images.rowCount()) catch {};
         v.copyExtBuffers();
         try v.begin();
         if (v.query_pool != null) {
