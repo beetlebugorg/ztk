@@ -274,8 +274,8 @@ pub const App = struct {
     dispatch: dispatch.State = .{},
     /// Counts up when a compact of the interpreter makes compiled scripts invalid.
     script_gen: u32 = 0,
-    /// True while `runScript` runs one top-level command.
-    script_top: bool = false,
+    /// The top-level command that `runScript` runs now.
+    script_top: ?*const ztcl.interp.Script = null,
     /// True while the App is deleted: no Destroy binding runs.
     closing: bool = false,
     /// The state of the dialog that asks for a capability (capask.zig),
@@ -3135,7 +3135,7 @@ pub const App = struct {
             var again = false;
             for (s.cmds, 0..) |*c, i| {
                 var one: ztcl.interp.Script = .{ .cmds = s.cmds[i .. i + 1] };
-                app.script_top = true;
+                app.script_top = &one;
                 // The collector runs only inside a scan range, as in
                 // `Interp.evalTop` of the ztcl runner (ztk#1462). The range
                 // holds this frame, so `src` and `s` stay live. It ends
@@ -3143,7 +3143,7 @@ pub const App = struct {
                 it.enterHost();
                 const done = evalTopCommand(it, &one);
                 it.leaveHost();
-                app.script_top = false;
+                app.script_top = null;
                 if (try done) return;
                 if (app.loop.parked != null) {
                     const end = @intFromPtr(c.text.ptr) + c.text.len - @intFromPtr(src.ptr);

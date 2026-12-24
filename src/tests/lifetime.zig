@@ -392,6 +392,27 @@ test "compact M-F: a top-level vwait compacts, and its memory stays flat" {
     try t.expectEqualStrings("", try h.eval("trace info variable ::done"));
 }
 
+// ztcl compiles a loop at the top of a script, and its body then has no level
+// of its own. So a `vwait` in it passed for one of the script itself, which
+// waits after its command: the loop went on, and the wait never came.
+test "compact: vwait in a loop of a script waits in place" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.app.runScript(
+        \\set log {}
+        \\proc in {} { set ::v 0; after 5 {set ::v 1} }
+        \\foreach i {1 2} { in; vwait ::v; lappend log foreach$v }
+        \\for {set i 0} {$i < 1} {incr i} { in; vwait ::v; lappend log for$v }
+        \\set i 1
+        \\while {$i} { set i 0; in; vwait ::v; lappend log while$v }
+        \\lmap i 1 { in; tkwait variable ::v; lappend log lmap$v }
+        \\if 1 { in; vwait ::v; lappend log if$v }
+        \\in; vwait ::v; lappend log top$v
+    );
+    try t.expectEqualStrings("foreach1 foreach1 for1 while1 lmap1 if1 top1", try h.eval("set log"));
+}
+
 test "compact: vwait in a body or a proc still waits in place" {
     var h: Harness = undefined;
     try h.init();
