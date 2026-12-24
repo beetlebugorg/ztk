@@ -203,6 +203,42 @@ test "style: a width media query follows a resize of the window" {
     try expectBg(&h, ".t.f", "#111111");
 }
 
+test "style: a width media query lays the window out at the same resize" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {@media (max-width: 300px) { .wide { display: none } .small { font-size: 40px } }}
+        \\frame .a -width 400 -height 10
+        \\label .b -text wide; ztk::class .b add wide
+        \\label .c -text small; ztk::class .c add small
+        \\frame .f; label .f.l -text wide; ztk::class .f.l add wide; pack .f.l
+        \\pack .a .b .c .f
+        \\update
+        \\proc say {} { list [winfo width .] [winfo ismapped .b] [winfo ismapped .f.l] [expr {[winfo height .c] > 40}] }
+    );
+    // The window starts with the width that its widgets ask for.
+    try t.expectEqualStrings("400 1 1 0", try h.eval("say"));
+    try t.expectEqualStrings("280 0 0 1", try h.eval("wm geometry . 280x300; update; say"));
+    try t.expectEqualStrings("500 1 1 0", try h.eval("wm geometry . 500x300; update; say"));
+    try t.expectEqualStrings("300 0 0 1", try h.eval("wm geometry . 300x300; update; say"));
+    try t.expectEqualStrings("400 1 1 0", try h.eval("wm geometry . {}; update; say"));
+}
+
+test "style: a width media query that changes the width of the window comes to an end" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // At 400 the rule hides the wide frame, and with no wide frame the
+    // window has 100 and the rule does not match.
+    _ = try h.eval(
+        \\ztk::style add {@media (min-width: 300px) { .wide { display: none } }}
+        \\frame .a -width 100 -height 10; frame .b -width 400 -height 10; ztk::class .b add wide
+        \\pack .a .b; update; update
+    );
+    try t.expectEqualStrings("1", try h.eval("winfo ismapped .a"));
+}
+
 test "style: pointer coarse follows the touch screen of the backend" {
     var h: Harness = undefined;
     try h.init();
@@ -285,7 +321,7 @@ test "style: load needs a style folder and stays inside it" {
     // A network share is outside, on each system. A backslash is a
     // separator only on Windows: elsewhere it is a byte of a name.
     try t.expectEqualStrings("file \"//host/share/a.css\" is outside the style folder", try h2.evalError("ztk::style load //host/share/a.css"));
-    if (comptime @import("builtin").os.tag == .windows) try t.expectEqualStrings("file \"\\\\host\\share\\a.css\" is outside the style folder", try h2.evalError("ztk::style load {\\\\host\\share\\a.css}"));
+    if (comptime @import("builtin").os.tag == .windows) try t.expectEqualStrings("file \"\\host\\share\\a.css\" is outside the style folder", try h2.evalError("ztk::style load {\\\\host\\share\\a.css}"));
     _ = try h2.eval("ztk::style load x.css; frame .f");
     try expectBg(&h2, ".f", "#0a0b0c");
     // ztk#952: the full path of a file of the folder, as a script makes

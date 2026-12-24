@@ -2288,13 +2288,14 @@ pub const App = struct {
         _ = layout.run(top);
         app.stats.end(.layout, wall.*());
         app.fitTop(top, on.wms);
+        top.dirty.style = false;
+        top.dirty.measure = false;
+        top.dirty.layout = false;
+        // A rule of the new width marks the window for the layout below.
         app.mediaCheck(top, on.wms);
         // A live region whose text changed is spoken (ztk#2466).
         if (app.a11y_log.live_widgets > 0) @import("a11y.zig").checkLive(app, top, on.win);
         app.syncMinSize(top, on.wms, on.win);
-        top.dirty.style = false;
-        top.dirty.measure = false;
-        top.dirty.layout = false;
         // The widgets in the title bar: a new room lays out again below.
         @import("titlebar_content.zig").sync(app, top);
         app.reportGeometry(top);
@@ -2309,10 +2310,10 @@ pub const App = struct {
         while ((top.dirty.measure or top.dirty.layout) and passes < max_relayouts) : (passes += 1) {
             _ = layout.run(top);
             app.fitTop(top, on.wms);
-            app.mediaCheck(top, on.wms);
-            app.syncMinSize(top, on.wms, on.win);
             top.dirty.measure = false;
             top.dirty.layout = false;
+            app.mediaCheck(top, on.wms);
+            app.syncMinSize(top, on.wms, on.win);
             app.reportGeometry(top);
             on = app.shownTop(top) orelse return false;
         }
