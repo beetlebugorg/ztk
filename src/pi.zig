@@ -1708,6 +1708,14 @@ fn cmdGpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
         if (argv.len == 3) ztk.cpu.gpu_kinds = @intFromFloat(std.math.clamp(try i.real(argv[2]), 0, 0xffff_ffff));
         return .{ .str = try std.fmt.allocPrint(i.alloc(), "{d}", .{ztk.cpu.gpu_kinds}) };
     }
+    if (argv.len == 3 and std.mem.eql(u8, try i.str(argv[1]), "meshtest")) {
+        // The speed of the V3D with the triangles of a map.
+        _ = ztk.gpu.claim() orelse return .{ .str = "error {the GPU is busy or off}" };
+        defer ztk.gpu.release();
+        var out: [600]u8 = undefined;
+        const data = try ztk.image.binaryBytes(i, argv[2]);
+        return .{ .str = try i.alloc().dupe(u8, @import("render/gpu/meshtest.zig").run(fb, data, &out)) };
+    }
     if (argv.len == 3) return i.wrongArgs("tclos::gpu ?on|off|blendtest|reset|kinds ?MASK??");
     if (argv.len == 2) {
         const w = try i.str(argv[1]);
