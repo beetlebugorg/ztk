@@ -562,7 +562,7 @@ pub const Builder = struct {
         return r;
     }
 
-    const Clips = struct { clip: [4]f32, wide: [4]f32 };
+    pub const Clips = struct { clip: [4]f32, wide: [4]f32 };
 
     pub fn init(gpa: std.mem.Allocator, scene: *Scene, scale: f32) Builder {
         const all: [4]f32 = .{ 0, 0, @floatFromInt(scene.width), @floatFromInt(scene.height) };
@@ -716,6 +716,23 @@ pub const Builder = struct {
         b.clips[b.n_clips] = .{ .clip = b.clip, .wide = b.wide };
         b.n_clips += 1;
         b.wide = intersect(outer, b.deviceRect(r));
+    }
+
+    /// Puts both clips on one rectangle in device pixels, or in the units
+    /// of a node, for content that has no widget around it (the items of a
+    /// canvas). Gives the clips before, for `restoreClips`. A shadow in
+    /// content that sets `clip` alone keeps the old `wide`.
+    pub fn setClip(b: *Builder, rect: [4]f32) Clips {
+        defer {
+            b.clip = rect;
+            b.wide = rect;
+        }
+        return .{ .clip = b.clip, .wide = b.wide };
+    }
+
+    pub fn restoreClips(b: *Builder, old: Clips) void {
+        b.clip = old.clip;
+        b.wide = old.wide;
     }
 
     pub fn popClip(b: *Builder) void {
