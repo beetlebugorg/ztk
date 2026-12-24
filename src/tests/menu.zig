@@ -332,10 +332,10 @@ test "menu: the tap that opens a cascade over its parent picks no entry of it" {
     try t.expect(md.cascadeOf(h.app.find(".m").?) == c);
     const r = md.rect(c);
     try t.expect(r.x < 130 and r.x + r.w > 130 and r.y < 32);
-    try h.expect("set log", "");
+    try t.expectEqualStrings("", try h.eval("set log"));
     // The next tap is of an entry that the person saw.
     _ = try h.eval(tap);
-    try h.expect("set log", "first");
+    try t.expectEqualStrings("first", try h.eval("set log"));
 }
 
 test "menu: a drawn menu fades in" {
