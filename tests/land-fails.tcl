@@ -54,6 +54,18 @@ check "a failed test: a new line" [land::newFails $dir B [file join $dir named.l
 # No lines of main for the check: no new line.
 check "no lines of main" [land::newFails $dir B [file join $dir more.log] $wt site] {}
 
+# The lines above the failed command carry what a test wrote on stderr, so
+# the comment shows the finding and not only that a test wrote (ztk#2568).
+write stderr.log "thread 'test a' wrote on stderr:\nwarning: a glyph missed\n\nerror: the following build command failed:\nfailed command: ./.zig-cache/o/H/test --seed=0x1\nland: the tests passed, and a test wrote on stderr\n"
+check "stderr lines above the failed command" [land::stderrNote [file join $dir stderr.log]] "thread 'test a' wrote on stderr:\nwarning: a glyph missed\n\nerror: the following build command failed:"
+write clean.log "ok\nall passed\n"
+check "no failed command: no lines" [land::stderrNote [file join $dir clean.log]] {}
+# The table shows the lines of a check that stopped the land, below it.
+set srows [list [list unit fail 12 "a test wrote on stderr" "thread 'test a' wrote on stderr:\nwarning: a glyph missed"]]
+check "the table shows the stderr lines" [string match "*<details>*the lines above the failed command*thread 'test a' wrote on stderr:*warning: a glyph missed*</details>*" [land::table $srows {}]] 1
+# A check that fails on main too is not the author's finding: no lines.
+check "a check on main too shows no stderr lines" [string match "*<details>*" [land::table $srows unit]] 0
+
 # A quiet file selects no area, also after a run set the flag quiet.
 foreach flag {0 1} {
     set ::land::quiet $flag
@@ -158,6 +170,15 @@ land::publish [handoff h2 $good]
 check "the checked tree: the push" [exec git -C $bare rev-parse main^{tree}] $good
 check "the commit stays as its author made it" [exec git -C $bare rev-parse main] $topic
 check "the branch is gone" [catch {exec git -C $bare rev-parse -q --verify land/topic}] 1
+
+# The real forward refuses a tip one commit behind main, with the sentence
+# that tells the author what to do. The stub above never runs the real
+# forward, so this case keeps that sentence honest (Josephine, ztk#2568).
+# main is $topic now, so $base is one commit behind it.
+set want "bring land/behind onto the newest main [string range $topic 0 9], sign your commits, and push land/ again"
+check "behind main: landable names the fix" [land::landable [list [item $base land/behind]] $topic] $want
+check "behind main: forward refuses with that sentence" [list [catch {land::forward $repo [list [item $base land/behind]] $topic} e] $e] [list 1 $want]
+check "behind main: no push" [exec git -C $bare rev-parse main] $topic
 
 # A tip of tools/land-hold.txt of origin/main does not land; a new tip
 # of the same name does.

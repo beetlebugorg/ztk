@@ -511,12 +511,17 @@ proc land::runChecks {wt names wrap logs {stop {}}} {
         set secs [expr {[clock seconds] - $t0}]
         set state [expr {$code ? "fail" : "ok"}]
         set note ""
+        set detail ""
         if {$code} {
             # The last line of the log says why.
             set f [open $log]
             set lines [split [string trimright [read $f]] \n]
             close $f
             set note [string range [lindex $lines end] 0 119]
+            # The lines above the failed command go in the comment, so
+            # the author reads what a test wrote on stderr and not only
+            # that it wrote (ztk#2568).
+            set detail [stderrNote $log]
         }
         puts [format "%-5s %-12s %4d s  %s" $state $n $secs $note]
         if {$n eq "build" && $secs > 300} {
@@ -528,7 +533,7 @@ proc land::runChecks {wt names wrap logs {stop {}}} {
             puts "land: the build took $secs s: a miss of the cache? .zig-cache -> $to ($size MB); the slot sets ZIG_LOCAL_CACHE_DIR"
         }
         flush stdout
-        lappend out [list $n $state $secs $note]
+        lappend out [list $n $state $secs $note $detail]
         # A failed build leaves no program for the other checks.
         if {$n eq "build" && $code} break
         # A check that passes on main and has no fixer fails the land: the
@@ -649,6 +654,26 @@ proc land::summary {line} {
         || [regexp {^\d+ passed; \d+ skipped; \d+ failed\.?$} $line]}
 }
 
+# The output above the failed command of a log: up to the ten lines above
+# the first "failed command:", with blank edges dropped. The unit check
+# fails the land when the tests pass but a test writes on stderr, since
+# the build runner reports that as a failed command (src/tests/README.md).
+# These lines carry what the test wrote, so the comment shows the finding
+# and not only that a test wrote on stderr (ztk#2568).
+proc land::stderrNote {log} {
+    if {![file exists $log]} {return ""}
+    set f [open $log]
+    set lines [split [string trimright [read $f]] \n]
+    close $f
+    set at [lsearch -regexp $lines {^failed command: }]
+    if {$at < 0} {return ""}
+    set from [expr {$at - 10 < 0 ? 0 : $at - 10}]
+    set out [lrange $lines $from $at-1]
+    while {[llength $out] && [string trim [lindex $out 0]] eq ""} {set out [lrange $out 1 end]}
+    while {[llength $out] && [string trim [lindex $out end]] eq ""} {set out [lrange $out 0 end-1]}
+    join $out \n
+}
+
 # LINE with the parts that change from run to run made fixed: a hash, a
 # time, a temp file or folder, a size in bytes, an address, and a
 # folder named by numbers.
@@ -686,16 +711,23 @@ proc land::linkCache {wt cache} {
 }
 
 # The table of the checks of a run, and the checks that fail on main too.
+# A check that stops the land and has lines above its failed command gets
+# those lines below the table, so the author reads the finding.
 proc land::table {rows onMain} {
     set text "| Check | State | Time | Note |\n|---|---|---|---|\n"
+    set details ""
     foreach r $rows {
-        lassign $r n state s note
+        lassign $r n state s note detail
         if {$n in $onMain} {set state "fail, on main too"}
         append text "| $n | $state | $s s | [string map {| /} $note] |\n"
+        if {$detail ne "" && $n ni $onMain} {
+            append details "\n<details><summary>$n: the lines above the failed command</summary>\n\n```\n$detail\n```\n\n</details>\n"
+        }
     }
     if {[llength $onMain]} {
         append text "\nThese checks fail on main too, so they do not stop the land: [join $onMain {, }].\n"
     }
+    append text $details
     return $text
 }
 
