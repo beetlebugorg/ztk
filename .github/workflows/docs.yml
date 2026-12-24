@@ -4,7 +4,9 @@ name: Docs
 # nothing: it uses the ztk program and web files of the release
 # ZTK_VERSION, the ztcl program and ztcl.mjs of the release ZTCL_VERSION, and
 # the Flight Manual action at its release, which runs the release binary.
-# The site documents the release.
+# The site documents the release. The two versions are in docs/release.txt:
+# a release moves them with a change of the docs alone, and the fast path
+# of the lander can land it. The workflow stays the same.
 on:
   push:
     branches: [main]
@@ -34,10 +36,6 @@ on:
       - "tests/site-demos.mjs"
   workflow_dispatch:
 
-env:
-  # The releases that build the site. Move them with each release.
-  ZTK_VERSION: 1.0.0-beta.29
-  ZTCL_VERSION: 1.0.0-beta.29
 permissions:
   contents: read
 
@@ -58,6 +56,14 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
+      # ZTK_VERSION and ZTCL_VERSION, the releases that build the site,
+      # each on a line NAME=VERSION. The file has these two lines only.
+      - name: Read the releases of the site
+        run: |
+          f=docs/release.txt v='[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?'
+          grep -qxE "ZTK_VERSION=$v" "$f" && grep -qxE "ZTCL_VERSION=$v" "$f" && [ "$(wc -l < "$f")" -eq 2 ] ||
+            { echo "::error file=$f::two lines, ZTK_VERSION=VERSION and ZTCL_VERSION=VERSION"; exit 1; }
+          cat "$f" >> "$GITHUB_ENV"
       # tools/pictures.py makes the pictures of the docs.
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
