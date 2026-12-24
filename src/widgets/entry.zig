@@ -2205,6 +2205,27 @@ fn wordTarget(w: *Widget, step: edit_mod.Edit.Step, extend: bool) usize {
     return e.target(step);
 }
 
+/// Sets the end of the selection that stays when it goes to `to`, before the
+/// insert cursor moves. With no selection that is the insert cursor. Else a
+/// classic entry keeps the end that is farther from `to` (`selection adjust`
+/// of Tk), and a ttk entry the end of `ttk::entry::ExtendTo`.
+fn holdEnd(w: *Widget, to: usize) void {
+    const e = &dataOf(w).edit;
+    if (!e.hasSelection()) {
+        e.anchor = e.caret;
+        return;
+    }
+    const first = e.sel_first;
+    const last = e.sel_last;
+    if (w.class.ttk) {
+        e.anchor = if (to < first or (e.caret == first and to <= last)) last else first;
+    } else if (to < (first + last) / 2) {
+        e.anchor = last;
+    } else if (to > (first + last + 1) / 2) {
+        e.anchor = first;
+    } else if (e.anchor != first and e.anchor != last) e.anchor = first;
+}
+
 fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     app.enter();
@@ -2298,7 +2319,10 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                     e.caret = idx;
                 } else e.moveTo(idx, true);
             },
-            .extend => if (!w.state.disabled) e.moveTo(idx, true),
+            .extend => if (!w.state.disabled) {
+                holdEnd(w, idx);
+                e.moveTo(idx, true);
+            },
             .word => {
                 const r = e.wordAt(charAtX(w, x));
                 e.select(r[0], r[1]);
@@ -2324,8 +2348,10 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 app.ensureStyle(w);
                 if (try spinbox.pointer(w, true, false, false, x, y)) return Value.empty;
             }
+            const caret = e.caret;
             e.select(0, e.len());
-            e.caret = e.len();
+            // The key keeps the insert cursor, and a third click does not.
+            e.caret = if (act == .selectall) caret else e.len();
             d.typing = false;
             exportSel(w);
         },
@@ -2343,9 +2369,7 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 std.meta.stringToEnum(edit_mod.Edit.Step, how) orelse return Value.empty;
             const extend = std.mem.eql(u8, try it.str(argv[4]), "1");
             const to = wordTarget(w, step, extend);
-            // With no selection, a select key starts at the insert cursor,
-            // as `tk::EntryKeySelect` does.
-            if (extend and !e.hasSelection()) e.anchor = e.caret;
+            if (extend) holdEnd(w, to);
             e.moveTo(to, extend);
             d.typing = false;
         },
@@ -2575,18 +2599,29 @@ const win_bindings =
     \\bind TAG <Shift-Key-Insert> {event generate %W <<Paste>>}
 ;
 
-/// The keys of Emacs that each entry of Tk has on X11 (ztk#2503), for
-/// Linux. macOS has its own, and on Windows they mean other things.
+/// The keys of Emacs that each entry of Tk has on X11 (ztk#2503), and those
+/// of the selection and the clipboard, for Linux. macOS has its own, and on Windows they mean other things.
 const linux_bindings =
     \\bind TAG <Control-Key-b> {::ztk::priv::entry emacs %W b}
     \\bind TAG <Control-Key-f> {::ztk::priv::entry emacs %W f}
     \\bind TAG <Control-Key-d> {::ztk::priv::entry emacs %W d}
     \\bind TAG <Control-Key-h> {::ztk::priv::entry emacs %W h}
     \\bind TAG <Control-Key-k> {::ztk::priv::entry emacs %W k}
+    \\bind TAG <Control-Shift-Key-Left> {::ztk::priv::entry move %W prev_word 1}
+    \\bind TAG <Control-Shift-Key-Right> {::ztk::priv::entry move %W next_word 1}
+    \\bind TAG <Control-Key-A> {::ztk::priv::entry move %W line_start 1}
+    \\bind TAG <Control-Key-E> {::ztk::priv::entry move %W line_end 1}
+    \\bind TAG <Control-Key-B> {::ztk::priv::entry move %W left 1}
+    \\bind TAG <Control-Key-F> {::ztk::priv::entry move %W right 1}
+    \\bind TAG <Shift-Key-Delete> {event generate %W <<Cut>>}
+    \\bind TAG <Control-Key-Insert> {event generate %W <<Copy>>}
+    \\bind TAG <Shift-Key-Insert> {event generate %W <<Paste>>}
 ;
 
 /// The other keys of Emacs, of the classic entry and spinbox only.
 const linux_classic_bindings =
+    \\bind TAG <Control-Key-space> {%W selection from insert}
+    \\bind TAG <Control-Shift-Key-space> {%W selection adjust insert}
     \\bind TAG <Control-Key-t> {::ztk::priv::entry emacs %W t}
     \\bind TAG <Meta-Key-b> {::ztk::priv::entry emacs %W M-b}
     \\bind TAG <Meta-Key-f> {::ztk::priv::entry emacs %W M-f}

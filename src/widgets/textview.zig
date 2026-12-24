@@ -468,8 +468,9 @@ pub const Gap = struct { pos: Pos, after: bool };
 /// TextClosestGap of text.tcl: a point on the far half of a character gives
 /// the place after it, with `after`. A point right of the text of a
 /// display line gives the end of that line, where Tk gives the start of the
-/// next line (docs/differences.md).
-pub fn closestGap(w: *Widget, x: i64, y: i64) Gap {
+/// next line (docs/differences.md). A `drag` takes the last letter of a line
+/// that wraps inside a word: the place after it is the start of the next line.
+pub fn closestGap(w: *Widget, x: i64, y: i64, drag: bool) Gap {
     const p = nearest(w, x, y);
     const at: Gap = .{ .pos = p, .after = false };
     const d = text.data(w);
@@ -481,7 +482,8 @@ pub fn closestGap(w: *Widget, x: i64, y: i64) Gap {
     const pl = place(w, p, a) orelse return at;
     const next = d.buf.nextCluster(p);
     const end = pl.ch + (next.ch -| p.ch);
-    if (next.line != p.line or (end >= pl.dl.c1 and pl.dl.c1 < pl.dl.n)) return at;
+    if (next.line != p.line) return at;
+    if (end >= pl.dl.c1 and pl.dl.c1 < pl.dl.n and (!drag or ztcl.ucd.isSpace(d.buf.charAt(p)))) return at;
     const xoff: i64 = @intFromFloat(@round(d.vx.pos));
     const px = x - c.x + xoff;
     // The cursor places before and after the character. The one after it is

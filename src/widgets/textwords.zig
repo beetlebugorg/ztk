@@ -195,9 +195,11 @@ pub fn left(w: *Widget, p: Pos) !Pos {
 /// The stop of a move to the word after `p`. `select` is the move with
 /// Shift.
 pub fn right(w: *Widget, p: Pos, select: bool) !Pos {
-    const last = text.data(w).buf.last();
-    if (select and w.app.it.tcl9()) return try forward(w, p, .segment_end) orelse last;
-    return try nextWord(w, p) orelse last;
+    const buf = text.data(w).buf;
+    // With no next word, a selection takes the last newline too.
+    const none = if (select) buf.end() else buf.last();
+    if (select and w.app.it.tcl9()) return try forward(w, p, .segment_end) orelse none;
+    return try nextWord(w, p) orelse none;
 }
 
 /// The next word after `p`, or null when there is none.

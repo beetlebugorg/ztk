@@ -1828,3 +1828,20 @@ test "textw: Prior, Next, the paragraph keys, and Shift-Delete (ztk#2524)" {
         .{ "N [string repeat \"line of text\\n\" 40]; .t mark set insert 1.3; K Next; expr {[.t index insert] eq \"[lindex [split [.t index @0,0] .] 0].3\" && [.t compare insert > 5.0]}", "1" },
     });
 }
+
+test "textw: a drag takes the last letter of a line that wraps inside a word" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [text .t -wrap char -width 10 -height 3 -font TkFixedFont]; .t insert end abcdefghijklmno; update
+        \\proc to {part} {
+        \\    lassign [.t bbox 1.2] x0 y; lassign [.t bbox "1.0 display lineend"] x - w; incr y 4
+        \\    event generate .t <Button-1> -time [incr ::T 5000] -x [expr {$x0 + 1}] -y $y
+        \\    event generate .t <B1-Motion> -time $::T -x [expr {int($x + $w * $part)}] -y $y
+        \\    event generate .t <ButtonRelease-1> -time $::T
+        \\    .t tag ranges sel
+        \\}
+    );
+    try expectEvals(&h, &.{ .{ "to 0.2", "1.2 1.9" }, .{ "to 0.8", "1.2 1.10" } });
+}

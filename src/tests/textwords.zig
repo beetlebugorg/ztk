@@ -83,6 +83,7 @@ test "textwords: hidden text after the cursor, and a delete with no next word" {
         // With no character that shows after the cursor, it goes to the end.
         try expect(&h, "key <Control-Right>", "1.7");
         if (builtin.os.tag == .linux) try expect(&h, "cut", "ab");
+        try expect(&h, ".t tag remove h 1.0 end; .t delete 1.0 end; .t insert end ab; .t mark set insert 1.2; event generate .t <Control-Shift-Right>; list [.t index insert] [.t tag ranges sel]", "1.2 {1.2 2.0}");
     }
 }
 

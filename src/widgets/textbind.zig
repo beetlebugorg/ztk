@@ -310,7 +310,7 @@ fn wordEdge(buf: *const buffer.Buffer, p0: Pos, end: bool) Pos {
 /// puts the insert cursor at the point (TextSelectTo of text.tcl).
 fn selectTo(w: *Widget, x: i64, y: i64) void {
     const buf = text.data(w).buf;
-    const cur = textview.closestGap(w, x, y).pos;
+    const cur = textview.closestGap(w, x, y, true).pos;
     if (buf.getMark(anchor_mark) == null) setAnchor(w, cur, null);
     const mark = buf.getMark(anchor_mark).?;
     const anchor = mark.pos;
@@ -373,7 +373,7 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     } else .{ 0, 0 };
     switch (act) {
         .press => {
-            const gap = textview.closestGap(w, xy[0], xy[1]);
+            const gap = textview.closestGap(w, xy[0], xy[1], false);
             const p = gap.pos;
             drag = .{ .press_x = xy[0] };
             separator(w);
