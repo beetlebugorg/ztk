@@ -712,7 +712,9 @@ pub const Metal = struct {
         }
         for (ext.images.items, 0..) |im, i| {
             if (im.tex) |tex| {
-                if (ext.takeDirty(i) != null) m.showShared(im.id, tex) catch tex.refused.store(true, .release);
+                // A renderer that starts anew has no texture for one that did
+                // not change.
+                if (ext.takeDirty(i) != null or (m.extTexture(im.id) == null and !tex.refused.load(.monotonic))) m.showShared(im.id, tex) catch tex.refused.store(true, .release);
                 continue;
             }
             const have = m.extTexture(im.id) != null;
