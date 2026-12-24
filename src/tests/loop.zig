@@ -85,6 +85,30 @@ test "loop: idle entries run after the timers of the pass" {
     try t.expectEqualStrings("t i", try h.eval("set l"));
 }
 
+test "loop: update idletasks gives the sizes, and a picture only after a while" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 40 -height 30; pack .f; update");
+    h.head.advance(1000);
+    _ = try h.eval("update");
+    const before = h.app.frames;
+    // A script that asks for a size three times in a row, as a layout does.
+    try t.expectEqualStrings("50 60 70", try h.eval("lmap w {50 60 70} {.f configure -width $w; update idletasks; winfo width .f}"));
+    try t.expectEqual(before, h.app.frames);
+    // The picture comes with the next frame of the loop.
+    _ = try h.eval("update");
+    try t.expectEqual(before + 1, h.app.frames);
+    // A script that works for a while shows how far it is.
+    h.head.advance(60);
+    _ = try h.eval(".f configure -width 80; update idletasks");
+    try t.expectEqual(before + 2, h.app.frames);
+    // And the next one, soon after that picture, shows none.
+    _ = try h.eval(".f configure -width 90; update idletasks");
+    try t.expectEqualStrings("90", try h.eval("winfo width .f"));
+    try t.expectEqual(before + 2, h.app.frames);
+}
+
 test "loop: an idle entry that adds an idle entry" {
     var h: Harness = undefined;
     try h.init();

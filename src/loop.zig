@@ -503,6 +503,10 @@ fn cmdUpdate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         var round: u8 = 0;
         app.hold_maps = true;
         defer app.hold_maps = false;
+        // A script that asks for sizes several times in a row gets its
+        // geometry each time, and one picture.
+        app.no_picture = app.pictureSoon();
+        defer app.no_picture = false;
         while (round < 4) : (round += 1) {
             var ran = false;
             while (try app.loop.runIdle()) ran = true;

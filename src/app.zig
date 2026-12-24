@@ -319,6 +319,12 @@ pub const App = struct {
     capture: bool = false,
     /// The clock of the loop at the last frame.
     last_frame_us: i64 = 0,
+    /// When the pass of the loop began whose script runs now.
+    turn_us: i64 = 0,
+    /// True in an `update idletasks` that comes soon after a picture or
+    /// after the start of its script: `frame` does the geometry and the
+    /// paint, and leaves the picture to the next frame of the loop.
+    no_picture: bool = false,
     /// The clock of the loop at the last frame that a change drew: a frame
     /// of `capture` does not move it.
     last_change_us: i64 = 0,
@@ -2336,6 +2342,15 @@ pub const App = struct {
             try app.paintSplash(now, dw, dh, &b);
             if (!app.atlas.paintAgain()) break;
         }
+        // `update idletasks` soon after a picture: the paint ran, with the
+        // scroll commands and the other scripts of a redisplay. The frame
+        // stays dirty, and the loop draws and shows it.
+        if (app.no_picture) {
+            app.stats.end(.paint, wall.*());
+            top.dirty.paint = true;
+            app.requestFrame();
+            return false;
+        }
         // A renderer that cannot map quads gets the layers of `transform`
         // as external images (layers.zig).
         if (!app.platform.target(on.win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
@@ -2462,6 +2477,18 @@ pub const App = struct {
         for (list.items) |w| {
             if (w.alive()) if (w.class.retrace) |f| f(w);
         }
+    }
+
+    /// The shortest time between two pictures of `update idletasks`, and
+    /// between the start of a script and its first one.
+    pub const idle_picture_us = 50_000;
+
+    /// True when a picture came, or the script of this pass began, less
+    /// than `idle_picture_us` ago. Nobody sees a picture that soon, and a
+    /// script that only asks for a size does not pay for one.
+    pub fn pictureSoon(app: *App) bool {
+        const now = app.loop.clock.now(app.loop.clock.ctx);
+        return now - @max(app.last_frame_us, app.turn_us) < idle_picture_us;
     }
 
     /// Waits until each render thread showed its submitted frames.
@@ -2825,6 +2852,7 @@ pub const App = struct {
 
     fn pass(app: *App) ztcl.Error!bool {
         if (app.flush_output) |f| f();
+        app.turn_us = app.loop.clock.now(app.loop.clock.ctx);
         app.enter();
         defer app.leave();
         app.platform.poll(app.gpa, &app.events) catch return error.OutOfMemory;
