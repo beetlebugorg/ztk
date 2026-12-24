@@ -363,10 +363,11 @@ fn startFade(app: *App) void {
 /// Unposts the chain and ends the grab.
 pub fn unpostAll(app: *App) void {
     if (app.menu_root == null) return;
+    var list: [max_depth]*Widget = undefined;
+    // Before the fade, which takes the popup windows with their places away.
+    for (chain(app, &list)) |x| keepBox(x);
     startFade(app);
     const r = app.menu_root orelse return;
-    var list: [max_depth]*Widget = undefined;
-    for (chain(app, &list)) |x| keepBox(x);
     app.menu_root = null;
     app.menu_top = null;
     app.menu_guard = null;

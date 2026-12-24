@@ -1,0 +1,2 @@
+<!-- area: Fixes -->
+- **A click in another window no longer runs an entry of an open menu.** With a menu open in one window, ztk took a click in a second window of the app as if it was at the same place of the first one. So the entry there lit up, and its command ran. The same was wrong for each `grab`: `%x`, `%y`, `%X`, and `%Y` of an event from another window are now the place of the pointer, as in Tk. On Wayland the place of a window is not known, and nothing changes there.
