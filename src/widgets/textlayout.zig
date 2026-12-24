@@ -12,7 +12,7 @@
 //! between grapheme clusters (UAX #29). A character that ends past the
 //! right margin starts a new display line: at the character for `-wrap
 //! char`, and for `-wrap word` at the start of its word, where a word ends
-//! at a space and at an embedded window or image (at the character when
+//! at a space, a tab, and an embedded window or image (at the character when
 //! the display line has one word). With `-wrap word` the spaces at the
 //! end of a display line stay on it, past the margin, and with `-wrap
 //! char` a space that starts before the margin stays, as in Tk. A display
@@ -528,7 +528,7 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         var tab_k: usize = 0;
         var tab_fit: ?u32 = null;
         while (i < n) : (i += 1) {
-            const forced = tab_fit == i;
+            const forced = if (tab_fit) |fit| i >= fit else false;
             // A tab of a display line that is not justified left has no
             // width, as in Tk.
             if (chars[i].tab and lo.justify != 0) {
@@ -541,13 +541,13 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
             }
             const c = chars[i];
             const adv = c.adv;
-            if (o.wrap != .none and i > d0 and (x + adv > limit + 0.01 or forced) and (!c.space or forced or (o.wrap == .char and x >= limit - 0.01))) {
+            if (o.wrap != .none and i > d0 and (x + adv > limit + 0.01 or forced) and (!c.space or (forced and (o.wrap == .char or chars[i - 1].tab)) or (o.wrap == .char and x >= limit - 0.01))) {
                 brk = i;
-                if (o.wrap == .word and !forced) {
+                if (o.wrap == .word) {
                     var k = i;
-                    // A word ends at a space, and at an embedded window or
-                    // image, as in Tk.
-                    while (k > d0 and !chars[k - 1].space and chars[k - 1].emb == null and chars[k].emb == null) k -= 1;
+                    // A word ends at a space, a tab, and an embedded window
+                    // or image, as in Tk.
+                    while (k > d0 and !chars[k - 1].space and !chars[k - 1].tab and chars[k - 1].emb == null and chars[k].emb == null) k -= 1;
                     if (k > d0) brk = k;
                 }
                 // The wrap goes at a cluster boundary: before the cluster,
