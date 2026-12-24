@@ -760,7 +760,8 @@ pub const Wayland = struct {
             _ = try w.readWait(100);
             if (!told and nowUs() - start >= 5_000_000) {
                 told = true;
-                std.debug.print("ztk: waits for the Wayland compositor, which does not answer\n", .{});
+                // The test of this waits 5.5 s on purpose, and a test writes nothing.
+                if (!@import("builtin").is_test) std.debug.print("ztk: waits for the Wayland compositor, which does not answer\n", .{});
             }
         }
     }
