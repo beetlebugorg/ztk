@@ -700,3 +700,27 @@ test "style: a selector of many descendant combinators in a deep tree" {
     const l = h.app.find(try h.eval("set p $p.l")).?;
     for ([_]bool{ true, true, false, false }, s.rules) |want, r| try t.expectEqual(want, sel.matches(&r.selectors[0], l, null));
 }
+
+// The children got a new style only when the style of their parent changed. A
+// class of the window that only changes a variable did nothing to its widgets.
+test "style: a class of a parent changes its children, also when the parent stays the same" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    :root { --size: 20px; }
+        \\    :root.wide { --size: 60px; }
+        \\    Label.a { font-size: var(--size); }
+        \\    Label.b { font-size: 20px; }
+        \\    :root.wide Label.b { font-size: 60px; }
+        \\}
+        \\frame .f; frame .f.g
+        \\foreach c {a b} { label .f.g.$c -text Ay; ztk::class .f.g.$c add $c; pack .f.g.$c }
+        \\pack .f.g; pack .f; update
+        \\proc sizes {} { lmap c {a b} { expr {[winfo reqheight .f.g.$c] > 50} } }
+    );
+    try t.expectEqualStrings("0 0", try h.eval("sizes"));
+    try t.expectEqualStrings("1 1", try h.eval("ztk::class . add wide; update; sizes"));
+    try t.expectEqualStrings("0 0", try h.eval("ztk::class . remove wide; update; sizes"));
+}

@@ -1,0 +1,1 @@
+- **A class of a widget changes the widgets inside it at once.** With `:root.wide { --size: 60px }` or `:root.wide Label { font-size: 60px }`, `ztk::class . add wide` did nothing to widgets that were there already, unless the look of the window itself changed too. The same is true for a state of the parent.

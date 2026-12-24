@@ -1353,7 +1353,6 @@ pub const App = struct {
             if (w.parent) |p| if (!std.meta.eql(old.flex, new.flex)) {
                 p.dirty.layout = true;
             };
-            for (w.children.items) |c| c.dirty.style = true;
             anim.keyframes(app, w, now);
         } else if (sheet and anim.transitionOf(app, w) != null) {
             // A transition runs to the new style: it ends at once.
@@ -1368,6 +1367,10 @@ pub const App = struct {
             const font_own = if (@import("options.zig").maybe(w, "-font")) |sl| sl.set else false;
             w.invalidate(.{ .style = false, .measure = font_own, .layout = font_own, .paint = true });
         }
+        // Also with the same style: a class or a state of this widget can
+        // match a rule such as `.wide Label`, or change a variable, and then
+        // only the style of its children changes.
+        for (w.children.items) |c| c.dirty.style = true;
         w.dirty.style = false;
         w.styled = true;
     }
