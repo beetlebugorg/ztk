@@ -228,6 +228,48 @@ test "ttk2: the shadow of the slider of a scale is not cut by the box" {
     try std.testing.expect(px[1] < 0x40);
 }
 
+// The clip that lets a shadow of a child go past the edge of its parent
+// let the ground of the child, and of its own children, out too (ztk#2578).
+test "ttk2: only the shadow of a child goes past the edge of its frame" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\. configure -background white
+        \\ztk::style add {
+        \\    Frame.room { background: white }
+        \\    Frame.child { background: #ff0000; box-shadow: 0px 0px 0px 20px #0000ff }
+        \\    Frame.inner { background: #00ff00 }
+        \\}
+        \\frame .room; ztk::class .room add room
+        \\frame .room.c; ztk::class .room.c add child
+        \\frame .room.c.i; ztk::class .room.c.i add inner
+        \\place .room -x 40 -y 40 -width 100 -height 60
+        \\place .room.c -x 0 -y 20 -width 160 -height 20
+        \\place .room.c.i -x 0 -y 0 -width 160 -height 10
+        \\wm geometry . 200x140
+        \\update
+    );
+    const img = h.head.image(h.win).?;
+    const at = struct {
+        fn f(i: @TypeOf(img), x: usize, y: usize) [3]u8 {
+            return i.pixels[(y * i.width + x) * 4 ..][0..3].*;
+        }
+    }.f;
+    const red = [3]u8{ 0xff, 0, 0 };
+    const green = [3]u8{ 0, 0xff, 0 };
+    const blue = [3]u8{ 0, 0, 0xff };
+    // Inside the frame, that ends at x = 140: the child and its child.
+    try t.expectEqual(green, at(img, 135, 65));
+    try t.expectEqual(red, at(img, 135, 75));
+    // The child goes past the right edge, so nothing of it shows there,
+    // also not the part of its shadow that lies under it. At the left
+    // edge the shadow reaches 20 px out of the frame.
+    const white = [3]u8{ 0xff, 0xff, 0xff };
+    for ([_]usize{ 145, 155 }) |x| for ([_]usize{ 50, 65, 75, 90 }) |y| try t.expectEqual(white, at(img, x, y));
+    try t.expectEqual(blue, at(img, 25, 75));
+}
+
 // A heading of a treeview draws a divider between two columns, and none
 // after the last column (ztk#1317).
 test "ttk2: the headings of a treeview have no divider after the last column" {
