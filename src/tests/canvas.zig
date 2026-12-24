@@ -2462,6 +2462,11 @@ test "canvas: 24 photos at a zoom are 24 image quads, also after a zoom (#2573)"
 }
 
 test "canvas: ztk::draw image draws 16 photos, and counts the photos that find no room (#2574)" {
+    // The line about the photos with no room is a warning: keep it off the
+    // output of the tests.
+    const level = t.log_level;
+    t.log_level = .err;
+    defer t.log_level = level;
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
