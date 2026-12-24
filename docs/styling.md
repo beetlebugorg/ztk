@@ -1,6 +1,6 @@
 # Styling and themes
 
-Your script says what is in the window, and a stylesheet says how it looks. You need no sheet to begin: ztk draws each widget in its own look, Ember, in light and dark. When you want your own colors, you write a few lines of CSS. The script stays as it is.
+Your script puts the widgets into the window, and a stylesheet sets their colors, fonts, and spaces. You need no sheet to begin: ztk draws each widget in its own look, Ember, in light and dark. When you want your own colors, you write a few lines of CSS. The script stays as it is.
 
 This is the window of this page, first with no sheet and then with the one that you write here:
 
@@ -33,7 +33,7 @@ grid configure .save -padx {6 20}
 grid columnconfigure . {0 1} -weight 1 -uniform half
 ```
 
-Look at the two lines with `ztk::class`. They give a widget a name for the stylesheet, as `class="quiet"` does on the web. `danger` is a name that Ember knows, so the Delete button is red already.
+Look at the two lines with `ztk::class`. They give a widget a name for the stylesheet, as `class="quiet"` does on the web. Ember has a rule for the name `danger`, so the Delete button is red already.
 
 ## Begin with the colors
 
@@ -45,7 +45,7 @@ Save this as `trip.css` in the same folder, and run `ztk trip.tcl`:
 
 The Save button, the check, the selected text, and the line around the field that you type in are teal now. You named no widget. The theme draws each of them from a few variables, and `:root` is the place where they stand.
 
-The names say what a color is for. `--accent` marks what is selected, and `--safe` is the button that Return should press. In Ember these are two colors, so you set both. Another theme can draw with other names: [Variables of the theme](stylesheet.md#variables-of-the-theme) has a table.
+Each name stands for a use of the color. `--accent` marks what is selected, and `--safe` is the button that Return should press. In Ember these are two colors, so you set both. Another theme can draw with other names: [Variables of the theme](stylesheet.md#variables-of-the-theme) has a table.
 
 ## Look at it in the dark
 
@@ -82,7 +82,7 @@ Button, Entry { border-radius: 10px; }
 
 Classes are the ones to use most. A window gets a second line of help later, and it needs only `ztk::class .more add quiet`.
 
-A rule can also wait for something to happen, such as the mouse over a button:
+A rule can also apply only for a moment, such as while the mouse is over a button:
 
 ```css
 Button:hover { border-color: var(--fg); }
@@ -98,7 +98,7 @@ The line goes to its new color in 120 milliseconds, because the theme has a `tra
 }
 ```
 
-The help text goes when the window is 300 pixels wide or less, and it comes back when there is room. A person cannot make the window that small yet, as ztk stops at the size that the widgets ask for. Allow it in the script:
+The help text goes when the window is 300 pixels wide or less, and it comes back when there is room. A person cannot make the window that small yet, as ztk stops at the size that the widgets need. Allow it in the script:
 
 ```tcl
 wm minsize . 260 200
@@ -134,7 +134,7 @@ This takes the place of the first line of the script. The window keeps what you 
 
 ## When a rule does nothing
 
-A sheet with a mistake is no error. ztk leaves the bad part out, as a browser does, and draws the rest. So the window looks almost right, and you search. Ask first:
+A sheet with a mistake is no error. ztk leaves the bad part out, as a browser does, and draws the rest. So the window looks almost right, and you search. Print the faults first:
 
 ```tcl
 puts [ztk::style diagnostics $sheet]
@@ -146,9 +146,9 @@ puts [ztk::style diagnostics $sheet]
 
 Each part is a line of your sheet and what is wrong there. An empty answer means that ztk understood each word. Then it is one of these three:
 
-- **The name fits no widget.** `Tbutton` is not `TButton`, and ztk cannot know that you meant it. `winfo class .save` tells you the class of a widget, and `ztk::class .save` its style classes.
-- **The variable is not there.** The theme `modern` has a `--shadow`, and Ember has none. A `box-shadow` with `var(--shadow)` then draws no shadow, and nobody tells you.
-- **The script says something else.** `label .a -background red` stays red, whatever the sheet says. An option of the script is stronger than each sheet, so old scripts keep their look. Remove the option, and the sheet decides. [The order of the rules](stylesheet.md#the-order-of-the-rules) has the whole list.
+- **The name fits no widget.** `Tbutton` is not `TButton`, and a rule for it changes nothing. `winfo class .save` prints the class of a widget, and `ztk::class .save` its style classes.
+- **The variable is not there.** The theme `modern` has a `--shadow`, and Ember has none. A `box-shadow` with `var(--shadow)` then draws no shadow, and ztk prints no error.
+- **The script sets another color.** `label .a -background red` stays red, whatever is in the sheet. An option of the script is stronger than each sheet, so old scripts keep their look. Remove the option, and the rule of the sheet applies. [The order of the rules](stylesheet.md#the-order-of-the-rules) has the whole list.
 
 ## Take another theme
 
@@ -169,7 +169,7 @@ ttk::style configure Big.TButton -padding {20 10}
 ttk::button .go -text "Go" -style Big.TButton
 ```
 
-In a sheet, the style `Big.TButton` is the selector `TButton.Big`. A script can use both, and the sheet is the stronger one. [`ttk::style` in the reference](stylesheet.md#ttkstyle) says which options change the look.
+In a sheet, the style `Big.TButton` is the selector `TButton.Big`. A script can use both, and the sheet is the stronger one. [`ttk::style` in the reference](stylesheet.md#ttkstyle) lists the options that change the look.
 
 ## Go on from here
 
