@@ -150,11 +150,12 @@ namespace eval land {
     # name -> {needs command}, in the order of a run. A command is a line
     # of sh in the root of the worktree. A check whose needs are not on
     # the PATH skips, and the comment names it.
-    # The check unit is red when the tests pass and write on stderr: Zig
-    # names such a test with "failed command", and it looks like a failure.
+    # The check unit is red when the tests pass and a test writes on
+    # stderr: Zig names such a test with "failed command:", and the run looks
+    # red. Other lines of zig build, such as "info: fetching", stay.
     variable checks {
         build      {{} {zig build}}
-        unit       {{} {e=$(mktemp); zig build test 2>"$e"; r=$?; cat "$e" >&2; if [ $r = 0 ] && [ -s "$e" ]; then echo "land: the tests passed and wrote on stderr"; r=1; fi; rm -f "$e"; exit $r}}
+        unit       {{} {e=$(mktemp); zig build test 2>"$e"; r=$?; cat "$e" >&2; if [ $r = 0 ] && grep -q "^failed command: " "$e"; then echo "land: the tests passed, and a test wrote on stderr"; r=1; fi; rm -f "$e"; exit $r}}
         repo       {{} {tclsh tools/check-repo.tcl && tclsh tools/changelog.tcl --self-test && tclsh tests/land-fails.tcl}}
         cli        {{} {sh tests/cli.sh && zig-out/bin/ztk --headless --allow exec,file,channels tests/cli-table.tcl}}
         cli-doc    {{} {sh tools/cli-doc.sh zig-out/bin/ztk > /dev/null}}
