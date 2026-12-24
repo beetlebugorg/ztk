@@ -57,6 +57,15 @@
 //! Each cursor is made at its first use and kept until the connection
 //! ends.
 //!
+//! A finger on a touch screen comes from the extension XInput 2.2, as a
+//! `touch` event, so each finger has its own events (`gesture.zig`). A
+//! server with no such version gives the first finger as a mouse. The server
+//! gives no core events of a pointer for a finger that a client takes this
+//! way. A touchpad has fingers too, and the server moves the pointer with
+//! them, so only a device with the mode "direct" counts. A drag out of the
+//! window to another app needs a button of the pointer, so a finger starts
+//! none.
+//!
 //! The drops of other apps (ztk#62) follow XDND version 5
 //! (`linux/xdnd.zig`). `dropTypes` puts `XdndAware` on a window that
 //! takes drops, and deletes it when no kind is left. An `XdndEnter` gives
@@ -353,10 +362,73 @@ fn eventWindow(e: *const [32]u8) ?u32 {
         9, 10, 12, 33 => 4,
         // ConfigureNotify: the field `window`.
         22 => 8,
+        // The record of a finger (`fingerRecord`).
+        generic => 12,
         else => return null,
     };
     return std.mem.readInt(u32, e[at..][0..4], .little);
 }
+
+/// GenericEvent: the event of an extension, longer than 32 bytes.
+const generic = 35;
+/// XInput 2.2.
+const xi = struct {
+    const select_events = 46;
+    const query_version = 47;
+    const query_device = 48;
+    const touch_begin = 18;
+    const touch_update = 19;
+    const touch_end = 20;
+};
+
+/// The event of a finger of XInput in 32 bytes, so that it waits in the same
+/// lists as the other events: the kind at 1 (0 for an event of no use), the
+/// time at 4, the finger at 8, the window at 12, the point in the window at
+/// 16 and 20 as 16.16, and the device at 24.
+fn fingerRecord(b: []const u8, opcode: u8) [32]u8 {
+    var e: [32]u8 = @splat(0);
+    e[0] = generic;
+    if (b.len < 80 or b[1] != opcode) return e;
+    const kind = std.mem.readInt(u16, b[8..10], .little);
+    if (kind < xi.touch_begin or kind > xi.touch_end) return e;
+    e[1] = @intCast(kind);
+    e[4..12].* = b[12..20].*;
+    e[12..16].* = b[24..28].*;
+    e[16..24].* = b[40..48].*;
+    e[24..26].* = b[52..54].*;
+    return e;
+}
+
+/// True when the device `id` is a touch screen. `b` is the reply of
+/// XIQueryDevice.
+fn directTouch(b: []const u8, id: u16) bool {
+    const rd = struct {
+        fn f(d: []const u8, at: usize) u16 {
+            return std.mem.readInt(u16, d[at..][0..2], .little);
+        }
+    }.f;
+    if (b.len < 32) return false;
+    var at: usize = 32;
+    for (0..rd(b, 8)) |_| {
+        if (at + 12 > b.len) return false;
+        const mine = rd(b, at) == id;
+        const classes = rd(b, at + 6);
+        at += 12 + X11.pad4(rd(b, at + 8));
+        for (0..classes) |_| {
+            if (at + 8 > b.len) return false;
+            // The class 8 is touch, and its mode 1 is direct.
+            if (mine and rd(b, at) == 8) return b[at + 6] == 1;
+            const len = @as(usize, rd(b, at + 2)) * 4;
+            if (len < 8) return false;
+            at += len;
+        }
+        if (mine) return false;
+    }
+    return false;
+}
+
+/// A finger on the screen. Its place in the list is its id in the events.
+const Finger = struct { detail: u32, win: *Window, x: f32, y: f32 };
 
 const SpinLock = struct {
     held: std.atomic.Value(bool) = .init(false),
@@ -473,6 +545,13 @@ pub const X11 = struct {
     drop_read: ?DropRead = null,
     /// The drag out of a window while it runs.
     drag_out: ?DragOut = null,
+    /// The opcode of XInput, or 0 with no version 2.2.
+    xi_opcode: u8 = 0,
+    fingers: [10]?Finger = @splat(null),
+    /// The finger that came first, whose place the render thread follows.
+    lead: ?usize = null,
+    /// The last device that gave a finger, and whether it is a touch screen.
+    touch_device: ?struct { id: u16, direct: bool } = null,
     /// An X error is expected, as another client can destroy its window:
     /// `reply` prints no line.
     quiet: bool = false,
@@ -513,6 +592,7 @@ pub const X11 = struct {
         // An InputOnly window (class 2) of depth 0 and the visual of the
         // parent (0), with the event mask (0x800) PropertyChange.
         _ = try x.send(Op.create_window, 0, &.{ x.sel_win, x.root, 0, 1 | (1 << 16), 2 << 16, 0, 0x800, property_change }, "");
+        x.xi_opcode = x.xinput() catch |e| if (e == error.Disconnected) return e else 0;
         x.wake = Wake.init();
         return x;
     }
@@ -636,6 +716,97 @@ pub const X11 = struct {
         const rest = x.in.items.len - n;
         std.mem.copyForwards(u8, x.in.items[0..rest], x.in.items[n..]);
         x.in.items.len = rest;
+    }
+
+    /// Takes the first event from `in`, which has 32 bytes at least.
+    fn takeEvent(x: *X11) ![32]u8 {
+        if (x.in.items[0] != generic) {
+            const e = x.in.items[0..32].*;
+            x.consume(32);
+            return e;
+        }
+        const n = 32 + @as(usize, std.mem.readInt(u32, x.in.items[4..8], .little)) * 4;
+        if (!try x.fill(n, 5000)) return error.Timeout;
+        const e = fingerRecord(x.in.items[0..n], x.xi_opcode);
+        x.consume(n);
+        return e;
+    }
+
+    // ---- The fingers of a touch screen (XInput 2.2) ----
+
+    /// The opcode of XInput, or 0 when the server has no touch events.
+    fn xinput(x: *X11) !u8 {
+        const name = "XInputExtension";
+        const q = try x.reply(try x.send(Op.query_extension, 0, &.{name.len}, name));
+        defer x.gpa.free(q);
+        if (q[8] == 0) return 0;
+        const v = try x.reply(try x.send(q[9], xi.query_version, &.{2 | (2 << 16)}, ""));
+        defer x.gpa.free(v);
+        const major = std.mem.readInt(u16, v[8..10], .little);
+        const minor = std.mem.readInt(u16, v[10..12], .little);
+        return if (major > 2 or (major == 2 and minor >= 2)) q[9] else 0;
+    }
+
+    /// Asks for the fingers of all master devices (1) in a window.
+    fn selectFingers(x: *X11, xid: u32) void {
+        if (x.xi_opcode == 0) return;
+        const mask = 1 << xi.touch_begin | 1 << xi.touch_update | 1 << xi.touch_end;
+        _ = x.send(x.xi_opcode, xi.select_events, &.{ xid, 1, 1 | (1 << 16), mask }, "") catch {};
+    }
+
+    fn isTouchScreen(x: *X11, device_id: u16) bool {
+        if (x.touch_device) |d| if (d.id == device_id) return d.direct;
+        const r = x.reply(x.send(x.xi_opcode, xi.query_device, &.{device_id}, "") catch return false) catch return false;
+        defer x.gpa.free(r);
+        const direct = directTouch(r, device_id);
+        x.touch_device = .{ .id = device_id, .direct = direct };
+        return direct;
+    }
+
+    fn fingerEvent(x: *X11, e: *const [32]u8) void {
+        if (e[1] == 0) return;
+        x.last_time = rd32(e, 4);
+        const detail = rd32(e, 8);
+        const px = @as(f32, @floatFromInt(@as(i32, @bitCast(rd32(e, 16))))) / 65536 / x.scale;
+        const py = @as(f32, @floatFromInt(@as(i32, @bitCast(rd32(e, 20))))) / 65536 / x.scale;
+        if (e[1] == xi.touch_begin) {
+            const xid = rd32(e, 12);
+            if (!x.isTouchScreen(std.mem.readInt(u16, e[24..26], .little))) return;
+            const xw = x.winById(xid) orelse return;
+            const i = for (x.fingers, 0..) |f, i| {
+                if (f == null) break i;
+            } else return;
+            x.fingers[i] = .{ .detail = detail, .win = xw.win, .x = px, .y = py };
+            if (x.lead == null) x.lead = i;
+            x.pushFinger(i, .began);
+            return;
+        }
+        const i = for (x.fingers, 0..) |f, i| {
+            if (f != null and f.?.detail == detail) break i;
+        } else return;
+        const f = &x.fingers[i].?;
+        f.x = px;
+        f.y = py;
+        x.pushFinger(i, if (e[1] == xi.touch_end) .ended else .moved);
+    }
+
+    /// Sends the event of a finger. The last one frees its place.
+    fn pushFinger(x: *X11, i: usize, phase: event.TouchPhase) void {
+        const f = x.fingers[i].?;
+        const over = phase == .ended or phase == .cancelled;
+        if (x.lead == i) {
+            x.px = f.x;
+            x.py = f.y;
+            f.win.feedPointer(f.x, f.y);
+            if (over) x.lead = null;
+        }
+        if (over) x.fingers[i] = null;
+        x.push(.{ .touch = .{ .window = f.win, .id = @intCast(i), .phase = phase, .x = f.x, .y = f.y, .time_ms = timeMs() } });
+    }
+
+    /// Cancels the fingers of a window that goes away.
+    fn dropFingers(x: *X11, win: *Window) void {
+        for (x.fingers, 0..) |f, i| if (f != null and f.?.win == win) x.pushFinger(i, .cancelled);
     }
 
     /// The connection setup, with the cookie of the authority file.
@@ -770,8 +941,7 @@ pub const X11 = struct {
                 }
                 x.errors +%= 1;
             } else {
-                try x.queued.append(x.gpa, x.in.items[0..32].*);
-                x.consume(32);
+                try x.queued.append(x.gpa, try x.takeEvent());
             }
         }
     }
@@ -933,6 +1103,7 @@ pub const X11 = struct {
             0x2 | 0x800, 0xffffff,
             event_mask,
         }, "");
+        x.selectFingers(xw.xid);
         _ = try x.send(Op.create_gc, 0, &.{ xw.gc, xw.xid, 0 }, "");
         // WM_PROTOCOLS (type ATOM = 4, format 32) with WM_DELETE_WINDOW.
         try x.property(xw.xid, x.wm_protocols, 4, 32, std.mem.asBytes(&x.wm_delete));
@@ -958,12 +1129,15 @@ pub const X11 = struct {
     fn vSetVisible(ptr: *anyopaque, win: *Window, on: bool) void {
         const x = self(ptr);
         const xw = xwinOf(win);
+        if (!on) x.dropFingers(win);
         _ = x.send(if (on) Op.map_window else Op.unmap_window, 0, &.{xw.xid}, "") catch {};
     }
 
     fn vDestroyWindow(ptr: *anyopaque, win: *Window) void {
         const x = self(ptr);
         const xw = xwinOf(win);
+        // The events of the window go too, below.
+        x.dropFingers(win);
         for (x.wins.items, 0..) |o, i| if (o == xw) {
             _ = x.wins.orderedRemove(i);
             break;
@@ -1183,8 +1357,7 @@ pub const X11 = struct {
     fn drain(x: *X11) !void {
         x.handleQueued();
         while (try x.fill(32, 0)) {
-            const e = x.in.items[0..32].*;
-            x.consume(32);
+            const e = try x.takeEvent();
             x.handle(&e);
             x.handleQueued();
         }
@@ -1259,6 +1432,7 @@ pub const X11 = struct {
             29 => return x.selectionClear(e),
             30 => return x.selectionRequest(e),
             31 => return x.dropNotify(e),
+            generic => return x.fingerEvent(e),
             else => {},
         }
         const xw = x.winById(eventWindow(e) orelse return) orelse return;
@@ -1573,8 +1747,7 @@ pub const X11 = struct {
                 x.consume(n);
                 continue;
             }
-            const e = x.in.items[0..32].*;
-            x.consume(32);
+            const e = try x.takeEvent();
             if (kind == 0) continue;
             if (e[0] & 0x7f == code and rd32(&e, at) == win) return e;
             try x.queued.append(x.gpa, e);
@@ -2302,16 +2475,15 @@ pub const X11 = struct {
     }
 
     /// The text of the X resources (the property RESOURCE_MANAGER), from
-    /// byte 32 of the reply, or null. The caller frees the reply.
+    /// byte 32 on, or null. The caller frees all of it. The reply has up to 3
+    /// bytes more, and a free of a shorter slice than the alloc is a fault.
     fn resources(x: *X11) ?[]u8 {
         const seq = x.send(Op.get_property, 0, &.{ x.root, 23, 31, 0, 1 << 16 }, "") catch return null;
         const r = x.reply(seq) catch return null;
+        defer x.gpa.free(r);
         const n = std.mem.readInt(u32, r[16..20], .little);
-        if (r[1] != 8 or 32 + @as(usize, n) > r.len) {
-            x.gpa.free(r);
-            return null;
-        }
-        return r[0 .. 32 + n];
+        if (r[1] != 8 or 32 + @as(usize, n) > r.len) return null;
+        return x.gpa.dupe(u8, r[0 .. 32 + n]) catch null;
     }
 
     fn handCursor(x: *X11, hand: art.Hand) !u32 {
@@ -2354,6 +2526,100 @@ pub const X11 = struct {
         return cid;
     }
 };
+
+/// An event of XInput for the finger `detail` of the device 9.
+fn testFinger(opcode: u8, kind: u16, detail: u32, win: u32, px: f32, py: f32) [84]u8 {
+    var b: [84]u8 = @splat(0);
+    b[0] = generic;
+    b[1] = opcode;
+    std.mem.writeInt(u32, b[4..8], (84 - 32) / 4, .little);
+    std.mem.writeInt(u16, b[8..10], kind, .little);
+    std.mem.writeInt(u16, b[10..12], 2, .little);
+    std.mem.writeInt(u32, b[12..16], 5000, .little);
+    std.mem.writeInt(u32, b[16..20], detail, .little);
+    std.mem.writeInt(u32, b[24..28], win, .little);
+    std.mem.writeInt(i32, b[40..44], @intFromFloat(px * 65536), .little);
+    std.mem.writeInt(i32, b[44..48], @intFromFloat(py * 65536), .little);
+    std.mem.writeInt(u16, b[52..54], 9, .little);
+    return b;
+}
+
+/// The reply of XIQueryDevice for the device 9, with a button class and a
+/// touch class.
+fn testDevice(seq: u16, mode: u8) [32 + 32]u8 {
+    var b: [64]u8 = @splat(0);
+    b[0] = 1;
+    std.mem.writeInt(u16, b[2..4], seq, .little);
+    b[4] = 8;
+    b[8] = 1;
+    b[32] = 9;
+    b[38] = 2;
+    b[40] = 3;
+    b[44..47].* = "Pad".*;
+    b[48] = 1;
+    b[50] = 2;
+    b[56] = 8;
+    b[58] = 2;
+    b[62] = mode;
+    return b;
+}
+
+test "x11: each finger of a touch screen has its events" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    f.x.xi_opcode = 131;
+    f.x.scale = 2;
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    // A finger, then a second one, and a key event between the long ones.
+    var focus: [32]u8 = @splat(0);
+    focus[0] = 9;
+    std.mem.writeInt(u32, focus[4..8], f.xw.xid, .little);
+    try f.put(&testFinger(131, xi.touch_begin, 70, f.xw.xid, 20.5, 40));
+    try f.put(&testDevice(1, 1));
+    try f.put(&focus);
+    try f.put(&testFinger(131, xi.touch_begin, 71, f.xw.xid, 100, 50));
+    try f.put(&testFinger(131, xi.touch_update, 70, f.xw.xid, 30, 44));
+    try f.put(&testFinger(131, xi.touch_end, 70, f.xw.xid, 30, 44));
+    // Other events of the extension, and of another one.
+    try f.put(&testFinger(131, 6, 1, f.xw.xid, 1, 1));
+    try f.put(&testFinger(150, xi.touch_begin, 1, f.xw.xid, 1, 1));
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 5), out.items.len);
+    const a = out.items[0].touch;
+    try t.expectEqual(event.TouchPhase.began, a.phase);
+    try t.expectEqual(@as(f32, 10.25), a.x);
+    try t.expectEqual(@as(f32, 20), a.y);
+    try t.expectEqual(@as(u32, 0), a.id);
+    try t.expect(out.items[1] == .focus);
+    try t.expectEqual(@as(u32, 1), out.items[2].touch.id);
+    try t.expectEqual(event.TouchPhase.moved, out.items[3].touch.phase);
+    try t.expectEqual(event.TouchPhase.ended, out.items[4].touch.phase);
+    try t.expectEqual(@as(u32, 5000), f.x.last_time);
+    // The window goes away under the second finger.
+    X11.dropFingers(f.x, &f.win);
+    try t.expectEqual(event.TouchPhase.cancelled, f.x.events.items[0].touch.phase);
+    try f.put(&testFinger(131, xi.touch_end, 71, f.xw.xid, 30, 44));
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 1), out.items.len);
+}
+
+test "x11: the fingers of a touchpad are no touch" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    f.x.xi_opcode = 131;
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    try f.put(&testFinger(131, xi.touch_begin, 70, f.xw.xid, 20, 40));
+    try f.put(&testDevice(1, 2));
+    try f.put(&testFinger(131, xi.touch_end, 70, f.xw.xid, 20, 40));
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 0), out.items.len);
+}
 
 test "x11: the window field of each kind of event" {
     var e: [32]u8 = @splat(0);
@@ -2994,6 +3260,27 @@ test "x11: a drag ends when its window goes away before the release" {
     try t.expect(d.over and d.xw == null and d.src.result == .none);
     const e = (try f.sent()).?;
     try t.expectEqual(x.dnd.leave, std.mem.readInt(u32, e[8..12], .little));
+}
+
+test "x11: the text of the resources can have each length" {
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    const text = "Xft.dpi: 192";
+    for (text.len - 4..text.len + 1) |len| {
+        const n = X11.pad4(len);
+        var r: [32 + text.len]u8 = @splat(0);
+        r[0] = 1;
+        r[1] = 8;
+        std.mem.writeInt(u16, r[2..4], f.x.seq +% 1, .little);
+        std.mem.writeInt(u32, r[4..8], @intCast(n / 4), .little);
+        std.mem.writeInt(u32, r[16..20], @intCast(len), .little);
+        @memcpy(r[32..][0..len], text[0..len]);
+        try f.put(r[0 .. 32 + n]);
+        const got = f.x.resources() orelse return error.NoResources;
+        defer f.x.gpa.free(got);
+        try std.testing.expectEqualStrings(text[0..len], got[32..]);
+    }
 }
 
 test "x11: the mode of a focus event tells of a grab" {

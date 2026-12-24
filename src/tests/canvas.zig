@@ -397,6 +397,98 @@ test "canvas: ztk::animate moves items, with a frame in the middle and a replace
     try t.expectEqualStrings("1", try h.eval("set done"));
 }
 
+test "canvas: a polygon, a line, and an oval of a new size show in each moment of a move" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    // The red pixels of a grid, and the left one.
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100 -background white -highlightthickness 0 -bd 0; pack .c
+        \\proc red {} {
+        \\    set p [image create photo -data [ztk::snapshot .c]]
+        \\    set seen {}
+        \\    for {set x 0} {$x < 200} {incr x 4} {
+        \\        for {set y 0} {$y < 100} {incr y 4} { if {[$p get $x $y] eq {255 0 0}} { lappend seen $x } }
+        \\    }
+        \\    image delete $p
+        \\    return [list [llength $seen] [lindex $seen 0]]
+        \\}
+        \\proc moved {kind from to width} {
+        \\    .c delete all
+        \\    .c create $kind $from -fill red -width $width -tags x
+        \\    update
+        \\    set t [ztk::clock get]
+        \\    ztk::clock set $t
+        \\    ztk::animate {.c x} -coords $to -duration 400 -easing linear
+        \\    set left -1
+        \\    foreach ms {100 200 300 500} {
+        \\        ztk::clock set [expr {$t + $ms}]; update
+        \\        lassign [red] n x
+        \\        if {$n < 10 || $x <= $left} { return "$kind at $ms ms: $n pixels from $x, before from $left" }
+        \\        set left $x
+        \\    }
+        \\    return ok
+        \\}
+    );
+    try t.expectEqualStrings("ok", try h.eval("moved rectangle {20 30 60 70} {120 30 160 70} 1"));
+    try t.expectEqualStrings("ok", try h.eval("moved polygon {20 30 60 30 60 70 20 70} {120 30 160 30 160 70 120 70} 1"));
+    try t.expectEqualStrings("ok", try h.eval("moved line {20 30 60 70} {120 30 160 70} 8"));
+    try t.expectEqualStrings("ok", try h.eval("moved oval {20 30 60 70} {120 30 161 70} 1"));
+    // A color alone still goes to the render thread, for a polygon too.
+    _ = try h.eval(
+        \\.c delete all; .c create polygon 20 30 60 30 60 70 20 70 -fill red -tags x; update
+        \\ztk::animate {.c x} -fill blue -duration 400 -easing linear; update
+    );
+    try t.expectEqual(@as(usize, 1), h.app.render.last.?.anims.items.len);
+}
+
+test "canvas: a spring takes an item past its end and back" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100 -background white -highlightthickness 0 -bd 0; pack .c
+        \\.c create rectangle 20 30 60 70 -fill red -outline {} -tags x
+        \\update
+        \\set t [ztk::clock get]
+        \\ztk::clock set $t
+        \\ztk::animate {.c x} -coords {120 30 160 70} -easing {spring 200 7 1}
+        \\proc left ms {
+        \\    ztk::clock set [expr {$::t + $ms}]; update
+        \\    set p [image create photo -data [ztk::snapshot .c]]
+        \\    for {set x 0} {$x < 199 && [$p get $x 50] ne {255 0 0}} {incr x} {}
+        \\    image delete $p
+        \\    return $x
+        \\}
+    );
+    // Each picture has the item where its coordinates are.
+    try t.expectEqualStrings("", try h.eval(
+        \\set bad {}; set most 0
+        \\for {set ms 20} {$ms <= 900} {incr ms 20} {
+        \\    set x [left $ms]; set at [lindex [.c coords x] 0]
+        \\    if {abs($x - $at) > 1.5} { lappend bad "$ms ms: $x and not $at" }
+        \\    set most [expr {max($most, $x)}]
+        \\}
+        \\set bad
+    ));
+    try t.expectEqualStrings("1", try h.eval("expr {$most > 155 && $most < 170}"));
+    // Between two paints the render thread goes on from there, near the end too.
+    _ = try h.eval("ztk::clock set $t; .c coords x 20 30 60 70; ztk::animate {.c x} -coords {120 30 160 70} -easing {spring 200 7 1}; update");
+    const timing: @import("../base/easing.zig").Timing = .{ .spring = .{ 200, 7, 1 } };
+    const len = @import("../base/easing.zig").springDuration(.{ 200, 7, 1 });
+    var ms: u32 = 20;
+    while (ms < 900) : (ms += 20) {
+        var buf: [64]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "ztk::clock set [expr {{$t + {d}}}]; update", .{ms}));
+        const f = h.app.render.last.?;
+        if (f.anims.items.len == 0) continue;
+        const a = f.anims.items[0];
+        _ = h.app.render.advance(f.time_us + 16_000);
+        const at = timing.eval((@as(f32, @floatFromInt(ms)) + 16) / 1000 / len);
+        try t.expectApproxEqAbs(20 + 100 * at, f.scene.quads.items[a.first].rect[0], 2.5);
+    }
+}
+
 test "canvas: ztk::limit bounds a child interpreter of the console of the vector app" {
     var h: Harness = undefined;
     try h.init();

@@ -75,7 +75,9 @@ mkdir -p "$work/root"
 $cap "$ztk" --headless --root "$work/root" "$work/f.tcl" >/dev/null 2>&1
 check "the file goes in the root" "$(test -f "$work/root/out.txt" && echo yes)" "yes"
 out="$($cap "$ztk" --headless --allow nonsense "$work/f.tcl" 2>&1)"
-check "an unknown capability" "$out" 'ztk: unknown capability in "nonsense"'
+check "an unknown capability" "$(printf '%s\n' "$out" | head -1)" 'ztk: unknown capability "nonsense"'
+out="$($cap "$ztk" --headless --allow hotkey,file,chanels "$work/f.tcl" 2>&1)"
+check "a mistyped capability in a list" "$(printf '%s\n' "$out" | head -1)" 'ztk: unknown capability "chanels": did you mean channels?'
 printf 'puts [llength [info commands exec]]\n' >"$work/exec.tcl"
 check "exec needs --allow" "$($cap "$ztk" --headless "$work/exec.tcl" 2>/dev/null)" "0"
 printf 'puts done\n' >"$work/part.tcl"
@@ -121,6 +123,9 @@ else
     check "tk appdata on a desktop (#905)" "$(env HOME=/h XDG_DATA_HOME= $cap "$ztk" --headless "$work/notes.tcl" 2>/dev/null)" "/h/.local/share/notes"
     check "tk appdata with XDG_DATA_HOME (#905)" "$(env HOME=/h XDG_DATA_HOME=/d $cap "$ztk" --headless "$work/notes.tcl" 2>/dev/null)" "/d/notes"
 fi
+# The program gives ztcl the random bytes of the system (ztk#2551).
+printf 'package require ztcl::crypto; puts [string length [ztcl::crypto random 32]]; exit\n' >"$work/random.tcl"
+check "ztcl::crypto random needs --allow random, and works with it" "$($cap "$ztk" --headless --allow random "$work/random.tcl" 2>&1)" "32"
 # exec and auto_execok search the PATH of the process with --allow exec
 # alone, as in the ztcl program: exec includes env.
 mkdir -p "$work/bin"

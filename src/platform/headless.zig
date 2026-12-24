@@ -173,6 +173,10 @@ pub const Headless = struct {
     orientation: plat.Orientation = .any,
     /// The factor of the last `setZoom`.
     zoom: f32 = 1,
+    /// The host of `setZoom` in the web build. The page gives the size and
+    /// the scale of the window at a zoom of 1, so `web.zig` sets the size
+    /// and the scale of a zoom. Null: the rule of `vSetZoom`.
+    zoom_host: ?*const fn (w: *Window, factor: f32) void = null,
     /// The last call of `textContext`, and the count of the calls.
     ctx_before: std.ArrayListUnmanaged(u8) = .empty,
     ctx_after: std.ArrayListUnmanaged(u8) = .empty,
@@ -856,6 +860,7 @@ pub const Headless = struct {
     /// divides by the factor.
     fn vSetZoom(ptr: *anyopaque, w: *Window, f: f32) void {
         const h = self(ptr);
+        if (h.zoom_host) |set| return set(w, f);
         const k = h.zoom / f;
         h.zoom = f;
         w.scale = f;

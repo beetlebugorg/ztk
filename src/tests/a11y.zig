@@ -405,15 +405,23 @@ test "a11y: ztk::announce says a text with no widget, and checks its words (ztk#
     try t.expectEqualStrings("1 {}", try h.eval("list [catch {ztk::accessible .l -name Status -live loud}] [tk accessible get_acc_name .l]"));
 }
 
-test "a11y: a script keeps the text of ztk::accessible after a new name (ztk#2550)" {
+// `ztk::accessible` gave the memory of the widget itself. A new name freed it,
+// and a value that a script had read before showed the bytes of something else.
+test "a11y: the texts that ztk::accessible gave stay the same after a new one is set" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    try t.expectEqualStrings("{Depth 5.4 m} {in meters} {Depth 5.1 m, 25 s old}", try h.eval(
-        \\label .a
-        \\ztk::accessible .a -name "Depth 5.4 m" -description "in meters"
-        \\set old [ztk::accessible .a]
-        \\ztk::accessible .a -name "Depth 5.1 m, 25 s old" -description "in feet"
-        \\list [dict get $old -name] [dict get $old -description] [dict get [ztk::accessible .a] -name]
+    try t.expectEqualStrings("{The first name} {The first text} alert", try h.eval(
+        \\label .l
+        \\ztk::accessible .l -name "The first name" -description "The first text" -role alert
+        \\set before [ztk::accessible .l]
+        \\ztk::accessible .l -name "The second name" -description "The second text" -role status
+        \\list [dict get $before -name] [dict get $before -description] [dict get $before -role]
+    ));
+    // The widget can go too.
+    try t.expectEqualStrings("The second name", try h.eval(
+        \\set before [ztk::accessible .l]
+        \\destroy .l
+        \\dict get $before -name
     ));
 }

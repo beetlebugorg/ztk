@@ -108,13 +108,54 @@ proc handoff {name tree} {
     write $name/events [list [list landed [list [item $::topic land/topic]] $res build 1]]
     return $h
 }
-# Quiet: a refusal here writes no comment on GitHub.
+# Quiet: a refusal here writes no comment on GitHub. With ZTK_LAND_FAKE, the
+# merge of the lander takes the place of the one of GitHub.
 set ::land::quiet 1
+set ::env(ZTK_LAND_FAKE) 1
+set ::env(ZTK_LAND_FAKE_UNSIGNED) [list "add b"]
+land::publish [handoff h0 $good]
+check "a commit with no valid signature: no push" [exec git -C $bare rev-parse main] $base
+unset ::env(ZTK_LAND_FAKE_UNSIGNED)
+g fetch -q origin
+# No answer of GitHub is no refusal: the branch waits for the next pass. A
+# merge of GitHub that is not right is one, so that the author hears of it.
+set ::refusals {}
+rename land::refused land::refusedReal
+proc land::refused {item res why} {lappend ::refusals $why}
+rename land::unsigned land::unsignedReal
+proc land::unsigned {base commit} {return -code error -errorcode {LAND ASK} "GitHub gives no answer"}
+land::publish [handoff h0a $good]
+check "no answer of GitHub: no push" [exec git -C $bare rev-parse main] $base
+check "no answer of GitHub: no refusal" $::refusals {}
+rename land::unsigned {}; rename land::unsignedReal land::unsigned
+rename land::merged land::mergedReal
+proc land::merged {wt items base} {return -code error -errorcode {LAND MERGE} "no valid signature"}
+g fetch -q origin
+land::publish [handoff h0b $good]
+check "a bad merge of GitHub: no push" [exec git -C $bare rev-parse main] $base
+check "a bad merge of GitHub: a refusal" $::refusals {{no valid signature}}
+rename land::merged {}; rename land::mergedReal land::merged
+rename land::refused {}; rename land::refusedReal land::refused
+# The stand-in of the tests works only with a folder as origin.
+g remote set-url origin https://github.com/none/none.git
+check "no stand-in in a real land" [land::standIn] 0
+g remote set-url origin $bare
+check "the stand-in of the tests" [land::standIn] 1
+# A file that a tool can repair: the lander names the check, and makes no commit.
+set fixers $::land::fixers
+set ::land::fixers {fmt {"Format" "echo more >> b.txt"}}
+g checkout -q --detach $topic
+set was [g rev-parse HEAD]
+check "a fixer is named" [land::autoFix $repo $base fmt] fmt
+check "a fixer leaves no commit and no change" [list [g rev-parse HEAD] [g status --porcelain --untracked-files=no]] [list $was {}]
+set ::land::fixers $fixers
+g fetch -q origin
 land::publish [handoff h1 0123456789012345678901234567890123456789]
 check "a tree that differs: no push" [exec git -C $bare rev-parse main] $base
 g fetch -q origin
 land::publish [handoff h2 $good]
 check "the checked tree: the push" [exec git -C $bare rev-parse main^{tree}] $good
+check "the commit stays as its author made it" [exec git -C $bare log -1 --format=%P main] "$base $topic"
 check "the branch is gone" [catch {exec git -C $bare rev-parse -q --verify land/topic}] 1
 
 # A tip of tools/land-hold.txt of origin/main does not land; a new tip
@@ -131,7 +172,7 @@ check "held tip: no push" [land::trusted [list [item $topic land/topic]] $base] 
 check "new tip: lands" [land::todo "land/topic $evil" [land::held]] {land/topic}
 
 # A branch whose commits are on main in another form leaves no commit
-# after the rebase: it is refused as empty, with no check.
+# in a merge: it is refused as empty, with no check.
 g cherry-pick $topic
 g push -q origin main
 set wt2 [file join $dir wt2]

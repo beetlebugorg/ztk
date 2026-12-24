@@ -1,0 +1,1 @@
+- **A debug build starts on X11 with any text in the X resources.** It ended at the start with "mismatches allocation" when the length of the property `RESOURCE_MANAGER` was no multiple of 4, such as after `xrdb` with `Xft.dpi: 96`.

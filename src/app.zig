@@ -1061,6 +1061,13 @@ pub const App = struct {
         return if (w.sealed) null else w;
     }
 
+    /// `lookup` for a command that asks about a window, or the error of a
+    /// bad path. In a `<Destroy>` binding the window is still there for it,
+    /// as in Tk.
+    pub fn anyWindow(app: *App, path: []const u8) ztcl.Error!*Widget {
+        return app.lookup(path) orelse @import("options.zig").badWindow(app.it, path);
+    }
+
     /// Starts a stretch of Zig code that holds widget pointers across a
     /// script. Each path into widget code calls it. A widget that a script
     /// deletes stays in memory until the outermost `leave`.
@@ -1323,7 +1330,13 @@ pub const App = struct {
         // Tk: windows for win32, macos for aqua, linux for x11.
         const ws = @import("wm.zig").windowingOf(app);
         app.env.platform = if (std.mem.eql(u8, ws, "win32")) "windows" else if (std.mem.eql(u8, ws, "aqua")) "macos" else "linux";
+        const vars = app.styles.vars_gen;
         var new = app.styles.compute(w, null, parent_style, app.env);
+        const opens = app.styles.reach(w);
+        // A class or a state can open a rule such as `.wide Label`, or
+        // change a variable, with the same style of this widget.
+        const below = w.styled and (opens != w.reach or app.styles.vars_gen != vars);
+        w.reach = opens;
         // A side of the padding in percent keeps the size that the flex
         // or grid layout gave it, until the next layout (ztk#2281).
         if (w.styled) keepPadding(&new, &w.style);
@@ -1361,8 +1374,18 @@ pub const App = struct {
             const font_own = if (@import("options.zig").maybe(w, "-font")) |sl| sl.set else false;
             w.invalidate(.{ .style = false, .measure = font_own, .layout = font_own, .paint = true });
         }
+        if (below) for (w.children.items) |c| styleBelow(c);
         w.dirty.style = false;
         w.styled = true;
+    }
+
+    /// Marks a widget and all inside it. The paint too: the style of a
+    /// part, such as `Entry::placeholder`, can change alone.
+    fn styleBelow(w: *widget.Widget) void {
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+        // No `style_pending`: this same walk of `restyle` comes to it.
+        w.dirty.style = true;
+        for (w.children.items) |c| styleBelow(c);
     }
 
     /// Computes the style of each widget that has the style flag. A
@@ -2263,8 +2286,11 @@ pub const App = struct {
         const scale = on.win.scale;
         const dw0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.w)) * scale), 0));
         const dh0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.h)) * scale), 0));
-        const dw = @min(dw0, max_frame);
-        const dh = @min(dh0, max_frame);
+        // A window that keeps its pixels at each zoom gives the size of
+        // the frame (`Window.pixels`).
+        const px = on.win.framePixels(.{ .w = top.geom.w, .h = top.geom.h }, .{ dw0, dh0 });
+        const dw = @min(px[0], max_frame);
+        const dh = @min(px[1], max_frame);
         app.stats.begin(.paint, wall.*());
         const fr = on.rend.back();
         if (app.platform.touch) app.barsFollow(top, on.win, on.wms);

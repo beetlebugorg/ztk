@@ -997,7 +997,10 @@ fn mainHost(init: std.process.Init) !void {
                         chromium = true;
                         continue;
                     }
-                    allow_bits |= ztcl.interp.Capability.parse(n) orelse fail(err, "ztk: unknown capability in \"{s}\"\n", .{args[i]});
+                    allow_bits |= ztcl.interp.Capability.parse(n) orelse {
+                        ztk.clihint.unknownCapability(err, n) catch {};
+                        fail(err, "", .{});
+                    };
                 }
             }
         } else if (ztcl.limitflags.isFlag(a)) {
@@ -1176,7 +1179,7 @@ fn mainHost(init: std.process.Init) !void {
             break;
         } else if (a.len > 1 and a[0] == '-' and script == null) {
             // A usage error has the exit code 2.
-            err.print("ztk: unknown flag {s}\n{s}", .{ a, usage }) catch {};
+            ztk.clihint.unknownFlag(err, usage, a) catch {};
             err.flush() catch {};
             std.process.exit(2);
         } else {
@@ -1339,6 +1342,7 @@ fn mainHost(init: std.process.Init) !void {
     // The capabilities of the program: the file commands by default, as a
     // desktop program needs them, and more from --allow.
     it.hosts.clock = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
+    it.hosts.random = ztk.entropy.host;
     // iOS has no program that opens a URL: UIKit opens it for ztcl::open.
     if (comptime ztk.uikit_enabled) it.hosts.launch = .{ .open = ztk.ios_open.open };
     // The battery, the network state, and haptics for ztcl::device.

@@ -229,6 +229,9 @@ pub const Widget = struct {
     picture: ?*@import("record.zig").WidgetPicture = null,
     /// The state of the life of the widget. See the top of this file.
     life: Life = .alive,
+    /// The answers of `winfo` that the first step of `destroy` takes away.
+    /// A `<Destroy>` binding still gets them, as in Tk.
+    last: struct { manager: []const u8 = "", mapped: bool = false, viewable: bool = false } = .{},
     /// The `ctx` of the command of the widget.
     handle: ?*Handle = null,
     /// The next widget on the dead list. The list needs no allocation, so a delete cannot fail.
@@ -243,6 +246,9 @@ pub const Widget = struct {
     opts: []options.Slot = &.{},
     /// True after the first style was computed. A new widget does not animate.
     styled: bool = false,
+    /// Which rules of the sheets reach the widgets inside this one
+    /// (`StyleSet.reach`), at the last style.
+    reach: u64 = 0,
     /// The computed style. Valid when `dirty.style` is false.
     style: style_mod.Style = .{},
     /// The style classes.
@@ -959,6 +965,9 @@ pub fn destroy(w: *Widget) void {
     const app = w.app;
     app.enter();
     defer app.leave();
+    // The outer call keeps the answers of the children too: `release` of a
+    // container takes them away.
+    if (!app.closing and (w.parent == null or w.parent.?.alive())) keepLast(w);
     w.life = .destroying;
     app.segmentsChanged();
     @import("widgets/textdebug.zig").windowGone(w);
@@ -977,6 +986,18 @@ pub fn destroy(w: *Widget) void {
         bind.deliver(app, &ev);
     }
     finish(w);
+}
+
+/// Keeps the answers of `winfo` for the `<Destroy>` bindings of `w` and
+/// its children.
+fn keepLast(w: *Widget) void {
+    const cmds = @import("cmds.zig");
+    const manager = cmds.winfoOf(w, .manager) catch return;
+    const mapped = cmds.winfoOf(w, .ismapped) catch return;
+    const viewable = cmds.winfoOf(w, .viewable) catch return;
+    // The name of a manager is static.
+    w.last = .{ .manager = manager.str, .mapped = mapped.int != 0, .viewable = viewable.int != 0 };
+    for (w.children.items) |c| if (c.alive()) keepLast(c);
 }
 
 /// Removes each reference to the widget from the input, focus, animation, and layout state.

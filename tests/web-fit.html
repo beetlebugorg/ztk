@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Jeremy Collins -->
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- The page of tests/web-fit.mjs: an app in an element that fills the
+     page. The page has no clip, so a canvas larger than the element
+     makes the page scroll. ?case= picks the script and the size of
+     `mount`, and ?renderer= the renderer. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ztk fit</title>
+<style>
+html, body { margin: 0; height: 100%; }
+#app { width: 100%; height: 100%; background: #ff00ff; }
+/* The page gives the canvas of a fixed size its size. A canvas with no
+   size from the page starts at the 300 pixels of each new canvas. */
+#app.fixed canvas { width: 360px; height: 640px; }
+/* The page shows the canvas at half its size, as a page with a narrow column does. */
+#app.half canvas { width: 180px !important; height: 320px !important; }
+</style>
+<div id="app"></div>
+<script type="module">
+import * as ztk from "./ztk.js";
+const q = new URLSearchParams(location.search);
+// Each script keeps the presses on its canvas, and counts the size
+// changes of its window.
+const tail = `
+  set ::presses {}
+  bind .c <ButtonPress-1> {lappend ::presses %x %y}
+  set ::configures 0
+  bind . <Configure> {+incr ::configures}`;
+const cases = {
+  // The script of ztk#2541, in an element that fills the page, as in
+  // the page of a web bundle.
+  game: { size: "fill", script: `
+    canvas .c -width 360 -height 640 -background #2b3a67 -highlightthickness 0
+    pack .c
+    ztk::game view . -size {360 640} -fit letterbox
+    ztk::game loop -update {apply {{dt} {}}}${tail}` },
+  // A zoom of the script in an element whose sizes are odd: half of
+  // each rounds up.
+  zoom: { size: "fill", script: `
+    canvas .c -background #2b3a67 -highlightthickness 0
+    pack .c -fill both -expand 1
+    wm attributes . -zoom 2${tail}` },
+  // A window of a fixed size with a zoom.
+  fixed: { size: [360, 640], script: `
+    wm geometry . 360x640
+    canvas .c -background #2b3a67 -highlightthickness 0
+    pack .c -fill both -expand 1
+    wm attributes . -zoom 2${tail}` },
+};
+try {
+  const c = cases[q.get("case") || "game"];
+  const el = document.getElementById("app");
+  if (c.size !== "fill") el.classList.add("fixed");
+  const app = await ztk.mount(el, { size: c.size, script: c.script, renderer: q.get("renderer") || "auto" });
+  window.app = app;
+  window.ready = { ok: true, renderer: app.renderer };
+} catch (e) {
+  window.ready = { ok: false, error: String(e) };
+}
+</script>

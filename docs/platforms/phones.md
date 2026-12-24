@@ -6,7 +6,7 @@ This page has the parts that are the same on Android and on iOS: touch, the soft
 
 ## Touch
 
-A touch screen of a desktop works the same way: on Windows (`WM_POINTER`, #2416) and on Linux with Wayland, each finger gives the events of this section, and a mouse keeps the events of a mouse.
+A touch screen of a desktop works the same way: on Windows (`WM_POINTER`, #2416) and on Linux with Wayland or X11, each finger gives the events of this section, and a mouse keeps the events of a mouse.
 
 The first finger on the screen is the pointer. A finger down is a press of button 1, a move is `<B1-Motion>`, and a finger up is a release of button 1. So a binding for the mouse works for a finger with no change:
 
@@ -192,7 +192,7 @@ The window `.` fills the screen. Sizes are in logical pixels: a point on iOS, an
 | `wm attributes . -zoom 1.5` | Makes the content of the window larger. The window keeps its pixels, and its size in logical pixels divides by the factor. The factor is from 0.25 to 8. |
 | `tk insets ?window?` | Gives the parts of a toplevel under the bars of the system and the soft keyboard. |
 
-A desktop keeps the values of `-orientation` and `-zoom` with no effect, so one script runs on both:
+A desktop keeps the values of `-orientation` and `-zoom` with no effect, so one script runs on both. A web page zooms its window as a phone does ([The zoom of the window](../web.md#the-zoom-of-the-window)).
 
 ```tcl
 if {[tk touchscreen]} {

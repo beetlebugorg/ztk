@@ -42,10 +42,11 @@
 # 1. Take the lock of the repo: the file GITDIR/ztk-land/lock, where
 #    GITDIR is the common git folder of each worktree. A second land on
 #    the same machine waits. A lock of a process that is gone is stale.
-# 2. Fetch main (and the branch land/NAME), and rebase the commits on
+# 2. Fetch main (and the branch land/NAME), and merge the branch into
 #    origin/main in the temp worktree ztk-land of $DEV_WORKTREES, else of
 #    /data/fx when the host has it, else beside the main checkout. A
-#    conflict or a merge commit stops the land.
+#    conflict stops the land. No commit of the branch changes, so each
+#    keeps the signature of its author.
 # 3. Find the areas of the changed files (the table areas below), and
 #    run the checks of each area, in the order of the table checks. The
 #    build, the unit tests, and check-repo run always. The .zig-cache of
@@ -150,9 +151,12 @@ namespace eval land {
     # name -> {needs command}, in the order of a run. A command is a line
     # of sh in the root of the worktree. A check whose needs are not on
     # the PATH skips, and the comment names it.
+    # The check unit is red when the tests pass and a test writes on
+    # stderr: Zig names such a test with "failed command:", and the run looks
+    # red. Other lines of zig build, such as "info: fetching", stay.
     variable checks {
         build      {{} {zig build}}
-        unit       {{} {zig build test}}
+        unit       {{} {e=$(mktemp); zig build test 2>"$e"; r=$?; cat "$e" >&2; if [ $r = 0 ] && grep -q "^failed command: " "$e"; then echo "land: the tests passed, and a test wrote on stderr"; r=1; fi; rm -f "$e"; exit $r}}
         repo       {{} {tclsh tools/check-repo.tcl && tclsh tools/changelog.tcl --self-test && tclsh tests/land-fails.tcl}}
         cli        {{} {sh tests/cli.sh && zig-out/bin/ztk --headless --allow exec,file,channels tests/cli-table.tcl}}
         cli-doc    {{} {sh tools/cli-doc.sh zig-out/bin/ztk > /dev/null}}
@@ -161,7 +165,7 @@ namespace eval land {
         api-index  {{} {sh tests/api-index.sh}}
         api-parity {{} {zig build bindings && zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl check}}
         bindings   {{go cargo} {zig build bindings && zig build libztk && tclsh tests/kitpaths.tcl zig-out/lib && L=$PWD/zig-out/lib && (cd bindings/go && PKG_CONFIG_PATH=$L/pkgconfig go test ./...) && (cd bindings/rust && ZTK_LIB_DIR=$L cargo test -q) && zig build widget-examples && zig-out/bin/ztk --headless --allow file,channels,exec,env tools/widget-langs.tcl -strict}}
-        web        {{node} {zig build wasm && sh tests/web-bundle.sh && sh tests/web-extension.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs}}
+        web        {{node} {zig build wasm && sh tests/web-bundle.sh && sh tests/web-extension.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs && node tests/web-zoom.mjs zig-out/web/ztk.wasm}}
         ztcl-package {{} {zig build --fetch && tclsh tools/ztcl-package.tcl}}
         theme-contrast {{} {tclsh tools/theme-contrast.tcl && tclsh tools/guide/written.tcl}}
         package-paths {{} {tclsh tools/package-paths.tcl}}
@@ -290,8 +294,10 @@ proc land::lock {dir pr} {
     return $lock
 }
 
-# Makes the worktree at the head of the pull request, rebased on
-# origin/main. Gives the commit of main.
+# Makes the worktree at origin/main with the items merged into it, one
+# after the other. These merges are only for the checks. No commit of a
+# branch changes, so each keeps the signature of its author (Jeremy,
+# 2026-12-23). Gives the commit of main.
 proc land::prepare {wt items} {
     git fetch -q origin +refs/heads/main:refs/remotes/origin/main
     set main [git rev-parse origin/main]
@@ -301,32 +307,89 @@ proc land::prepare {wt items} {
     set i 0
     foreach item $items {
         set commit [dict get $item commit]
-        set base [git merge-base $commit $main]
-        if {[git rev-list --merges $base..$commit] ne ""} {
-            return -code error -errorcode [list LAND $i "the branch has a merge commit: AGENTS.md wants a rebase"] merge
-        }
         if {[git rev-list $main..$commit] eq ""} {
             return -code error -errorcode [list LAND $i "the branch has no commit that main does not have"] empty
         }
-        set before [exec git -C $wt rev-parse HEAD]
-        if {[catch {exec -ignorestderr git -C $wt -c rerere.enabled=false rebase -q --force-rebase --onto HEAD $base $commit} msg]} {
-            set left [finishRebase $wt]
-            if {[llength $left]} {
-                catch {exec git -C $wt rebase --abort}
-                return -code error -errorcode [list LAND $i "the branch does not rebase on main: a conflict in [join $left {, }]. Rebase it on origin/main by hand, and push it again"] conflict
-            }
+        set before [exec git -C $wt rev-parse HEAD^{tree}]
+        if {[catch {exec -ignorestderr git -C $wt -c rerere.enabled=false -c commit.gpgsign=false -c core.hooksPath=/dev/null merge -q --no-ff -m [mergeWords $item] $commit >@ stderr}]} {
+            set left [split [exec git -C $wt diff --name-only --diff-filter=U] \n]
+            catch {exec git -C $wt merge --abort}
+            return -code error -errorcode [list LAND $i "the branch does not merge with main: a conflict in [join $left {, }]. Merge main into the branch, sign that merge, and push it again"] conflict
         }
-        # The rebase drops a commit that main has in another form. With
-        # none left on main itself, the work of the branch is on main
-        # already. A later branch of a stack can be empty by the work of
-        # an earlier one: it goes along, and a half of a failed stack
-        # checks it alone.
-        if {$i == 0 && [exec git -C $wt rev-parse HEAD] eq $before} {
-            return -code error -errorcode [list LAND $i "no commit is left after a rebase on main: the work of the branch is on main already"] empty
+        # A branch whose work main has in another form changes nothing. A
+        # later branch of a stack can be empty by the work of an earlier
+        # one: it goes along, and a half of a failed stack checks it alone.
+        if {$i == 0 && [exec git -C $wt rev-parse HEAD^{tree}] eq $before} {
+            return -code error -errorcode [list LAND $i "a merge with main changes nothing: the work of the branch is on main already"] empty
         }
         incr i
     }
     return $main
+}
+
+# The message of the merge of an item: its branch and its last subject.
+proc land::mergeWords {item} {
+    set commit [dict get $item commit]
+    set name [regsub {^land/} [expr {[dict get $item branch] eq "" ? [dict get $item ref] : [dict get $item branch]}] ""]
+    return "Merge $name: [git log -1 --format=%s $commit]"
+}
+
+# 1 when the tests take the place of GitHub. It works only when origin is a
+# folder of this machine, so it switches nothing off in a real land.
+proc land::standIn {} {
+    expr {[info exists ::env(ZTK_LAND_FAKE)] && ![catch {git remote get-url origin} url] && [file isdirectory $url]}
+}
+
+# The commits base..commit with no valid signature, as {SHA WHY}. GitHub checks
+# the signature. The committer must be the account of the owner, as each agent
+# signs with a key of that account: the author is free text. A commit that
+# GitHub signed itself (web-flow) does not count: anybody with a right to write
+# can make one on the website.
+proc land::unsigned {base commit} {
+    if {[standIn]} {
+        if {![info exists ::env(ZTK_LAND_FAKE_UNSIGNED)]} return
+        return [lmap c [split [git rev-list $base..$commit] \n] {if {[git log -1 --format=%s $c] ni $::env(ZTK_LAND_FAKE_UNSIGNED)} continue; list $c unsigned}]
+    }
+    set out {}
+    foreach c [split [git rev-list $base..$commit] \n] {
+        if {[catch {exec gh api repos/{owner}/{repo}/commits/$c --jq {[.commit.verification.verified, .commit.verification.reason, (.committer.login // "")] | @tsv}} got]} {
+            # No answer is no "no": the branch waits for the next pass.
+            return -code error -errorcode {LAND ASK} "GitHub gives no answer about [string range $c 0 9]"
+        }
+        lassign [split $got \t] good why who
+        if {$good ne "true"} {lappend out [list $c $why]} elseif {$who ne "beetlebugorg"} {lappend out [list $c "signed by $who"]}
+    }
+    return $out
+}
+proc land::unsignedWords {list} {
+    return "a commit has no valid signature: [join [lmap u $list {string cat [string range [lindex $u 0] 0 9] " (" [lindex $u 1] ")"}] {, }]. Its author signs it (./sign setup NAME FOLDER in agent-identity, then git commit --amend or git rebase --exec), and pushes the branch again"
+}
+
+# Lets GitHub merge the ITEMS into BASE, one after the other, and gives the
+# last merge. GitHub signs it, so the lander has no key. WT has the merges
+# that the checks saw. An error says what is wrong, and main does not change.
+proc land::merged {wt items base} {
+    if {[standIn]} {return [exec git -C $wt rev-parse HEAD]}
+    set q lander/[clock milliseconds]-[pid]
+    exec gh api -X POST repos/{owner}/{repo}/git/refs -f ref=refs/heads/$q -f sha=$base --jq .object.sha
+    try {
+        set at $base
+        foreach item $items {
+            set commit [dict get $item commit]
+            set sha [exec gh api -X POST repos/{owner}/{repo}/merges -f base=$q -f head=$commit -f commit_message=[mergeWords $item] --jq .sha]
+            if {![regexp {^[0-9a-f]{40}$} $sha]} {return -code error -errorcode {LAND MERGE} "GitHub made no merge of [string range $commit 0 9]"}
+            git fetch -q origin $sha
+            # Only a merge of these two, in this order: the first parents are
+            # the list of the lands.
+            if {[git log -1 --format=%P $sha] ne "$at $commit"} {return -code error -errorcode {LAND MERGE} "the merge [string range $sha 0 9] has other parents"}
+            if {[exec gh api repos/{owner}/{repo}/commits/$sha --jq .commit.verification.verified] ne "true"} {return -code error -errorcode {LAND MERGE} "the merge [string range $sha 0 9] of GitHub has no valid signature"}
+            set at $sha
+        }
+        if {[git rev-parse $at^{tree}] ne [exec git -C $wt rev-parse HEAD^{tree}]} {return -code error -errorcode {LAND MERGE} "the merge of GitHub has another tree than the checks saw"}
+        return $at
+    } finally {
+        catch {exec gh api -X DELETE repos/{owner}/{repo}/git/refs/heads/$q}
+    }
 }
 
 # Runs the checks in the worktree, one line for each. Gives a list of
@@ -595,55 +658,6 @@ proc land::issues {wt base head} {
     return $out
 }
 
-# The text of stage N (1 the base, 2 main, 3 the branch) of a file with a
-# conflict, or "" when the stage does not exist.
-proc land::stage {wt n f} {
-    if {[catch {exec git -C $wt show :$n:$f} text]} {return ""}
-    return $text
-}
-
-# Resolves the conflicts of a rebase that the lander knows: tests that
-# both sides appended to a test file (it keeps both). Gives the files
-# with a conflict that it cannot resolve.
-proc land::autoResolve {wt} {
-    set left {}
-    foreach f [split [exec git -C $wt diff --name-only --diff-filter=U] \n] {
-        if {$f eq ""} continue
-        if {![regexp {^(tests/.*|src/.*tests?\.zig)$} $f]} {lappend left $f; continue}
-        set tmp [file join [gitdir] ztk-land merge]
-        file mkdir $tmp
-        foreach n {1 2 3} {
-            set ch [open [file join $tmp $n] w]; puts $ch [stage $wt $n $f]; close $ch
-        }
-        if {[catch {exec git merge-file -p --union [file join $tmp 2] [file join $tmp 1] [file join $tmp 3]} text]} {
-            lappend left $f
-            continue
-        }
-        set ch [open [file join $wt $f] w]; puts $ch $text; close $ch
-        exec git -C $wt add -- $f
-        puts "land: resolved the conflict in $f"
-    }
-    return $left
-}
-
-# Continues a rebase after its conflicts with autoResolve. Gives "" when
-# the rebase ends, else the files with a conflict that stay.
-proc land::finishRebase {wt} {
-    for {set k 0} {$k < 100} {incr k} {
-        if {![file exists [exec git -C $wt rev-parse --git-path rebase-merge]]
-                && ![file exists [exec git -C $wt rev-parse --git-path rebase-apply]]} {return ""}
-        set left [autoResolve $wt]
-        if {[llength $left]} {return $left}
-        if {[catch {exec git -C $wt diff --cached --quiet}]} {
-            catch {exec -ignorestderr env GIT_EDITOR=true git -C $wt -c rerere.enabled=false rebase --continue}
-        } else {
-            # A commit with no change after the merge: main has it.
-            catch {exec -ignorestderr git -C $wt -c rerere.enabled=false rebase --skip}
-        }
-    }
-    return [list "(too many steps)"]
-}
-
 # The open milestone with a version name that ships next.
 proc land::milestone {} {
     set jq {[.[] | select(.title | test("^v[0-9]"))] | sort_by(.due_on // "9999", .number) | .[0].title // ""}
@@ -661,7 +675,14 @@ proc land::tell {dir issues text close} {
     close $ch
     dict for {n closes} $issues {
         if {[catch {exec gh issue comment $n --body-file $f} err]} {puts "land: no comment on #$n: $err"}
-        if {$close && $closes} {catch {exec gh issue close $n}}
+        if {$close && $closes} {
+            # The milestone of a release shows what the release has.
+            # An issue of a release that is out stays there.
+            set m [milestone]
+            if {![catch {exec gh issue view $n --json milestone -q .milestone.title 2>@1} has] && [regexp {^v\d} $has] && $has ne $m} {set m ""}
+            if {$m ne "" && [catch {exec gh issue edit $n --milestone $m 2>@1} err]} {puts "land: #$n does not go into $m: $err"}
+            catch {exec gh issue close $n}
+        }
     }
     file delete $f
 }
@@ -817,14 +838,13 @@ proc land::attemptRuns {items o mode} {
         set stop [expr {$mode eq "full" ? [okOnMain $dir $base] : {}}]
         set rows [runChecks $wt $names $wrap $logs $stop]
         set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
-        # A failed check with a fixer (format, generated files) gets a
-        # commit of the fix, and runs again.
-        if {[llength $failed] && $mode eq "full"} {
+        # A failed check with a fixer (format, generated files): the lander
+        # tries the fix only to name it. It has no key, so the author makes
+        # the commit. A stack goes in halves until one branch is left.
+        if {[llength $failed] && $mode eq "full" && [llength $items] == 1} {
             set fixed [autoFix $wt $base $failed]
             if {[llength $fixed]} {
-                set again [runChecks $wt $fixed $wrap $logs]
-                set rows [concat [lmap r $rows {if {[lindex $r 0] in $fixed} continue; set r}] $again]
-                set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
+                return [dict replace $out result conflict index 0 rows $rows message "[join $fixed {, }] fails, and a tool repairs it (zig fmt, or the tool of the generated file): run it, commit and sign, and push again"]
             }
         }
         set code [expr {[llength $failed] > 0}]
@@ -870,10 +890,25 @@ proc land::attemptRuns {items o mode} {
         if {$dry} {dict set out result dry; break}
         if {$::land::handoff ne ""} {dict set out result handoff; break}
         git fetch -q origin +refs/heads/main:refs/remotes/origin/main
-        if {[git rev-parse origin/main] eq $base
-                && ![catch {exec git -C $wt push -q origin HEAD:refs/heads/main 2>@1}]} {
-            dict set out result landed
-            break
+        set index 0
+        foreach item $items {
+            if {[catch {unsigned $base [dict get $item commit]} odd]} {puts "land: $odd: the next pass"; return $out}
+            if {[llength $odd]} {return [dict replace $out result conflict index $index message [unsignedWords $odd]]}
+            incr index
+        }
+        if {[git rev-parse origin/main] eq $base} {
+            if {[catch {merged $wt $items $base} sha opts]} {
+                # Only "main moved" goes on with a shorter check.
+                puts "land: no merge: $sha"
+                if {[dict get $opts -errorcode] eq {LAND MERGE}} {return [dict replace $out result conflict index 0 message $sha]}
+                return $out
+            }
+            if {![catch {exec git -C $wt push -q origin $sha:refs/heads/main 2>@1} err]} {
+                dict set out sha $sha
+                dict set out result landed
+                break
+            }
+            puts "land: no push: $err"
         }
         dict set out result moved
         if {$mode eq "full"} {
@@ -882,7 +917,7 @@ proc land::attemptRuns {items o mode} {
             set now [git rev-parse origin/main]
             if {[llength [lmap item $items {if {[fast $item $now]} continue; set item}]] == 0} {set mode build}
         }
-        puts "land: main moved during the checks: rebase and check again ($mode)"
+        puts "land: main moved during the checks: merge and check again ($mode)"
     }
     if {!$keep} {
         catch {git worktree remove --force $wt}
@@ -981,7 +1016,7 @@ proc land::stack {items o {mode full}} {
         }
         limit {
             foreach item $items {
-                refused $item $res "the full run passed its limit of [dict get $o limit] min: rebase it on main, and it lands by the fast path"
+                refused $item $res "the full run passed its limit of [dict get $o limit] min: merge main into it, sign that merge, and it lands by the fast path"
             }
         }
     }
@@ -1061,7 +1096,7 @@ proc land::publish {hdir} {
                 # tips of its own fetch, with the code of main.
                 set wt [file join [workRoot] ztk-land]
                 if {[catch {prepare $wt $items} got]} {
-                    puts "land: [names $items]: no rebase here: $got"
+                    puts "land: [names $items]: no merge here: $got"
                     continue
                 }
                 set tree [exec git -C $wt rev-parse HEAD^{tree}]
@@ -1071,8 +1106,22 @@ proc land::publish {hdir} {
                     refused [lindex $items 0] $res "the checked stack has a fix of the lander, such as zig fmt: run it, commit, and push again"
                     continue
                 }
-                set sha [exec git -C $wt rev-parse HEAD]
-                if {[catch {exec git -C $wt push -q origin HEAD:refs/heads/main 2>@1} err]} {
+                # A commit with no valid signature stops only its own branch:
+                # the others go again with the next pass.
+                set bad 0
+                foreach item $items {
+                    if {[catch {unsigned $base [dict get $item commit]} odd]} {incr bad; puts "land: $odd: the next pass"; break}
+                    if {[llength $odd]} {incr bad; refused $item $res [unsignedWords $odd]}
+                }
+                if {$bad} continue
+                if {[catch {merged $wt $items $base} sha opts]} {
+                    puts "land: no merge of [names $items]: $sha"
+                    # A lasting fault: the author hears of it, and no full run
+                    # begins again for nothing.
+                    if {[dict get $opts -errorcode] eq {LAND MERGE}} {foreach item $items {refused $item $res $sha}}
+                    continue
+                }
+                if {[catch {exec git -C $wt push -q origin $sha:refs/heads/main 2>@1} err]} {
                     puts "land: push of [names $items] failed: $err"
                     continue
                 }
@@ -1175,8 +1224,9 @@ proc land::autoFix {wt base failed} {
             continue
         }
         if {[exec git -C $wt status --porcelain --untracked-files=no] eq ""} continue
-        exec git -C $wt -c user.name=Jeremy\ Collins -c user.email=jeremy.collins@beetlebug.org commit -qam $message
-        puts "land: fixed $n: $message"
+        # Only the name of the check goes on: the author makes the commit.
+        exec git -C $wt checkout -q -- .
+        puts "land: a tool repairs $n: $message"
         lappend done $n
     }
     return $done
@@ -1320,7 +1370,7 @@ proc land::main {argv} {
             puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once ?-handoff DIR?? ?-only fast|full? ?-limit MIN? | -publish DIR | -why FILE"
             exit 2
         }
-        # A land or a dry run that fails, or a branch that does not rebase
+        # A land or a dry run that fails, or a branch that does not merge
         # on main, exits with 1, so a script can gate a push on the code.
         set ::land::bad 0
         if {[catch {many $refs $o} err]} {puts stderr "land: $err"; exit 1}

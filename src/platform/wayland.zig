@@ -538,11 +538,7 @@ pub const Wayland = struct {
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*Wayland {
         const conn = wire.Conn.connect(gpa, opts.runtime_dir, opts.display) catch return error.NoWaylandDisplay;
-        const w = gpa.create(Wayland) catch |e| {
-            conn.deinit();
-            return e;
-        };
-        w.* = .{ .gpa = gpa, .conn = conn, .opts = opts, .atlas = Atlas.init(gpa), .dmabuf_formats = .init(gpa) };
+        const w = try make(gpa, conn, opts);
         errdefer w.deinit();
         w.registry = try w.new(I.registry, .main, 0);
         try w.conn.send(1, 1, .{w.registry});
@@ -550,6 +546,19 @@ pub const Wayland = struct {
         if (w.compositor == 0 or w.wm_base == 0 or w.shm == 0) return error.MissingGlobals;
         try w.roundtrip();
         try w.startGpu();
+        return w;
+    }
+
+    /// The backend on an open connection, with the pipe that wakes the UI
+    /// thread. The pipe does not wait for a pointer: `vWake` of another
+    /// thread needs it on a machine with a touch screen alone too.
+    fn make(gpa: std.mem.Allocator, conn: *wire.Conn, opts: Options) !*Wayland {
+        const w = gpa.create(Wayland) catch |e| {
+            conn.deinit();
+            return e;
+        };
+        w.* = .{ .gpa = gpa, .conn = conn, .opts = opts, .atlas = Atlas.init(gpa), .dmabuf_formats = .init(gpa) };
+        w.wake_ui = makePipe();
         return w;
     }
 
@@ -840,8 +849,7 @@ pub const Wayland = struct {
     /// stay on the queue of the UI thread.
     fn startInput(w: *Wayland) void {
         if (w.opts.no_input_thread) return;
-        w.wake_ui = makePipe();
-        w.wake_input = makePipe();
+        if (w.wake_input[0] < 0) w.wake_input = makePipe();
         if (w.wake_ui[0] < 0 or w.wake_input[0] < 0) return;
         w.conn.setQueue(w.pointer, .input);
         if (w.pinch != 0) w.conn.setQueue(w.pinch, .input);
@@ -3330,19 +3338,10 @@ pub const Wayland = struct {
         }
     }
 
-    fn sceneHash(scene: *const Scene, atlas: *const Atlas) u64 {
-        var h = std.hash.Wyhash.init(0);
-        h.update(std.mem.sliceAsBytes(scene.quads.items));
-        h.update(std.mem.sliceAsBytes(scene.nodes.items));
-        h.update(std.mem.asBytes(&scene.clear));
-        h.update(std.mem.asBytes(&[4]u32{ scene.width, scene.height, atlas.generation, atlas.images.generation }));
-        return h.final();
-    }
-
     /// Draws one frame with Vulkan into a dma-buf and commits it. A scene
     /// that equals the last one commits no buffer.
     fn drawGpu(w: *Wayland, v: *vulkan.Vulkan, win: *Window, scene: *const Scene) !void {
-        const h = sceneHash(scene, &w.atlas);
+        const h = renderer.frameHash(scene, &w.atlas);
         if (h == w.scene_hash and w.ack_serial == 0) return;
         const b = try w.gpuBufferFor(v, scene.width, scene.height);
         v.setTarget(b.target);
@@ -3749,6 +3748,29 @@ test "wayland: a failed import of the probe is no protocol error, and a created 
     try std.testing.expect(try w.probeImport(ok, 16, 16));
     try std.testing.expect(!conn.failed);
     try std.testing.expectEqual(@as(u32, 0), w.probe_buffer);
+}
+
+test "wayland: another thread ends the wait on a machine with no pointer" {
+    const gpa = std.testing.allocator;
+    var fds: [2]i32 = undefined;
+    if (@as(isize, @bitCast(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds))) != 0) return error.SkipZigTest;
+    defer _ = linux.close(fds[1]);
+    const conn = try wire.Conn.fromFd(gpa, fds[0]);
+    const w = try Wayland.make(gpa, conn, .{});
+    defer {
+        for (w.wake_ui) |fd| _ = linux.close(fd);
+        w.atlas.deinit();
+        w.dmabuf_formats.deinit();
+        conn.deinit();
+        gpa.destroy(w);
+    }
+    // No seat came, so there is no input thread.
+    try std.testing.expect(w.input_thread == null);
+    const th = try std.Thread.spawn(.{}, Wayland.vWake, .{@as(*anyopaque, w)});
+    defer th.join();
+    const start = Wayland.nowUs();
+    try std.testing.expect(!try w.readWait(5000));
+    try std.testing.expect(Wayland.nowUs() - start < 4_000_000);
 }
 
 test "wayland: the events of a pinch give its steps and its scale (ztk#2422)" {

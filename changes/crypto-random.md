@@ -1,0 +1,1 @@
+- **`ztcl::crypto random` works in ztk** with `--allow random`, in a program, a bundle, an Android app, and `ztk test`. It failed with "no entropy: the embedder gives no source of random bytes".

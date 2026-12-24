@@ -1208,7 +1208,7 @@ export async function start(firstCanvas, options = {}) {
   const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
     "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
     "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_bundle_images", "ztk_bundle_image_ptr", "ztk_bundle_image_len", "ztk_image_put", "ztk_bundle_images_done", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_announced", "ztk_announced_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
-    "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale",
+    "ztk_draws", "ztk_frames", "ztk_screen", "ztk_zoom", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale",
     "ztk_layers", "ztk_layer_rect", "ztk_layer_image", "ztk_webviews", "ztk_webview_places", "ztk_set_limits", "ztk_fs_changes", "ztk_fs_get", "ztk_fs_mtime"]);
   let wake = () => {};
   // While the loop rests, the clock of the module stays at the last
@@ -1245,6 +1245,11 @@ export async function start(firstCanvas, options = {}) {
   // one logical pixel. The backing store is the scene in device pixels.
   // So the window keeps its aspect ratio and is sharp at each
   // devicePixelRatio.
+  // A script can zoom its window (`wm attributes -zoom`, as `ztk::game
+  // view` does to fit a game). The module then divides the size that the
+  // page gave by the zoom and draws at the scale of the page times the
+  // zoom, as a phone does. The scene keeps its count of pixels, so the
+  // canvas keeps its size on the page.
   const fixed = Boolean(options.width && options.height);
   const host = canvas.parentElement;
   const size = () => {
@@ -1253,8 +1258,11 @@ export async function start(firstCanvas, options = {}) {
     return [Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height))];
   };
   let k = 1;
-  // The scale of the last frame: the backing store is the scene at this scale.
+  // The scale of the last frame: the backing store is the scene at this
+  // scale. It is the scale of the page times the zoom of the window in
+  // that frame, drawnZoom.
   let drawnScale = 0;
+  let drawnZoom = 1;
   if (fixed) {
     const r = canvas.getBoundingClientRect();
     if (r.width > 0) k = r.width / options.width;
@@ -1578,7 +1586,10 @@ export async function start(firstCanvas, options = {}) {
     const w = ex.ztk_scene_width(), h = ex.ztk_scene_height();
     const sc = scaleNow();
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    drawnScale = sc;
+    // A module of a build before ztk#2541 has no ztk_zoom: the page
+    // then reads no zoom, as before.
+    drawnZoom = ex.ztk_zoom ? ex.ztk_zoom() : 1;
+    drawnScale = sc * drawnZoom;
     const cw = `${(w * k) / sc}px`, ch = `${(h * k) / sc}px`;
     if (canvas.style.width !== cw || canvas.style.height !== ch) { canvas.style.width = cw; canvas.style.height = ch; }
     renderer.draw(n, w, h, show);
@@ -1748,7 +1759,8 @@ export async function start(firstCanvas, options = {}) {
     sizeWatch = new ResizeObserver(() => {
       const r = canvas.getBoundingClientRect();
       if (!(r.width > 0 && canvas.width > 0 && drawnScale > 0)) return;
-      const k2 = r.width / (canvas.width / drawnScale);
+      // The width of the canvas in logical pixels at a zoom of 1.
+      const k2 = r.width / (canvas.width * drawnZoom / drawnScale);
       if (Math.abs(k2 - k) / k < 0.01) return;
       k = k2;
       ex.ztk_scale(scaleNow());
@@ -1903,10 +1915,13 @@ export async function start(firstCanvas, options = {}) {
 
   // Accessibility: hidden elements with ARIA roles over the canvas.
   const tree = document.createElement("div");
-  tree.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none;";
+  tree.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none;transform-origin:0 0;";
   canvas.parentElement.appendChild(tree);
   const ARIA = { "button": "button", "check box": "checkbox", "radio button": "radio", "text field": "textbox", "label": "note", "slider": "slider", "group": "group", "window": "dialog", "status": "status", "alert": "alert" };
   let lastA11y = "";
+  // The zoom of the window and the end of the canvas, in logical pixels,
+  // for which the elements of the tree were made.
+  let treeZoom = 1, treeEnd = [Infinity, Infinity];
   // The live regions of the page (ztk#2466): one polite and one
   // assertive, made once, so a screen reader hears each change of their
   // text. The tree above is made again at each change, and a new element
@@ -1946,8 +1961,19 @@ export async function start(firstCanvas, options = {}) {
     updateAnnounced();
     const n = ex.ztk_a11y();
     const text = dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_a11y_ptr(), n));
-    if (text === lastA11y) return;
+    // The elements are in logical pixels, so the tree has the zoom of
+    // the window (ztk#2541). The size of a zoomed window rounds, so the
+    // window can end a part of a pixel past its canvas. The box of an
+    // element ends with the canvas there, and the page gets no place to
+    // scroll to.
+    const zoomed = drawnZoom !== 1 && drawnScale > 0;
+    const end = zoomed ? [canvas.width / drawnScale, canvas.height / drawnScale] : [Infinity, Infinity];
+    if (text === lastA11y && drawnZoom === treeZoom && end[0] === treeEnd[0] && end[1] === treeEnd[1]) return;
     lastA11y = text;
+    if (drawnZoom !== treeZoom) tree.style.transform = drawnZoom === 1 ? "" : `scale(${drawnZoom})`;
+    treeZoom = drawnZoom;
+    treeEnd = end;
+    const cut = (at, size, to) => (at + size > to && at + size - to < 1 ? Math.max(0, to - at) : size);
     const nodes = JSON.parse(text);
     textFocus = nodes.some((node) => node.focus && TEXT.has(node.role));
     if (document.activeElement !== input) input.inputMode = textFocus ? "text" : "none";
@@ -1961,7 +1987,7 @@ export async function start(firstCanvas, options = {}) {
       el.dataset.path = node.path;
       if (node.role === "check box" || node.role === "radio button") el.setAttribute("aria-checked", String(node.selected));
       if (node.disabled) el.setAttribute("aria-disabled", "true");
-      el.style.cssText = `position:absolute;left:${node.x}px;top:${node.y}px;width:${node.w}px;height:${node.h}px;opacity:0;`;
+      el.style.cssText = `position:absolute;left:${node.x}px;top:${node.y}px;width:${cut(node.x, node.w, end[0])}px;height:${cut(node.y, node.h, end[1])}px;opacity:0;`;
       return el;
     }));
   };

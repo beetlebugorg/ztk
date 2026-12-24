@@ -777,6 +777,7 @@ proc ::ztk::priv::tk_appname {args} {
         # app has it, as in Tk.
         if {[::ztk::priv::display on]} {set name [::ztk::priv::display register $name]}
         set tkstate(appname) $name
+        ::ztk::priv::appname $name
         if {[info commands ::send] eq ""} {::ztk::priv::sendDefine}
         ::ztk::priv::sendTrace
     }

@@ -1084,9 +1084,9 @@ fn holds(top: *const Widget, x: *const Widget) bool {
 }
 
 fn forgetCmd(it: *ztcl.Interp, app: *App, args: []const Value, free_cell: bool) ztcl.Error!Value {
-    for (args) |a| _ = try findWidget(it, app, try strOf(it, a));
+    for (args) |a| _ = try app.anyWindow(try strOf(it, a));
     for (args) |a| {
-        const w = app.find(try strOf(it, a)).?;
+        const w = app.lookup(try strOf(it, a)).?;
         if (w.manager != &manager) continue;
         if (free_cell) {
             forgetAtDelete(w);
@@ -1103,7 +1103,7 @@ fn slaveCell(w: *Widget) ?*Cell {
 
 fn infoCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     if (args.len != 1) return it.wrongArgs("grid info window");
-    const w = try findWidget(it, app, try strOf(it, args[0]));
+    const w = try app.anyWindow(try strOf(it, args[0]));
     const cell = slaveCell(w) orelse return Value.empty;
     const a = it.alloc();
     var sb: [4]u8 = undefined;
@@ -1130,7 +1130,7 @@ pub fn padValue(a: std.mem.Allocator, p: [2]i32) !Value {
 }
 
 fn containerArg(it: *ztcl.Interp, app: *App, v: Value) ztcl.Error!*Widget {
-    return findWidget(it, app, try strOf(it, v));
+    return app.anyWindow(try strOf(it, v));
 }
 
 fn sizeCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {

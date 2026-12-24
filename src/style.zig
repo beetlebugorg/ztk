@@ -649,6 +649,10 @@ pub const StyleSet = struct {
     /// The width conditions of the media of the sheets, with no repeats:
     /// the widths where the matched rules can change.
     width_conds: std.ArrayListUnmanaged(WidthCond) = .empty,
+    /// The compounds of the selectors that an ancestor matches, such as
+    /// `.wide` of `.wide Label`, with a class or a state. They point
+    /// into the sheets (`reach`).
+    outer: std.ArrayListUnmanaged(*const css_parse.Compound) = .empty,
 
     pub fn init(gpa: std.mem.Allocator) StyleSet {
         return .{ .gpa = gpa, .extra = std.heap.ArenaAllocator.init(gpa) };
@@ -668,6 +672,7 @@ pub const StyleSet = struct {
         s.freeVars();
         s.vars.deinit(s.gpa);
         s.cache.deinit(s.gpa);
+        s.outer.deinit(s.gpa);
         s.width_conds.deinit(s.gpa);
     }
 
@@ -682,16 +687,44 @@ pub const StyleSet = struct {
         s.has_combinators = false;
         s.has_ids = false;
         s.width_conds.clearRetainingCapacity();
+        s.outer.clearRetainingCapacity();
         for (s.sheets.items) |sh| for (sh.sheet.rules) |rule| {
             if (rule.media.min_width) |v| s.addWidthCond(.{ .min = true, .v = v });
             if (rule.media.max_width) |v| s.addWidthCond(.{ .min = false, .v = v });
         };
         for (s.sheets.items) |sh| for (sh.sheet.rules) |rule| for (rule.selectors) |sel| {
             if (sel.compounds.len > 1) s.has_combinators = true;
+            for (sel.compounds[0 .. sel.compounds.len - 1]) |*c| {
+                // The type and the id of a widget do not change.
+                if (c.classes.len + c.pseudos.len + c.states.len > 0) s.outer.append(s.gpa, c) catch {};
+            }
             for (sel.compounds) |c| if (c.id != null) {
                 s.has_ids = true;
             };
         };
+    }
+
+    /// A number for the rules that `w` opens to the widgets inside it:
+    /// when it changes, a class or a state of `w` changed a match below.
+    pub fn reach(s: *const StyleSet, w: *const Widget) u64 {
+        var h: u64 = 0;
+        for (s.outer.items, 1..) |c, i| if (select.compoundMatches(c, w)) {
+            h = std.hash.int(h ^ i);
+        };
+        return h;
+    }
+
+    fn sameVars(a: ?*const Vars, b: ?*const Vars) bool {
+        const x = a orelse return b == null;
+        const y = b orelse return false;
+        if (x.count() != y.count()) return false;
+        var it = x.iterator();
+        // The values point into the sheets, and `freeVars` runs when a sheet goes away.
+        while (it.next()) |e| {
+            const v = y.get(e.key_ptr.*) orelse return false;
+            if (v.ptr != e.value_ptr.*.ptr or v.len != e.value_ptr.*.len) return false;
+        }
+        return true;
     }
 
     fn addWidthCond(s: *StyleSet, c: WidthCond) void {
@@ -1122,12 +1155,12 @@ pub const StyleSet = struct {
             own.?.put(s.gpa, d.name, d.value) catch {};
         };
         if (part == null) {
+            // The same variables again leave the widgets below as they are.
+            if (!sameVars(s.vars.get(w), own)) s.vars_gen +%= 1;
             if (s.vars.fetchRemove(w)) |kv| {
                 kv.value.deinit(s.gpa);
                 s.gpa.destroy(kv.value);
-                s.vars_gen +%= 1;
             }
-            if (own != null) s.vars_gen +%= 1;
             if (own) |o| s.vars.put(s.gpa, w, o) catch {
                 o.deinit(s.gpa);
                 s.gpa.destroy(o);

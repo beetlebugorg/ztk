@@ -298,16 +298,15 @@ pub fn cmdAccessible(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.inter
     const w = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     if (argv.len == 2) {
         const role = if (getText(w, .role).len > 0) getText(w, .role) else w.class.role;
-        // Copies: the widget frees its text when the next one is set, and a
-        // script can keep the dict longer.
-        const a = it.alloc();
+        // Copies: the widget frees its text when a new one comes.
+        const gpa = it.alloc();
         const words = [_]ztcl.Value{
-            .{ .str = "-name" },        .{ .str = try a.dupe(u8, getText(w, .name)) },
-            .{ .str = "-description" }, .{ .str = try a.dupe(u8, getText(w, .description)) },
-            .{ .str = "-role" },        .{ .str = try a.dupe(u8, role) },
+            .{ .str = "-name" },        .{ .str = try gpa.dupe(u8, getText(w, .name)) },
+            .{ .str = "-description" }, .{ .str = try gpa.dupe(u8, getText(w, .description)) },
+            .{ .str = "-role" },        .{ .str = try gpa.dupe(u8, role) },
             .{ .str = "-live" },        .{ .str = @tagName(liveOf(w)) },
         };
-        return ztcl.value.wrapList(it.alloc(), try it.alloc().dupe(ztcl.Value, &words));
+        return ztcl.value.wrapList(gpa, try gpa.dupe(ztcl.Value, &words));
     }
     // Each option is checked before any is set.
     var i: usize = 2;
