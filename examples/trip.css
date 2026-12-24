@@ -1,0 +1,17 @@
+/* The stylesheet that docs/styling.md writes, step by step. */
+:root { --accent: #0f766e; --safe: #0f766e; --focus: #0f766e; }
+
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #5eead4; --safe: #5eead4; --focus: #5eead4; }
+}
+
+#title { font-size: 24px; font-weight: 700; }
+.quiet { color: var(--muted); }
+Button { padding: 8px 16px; font-weight: 600; }
+Button, Entry { border-radius: 10px; }
+
+Button:hover { border-color: var(--fg); }
+
+@media (max-width: 300px) {
+  .quiet { display: none; }
+}

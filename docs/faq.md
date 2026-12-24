@@ -12,7 +12,7 @@ No. ztk has no code of Tk, and the only libraries it links are the decoders of J
 
 ## Can I keep my look of Tk?
 
-Yes. `ztk::style theme classic` or `ttk::style theme use classic` gives the reliefs and the gray of Tk on X11. [Styling and themes](styling.md) shows both themes.
+Yes. `ztk::style theme classic` or `ttk::style theme use classic` gives the reliefs and the gray of Tk on X11. [Themes](themes.md) shows both.
 
 ## Which platforms does it run on?
 

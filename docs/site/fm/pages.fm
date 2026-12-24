@@ -26,6 +26,7 @@ docs/app-in-one-file.md app-in-one-file/ "An app in one file"
 docs/projects.md projects/ "Run a project"
 docs/runtimes.md runtimes/ Runtimes
 docs/styling.md styling/ "Styling and themes"
+docs/stylesheet.md stylesheet/ "Stylesheet reference"
 docs/themes.md themes/ Themes
 docs/design.md design/ "Design: Ember"
 docs/animation.md animation/ Animation

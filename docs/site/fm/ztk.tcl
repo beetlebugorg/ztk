@@ -541,7 +541,7 @@ namespace eval z {
         widgets/ttk/ {ttk::button ttk::checkbutton ttk::radiobutton ttk::label ttk::frame ttk::labelframe
             ttk::entry ttk::combobox ttk::spinbox ttk::scale ttk::scrollbar ttk::progressbar ttk::separator ttk::sizegrip}
         widgets/geometry/ {pack grid place}
-        styling/ {ttk::style option font}
+        stylesheet/ {ttk::style option font}
         game-loop/ {ztk::game}
     }
 }

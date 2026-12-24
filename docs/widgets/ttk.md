@@ -131,4 +131,4 @@ ttk::button .b -text "Save"
 .b state !disabled
 ```
 
-`-state disabled` and `-state readonly` set the same flags. Each state is a CSS pseudo-class: `TButton:disabled`, `TCheckbutton:checked`, or `:state(user1)`. See [Styling and themes](../styling.md#ttkstyle).
+`-state disabled` and `-state readonly` set the same flags. Each state is a CSS pseudo-class: `TButton:disabled`, `TCheckbutton:checked`, or `:state(user1)`. See [Stylesheet reference](../stylesheet.md#ttkstyle).

@@ -62,11 +62,43 @@ pack .f.nb -fill both -expand 1
 | `ember` | The default: warm paper, white controls, a line in the color of the text, and a green default button ([Design: Ember](design.md)). When the system asks for more contrast (`prefers-contrast: more`), Ember takes a palette with 7:1 for text and 3:1 for lines and the focus ring, and a pressed button shows the inverse fill. |
 | `modern` | Round corners and an accent color, with the native touches of each platform. |
 | `classic` | The reliefs and the gray of Tk on X11. |
+| `default`, `clam`, `alt` | For old scripts: the geometry of the classic look, with the colors of the theme of that name of Tk. A script that measures a themed widget in one of them gets the sizes of Tk. |
 | `pixel` | The console games of the 1980s: the pixel font Press Start 2P, lines of 2 pixels, stepped corners, hard shadows, and boxes like the text boxes of those games. |
 | `mono` | Black and white, as the desktops of the late 1980s: lines of 1 pixel, a hard shadow of 1 pixel, and a thick ring on the default button. |
 | `phosphor` | A green text terminal: the monospace font and a selection in reverse video. No glow. |
 | `blueprint` | Ink on drafting paper in light, and white lines on blueprint blue in dark. |
 | `deck` | A piece of equipment, after the UI of Printdeck: a grey chassis, key caps that travel, dark LCD windows with amber text, and safety orange as the one accent. The theme of TclOS. |
+
+## Ember
+
+```tcl
+ztk::style theme ember        ;# or: ttk::style theme use ember
+ttk::button .save -text Save -default active   ;# green: the safe action
+ttk::button .delete -text Delete
+ztk::class .delete add danger                  ;# red: it cannot be undone
+```
+
+Ember has warm paper behind white controls, a 1 px line in the color of the text, a shade under each control, and a folder tab on each panel. The accent, ember, marks focus, checks, and the selection. The default button of a view is green, and a button with the class `danger` is red. Dark mode keeps the roles and lifts each color. The style guide of `tools/guide/` makes the theme (`src/themes/ember.css`), the pictures, and the checks from one spec, `tools/guide/spec.tcl`.
+
+[Design: Ember](design.md) has the full guide of Ember: each widget in each state, its sizes, its rules, and the design tokens.
+
+## Reliefs
+
+`-relief` in each theme:
+
+- `classic` draws the six reliefs as Tk on X11 does. `raised` and `sunken` have a light side and a dark side, both shades of the background. `groove` and `ridge` are two lines in those shades. `solid` is one black line. `flat` has no border.
+- In `modern`, a widget with square corners draws the reliefs as `classic` does, with the shades of its own background. These widgets are `frame`, `label`, `message`, `canvas`, `panedwindow`, `ttk::frame`, and `ttk::label`.
+- In `modern`, a widget with round corners draws each relief but `flat` as one line in the border color of the theme. These widgets are `button`, `checkbutton`, `radiobutton`, `menubutton`, `labelframe`, `listbox`, `text`, and `ttk::labelframe`.
+
+## Follow the system, or do not
+
+```tcl
+ztk::style scheme             ;# light or dark
+ztk::style scheme dark        ;# set it; system follows the system again
+ztk::style system             ;# scheme light contrast more transparency no-preference ...
+```
+
+A change of a setting of accessibility applies the rules again at once, and `.` gets `<<AccessibilityChanged>>`, so a script can follow it in the colors of a canvas. [`ztk::has system-contrast`](commands/has.md) and the other `system-` features tell whether the backend reads each setting.
 
 ## The pictures
 
@@ -104,4 +136,4 @@ These properties of ztk help a custom look:
 - A url `ztk:NAME` in an `@font-face` rule reads a font file that ships with ztk, such as `ztk:PressStart2P-Regular.ttf`.
 - `box-shadow` with no blur gives a hard shadow.
 
-[Styling and themes](styling.md) has each selector and property. The sheets of the themes are in [`src/themes/`](../src/themes/).
+The [Stylesheet reference](stylesheet.md) has each selector and property. The sheets of the themes are in [`src/themes/`](../src/themes/).

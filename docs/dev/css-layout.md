@@ -57,7 +57,7 @@ The values `flex-start` and `start`, and `flex-end` and `end`, are the same. No 
 1. A child that has a manager keeps it. An explicit `pack`, `grid`, `place`, or `flex` of a child wins over the CSS rule of its parent.
 2. A container with `display: flex` in its style manages each child that has no manager, in the order of creation, and skips toplevels.
 3. A container has one manager of its content, as in Tk. `pack` or `grid` of a child into a container that has only CSS items becomes the manager of the container. The CSS items then have no manager, and they are not mapped, as in Tk. A container that has an explicit `flex` item keeps the message of `wish`: `cannot use geometry manager pack inside .bar which already has slaves managed by flex`.
-4. An option of the `flex` command wins over the CSS value of the same property, as a widget option wins over a stylesheet (docs/styling.md).
+4. An option of the `flex` command wins over the CSS value of the same property, as a widget option wins over a stylesheet (docs/stylesheet.md).
 5. `flex forget` of a CSS item marks it, so that the CSS rule does not manage it again. A new `flex` of the window clears the mark.
 
 ## The algorithm

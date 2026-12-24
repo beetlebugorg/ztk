@@ -26,7 +26,7 @@ ztk main.tcl
   When the tabs do not fit, each keeps its smallest width, and a list
   button gives all of them.
 - **Titles that end with an ellipsis.** The style
-  `text-overflow: ellipsis` ([Styling](styling.md)) shortens a long
+  `text-overflow: ellipsis` ([Stylesheet reference](stylesheet.md)) shortens a long
   title to the width of its tab.
 - **An address bar with suggestions.** A list under the field has the
   search for the text and the pages that match. When the text starts an

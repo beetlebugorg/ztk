@@ -60,4 +60,4 @@ ztk::class .go
 ## See also
 
 - [`ztk::style`](style.md)
-- [Styling and themes: selectors](../styling.md#selectors)
+- [Stylesheet reference: selectors](../stylesheet.md#selectors)

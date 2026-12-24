@@ -221,4 +221,4 @@ These parts of CSS grid are not in ztk, and each one gives a diagnostic: `grid-a
 
 ## Limits
 
-These parts of CSS flexbox are not in ztk: `baseline` alignment, `margin: auto`, right-to-left rows, and the `min-content` minimum size outside a container that scrolls. A percent in `padding` gives a diagnostic. [Styling and themes](styling.md) has the other properties of the stylesheet, and media queries on the size of the window.
+These parts of CSS flexbox are not in ztk: `baseline` alignment, `margin: auto`, right-to-left rows, and the `min-content` minimum size outside a container that scrolls. A percent in `padding` gives a diagnostic. The [Stylesheet reference](stylesheet.md) has the other properties of the stylesheet, and media queries on the size of the window.

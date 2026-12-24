@@ -28,7 +28,7 @@ To add a property:
 1. Add it to `Prop` and to `prop_names` in `parse.zig`.
 2. Add a field to `Style` in `../style.zig`, and set the field in `Ctx.apply`.
 3. Use the field in the paint or the layout.
-4. Add a row to `docs/styling.md` and a test.
+4. Add a row to `docs/stylesheet.md` and a test.
 
 ## What to watch out for
 
@@ -50,5 +50,5 @@ The tests are in [../tests/css.zig](../tests/css.zig) and [../tests/style.zig](.
 
 ## Read more
 
-- [Styling and themes](https://beetlebug.org/ztk/styling/): each selector and property for users.
+- [Stylesheet reference](https://beetlebug.org/ztk/stylesheet/): each selector and property for users.
 - [docs/dev/css-layout.md](../../docs/dev/css-layout.md): flex and grid.

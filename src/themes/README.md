@@ -52,5 +52,5 @@ Some tests compare a drawn picture with a file in `tests/golden/`. When a look c
 ## Read more
 
 - [Themes](https://beetlebug.org/ztk/themes/): each theme with pictures, and how an app makes its own.
-- [Styling and themes](https://beetlebug.org/ztk/styling/): the selectors, the properties, and the order of the rules.
+- [Stylesheet reference](https://beetlebug.org/ztk/stylesheet/): the selectors, the properties, and the order of the rules.
 - [docs/dev/native-look.md](../../docs/dev/native-look.md): how the platform sheets are measured.

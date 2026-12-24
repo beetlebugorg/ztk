@@ -101,7 +101,7 @@ ztk::style add {
 }
 ```
 
-[Styling and themes](../../styling.md) has the names and the properties. The options of Tk, such as `-selectbackground`, work too.
+The [Stylesheet reference](../../stylesheet.md) has the names and the properties. The options of Tk, such as `-selectbackground`, work too.
 
 ## A layout for a wide and a tall window
 

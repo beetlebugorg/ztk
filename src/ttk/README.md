@@ -61,4 +61,4 @@ The tests are in `ttk.zig`, `ttk2.zig`, `treeview.zig`, and `notebook.zig` of [.
 ## Read more
 
 - [Themed widgets](https://beetlebug.org/ztk/widgets/ttk/) and [Tree](https://beetlebug.org/ztk/widgets/tree/): the user pages.
-- [Styling and themes](https://beetlebug.org/ztk/styling/): the order of the rules, and how `ttk::style` fits in.
+- [Stylesheet reference](https://beetlebug.org/ztk/stylesheet/): the order of the rules, and how `ttk::style` fits in.

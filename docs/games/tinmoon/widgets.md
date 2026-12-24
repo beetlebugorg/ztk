@@ -81,7 +81,7 @@ Inside the side panel, `pack` stacks the label HEAT and the scale. One window ca
 
 ## Styles for ttk widgets
 
-The theme of ztk draws a ttk widget in parts, and `ztk::style add` colors each part ([the code](../../toys/tinmoon.tcl#L53-L58)). The scale has a trough and a slider, and the progress bar has a trough and a bar. [Styling and themes](../../styling.md) has the names of the parts.
+The theme of ztk draws a ttk widget in parts, and `ztk::style add` colors each part ([the code](../../toys/tinmoon.tcl#L53-L58)). The scale has a trough and a slider, and the progress bar has a trough and a bar. The [Stylesheet reference](../../stylesheet.md) has the names of the parts.
 
 ![Tin Moon in flight: the balloon high in the sky, the moon, the streaks of the wind, the scale on the right, and the fuel bar](../../site/shots/game-tinmoon-play.png)
 

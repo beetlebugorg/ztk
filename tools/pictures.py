@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # The examples with one picture each, in light and dark.
 EXAMPLES = ["demo", "signin", "calculator", "settings", "dashboard", "gallery", "spreadsheet",
-            "themes", "themes-classic", "counter", "flex-demo"]
+            "themes", "themes-classic", "counter", "flex-demo", "trip"]
 
 # The pictures of the Linux pages: examples/platform-gallery.tcl in each
 # state, with its scale and its words. These are renders of the headless
@@ -156,6 +156,10 @@ def jobs():
             out.append(job(f"linux-gallery{state}-{s}.png", ["examples/platform-gallery.tcl", *words], 10, scale=scale, scheme=s, reads=examples))
     for s in SCHEMES:
         out.append(job(f"flex-demo-narrow-{s}.png", ["examples/flex-demo.tcl", "narrow"], 1, scheme=s, cwd="examples", reads=examples))
+    # The window of docs/styling.md before its stylesheet.
+    plain = read("examples/trip.tcl").replace("ztk::style load trip.css\n", "")
+    for s in SCHEMES:
+        out.append(job(f"trip-plain-{s}.png", [], 1, scheme=s, script=plain))
     hero = "wm geometry . 360x240\n" + read("docs/site/hero.tcl") + "\nupdate\n"
     for s in SCHEMES:
         out.append(job(f"widget-hero-{s}.png", [], 2, scheme=s, script=hero))
