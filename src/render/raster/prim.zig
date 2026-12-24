@@ -604,11 +604,13 @@ test "the primitives read each row of an image page of 4096 rows" {
     const H = 40;
     var a: [W * H * 4]u8 = undefined;
     var b: [W * H * 4]u8 = undefined;
+    var mask: [W * H]u8 = undefined;
+    for (&mask, 0..) |*m, i| m.* = @truncate((i *% 2654435761) >> 11);
     const all: [4]i32 = .{ 0, 0, W, H };
     // The top, each place where the page grew, and the last rows, at the
     // size of the image, smaller, and past the end of the page.
-    for ([_]i32{ 0, 1000, 2040, 3060, 4040, 4090 }) |row| for ([_]u32{ 1 << 16, 90000, 23000 }) |step| for ([_]Kind{ .tex, .bilin }) |kind| {
-        const p: Prim = .{ .x0 = 0, .y0 = 0, .x1 = W, .y1 = H, .kind = kind, .a = 255, .t_addr = @intFromPtr(tex.ptr), .t_w = tw, .t_h = th, .t_stride = tw * 4, .tu0 = 960 << 16, .tv0 = row << 16, .ux = .{ .mag = step }, .vy = .{ .mag = step } };
+    for ([_]i32{ 0, 1000, 2040, 3060, 4040, 4090 }) |row| for ([_]u32{ 1 << 16, 90000, 23000 }) |step| for ([_]Kind{ .tex, .texmask, .bilin }) |kind| {
+        const p: Prim = .{ .x0 = 0, .y0 = 0, .x1 = W, .y1 = H, .kind = kind, .a = 255, .m_addr = if (kind == .texmask) @intFromPtr(&mask) else 0, .m_sx = 1, .m_sy = W, .t_addr = @intFromPtr(tex.ptr), .t_w = tw, .t_h = th, .t_stride = tw * 4, .tu0 = 960 << 16, .tv0 = row << 16, .ux = .{ .mag = step }, .vy = .{ .mag = step } };
         @memset(&a, 90);
         @memset(&b, 90);
         run(false, &p, .{ .pixels = &a, .width = W, .height = H }, all);
