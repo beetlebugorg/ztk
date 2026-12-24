@@ -1228,6 +1228,38 @@ test "textw: undo and redo after an embedded window use the range of the edit (z
     });
 }
 
+test "textw: the wrap of the text after a tab keeps its words whole" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The display lines of a line of 24 or 12 characters, as wish 8.6 breaks them.
+    _ = try h.eval(
+        \\proc lines {width tabs txt} {
+        \\    catch {destroy .t}
+        \\    set cw [font measure {Courier 12} 0]
+        \\    set stops [lmap t $tabs {expr {[string is integer $t] ? $t * $cw : $t}}]
+        \\    text .t -wrap word -font {Courier 12} -width $width -tabs $stops -padx 0 -bd 0 -highlightthickness 0
+        \\    place .t -x 0 -y 0 -width [expr {$width * $cw}] -height 200
+        \\    .t insert end $txt; update
+        \\    set out {}; set cur {}; set before 1.0
+        \\    for {set i 0} {$i < [string length $txt]} {incr i} {
+        \\        set at [.t index "1.$i display linestart"]
+        \\        if {$at ne $before} {lappend out $cur; set cur {}}
+        \\        set before $at; append cur [string map [list \t >] [string index $txt $i]]
+        \\    }
+        \\    lappend out $cur
+        \\}
+    );
+    try expectEvals(&h, &.{
+        .{ "lines 24 10 \"Category\\tport-hand lateral\"", "{Category>port-hand } lateral" },
+        .{ "lines 24 {5 10} \"a\\tb\\tport-hand lateral\"", "{a>b>port-hand } lateral" },
+        .{ "lines 24 {20 right} \"aa\\tport-hand lateral mark end\"", "{aa>port-hand lateral } {mark end}" },
+        .{ "lines 12 10 \"Category\\tport-hand\"", "Category> port-hand" },
+        .{ "lines 12 10 \"Category\\t  port hand\"", "{Category>  } {port hand}" },
+        .{ "lines 12 30 \"Category\\tport hand\"", "Category> {port hand}" },
+    });
+}
+
 test "textw: display lines of a view with no line (ztk#2503)" {
     var h: Harness = undefined;
     try h.init();
