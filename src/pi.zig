@@ -1409,6 +1409,8 @@ fn run() u32 {
     // The animation of the splash starts after the load of the script, so
     // it plays with no long frame in it.
     if (app.splash != null) app.splash_t0 = now();
+    // Only the core of the Wi-Fi sets the timer of the watchdog again (ztcl#2655).
+    if (@embedFile("wifi_fw").len == 0) pi.watchdog.stop();
     pi.uart.write("tclos: ztk running\n");
     trial_t0 = now();
     gpu_at_start = gpu_dev != null;

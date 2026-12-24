@@ -83,7 +83,7 @@ fn zeroRows(pixels: []u8, zeroed: *u32, to: u32, row: usize) void {
 }
 
 pub const Atlas = struct {
-    pub const page_size = 1024;
+    pub const page_size = 2048;
 
     gpa: std.mem.Allocator,
     pixels: []u8 = &.{},
