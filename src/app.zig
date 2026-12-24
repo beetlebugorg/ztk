@@ -2336,6 +2336,13 @@ pub const App = struct {
             try app.paintSplash(now, dw, dh, &b);
             if (!app.atlas.paintAgain()) break;
         }
+        // One line when it starts, and not one for each frame (ztk#2574).
+        const dropped = app.atlas.images_dropped;
+        if (dropped > 0 and top.images_dropped == 0) {
+            const Page = @TypeOf(app.atlas.images);
+            std.log.warn("ztk: {d} images of a frame are not drawn: the image page of {d} x {d} pixels has no room for them", .{ dropped, Page.page_size, Page.max_rows });
+        }
+        top.images_dropped = dropped;
         // A renderer that cannot map quads gets the layers of `transform`
         // as external images (layers.zig).
         if (!app.platform.target(on.win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
