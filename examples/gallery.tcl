@@ -32,7 +32,10 @@ proc card {w title} {
 
 frame .cols.left
 frame .cols.right
-pack .cols.left .cols.right -side left -fill both -expand 1 -padx 6
+
+# The cards are higher than most screens. In ztk, gallery.css lays out the two
+# columns, and the wheel, a trackpad, and a finger scroll them.
+if {!$ztk} { pack .cols.left .cols.right -side left -fill both -expand 1 -padx 6 }
 
 # Buttons.
 set b [card .cols.left.buttons "Buttons"]
@@ -120,7 +123,8 @@ set sc .cols.right.scroll
 labelframe $sc -text "Scrollbar" -padx 12 -pady 6
 entry $sc.e -width 22 -xscrollcommand [list $sc.s set]
 scrollbar $sc.s -orient horizontal -command [list $sc.e xview]
-$sc.e insert 0 "A long line of text that is wider than its entry, so the scrollbar under it moves the view."
+cls $sc.s always
+$sc.e insert 0 "A long line of text that is wider than its entry, so the scrollbar under it moves the view. Drag the scrollbar, turn the wheel over the entry, or drag in the text to see the other end of the line."
 pack $sc.e $sc.s -fill x
 pack $sc -fill x -pady {10 4} -padx 6
 $sc.e xview moveto 0.3
@@ -221,6 +225,7 @@ $ls.side selection set 0
 cls $ls.side sidebar
 listbox $ls.l -height 4 -width 16 -selectmode extended -exportselection 0 -yscrollcommand [list $ls.sb set]
 scrollbar $ls.sb -command [list $ls.l yview]
+cls $ls.sb always
 $ls.l insert end Apple Apricot Banana Blueberry Cherry Date Fig Grape Kiwi Lemon Mango
 $ls.l selection set 2
 grid $ls.side $ls.l $ls.sb -sticky nsew -padx 4
@@ -316,3 +321,9 @@ if {$ztk && ![catch {package require ztcl::pdf}]} {
 }
 
 set status ""
+
+# As high as the cards, and not higher than the screen
+if {$ztk} {
+    update idletasks
+    wm geometry . [winfo reqwidth .]x[expr {min([winfo reqheight .], [winfo screenheight .] - 100)}]
+}

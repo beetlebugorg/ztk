@@ -1,0 +1,1 @@
+- **`examples/gallery.tcl` fits each screen.** Its window was 1402 points high, so a laptop showed neither the dialogs nor the tree, and cut the text. The cards scroll now, and the two scrollbars of the gallery stay in sight.

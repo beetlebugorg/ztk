@@ -4,6 +4,23 @@
   font-weight: 700;
 }
 
+/* A scrollbar hides itself when nobody scrolls. Here each widget stays in sight. */
+Scrollbar.always::thumb {
+  opacity: 1;
+}
+
+/* The two columns scroll when the window is not high enough. */
+#cols {
+  display: flex;
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
+#left, #right {
+  flex: 1 0 auto;
+  margin: 0 6px;
+}
+
 .muted {
   color: var(--muted);
 }

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs examples/platform-gallery.tcl in ztk --headless in each state of
 # its pictures, and checks the tab, the focus, and the columns of each
-# state.
+# state. Then it scrolls examples/gallery.tcl in a low window.
 # The state comes from the arguments, from ZTK_GALLERY, and from the file
 # gallery.state next to the script, so each way runs once.
 # Use: tests/gallery.sh [ztk]      (after: zig build)
@@ -47,4 +47,23 @@ check "tab=general focus=none columns=1" $run size=390x844
 check "tab=tree focus=none columns=1" env ZTK_GALLERY="tab=tree size=390x844" $ztk --headless --allow env $work/check.tcl
 echo "tab=canvas" >"$work/gallery.state"
 check "tab=canvas focus=none columns=2" $run
+# examples/gallery.tcl on a low window (#2569): no card is cut, and the wheel
+# over a card reaches the last one. The scrollbar of its card stays in sight.
+cp "$root/examples/gallery.tcl" "$root/examples/gallery.css" "$work/"
+cat >"$work/low.tcl" <<'TCL'
+source gallery.tcl
+wm geometry . 847x700
+update
+set t .cols.left.text.body.t
+set whole [expr {[winfo height $t] >= [winfo reqheight $t]}]
+set x [expr {[winfo rootx .cols.right.radios] + 10}]
+set y [expr {[winfo rooty .cols.right.radios] + 10}]
+for {set i 0} {$i < 30} {incr i} { ztk::inject . wheel $x $y -120; update }
+after 1000 {
+    set last [expr {[winfo rooty .cols.right.tree] + [winfo height .cols.right.tree] <= [winfo rooty .] + 700}]
+    puts "whole=$whole last=$last"
+    exit
+}
+TCL
+check "whole=1 last=1" sh -c "cd '$work' && exec '$ztk' --headless low.tcl"
 exit $fail
