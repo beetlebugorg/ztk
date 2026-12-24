@@ -3575,9 +3575,6 @@ pub const Wayland = struct {
         };
         if (w.ptr_win == p.win) w.ptr_win = null;
         if (w.key_win == p.win) w.key_win = null;
-        for (&w.fingers) |*f| if (f.win == p.win) {
-            f.win = null;
-        };
         var j: usize = 0;
         while (j < w.touch_frame.items.len) {
             if (w.touch_frame.items[j].window() == p.win) _ = w.touch_frame.orderedRemove(j) else j += 1;
@@ -3587,6 +3584,15 @@ pub const Wayland = struct {
         while (i < w.events.items.len) {
             if (w.events.items[i].window() == p.win) _ = w.events.orderedRemove(i) else i += 1;
         }
+        // A finger on the popup gives no more events here. Its gesture ends
+        // in the main window, or the next finger would do nothing.
+        for (&w.fingers) |*f| if (f.id != null and f.win == p.win) {
+            f.win = w.window;
+            w.queueFinger(f, .cancelled, timeMs());
+            if (w.lead == f.id) w.lead = null;
+            f.* = .{};
+            w.flushFrame();
+        };
         w.lock.unlock();
         w.freePopup(p);
     }
