@@ -38,18 +38,14 @@ if {![info exists ::tk_strictMotif]} { set ::tk_strictMotif 0 }
 
 namespace eval ::tk {}
 
-# The word and cluster commands of Tk 9 (library/tk.tcl and
-# generic/tkIcu.c of Tk 9.1.0): the entry and the spinbox bindings call
-# them. Tk without ICU defines the word commands as procs, as here: a word
-# boundary comes from the tcl_* word procs. An index below 0 is -1, and a
-# result below 0 is the empty string. The cluster commands are built in
-# (src/cluster.zig), as with ICU.
+# The word breaks of Tk 9.1: the same places as the tcl_* word procs. An
+# index below 0 is -1, and a result below 0 is the empty string. The other
+# word commands (src/widgets/textwords.zig) and the cluster commands
+# (src/cluster.zig) are built in, as in Tk with ICU.
 if {[string match 9.* [info tclversion]]} {
     # The base_icon array of `wm iconbadge` on X11 lives here, as in Tk 9.
     namespace eval ::tk::icons {}
     foreach {name base} {
-        endOfWord tcl_endOfWord startOfNextWord tcl_startOfNextWord
-        startOfPreviousWord tcl_startOfPreviousWord
         wordBreakBefore tcl_wordBreakBefore wordBreakAfter tcl_wordBreakAfter
     } {
         proc ::tk::$name {str start {locale {}}} [string map [list BASE $base] {
@@ -473,7 +469,9 @@ proc ::tk::TextScrollPages {w count} {
     set bbox [$w bbox insert]
     $w yview scroll $count pages
     if {$bbox eq ""} {return [$w index @[expr {[winfo height $w] / 2}],0]}
-    return [$w index @[lindex $bbox 0],[lindex $bbox 1]]
+    # The left edge of a character can be between two pixels: the next pixel
+    # is in the character.
+    return [$w index @[expr {[lindex $bbox 0] + 1}],[lindex $bbox 1]]
 }
 
 # Swaps the two characters before the insert mark, or around it.
@@ -490,9 +488,12 @@ proc ::tk::TextTranspose {w} {
     if {$sep} {$w edit separator; $w configure -autoseparators $sep}
 }
 
-# The end of the word at or after START; on Windows, the start of the
-# next word.
+# The end of the word at or after START; on Windows and in Tk 9, the
+# start of the next word.
 proc ::tk::TextNextWord {w start} {
+    if {[string match 9.* [info tclversion]]} {
+        return [TextNextPos $w [TextNextPos $w $start tk::endOfWord] tk::startOfNextWord]
+    }
     if {[tk windowingsystem] eq "win32"} {
         return [TextNextPos $w [TextNextPos $w $start tcl_endOfWord] tcl_startOfNextWord]
     }
@@ -506,7 +507,7 @@ proc ::tk::TextNextPos {w start op} {
     while {[$w compare $cur < end]} {
         append text [$w get -displaychars $cur "$cur lineend + 1c"]
         set pos [$op $text 0]
-        if {$pos >= 0} {return [$w index "$start + $pos display chars"]}
+        if {$pos ne "" && $pos >= 0} {return [$w index "$start + $pos display chars"]}
         set cur [$w index "$cur lineend +1c"]
     }
     return end
@@ -519,7 +520,7 @@ proc ::tk::TextPrevPos {w start op} {
     while {[$w compare $cur > 0.0]} {
         set text [$w get -displaychars "$cur linestart - 1c" $cur]$text
         set pos [$op $text end]
-        if {$pos >= 0} {return [$w index "$cur linestart - 1c + $pos display chars"]}
+        if {$pos ne "" && $pos >= 0} {return [$w index "$cur linestart - 1c + $pos display chars"]}
         set cur [$w index "$cur linestart - 1c"]
     }
     return 0.0
@@ -777,6 +778,7 @@ proc ::ztk::priv::tk_appname {args} {
         # app has it, as in Tk.
         if {[::ztk::priv::display on]} {set name [::ztk::priv::display register $name]}
         set tkstate(appname) $name
+        ::ztk::priv::appname $name
         if {[info commands ::send] eq ""} {::ztk::priv::sendDefine}
         ::ztk::priv::sendTrace
     }
@@ -2334,37 +2336,28 @@ if {[string match 9.* [info tclversion]]} {
                 lappend undoMarks $mark
             }
         }
-        set nUndoMarks [llength $undoMarks]
-        set n [expr {$nUndoMarks / 2}]
+        # A script that watches the widget sees the calls of Tk. With many
+        # marks the last one goes first: each other order moves the marks
+        # after it, which takes the square of their number.
+        set last [lreverse $undoMarks]
+        set n [expr {[llength $undoMarks] / 2}]
         set undoMarks [lsort -dictionary $undoMarks]
-        set Lmarks [expr {$n > 0 ? [lrange $undoMarks 0 [expr {$n - 1}]] : {}}]
-        set Rmarks [lrange $undoMarks $n end]
-        foreach Lmark $Lmarks Rmark $Rmarks {
-            lappend indices [$w index $Lmark] [$w index $Rmark]
-            $w mark unset $Lmark $Rmark
+        foreach L [lrange $undoMarks 0 $n-1] R [lrange $undoMarks $n end] {
+            lappend indices [$w index $L] [$w index $R]
+            if {$n <= 100} {$w mark unset $L $R}
         }
-        set ind [lsort -dictionary -stride 2 $indices]
-        set indices {}
-        for {set i 0} {$i < $nUndoMarks} {incr i 2} {
-            set il1 [lindex $ind $i]
-            set ir1 [lindex $ind [expr {$i + 1}]]
-            lappend indices $il1 $ir1
-            for {set j [expr {$i + 2}]} {$j < $nUndoMarks} {incr j 2} {
-                set il2 [lindex $ind $j]
-                set ir2 [lindex $ind [expr {$j + 1}]]
-                if {[$w compare $il2 > $ir1]} {
-                    set j $nUndoMarks
-                } else {
-                    if {[$w compare $ir2 > $ir1]} {
-                        set indices [lreplace $indices end-1 end]
-                        lappend indices $il1 $ir2
-                    }
-                    set ind [lreplace $ind $j [expr {$j + 1}]]
-                    incr j -2
-                    incr nUndoMarks -2
-                }
-            }
+        if {$n > 100} {$w mark unset {*}$last}
+        # One walk over the sorted ranges: a range that starts in the first
+        # range of a group belongs to it, and the last one of them that ends
+        # after it gives the end of the group.
+        set out {}
+        set limit {}
+        foreach {l r} [lsort -dictionary -stride 2 $indices] {
+            if {$limit eq {} || [$w compare $l > $limit]} {
+                lappend out $l $r
+                set limit $r
+            } elseif {[$w compare $r > $limit]} {lset out end $r}
         }
-        return $indices
+        return $out
     }
 }

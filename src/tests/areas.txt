@@ -104,11 +104,12 @@ menu        src/widgets/menupop.zig src/widgets/menubutton.zig src/popover.zig
 menu        src/tests/menu.zig src/tests/popover.zig
 
 textw       src/text_widget/ src/tests/textw.zig
+textw       src/tests/textwords.zig
 textw       src/widgets/text.zig src/widgets/textbind.zig
 textw       src/widgets/textdebug.zig src/widgets/textembed.zig
 textw       src/widgets/textlines.zig src/widgets/textlayout.zig src/widgets/textmenu.zig
 textw       src/widgets/textsearch.zig src/widgets/textsync.zig
-textw       src/widgets/texttag.zig src/widgets/textview.zig
+textw       src/widgets/texttag.zig src/widgets/textview.zig src/widgets/textwords.zig
 textw       src/library/textmenu-mac.tcl src/library/textmenu-win.tcl
 
 ttk         src/ttk/ src/tests/ttk.zig src/tests/ttk2.zig
@@ -138,7 +139,7 @@ app         src/tkload.zig src/splash.zig
 app         src/library/tk.tcl src/library/tklib/ src/library/permissions.tcl
 app         src/library/code_claude.tcl src/scriptpaths.zig src/main.zig
 app         src/tests/hub.zig src/tests/childapp.zig src/tests/capask.zig
-app         src/tests/splash.zig src/userdirs.zig
+app         src/tests/splash.zig src/userdirs.zig src/clihint.zig
 
 desk        src/dnd.zig src/clipboard.zig src/dialogs.zig src/filedialog.zig
 desk        src/document.zig src/documents.zig src/recent.zig src/recents.zig

@@ -729,6 +729,8 @@ pub const Buffer = struct {
         const listed = for (b.marks.values()) |*m| {
             if (m.pos.lt(a) or z.lt(m.pos)) continue;
             if (m.gravity == .right and m.pos.eql(z)) continue;
+            // A mark with left gravity at `a` is before each new key.
+            if (m.gravity == .left and m.pos.eql(a)) continue;
             moved.append(b.gpa, m) catch break false;
         } else true;
         if (listed) {

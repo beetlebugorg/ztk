@@ -574,3 +574,25 @@ test "options: a child app with Tk keeps the system color names of the main app 
     _ = try h.eval("interp create kid2; load {} Tk kid2; interp delete kid2");
     try t.expectEqualStrings("unknown color name \"SystemButtonFace\"", try h.evalError("winfo rgb . SystemButtonFace"));
 }
+
+test "options: a clear background gives the color behind it (#2556)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The theme `modern` of the tests has a clear scrollbar, and the default
+    // theme of the program has a clear label and message too.
+    _ = try h.eval("frame .f -background #123456; scrollbar .f.s; scrollbar .s; pack .f .f.s .s; update");
+    try std.testing.expectEqualStrings("#123456", try h.eval(".f.s cget -background"));
+    try std.testing.expectEqualStrings("1", try h.eval("expr {[.s cget -background] eq [. cget -background]}"));
+    // The frame behind it changes, and so does the answer.
+    try std.testing.expectEqualStrings("#654321", try h.eval(".f configure -background #654321; .f.s cget -background"));
+}
+
+test "options: tk appname is the title of the main window until wm title (#2559)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try std.testing.expectEqualStrings("Shop", try h.eval("tk appname Shop; wm title ."));
+    try std.testing.expectEqualStrings("Mine", try h.eval("wm title . Mine; tk appname Other; wm title ."));
+    try std.testing.expectEqualStrings("", try h.eval("wm title . {}; tk appname Third; wm title ."));
+}

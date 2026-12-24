@@ -1,22 +1,27 @@
 name: Land
 
+concurrency:
+  group: ztk-land
+  cancel-in-progress: false
+
 # The lander of ztk on a cloud runner, in place of tools/land.tcl -watch
 # on a desk machine. Each 5 minutes, at each push of land/NAME, and by
 # hand (gh workflow run land.yml), one pass lands the branches land/*.
 #
-# Two chains of jobs, each with a concurrency group of its own, so a long
-# full run holds no branch of the fast path:
+# One run at a time (the group ztk-land above), and its four jobs in a row
+# (ztk#2568): check-fast, publish-fast, check-full, publish-full. So the
+# fast lane pushes before the full check of the same run begins, the full
+# check takes the newest main as its base, and it lands by a fast-forward
+# with no rebase. A second run of Land waits for this one, so no full check
+# starts on a main that the fast lane has yet to move.
 # - fast: the branches whose files main did not change since their base,
 #   with a compile only (-only fast).
-# - full: one other branch, with the checks of its areas, for at most 40
-#   minutes (-only full -limit 40). A branch past the limit gets the
-#   comment "rebase it on main, and it lands by the fast path".
-# The two publish jobs share one group: each saves the state of the
-# lander (.git/ztk-land) whole, so two at once can lose a line of it.
-# A group keeps only one job that waits: a third one cancels it. So a
-# full publish that waits behind a fast one is lost when one more fast
-# publish comes, with the result of its hour; the branch then gets a
-# full run again. A publish is about 1 minute, so it is rare.
+# - full: one other branch, with the checks of its areas, for at most 60
+#   minutes (-only full -limit 60). A branch past the limit gets the
+#   comment that a non-deep branch takes the fast path once main moves,
+#   and a deep branch lands only when the full run fits the limit.
+# Each publish job saves the state of the lander (.git/ztk-land) whole. The
+# jobs run in a row, never at once, so no line of the state is lost.
 #
 # The workflow and tools/land.tcl always come from main: the workflow
 # has no trigger of a push, so a branch cannot change its own lander.
@@ -69,9 +74,6 @@ jobs:
           echo "count=$n" >> "$GITHUB_OUTPUT"
 
   check-fast:
-    concurrency:
-      group: ztk-land-fast
-      cancel-in-progress: false
     name: Check the branches land/* (the fast path)
     needs: waits
     if: needs.waits.outputs.count != '0'
@@ -123,10 +125,6 @@ jobs:
           retention-days: 3
 
   publish-fast:
-    concurrency:
-      # Shared with the other publish job: see the head of the file.
-      group: ztk-land-publish
-      cancel-in-progress: false
     name: Push and comment (the fast path)
     needs: check-fast
     runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud-small' || 'ubuntu-latest' }}
@@ -181,12 +179,12 @@ jobs:
           key: ztk-land-fast-${{ github.run_id }}
 
   check-full:
-    concurrency:
-      group: ztk-land-full
-      cancel-in-progress: false
     name: Check the branches land/* (a full run)
-    needs: waits
-    if: needs.waits.outputs.count != '0'
+    # In a row after the fast lane (ztk#2568), so the full check takes the
+    # main that the fast push left. It runs even when the fast part had
+    # nothing or failed, but not when the run is cancelled.
+    needs: [waits, publish-fast]
+    if: ${{ !cancelled() && needs.waits.outputs.count != '0' }}
     runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud' || 'ubuntu-latest' }}
     timeout-minutes: 90
     permissions:
@@ -225,7 +223,7 @@ jobs:
           git config user.email jeremy.collins@beetlebug.org
           mkdir -p "$DEV_WORKTREES" handoff
           start=$(date +%s)
-          tclsh tools/land.tcl -watch -once -handoff handoff -only full -limit 40
+          tclsh tools/land.tcl -watch -once -handoff handoff -only full -limit 60
           echo "check pass: $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -235,10 +233,6 @@ jobs:
           retention-days: 3
 
   publish-full:
-    concurrency:
-      # Shared with the other publish job: see the head of the file.
-      group: ztk-land-publish
-      cancel-in-progress: false
     name: Push and comment (a full run)
     needs: check-full
     runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud-small' || 'ubuntu-latest' }}

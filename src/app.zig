@@ -274,8 +274,8 @@ pub const App = struct {
     dispatch: dispatch.State = .{},
     /// Counts up when a compact of the interpreter makes compiled scripts invalid.
     script_gen: u32 = 0,
-    /// True while `runScript` runs one top-level command.
-    script_top: bool = false,
+    /// The top-level command that `runScript` runs now.
+    script_top: ?*const ztcl.interp.Script = null,
     /// True while the App is deleted: no Destroy binding runs.
     closing: bool = false,
     /// The state of the dialog that asks for a capability (capask.zig),
@@ -545,6 +545,9 @@ pub const App = struct {
     /// down and the pointer stays near it: its release picks no entry. Also
     /// the point where a cascade opened under the pointer.
     menu_guard: ?[2]i32 = null,
+    /// The start of the finger that opened the cascade of `menu_guard`. The
+    /// press of a tap comes when that finger lifts, however long it stays.
+    menu_guard_finger: ?u32 = null,
     /// The toplevel that shows the posted chain.
     menu_top: ?*Widget = null,
     /// The menus of the last closed chain during their close move.
@@ -1062,6 +1065,13 @@ pub const App = struct {
         return if (w.sealed) null else w;
     }
 
+    /// `lookup` for a command that asks about a window, or the error of a
+    /// bad path. In a `<Destroy>` binding the window is still there for it,
+    /// as in Tk.
+    pub fn anyWindow(app: *App, path: []const u8) ztcl.Error!*Widget {
+        return app.lookup(path) orelse @import("options.zig").badWindow(app.it, path);
+    }
+
     /// Starts a stretch of Zig code that holds widget pointers across a
     /// script. Each path into widget code calls it. A widget that a script
     /// deletes stays in memory until the outermost `leave`.
@@ -1324,7 +1334,13 @@ pub const App = struct {
         // Tk: windows for win32, macos for aqua, linux for x11.
         const ws = @import("wm.zig").windowingOf(app);
         app.env.platform = if (std.mem.eql(u8, ws, "win32")) "windows" else if (std.mem.eql(u8, ws, "aqua")) "macos" else "linux";
+        const vars = app.styles.vars_gen;
         var new = app.styles.compute(w, null, parent_style, app.env);
+        const opens = app.styles.reach(w);
+        // A class or a state can open a rule such as `.wide Label`, or
+        // change a variable, with the same style of this widget.
+        const below = w.styled and (opens != w.reach or app.styles.vars_gen != vars);
+        w.reach = opens;
         // A side of the padding in percent keeps the size that the flex
         // or grid layout gave it, until the next layout (ztk#2281).
         if (w.styled) keepPadding(&new, &w.style);
@@ -1362,8 +1378,18 @@ pub const App = struct {
             const font_own = if (@import("options.zig").maybe(w, "-font")) |sl| sl.set else false;
             w.invalidate(.{ .style = false, .measure = font_own, .layout = font_own, .paint = true });
         }
+        if (below) for (w.children.items) |c| styleBelow(c);
         w.dirty.style = false;
         w.styled = true;
+    }
+
+    /// Marks a widget and all inside it. The paint too: the style of a
+    /// part, such as `Entry::placeholder`, can change alone.
+    fn styleBelow(w: *widget.Widget) void {
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+        // No `style_pending`: this same walk of `restyle` comes to it.
+        w.dirty.style = true;
+        for (w.children.items) |c| styleBelow(c);
     }
 
     /// Computes the style of each widget that has the style flag. A
@@ -2608,12 +2634,7 @@ pub const App = struct {
             },
             .touch => |tc| {
                 if (@import("osk/keyboard.zig").touch(app, top, tc.id, tc.phase, tc.x, tc.y)) return;
-                app.input += 1;
-                defer app.input -= 1;
-                app.input_at_us = app.platform.nowUs();
-                const t = @import("lift.zig").shift(app, top, ev).touch;
-                dispatch.touchFinger(app, t, top);
-                @import("gesture.zig").feed(app, t, top);
+                app.finger(@import("lift.zig").shift(app, top, ev).touch, top);
             },
             .pinch => {
                 app.input += 1;
@@ -2643,6 +2664,17 @@ pub const App = struct {
             .menu => |m| @import("widgets/menu.zig").handleEvent(app, m.menu, m.entry, m.action),
             .app_command, .native, .open, .shared, .font_panel => {},
         }
+    }
+
+    /// A finger at a point of the toplevel `top`: its touch events, and the
+    /// gestures of the first finger. A finger in a popup comes here with
+    /// its point in the toplevel (menupop.zig, popover.zig).
+    pub fn finger(app: *App, t: @FieldType(event.Event, "touch"), top: *Widget) void {
+        app.input += 1;
+        defer app.input -= 1;
+        app.input_at_us = app.platform.nowUs();
+        dispatch.touchFinger(app, t, top);
+        if (top.alive()) @import("gesture.zig").feed(app, t, top);
     }
 
     /// Sends the virtual event `<<name>>` to a widget.
@@ -3108,6 +3140,10 @@ pub const App = struct {
     /// form invalid, so the parser starts again after the wait.
     pub fn runScript(app: *App, text: []const u8) ztcl.Error!void {
         const it = app.it;
+        // As `Interp.evalTop`: the forms of a number and of a list in the
+        // release of the interpreter, for the parse too. Tcl 9.1 reads 010 as ten.
+        ztcl.value.octal_zero = !it.tcl9();
+        ztcl.value.list_join_halves = it.tcl == .v8_6;
         var pos: usize = 0;
         var line: u32 = 1;
         while (true) {
@@ -3130,7 +3166,7 @@ pub const App = struct {
             var again = false;
             for (s.cmds, 0..) |*c, i| {
                 var one: ztcl.interp.Script = .{ .cmds = s.cmds[i .. i + 1] };
-                app.script_top = true;
+                app.script_top = &one;
                 // The collector runs only inside a scan range, as in
                 // `Interp.evalTop` of the ztcl runner (ztk#1462). The range
                 // holds this frame, so `src` and `s` stay live. It ends
@@ -3138,7 +3174,7 @@ pub const App = struct {
                 it.enterHost();
                 const done = evalTopCommand(it, &one);
                 it.leaveHost();
-                app.script_top = false;
+                app.script_top = null;
                 if (try done) return;
                 if (app.loop.parked != null) {
                     const end = @intFromPtr(c.text.ptr) + c.text.len - @intFromPtr(src.ptr);

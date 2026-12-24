@@ -44,7 +44,6 @@ pub const Ctx = struct {
     /// The display forms: `n` display lines from `p`, or the start or the
     /// end of the display line of `p`.
     display: ?*const fn (ptr: *anyopaque, op: Display, p: Pos, n: i64) Pos = null,
-    /// True when the character at `p` does not count in a move by
     /// True for a character that a move by `skip` does not count.
     hidden: ?*const fn (ptr: *anyopaque, p: Pos, skip: Skip) bool = null,
     /// False when the text has no embed: a move by `any chars` then
@@ -57,22 +56,27 @@ pub const Ctx = struct {
 /// for `display chars`. `chars` and `indices` count each character.
 pub const Skip = enum { embeds, elided, both };
 
-/// Moves `n` characters that count from `p`, forwards for a positive
-/// `n`: past each character that `hidden` leaves out.
-fn displayStep(c: Ctx, p0: Pos, n: i64, skip: Skip) Pos {
+/// Moves `n` characters that count from `p0`, to the start with `back`:
+/// past each character that `hidden` leaves out.
+fn displayStep(c: Ctx, p0: Pos, n: u64, back: bool, skip: Skip) Pos {
     const buf = c.buf;
     var p = p0;
-    var k: u64 = @abs(n);
-    if (n >= 0) {
+    var k = n;
+    if (!back) {
         while (k > 0 and p.lt(buf.end())) {
             if (!c.hidden.?(c.ptr, p, skip)) k -= 1;
             p = buf.forward(p, 1);
         }
-        // A display index forward lands on a character that shows, as in
-        // Tk: `1.0 + 0 displaychars` of an elided 1.0 is the first shown
-        // character (textDisp-32.2).
-        if (skip != .embeds) {
-            while (p.lt(buf.end()) and c.hidden.?(c.ptr, p, .elided)) p = buf.forward(p, 1);
+        // The move lands on a character that counts, as in Tk:
+        // `1.0 + 0 display chars` of an elided 1.0 is the first shown
+        // character (textDisp-32.2), and `1.0 + 1 any chars` is after an
+        // embed at 1.1.
+        while (p.lt(buf.end()) and c.hidden.?(c.ptr, p, skip)) p = buf.forward(p, 1);
+    } else if (n == 0) {
+        // `- 0 display chars` leaves a run of characters that do not
+        // count at its start.
+        if (p.lt(buf.end()) and c.hidden.?(c.ptr, p, skip)) {
+            while (buf.start().lt(p) and c.hidden.?(c.ptr, buf.backward(p, 1), skip)) p = buf.backward(p, 1);
         }
     } else {
         while (k > 0 and buf.start().lt(p)) {
@@ -244,7 +248,7 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
             const count: i64 = if (neg) -n.v else n.v;
             const is_chars = prefixOf(unit, "chars", 1);
             if (c.hidden != null and (disp or (any and is_chars and c.embeds)) and (is_chars or prefixOf(unit, "indices", 1))) {
-                p = displayStep(c, p, count, if (!disp) .embeds else if (is_chars) .both else .elided);
+                p = displayStep(c, p, @abs(count), count < 0 or (neg and count == 0), if (!disp) .embeds else if (is_chars) .both else .elided);
             } else if (prefixOf(unit, "chars", 1) or prefixOf(unit, "indices", 1)) {
                 p = if (count >= 0) buf.forward(p, @intCast(count)) else buf.backward(p, @abs(count));
             } else if (prefixOf(unit, "graphemes", 1)) {

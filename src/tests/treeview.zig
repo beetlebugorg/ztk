@@ -1048,3 +1048,162 @@ test "treeview: a column number has the forms of an integer of Tcl (#2503)" {
         }
     }
 }
+
+/// The steps of a treeview for a script that wish 9.1.0 runs too. Each step
+/// gives the focus, the selection, the first letters of the events, and the
+/// first row that shows.
+const steps_setup =
+    \\set tm 0
+    \\proc mk {type mode {h 4}} {
+    \\  destroy .t; ttk::treeview .t -columns {x y} -height $h -selectmode $mode -selecttype $type
+    \\  foreach c {#0 x y} {.t column $c -width 80 -stretch 0}
+    \\  pack .t; foreach i {a b c d e f g h i j} {.t insert {} end -id $i -text $i}; .t insert c end -id k
+    \\  foreach e {Select Open Close} {bind .t <<Treeview$e>> [list lappend ::ev [string index $e 0]]}
+    \\  update; focus -force .t; update; set ::ev {}
+    \\}
+    \\proc r {} {update; if {[.t cget -selecttype] eq "cell"} {set l [list [.t cellfocus] [.t cellselection]]} else {set l [list [.t focus] [.t selection]]}; lappend l [join $::ev {}] [.t identify row 5 32]; set ::ev {}; return $l}
+    \\proc k {args} {foreach i $args {event generate .t <$i>; update}; r}
+    \\proc at {i c} {lassign [.t bbox $i $c] x y w h; list -x [expr {$x+$w/2}] -y [expr {$y+$h/2}]}
+    \\proc down {i c {m {}} {dt 5000}} {event generate .t <${m}ButtonPress-1> {*}[at $i $c] -time [incr ::tm $dt]; r}
+    \\proc move {i c} {event generate .t <B1-Motion> {*}[at $i $c] -time [incr ::tm 20]; r}
+    \\proc up {i c} {event generate .t <ButtonRelease-1> {*}[at $i $c] -time [incr ::tm 20]; r}
+    \\proc head {{m {}} {dt 5000}} {foreach e [list ${m}ButtonPress-1 ButtonRelease-1] {event generate .t <$e> -x 120 -y 8 -time [incr ::tm $dt]; set dt 20}; r}
+;
+
+fn expectSteps(steps: []const [2][]const u8) !void {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(steps_setup);
+    try expectEvals(&h, steps);
+}
+
+test "treeview: Shift with Home in cells keeps the focus cell in 9.1 (#2523)" {
+    try expectSteps(&.{
+        .{ "mk cell extended; .t cellfocus {b y}; k Shift-Down", "{c y} {{c y}} S a" },
+        .{ "k Shift-Home", "{c y} {{c #0} {c x} {c y}} S a" },
+        .{ "k Shift-Down", "{c y} {{c #0} {c x} {c y} {k #0} {k x} {k y} {d #0} {d x} {d y}} S a" },
+        .{ "k Right", "{c y} {{c y}} S a" },
+    });
+}
+
+test "treeview: Next and Prior move the focus and the selection by a page in 9.1 (#2523)" {
+    try expectSteps(&.{
+        .{ "mk item extended; k Next", "e e S e" },
+        .{ "k Next", "g g S g" },
+        .{ "k Next Next", "j j SS g" },
+        .{ "k Prior", "f f S c" },
+        .{ "k Prior Prior Prior", "a a SSS a" },
+        .{ ".t focus d; .t yview moveto 1; k Prior", "g g S g" },
+        .{ ".t focus d; .t yview moveto 1; k Next", "j j S g" },
+        .{ "mk item extended; k Control-Next", "d d S a" },
+        .{ "k Control-Prior", "a a S a" },
+        .{ "k Shift-Next", "a a S a" },
+        .{ "mk item none; .t focus a; k Next", "e {} {} e" },
+        .{ "mk cell extended; k Next", "{e #0} {{e #0}} S e" },
+        .{ ".t cellfocus {a x}; .t yview moveto 0; k Next", "{e x} {{e x}} S e" },
+        .{ "k Prior", "{a x} {{a x}} S a" },
+        .{ "k Shift-Next", "{a y} {{a y}} S a" },
+        .{ "k Shift-Prior", "{a #0} {{a #0}} S a" },
+        .{ "k Control-Shift-Next", "{a y} {{a y}} S a" },
+        .{ ".t focus", "" },
+    });
+}
+
+// The values are those of wish 9.1. Only for Control-Shift it is another way:
+// wish goes to columns that do not show (docs/differences.md).
+test "treeview: a page to the side beside title columns in 9.1 (#2523)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x200
+        \\proc side {titles col pos key} {
+        \\    destroy .s
+        \\    ttk::treeview .s -columns {u v w x y z} -selecttype cell -titlecolumns $titles
+        \\    foreach c {#0 u v w x y z} { .s column $c -width 80 -stretch 0 }
+        \\    .s insert {} end -id a
+        \\    place .s -x 0 -y 0 -width 240 -height 150
+        \\    update; focus -force .s; .s focus a; .s cellfocus [list a $col]; update
+        \\    .s xview moveto $pos; update
+        \\    event generate .s <$key>; update
+        \\    list [lindex [.s cellfocus] 1] [format %.3f [lindex [.s xview] 0]]
+        \\}
+    );
+    try expectEvals(&h, &.{
+        .{ "side 0 #0 0.143 Shift-Next", "w 0.429" },
+        .{ "side 0 u 0.071 Shift-Next", "x 0.500" },
+        .{ "side 0 u 0.429 Shift-Prior", "u 0.000" },
+        .{ "side 0 v 0.357 Shift-Prior", "{#0} 0.000" },
+        .{ "side 1 u 0.000 Shift-Next", "w 0.333" },
+        .{ "side 1 u 0.083 Shift-Next", "{#0} 0.417" },
+        .{ "side 1 v 0.500 Shift-Next", "w 0.333" },
+        .{ "side 1 w 0.667 Shift-Prior", "u 0.000" },
+        .{ "side 2 u 0.200 Shift-Next", "u 0.400" },
+        .{ "side 2 v 0.300 Shift-Next", "{#0} 0.500" },
+        .{ "side 2 w 0.200 Shift-Next", "x 0.400" },
+        .{ "side 2 x 0.800 Shift-Next", "z 0.800" },
+        .{ "side 2 v 0.800 Shift-Prior", "v 0.600" },
+        .{ "side 2 w 0.800 Shift-Prior", "v 0.000" },
+        .{ "side 1 z 0.167 Control-Shift-Next", "w 0.167" },
+        .{ "side 1 z 0.167 Control-Shift-Prior", "v 0.167" },
+    });
+}
+
+test "treeview: plus, minus, and asterisk open and close the focus item in 9.1 (#2523)" {
+    try expectSteps(&.{
+        .{ "mk item extended 12; k plus", "{} {} {} a" },
+        .{ ".t focus a; k plus", "a {} O a" },
+        .{ "k asterisk", "a {} O a" },
+        .{ "k minus", "a {} C a" },
+        .{ ".t item a -open", "0" },
+        .{ ".t focus c; k plus", "c {} O a" },
+        .{ ".t focus k; k minus", "k {} C a" },
+        .{ ".t focus c; k minus", "c {} C a" },
+        .{ ".t focus k; k minus", "k k CS a" },
+        .{ ".t focus c; k Shift-minus", "c k {} a" },
+    });
+}
+
+test "treeview: a drag with button 1 selects the rows or the cells in 9.1 (#2523)" {
+    try expectSteps(&.{
+        .{ "mk item extended; down b x", "b b S a" },
+        .{ "move c y", "b {b c} S a" },
+        .{ "move d x", "b {b c k d} S a" },
+        .{ "move a x", "b {a b} S a" },
+        .{ "up a x", "b {a b} {} a" },
+        .{ "move d x", "b {a b} {} a" },
+        .{ "mk item browse; down b x", "b b S a" },
+        .{ "move d x", "d d S a" },
+        .{ "up d x", "d d {} a" },
+        .{ "mk item none; down b x", "b {} {} a" },
+        .{ "move d x", "b {} {} a" },
+        .{ "mk item extended; down b x; up b x; down d x Control-", "d {b d} S a" },
+        .{ "move c x", "d {b d} {} a" },
+        .{ "mk item extended; down b x; up b x; down c x Shift-", "b {b c} S a" },
+        .{ "move d x", "b {b c} {} a" },
+        .{ "mk cell extended; down b x", "{b x} {{b x}} S a" },
+        .{ "move c y", "{b x} {{b x} {b y} {c x} {c y}} S a" },
+        .{ "up c y", "{b x} {{b x} {b y} {c x} {c y}} {} a" },
+        .{ "mk cell browse; down b x", "{b x} {{b x}} S a" },
+        .{ "move c y", "{c y} {{c y}} S a" },
+        .{ "mk item extended; down b x; up b x", "b b {} a" },
+        .{ "down b x {} 20", "b b S a" },
+        .{ "move d x", "b b {} a" },
+        .{ "mk item extended; down b x; event generate .t <B1-Motion> -x 100 -y 900; r", "b {b c k d e} S b" },
+        .{ "event generate .t <B1-Motion> -x 100 -y 900; r", "b {b c k d e f} S c" },
+        .{ "event generate .t <B1-Motion> -x 100 -y -9; r", "b b S b" },
+    });
+}
+
+test "treeview: only a plain click on a heading runs its -command in 9.1 (#2523)" {
+    try expectSteps(&.{
+        .{ "mk item extended; .t heading x -command {lappend ev C}; head", "{} {} C a" },
+        .{ "head {} 20", "{} {} {} a" },
+        .{ "head Control-", "{} {} {} a" },
+        .{ "head Shift-", "{} {} {} a" },
+        .{ "mk cell extended; .t heading x -command {lappend ev C}; head Control-", "{} {{a x} {b x} {c x} {d x} {e x} {f x} {g x} {h x} {i x} {j x}} S a" },
+        .{ "head Shift-", "{} {{a x} {b x} {c x} {d x} {e x} {f x} {g x} {h x} {i x} {j x}} S a" },
+        .{ "mk cell browse; .t heading x -command {lappend ev C}; head Control-", "{} {} {} a" },
+    });
+}

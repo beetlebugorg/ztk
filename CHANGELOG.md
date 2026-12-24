@@ -2,8 +2,193 @@
 
 ## Unreleased
 
-- **A maximized window on Wayland no longer ends the program.** A change of the size of a maximized or full screen window, by `wm geometry`, `wm minsize`, or new content, gave Weston a frame of another size than it asked for, and Weston then ended the program. The size is now for the window after that state.
-- **One tap opens a cascade and picks nothing in it.** With no room at a side, a cascade of a drawn menu opens over its parent, and the release of the same tap ran its first entry.
+## v1.0.0-beta.29 (2026-12-24)
+
+This release moves ztk closer to Tk. More keys and defaults follow Tk, a finger
+works in menus and on X11, and a Wayland window no longer ends the program. A
+few changes alter how a program that worked in beta 28 behaves: update now and
+read the next section if you use the classic widgets with a pixel size, read a
+reply right after a write, depend on the order of channel events, pass an
+integer of more than 64 bits, or write a number with a leading zero. The Tcl of
+this release is ztcl 1.0.0-beta.29, with the changes of its own list.
+
+### Look at these in your own program
+
+- **A classic button, label, check button, radio button, or menu button with
+  `-width` or `-height` now counts pixels rather than letters and lines**
+  (ztk#2550), as in `wish`. A widget built for beta 28 comes out small:
+  `-width 92` was 828 pixels wide and is 92 now. A `ttk` button still counts
+  letters.
+- **A script that writes to a pipe or a socket and then reads the reply needs
+  `flush` or `-buffering line`**, as Tcl requires. Without it the write can sit
+  in the buffer while the read waits.
+- **Channel events run in Tcl's order.** A channel ready for both `readable`
+  and `writable` runs the handler added last first, and channel handlers run
+  before timers that are due. A script that leaned on the old order can behave
+  differently.
+- **An integer of more than 64 bits is an error.** `string repeat a
+  0xffffffffffffffff` gives `integer value too large to represent` in place of
+  a count of -1.
+- **A number that starts with `0`, such as `010`, is ten rather than eight in
+  the main script of ztk** (ztk#2567), as in Tcl 9. Write `0o10` for octal. A
+  script that leaned on the old reading of a leading zero needs a look.
+- **`open FILE w 0600` reads the mode as octal now.** In beta 28 such a file
+  got mode 0110, so the program could not read its own file. A file that beta
+  28 made this way keeps the wrong mode: delete it, or set the mode once.
+
+### What beta 28 broke in your program
+
+- **A menu that a proc builds keeps its settings** (#2555). A check button or a
+  radio button of a menu, and `tk_optionMenu`, set the global variable to off
+  when a proc made them, so a program lost its settings as it built its menus.
+- **`cget -background` gives the color that shows** (#2556). With the default
+  theme it gave black for a label, a message, or a scrollbar, and a program
+  that read the color and set it back turned the widget black.
+- **`vwait` and `tkwait` wait inside a loop at the top of a script.** In the
+  body of a `foreach`, `for`, `while`, or `lmap` at the top level they returned
+  at once and the loop ran on. Inside a proc they worked.
+- **A click on a drawn menu picks the entry under the pointer**, wherever the
+  window is on the screen. In a window away from the top-left corner the menu
+  lit and took a lower entry, or none.
+- **A polygon and a line show during `ztk::animate`** (and an oval that changes
+  its size). They vanished at the start of the move and came back at its end. A
+  spring, or a `cubic-bezier` that goes past 1, now overshoots the end and
+  returns in place of stopping at the end.
+- **A canvas image or bitmap with `-transform` draws in the right place**
+  (#2543) on a screen with a scale other than 1, such as a Retina screen, and
+  on a scrolled canvas or one away from the window corner.
+- **A class or state restyles the widgets inside at once.** With
+  `:root.wide Label { font-size: 60px }` or a rule such as `.row:hover Label`,
+  `ztk::class . add wide` changed widgets that were there already.
+- **`%K` of a key such as `{`, `[`, `"`, or `;` is one word in a binding**
+  (#2545). An entry whose own binding uses `%K` lost the character, because the
+  key stood in the script with no quotes. Found by danslaughter2.
+
+### Closer to Tk
+
+- **Errors and layouts read as in Tk** (#2517). An empty `-anchor` gives
+  `ambiguous anchor ""`, `ttk::style layout` gives Tk's form with `-sticky
+  nswe`, each part of a `ttk` widget has its layout, `grab -global` fails for a
+  window off the screen, and the class of a program named `FooBAR` is
+  `Foobar`.
+- **`tk_setPalette` gives the colors of Tk** (#2517). It sets each color option,
+  such as `-selectbackground` and `-disabledforeground`, by the rule of Tk 8.6
+  and 9.1, and a `ttk` widget built after it no longer fails with `unknown
+  option "-activebackground"`.
+- **Widgets act more as in Tk** (#2518). The arrows of a `ttk::spinbox` send
+  `<<Increment>>` and `<<Decrement>>`, a notebook gives its pages `<Map>` and
+  `<Unmap>` at once, a new border or padding gives a widget its `<Configure>`
+  at once, and `event generate` reports modifier state and the case of a letter
+  as Tk does.
+- **The keys work in the list of a combobox** (#2518). A click on the arrow of
+  a `ttk::combobox` gives it the focus, so Down, Return, and Escape work in its
+  list, and the list opens with its first row active.
+- **The selection and clipboard keys of `entry` and its kin on Linux**
+  (#2554). `entry`, `spinbox`, `ttk::entry`, and `ttk::combobox` select by a
+  word with Control-Shift-Left and Control-Shift-Right, reach the ends with
+  Control-Shift-A and E, and cut, copy, and paste with Shift-Delete,
+  Control-Insert, and Shift-Insert, as in `wish`. A Shift move after a
+  `selection range` keeps an end of the selection.
+- **`ttk::treeview` has more keys of Tk 9.1** (#2523). Next and Prior move by a
+  page, plus, minus, and asterisk open and close the focus item, a drag with
+  button 1 selects on its way, and each key and click sends its own
+  `<<TreeviewSelect>>`. Tk 8.6 keeps its keys.
+- **A `<Destroy>` binding can ask about its window** (#2558). `grab`, `pack`,
+  `grid`, `place`, `wm title`, `winfo manager`, and `winfo ismapped` give Tk's
+  answer there in place of "bad window path name".
+- **`tk appname NAME` sets the title of the main window** (#2559), until the
+  program sets one with `wm title`.
+- **`winfo` of a posted menu gives its place and size.** `winfo rootx`, `x`,
+  `width`, `geometry`, and `containing` report where a drawn menu is, where
+  before they gave the corner of the main window and 1 by 1. On macOS and in a
+  menu the system draws, the place is still not known.
+
+### The classic widgets on Windows
+
+The look below is the classic widgets under `--windowingsystem win32`, the mode
+that draws ztk as Tk on Windows. Plain ztk on Windows keeps its own look.
+
+- **More defaults of Tk on Windows** (#2400): the border and focus ring of the
+  classic widgets, the relief and font of a menu, the cursors of `ttk::entry`
+  and `ttk::sizegrip`, `winfo depth`, `winfo visualid`, and the error of
+  `toplevel -use`.
+- **The system colors of Windows** (#2400): the names of Tk on Windows, such as
+  `SystemButtonFace` and `SystemWindowText`, are colors, and the classic theme
+  under win32 uses the Windows defaults with those names.
+- **`@media (-ztk-platform: NAME)` follows `tk windowingsystem`** (#2400):
+  `windows` for win32, `macos` for aqua, and `linux` for x11. Before, a
+  stylesheet always saw linux.
+
+### Canvas and games
+
+- **A canvas undo restores layers** (#2535). Each `layer` command that changes
+  a layer is part of a step, so an undo gives back the layers, their options,
+  and the items of each one, along with `svg import`, `path fromtext`, and
+  `path outline`.
+- **A game no longer misses a quick tap** (#2540). A press and its release
+  between two steps of the loop now show as `pressed` in one step and
+  `released` in the next, so a game that acts on `pressed` sees a short tap of a
+  trackpad or a finger.
+- **`-miterlimit` of a canvas item works in the window** (#2544), where before
+  it reached only the SVG and PDF exports. The window, `find`, `bbox`, and
+  `path outline` follow it, the default is 10 in place of 4, and the corners of
+  a stippled outline are sharp with the `miter` join.
+- **A game with `-fit letterbox` fills its web page** (#2541). In a page that
+  `ztk bundle --target web` writes with `size: "fill"`, the window now zooms as
+  on a phone, so the game fills the page in place of staying small in the
+  middle.
+
+### Touch, X11, and Wayland
+
+- **Each finger on a touch screen has its own events on X11** too.
+  `<<TouchBegan>>`, `<<PinchMoved>>`, and the scroll of a view with a finger
+  work with an X server that has XInput 2.2. Before, the first finger was a
+  mouse and a second had no effect.
+- **A finger works in an open menu on Wayland.** A tap on a menu entry, or on a
+  row of a list in a popup, had no effect, because the popup dropped the finger's
+  events.
+- **A menu stays on the screen on Wayland with Weston, as on a Raspberry Pi**
+  (#2563). In a window that fills the screen, a menu or submenu near the right
+  or lower edge ran over it, because Weston does not move a popup; ztk places it
+  inside now.
+- **A maximized or full-screen window no longer ends the program** (#2564). A
+  size change by `wm geometry`, `wm minsize`, or new content gave Weston a frame
+  of the wrong size, and Weston then closed the program.
+- **A tap that opens a submenu no longer runs its first entry** (#2564). With no
+  room at the side, a submenu opens over its parent, and the release of the
+  opening tap used to run the entry under it.
+- **On Wayland with the GPU, an external image shows each new picture.** A web
+  view or a chart kept its first picture until another part of the window
+  changed.
+- **A window on Wayland wakes for another thread on a machine with no mouse**,
+  such as a Raspberry Pi with a touch screen. Before, news from another thread
+  waited for the next touch or timer.
+- **A debug build starts on X11 with any text in the X resources.** It stopped
+  at the start when the length of `RESOURCE_MANAGER` was no multiple of 4, such
+  as after `xrdb` with `Xft.dpi: 96`.
+
+### Speed
+
+- **A canvas with many curves draws fast on a web page with WebGL 2**
+  (ztk#2562). The time of a frame grew with the square of the number of curves,
+  so 400 curves took 2.5 seconds. The same frame takes 0.1 seconds.
+- **A photo keeps binary data without a text in between.** `-data` and `put`
+  with a byte array, such as the bytes of a PPM or PNG file, no longer build a
+  text and read the bytes back from it, and `cget -data` gives the same value
+  as before. This helps a program that makes its own pictures and shows each
+  one.
+
+### Smaller changes
+
+- **A mistyped flag of `ztk` gives a short message with the nearest flag**, such
+  as `unknown flag --headles: did you mean --headless?`, where before more than
+  70 lines of usage pushed it off the screen.
+- **`ztcl::crypto random` works in ztk** with `--allow random`, in a program, a
+  bundle, an Android app, and `ztk test`, where before it failed with "no
+  entropy".
+
+Each change has its own file in [changes/1.0.0-beta.29](https://github.com/beetlebugorg/ztk/tree/main/changes/1.0.0-beta.29).
+
 
 ## v1.0.0-beta.28 (2026-12-23)
 

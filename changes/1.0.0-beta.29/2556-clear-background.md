@@ -1,0 +1,1 @@
+- **`cget -background` of a label, a message, or a scrollbar gives the color that shows** (#2556). With the default theme it gave `#000000`, and a program that put the color back made the widget black.

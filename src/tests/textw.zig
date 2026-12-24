@@ -1697,3 +1697,151 @@ test "textw: a delete with many marks at its start (ztk#2503)" {
         .{ "for {set i 0} {$i < 30} {incr i} {.t delete 1.2 1.4; .t insert 1.2 xy}; set r {}; foreach {k m i} [.t dump -mark 1.0 end] {if {[string index $m 0] eq {m}} {lappend r $m}}; set w {}; for {set i 0} {$i < 2000} {incr i} {lappend w m$i}; expr {$r eq $w}", "1" },
     });
 }
+
+/// A text of 1 font with `P`, `D`, and `U` to press, drag, and release at
+/// the character at an index, at its left edge or `dx` pixels right of it.
+const drag_setup =
+    \\text .t -width 40 -height 10 -undo 1; pack .t; focus -force .t; update; set c 1000
+    \\proc E {e i {dx 1}} {lassign [.t bbox $i] x y w h; event generate .t $e -x [expr {$x+$dx}] -y [expr {$y+$h/2}] -time [incr ::c 50]}
+    \\proc P {i {n 1} {m {}}} {incr ::c 2000; for {set k 1} {$k<=$n} {incr k} {E <${m}Button-1> $i; if {$k<$n} {E <ButtonRelease-1> $i}}}
+    \\proc D i {E <B1-Motion> $i}
+    \\proc N s {catch {E <ButtonRelease-1> 1.0}; .t configure -state normal; .t delete 1.0 end; .t insert 1.0 $s; .t edit reset; update}
+    \\proc K k {event generate .t <$k>; update; S}
+    \\proc S {} {list [.t index insert] [.t tag ranges sel]}
+    \\proc G {} {list [.t get 1.0 end-1c] [.t index insert] [.t edit canundo] [.t edit canredo]}
+;
+
+test "textw: a drag after a double click keeps the place of the click (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    try expectEvals(&h, &.{
+        .{ "N {hello world foo}; P 1.8 2; .t delete 1.8 end; D 1.0; S", "1.0 {1.0 2.0}" },
+        .{ "N \"hello world foo\\nsecond line here\"; P 1.8 2; .t delete 1.0 1.2; D 2.9; S", "2.9 {1.4 2.11}" },
+        // The text before the word grows: the anchor moves with it.
+        .{ "N {hello world foo}; P 1.8 2; .t insert 1.0 {abc }; D 1.0; S", "1.0 {1.0 1.15}" },
+        // A drag to an empty line takes the blank lines, as in Tk.
+        .{ "N \"one two\\n\\nthree\\n\\nfive\"; P 1.5 2; D 2.0; S", "2.0 {1.4 3.0}" },
+        .{ "D 4.0; S", "4.0 {1.4 5.0}" },
+        .{ "N \"one two\\n\\nthree\\n\\nfive\"; P 3.3 3; D 4.0; S", "4.0 {3.0 5.0}" },
+        .{ "D 2.0; S", "2.0 {2.0 4.0}" },
+    });
+}
+
+test "textw: a click goes to the nearest place between two characters (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    _ = try h.eval("N \"abc def\\nghi\"; lassign [.t bbox 1.1] x y w ht; proc C dx {incr ::c 2000; E <Button-1> 1.1 $dx; .t index insert}");
+    try expectEvals(&h, &.{
+        .{ "C 1", "1.1" },
+        .{ "C [expr {$w/2 - 1}]", "1.1" },
+        .{ "C [expr {$w/2 + 1}]", "1.2" },
+        .{ "C [expr {$w - 1}]", "1.2" },
+        // Right of the text is the end of the line: Tk gives 2.0.
+        .{ "C 200", "1.7" },
+        // A double click on the right half takes the word of the letter.
+        .{ "incr c 2000; lassign [.t bbox 1.2] x y w ht; foreach e {Button-1 ButtonRelease-1 Button-1} {E <$e> 1.2 [expr {$w-1}]}; S", "1.0 {1.0 1.3}" },
+    });
+}
+
+test "textw: clicks with Shift and Control (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    _ = try h.eval("N \"hello world foo bar\\nsecond line here\\nthird\"");
+    try expectEvals(&h, &.{
+        .{ ".t tag add sel 1.3 1.12; P 1.5 1 Shift-; S", "1.5 {1.5 1.12}" },
+        .{ "P 2.4 1 Shift-; S", "2.4 {1.5 2.4}" },
+        .{ "P 1.3; P 2.8 2 Shift-; S", "2.8 {1.0 2.11}" },
+        .{ "P 2.8 3 Shift-; S", "2.8 {1.0 3.0}" },
+        .{ "P 1.0; .t tag add sel 1.3 1.6; P 2.2 1 Control-; S", "2.2 {1.3 1.6}" },
+        // A selection of the keys starts at the insert cursor.
+        .{ "P 1.0; .t mark set insert 2.3; K Shift-Right", "2.4 {2.3 2.4}" },
+        .{ "P 1.0; .t mark set insert end; K Shift-Right", "3.5 {3.5 4.0}" },
+    });
+}
+
+test "textw: undo steps of replace, of -autoseparators 0, and of a disabled text (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    try expectEvals(&h, &.{
+        // Two `replace` in a row are one step.
+        .{ "N {}; .t insert 1.0 {one two three}; .t replace 1.0 1.3 ONE; .t replace 1.4 1.7 TWO; .t edit undo; lindex [G] 0", "one two three" },
+        .{ ".t edit undo; G", "{} 1.0 0 1" },
+        .{ "N {}; .t replace 1.0 1.0 a; .t insert end b; .t replace 1.0 1.1 c; .t edit undo; .t get 1.0 end-1c", "ab" },
+        // An edit after an undo joins the step before it.
+        .{ ".t configure -autoseparators 0; N {}; .t insert end a; .t edit separator; .t insert end b; .t edit undo; .t insert end c; .t edit undo; G", "{} 1.0 0 1" },
+        // The steps of a disabled text move and its text stays.
+        .{ ".t configure -autoseparators 1; N {}; .t insert end abc; .t edit separator; .t insert end def; .t configure -state disabled; event generate .t <<Undo>>; G", "abcdef 1.3 1 1" },
+        .{ "event generate .t <<Undo>>; G", "abcdef 1.0 0 1" },
+        .{ "event generate .t <<Redo>>; G", "abcdef 1.3 1 1" },
+    });
+}
+
+test "textw: edit undo after <<Undo>> gives only its own ranges at 9.1 (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    try expectEvals(&h, &.{
+        .{ "N {}; .t insert 1.0 abcd; .t edit separator; .t insert 1.2 XY; event generate .t <<Undo>>; lsearch -all -inline [.t mark names] tk::undoMark*", "" },
+        .{ "event generate .t <<Redo>>; .t insert end Z; .t edit undo", "1.6 1.6" },
+    });
+}
+
+test "textw: Prior, Next, the paragraph keys, and Shift-Delete (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    _ = try h.eval("proc I {i k} {.t tag remove sel 1.0 end; .t mark set insert $i; K $k}; N \"four\\ntwo two\\n\\nthree\\n\\n\\n\\n   four\\n\"");
+    try expectEvals(&h, &.{
+        // The text fits in its window: the cursor stays.
+        .{ "I 2.3 Next", "2.3 {}" },
+        .{ "I 2.3 Prior", "2.3 {}" },
+        .{ "I 2.3 Shift-Next", "2.3 {}" },
+        .{ "I 1.2 Control-Down", "4.0 {}" },
+        .{ "K Control-Down", "8.3 {}" },
+        .{ "K Control-Down", "9.0 {}" },
+        .{ "I 7.0 Control-Up", "4.0 {}" },
+        .{ "I 4.0 Control-Up", "1.0 {}" },
+        .{ "I 1.3 Control-Shift-Down", "4.0 {1.3 4.0}" },
+        .{ "I 8.4 Control-Shift-Up", "8.3 {8.3 8.4}" },
+        // Up from the first line goes to its start, and Down keeps that column.
+        .{ "I 1.2 Up", "1.0 {}" },
+        .{ "K Down", "2.0 {}" },
+        // A new place of the cursor gives a new column.
+        .{ "I 2.6 Up; I 1.1 Down", "2.1 {}" },
+        // A selection of the last line takes its newline.
+        .{ "I 9.0 Shift-Down", "9.0 {9.0 10.0}" },
+        .{ "I 9.0 Delete; .t index end", "10.0" },
+        .{ "I 1.1 Shift-Delete; .t get 1.0 1.end", "four" },
+        .{ ".t tag add sel 1.1 1.2; K Shift-Delete; .t get 1.0 1.end", "fur" },
+        .{ "K Shift-Insert; .t get 1.0 1.end", "four" },
+        // In a long text the cursor keeps its place in the window.
+        .{ "N [string repeat \"line of text\\n\" 40]; .t mark set insert 1.3; K Next; expr {[.t index insert] eq \"[lindex [split [.t index @0,0] .] 0].3\" && [.t compare insert > 5.0]}", "1" },
+    });
+}
+
+test "textw: a drag takes the last letter of a line that wraps inside a word" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [text .t -wrap char -width 10 -height 3 -font TkFixedFont]; .t insert end abcdefghijklmno; update
+        \\proc to {part} {
+        \\    lassign [.t bbox 1.2] x0 y; lassign [.t bbox "1.0 display lineend"] x - w; incr y 4
+        \\    event generate .t <Button-1> -time [incr ::T 5000] -x [expr {$x0 + 1}] -y $y
+        \\    event generate .t <B1-Motion> -time $::T -x [expr {int($x + $w * $part)}] -y $y
+        \\    event generate .t <ButtonRelease-1> -time $::T
+        \\    .t tag ranges sel
+        \\}
+    );
+    try expectEvals(&h, &.{ .{ "to 0.2", "1.2 1.9" }, .{ "to 0.8", "1.2 1.10" } });
+}

@@ -274,3 +274,22 @@ test "button-disabled" {
     _ = try h.eval(".s configure -state disabled");
     try shot(&h, "button-disabled");
 }
+
+test "button: -width and -height beside an image are pixels, as in wish (ztk#2550)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style theme classic; image create photo ic -width 26 -height 26; proc S {k c} { destroy .z; $k .z -image ic -text Night -compound $c -width 92 -height 60 -borderwidth 0 -highlightthickness 0 -padx 0 -pady 0; pack .z; update; return [winfo reqwidth .z]x[winfo reqheight .z] }");
+    for ([_][]const u8{ "top", "bottom", "left", "right", "center", "none" }) |c| {
+        for ([_][]const u8{ "label", "menubutton" }) |k| {
+            var buf: [64]u8 = undefined;
+            const got = try h.eval(try std.fmt.bufPrint(&buf, "S {s} {s}", .{ k, c }));
+            std.testing.expectEqualStrings("92x60", got) catch |e| {
+                std.debug.print("{s} {s}\n", .{ k, c });
+                return e;
+            };
+        }
+    }
+    // Without a size, both parts give it.
+    try std.testing.expectEqualStrings("1", try h.eval("S label left; set a [winfo reqwidth .z]; .z configure -width 0; update; expr {$a == 92 && [winfo reqwidth .z] > 40 && [winfo reqwidth .z] < 92}"));
+}

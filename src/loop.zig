@@ -588,7 +588,10 @@ fn atScriptTop(it: *ztcl.Interp) bool {
     const app = App.of(it);
     // `runScript` opens a scan range of the collector (one level), and
     // `evalScript` adds the level of the command.
-    return app.script_top and it.nest == 2 and it.depth == 0 and it.frame == &it.global and app.callback_depth == 0;
+    const s = app.script_top orelse return false;
+    // A command with code is a loop that ztcl compiled. Its body has the
+    // nest of the command itself.
+    return s.code == null and it.nest == 2 and it.depth == 0 and it.frame == &it.global and app.callback_depth == 0;
 }
 
 fn vwait(it: *ztcl.Interp, name: []const u8) ztcl.Error!Value {

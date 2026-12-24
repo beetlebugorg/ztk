@@ -1,0 +1,413 @@
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Tests of the lander (tools/land.tcl) on a false origin: a bare repo in
+# a temp folder, with the fake checks of ZTK_LAND_FAKE. GitHub is faked
+# by the lander, and a fake gh on the PATH takes the comments.
+#
+# - a branch on main runs build only, and lands by a merge;
+# - a branch that main changed under runs the checks of its areas;
+# - a failed check does not land, and the handoff and the file failed
+#   record it;
+# - a branch that does not merge with main is a conflict;
+# - the branches that wait land as one stack;
+# - main that moves during the checks gives the result moved;
+# - a commit with no valid signature does not land.
+#
+#   tclsh tools/test/land-workflow.tcl
+
+set top [file dirname [file dirname [file dirname [file normalize [info script]]]]]
+set tmp [file join [expr {[info exists env(TMPDIR)] ? $env(TMPDIR) : [info exists env(TEMP)] ? $env(TEMP) : "/tmp"}] land-wf-[pid]]
+file delete -force $tmp
+file mkdir $tmp
+set fails 0
+set passes 0
+proc check {name got want} {
+    if {$got ne $want} {puts "FAIL $name: got {$got}, want {$want}"; incr ::fails} else {puts "ok   $name"; incr ::passes}
+}
+proc readFile {path} {
+    if {![file exists $path]} {return ""}
+    set f [open $path]; set t [read $f]; close $f; return $t
+}
+proc wfile {path text} {file mkdir [file dirname $path]; set f [open $path w]; puts -nonewline $f $text; close $f}
+proc g {args} {exec git -C $::wc {*}$args 2>@1}
+proc has {text part} {expr {[string first $part $text] >= 0}}
+
+# No git config, cache, worktree, or record of this machine takes part.
+set env(GIT_CONFIG_GLOBAL) /dev/null
+set env(GIT_CONFIG_NOSYSTEM) 1
+set env(HOME) $tmp
+set env(DEV_WORKTREES) $tmp
+set env(ZTK_ZIG_CACHE) [file join $tmp cache]
+set env(DEV_LAND_EVENTS) [file join $tmp events.log]
+# The lander asks gh for the milestone and for comments, also with the
+# fakes. This gh only records the call.
+wfile $tmp/bin/gh "#!/bin/sh\necho \"\$*\" >> '$tmp/gh.log'\nexit 1\n"
+file attributes $tmp/bin/gh -permissions 0755
+set env(PATH) $tmp/bin:$env(PATH)
+set env(ZTK_LAND_FAKE) 0
+unset -nocomplain env(ZTK_LAND_FAKE_FAIL) env(ZTK_LAND_FAKE_UNSIGNED) env(ZIG_LOCAL_CACHE_DIR)
+
+set origin [file join $tmp origin.git]
+set wc [file join $tmp wc]
+set state [file join $wc .git ztk-land]
+exec git init -q --bare -b main $origin
+proc clone {dir} {
+    exec git clone -q $::origin $dir 2>@1
+    exec git -C $dir config user.name Test
+    exec git -C $dir config user.email test@example.org
+    exec git -C $dir config commit.gpgsign false
+}
+clone $wc
+file mkdir $wc/tools
+file copy [file join $top tools land.tcl] $wc/tools/land.tcl
+set long ""
+for {set i 0} {$i < 30} {incr i} {append long "// line $i\n"}
+wfile $wc/src/a.zig "// a\n"
+wfile $wc/src/long.zig $long
+wfile $wc/.gitignore ".zig-cache\n"
+g add -A
+g commit -q -m Start
+g push -q origin HEAD:main
+
+proc mainSha {} {g fetch -q origin; g rev-parse origin/main}
+proc onMain {path} {g fetch -q origin; expr {![catch {g cat-file -e origin/main:$path}]}}
+# Makes the branch NAME on origin from BASE with the files, gives its tip.
+proc branch {name files {base origin/main}} {
+    g fetch -q origin
+    g checkout -q -B work $base
+    foreach {p t} $files {wfile $::wc/$p $t}
+    g add -A
+    g commit -q -m "Change $name"
+    g push -q -f origin work:refs/heads/$name
+    g fetch -q origin
+    g rev-parse origin/$name
+}
+# Commits the files to main of origin, with no lander.
+proc toMain {subject files} {
+    g fetch -q origin
+    g checkout -q -B up origin/main
+    foreach {p t} $files {wfile $::wc/$p $t}
+    g add -A
+    g commit -q -m $subject
+    g push -q origin up:main
+    mainSha
+}
+proc land {args} {
+    set rc [catch {exec tclsh $::wc/tools/land.tcl {*}$args 2>@1} out]
+    list $rc $out
+}
+proc heads {} {lsort [lmap l [split [g ls-remote --heads origin land/*] \n] {string range [lindex $l 1] 16 end}]}
+# Deletes each branch land/*, so a case starts with an empty queue.
+proc reset {} {
+    foreach b [heads] {g push -q origin --delete land/$b}
+    g fetch -q --prune origin
+    file delete -force $::state/failed $::state/passed
+}
+# The checks of each run of the output: the line "... on main X, run N (mode): a, b".
+proc runs {out} {
+    set r {}
+    foreach {- mode names} [regexp -all -inline -line {run \d+ \((\w+)\): (.*)$} $out] {
+        lappend r [list $mode [string map {, ""} $names]]
+    }
+    return $r
+}
+proc failedList {} {split [string trim [readFile $::state/failed]] \n}
+proc parents {sha} {g log -1 --format=%P $sha}
+# The events of a handoff.
+proc events {h} {readFile [file join $h events]}
+# The states of the checks on the main of now, as the lander keeps them.
+proc greenOnMain {names} {
+    set text ""
+    foreach n $names {append text "$n ok\n"}
+    wfile $::state/main-[mainSha].tsv $text
+}
+set core {build unit repo cli cli-doc refcheck commands api-index api-parity}
+
+# 1. The fast path: the branch is on main. The lander moves main forward to
+# the tip. No merge commit: main becomes the tip, with its own author and
+# signature (ztk#2568).
+set base [mainSha]
+set tip [branch land/a-fast [list src/b.zig "// b\n"]]
+lassign [land -watch -once] rc out
+check "fast: exit code" $rc 0
+check "fast: build only" [runs $out] {{build build}}
+check "fast: main is the tip" [mainSha] $tip
+check "fast: no merge, the base stays below the tip" [parents [mainSha]] $base
+check "fast: main keeps the subject of the branch" [g log -1 --format=%s origin/main] "Change land/a-fast"
+check "fast: the branch is deleted" [heads] {}
+# An old base does not fast-forward, even when main did not change the files
+# of the branch: the lander asks the author to bring it onto the newest main.
+set old [mainSha]
+toMain "Another file on main" [list src/other.zig "// other\n"]
+set tip [branch land/b-old [list src/c.zig "// c\n"] $old]
+lassign [land -watch -once] rc out
+check "fast, old base: exit code" $rc 1
+check "fast, old base: it does not land" [onMain src/c.zig] 0
+check "fast, old base: the words" [has $out "bring land/b-old onto the newest main"] 1
+check "fast, old base: the branch stays, in the file failed" [list [heads] [failedList]] [list b-old $tip]
+
+# 2. A branch whose base is an old main changed a file that main also
+# changed. It is not a fast-forward, so the lander asks the author to rebase
+# at once, before the first check, and makes no merge (ztk#2568).
+reset
+set old [mainSha]
+toMain "Change the top of long" [list src/long.zig [string map [list "// line 0\n" "// top\n"] $long]]
+set tip [branch land/c-full [list src/long.zig "$long// end\n"] $old]
+lassign [land -watch -once] rc out
+check "full: exit code" $rc 1
+check "full: no check runs before the refusal" [runs $out] {}
+check "full: it does not land" [has [g show [mainSha]:src/long.zig] "// end"] 0
+check "full: the words" [has $out "bring land/c-full onto the newest main"] 1
+check "full: the branch stays, in the file failed" [list [heads] [failedList]] [list c-full $tip]
+# A branch on main runs the full checks and fast-forwards. -full takes the
+# checks of a branch on main. A deep file selects each area.
+reset
+branch land/d-deep [list build.zig "// build\n"]
+lassign [land -full -watch -once] rc out
+check "deep: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths speed buckets site}]]]
+check "deep: it lands" [onMain build.zig] 1
+# A quiet file selects no area: the checks that always run.
+branch land/e-quiet [list docs/dev/note.md "# note\n"]
+lassign [land -full -watch -once] rc out
+check "quiet: build, unit, repo" [runs $out] {{full {build unit repo}}}
+check "quiet: it lands" [onMain docs/dev/note.md] 1
+# A deep file runs the full checks even with no -full, then fast-forwards.
+branch land/f-deepfast [list build.zig "// deepfast\n"]
+lassign [land -watch -once] rc out
+check "deep, no -full: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths speed buckets site}]]]
+check "deep, no -full: it lands" [onMain build.zig] 1
+
+# 3. A failed check. In a full run, unit passes on main, so its failure
+# on the branch stops the land. The check job only hands the fail on.
+reset
+set base [mainSha]
+set tip [branch land/f-bad [list src/bad.zig "// bad\n"]]
+greenOnMain {unit}
+set env(ZTK_LAND_FAKE_FAIL) unit
+set h [file join $tmp h-bad]
+lassign [land -full -watch -once -handoff $h] rc out
+unset env(ZTK_LAND_FAKE_FAIL)
+set e [lindex [events $h] 0]
+check "bad: the check job ends well" $rc 0
+check "bad: the handoff has a refusal" [list [llength [events $h]] [lindex $e 0]] {1 refused}
+check "bad: its result" [dict get [lindex $e 2] result] failed
+check "bad: the row of unit" [lrange [lsearch -inline -index 0 [dict get [lindex $e 2] rows] unit] 0 1] {unit fail}
+check "bad: the checks after unit do not run" [lmap r [dict get [lindex $e 2] rows] {lindex $r 0}] {build unit}
+check "bad: the check job records nothing" [failedList] {}
+lassign [land -publish $h] rc out
+check "bad: publish exit code" $rc 0
+check "bad: in the file failed" [failedList] $tip
+check "bad: main stays" [mainSha] $base
+check "bad: the branch stays" [heads] f-bad
+lassign [land -watch -once] rc out
+check "bad: the same tip does not run again" [has $out "no branch land/NAME waits"] 1
+# The same on the fast path: a failed build.
+reset
+set tip [branch land/g-build [list src/build-bad.zig "// bad\n"]]
+set env(ZTK_LAND_FAKE_FAIL) build
+lassign [land -watch -once] rc out
+unset env(ZTK_LAND_FAKE_FAIL)
+check "bad build: exit code" $rc 1
+check "bad build: the words" [has $out "land/g-build failed: the compile check failed (build)"] 1
+check "bad build: main stays" [mainSha] $base
+check "bad build: in the file failed" [failedList] $tip
+# A check that fails on main too does not stop the land.
+reset
+file delete -force {*}[glob -nocomplain -directory $state main-*]
+branch land/h-onmain [list src/onmain.zig "// m\n"]
+set env(ZTK_LAND_FAKE_FAIL) unit
+lassign [land -full -watch -once] rc out
+unset env(ZTK_LAND_FAKE_FAIL)
+check "fails on main too: it lands" [list $rc [onMain src/onmain.zig]] {0 1}
+
+# 4. A branch that conflicts with main is on an old base, so it is not a
+# fast-forward: the lander asks for a rebase before any merge, and the
+# rebase surfaces the conflict for the author (ztk#2568).
+reset
+set old [mainSha]
+set base [toMain "a on main" [list src/a.zig "// main\n"]]
+set tip [branch land/i-conflict [list src/a.zig "// branch\n"] $old]
+set h [file join $tmp h-conflict]
+lassign [land -watch -once -handoff $h] rc out
+set e [lindex [events $h] 0]
+check "conflict: the result" [dict get [lindex $e 2] result] refuse
+check "conflict: the words" [has [lindex $e 3] "bring land/i-conflict onto the newest main"] 1
+lassign [land -publish $h] rc out
+check "conflict: main stays" [mainSha] $base
+check "conflict: the branch stays, in the file failed" [list [heads] [failedList]] [list i-conflict $tip]
+
+# 5. Two branches pushed together. The lander moves main forward to one tip,
+# so it lands the first and asks the author to bring the second onto the new
+# main. One branch at a time, no stack, no merge (ztk#2568).
+foreach {mode flags names} [list build {} {build} full {-full} $core] {
+    reset
+    set base [mainSha]
+    set t1 [branch land/j-one-$mode [list src/one-$mode.zig "// 1\n"]]
+    after 1100
+    set t2 [branch land/k-two-$mode [list src/two-$mode.zig "// 2\n"]]
+    lassign [land {*}$flags -watch -once] rc out
+    check "stack $mode: one run, the second refuses before its check" [runs $out] [list [list $mode $names]]
+    check "stack $mode: the first lands, the second waits" [list $rc [onMain src/one-$mode.zig] [onMain src/two-$mode.zig] [heads]] [list 1 1 0 k-two-$mode]
+    check "stack $mode: main is the first tip, no merge" [list [mainSha] [parents [mainSha]]] [list $t1 $base]
+    check "stack $mode: the second is asked to rebase" [has $out "bring land/k-two-$mode onto the newest main"] 1
+}
+
+# 6. Main moves during the checks. A second clone, with its own lock and
+# worktree, lands a small branch while the first run sleeps.
+set wc2 [file join $tmp wc2]
+clone $wc2
+proc otherLand {name} {
+    branch land/$name [list src/$name.zig "// $name\n"]
+    set save [array get ::env]
+    set ::env(ZTK_LAND_FAKE) 0
+    set ::env(DEV_WORKTREES) [file join $::tmp other]
+    set ::env(DEV_LAND_EVENTS) [file join $::tmp other-events.log]
+    file mkdir $::env(DEV_WORKTREES)
+    exec git -C $::wc2 pull -q origin main 2>@1
+    set rc [catch {exec tclsh $::wc2/tools/land.tcl land/$name 2>@1} out]
+    array set ::env $save
+    if {$rc} {error "the other land failed: $out"}
+}
+# Starts a land, runs the other land once its checks run, gives its exit
+# code and output.
+proc landWhileMainMoves {seconds other args} {
+    file delete -force $::state/logs $::env(DEV_LAND_EVENTS)
+    set ::env(ZTK_LAND_FAKE) $seconds
+    set ch [open |[list tclsh $::wc/tools/land.tcl {*}$args 2>@1] r]
+    set ::env(ZTK_LAND_FAKE) 0
+    # The lander makes this folder just before the first check.
+    set end [expr {[clock seconds] + 30}]
+    while {![file isdirectory $::state/logs]} {
+        if {[clock seconds] > $end} {exec kill {*}[pid $ch]; catch {close $ch}; error "no check started"}
+        after 100
+    }
+    otherLand $other
+    set out [read $ch]
+    set rc [catch {close $ch}]
+    list $rc $out
+}
+# The results of the record of the lander builds: the line
+# "HH:MM END ztk ID LANDED SHA MIN" or "HH:MM END ztk ID FAILED WHY MIN".
+proc results {} {
+    set r {}
+    foreach l [split [readFile $::env(DEV_LAND_EVENTS)] \n] {
+        if {[lindex $l 1] ne "END"} continue
+        lappend r [expr {[lindex $l 4] eq "LANDED" ? "LANDED" : [lindex $l 5]}]
+    }
+    return $r
+}
+# Main moves during a run: the branch no longer has main below it, so the
+# lander asks the author to bring it onto the newest main. No retry, no
+# salvage: a moved main does not land on the old base (ztk#2568).
+reset
+set tip [branch land/l-slow [list src/slow.zig "// s\n"]]
+lassign [landWhileMainMoves 1 m-other -full -tries 1 land/l-slow] rc out
+check "moved: the result" [results] bring-onto-main
+check "moved: exit code" $rc 1
+check "moved: the words" [has $out "bring land/l-slow onto the newest main"] 1
+check "moved: only the other branch landed" [list [onMain src/m-other.zig] [onMain src/slow.zig]] {1 0}
+check "moved: the branch stays, in the file failed" [list [heads] [failedList]] [list l-slow $tip]
+# More tries do not help: a moved main is not a fast-forward, so the lander
+# asks for a rebase after the first run, with no second run.
+reset
+set tip [branch land/n-slow [list src/slow2.zig "// s\n"]]
+lassign [landWhileMainMoves 1 o-other -full land/n-slow] rc out
+check "moved, no retry: the words" [has $out "bring land/n-slow onto the newest main"] 1
+check "moved, no retry: one run" [llength [runs $out]] 1
+check "moved, no retry: only the other lands, n-slow waits" [list $rc [onMain src/o-other.zig] [onMain src/slow2.zig] [heads]] [list 1 1 0 n-slow]
+# On the fast path too, a moved build asks for a rebase.
+reset
+set tip [branch land/p-slow [list src/slow3.zig "// s\n"]]
+lassign [landWhileMainMoves 6 q-other -tries 1 land/p-slow] rc out
+check "moved, fast: the result" [results] bring-onto-main
+check "moved, fast: one build run" [lmap r [runs $out] {lindex $r 0}] build
+check "moved, fast: only the other lands, p-slow waits" [list $rc [onMain src/q-other.zig] [onMain src/slow3.zig] [heads]] [list 1 1 0 p-slow]
+# A handoff whose main moved before the publish: the publish asks for a
+# rebase, and the branch stays in the file failed.
+reset
+set tip [branch land/r-held [list src/held.zig "// h\n"]]
+set h [file join $tmp h-moved]
+lassign [land -watch -once -handoff $h] rc out
+set base [toMain "Main went on" [list src/went.zig "// w\n"]]
+lassign [land -publish $h] rc out
+check "moved, publish: the words" [has $out "bring land/r-held onto the newest main"] 1
+check "moved, publish: it refuses, the branch stays in failed" [list [mainSha] [heads] [failedList]] [list $base r-held $tip]
+# The next pass still asks for a rebase: the branch is on the old base until
+# the author brings it onto the new main.
+set h [file join $tmp h-again]
+lassign [land -watch -once -handoff $h] rc out
+lassign [land -publish $h] rc out
+check "moved, publish: the next pass still asks for a rebase" [list [onMain src/held.zig] [heads]] {0 r-held}
+
+# 7. A commit with no valid signature does not land.
+reset
+set base [mainSha]
+set tip [branch land/s-unsigned [list src/unsigned.zig "// u\n"]]
+set env(ZTK_LAND_FAKE_UNSIGNED) [list "Change land/s-unsigned"]
+lassign [land -watch -once] rc out
+unset env(ZTK_LAND_FAKE_UNSIGNED)
+check "unsigned: exit code" $rc 1
+check "unsigned: the reason" [has $out "no valid signature: [string range $tip 0 9] (unsigned)"] 1
+check "unsigned: main stays" [mainSha] $base
+check "unsigned: the branch stays, in the file failed" [list [heads] [failedList]] [list s-unsigned $tip]
+
+# 8. While a full check is in flight (ZTK_LAND_FULL=1) the fast lane waits,
+# code and text alike. It does not move main under the full run. The branch
+# stays, with no "failed" on it. A full run lands anyway.
+reset
+set env(ZTK_LAND_FULL) 1
+set tip [branch land/t-fastcode [list src/fc.zig "// fc\n"]]
+lassign [land -watch -once] rc out
+check "hold: a full in flight holds the fast code land" [onMain src/fc.zig] 0
+check "hold: the branch waits, not failed" [list $rc [heads] [failedList]] [list 0 t-fastcode {}]
+check "hold: the words" [has $out "a full check is in flight"] 1
+reset
+branch land/u-text [list docs/dev/note2.md "# n\n"]
+lassign [land -watch -once] rc out
+check "hold: text waits too" [list [onMain docs/dev/note2.md] [heads]] {0 u-text}
+reset
+branch land/v-deep [list build.zig "// v\n"]
+lassign [land -full -watch -once] rc out
+check "hold: the full run lands anyway" [onMain build.zig] 1
+set env(ZTK_LAND_FULL) 0
+reset
+branch land/w-fast [list src/wf.zig "// wf\n"]
+lassign [land -watch -once] rc out
+check "hold: with no full in flight, the fast land lands" [onMain src/wf.zig] 1
+unset env(ZTK_LAND_FULL)
+
+# 9. A branch that merges main into itself: the lander asks for a rebase in
+# place of the merge, before any check (ztk#2568).
+reset
+set old [mainSha]
+toMain "Main moved for the merge-main test" [list src/mm.zig "// mm\n"]
+set main [mainSha]
+g fetch -q origin
+g checkout -q -B work $old
+wfile $wc/src/mmw.zig "// mmw\n"
+g add -A
+g commit -q -m "Change mergemain"
+g merge -q --no-ff -m "Merge main into mergemain" $main
+g push -q -f origin work:refs/heads/land/x-mergemain
+g fetch -q origin
+set tip [g rev-parse origin/land/x-mergemain]
+lassign [land -watch -once] rc out
+check "merge-main: it refuses" [list $rc [onMain src/mmw.zig]] {1 0}
+check "merge-main: no check runs" [runs $out] {}
+check "merge-main: the words" [has $out "merges main into itself"] 1
+check "merge-main: the branch stays" [heads] x-mergemain
+
+# 10. land.yml runs one at a time, and its jobs run in a row: the whole
+# workflow has one concurrency group, no job has its own, and check-full
+# needs publish-fast, so the full check takes the main the fast push left
+# (ztk#2568).
+set yml [readFile [file join [file dirname [info script]] .. .. .github workflows land.yml]]
+check "workflow: a concurrency group at the top" [regexp -line {^concurrency:$} $yml] 1
+check "workflow: the group is ztk-land" [regexp -line {^  group: ztk-land$} $yml] 1
+check "workflow: no per-job concurrency group" [regexp {group: ztk-land-} $yml] 0
+check "workflow: check-full needs publish-fast" [regexp {needs: \[waits, publish-fast\]} $yml] 1
+
+file delete -force $tmp
+puts "land-workflow: $passes passed, $fails failed"
+exit [expr {$fails > 0}]

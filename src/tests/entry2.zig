@@ -580,3 +580,46 @@ test "entry2: a binding or a menu letter of the app wins over a key of Emacs (#2
     try t.expectEqualStrings("{} {ab cd ef} 4", try h.eval("set r [key Meta-f]; event generate . <Key-Escape>; event generate . <Key-Escape>; update; set r"));
     try t.expectEqualStrings("{} {ab cd ef} 3", try h.eval("focus .e; update; key Meta-b"));
 }
+
+test "entry2: the keys that select and paste on Linux, and Shift after a selection of the script" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var buf: [256]u8 = undefined;
+    _ = try h.eval(
+        \\entry .entry; ttk::entry .ttk; pack .entry .ttk; update
+        \\proc key {w k {sel {}}} {
+        \\    clipboard clear; clipboard append ZZ
+        \\    focus -force $w; update
+        \\    $w delete 0 end; $w insert 0 "ab cd.ef gh"; $w selection clear; $w icursor 5
+        \\    if {$sel ne ""} {$w selection range {*}$sel}
+        \\    event generate $w <$k>
+        \\    set r [list [$w get] [$w index insert]]
+        \\    if {[$w selection present]} {lappend r [$w index sel.first] [$w index sel.last]}
+        \\    set r
+        \\}
+    );
+    // The key, the result in a classic entry, and in a ttk entry, or "" for the same.
+    const cases = [_][3][]const u8{
+        .{ "Control-Shift-Left", "{ab cd.ef gh} 3 3 5", "" },
+        .{ "Control-Shift-Right", "{ab cd.ef gh} 8 5 8", "" },
+        .{ "Control-A", "{ab cd.ef gh} 0 0 5", "" },
+        .{ "Control-E", "{ab cd.ef gh} 11 5 11", "" },
+        .{ "Control-B", "{ab cd.ef gh} 4 4 5", "" },
+        .{ "Control-F", "{ab cd.ef gh} 6 5 6", "" },
+        .{ "Shift-Insert", "{ab cdZZ.ef gh} 7", "" },
+        .{ "Shift-Delete", "{ab cd.ef gh} 5", "" },
+        .{ "Shift-Delete {3 7}", "{ab f gh} 3", "" },
+        .{ "Control-slash", "{ab cd.ef gh} 5 0 11", "" },
+        .{ "Shift-Left {3 7}", "{ab cd.ef gh} 4 4 7", "{ab cd.ef gh} 4 3 4" },
+        .{ "Shift-Right {3 7}", "{ab cd.ef gh} 6 3 6", "" },
+        .{ "Shift-Home {3 7}", "{ab cd.ef gh} 0 0 7", "" },
+        .{ "Shift-End {3 7}", "{ab cd.ef gh} 11 3 11", "" },
+    };
+    for (cases) |c| {
+        try t.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, "key .entry {s}", .{c[0]})));
+        try t.expectEqualStrings(if (c[2].len > 0) c[2] else c[1], try h.eval(try std.fmt.bufPrint(&buf, "key .ttk {s}", .{c[0]})));
+    }
+    try t.expectEqualStrings("cd.e", try h.eval("key .entry Control-Insert {3 7}; clipboard get"));
+}

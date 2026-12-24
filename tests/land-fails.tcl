@@ -91,7 +91,7 @@ check "a branch with .." [land::trusted [list [item $topic land/../main]] $base]
 check "a hash of no form" [land::trusted [list [item HEAD land/topic]] $base] "a commit with no form of a hash"
 check "a base of no form" [land::trusted [list [item $topic land/topic]] main] "a base with no form of a hash"
 
-# -publish makes the stack again from the tips of origin, and pushes it
+# -publish makes the branch again from the tips of origin, and pushes it
 # only when its tree is the checked tree.
 set bare [file join $dir origin.git]
 exec git init -q --bare $bare
@@ -108,8 +108,9 @@ proc handoff {name tree} {
     write $name/events [list [list landed [list [item $::topic land/topic]] $res build 1]]
     return $h
 }
-# Quiet: a refusal here writes no comment on GitHub. With ZTK_LAND_FAKE, the
-# merge of the lander takes the place of the one of GitHub.
+# Quiet: a refusal here writes no comment on GitHub. With ZTK_LAND_FAKE and a
+# folder as origin, the lander fast-forwards main in that folder, in place of
+# a push to GitHub.
 set ::land::quiet 1
 set ::env(ZTK_LAND_FAKE) 1
 set ::env(ZTK_LAND_FAKE_UNSIGNED) [list "add b"]
@@ -117,8 +118,8 @@ land::publish [handoff h0 $good]
 check "a commit with no valid signature: no push" [exec git -C $bare rev-parse main] $base
 unset ::env(ZTK_LAND_FAKE_UNSIGNED)
 g fetch -q origin
-# No answer of GitHub is no refusal: the branch waits for the next pass. A
-# merge of GitHub that is not right is one, so that the author hears of it.
+# No answer of GitHub is no refusal: the branch waits for the next pass. A tip
+# that does not fast-forward is one, so that the author hears of it.
 set ::refusals {}
 rename land::refused land::refusedReal
 proc land::refused {item res why} {lappend ::refusals $why}
@@ -128,13 +129,13 @@ land::publish [handoff h0a $good]
 check "no answer of GitHub: no push" [exec git -C $bare rev-parse main] $base
 check "no answer of GitHub: no refusal" $::refusals {}
 rename land::unsigned {}; rename land::unsignedReal land::unsigned
-rename land::merged land::mergedReal
-proc land::merged {wt items base} {return -code error -errorcode {LAND MERGE} "no valid signature"}
+rename land::forward land::forwardReal
+proc land::forward {wt items base} {return -code error -errorcode {LAND FORWARD} "the tip does not fast-forward onto main"}
 g fetch -q origin
 land::publish [handoff h0b $good]
-check "a bad merge of GitHub: no push" [exec git -C $bare rev-parse main] $base
-check "a bad merge of GitHub: a refusal" $::refusals {{no valid signature}}
-rename land::merged {}; rename land::mergedReal land::merged
+check "a tip that does not fast-forward: no push" [exec git -C $bare rev-parse main] $base
+check "a tip that does not fast-forward: a refusal" $::refusals {{the tip does not fast-forward onto main}}
+rename land::forward {}; rename land::forwardReal land::forward
 rename land::refused {}; rename land::refusedReal land::refused
 # The stand-in of the tests works only with a folder as origin.
 g remote set-url origin https://github.com/none/none.git
@@ -155,7 +156,7 @@ check "a tree that differs: no push" [exec git -C $bare rev-parse main] $base
 g fetch -q origin
 land::publish [handoff h2 $good]
 check "the checked tree: the push" [exec git -C $bare rev-parse main^{tree}] $good
-check "the commit stays as its author made it" [exec git -C $bare log -1 --format=%P main] "$base $topic"
+check "the commit stays as its author made it" [exec git -C $bare rev-parse main] $topic
 check "the branch is gone" [catch {exec git -C $bare rev-parse -q --verify land/topic}] 1
 
 # A tip of tools/land-hold.txt of origin/main does not land; a new tip
@@ -201,9 +202,10 @@ g push -q origin main; g fetch -q origin
 check "fast: main changed its file again" [land::fast [item $big land/big] [g rev-parse origin/main]] 0
 check "passed: another tip" [land::passedBase $topic] ""
 
-# The fast path lands its branches as one stack, with one compile check.
-# A stack that fails splits, and the branch that breaks the build is
-# refused alone. The check here fails on a file bad.txt.
+# The fast path lands one branch at a time now (ztk#2568): a single branch
+# passes the compile check and is handed to the publish job, a stack of
+# several is refused with the rule, and a branch that fails the compile
+# check is refused alone. The build check is faked.
 proc fastBranch {name file} {
     g checkout -q -B $name origin/main
     write repo/$file "$file\n"; g add $file; g commit -qm "add $file"
@@ -215,21 +217,29 @@ set f1 [fastBranch f1 f1.txt]
 set f2 [fastBranch f2 f2.txt]
 set f3 [fastBranch f3 f3.txt]
 set savedChecks $::land::checks
-set ::land::checks [dict create build {{} {test ! -f bad.txt}}]
+set ::land::checks [dict create build {{} {true}}]
 set fo [dict create dry 0 keep 0 tries 1 wrap "" tksuite 0 full 0 only "" limit 0]
 set ::env(ZTK_ZIG_CACHE) [file join $dir cache]
 set ::land::handoff [file join $dir hf]
 set ::land::events {}
 set ::land::stop 0
-check "fast stack: none moved" [land::stack [list $f1 $f2 $f3] $fo build] {}
-check "fast stack: one land of the three" [lmap e $::land::events {list [lindex $e 0] [llength [lindex $e 1]] [lindex $e 3]}] {{landed 3 build}}
-set bad1 [fastBranch b1 bad.txt]
+land::stack [list $f1] $fo build
+check "fast: one branch is handed on" [lmap e $::land::events {list [lindex $e 0] [llength [lindex $e 1]] [lindex $e 3]}] {{landed 1 build}}
 set ::land::events {}
 set ::land::stop 0
-land::stack [list $bad1 $f1 $f2] $fo build
-check "fast stack: split, the bad branch alone" [lmap e $::land::events {
-    if {[lindex $e 0] eq "refused"} {list refused [dict get [lindex $e 1] ref] [lindex $e 3]} else {list landed [lmap i [lindex $e 1] {dict get $i ref}]}
-}] {{refused land/b1 {the compile check failed}} {landed {land/f1 land/f2}}}
+land::stack [list $f1 $f2 $f3] $fo build
+check "fast: a stack is refused by the rule" [lmap e $::land::events {
+    if {[lindex $e 0] eq "refused"} {list refused [dict get [lindex $e 1] ref] [string match {*one branch at a time*} [lindex $e 3]]} else {list landed}
+}] {{refused land/f1 1}}
+set bad1 [fastBranch b1 bad.txt]
+set ::env(ZTK_LAND_FAKE_FAIL) build
+set ::land::events {}
+set ::land::stop 0
+land::stack [list $bad1] $fo build
+check "fast: a failed compile is refused alone" [lmap e $::land::events {
+    if {[lindex $e 0] eq "refused"} {list refused [dict get [lindex $e 1] ref] [lindex $e 3]} else {list landed}
+}] {{refused land/b1 {the compile check failed}}}
+unset ::env(ZTK_LAND_FAKE_FAIL)
 set ::land::checks $savedChecks
 set ::land::handoff ""
 set ::land::stop 0
@@ -252,10 +262,12 @@ set ::land::root $saved
 set savedChecks $::land::checks
 set ::land::checks [dict create a {{} {true}} b {{} {false}} c {{} {true}}]
 file mkdir [file join $dir logs]
+set ::env(ZTK_LAND_FAKE_FAIL) b
 set rows [land::runChecks $dir {a b c} "" [file join $dir logs] {b}]
 check "stop: the checks after a check ok on main" [lmap r $rows {lrange $r 0 1}] {{a ok} {b fail}}
 set rows [land::runChecks $dir {a b c} "" [file join $dir logs] {}]
 check "stop: no stop when main fails it" [lmap r $rows {lrange $r 0 1}] {{a ok} {b fail} {c ok}}
+unset ::env(ZTK_LAND_FAKE_FAIL)
 set ::land::checks $savedChecks
 write main-B9.tsv "build ok\nfmt ok\nunit fail\nrepo ok\n"
 set fx [dict keys $::land::fixers]
