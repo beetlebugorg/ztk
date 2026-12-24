@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A debug build starts on X11 with any text in the X resources.** It ended at the start with "mismatches allocation" when the length of the property `RESOURCE_MANAGER` was no multiple of 4, such as after `xrdb` with `Xft.dpi: 96`.
+
 ## v1.0.0-beta.28 (2026-12-23)
 
 **Update now** if your program shows pictures, style sheets, or scripts of other people, or uses `http`: this release corrects faults of memory in the canvas, photos, `text`, `menu`, `ttk::treeview`, and child interpreters, and it has ztcl 1.0.0-beta.28 inside, with its security repairs.

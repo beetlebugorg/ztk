@@ -2475,16 +2475,15 @@ pub const X11 = struct {
     }
 
     /// The text of the X resources (the property RESOURCE_MANAGER), from
-    /// byte 32 of the reply, or null. The caller frees the reply.
+    /// byte 32 on, or null. The caller frees all of it. The reply has up to 3
+    /// bytes more, and a free of a shorter slice than the alloc is a fault.
     fn resources(x: *X11) ?[]u8 {
         const seq = x.send(Op.get_property, 0, &.{ x.root, 23, 31, 0, 1 << 16 }, "") catch return null;
         const r = x.reply(seq) catch return null;
+        defer x.gpa.free(r);
         const n = std.mem.readInt(u32, r[16..20], .little);
-        if (r[1] != 8 or 32 + @as(usize, n) > r.len) {
-            x.gpa.free(r);
-            return null;
-        }
-        return r[0 .. 32 + n];
+        if (r[1] != 8 or 32 + @as(usize, n) > r.len) return null;
+        return x.gpa.dupe(u8, r[0 .. 32 + n]) catch null;
     }
 
     fn handCursor(x: *X11, hand: art.Hand) !u32 {
@@ -3261,6 +3260,27 @@ test "x11: a drag ends when its window goes away before the release" {
     try t.expect(d.over and d.xw == null and d.src.result == .none);
     const e = (try f.sent()).?;
     try t.expectEqual(x.dnd.leave, std.mem.readInt(u32, e[8..12], .little));
+}
+
+test "x11: the text of the resources can have each length" {
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    const text = "Xft.dpi: 192";
+    for (text.len - 4..text.len + 1) |len| {
+        const n = X11.pad4(len);
+        var r: [32 + text.len]u8 = @splat(0);
+        r[0] = 1;
+        r[1] = 8;
+        std.mem.writeInt(u16, r[2..4], f.x.seq +% 1, .little);
+        std.mem.writeInt(u32, r[4..8], @intCast(n / 4), .little);
+        std.mem.writeInt(u32, r[16..20], @intCast(len), .little);
+        @memcpy(r[32..][0..len], text[0..len]);
+        try f.put(r[0 .. 32 + n]);
+        const got = f.x.resources() orelse return error.NoResources;
+        defer f.x.gpa.free(got);
+        try std.testing.expectEqualStrings(text[0..len], got[32..]);
+    }
 }
 
 test "x11: the mode of a focus event tells of a grab" {
