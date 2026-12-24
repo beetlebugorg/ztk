@@ -699,6 +699,22 @@ function webgl2(canvas, ex, alpha = false) {
   let atlasVersion = -1;
   // True when the next draw draws all.
   let full = true;
+  // Builds the quads and the meshes of the frame and uploads them, one time
+  // for all its boxes (ztk#2572). Each call of `ztk_quads` builds the quads
+  // of the whole scene, so the meshes share one call too (ztk#2562).
+  let runs = 0, r = null, quads = 0;
+  const prepare = (n) => {
+    runs = 0;
+    if (n === 0) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES), gl.STREAM_DRAW);
+    runs = ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
+    if (runs === 0) return;
+    r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_mesh_verts(), ex.ztk_mesh_vert_count() * MESH_BYTES), gl.STREAM_DRAW);
+    quads = ex.ztk_quads();
+  };
   // The quads of the scene, after the clear, in the scissor if set.
   const paint = (n, w, h, c) => {
     // A transparent canvas takes premultiplied alpha.
@@ -709,19 +725,13 @@ function webgl2(canvas, ex, alpha = false) {
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES), gl.STREAM_DRAW);
       gl.uniform2f(uTarget, w, h);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const runs = ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
       if (runs === 0) {
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       } else {
         // The quads in runs between the mesh quads, in paint order.
-        const r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
-        gl.bindVertexArray(meshVao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_mesh_verts(), ex.ztk_mesh_vert_count() * MESH_BYTES), gl.STREAM_DRAW);
         gl.useProgram(meshProg);
         gl.uniform2f(meshTarget, w, h);
         let start = 0;
@@ -733,9 +743,6 @@ function webgl2(canvas, ex, alpha = false) {
           quadAttrs(start);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - start);
         };
-        // Each call builds the quads of the whole scene again, so the frame
-        // makes one call for all its meshes (ztk#2562).
-        const quads = ex.ztk_quads();
         for (let i = 0; i < runs; i++) {
           quadRun(r[i * 3]);
           if (r[i * 3 + 2] > 0) {
@@ -799,6 +806,7 @@ function webgl2(canvas, ex, alpha = false) {
       const nd = full ? -1 : d;
       full = false;
       if (nd === 0) return;
+      prepare(n);
       if (nd > 0) {
         const r = new Int32Array(ex.memory.buffer, ex.ztk_damage_rects(), nd * 4).slice();
         gl.enable(gl.SCISSOR_TEST);
