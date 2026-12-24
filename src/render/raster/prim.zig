@@ -591,6 +591,32 @@ test "the primitives read their texels from the first pixel" {
     try std.testing.expectEqual([4]u8{ 9, 9, 7, 7 }, [4]u8{ px[(3 * 8) * 4], px[(3 * 8 + 1) * 4], px[(3 * 8 + 2) * 4], px[(3 * 8 + 3) * 4] });
 }
 
+// The image page has up to 4096 rows (`ImagePage.max_rows`, ztk#2573). The
+// Pi draws with these programs, and their products are of 24-bit factors.
+test "the primitives read each row of an image page of 4096 rows" {
+    const gpa = std.testing.allocator;
+    const tw = 1024;
+    const th = 4096;
+    const tex = try gpa.alignedAlloc(u8, .@"4", tw * th * 4);
+    defer gpa.free(tex);
+    for (std.mem.bytesAsSlice(u32, tex), 0..) |*c, i| c.* = @truncate((i *% 2654435761) >> 7);
+    const W = 48;
+    const H = 40;
+    var a: [W * H * 4]u8 = undefined;
+    var b: [W * H * 4]u8 = undefined;
+    const all: [4]i32 = .{ 0, 0, W, H };
+    // The top, each place where the page grew, and the last rows, at the
+    // size of the image, smaller, and past the end of the page.
+    for ([_]i32{ 0, 1000, 2040, 3060, 4040, 4090 }) |row| for ([_]u32{ 1 << 16, 90000, 23000 }) |step| for ([_]Kind{ .tex, .bilin }) |kind| {
+        const p: Prim = .{ .x0 = 0, .y0 = 0, .x1 = W, .y1 = H, .kind = kind, .a = 255, .t_addr = @intFromPtr(tex.ptr), .t_w = tw, .t_h = th, .t_stride = tw * 4, .tu0 = 960 << 16, .tv0 = row << 16, .ux = .{ .mag = step }, .vy = .{ .mag = step } };
+        @memset(&a, 90);
+        @memset(&b, 90);
+        run(false, &p, .{ .pixels = &a, .width = W, .height = H }, all);
+        refRun(false, &p, .{ .pixels = &b, .width = W, .height = H }, all);
+        try std.testing.expectEqualSlices(u8, &b, &a);
+    };
+}
+
 test "speed of the primitives: the code from the shaders and the reference" {
     if (@import("builtin").mode == .debug) return error.SkipZigTest;
     const W = 800;
