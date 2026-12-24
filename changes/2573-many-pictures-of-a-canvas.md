@@ -6,3 +6,5 @@
 - **`ztk::draw image` draws all of its photos** (ztk#2574). Of 16 photos of
   256 by 256 it drew 9, with no error. Now 45 fit, and a line on stderr says
   how many photos found no room.
+- **A photo of a canvas is sharp on a Mac at a zoom** (ztk#2573). Metal
+  drew it soft, and each other renderer drew whole pixels.

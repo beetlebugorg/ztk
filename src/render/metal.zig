@@ -261,6 +261,13 @@ const shader_source =
     \\    } else if (q.kind == 4u) {
     \\        // A hole: the pipeline of holes erases by the alpha.
     \\        return float4(0.0, 0.0, 0.0, boxCoverage(p, q).x);
+    \\    } else if (q.kind == 3u && q.params.x > 0.5) {
+    \\        // Nearest (params.x 1): the one texel of the image page under the center of the pixel.
+    \\        float2 last = float2(images.get_width() - 1, images.get_height() - 1);
+    \\        float2 u = clamp(floor(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw)), 0.0, last);
+    \\        float4 c = images.read(uint2(u));
+    \\        float a = c.a * opacity;
+    \\        return float4(c.rgb * a, a);
     \\    } else if (q.kind == 3u || q.kind == 7u) {
     \\        // The bilinear filter of the CPU renderer, on four texels of the image page,
     \\        // or of an external image (kind 7, bound in place of the page), which has
