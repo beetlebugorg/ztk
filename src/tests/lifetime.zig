@@ -408,9 +408,10 @@ test "compact: vwait in a loop of a script waits in place" {
         \\while {$i} { set i 0; in; vwait ::v; lappend log while$v }
         \\lmap i 1 { in; tkwait variable ::v; lappend log lmap$v }
         \\if 1 { in; vwait ::v; lappend log if$v }
+        \\foreach i {1 2} { toplevel .d; after 5 {destroy .d}; tkwait window .d; lappend log window[winfo exists .d] }
         \\in; vwait ::v; lappend log top$v
     );
-    try t.expectEqualStrings("foreach1 foreach1 for1 while1 lmap1 if1 top1", try h.eval("set log"));
+    try t.expectEqualStrings("foreach1 foreach1 for1 while1 lmap1 if1 window0 window0 top1", try h.eval("set log"));
 }
 
 test "compact: vwait in a body or a proc still waits in place" {
