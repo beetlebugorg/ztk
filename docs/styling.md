@@ -144,7 +144,7 @@ puts [ztk::style diagnostics $sheet]
 {4 {unknown property colr}} {9 {bad value rde for color}}
 ```
 
-Each part is a line of your sheet and what is wrong there. An empty answer means that ztk understood each word. Then it is one of these three:
+Each part is a line of your sheet and what is wrong there. With nothing printed, each word of the sheet is right. Then it is one of these three:
 
 - **The name fits no widget.** `Tbutton` is not `TButton`, and a rule for it changes nothing. `winfo class .save` prints the class of a widget, and `ztk::class .save` its style classes.
 - **The variable is not there.** The theme `modern` has a `--shadow`, and Ember has none. A `box-shadow` with `var(--shadow)` then draws no shadow, and ztk prints no error.
