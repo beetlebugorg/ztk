@@ -509,6 +509,10 @@ test "direct: the GPU renderer shows what the CPU renderer draws, within 2 of 25
 
 /// Shows what `ui` has as image 4 on the whole screen of `be`.
 fn drawExternal(be: *direct.Direct, ui: *atlas_mod.Atlas, seen: *u32) !void {
+    return drawExternalIf(be, ui, seen, true);
+}
+
+fn drawExternalIf(be: *direct.Direct, ui: *atlas_mod.Atlas, seen: *u32, shows: bool) !void {
     var frame: scene_mod.Frame = .{};
     defer {
         frame.reset(t.allocator);
@@ -517,7 +521,7 @@ fn drawExternal(be: *direct.Direct, ui: *atlas_mod.Atlas, seen: *u32) !void {
     }
     frame.scene.reset(480, 800);
     var b = scene_mod.Builder.init(t.allocator, &frame.scene, 1);
-    try b.external(.{ .x = 0, .y = 0, .w = 480, .h = 800 }, 4, 480, 800, 1);
+    if (shows) try b.external(.{ .x = 0, .y = 0, .w = 480, .h = 800 }, 4, 480, 800, 1);
     try ui.takePatchesFor(t.allocator, &frame.patches, seen);
     const target = be.platform().target(undefined);
     try target.draw(target.ctx, &frame);
@@ -550,6 +554,28 @@ test "direct: the GPU shows an external image, and refuses a texture that it can
     try ui.ext.show(t.allocator, 4, &tex);
     try drawExternal(be, &ui, &seen);
     try t.expect(tex.refused.load(.acquire));
+}
+
+test "direct: the GPU shows an external image that came in a frame before it shows" {
+    const mem = try t.allocator.alloc(u8, 480 * 800 * 4);
+    defer t.allocator.free(mem);
+    @memset(mem, 0);
+    const fb = try fbdev.Fbdev.initMemory(t.allocator, mem, 480, 800, 480 * 4, .xrgb8888, .r0);
+    const be = try direct.Direct.initMemory(t.allocator, fb, .{ .renderer = .vulkan });
+    defer be.deinit();
+    if (std.mem.eql(u8, be.rendererName(), "cpu")) return error.SkipZigTest;
+    var ui = atlas_mod.Atlas.init(t.allocator);
+    defer ui.deinit();
+    var seen: u32 = atlas_mod.Atlas.seen_none;
+    const px = try t.allocator.alloc(u8, 480 * 800 * 4);
+    defer t.allocator.free(px);
+    for (0..480 * 800) |i| px[i * 4 ..][0..4].* = .{ 200, 100, 50, 255 };
+    // Two empty frames, the image in the second one, and then its quad.
+    for (0..3) |step| {
+        if (step == 1) try ui.ext.set(t.allocator, 4, 480, 800, px);
+        try drawExternalIf(be, &ui, &seen, step == 2);
+    }
+    try t.expectEqualSlices(u8, &.{ 50, 100, 200 }, mem[(400 * 480 + 240) * 4 ..][0..3]);
 }
 
 test "direct: Vulkan that cannot start falls back to the CPU renderer with a reason" {
