@@ -336,6 +336,13 @@ update
 focus -force .pos
 update
 ok position-again {[ztk::keyboard page] eq "position"}
+tapKind abc
+entry .pos2
+pack .pos2 -side top
+ztk::keyboard field .pos2 -inputtype position
+focus -force .pos2
+update
+ok position-next {[ztk::keyboard page] eq "position"}
 foreach size {390x844 844x390 800x480} {
     wm geometry . $size
     update

@@ -198,6 +198,8 @@ pub const State = struct {
     max_width: i32 = 0,
     /// `-anchor`: where a narrower keyboard sits.
     anchor: Anchor = .center,
+    /// The hash of the path of the last field with the focus.
+    field_id: u64 = 0,
     /// The kind of the field with the focus, and the kinds that
     /// `ztk::keyboard field` set.
     field: Field = .text,
@@ -581,7 +583,8 @@ pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
 fn hasEmoji(app: *App) bool {
     if (app.fonts.finder == null) return true;
     const font = app.fonts.get(.{}, 1) catch return true;
-    return shape.has(font, 0x1f600);
+    // The thumb and not a face: DejaVu Sans has the faces and few others.
+    return shape.has(font, 0x1f44d);
 }
 
 fn isLetters(app: *App) bool {
@@ -789,7 +792,10 @@ pub fn focus(app: *App, win: *plat.Window, on: bool, field: ?*Widget) void {
         const kind = if (field) |w| fieldOf(app, w) else .text;
         // A person can go from a position to the letters, but the next time
         // that the keyboard opens, it has the page of the position again.
-        const again = kind == .position and !s.visible;
+        // The next field has it too.
+        const id = if (field) |w| std.hash.Wyhash.hash(0, w.path) else 0;
+        const again = kind == .position and (!s.visible or id != s.field_id);
+        s.field_id = id;
         if (again or kind != s.field or (kind == .number) != (s.page == .digits)) {
             s.field = kind;
             s.page = firstPage(kind);
@@ -1629,7 +1635,7 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         return str(it, levelName(s));
     }
     if (eq(u8, sub, "page")) {
-        if (argv.len > 3) return it.wrongArgs("ztk::keyboard page ?letters|123|#+=|digits?");
+        if (argv.len > 3) return it.wrongArgs("ztk::keyboard page ?letters|123|#+=|digits|position?");
         if (argv.len == 3) {
             const v = try it.str(argv[2]);
             setPage(app, std.meta.stringToEnum(Page, v) orelse return it.fail("bad page \"{s}\": must be letters, 123, #+=, digits, or position", .{v}));
