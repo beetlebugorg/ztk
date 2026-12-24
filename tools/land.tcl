@@ -394,6 +394,26 @@ proc land::merged {wt items base} {
 
 # Runs the checks in the worktree, one line for each. Gives a list of
 # {name state seconds note}.
+# ZTK_LAND_FAKE=SECONDS is for the tests of this tool (tools/test/land-
+# workflow.tcl): each check sleeps SECONDS in place of running, and a land
+# pushes and comments on nothing (standIn). It works only with a local
+# origin, so it switches nothing off in a real land.
+proc land::fake {} {
+    if {[info exists ::env(ZTK_LAND_FAKE)]} {return $::env(ZTK_LAND_FAKE)}
+    return ""
+}
+
+# ZTK_LAND_FAKE_FAIL is a list of NAME or NAME=KIND: with ZTK_LAND_FAKE, the
+# check NAME fails. The only kind so far is fail.
+proc land::fakeFail {name} {
+    if {[fake] eq "" || ![info exists ::env(ZTK_LAND_FAKE_FAIL)]} {return ""}
+    foreach w $::env(ZTK_LAND_FAKE_FAIL) {
+        lassign [split $w =] n kind
+        if {$n eq $name} {return fail}
+    }
+    return ""
+}
+
 proc land::runChecks {wt names wrap logs {stop {}}} {
     variable checks
     set out {}
@@ -414,7 +434,14 @@ proc land::runChecks {wt names wrap logs {stop {}}} {
         }
         set log [file join $logs $n.log]
         set t0 [clock seconds]
-        set code [catch {exec sh -c "cd [shq $wt] && $wrap sh -c [shq $command] > [shq $log] 2>&1"}]
+        if {[fake] ne ""} {
+            exec sleep [fake]
+            set ff [fakeFail $n]
+            set code [expr {$ff ne "" ? 1 : 0}]
+            set ch [open $log w]; puts $ch "$n [expr {$code ? {failed (fake)} : {ok (fake)}}]"; close $ch
+        } else {
+            set code [catch {exec sh -c "cd [shq $wt] && $wrap sh -c [shq $command] > [shq $log] 2>&1"}]
+        }
         set secs [expr {[clock seconds] - $t0}]
         set state [expr {$code ? "fail" : "ok"}]
         set note ""
