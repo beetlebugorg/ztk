@@ -427,6 +427,18 @@ pub fn changedRows(prev: Image, cur: Image, out: []RowRange) []RowRange {
     return out[0..n];
 }
 
+/// The hash of a frame: the scene, and each page and external image of the
+/// atlas by its generation. A backend that draws no frame twice compares it,
+/// so each thing that a frame shows must be in it.
+pub fn frameHash(s: *const scene.Scene, atlas: *const Atlas) u64 {
+    var h = std.hash.Wyhash.init(0);
+    h.update(std.mem.sliceAsBytes(s.quads.items));
+    h.update(std.mem.sliceAsBytes(s.nodes.items));
+    h.update(std.mem.asBytes(&s.clear));
+    h.update(std.mem.asBytes(&[5]u32{ s.width, s.height, atlas.generation, atlas.images.generation, atlas.ext.generation }));
+    return h.final();
+}
+
 /// What a render target of a GPU holds, for its damage: the flat quads
 /// (no nodes) and the clear color of its last draw, its size, and the key
 /// of the atlas it read. A GPU backend keeps one for each image it draws

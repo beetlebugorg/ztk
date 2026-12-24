@@ -10,7 +10,8 @@ const std = @import("std");
 const scene_mod = @import("../scene.zig");
 const cpu = @import("../render/cpu.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
-const Image = @import("../render/renderer.zig").Image;
+const renderer = @import("../render/renderer.zig");
+const Image = renderer.Image;
 const t = std.testing;
 
 const fw = 1920;
@@ -136,4 +137,30 @@ test "external image: no window and no menu keeps a texture that it does not sho
     try t.expect(a.idle());
     try t.expectEqual(@as(u32, 2), b.uses.load(.acquire));
     try ext.drop(h.app.gpa, 5);
+}
+
+test "external image: a frame with new pixels of an image alone is a new frame" {
+    const gpa = t.allocator;
+    var frame: [8 * 4 * 4]u8 = @splat(255);
+    var ui = Atlas.init(gpa);
+    defer ui.deinit();
+    var rs = Atlas.init(gpa);
+    defer rs.deinit();
+    var seen: u32 = Atlas.seen_none;
+    var s: scene_mod.Scene = .{};
+    defer s.deinit(gpa);
+    s.reset(8, 4);
+    var b = scene_mod.Builder.init(gpa, &s, 1);
+    try b.external(.{ .x = 0, .y = 0, .w = 8, .h = 4 }, 3, 8, 4, 1);
+    try ui.ext.set(gpa, 3, 8, 4, &frame);
+    _ = try moveAll(gpa, &ui, &rs, &seen);
+    const first = renderer.frameHash(&s, &rs);
+    // Nothing new: the same frame.
+    _ = try moveAll(gpa, &ui, &rs, &seen);
+    try t.expectEqual(first, renderer.frameHash(&s, &rs));
+    // New pixels in the same place: the scene is the same, the frame is not.
+    frame[0] = 0;
+    try ui.ext.mark(gpa, 3, .{ 0, 0, 1, 1 });
+    _ = try moveAll(gpa, &ui, &rs, &seen);
+    try t.expect(first != renderer.frameHash(&s, &rs));
 }
