@@ -1330,7 +1330,13 @@ pub const App = struct {
         // Tk: windows for win32, macos for aqua, linux for x11.
         const ws = @import("wm.zig").windowingOf(app);
         app.env.platform = if (std.mem.eql(u8, ws, "win32")) "windows" else if (std.mem.eql(u8, ws, "aqua")) "macos" else "linux";
+        const vars = app.styles.vars_gen;
         var new = app.styles.compute(w, null, parent_style, app.env);
+        const opens = app.styles.reach(w);
+        // A class or a state can open a rule such as `.wide Label`, or
+        // change a variable, with the same style of this widget.
+        const below = w.styled and (opens != w.reach or app.styles.vars_gen != vars);
+        w.reach = opens;
         // A side of the padding in percent keeps the size that the flex
         // or grid layout gave it, until the next layout (ztk#2281).
         if (w.styled) keepPadding(&new, &w.style);
@@ -1368,8 +1374,18 @@ pub const App = struct {
             const font_own = if (@import("options.zig").maybe(w, "-font")) |sl| sl.set else false;
             w.invalidate(.{ .style = false, .measure = font_own, .layout = font_own, .paint = true });
         }
+        if (below) for (w.children.items) |c| styleBelow(c);
         w.dirty.style = false;
         w.styled = true;
+    }
+
+    /// Marks a widget and all inside it. The paint too: the style of a
+    /// part, such as `Entry::placeholder`, can change alone.
+    fn styleBelow(w: *widget.Widget) void {
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+        // No `style_pending`: this same walk of `restyle` comes to it.
+        w.dirty.style = true;
+        for (w.children.items) |c| styleBelow(c);
     }
 
     /// Computes the style of each widget that has the style flag. A

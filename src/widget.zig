@@ -246,6 +246,9 @@ pub const Widget = struct {
     opts: []options.Slot = &.{},
     /// True after the first style was computed. A new widget does not animate.
     styled: bool = false,
+    /// Which rules of the sheets reach the widgets inside this one
+    /// (`StyleSet.reach`), at the last style.
+    reach: u64 = 0,
     /// The computed style. Valid when `dirty.style` is false.
     style: style_mod.Style = .{},
     /// The style classes.
