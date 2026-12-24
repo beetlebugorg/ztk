@@ -334,22 +334,30 @@ proc land::mergeWords {item} {
     return "Merge $name: [git log -1 --format=%s $commit]"
 }
 
+# 1 when the tests take the place of GitHub. It works only when origin is a
+# folder of this machine, so it switches nothing off in a real land.
+proc land::standIn {} {
+    expr {[info exists ::env(ZTK_LAND_FAKE)] && ![catch {git remote get-url origin} url] && [file isdirectory $url]}
+}
+
 # The commits base..commit with no valid signature, as {SHA WHY}. GitHub checks
 # the signature. The committer must be the account of the owner, as each agent
-# signs with a key of that account: the author is free text. No answer of
-# GitHub counts as no signature.
+# signs with a key of that account: the author is free text. A commit that
+# GitHub signed itself (web-flow) does not count: anybody with a right to write
+# can make one on the website.
 proc land::unsigned {base commit} {
-    if {[info exists ::env(ZTK_LAND_FAKE)]} {
+    if {[standIn]} {
         if {![info exists ::env(ZTK_LAND_FAKE_UNSIGNED)]} return
         return [lmap c [split [git rev-list $base..$commit] \n] {if {[git log -1 --format=%s $c] ni $::env(ZTK_LAND_FAKE_UNSIGNED)} continue; list $c unsigned}]
     }
     set out {}
     foreach c [split [git rev-list $base..$commit] \n] {
         if {[catch {exec gh api repos/{owner}/{repo}/commits/$c --jq {[.commit.verification.verified, .commit.verification.reason, (.committer.login // "")] | @tsv}} got]} {
-            lappend out [list $c "GitHub gives no answer"]; continue
+            # No answer is no "no": the branch waits for the next pass.
+            return -code error -errorcode {LAND ASK} "GitHub gives no answer about [string range $c 0 9]"
         }
         lassign [split $got \t] good why who
-        if {$good ne "true"} {lappend out [list $c $why]} elseif {$who ni {beetlebugorg web-flow}} {lappend out [list $c "signed by $who"]}
+        if {$good ne "true"} {lappend out [list $c $why]} elseif {$who ne "beetlebugorg"} {lappend out [list $c "signed by $who"]}
     }
     return $out
 }
@@ -361,7 +369,7 @@ proc land::unsignedWords {list} {
 # last merge. GitHub signs it, so the lander has no key. WT has the merges
 # that the checks saw. An error says what is wrong, and main does not change.
 proc land::merged {wt items base} {
-    if {[info exists ::env(ZTK_LAND_FAKE)]} {return [exec git -C $wt rev-parse HEAD]}
+    if {[standIn]} {return [exec git -C $wt rev-parse HEAD]}
     set q lander/[clock milliseconds]-[pid]
     exec gh api -X POST repos/{owner}/{repo}/git/refs -f ref=refs/heads/$q -f sha=$base --jq .object.sha
     try {
@@ -369,15 +377,15 @@ proc land::merged {wt items base} {
         foreach item $items {
             set commit [dict get $item commit]
             set sha [exec gh api -X POST repos/{owner}/{repo}/merges -f base=$q -f head=$commit -f commit_message=[mergeWords $item] --jq .sha]
-            if {![regexp {^[0-9a-f]{40}$} $sha]} {error "GitHub made no merge of [string range $commit 0 9]"}
+            if {![regexp {^[0-9a-f]{40}$} $sha]} {return -code error -errorcode {LAND MERGE} "GitHub made no merge of [string range $commit 0 9]"}
             git fetch -q origin $sha
             # Only a merge of these two, in this order: the first parents are
             # the list of the lands.
-            if {[git log -1 --format=%P $sha] ne "$at $commit"} {error "the merge [string range $sha 0 9] has other parents"}
-            if {[exec gh api repos/{owner}/{repo}/commits/$sha --jq .commit.verification.verified] ne "true"} {error "the merge [string range $sha 0 9] has no valid signature"}
+            if {[git log -1 --format=%P $sha] ne "$at $commit"} {return -code error -errorcode {LAND MERGE} "the merge [string range $sha 0 9] has other parents"}
+            if {[exec gh api repos/{owner}/{repo}/commits/$sha --jq .commit.verification.verified] ne "true"} {return -code error -errorcode {LAND MERGE} "the merge [string range $sha 0 9] of GitHub has no valid signature"}
             set at $sha
         }
-        if {[git rev-parse $at^{tree}] ne [exec git -C $wt rev-parse HEAD^{tree}]} {error "the merge of GitHub has another tree than the checks saw"}
+        if {[git rev-parse $at^{tree}] ne [exec git -C $wt rev-parse HEAD^{tree}]} {return -code error -errorcode {LAND MERGE} "the merge of GitHub has another tree than the checks saw"}
         return $at
     } finally {
         catch {exec gh api -X DELETE repos/{owner}/{repo}/git/refs/heads/$q}
@@ -823,14 +831,13 @@ proc land::attemptRuns {items o mode} {
         set stop [expr {$mode eq "full" ? [okOnMain $dir $base] : {}}]
         set rows [runChecks $wt $names $wrap $logs $stop]
         set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
-        # A failed check with a fixer (format, generated files) gets a
-        # commit of the fix, and runs again.
-        if {[llength $failed] && $mode eq "full"} {
+        # A failed check with a fixer (format, generated files): the lander
+        # tries the fix only to name it. It has no key, so the author makes
+        # the commit. A stack goes in halves until one branch is left.
+        if {[llength $failed] && $mode eq "full" && [llength $items] == 1} {
             set fixed [autoFix $wt $base $failed]
             if {[llength $fixed]} {
-                set again [runChecks $wt $fixed $wrap $logs]
-                set rows [concat [lmap r $rows {if {[lindex $r 0] in $fixed} continue; set r}] $again]
-                set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
+                return [dict replace $out result conflict index 0 rows $rows message "[join $fixed {, }] fails, and a tool repairs it (zig fmt, or the tool of the generated file): run it, commit and sign, and push again"]
             }
         }
         set code [expr {[llength $failed] > 0}]
@@ -876,15 +883,26 @@ proc land::attemptRuns {items o mode} {
         if {$dry} {dict set out result dry; break}
         if {$::land::handoff ne ""} {dict set out result handoff; break}
         git fetch -q origin +refs/heads/main:refs/remotes/origin/main
-        set odd [concat {*}[lmap item $items {unsigned $base [dict get $item commit]}]]
-        if {[llength $odd]} {puts "land: [unsignedWords $odd]"; dict set out result failed; dict set out rows {}; break}
-        if {[git rev-parse origin/main] eq $base
-                && ![catch {set sha [merged $wt $items $base]; exec git -C $wt push -q origin $sha:refs/heads/main 2>@1} err]} {
-            dict set out sha $sha
-            dict set out result landed
-            break
+        set index 0
+        foreach item $items {
+            if {[catch {unsigned $base [dict get $item commit]} odd]} {puts "land: $odd: the next pass"; return $out}
+            if {[llength $odd]} {return [dict replace $out result conflict index $index message [unsignedWords $odd]]}
+            incr index
         }
-        if {[info exists err]} {puts "land: no push: $err"}
+        if {[git rev-parse origin/main] eq $base} {
+            if {[catch {merged $wt $items $base} sha opts]} {
+                # Only "main moved" goes on with a shorter check.
+                puts "land: no merge: $sha"
+                if {[dict get $opts -errorcode] eq {LAND MERGE}} {return [dict replace $out result conflict index 0 message $sha]}
+                return $out
+            }
+            if {![catch {exec git -C $wt push -q origin $sha:refs/heads/main 2>@1} err]} {
+                dict set out sha $sha
+                dict set out result landed
+                break
+            }
+            puts "land: no push: $err"
+        }
         dict set out result moved
         if {$mode eq "full"} {
             rememberPass $items $base
@@ -1085,11 +1103,18 @@ proc land::publish {hdir} {
                 # the others go again with the next pass.
                 set bad 0
                 foreach item $items {
-                    set odd [unsigned $base [dict get $item commit]]
+                    if {[catch {unsigned $base [dict get $item commit]} odd]} {incr bad; puts "land: $odd: the next pass"; break}
                     if {[llength $odd]} {incr bad; refused $item $res [unsignedWords $odd]}
                 }
                 if {$bad} continue
-                if {[catch {set sha [merged $wt $items $base]; exec git -C $wt push -q origin $sha:refs/heads/main 2>@1} err]} {
+                if {[catch {merged $wt $items $base} sha opts]} {
+                    puts "land: no merge of [names $items]: $sha"
+                    # A lasting fault: the author hears of it, and no full run
+                    # begins again for nothing.
+                    if {[dict get $opts -errorcode] eq {LAND MERGE}} {foreach item $items {refused $item $res $sha}}
+                    continue
+                }
+                if {[catch {exec git -C $wt push -q origin $sha:refs/heads/main 2>@1} err]} {
                     puts "land: push of [names $items] failed: $err"
                     continue
                 }
@@ -1192,8 +1217,9 @@ proc land::autoFix {wt base failed} {
             continue
         }
         if {[exec git -C $wt status --porcelain --untracked-files=no] eq ""} continue
-        exec git -C $wt -c user.name=Jeremy\ Collins -c user.email=jeremy.collins@beetlebug.org commit -qam $message
-        puts "land: fixed $n: $message"
+        # Only the name of the check goes on: the author makes the commit.
+        exec git -C $wt checkout -q -- .
+        puts "land: a tool repairs $n: $message"
         lappend done $n
     }
     return $done
