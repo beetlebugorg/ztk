@@ -241,6 +241,7 @@ fn run(s: *Android) !void {
     it.output = .{ .ctx = null, .write = output };
     it.hosts.clock = .{ .now = hostNow };
     it.hosts.event = .{ .now = hostTicks, .sleep = hostSleep };
+    it.hosts.random = ztk.entropy.host;
     // ztcl::device: the battery, the network, and the vibrator, by JNI.
     it.hosts.device = ztk.android_device.host(s);
     // The extensions of the project (ztcl#2379): `assets/ext.zip` mounted

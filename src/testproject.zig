@@ -99,6 +99,7 @@ pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.Tcl
     };
     try it.setTclVersion(tcl);
     try it.allow(@backingInt(ztcl.interp.Capability.embedded) | grants);
+    it.hosts.random = @import("entropy.zig").host;
     // The capability clock reads the clock and the zones of the system,
     // as in the ztk program (ztk#2357).
     if (grants & @backingInt(ztcl.interp.Capability.clock) != 0) {
@@ -400,6 +401,18 @@ test "ztk test: a grant gives the file the commands of a capability" {
     const t1 = "test audio-1 {} -body { llength [info commands ztcl::audio] } -result 1";
     try std.testing.expectEqual(Counts{ .total = 1, .failed = 1 }, try counts(t1));
     try std.testing.expectEqual(Counts{ .total = 1, .passed = 1 }, try countsWith(t1, @backingInt(ztcl.interp.Capability.audio)));
+}
+
+test "ztk test: a grant of random gives the bytes of the system, and no grant gives none (ztk#2551)" {
+    const t1 =
+        \\test random-1 {two calls differ} -body {
+        \\    package require ztcl::crypto
+        \\    set a [ztcl::crypto random 32]
+        \\    list [string length $a] [expr {$a ne [ztcl::crypto random 32]}]
+        \\} -result {32 1}
+    ;
+    try std.testing.expectEqual(Counts{ .total = 1, .failed = 1 }, try counts(t1));
+    try std.testing.expectEqual(Counts{ .total = 1, .passed = 1 }, try countsWith(t1, @backingInt(ztcl.interp.Capability.random)));
 }
 
 test "ztk test: a grant of clock gives the file the clock of the system (ztk#2357)" {

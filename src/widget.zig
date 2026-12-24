@@ -596,7 +596,9 @@ pub fn make(app: *App, class: *const Class, path: []const u8, pairs: []const ztc
             options.applyEx(w, it, &pair, true) catch {};
         }
         for (class.specs) |sp| {
-            if (sp.type == .synonym or sp.db_name.len == 0) continue;
+            // An option that the script cannot name, such as the colors of
+            // a ttk::button, takes no value of the database (ztk#2517).
+            if (sp.type == .synonym or sp.db_name.len == 0 or options.hiddenIn(sp, it)) continue;
             if (std.mem.eql(u8, sp.name, "-class")) continue;
             const v = @import("optiondb.zig").lookup(app, w, sp.db_name, sp.db_class, a) orelse continue;
             const pair = [_]ztcl.Value{ .{ .str = sp.name }, .{ .str = v } };

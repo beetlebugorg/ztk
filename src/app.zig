@@ -2263,8 +2263,11 @@ pub const App = struct {
         const scale = on.win.scale;
         const dw0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.w)) * scale), 0));
         const dh0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.h)) * scale), 0));
-        const dw = @min(dw0, max_frame);
-        const dh = @min(dh0, max_frame);
+        // A window that keeps its pixels at each zoom gives the size of
+        // the frame (`Window.pixels`).
+        const px = on.win.framePixels(.{ .w = top.geom.w, .h = top.geom.h }, .{ dw0, dh0 });
+        const dw = @min(px[0], max_frame);
+        const dh = @min(px[1], max_frame);
         app.stats.begin(.paint, wall.*());
         const fr = on.rend.back();
         if (app.platform.touch) app.barsFollow(top, on.win, on.wms);

@@ -141,6 +141,39 @@ pub fn rect(w: *Widget) geom.Rect {
     return r;
 }
 
+/// The box of a menu on the screen, for `winfo`: a menu is a window of its
+/// own in Tk. After the unpost it is the last box. Null for a menu bar, and
+/// for a posted menu that the system draws, whose place is not known.
+pub fn screenBox(w: *Widget) ?geom.Rect {
+    const d = menu.data(w);
+    if (d.is_bar) return null;
+    if (!d.posted) return d.last_box;
+    if (w.app.platform.hasNativeMenus()) return null;
+    const off = @import("../wm.zig").rootOffset(w.app, shownTop(w));
+    const r = rect(w);
+    return .{ .x = r.x +| off.x, .y = r.y +| off.y, .w = r.w, .h = r.h };
+}
+
+fn keepBox(w: *Widget) void {
+    if (menu.data(w).posted) if (screenBox(w)) |r| {
+        menu.data(w).last_box = r;
+    };
+}
+
+/// The posted menu at a point of the screen, or null. A cascade is over
+/// its parent.
+pub fn menuAtRoot(app: *App, x: i64, y: i64) ?*Widget {
+    var list: [max_depth]*Widget = undefined;
+    const open = chain(app, &list);
+    var n = open.len;
+    while (n > 0) {
+        n -= 1;
+        const r = screenBox(open[n]) orelse continue;
+        if (x >= r.x and y >= r.y and x < @as(i64, r.x) + r.w and y < @as(i64, r.y) + r.h) return open[n];
+    }
+    return null;
+}
+
 /// The menu of the open cascade of a menu, or null.
 pub fn cascadeOf(w: *Widget) ?*Widget {
     const d = menu.data(w);
@@ -251,6 +284,8 @@ fn unpostChain(w: *Widget) void {
     }
     for (list[0..n]) |x| {
         const d = menu.data(x);
+        // `unpostAll` keeps the boxes itself, before it ends the chain.
+        if (w.app.menu_root != null) keepBox(x);
         d.posted = false;
         d.active = -1;
         d.cascade = -1;
@@ -330,6 +365,8 @@ pub fn unpostAll(app: *App) void {
     if (app.menu_root == null) return;
     startFade(app);
     const r = app.menu_root orelse return;
+    var list: [max_depth]*Widget = undefined;
+    for (chain(app, &list)) |x| keepBox(x);
     app.menu_root = null;
     app.menu_top = null;
     app.menu_guard = null;
@@ -888,15 +925,18 @@ fn cmdMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
         const w = app.find(try it.str(argv[2])) orelse return Value.empty;
         if (w.class != &menu.class) return Value.empty;
         const top = topWithBar(app, w) orelse return Value.empty;
-        const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
+        const off = @import("../wm.zig").rootOffset(app, top);
+        const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]) -| off.x, -1 << 24, 1 << 24));
         try startBar(w, top, barEntryAt(w, x));
         return Value.empty;
     }
     switch (act) {
         .motion, .press, .release => {
             if (argv.len < 5) return it.wrongArgs("::ztk::priv::menu action window x y");
-            const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
-            const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]), -1 << 24, 1 << 24));
+            // `%X` and `%Y` are places on the screen. The boxes of the menus are in the window.
+            const off = @import("../wm.zig").rootOffset(app, shownTop(app.menu_root.?));
+            const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]) -| off.x, -1 << 24, 1 << 24));
+            const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]) -| off.y, -1 << 24, 1 << 24));
             const hit = hitTest(app, x, y);
             // The release of the press of the post, near its point, picks nothing.
             if (app.menu_guard) |g| {

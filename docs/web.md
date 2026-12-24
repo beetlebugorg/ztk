@@ -195,6 +195,14 @@ The grant loads `ztcl-web.mjs` and `webidl-table.mjs`, the two files next to `zt
 
 A drag of `ztk::dnd drag` goes to the drop targets of the app, by mouse and by touch. When a widget is a drop target, the canvas accepts files and text from the desktop and from other pages. A dropped file is in memory at a path such as `//zipfs:/drop/1/notes.txt`, and `ztk::dnd read` gives its bytes. A drag out of the page is not available. [Drag and drop](drag-and-drop.md#in-a-browser) has the details and the limits.
 
+## The zoom of the window
+
+`wm attributes . -zoom 2` makes the content of the window twice as large, as on a [phone](platforms/phones.md#the-screen). The canvas keeps its size on the page and its count of pixels. The size of the window in logical pixels divides by the factor, and the scene draws at the scale of the page times the factor, so the content stays sharp. A click, a tap, and the hidden elements with ARIA roles follow the zoom.
+
+`ztk::game view . -fit letterbox` uses this zoom. With `size: "fill"`, as in the page of `ztk bundle --target web`, a game fills its element at each size of the page, such as after a turn of a phone ([The fit](game-loop.md#the-fit)).
+
+The size of the element, a fixed size, and `resize(width, height)` are the size of the window at a zoom of 1. `zoom(s)` of the app is the zoom of the page: it changes the size of the canvas, and the two zooms multiply.
+
 ## HiDPI and the color scheme
 
 The backing store of the canvas is the scene in device pixels, and the CSS size of the canvas is the scene in CSS pixels. A change of `devicePixelRatio` gives the module a new scale, and the next frame is sharp at that scale. With `theme: "auto"`, a change of `prefers-color-scheme` changes the scheme of the app. A change of `prefers-reduced-motion` turns the animations off or on.

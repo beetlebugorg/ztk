@@ -4,6 +4,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const menu_w = @import("widgets/menu.zig");
+const menudraw = @import("widgets/menudraw.zig");
 const std = @import("std");
 const ztcl = @import("ztcl");
 const app_mod = @import("app.zig");
@@ -145,6 +146,7 @@ pub fn register(app: *App) !void {
     if (comptime features.on("treeview")) try @import("ttk/treeview.zig").register(app);
     try it.register("font", @import("fontcmd.zig").cmdFont);
     try it.register("option", @import("optiondb.zig").cmdOption);
+    try it.register("ztk::priv::optionset", @import("optiondb.zig").cmdOptionSet);
     try @import("fontcmd.zig").init(app);
     try it.register("clipboard", @import("clipboard.zig").command);
     try it.register("ztk::priv::sel::serial", @import("clipboard.zig").cmdSerial);
@@ -406,6 +408,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             if (rest.len != 2) return it.wrongArgs("winfo containing ?-displayof window? rootX rootY");
             const rx = try it.int(rest[0]);
             const ry = try it.int(rest[1]);
+            if (menudraw.menuAtRoot(app, rx, ry)) |m| return .{ .str = try a0.dupe(u8, m.path) };
             const h = dispatch.widgetAtRoot(app, rx, ry) orelse return Value.empty;
             return .{ .str = try a0.dupe(u8, h.widget.path) };
         },
@@ -472,6 +475,15 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
     const app = w.app;
     const it = app.it;
     const a = it.alloc();
+    // A menu is a window of its own, at its place on the screen.
+    if (w.class == &menu_w.class) if (menudraw.screenBox(w)) |r| switch (which) {
+        .x, .rootx => return .{ .int = r.x },
+        .y, .rooty => return .{ .int = r.y },
+        .width => return .{ .int = r.w },
+        .height => return .{ .int = r.h },
+        .geometry => return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ r.w, r.h, r.x, r.y }) },
+        else => {},
+    };
     switch (which) {
         // Tk 9.1: 1 when the window shows the dark scheme.
         // On Windows the -appearance of the toplevel decides, and auto

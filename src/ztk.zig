@@ -242,6 +242,7 @@ pub const Badge = api.Badge;
 pub const Webview = api.Webview;
 pub const kinds = api.kinds;
 pub const testproject = @import("testproject.zig");
+pub const entropy = @import("entropy.zig");
 pub const observedata = @import("observedata.zig");
 pub const topclient = @import("topclient.zig");
 pub const layout = @import("layout.zig");
@@ -451,6 +452,7 @@ test {
     _ = @import("tests/pesign.zig");
     _ = @import("tests/tree.zig");
     _ = @import("tests/options.zig");
+    _ = @import("tests/palette.zig");
     _ = @import("base/appclass.zig");
     _ = @import("tests/tkwords.zig");
     _ = @import("tests/tkacts.zig");

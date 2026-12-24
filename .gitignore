@@ -42,3 +42,6 @@ __pycache__/
 /bindings/rust/src/enums.rs
 /bindings/langs.json
 /docs/cli.md
+
+# The files of the Docs workflow that a cache keeps
+/.parts/

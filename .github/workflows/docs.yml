@@ -93,12 +93,56 @@ jobs:
       # docs/dev/generated.md): the files of the bindings and
       # bindings/langs.json from api-gen, which the pages of the widgets
       # read, and docs/cli.md from the help texts of the ztk program.
+      #
+      # api-gen builds all of ztk, and with Zig and its cache that took
+      # 3.5 minutes of each run. Its files come from a cache when no input
+      # changed. The key has the tree hashes in git of the package (the
+      # list .paths of build.zig.zon, read from the file), bindings/, and
+      # this workflow. An input that is not in git stops the run: a key
+      # that misses an input gives old files.
+      - name: Find the key of the files of the bindings
+        id: bindings-key
+        run: |
+          paths=$(sed -n '/^ *\.paths = \.{/,/^ *},/p' build.zig.zon | sed 's,//.*,,' | grep -o '"[^"]*"' | tr -d '"')
+          [ -n "$paths" ] || { echo "no list .paths in build.zig.zon"; exit 1; }
+          text=$(
+            for p in $paths bindings .github/workflows/docs.yml; do
+              line=$(git ls-tree HEAD -- "$p")
+              [ -n "$line" ] || { echo "$p is not in git" >&2; exit 1; }
+              echo "$line"
+            done
+          )
+          echo "key=docs-bindings-$(printf '%s\n' "$text" | sha256sum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: bindings
+        with:
+          path: .parts/bindings
+          key: ${{ steps.bindings-key.outputs.key }}
       - uses: ./.github/actions/setup-zig
-      - name: Write the files of the bindings and the page of the ztk program
+        if: steps.bindings.outputs.cache-hit != 'true'
+      # The files that api-gen wrote are the ones of bindings/ that git
+      # ignores, and the cache keeps them with the commit that wrote them.
+      - name: Write the files of the bindings
+        if: steps.bindings.outputs.cache-hit != 'true'
         run: |
           # The ztk program builds the Vulkan renderer, which needs glslc.
           sudo apt-get install -y glslc
           zig build bindings
+          mkdir -p .parts/bindings
+          git ls-files -z --others --ignored --exclude-standard bindings | tar --null -T - -cf .parts/bindings/files.tar
+          git rev-parse HEAD > .parts/bindings/built-from
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.bindings.outputs.cache-hit != 'true'
+        with:
+          path: .parts/bindings
+          key: ${{ steps.bindings-key.outputs.key }}
+      - name: Put the files of the bindings in place, and write the page of the ztk program
+        run: |
+          tar -xf .parts/bindings/files.tar
+          test -f bindings/langs.json
+          from=$(cut -c1-10 .parts/bindings/built-from)
+          if [ "${{ steps.bindings.outputs.cache-hit }}" = true ]; then how="the cache"; else how="this run"; fi
+          echo "The files of the bindings: from $how, written by $from." >> "$GITHUB_STEP_SUMMARY"
           sh tools/cli-doc.sh zig-out/bin/ztk > docs/cli.md
       - name: Restore the pictures of the docs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

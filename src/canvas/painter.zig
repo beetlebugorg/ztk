@@ -151,6 +151,8 @@ pub const Colors = struct {
     /// The stipples of the fill and of the outline, after the state.
     fill_mask: ?path.Mask = null,
     outline_mask: ?path.Mask = null,
+    /// `-miterlimit`: the longest miter of the stroke, in line widths.
+    miter_limit: f64 = items.miter_limit_default,
 };
 
 fn alphaTimes(a: u8, k: f64) u8 {
@@ -199,6 +201,7 @@ pub fn colorsOf(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
         .dash_offset = a.dash_offset,
         .fill_mask = stippleMask(w, item, stipple, a.offset),
         .outline_mask = stippleMask(w, item, outline_stipple, a.outline_offset),
+        .miter_limit = a.miter_limit,
     };
 }
 
@@ -296,7 +299,8 @@ fn dashPieces(gpa: std.mem.Allocator, pts: []const path.Pt, d: items.Dash, scale
 }
 
 /// Adds a stroke of a polyline to a shape: the segments, the joints, and the caps.
-pub fn strokeInto(gpa: std.mem.Allocator, s: *path.Shape, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, closed: bool) !void {
+/// A miter longer than `limit` times the width is a bevel.
+pub fn strokeInto(gpa: std.mem.Allocator, s: *path.Shape, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, limit: f64, closed: bool) !void {
     if (pts.len == 0) return;
     var p = pts;
     var ext: std.ArrayListUnmanaged(path.Pt) = .empty;
@@ -330,15 +334,37 @@ pub fn strokeInto(gpa: std.mem.Allocator, s: *path.Shape, pts: []const path.Pt, 
                 const n2 = normal(p[i], b, h);
                 try s.contour(gpa, &.{ p[i], .{ .x = p[i].x + n1.x, .y = p[i].y + n1.y }, .{ .x = p[i].x + n2.x, .y = p[i].y + n2.y } });
                 try s.contour(gpa, &.{ p[i], .{ .x = p[i].x - n2.x, .y = p[i].y - n2.y }, .{ .x = p[i].x - n1.x, .y = p[i].y - n1.y } });
+                if (join == .miter) try miterPiece(gpa, s, a, p[i], b, h, limit);
             }
         } else if (cap == .round) try s.ellipse(gpa, p[i].x, p[i].y, h, h);
     }
 }
 
+/// Adds the tip of the miter at the joint `p` of the segments from `a` and
+/// to `b`, over its bevel, when the limit allows it.
+fn miterPiece(gpa: std.mem.Allocator, s: *path.Shape, a: path.Pt, p: path.Pt, b: path.Pt, h: f32, limit: f64) !void {
+    const la = @sqrt((a.x - p.x) * (a.x - p.x) + (a.y - p.y) * (a.y - p.y));
+    const lb = @sqrt((b.x - p.x) * (b.x - p.x) + (b.y - p.y) * (b.y - p.y));
+    if (la == 0 or lb == 0) return;
+    const u: [2]f64 = .{ (a.x - p.x) / la, (a.y - p.y) / la };
+    const v: [2]f64 = .{ (b.x - p.x) / lb, (b.y - p.y) / lb };
+    const tip = items.miterTip(.{ p.x, p.y }, u, v, h, limit) orelse return;
+    // The outer side of the turn.
+    const k: f32 = if (u[0] * v[1] - u[1] * v[0] > 0) 1 else -1;
+    const n1 = normal(a, p, h);
+    const n2 = normal(p, b, h);
+    try s.contour(gpa, &.{
+        p,
+        .{ .x = p.x + k * n1.x, .y = p.y + k * n1.y },
+        .{ .x = @floatCast(tip[0]), .y = @floatCast(tip[1]) },
+        .{ .x = p.x + k * n2.x, .y = p.y + k * n2.y },
+    });
+}
+
 /// Appends the triangles of the stroke of `pts` (device pixels) to `mesh`.
-/// A projecting cap is a square cap. The miter limit is 10, about the
-/// angle of 11 degrees at which X11 and Tk draw a bevel.
-pub fn strokeMesh(gpa: std.mem.Allocator, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, closed: bool, mesh: *draw.Mesh) !void {
+/// A projecting cap is a square cap. A miter longer than `limit` times the
+/// width is a bevel.
+pub fn strokeMesh(gpa: std.mem.Allocator, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, limit: f64, closed: bool, mesh: *draw.Mesh) !void {
     var line: std.ArrayListUnmanaged(draw.strokes.Point) = .empty;
     defer line.deinit(gpa);
     try line.ensureTotalCapacity(gpa, pts.len);
@@ -356,7 +382,7 @@ pub fn strokeMesh(gpa: std.mem.Allocator, pts: []const path.Pt, wd: f32, cap: it
             .miter => .miter,
             .round => .round,
         },
-        .miter_limit = 10,
+        .miter_limit = @floatCast(limit),
         .closed = closed,
     }, &mesh.verts, &mesh.indices);
 }
@@ -621,8 +647,8 @@ pub const Painter = struct {
                 try all.appendSlice(p.gpa, pts);
                 if (closed) try all.append(p.gpa, pts[0]);
                 try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, col.dash_offset, &pieces);
-                for (pieces.items) |x| try strokeMesh(p.gpa, x, wd, cap, join, false, &mesh);
-            } else try strokeMesh(p.gpa, pts, wd, cap, join, closed, &mesh);
+                for (pieces.items) |x| try strokeMesh(p.gpa, x, wd, cap, join, col.miter_limit, false, &mesh);
+            } else try strokeMesh(p.gpa, pts, wd, cap, join, col.miter_limit, closed, &mesh);
             try p.b.meshDevice(&mesh, colorF(c), 1, wd / 2, p.xf.clip);
             return;
         }
@@ -639,8 +665,8 @@ pub const Painter = struct {
             try all.appendSlice(p.gpa, pts);
             if (closed) try all.append(p.gpa, pts[0]);
             try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, col.dash_offset, &pieces);
-            for (pieces.items) |x| try strokeInto(p.gpa, &s, x, wd, cap, join, false);
-        } else try strokeInto(p.gpa, &s, pts, wd, cap, join, closed);
+            for (pieces.items) |x| try strokeInto(p.gpa, &s, x, wd, cap, join, col.miter_limit, false);
+        } else try strokeInto(p.gpa, &s, pts, wd, cap, join, col.miter_limit, closed);
         try p.fillShape(&s, c, col.outline_mask);
     }
 
@@ -713,6 +739,7 @@ pub const Painter = struct {
                 var lc = sc;
                 if (l.width) |wd| lc.width = wd * xform.scaleOf(m);
                 if (l.dash) |dsh| lc.dash = dsh;
+                if (l.miterlimit) |ml| lc.miter_limit = ml;
                 if (l.dash != null or l.dashoffset != 0) lc.dash_offset = @floatCast(l.dashoffset);
                 if (!(lc.width > 0)) continue;
                 var sh: path.Shape = .{};
@@ -807,8 +834,8 @@ pub const Painter = struct {
             try all.appendSlice(p.gpa, pts);
             if (closed) try all.append(p.gpa, pts[0]);
             try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, col.dash_offset, &pieces);
-            for (pieces.items) |x| try strokeInto(p.gpa, sh, x, wd, cap, join, false);
-        } else try strokeInto(p.gpa, sh, pts, wd, cap, join, closed);
+            for (pieces.items) |x| try strokeInto(p.gpa, sh, x, wd, cap, join, col.miter_limit, false);
+        } else try strokeInto(p.gpa, sh, pts, wd, cap, join, col.miter_limit, closed);
     }
 
     /// The zoom of the view: canvas units to logical pixels.
@@ -1265,11 +1292,14 @@ pub const Painter = struct {
         const c = it.coords();
         const col = colorsOf(w, it, p.fg);
         const layered = it.style.attr.fills.len > 0 or it.style.attr.strokes.len > 0;
-        if (layered and (it.type == .rectangle or it.type == .oval) and it.style.attr.transform == null and try p.boxFills(it, col, null)) return;
+        // The miter of a corner of 90 degrees is 1.41 times the width. A box
+        // has no bevel, so a rectangle with a smaller limit is a stroke.
+        const cut = it.type == .rectangle and col.outline != null and col.width > 0 and col.miter_limit <= std.math.sqrt2;
+        if (layered and !cut and (it.type == .rectangle or it.type == .oval) and it.style.attr.transform == null and try p.boxFills(it, col, null)) return;
         if (it.type == .path and it.style.attr.transform == null) if (try p.roundRectOf(it)) |sh| {
             if (try p.boxFills(it, col, sh)) return;
         };
-        if (it.type == .path or (layered and it.type != .text)) return p.vector(it, col, it.style.attr.transform orelse xform.identity);
+        if (it.type == .path or cut or (layered and it.type != .text)) return p.vector(it, col, it.style.attr.transform orelse xform.identity);
         if (it.style.attr.transform) |m| switch (it.type) {
             .rectangle, .oval, .arc, .line, .polygon => return p.vector(it, col, m),
             else => {},
@@ -1367,7 +1397,7 @@ pub const Painter = struct {
                 defer tmp.deinit(p.gpa);
                 var pts: std.ArrayListUnmanaged(path.Pt) = .empty;
                 defer pts.deinit(p.gpa);
-                const lcol: Colors = if (it.type == .line) .{ .fill = null, .outline = col.fill, .width = col.width, .dash = col.dash, .dash_offset = col.dash_offset, .outline_mask = col.fill_mask } else col;
+                const lcol: Colors = if (it.type == .line) .{ .fill = null, .outline = col.fill, .width = col.width, .dash = col.dash, .dash_offset = col.dash_offset, .outline_mask = col.fill_mask, .miter_limit = col.miter_limit } else col;
                 // The arrowheads shorten the line.
                 var heads: [2]?items.ArrowPoly = .{ null, null };
                 if (it.type == .line and it.style.attr.arrow != .none) {

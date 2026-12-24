@@ -14,7 +14,7 @@
 //! - `line`, `polyline`, `polygon`: lines, closed for a polygon.
 //!
 //! A shape keeps its fill, its stroke, the width, the caps, the joins,
-//! the fill rule, and the three opacities. A paint that is not a color,
+//! the miter limit, the fill rule, and the three opacities. A paint that is not a color,
 //! such as `url(#grad)`, is no paint. The size of the document is the
 //! one of the photo reader, at 96 dpi.
 //!
@@ -65,6 +65,8 @@ pub const Shape = struct {
     width: f64,
     cap: svg.Cap,
     join: svg.Join,
+    /// `stroke-miterlimit`, which is 4 in SVG with no attribute.
+    miter: f32,
     evenodd: bool,
     fill_opacity: f32,
     stroke_opacity: f32,
@@ -525,6 +527,7 @@ fn takeItem(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) a
         .width = st.stroke_width,
         .cap = st.cap,
         .join = st.join,
+        .miter = st.miter,
         .evenodd = st.rule == .evenodd,
         .fill_opacity = st.fill_opacity,
         .stroke_opacity = st.stroke_opacity,

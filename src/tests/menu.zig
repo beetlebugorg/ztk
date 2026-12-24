@@ -1013,3 +1013,53 @@ test "menu: insert at the active entry leaves no active entry (#2503)" {
         try expectEval(&h, ".m entrycget active -label", "b");
     }
 }
+
+test "menu: winfo gives the place of a posted menu, as in wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300+100+80");
+    _ = try h.eval(setup);
+    _ = try h.eval(".m configure -tearoff 0; .m.c add command -label Deep; update");
+    try expectEval(&h, "list [winfo rootx .m] [winfo rooty .m] [winfo geometry .m]", "0 0 1x1+0+0");
+    // The post is at a point of the screen, and the window is at 100,80.
+    _ = try h.eval(".m post 150 120; update");
+    try expectEval(&h, "list [winfo rootx .m] [winfo rooty .m] [winfo x .m] [winfo y .m]", "150 120 150 120");
+    try expectEval(&h, "expr {[winfo width .m] == [winfo reqwidth .m] && [winfo height .m] == [winfo reqheight .m]}", "1");
+    try expectEval(&h, "string equal [winfo geometry .m] [winfo width .m]x[winfo height .m]+150+120", "1");
+    try expectEval(&h, "list [winfo containing 155 125] [winfo containing 149 120]", ".m .");
+    // The cascade is over the right edge of its parent, and its place is its own.
+    _ = try h.eval(".m postcascade end; update");
+    try expectEval(&h, "expr {[winfo rootx .m.c] > 150 && [winfo rooty .m.c] > 120}", "1");
+    try expectEval(&h, "winfo containing [expr {[winfo rootx .m.c] + 1}] [expr {[winfo rooty .m.c] + 1}]", ".m.c");
+    // A click at the place that winfo gives takes the entry.
+    _ = try h.eval("set log {}; set x [expr {[winfo rootx .m] - 100 + 20}]; set y [expr {[winfo rooty .m] - 80 + [.m yposition 0] + 8}]");
+    _ = try h.eval("ztk::inject . motion $x $y; ztk::inject . press 1 $x $y; ztk::inject . release 1 $x $y; update");
+    try expectEval(&h, "set log", "open");
+    // After the unpost it keeps its last box, and it covers nothing.
+    try expectEval(&h, "list [winfo ismapped .m] [winfo rootx .m] [winfo rooty .m] [expr {[winfo rootx .m.c] > 150}]", "0 150 120 1");
+    try expectEval(&h, "winfo containing 155 125", ".");
+}
+
+test "menu: a click picks the entry under the pointer when the window is not at 0,0" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300+100+80");
+    _ = try h.eval(setup);
+    _ = try h.eval(".m configure -tearoff 0; set log {}; update; .m post 150 120; update");
+    const y: i32 = 40 + try std.fmt.parseInt(i32, try h.eval(".m yposition 0"), 10) + 8;
+    h.head.pointerMove(h.win, 70, @floatFromInt(y));
+    try h.update();
+    try expectEval(&h, ".m index active", "0");
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try expectEval(&h, "set log", "open");
+    // A click on the menu bar opens the menu under the pointer.
+    _ = try h.eval("menu .bar -tearoff 0; .bar add cascade -label A -menu .m; .bar add cascade -label B -menu .m2; menu .m2 -tearoff 0; .m2 add command -label Two; . configure -menu .bar; update");
+    const bar = h.app.find(".bar").?;
+    h.head.click(h.win, @floatFromInt(@import("../widgets/menudraw.zig").barX(bar, 1) + 4), 5);
+    try h.update();
+    try expectEval(&h, "list [winfo ismapped .m] [winfo ismapped .m2]", "0 1");
+}

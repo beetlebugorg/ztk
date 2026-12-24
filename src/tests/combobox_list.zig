@@ -56,9 +56,12 @@ fn listOf(h: *Harness, path: []const u8) List {
         const below = q.rect[1] / scale >= bottom;
         switch (kind) {
             .glyph => if (below) out.text.add(q, scale) else out.field_text.add(q, scale),
-            .box => if (below and q.rect[2] / scale > out.box.w()) {
-                out.box = .{};
-                out.box.add(q, scale);
+            // The active row is a box too. A list past the edge of the
+            // window is cut, so the cut widths count.
+            .box => if (below) {
+                var one: Span = .{};
+                one.add(q, scale);
+                if (one.n > 0 and (out.box.n == 0 or one.w() > out.box.w())) out.box = one;
             },
             else => {},
         }
