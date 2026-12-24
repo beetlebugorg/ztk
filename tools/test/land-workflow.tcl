@@ -124,35 +124,45 @@ proc greenOnMain {names} {
 }
 set core {build unit repo cli cli-doc refcheck commands api-index api-parity}
 
-# 1. The fast path: the base of the branch is main.
+# 1. The fast path: the branch is on main. The lander moves main forward to
+# the tip. No merge commit: main becomes the tip, with its own author and
+# signature (ztk#2568).
 set base [mainSha]
 set tip [branch land/a-fast [list src/b.zig "// b\n"]]
 lassign [land -watch -once] rc out
 check "fast: exit code" $rc 0
 check "fast: build only" [runs $out] {{build build}}
-check "fast: main is a merge of the base and the tip" [parents [mainSha]] [list $base $tip]
-check "fast: the merge names the branch" [g log -1 --format=%s origin/main] "Merge a-fast: Change land/a-fast"
+check "fast: main is the tip" [mainSha] $tip
+check "fast: no merge, the base stays below the tip" [parents [mainSha]] $base
+check "fast: main keeps the subject of the branch" [g log -1 --format=%s origin/main] "Change land/a-fast"
 check "fast: the branch is deleted" [heads] {}
-# An old base is fast too when main did not change the files of the branch.
+# An old base does not fast-forward, even when main did not change the files
+# of the branch: the lander asks the author to bring it onto the newest main.
 set old [mainSha]
 toMain "Another file on main" [list src/other.zig "// other\n"]
-branch land/b-old [list src/c.zig "// c\n"] $old
+set tip [branch land/b-old [list src/c.zig "// c\n"] $old]
 lassign [land -watch -once] rc out
-check "fast, old base: build only" [runs $out] {{build build}}
-check "fast, old base: it lands" [onMain src/c.zig] 1
+check "fast, old base: exit code" $rc 1
+check "fast, old base: it does not land" [onMain src/c.zig] 0
+check "fast, old base: the words" [has $out "bring land/b-old onto the newest main"] 1
+check "fast, old base: the branch stays, in the file failed" [list [heads] [failedList]] [list b-old $tip]
 
-# 2. The full path: main changed a file of the branch since its base, with
-# no conflict. The checks of the areas run.
+# 2. A branch whose base is an old main changed a file that main also
+# changed, with no conflict. The checks of the areas run, then the lander
+# asks the author to rebase: it makes no merge (ztk#2568).
 reset
 set old [mainSha]
 toMain "Change the top of long" [list src/long.zig [string map [list "// line 0\n" "// top\n"] $long]]
-branch land/c-full [list src/long.zig "$long// end\n"] $old
+set tip [branch land/c-full [list src/long.zig "$long// end\n"] $old]
 lassign [land -watch -once] rc out
-check "full: exit code" $rc 0
-check "full: the checks of core" [runs $out] [list [list full $core]]
-check "full: it lands" [has [g show [mainSha]:src/long.zig] "// end"] 1
-check "full: the branch is deleted" [heads] {}
-# -full takes the checks of a branch on main. A deep file selects each area.
+check "full: exit code" $rc 1
+check "full: the checks of core still run" [runs $out] [list [list full $core]]
+check "full: it does not land" [has [g show [mainSha]:src/long.zig] "// end"] 0
+check "full: the words" [has $out "bring land/c-full onto the newest main"] 1
+check "full: the branch stays, in the file failed" [list [heads] [failedList]] [list c-full $tip]
+# A branch on main runs the full checks and fast-forwards. -full takes the
+# checks of a branch on main. A deep file selects each area.
+reset
 branch land/d-deep [list build.zig "// build\n"]
 lassign [land -full -watch -once] rc out
 check "deep: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths speed buckets site}]]]
@@ -162,6 +172,11 @@ branch land/e-quiet [list docs/dev/note.md "# note\n"]
 lassign [land -full -watch -once] rc out
 check "quiet: build, unit, repo" [runs $out] {{full {build unit repo}}}
 check "quiet: it lands" [onMain docs/dev/note.md] 1
+# A deep file runs the full checks even with no -full, then fast-forwards.
+branch land/f-deepfast [list build.zig "// deepfast\n"]
+lassign [land -watch -once] rc out
+check "deep, no -full: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths speed buckets site}]]]
+check "deep, no -full: it lands" [onMain build.zig] 1
 
 # 3. A failed check. In a full run, unit passes on main, so its failure
 # on the branch stops the land. The check job only hands the fail on.
@@ -220,7 +235,9 @@ lassign [land -publish $h] rc out
 check "conflict: main stays" [mainSha] $base
 check "conflict: the branch stays, in the file failed" [list [heads] [failedList]] [list i-conflict $tip]
 
-# 5. A stack of two branches: one run, one merge for each.
+# 5. Two branches pushed together. The lander moves main forward to one tip,
+# so it lands the first and asks the author to bring the second onto the new
+# main. One branch at a time, no stack, no merge (ztk#2568).
 foreach {mode flags names} [list build {} {build} full {-full} $core] {
     reset
     set base [mainSha]
@@ -228,11 +245,10 @@ foreach {mode flags names} [list build {} {build} full {-full} $core] {
     after 1100
     set t2 [branch land/k-two-$mode [list src/two-$mode.zig "// 2\n"]]
     lassign [land {*}$flags -watch -once] rc out
-    check "stack $mode: one run" [runs $out] [list [list $mode $names]]
-    check "stack $mode: both land" [list $rc [onMain src/one-$mode.zig] [onMain src/two-$mode.zig] [heads]] {0 1 1 {}}
-    set m2 [mainSha]
-    set m1 [lindex [parents $m2] 0]
-    check "stack $mode: a merge for each, oldest first" [list [parents $m1] [lindex [parents $m2] 1]] [list [list $base $t1] $t2]
+    check "stack $mode: a run for each branch" [runs $out] [list [list $mode $names] [list $mode $names]]
+    check "stack $mode: the first lands, the second waits" [list $rc [onMain src/one-$mode.zig] [onMain src/two-$mode.zig] [heads]] [list 1 1 0 k-two-$mode]
+    check "stack $mode: main is the first tip, no merge" [list [mainSha] [parents [mainSha]]] [list $t1 $base]
+    check "stack $mode: the second is asked to rebase" [has $out "bring land/k-two-$mode onto the newest main"] 1
 }
 
 # 6. Main moves during the checks. A second clone, with its own lock and
@@ -279,47 +295,48 @@ proc results {} {
     }
     return $r
 }
-# A full run with one try: the result is moved, and the branch does not
-# land on the old base.
+# Main moves during a run: the branch no longer has main below it, so the
+# lander asks the author to bring it onto the newest main. No retry, no
+# salvage: a moved main does not land on the old base (ztk#2568).
 reset
 set tip [branch land/l-slow [list src/slow.zig "// s\n"]]
 lassign [landWhileMainMoves 1 m-other -full -tries 1 land/l-slow] rc out
-check "moved: the result" [results] main-moved
+check "moved: the result" [results] bring-onto-main
 check "moved: exit code" $rc 1
-check "moved: the words" [has $out "main moved in each of 1 runs"] 1
+check "moved: the words" [has $out "bring land/l-slow onto the newest main"] 1
 check "moved: only the other branch landed" [list [onMain src/m-other.zig] [onMain src/slow.zig]] {1 0}
-check "moved: the branch stays" [heads] l-slow
-# The lander keeps the pass of the tip, and also counts the tip as failed,
-# so -watch does not take it again.
-check "moved: the pass is kept" [has [readFile $state/passed] "$tip "] 1
-check "moved: the tip is in the file failed" [failedList] $tip
-# With more tries, the same run checks again on the new main, and lands.
+check "moved: the branch stays, in the file failed" [list [heads] [failedList]] [list l-slow $tip]
+# More tries do not help: a moved main is not a fast-forward, so the lander
+# asks for a rebase after the first run, with no second run.
 reset
-branch land/n-slow [list src/slow2.zig "// s\n"]
+set tip [branch land/n-slow [list src/slow2.zig "// s\n"]]
 lassign [landWhileMainMoves 1 o-other -full land/n-slow] rc out
-check "moved, retry: the words" [has $out "main moved during the checks: merge and check again"] 1
-check "moved, retry: two runs" [llength [runs $out]] 2
-check "moved, retry: both landed" [list $rc [onMain src/o-other.zig] [onMain src/slow2.zig]] {0 1 1}
-# On the fast path, a moved build goes to the full run of the same pass.
+check "moved, no retry: the words" [has $out "bring land/n-slow onto the newest main"] 1
+check "moved, no retry: one run" [llength [runs $out]] 1
+check "moved, no retry: only the other lands, n-slow waits" [list $rc [onMain src/o-other.zig] [onMain src/slow2.zig] [heads]] [list 1 1 0 n-slow]
+# On the fast path too, a moved build asks for a rebase.
 reset
-branch land/p-slow [list src/slow3.zig "// s\n"]
+set tip [branch land/p-slow [list src/slow3.zig "// s\n"]]
 lassign [landWhileMainMoves 6 q-other -tries 1 land/p-slow] rc out
-check "moved, fast: the result of the fast run, then of the full run" [results] {main-moved LANDED}
-check "moved, fast: the two runs" [lmap r [runs $out] {lindex $r 0}] {build full}
-check "moved, fast: it lands on the new main" [list $rc [onMain src/q-other.zig] [onMain src/slow3.zig]] {0 1 1}
-# A handoff of an old base: the publish job does not push it.
+check "moved, fast: the result" [results] bring-onto-main
+check "moved, fast: one build run" [lmap r [runs $out] {lindex $r 0}] build
+check "moved, fast: only the other lands, p-slow waits" [list $rc [onMain src/q-other.zig] [onMain src/slow3.zig] [heads]] [list 1 1 0 p-slow]
+# A handoff whose main moved before the publish: the publish asks for a
+# rebase, and the branch stays in the file failed.
 reset
-branch land/r-held [list src/held.zig "// h\n"]
+set tip [branch land/r-held [list src/held.zig "// h\n"]]
 set h [file join $tmp h-moved]
 lassign [land -watch -once -handoff $h] rc out
 set base [toMain "Main went on" [list src/went.zig "// w\n"]]
 lassign [land -publish $h] rc out
-check "moved, publish: the words" [has $out "main moved since the checks"] 1
-check "moved, publish: no push" [list [mainSha] [heads] [failedList]] [list $base r-held {}]
+check "moved, publish: the words" [has $out "bring land/r-held onto the newest main"] 1
+check "moved, publish: it refuses, the branch stays in failed" [list [mainSha] [heads] [failedList]] [list $base r-held $tip]
+# The next pass still asks for a rebase: the branch is on the old base until
+# the author brings it onto the new main.
 set h [file join $tmp h-again]
 lassign [land -watch -once -handoff $h] rc out
 lassign [land -publish $h] rc out
-check "moved, publish: the next pass lands it" [list [onMain src/held.zig] [heads]] {1 {}}
+check "moved, publish: the next pass still asks for a rebase" [list [onMain src/held.zig] [heads]] {0 r-held}
 
 # 7. A commit with no valid signature does not land.
 reset
