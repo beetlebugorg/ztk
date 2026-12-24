@@ -1046,7 +1046,7 @@ fn titleRows(w: *Widget, nrows: usize) usize {
 /// (`-titlecolumns` of Tk 9): the columns before display column #N,
 /// which stay at the left as the other columns scroll. The tree column
 /// counts, even when it does not show.
-fn titleCols(w: *Widget, cols: []const usize) usize {
+pub fn titleCols(w: *Widget, cols: []const usize) usize {
     const n = intOpt(w, "-titlecolumns");
     const shown = if (showTree(w)) n else n -| 1;
     return @min(shown, cols.len);

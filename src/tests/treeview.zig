@@ -1110,6 +1110,46 @@ test "treeview: Next and Prior move the focus and the selection by a page in 9.1
     });
 }
 
+// The values are those of wish 9.1. Only for Control-Shift it is another way:
+// wish goes to columns that do not show (docs/differences.md).
+test "treeview: a page to the side beside title columns in 9.1 (#2523)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x200
+        \\proc side {titles col pos key} {
+        \\    destroy .s
+        \\    ttk::treeview .s -columns {u v w x y z} -selecttype cell -titlecolumns $titles
+        \\    foreach c {#0 u v w x y z} { .s column $c -width 80 -stretch 0 }
+        \\    .s insert {} end -id a
+        \\    place .s -x 0 -y 0 -width 240 -height 150
+        \\    update; focus -force .s; .s focus a; .s cellfocus [list a $col]; update
+        \\    .s xview moveto $pos; update
+        \\    event generate .s <$key>; update
+        \\    list [lindex [.s cellfocus] 1] [format %.3f [lindex [.s xview] 0]]
+        \\}
+    );
+    try expectEvals(&h, &.{
+        .{ "side 0 #0 0.143 Shift-Next", "w 0.429" },
+        .{ "side 0 u 0.071 Shift-Next", "x 0.500" },
+        .{ "side 0 u 0.429 Shift-Prior", "u 0.000" },
+        .{ "side 0 v 0.357 Shift-Prior", "{#0} 0.000" },
+        .{ "side 1 u 0.000 Shift-Next", "w 0.333" },
+        .{ "side 1 u 0.083 Shift-Next", "{#0} 0.417" },
+        .{ "side 1 v 0.500 Shift-Next", "w 0.333" },
+        .{ "side 1 w 0.667 Shift-Prior", "u 0.000" },
+        .{ "side 2 u 0.200 Shift-Next", "u 0.400" },
+        .{ "side 2 v 0.300 Shift-Next", "{#0} 0.500" },
+        .{ "side 2 w 0.200 Shift-Next", "x 0.400" },
+        .{ "side 2 x 0.800 Shift-Next", "z 0.800" },
+        .{ "side 2 v 0.800 Shift-Prior", "v 0.600" },
+        .{ "side 2 w 0.800 Shift-Prior", "v 0.000" },
+        .{ "side 1 z 0.167 Control-Shift-Next", "w 0.167" },
+        .{ "side 1 z 0.167 Control-Shift-Prior", "v 0.167" },
+    });
+}
+
 test "treeview: plus, minus, and asterisk open and close the focus item in 9.1 (#2523)" {
     try expectSteps(&.{
         .{ "mk item extended 12; k plus", "{} {} {} a" },

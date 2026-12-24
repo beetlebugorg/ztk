@@ -342,24 +342,45 @@ fn pageRow(w: *Widget, n: usize, at: usize, next: bool) usize {
 }
 
 /// The shown column of the focus cell after a page to the side, with the
-/// scroll, or null when the cell stays.
+/// scroll, or null when the cell stays. The steps are measured in wish 9.1.
 fn pageCol(w: *Widget, cols: []const usize, at: usize, next: bool) ?usize {
     const d = tv.data(w);
-    const from = d.vx.pos;
+    const from = @round(d.vx.pos);
     const width = d.vx.visible;
     const most = @max(d.vx.total - width, 0);
     const to = std.math.clamp(from + if (next) width else -width, 0, most);
-    if (to == from) return if (next) cols.len - 1 else 0;
+    if (@abs(to - from) < 1) {
+        if (!next and from < 1) return 0;
+        if (next and width >= 1) return cols.len - 1;
+    }
     d.vx.moveTo(w, to, scroll.step_us);
+    // The cell keeps its place in the window, so a title column stays.
+    const nt = tv.titleCols(w, cols);
+    if (at < nt) return at;
     const left: f64 = @floatFromInt(tv.columnX(w, cols, at));
     const right: f64 = @floatFromInt(tv.columnX(w, cols, at + 1));
-    if (right <= from or left >= from + width) return null;
-    const x = if (next) left + width else right - width;
-    if (x < 0) return 0;
+    const band: f64 = @floatFromInt(tv.columnX(w, cols, nt));
+    // A title column covers the place, and half of the cell is in the window.
+    if (nt > 0 and left - from < band and (left + right) / 2 >= from) return columnAt(w, cols, left - from);
+    // A page back and the last page begin at the edge of a column.
+    var edge = to;
+    if (!next or to == most) for (nt..cols.len) |i| {
+        edge = @as(f64, @floatFromInt(tv.columnX(w, cols, i))) - band;
+        if (edge >= to) break;
+    };
+    const x = left + edge - from;
+    if (x < 0 and right <= from) return null;
+    const col = columnAt(w, cols, x) orelse return null;
+    return if (col < nt) null else col;
+}
+
+/// The shown column at `x` from the left edge of the first one. A place
+/// before it is in the first one.
+fn columnAt(w: *Widget, cols: []const usize, x: f64) ?usize {
     for (0..cols.len) |i| {
         if (x < @as(f64, @floatFromInt(tv.columnX(w, cols, i + 1)))) return i;
     }
-    return cols.len - 1;
+    return null;
 }
 
 fn pageKey(w: *Widget, it: *ztcl.Interp, next: bool, ctrl: bool, shift: bool) ztcl.Error!void {
@@ -402,14 +423,19 @@ fn pageKey(w: *Widget, it: *ztcl.Interp, next: bool, ctrl: bool, shift: bool) zt
     sendSelect(w);
 }
 
-/// The last or the first column that the view shows whole.
+/// The last or the first column that the view shows whole. The title columns
+/// are not a part of what scrolls. Tk 9.1 counts them, and goes to a column
+/// that does not show (docs/differences.md).
 fn sideCol(w: *Widget, cols: []const usize, last: bool) usize {
     const d = tv.data(w);
+    const nt = tv.titleCols(w, cols);
+    const band = tv.columnX(w, cols, nt);
+    const pos = @round(d.vx.pos);
     var pick: ?usize = null;
-    for (0..cols.len) |i| {
-        const left: f64 = @floatFromInt(tv.columnX(w, cols, i));
-        const right: f64 = @floatFromInt(tv.columnX(w, cols, i + 1));
-        if (left < d.vx.pos or right > d.vx.pos + d.vx.visible) continue;
+    for (nt..cols.len) |i| {
+        const left: f64 = @floatFromInt(tv.columnX(w, cols, i) - band);
+        const right: f64 = @floatFromInt(tv.columnX(w, cols, i + 1) - band);
+        if (left < pos or right > pos + d.vx.visible) continue;
         if (pick == null or last) pick = i;
     }
     return pick orelse 0;
