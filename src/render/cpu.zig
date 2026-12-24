@@ -229,7 +229,7 @@ fn renderFull(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
     const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
     if (gpu.claim()) |d| {
         defer gpu.release();
-        if (partsFrame(scene, atlas_ptr, out, d)) return;
+        if (partsFrame(scene, atlas_ptr, out, d, false)) return;
         if (splitFrame(scene, boxes, atlas_ptr, out, d)) return;
         if (raster_lib or scene.clear[3] < 1) return drawQuads(scene, boxes, atlas_ptr, out, full, 0, true);
         const p = gpu.prefix(scene.quads.items, out.width, out.height, &gpu_fills);
@@ -295,7 +295,7 @@ var gpu_parts: gpu.parts.Parts = .{};
 /// Draws the whole image with a device that draws triangles, when an app
 /// chose its edges for a mesh of the scene. False when no mesh asks, or
 /// the frame stays on the other ways.
-fn partsFrame(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, d: gpu.Device) bool {
+fn partsFrame(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, d: gpu.Device, bgr: bool) bool {
     const scene_fn = d.vtable.scene orelse return false;
     for (scene.quads.items) |*q| {
         if (gpu.parts.wants(q)) break;
@@ -310,6 +310,7 @@ fn partsFrame(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, d:
     var exts: [max_exts]raster.Ext = undefined;
     const pages = pagesOf(scene, atlas_ptr, &exts);
     const cl = scene.clear;
+    gpu_parts.bgr = bgr;
     gpu_parts.clear = .{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
     gpu_parts.build(std.heap.page_allocator, scene, pages, out.*, keptFrame(), arena, d.vtable.max_prims) catch |e| return miss(switch (e) {
         error.OutOfMemory => 2,
@@ -332,10 +333,11 @@ pub fn partsWanted(scene: *const Scene) bool {
 
 /// Draws the whole of SCENE, with its nodes as they are, as the parts of
 /// the device. The triangles of a moved mesh then stay in memory. False,
-/// with OUT unknown, when the frame must go another way.
-pub fn partsScene(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) bool {
+/// with OUT unknown, when the frame must go another way. With BGR, OUT
+/// is the memory of a screen of XRGB8888.
+pub fn partsScene(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, bgr: bool) bool {
     const d = gpu.device orelse return false;
-    return partsFrame(scene, atlas_ptr, out, d);
+    return partsFrame(scene, atlas_ptr, out, d, bgr);
 }
 
 /// The kept masks for a new frame, or null with no memory for them.
@@ -444,7 +446,7 @@ pub fn gpuAreas(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, 
     if (rects.len == 0) return false;
     const d = gpu.claim() orelse return false;
     defer gpu.release();
-    if (partsFrame(scene, atlas_ptr, out, d)) return true;
+    if (partsFrame(scene, atlas_ptr, out, d, false)) return true;
     if (raster_lib) return false;
     const tiles_fn = d.vtable.tiles orelse return miss(0);
     const wait_fn = d.vtable.wait orelse return miss(0);

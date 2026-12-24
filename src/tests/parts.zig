@@ -75,6 +75,7 @@ const Soft = struct {
             },
         };
         resolve(s, out.pixels);
+        if (p.bgr) for (0..n) |i| std.mem.swap(u8, &out.pixels[i * 4], &out.pixels[i * 4 + 2]);
         return true;
     }
 
@@ -341,6 +342,35 @@ test "parts: a scroll of a canvas writes no triangle again" {
     };
     defer t.allocator.free(fresh);
     try t.expectEqualSlices(u8, fresh, first);
+    // With the memory of a screen, the frame goes there, red and blue in
+    // the places of a screen, and nothing is left to copy.
+    const im = h.head.image(h.win).?;
+    const screen = try t.allocator.alloc(u8, im.pixels.len);
+    defer t.allocator.free(screen);
+    @memset(screen, 0);
+    const ctx = h.head.windows.items[0].surface;
+    @TypeOf(h.head.*).screenTo(ctx, screen, im.width, im.height);
+    _ = try h.eval(".c xview scroll 1 units; update; .c xview scroll -1 units; update");
+    for (0..first.len / 4) |i| {
+        const a = first[i * 4 ..][0..3];
+        const b = screen[i * 4 ..][0..3];
+        if (a[0] != b[2] or a[1] != b[1] or a[2] != b[0]) return error.WrongScreen;
+    }
+    var seen: u64 = 0;
+    const other = try t.allocator.alloc(u8, im.pixels.len);
+    defer t.allocator.free(other);
+    @memset(other, 7);
+    try t.expect(@TypeOf(h.head.*).copyTo(ctx, other, im.width, im.height, &seen));
+    try t.expect(std.mem.allEqual(u8, other, 7));
+    // Off the screen again, the next frame of parts is copied in whole.
+    @TypeOf(h.head.*).screenTo(ctx, null, 0, 0);
+    _ = try h.eval(".c xview scroll 1 units; update; .c xview scroll -1 units; update");
+    try t.expect(@TypeOf(h.head.*).copyTo(ctx, other, im.width, im.height, &seen));
+    for (0..first.len / 4) |i| {
+        const a = first[i * 4 ..][0..3];
+        const b = other[i * 4 ..][0..3];
+        if (a[0] != b[2] or a[1] != b[1] or a[2] != b[0]) return error.WrongCopy;
+    }
     // The exact edges come back through the image of the last frame.
     _ = try h.eval(".c configure -edges exact; update");
     const exact = try t.allocator.dupe(u8, h.head.image(h.win).?.pixels);

@@ -55,6 +55,12 @@ pub const Back = struct {
     /// True when the device drew the last frame as parts (`cpu.partsScene`):
     /// `raw` and `raw_nodes` are that frame, and `quads` is not.
     parts: bool = false,
+    /// The memory of a screen of XRGB8888 that shows the window, of the
+    /// size of the frame, or null. The device then draws a frame of parts
+    /// straight into it, and no copy follows. The platform sets it.
+    screen: ?Image = null,
+    /// True when the last frame is in `screen` and not in `image`.
+    on_screen: bool = false,
     /// The count of drawn frames, and the damage of the last ones, by count.
     seq: u64 = 0,
     hist: [8]Damage = undefined,
@@ -86,6 +92,7 @@ pub const Back = struct {
             if (try b.drawParts(gpa, scene_in, atlas, patches)) |drawn| return drawn;
         } else if (b.parts) {
             b.parts = false;
+            b.on_screen = false;
             b.drop(gpa);
         }
         // A node that moves changes the quads that the damage compares.
@@ -190,13 +197,18 @@ pub const Back = struct {
             b.image = .{ .width = width, .height = height, .pixels = img };
             b.base = b.seq + 1;
         }
-        var out = b.image.?;
-        if (!cpu.partsScene(scene, atlas, &out)) {
-            // The image has no frame that the damage could start from.
+        const direct = if (b.screen) |s| s.width == width and s.height == height else false;
+        var out = if (direct) b.screen.? else b.image.?;
+        if (!cpu.partsScene(scene, atlas, &out, direct)) {
+            // The image has no frame that the damage could start from. A
+            // new image goes to the screen in whole (`base`).
             b.parts = false;
+            b.on_screen = false;
             b.drop(gpa);
             return null;
         }
+        if (b.on_screen and !direct) b.base = b.seq + 1;
+        b.on_screen = direct;
         b.parts = true;
         b.mapped = false;
         b.clear = scene.clear;
@@ -219,6 +231,7 @@ pub const Back = struct {
         const back = b.image orelse return .{ 0, 0 };
         const have = seen.*;
         seen.* = b.seq;
+        if (b.on_screen) return .{ 0, 0 };
         if (have == 0 or have < b.base or b.seq - have >= b.hist.len) return .{ 0, back.height };
         var lo: i32 = std.math.maxInt(i32);
         var hi: i32 = 0;
@@ -237,6 +250,11 @@ pub const Back = struct {
     pub fn copy(b: *const Back, dst: []u8, dst_seq: *u64, xbgr: bool) Damage {
         const back = b.image orelse return .{};
         var out: Damage = .{};
+        // The screen has the frame already.
+        if (b.on_screen) {
+            dst_seq.* = b.seq;
+            return out;
+        }
         const have = dst_seq.*;
         if (have != 0 and have >= b.base and b.seq - have < b.hist.len) {
             var k = have + 1;

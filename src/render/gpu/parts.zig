@@ -103,6 +103,9 @@ pub const Parts = struct {
     prims: std.ArrayList(Prim) = .empty,
     colors: std.ArrayList([4]u8) = .empty,
     clear: [4]u8 = .{ 0, 0, 0, 255 },
+    /// The image has the bytes blue, green, red of a pixel, as a screen
+    /// of XRGB8888, and not red, green, blue.
+    bgr: bool = false,
     /// The vertices that stay from frame to frame, and where those of each
     /// mesh are.
     kept: std.ArrayList(Vertex) = .empty,

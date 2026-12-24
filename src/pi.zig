@@ -194,6 +194,24 @@ const idle_us: i64 = 1000;
 /// The GPU device of the board, which `tclos::gpu` turns on and off.
 var gpu_dev: ?ztk.gpu.Device = null;
 
+/// The GPU draws a frame of triangles straight into a page of the screen
+/// (`tclos::gpu screen`). Off: into the back image, with a copy.
+var gpu_screen: bool = true;
+
+/// The framebuffer of the firmware, with its pages, and the page on the
+/// display. A frame of triangles goes into another page, and the display
+/// changes to it when the frame is whole, so it never shows a picture that
+/// the GPU still draws. The other frames go to the page on the display.
+var screen: pi.fb.Framebuffer = .{ .base = 0, .size = 0, .width = 0, .height = 0, .pitch = 0, .format = .xrgb8888, .pages = 0 };
+var front: u32 = 0;
+/// The changes of the page that the firmware did not take.
+var flips_failed: u32 = 0;
+
+/// The rows of the app in the page K.
+fn appRows(k: u32) []u8 {
+    return screen.page(k)[0 .. @as(usize, screen.pitch) * chrome_rows.y0];
+}
+
 /// The frame of the back image that the screen shows.
 var presented_seq: u64 = 0;
 
@@ -338,19 +356,33 @@ fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
     last_start = t0;
     const c0 = pi.probe.counters();
     const gpu0 = ztk.gpu.frames;
+    // The areas that changed go straight to a screen of the same layout,
+    // and the GPU draws a frame of triangles straight into it.
+    const same = fb.rotation == .r0 and fb.format == .xrgb8888 and fb.stride == fb.width * 4;
+    // The page for such a frame: not the one on the display, and not the
+    // one before it, which the display can still show until its next
+    // picture begins.
+    const flip = same and gpu_screen and screen.pages >= 3;
+    const next = (front + 1) % @max(screen.pages, 1);
+    Headless.screenTo(ctx, if (flip) appRows(next) else null, fb.width, fb.height);
     try window_target.draw(ctx, frame);
     const t1 = now();
-    // The areas that changed go straight to a screen of the same layout.
-    const same = fb.rotation == .r0 and fb.format == .xrgb8888 and fb.stride == fb.width * 4;
     // The dot stays on the screen through the copy (`dotRepair`).
     smokeLock();
-    if (same) {
-        _ = Headless.copyTo(ctx, fb.mem, fb.width, fb.height, &presented_seq);
+    const whole = flip and Headless.onScreen(ctx, &presented_seq);
+    if (whole) {
+        // The whole frame is in the page NEXT. The smoke goes on it
+        // (`smokeRepair`), and then the display gets the page.
+        front = next;
+        chrome_rows.mem = screen.page(next);
+    } else if (same) {
+        _ = Headless.copyTo(ctx, appRows(front), fb.width, fb.height, &presented_seq);
     } else if (Headless.drawn(ctx, &presented_seq)) |d| {
         const im = d.image;
         if (im.width == fb.width and im.height == fb.height and d.rows[1] > d.rows[0]) _ = fb.presentRows(im, d.rows[0], d.rows[1]);
     }
     smokeRepair();
+    if (whole and !pi.fb.show(front)) flips_failed +%= 1;
     smokeUnlock();
     const t2 = now();
     last_damage = Headless.lastDamage(ctx);
@@ -1295,14 +1327,15 @@ fn run() u32 {
     // boot makes the file.
     pi.osstore.openAtBoot(gpa);
     if (card_files.app) |z| app_zip = z;
-    const f = pi.fb.open(build_options.pi_width, build_options.pi_height) orelse return fail("no framebuffer");
+    const f = pi.fb.openPages(build_options.pi_width, build_options.pi_height, 3) orelse return fail("no framebuffer");
+    screen = f;
     // The firmware does not clear the buffer: black at once, so the screen
     // shows no white before the first frame.
     @memset(@as([*]volatile u8, @ptrFromInt(f.base))[0..f.size], 0);
     // The app gets the rows above the chrome of the OS (`chrome.zig`).
     const app_h = f.height - chrome.height;
     pi_fb.buffer = .{ .base = f.base, .size = @as(usize, f.pitch) * app_h, .width = f.width, .height = app_h, .pitch = f.pitch, .xrgb = f.format == .xrgb8888 };
-    chrome_rows = .{ .mem = @as([*]u8, @ptrFromInt(f.base))[0..f.size], .pitch = f.pitch, .width = f.width, .y0 = app_h };
+    chrome_rows = .{ .mem = f.page(0), .pitch = f.pitch, .width = f.width, .y0 = app_h };
     screen_h = f.height;
     chrome.init(gpa);
     fb = fbdev.Fbdev.open(gpa, "pi", .r0, &pi_fb.host) catch |e| return fail(@errorName(e));
@@ -1514,7 +1547,7 @@ fn cardProgress() pi.bootfile.Progress {
             var b: [24]u8 = undefined;
             const t = std.fmt.bufPrint(&b, "card {d}%", .{@as(u32, @intFromFloat(k * 100))}) catch "card";
             const c = chrome_rows;
-            chrome.draw(c.mem, c.pitch, c.width, c.y0, build_options.pi_label, .off, .{ .text = t, .done = k }, &.{}, &.{});
+            for (0..screen.pages) |pg| chrome.draw(screen.page(@intCast(pg)), c.pitch, c.width, c.y0, build_options.pi_label, .off, .{ .text = t, .done = k }, &.{}, &.{});
         }
     }.f };
 }
@@ -1551,7 +1584,8 @@ fn drawChrome() void {
     // The LED goes by the worst gap: a stutter is what a viewer sees.
     const led: chrome.Led = if (l.total == 0 or worst <= 25) .on else if (worst <= 50) .off else .stop;
     const c = chrome_rows;
-    chrome.draw(c.mem, c.pitch, c.width, c.y0, build_options.pi_label, led, task(), &.{
+    // The strip is in each page: the display changes between them.
+    for (0..screen.pages) |pg| chrome.draw(screen.page(@intCast(pg)), c.pitch, c.width, c.y0, build_options.pi_label, led, task(), &.{
         .{ .key = "FPS", .value = v[0], .slot = 2 },
         .{ .key = "MAX", .value = max_ms, .slot = 4 },
         .{ .value = "ms" },
@@ -1706,13 +1740,18 @@ fn cmdPublish(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
 /// not, and gives the state; `blendtest` compares the float math of the
 /// QPU with the blend of the CPU. A test of the cost of the GPU path on the board.
 fn cmdGpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    if (argv.len > 3) return i.wrongArgs("tclos::gpu ?on|off|blendtest|reset|kinds ?MASK??");
+    if (argv.len > 3) return i.wrongArgs("tclos::gpu ?on|off|blendtest|reset|kinds ?MASK?|screen ?0|1??");
     if (argv.len >= 2 and std.mem.eql(u8, try i.str(argv[1]), "kinds")) {
         // The kinds of primitive that a frame may send to the GPU.
         if (argv.len == 3) ztk.cpu.gpu_kinds = @intFromFloat(std.math.clamp(try i.real(argv[2]), 0, 0xffff_ffff));
         return .{ .str = try std.fmt.allocPrint(i.alloc(), "{d}", .{ztk.cpu.gpu_kinds}) };
     }
-    if (argv.len == 3) return i.wrongArgs("tclos::gpu ?on|off|blendtest|reset|kinds ?MASK??");
+    if (argv.len >= 2 and std.mem.eql(u8, try i.str(argv[1]), "screen")) {
+        // A frame of triangles goes straight to the screen, or by a copy.
+        if (argv.len == 3) gpu_screen = (try i.real(argv[2])) != 0;
+        return .{ .str = try std.fmt.allocPrint(i.alloc(), "{d} pages {d} failed {d}", .{ @intFromBool(gpu_screen), screen.pages, flips_failed }) };
+    }
+    if (argv.len == 3) return i.wrongArgs("tclos::gpu ?on|off|blendtest|reset|kinds ?MASK?|screen ?0|1??");
     if (argv.len == 2) {
         const w = try i.str(argv[1]);
         if (std.mem.eql(u8, w, "reset")) {

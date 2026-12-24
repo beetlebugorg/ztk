@@ -109,6 +109,9 @@ comptime {
 /// The kept vertices that went to memory already.
 var clean: struct { ptr: usize = 0, round: u32 = 0, len: usize = 0 } = .{};
 
+/// The colors of the meshes for a screen.
+var turned: [parts.max_colors][4]u8 = undefined;
+
 /// The most parts of one scene.
 const max_parts = 1024;
 var scene_parts: [max_parts]v3d.Part = undefined;
@@ -116,7 +119,15 @@ var scene_parts: [max_parts]v3d.Part = undefined;
 fn scene(_: ?*anyopaque, out: Image, p: *const parts.Parts) bool {
     if (p.list.items.len > max_parts or p.prims.items.len > items.len) return false;
     const ln = v3d.lanes();
-    const sh: [4]u32 = .{ ln[0], ln[1], ln[2], ln[3] };
+    // For a screen of XRGB8888, red and blue change their places.
+    const sh: [4]u32 = if (p.bgr) .{ ln[2], ln[1], ln[0], ln[3] } else .{ ln[0], ln[1], ln[2], ln[3] };
+    var clear = p.clear;
+    var colors = p.colors.items;
+    if (p.bgr) {
+        clear = .{ clear[2], clear[1], clear[0], clear[3] };
+        for (p.colors.items, turned[0..p.colors.items.len]) |c, *o| o.* = .{ c[2], c[1], c[0], c[3] };
+        colors = turned[0..p.colors.items.len];
+    }
     for (p.prims.items, 0..) |*x, i| {
         const nu = rprim.uniforms(x, Bus{}, sh, 0, &unis[i]);
         items[i] = .{ .rect = .{ x.x0, x.y0, x.x1, x.y1 }, .program = @backingInt(x.kind), .uniforms = unis[i][0..nu] };
@@ -152,7 +163,7 @@ fn scene(_: ?*anyopaque, out: Image, p: *const parts.Parts) bool {
     v3d.cleanRange(@intFromPtr(kept.ptr) + have * @sizeOf(v3d.Vertex), (kept.len - have) * @sizeOf(v3d.Vertex));
     clean = .{ .ptr = @intFromPtr(kept.ptr), .round = p.kept_round, .len = kept.len };
     v3d.cleanRange(@intFromPtr(pictures.ptr), pictures.len * @sizeOf(v3d.PictureVertex));
-    return v3d.drawScene(@intFromPtr(out.pixels.ptr), out.width, out.height, &.{ .clear = p.clear, .colors = p.colors.items, .parts = scene_parts[0..p.list.items.len] });
+    return v3d.drawScene(@intFromPtr(out.pixels.ptr), out.width, out.height, &.{ .clear = clear, .colors = colors, .parts = scene_parts[0..p.list.items.len] });
 }
 
 fn bits(n: u16) u32 {

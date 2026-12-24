@@ -1245,7 +1245,25 @@ pub const Headless = struct {
         const surf: *Surface = @ptrCast(@alignCast(ctx));
         const im = surf.back.image orelse return false;
         if (im.width != w or im.height != h) return false;
+        // A frame that left the screen for the image goes there in whole.
         _ = surf.back.copy(dst, seen, false);
+        return true;
+    }
+
+    /// The memory of the screen that shows the target `ctx`, as XRGB8888,
+    /// or null: a frame that a device draws as parts then goes straight
+    /// there (`cpuframe.Back.screen`), and `copyTo` copies nothing for it.
+    pub fn screenTo(ctx: *anyopaque, dst: ?[]u8, w: u32, h: u32) void {
+        const surf: *Surface = @ptrCast(@alignCast(ctx));
+        surf.back.screen = if (dst) |d| .{ .width = w, .height = h, .pixels = d } else null;
+    }
+
+    /// True when the target `ctx` has a frame in the memory of `screenTo`
+    /// that is newer than `seen.*`, and records it there.
+    pub fn onScreen(ctx: *anyopaque, seen: *u64) bool {
+        const surf: *Surface = @ptrCast(@alignCast(ctx));
+        if (!surf.back.on_screen or surf.back.seq == seen.*) return false;
+        seen.* = surf.back.seq;
         return true;
     }
 
