@@ -324,14 +324,18 @@ var window_target: ztk.render_thread.Target = undefined;
 /// sooner waits, so the board draws no frame that the screen cannot show.
 const frame_us: i64 = 16_667;
 var last_shown: i64 = 0;
+/// The start of the last draw. The pace counts from there: from its end,
+/// each frame would wait the whole period again, also a late one.
+var last_start: i64 = 0;
 /// The longest gap between two shown frames since the chrome last read
 /// it: what a viewer sees as a stutter.
 var gap_max: i64 = 0;
 
 fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
-    const early = last_shown + frame_us - now();
+    const early = last_start + frame_us - now();
     if (early > 0) pi.smp.rest(early);
     const t0 = now();
+    last_start = t0;
     const c0 = pi.probe.counters();
     const gpu0 = ztk.gpu.frames;
     try window_target.draw(ctx, frame);
