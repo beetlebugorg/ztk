@@ -751,6 +751,17 @@ proc land::prune {cache limit} {
     emptyManifests $cache
 }
 
+# Deletes PATH.old-PID, which a rename of PATH left behind when its process
+# stopped before the delete: du of the cache never counts it, and nobody
+# else deletes it. The folder of a process that still runs stays.
+proc land::dropOld {path} {
+    foreach old [glob -nocomplain -directory [file dirname $path] -- "[file tail $path].old-*"] {
+        if {[regexp {\.old-(\d+)$} $old - pid] && ($pid == [pid] || ![alive $pid])} {
+            catch {file delete -force $old}
+        }
+    }
+}
+
 # The Zig cache of the builds in the worktree `wt`.
 proc land::localCache {wt} {
     if {[info exists ::env(ZIG_LOCAL_CACHE_DIR)] && $::env(ZIG_LOCAL_CACHE_DIR) ne ""} {return $::env(ZIG_LOCAL_CACHE_DIR)}
@@ -761,6 +772,7 @@ proc land::localCache {wt} {
 # sees all of the old manifests or none of them.
 proc land::emptyManifests {cache} {
     set h [file join $cache h]
+    dropOld $h
     if {![file isdirectory $h]} return
     set old $h.old-[pid]
     file rename $h $old

@@ -338,6 +338,14 @@ rename land::realFile file
 check "prune: no manifest while an output goes" $::hAtDelete {}
 check "prune: the oldest outputs go, h/ stays and is empty" [list [lmap d [glob -nocomplain -directory [file join $zc o] *] {file tail $d}] [glob -nocomplain -directory [file join $zc h] *] [file isdirectory [file join $zc h]]] {c {} 1}
 
+# An emptying of h/ that stopped between its rename and its delete left
+# h.old-PID of a process that is gone. The next emptying deletes it.
+set gone 999999
+while {[land::alive $gone]} {incr gone}
+file mkdir [file join $zc h.old-$gone x]
+land::emptyManifests $zc
+check "emptyManifests: the old h/ of one that stopped goes" [glob -nocomplain -tails -directory $zc h.old-*] {}
+
 # The full run of a pass: one branch with -handoff, none with -only fast.
 set o [dict create only "" limit 0]
 set ::land::handoff ""
