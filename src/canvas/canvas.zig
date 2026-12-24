@@ -1102,7 +1102,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const idx_first = b.scene.mesh_idx.items.len;
     if (retain) _ = try b.pushNode(0, 0, world_clip);
     ret.loose.clearRetainingCapacity();
-    b.clip = item_clip;
+    const old_clips = b.setClip(item_clip);
     var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa };
     const fr = app.anim_frame;
     const now = if (fr) |f| f.time_us else 0;
@@ -1139,7 +1139,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         }
     }
     if (cands == null) d.spatial.want = in_view * 8 < d.order.count;
-    b.clip = world_clip;
+    b.restoreClips(old_clips);
     if (retain) {
         b.popNode();
         ret.paints +%= 1;

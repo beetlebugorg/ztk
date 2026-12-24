@@ -1409,7 +1409,7 @@ pub fn buildScaled(gpa: std.mem.Allocator, s: *Scene, k: f32, by_hand: bool) !vo
         s.nodes.items[n].s = k;
         // The clip of the items in the node is in its own units, as the
         // canvas gives it: the view, not the target at scale 1.
-        b.clip = .{ 20, 16, 150, 88 };
+        _ = b.setClip(.{ 20, 16, 150, 88 });
     }
     try b.shadow(.{ .x = 40, .y = 30, .w = 60, .h = 40 }, .{ 6, 6, 6, 6 }, .{ .dy = 4, .blur = 8, .color = c(0x000000, 100) });
     try b.box(.{ .x = 40, .y = 30, .w = 60, .h = 40 }, .{ .fill = c(0x3366cc, 255), .fill2 = c(0x99ccff, 255), .radii = .{ 6, 6, 6, 6 }, .border = .{ 2, 2, 2, 2 }, .border_color = c(0x112244, 255) });
