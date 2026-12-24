@@ -32,10 +32,22 @@ The first step, green now in `tools/test/land-workflow.tcl`:
 
 - A branch on the newest main fast-forwards. Main becomes the tip exactly,
   with the author's subject, author, and signature. No merge commit.
-- A branch on an older base runs its checks, then the lander asks the author
-  to bring it onto the newest main. It does not land on the old base.
+- A branch on an older base can not fast-forward, so the lander asks for a
+  rebase at once, before the first check, not after a 40 minute run. A
+  branch that conflicts with main is on an older base too, so the same
+  answer comes, and the rebase surfaces the conflict for the author.
+- A branch that merges main into itself gets the same answer: rebase your
+  own commits in place of a merge of main. A merge of two of our own
+  branches stays allowed.
 - Main that moves during the checks asks for the same rebase, with no retry
   and no merge: a moved main is not a fast-forward.
+- While a full check runs, the fast lane waits, code and text alike
+  (`land::fullInFlight`, fail closed). A fast land in that time moves main
+  under the 40 minute run and throws it away. A fast branch waits at most
+  one full run, then lands. The green-tree memory (step 2) makes the wait
+  short.
+- A branch that only needs the newest main has not failed: the lander says
+  so in the log and the record (the hub), and writes nothing on the issue.
 - Two branches pushed together land one at a time. The lander moves main to
   the first tip and asks the author to bring the second onto the new main.
   There is no stack and no merge.

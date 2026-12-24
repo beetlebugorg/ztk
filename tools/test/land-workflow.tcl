@@ -148,15 +148,15 @@ check "fast, old base: the words" [has $out "bring land/b-old onto the newest ma
 check "fast, old base: the branch stays, in the file failed" [list [heads] [failedList]] [list b-old $tip]
 
 # 2. A branch whose base is an old main changed a file that main also
-# changed, with no conflict. The checks of the areas run, then the lander
-# asks the author to rebase: it makes no merge (ztk#2568).
+# changed. It is not a fast-forward, so the lander asks the author to rebase
+# at once, before the first check, and makes no merge (ztk#2568).
 reset
 set old [mainSha]
 toMain "Change the top of long" [list src/long.zig [string map [list "// line 0\n" "// top\n"] $long]]
 set tip [branch land/c-full [list src/long.zig "$long// end\n"] $old]
 lassign [land -watch -once] rc out
 check "full: exit code" $rc 1
-check "full: the checks of core still run" [runs $out] [list [list full $core]]
+check "full: no check runs before the refusal" [runs $out] {}
 check "full: it does not land" [has [g show [mainSha]:src/long.zig] "// end"] 0
 check "full: the words" [has $out "bring land/c-full onto the newest main"] 1
 check "full: the branch stays, in the file failed" [list [heads] [failedList]] [list c-full $tip]
@@ -221,7 +221,9 @@ lassign [land -full -watch -once] rc out
 unset env(ZTK_LAND_FAKE_FAIL)
 check "fails on main too: it lands" [list $rc [onMain src/onmain.zig]] {0 1}
 
-# 4. A conflict: the branch and main change the same line.
+# 4. A branch that conflicts with main is on an old base, so it is not a
+# fast-forward: the lander asks for a rebase before any merge, and the
+# rebase surfaces the conflict for the author (ztk#2568).
 reset
 set old [mainSha]
 set base [toMain "a on main" [list src/a.zig "// main\n"]]
@@ -229,8 +231,8 @@ set tip [branch land/i-conflict [list src/a.zig "// branch\n"] $old]
 set h [file join $tmp h-conflict]
 lassign [land -watch -once -handoff $h] rc out
 set e [lindex [events $h] 0]
-check "conflict: the result" [dict get [lindex $e 2] result] conflict
-check "conflict: the words" [has [lindex $e 3] "does not merge with main: a conflict in src/a.zig."] 1
+check "conflict: the result" [dict get [lindex $e 2] result] refuse
+check "conflict: the words" [has [lindex $e 3] "bring land/i-conflict onto the newest main"] 1
 lassign [land -publish $h] rc out
 check "conflict: main stays" [mainSha] $base
 check "conflict: the branch stays, in the file failed" [list [heads] [failedList]] [list i-conflict $tip]
@@ -245,7 +247,7 @@ foreach {mode flags names} [list build {} {build} full {-full} $core] {
     after 1100
     set t2 [branch land/k-two-$mode [list src/two-$mode.zig "// 2\n"]]
     lassign [land {*}$flags -watch -once] rc out
-    check "stack $mode: a run for each branch" [runs $out] [list [list $mode $names] [list $mode $names]]
+    check "stack $mode: one run, the second refuses before its check" [runs $out] [list [list $mode $names]]
     check "stack $mode: the first lands, the second waits" [list $rc [onMain src/one-$mode.zig] [onMain src/two-$mode.zig] [heads]] [list 1 1 0 k-two-$mode]
     check "stack $mode: main is the first tip, no merge" [list [mainSha] [parents [mainSha]]] [list $t1 $base]
     check "stack $mode: the second is asked to rebase" [has $out "bring land/k-two-$mode onto the newest main"] 1
@@ -349,6 +351,52 @@ check "unsigned: exit code" $rc 1
 check "unsigned: the reason" [has $out "no valid signature: [string range $tip 0 9] (unsigned)"] 1
 check "unsigned: main stays" [mainSha] $base
 check "unsigned: the branch stays, in the file failed" [list [heads] [failedList]] [list s-unsigned $tip]
+
+# 8. While a full check is in flight (ZTK_LAND_FULL=1) the fast lane waits,
+# code and text alike. It does not move main under the full run. The branch
+# stays, with no "failed" on it. A full run lands anyway.
+reset
+set env(ZTK_LAND_FULL) 1
+set tip [branch land/t-fastcode [list src/fc.zig "// fc\n"]]
+lassign [land -watch -once] rc out
+check "hold: a full in flight holds the fast code land" [onMain src/fc.zig] 0
+check "hold: the branch waits, not failed" [list $rc [heads] [failedList]] [list 0 t-fastcode {}]
+check "hold: the words" [has $out "a full check is in flight"] 1
+reset
+branch land/u-text [list docs/dev/note2.md "# n\n"]
+lassign [land -watch -once] rc out
+check "hold: text waits too" [list [onMain docs/dev/note2.md] [heads]] {0 u-text}
+reset
+branch land/v-deep [list build.zig "// v\n"]
+lassign [land -full -watch -once] rc out
+check "hold: the full run lands anyway" [onMain build.zig] 1
+set env(ZTK_LAND_FULL) 0
+reset
+branch land/w-fast [list src/wf.zig "// wf\n"]
+lassign [land -watch -once] rc out
+check "hold: with no full in flight, the fast land lands" [onMain src/wf.zig] 1
+unset env(ZTK_LAND_FULL)
+
+# 9. A branch that merges main into itself: the lander asks for a rebase in
+# place of the merge, before any check (ztk#2568).
+reset
+set old [mainSha]
+toMain "Main moved for the merge-main test" [list src/mm.zig "// mm\n"]
+set main [mainSha]
+g fetch -q origin
+g checkout -q -B work $old
+wfile $wc/src/mmw.zig "// mmw\n"
+g add -A
+g commit -q -m "Change mergemain"
+g merge -q --no-ff -m "Merge main into mergemain" $main
+g push -q -f origin work:refs/heads/land/x-mergemain
+g fetch -q origin
+set tip [g rev-parse origin/land/x-mergemain]
+lassign [land -watch -once] rc out
+check "merge-main: it refuses" [list $rc [onMain src/mmw.zig]] {1 0}
+check "merge-main: no check runs" [runs $out] {}
+check "merge-main: the words" [has $out "merges main into itself"] 1
+check "merge-main: the branch stays" [heads] x-mergemain
 
 file delete -force $tmp
 puts "land-workflow: $passes passed, $fails failed"

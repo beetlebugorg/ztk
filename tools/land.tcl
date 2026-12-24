@@ -365,8 +365,62 @@ proc land::unsignedWords {list} {
     return "a commit has no valid signature: [join [lmap u $list {string cat [string range [lindex $u 0] 0 9] " (" [lindex $u 1] ")"}] {, }]. Its author signs it (./sign setup NAME FOLDER in agent-identity, then git commit --amend or git rebase --exec), and pushes the branch again"
 }
 
-# Runs the checks in the worktree, one line for each. Gives a list of
-# {name state seconds note}.
+# The id of a run whose full CHECK has not finished, "" when none runs, or
+# "unknown" when GitHub can not be asked. The fast lane calls it before it
+# moves main: a full check runs a branch against its base for up to 40
+# minutes, and a fast land in that time moves main under it, so the full run
+# is thrown away and starts again on a tip no memory knows (ztk#2568). A
+# test sets ZTK_LAND_FULL. Off GitHub, or with no gh, it returns "", so a
+# hand run lands as before. An error returns "unknown", and the fast lane
+# waits (fail closed): a fast land is then only slower, never a lost run.
+proc land::fullInFlight {} {
+    if {[info exists ::env(ZTK_LAND_FULL)]} {return [expr {$::env(ZTK_LAND_FULL) ne "0" ? "test" : ""}]}
+    if {![info exists ::env(GITHUB_ACTIONS)] || [auto_execok gh] eq ""} {return ""}
+    if {[catch {
+        set runs [exec gh api "repos/{owner}/{repo}/actions/workflows/land.yml/runs?per_page=15" \
+            --jq {.workflow_runs[] | select(.status != "completed") | .id}]
+        set hit ""
+        foreach id [split $runs \n] {
+            if {$id eq ""} continue
+            # The full check job is "Check the branches land/* (a full run)";
+            # the publish job "Push and comment (a full run)" is not it.
+            set live [exec gh api "repos/{owner}/{repo}/actions/runs/$id/jobs" \
+                --jq {.jobs[] | select(.status != "completed") | .name}]
+            foreach name [split $live \n] {if {[string match {Check *(a full run)} $name]} {set hit $id}}
+        }
+        set hit
+    } res]} {
+        puts "land: cannot tell if a full run is in flight ($res): the fast lane waits (fail closed)"
+        return unknown
+    }
+    return $hit
+}
+
+# "" when the branch (one item) can move main forward onto BASE: the tip has
+# BASE below it, and no commit between them merges main in place of a
+# rebase. Else a sentence for the author. Asked before the first check, so a
+# branch that is not on the newest main hears it at once, not after a 40
+# minute run (ztk#2568).
+proc land::landable {items base} {
+    if {[llength $items] != 1} {
+        return "a stack does not land as one any more: push [names $items] one branch at a time, each on the newest main"
+    }
+    set item [lindex $items 0]
+    set tip [dict get $item commit]
+    if {[catch {git merge-base --is-ancestor $base $tip}]} {
+        return "bring [dict get $item ref] onto the newest main [string range $base 0 9], sign your commits, and push land/ again"
+    }
+    foreach c [split [git rev-list --merges $base..$tip] \n] {
+        if {$c eq ""} continue
+        foreach p [split [git log -1 --format=%P $c] " "] {
+            if {![catch {git merge-base --is-ancestor $p $base}]} {
+                return "[dict get $item ref] merges main into itself ([string range $c 0 9]): rebase your own commits, in place of a merge of main, and push land/ again"
+            }
+        }
+    }
+    return ""
+}
+
 # The lander makes no commit. Main moves forward to the branch tip (a
 # fast-forward), so main gets only the commits of the people who did the
 # work, with their own signature, and github-actions authors nothing. The
@@ -389,7 +443,17 @@ proc land::forward {wt items base} {
         return -code error -errorcode {LAND FORWARD} \
             "the tip of [dict get $item ref] is not the tree the checks saw: rebase on the newest main, sign, and push land/ again"
     }
-    exec git -C $wt push -q origin $tip:refs/heads/main 2>@1
+    if {[catch {exec git -C $wt push -q origin $tip:refs/heads/main 2>@1} err]} {
+        # A change in .github/workflows/ can not be pushed to main by some
+        # job tokens (GitHub refuses it), and the 403 says nothing useful.
+        # Name it, so a person lands it from a host with a key (ztk#2568).
+        foreach f [split [git diff --name-only $base $tip] \n] {
+            if {[string match .github/workflows/* $f]} {
+                return -code error -errorcode {LAND FORWARD} "[dict get $item ref] changes a workflow file ($f): the job token may not push that to main. Land it from a host with a key, or ask an owner"
+            }
+        }
+        return -code error "push of [dict get $item ref] failed: $err"
+    }
     return $tip
 }
 
@@ -413,6 +477,8 @@ proc land::fakeFail {name} {
     return ""
 }
 
+# Runs the checks in the worktree, one line for each. Gives a list of
+# {name state seconds note}.
 proc land::runChecks {wt names wrap logs {stop {}}} {
     variable checks
     set out {}
@@ -834,6 +900,7 @@ proc land::attempt {items o mode} {
         conflict {event "END ztk $id FAILED rebase $mins"}
         moved {event "END ztk $id FAILED main-moved $mins"}
         refuse {event "END ztk $id REFUSED bring-onto-main $mins"}
+        wait {event "END ztk $id WAIT full-in-flight $mins"}
         limit {event "END ztk $id FAILED limit $mins"}
         default {
             set bad [lmap r [dict get $out rows] {if {[lindex $r 1] ne "fail" || [lindex $r 0] in [dict get $out onMain]} continue; lindex $r 0}]
@@ -849,6 +916,13 @@ proc land::attemptRuns {items o mode} {
     set wt [file join [workRoot] ztk-land]
     set logs [file join $dir logs]
     set out [dict create result moved rows {} onMain {} unknown {} base "" sha ""]
+    # Ask before the first check: a tip that has not the newest main below
+    # it, or that merges main in place of a rebase, can not move main
+    # forward, so the author hears it at once, not after a 40 minute run
+    # (ztk#2568).
+    git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+    set why [landable $items [git rev-parse origin/main]]
+    if {$why ne ""} {return [dict replace $out result refuse index 0 message $why kind rebase]}
     for {set try 1} {$try <= $tries} {incr try} {
         if {[catch {prepare $wt $items} base opts]} {
             set ec [dict get $opts -errorcode]
@@ -931,12 +1005,22 @@ proc land::attemptRuns {items o mode} {
         # author to bring the branch onto the newest main (ztk#2568). No
         # retry: a moved main is not a fast-forward, so a second run of the
         # same tip does not change it.
+        # While a full check runs, the fast lane waits: a fast land moves
+        # main under the full run and throws its 40 minutes away (ztk#2568).
+        # The branch stays and lands once the full run ends.
+        if {$mode eq "build"} {
+            set holder [fullInFlight]
+            if {$holder ne ""} {
+                puts "land: [names $items]: a full check is in flight (run $holder): the fast land waits for the next full run"
+                return [dict replace $out result wait]
+            }
+        }
         if {[git rev-parse origin/main] ne $base} {
             return [dict replace $out result refuse index 0 message \
-                "bring [dict get [lindex $items 0] ref] onto the newest main [string range [git rev-parse origin/main] 0 9], sign your commits, and push land/ again"]
+                "bring [dict get [lindex $items 0] ref] onto the newest main [string range [git rev-parse origin/main] 0 9], sign your commits, and push land/ again" kind rebase]
         }
         if {[catch {forward $wt $items $base} sha opts]} {
-            if {[dict get $opts -errorcode] eq {LAND FORWARD}} {return [dict replace $out result refuse index 0 message $sha]}
+            if {[dict get $opts -errorcode] eq {LAND FORWARD}} {return [dict replace $out result refuse index 0 message $sha kind rebase]}
             puts "land: no push: $sha"
             return $out
         }
@@ -982,15 +1066,26 @@ proc land::sayOnCommit {sha text} {
 }
 
 proc land::refused {item res why} {
+    set kind [expr {[dict exists $res kind] ? [dict get $res kind] : "fail"}]
     if {$::land::handoff ne ""} {
         lappend ::land::events [list refused $item $res $why]
         set ::land::bad 1
-        puts "land: [dict get $item ref] failed: $why (handoff)"
+        puts "land: [dict get $item ref] [expr {$kind eq "rebase" ? "needs the newest main" : "failed"}]: $why (handoff)"
         return
     }
     set dir [file join [gitdir] ztk-land]
     set commit [dict get $item commit]
     set base [git rev-parse origin/main]
+    set ::land::bad 1
+    if {!$::land::quiet} {addLine [file join $dir failed] $commit}
+    # A branch that only needs the newest main has not failed: the lander
+    # says so in the log and the record (the hub reads the record), and
+    # writes nothing on the issue, since it comes several times a day
+    # (ztk#2568).
+    if {$kind eq "rebase"} {
+        puts "land: [dict get $item ref] needs the newest main: $why"
+        return
+    }
     set bad [lmap r [dict get $res rows] {if {[lindex $r 1] ne "fail" || [lindex $r 0] in [dict get $res onMain]} continue; lindex $r 0}]
     set text "The land of `[dict get $item ref]` ([string range $commit 0 9]) failed on main [string range $base 0 9]: $why"
     if {[llength $bad]} {append text " ([join $bad {, }])"}
@@ -1001,8 +1096,6 @@ proc land::refused {item res why} {
     # A branch that names no issue gets the reason on its tip commit, so
     # its author sees why it waits.
     if {![dict size $issues] && !$::land::quiet} {sayOnCommit $commit $text}
-    set ::land::bad 1
-    if {!$::land::quiet} {addLine [file join $dir failed] $commit}
     puts "land: [dict get $item ref] failed: $why[expr {[llength $bad] ? " ([join $bad {, }])" : ""}]"
 }
 
@@ -1020,6 +1113,7 @@ proc land::stack {items o {mode full}} {
         handoff {handed $items $res $mode $secs}
         dry {puts "land: [names $items] passed[expr {$mode eq "build" ? " the fast path" : ""}] (-dry: no push)"}
         refuse {refused [lindex $items 0] $res [dict get $res message]}
+        wait {puts "land: [names $items]: a full check is in flight: the fast land waits for the next full run"}
         conflict {
             set i [dict get $res index]
             refused [lindex $items $i] $res [dict get $res message]
@@ -1113,8 +1207,18 @@ proc land::publish {hdir} {
                     puts "land: [names $items]: $why: no push"
                     continue
                 }
+                # While a full check runs, the fast lane waits: a fast land
+                # moves main under the full run and throws it away (ztk#2568).
+                # The branch stays and lands once the full run ends.
+                if {$mode eq "build"} {
+                    set holder [fullInFlight]
+                    if {$holder ne ""} {
+                        puts "land: [names $items]: a full check is in flight (run $holder): the fast land waits for the next full run"
+                        continue
+                    }
+                }
                 if {[git rev-parse origin/main] ne $base} {
-                    refused [lindex $items 0] $res \
+                    refused [lindex $items 0] [dict replace $res kind rebase] \
                         "bring [dict get [lindex $items 0] ref] onto the newest main [string range [git rev-parse origin/main] 0 9], sign your commits, and push land/ again"
                     continue
                 }
@@ -1142,7 +1246,7 @@ proc land::publish {hdir} {
                 if {$bad} continue
                 if {[catch {forward $wt $items $base} sha opts]} {
                     if {[dict get $opts -errorcode] eq {LAND FORWARD}} {
-                        refused [lindex $items 0] $res $sha
+                        refused [lindex $items 0] [dict replace $res kind rebase] $sha
                     } else {
                         puts "land: no push of [names $items]: $sha"
                     }
