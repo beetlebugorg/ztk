@@ -769,3 +769,28 @@ test "style: a state of a parent restyles its children only when a rule reaches 
     h.app.restyle();
     try t.expectEqual(before + 1, h.app.styles.compute_calls);
 }
+
+test "class: a class that changes nothing asks for no frame" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {.warn { background: #ff0000; }}; frame .f -width 40 -height 30; pack .f; ztk::class .f add warn; update");
+    const before = h.app.frames;
+    // An app that says the state again at each tick, as a clock does.
+    _ = try h.eval("ztk::class .f add warn; ztk::class .f remove calm; ztk::class .f set warn; update");
+    try t.expectEqual(before, h.app.frames);
+    try t.expectEqualStrings("warn", try h.eval("ztk::class .f"));
+    // A real change draws, in each of the three forms.
+    _ = try h.eval("ztk::class .f remove warn; update");
+    try t.expectEqual(before + 1, h.app.frames);
+    _ = try h.eval("ztk::class .f add warn; update");
+    try t.expectEqual(before + 2, h.app.frames);
+    _ = try h.eval("ztk::class .f set; update");
+    try t.expectEqual(before + 3, h.app.frames);
+    _ = try h.eval("ztk::class .f set warn calm; update");
+    try t.expectEqual(before + 4, h.app.frames);
+    // The same names in another order are another list.
+    _ = try h.eval("ztk::class .f set calm warn; update");
+    try t.expectEqual(before + 5, h.app.frames);
+    try t.expectEqualStrings("calm warn", try h.eval("ztk::class .f"));
+}
