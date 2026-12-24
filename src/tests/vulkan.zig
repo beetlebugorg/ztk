@@ -931,6 +931,20 @@ test "vulkan: a texture that another device drew shows each pixel with no copy" 
         // Two textures were enough here, and each is imported once.
         try t.expectEqual(@as(usize, 2), v.exts.items.len);
 
+        // A renderer that starts anew, as after the app was in the background,
+        // shows the picture that is there.
+        {
+            const again = open() orelse return error.SkipZigTest;
+            defer again.deinit();
+            const place = try again.createOffscreen(w, h);
+            defer again.destroyTarget(place);
+            again.setTarget(place);
+            again.syncExternals(&rs);
+            try again.draw(&s, &rs);
+            try again.readPixels(place, &got);
+            try t.expectEqualSlices(u8, want.pixels, got.pixels);
+        }
+
         // The program goes to pixels, which free the imports.
         @memset(want.pixels, 255);
         for (0..w * h) |i| want.pixels[i * 4] = 90;
