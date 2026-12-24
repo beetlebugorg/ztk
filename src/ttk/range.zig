@@ -157,8 +157,10 @@ pub const progress_class = ttk.ordered9(ttk.derive(progress_base, "ttk::progress
 
 const Data = struct {
     var_name: []u8 = &.{},
-    /// The ease of the determinate bar: the shown value at the start, and the time.
+    /// The ease of the determinate bar: the shown value at the start, the
+    /// value that it goes to, and the time.
     anim_from: f64 = 0,
+    anim_to: f64 = 0,
     anim_start: i64 = 0,
     moving: bool = false,
     /// The timing of the ease: the transition of `min-width` of the part
@@ -229,12 +231,19 @@ fn indeterminate(w: *const Widget) bool {
     return v == .word and v.word == 1;
 }
 
-/// Starts the ease of the bar from the value that it shows now.
-fn startMove(w: *Widget, old: f64) void {
+/// Starts the ease of the bar to its value, from the value that it shows
+/// now. A bar that is not on the screen takes its value at once.
+fn startMove(w: *Widget) void {
     const d = data(w);
+    const from = if (d.moving) shownValue(w) else d.anim_to;
+    const to = dbl(w, "-value");
+    const same = to == d.anim_to;
+    d.anim_to = to;
     if (indeterminate(w) and d.running) return;
-    if (!anim.reduced(w.app) and !indeterminate(w)) {
-        d.anim_from = if (d.moving) shownValue(w) else old;
+    if (!w.mapped or indeterminate(w) or anim.reduced(w.app)) {
+        d.moving = false;
+    } else if (!same) {
+        d.anim_from = from;
         d.anim_start = w.app.platform.nowUs();
         d.moving = true;
         const bar = w.app.styles.compute(w, "bar", &w.style, w.app.env);
@@ -246,10 +255,9 @@ fn startMove(w: *Widget, old: f64) void {
 
 /// Sets the value from a number, and writes the variable.
 fn setValue(w: *Widget, v: f64) ztcl.Error!void {
-    const old = dbl(w, "-value");
     const text = try options.formatDouble(w.app.it.alloc(), v);
     try options.store(w, options.index(w, "-value"), text, .{ .double = v });
-    startMove(w, old);
+    startMove(w);
     const d = data(w);
     if (d.var_name.len > 0) try varlink.write(w, d.var_name, text);
 }
@@ -279,9 +287,8 @@ fn readVariable(w: *Widget) ztcl.Error!void {
         return;
     };
     w.state.invalid = false;
-    const old = dbl(w, "-value");
     try options.store(w, options.index(w, "-value"), t, .{ .double = v });
-    startMove(w, old);
+    startMove(w);
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
@@ -293,6 +300,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             try varlink.rename(w, &d.var_name, w.opts[i].text, progress_trace);
             if (w.alive() and d.var_name.len > 0) try readVariable(w);
         } else if (std.mem.eql(u8, name, "-value")) {
+            startMove(w);
             if (d.var_name.len > 0) try varlink.write(w, d.var_name, w.opts[i].text);
         }
     }
@@ -301,8 +309,8 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
 /// The value that the bar shows now: the value, or a point of its ease.
 pub fn shownValue(w: *Widget) f64 {
     const d = data(w);
-    const v = dbl(w, "-value");
-    if (!d.moving) return v;
+    if (!d.moving) return dbl(w, "-value");
+    const v = d.anim_to;
     const since = w.app.platform.nowUs() - d.anim_start;
     const move_us = d.move.totalUs();
     if (since >= move_us) {

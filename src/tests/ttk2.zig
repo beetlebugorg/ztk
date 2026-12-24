@@ -203,6 +203,58 @@ test "ttk2: the list fades in, a close starts from the shown point, and the bar 
     try t.expectEqual(@as(f64, 50), @import("../ttk/range.zig").shownValue(pb));
 }
 
+test "ttk2: a progress bar glides to a new -value from the place that it shows (ztk#2577)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    const shownValue = @import("../ttk/range.zig").shownValue;
+    // A new bar shows its value at once.
+    _ = try h.eval("ttk::progressbar .pb -value 20; ttk::progressbar .pv -variable ::v; pack .pb .pv; update");
+    const pb = h.app.find(".pb").?;
+    try t.expectEqual(@as(f64, 20), shownValue(pb));
+    _ = try h.eval(".pb configure -value 60");
+    try t.expectEqual(@as(f64, 20), shownValue(pb));
+    h.head.advance(60);
+    try h.update();
+    const mid = shownValue(pb);
+    try t.expect(mid > 25 and mid < 59);
+    // A new value on the way starts at the place that shows, with no leap.
+    _ = try h.eval(".pb configure -value 100");
+    try t.expectApproxEqAbs(mid, shownValue(pb), 0.01);
+    // The same value again does not start the glide again.
+    h.head.advance(150);
+    try h.update();
+    _ = try h.eval(".pb configure -value 100");
+    h.head.advance(60);
+    try h.update();
+    try t.expectEqual(@as(f64, 100), shownValue(pb));
+    // The linked variable gives the same glide.
+    _ = try h.eval("set ::v 50");
+    const pv = h.app.find(".pv").?;
+    h.head.advance(60);
+    try h.update();
+    try t.expect(shownValue(pv) > 5 and shownValue(pv) < 49);
+}
+
+test "ttk2: a running progress bar moves on after another widget changes (ztk#2576)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("ttk::label .a -text one; ttk::progressbar .q -mode indeterminate -length 260; pack .a .q; update; .q start; update");
+    for (0..3) |i| {
+        h.head.advance(100);
+        const one = try t.allocator.dupe(u8, try h.eval("ztk::snapshot .q"));
+        defer t.allocator.free(one);
+        h.head.advance(100);
+        const two = try h.eval("ztk::snapshot .q");
+        t.expect(!std.mem.eql(u8, one, two)) catch |e| {
+            std.debug.print("the bar stands still after {d} changes of the label\n", .{i});
+            return e;
+        };
+        _ = try h.eval(".a configure -text \"two[incr ::n]\"; update");
+    }
+}
+
 // The shadow of the slider goes out of the box of the scale, so the paint
 // clip of the scale takes it: the halo of a pressed slider is round, not
 // cut at the top and the bottom of the box (ztk#1314).
