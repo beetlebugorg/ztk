@@ -236,7 +236,7 @@ test "style: a width media query that changes the width of the window comes to a
         \\frame .a -width 100 -height 10; frame .b -width 400 -height 10; ztk::class .b add wide
         \\pack .a .b; update; update
     );
-    try t.expectEqualStrings("1", try h.eval("winfo ismapped .a"));
+    try t.expectEqualStrings("1 1", try h.eval("list [winfo ismapped .a] [expr {[winfo width .] in {100 400}}]"));
 }
 
 test "style: pointer coarse follows the touch screen of the backend" {
