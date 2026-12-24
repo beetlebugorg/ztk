@@ -95,7 +95,7 @@ The first form runs in any Tcl. The second form needs the ztk that you built. A 
 | File | What it does |
 |---|---|
 | `release-tag.tcl`, `release-build.tcl`, `release-runtimes.tcl` | Tag a release, build its archives, and build its runtimes. |
-| `release-sign.tcl`, `runtime-sign.zig`, `release-verify.zig` | Sign a release, and check the signature before a publish. |
+| `release-sign.tcl`, `release-publish.tcl`, `release-draft.tcl`, `runtime-sign.zig`, `release-verify.zig` | Sign the draft of a release, and check the signature and publish it. |
 | `runtimes-check.tcl` | Installs the runtimes of a dry run as a user does. |
 | `libztk-kit.tcl`, `kitpaths.tcl` | Build the SDK of a target, and check the paths in its macOS libraries. |
 | `pe-imports.tcl` | Checks the DLLs that a Windows program loads at its start. |

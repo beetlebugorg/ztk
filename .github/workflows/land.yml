@@ -16,9 +16,10 @@ concurrency:
 # starts on a main that the fast lane has yet to move.
 # - fast: the branches whose files main did not change since their base,
 #   with a compile only (-only fast).
-# - full: one other branch, with the checks of its areas, for at most 40
-#   minutes (-only full -limit 40). A branch past the limit gets the
-#   comment "rebase it on main, and it lands by the fast path".
+# - full: one other branch, with the checks of its areas, for at most 60
+#   minutes (-only full -limit 60). A branch past the limit gets the
+#   comment that a non-deep branch takes the fast path once main moves,
+#   and a deep branch lands only when the full run fits the limit.
 # Each publish job saves the state of the lander (.git/ztk-land) whole. The
 # jobs run in a row, never at once, so no line of the state is lost.
 #
@@ -222,7 +223,7 @@ jobs:
           git config user.email jeremy.collins@beetlebug.org
           mkdir -p "$DEV_WORKTREES" handoff
           start=$(date +%s)
-          tclsh tools/land.tcl -watch -once -handoff handoff -only full -limit 40
+          tclsh tools/land.tcl -watch -once -handoff handoff -only full -limit 60
           echo "check pass: $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

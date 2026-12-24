@@ -23,9 +23,10 @@ name: release
 #
 # Each tag, also vX.Y.Z-alpha and vX.Y.Z-beta, makes a DRAFT release. The
 # workflow holds no signing key and no token for another repository. The
-# owner runs tools/release-sign.tcl VERSION: it checks the files, signs
-# SHA256SUMS and the manifest of the runtimes, and publishes the draft. The
-# publish starts npm.yml, which checks the signature. The Homebrew tap
+# owner runs tools/release-sign.tcl VERSION, which checks the files and
+# signs SHA256SUMS and the manifest of the runtimes, and then approves the
+# run (the environment `release`). The job publish checks the signatures
+# and publishes the draft, and the job npm starts npm.yml. The Homebrew tap
 # updates when the owner starts its workflow. docs/dev/release.md has the
 # steps.
 on:
@@ -57,7 +58,7 @@ env:
 # The jobs run at the same time: the tests, one job for each target of the
 # program and of the runtimes, and the runtimes of iOS. Each uploads its
 # files as an artifact. The check of the Linux program reads the archive
-# of x86_64-linux-musl. publish needs each job, so a failure in any of
+# of x86_64-linux-musl. draft needs each job, so a failure in any of
 # them stops the release.
 jobs:
   # The version of the files: the tag with no v. A dry run can take a
@@ -98,6 +99,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -134,6 +136,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -248,6 +251,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -304,6 +308,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Install glslc, zip, and tclsh
         run: |
           grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update
@@ -344,6 +349,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -378,6 +384,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -401,8 +408,8 @@ jobs:
 
   # A run by hand from a branch never publishes, so a test of this file
   # on a branch cannot change a release.
-  publish:
-    name: Release
+  draft:
+    name: Draft release
     if: ${{ !inputs.dry_run && (github.event_name == 'push' || github.ref == 'refs/heads/main') }}
     needs: [test, build, check-linux, runtimes, runtimes-ios, libztk]
     runs-on: ubuntu-latest
@@ -440,6 +447,7 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
       - name: Run zig one more time after a crash of zig itself (ztcl#1119)
         if: runner.os != 'Windows'
         shell: bash
@@ -465,12 +473,18 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
-      - name: Release
+      # The files of a public release never change: the step stops when the
+      # release is not a draft.
+      - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null); then
+            if [ "$draft" != true ]; then
+              echo "::error::the release $TAG is public: its files do not change. Make a new version."
+              exit 1
+            fi
             gh release upload "$TAG" dist/* --clobber
           else
             # The release text starts with the files that most people
@@ -501,6 +515,51 @@ jobs:
         with:
           name: dist
           path: dist/*
+
+  # The run waits here, up to 30 days, until the owner approves the
+  # environment `release`. After "Approve", the draft goes public only with
+  # the signatures of the owner. A run by hand has no publish: the files
+  # need the attestation of the push of the tag.
+  publish:
+    name: Publish
+    needs: draft
+    if: ${{ !cancelled() && needs.draft.result == 'success' && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      # The rules of the environment.
+      actions: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/setup-zig
+        with:
+          version: ${{ env.ZIG_VERSION }}
+          use-cache: "false"
+      - name: Check the signatures of the owner and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          command -v tclsh > /dev/null || sudo apt-get install -y -qq tcl > /dev/null
+          tclsh tools/release-publish.tcl "${TAG#v}" "$(git rev-parse HEAD)"
+
+  # GitHub starts no workflow for a release that the token of a run
+  # publishes, so this job starts npm.yml.
+  npm:
+    name: Start the npm package
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run npm.yml -R "$GITHUB_REPOSITORY" --ref "$TAG" -f tag="$TAG"
 
   # The manifests are an artifact of the run. A person sends them to
   # microsoft/winget-pkgs: docs/dev/release.md has the steps.

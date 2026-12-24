@@ -41,7 +41,8 @@ touch panel needs one.
   - `variants`: for each key, the list of characters of a long press,
     such as `e` to `é è ê ë`;
   - `dead`: the dead keys of the layout and the table of each, such as
-    `^` then `e` to `ê`;
+    `^` then `e` to `ê`. A record lists the small letters of the two,
+    and the capitals come from them at compile time;
   - `case`: `script` (the case rules of Unicode for the script) or
     `none` (a script with no case).
 - Step 1 ships en-US (QWERTY), de (QWERTZ), fr (AZERTY), es, a Nordic
@@ -52,7 +53,7 @@ touch panel needs one.
 - `ztk::keyboard define NAME RECORD` adds a layout from a script.
 - The default language follows the locale: `msgcat::mclocale`, else
   `LANG`. `-languages` sets the list. A globe key goes to the next
-  language of the list. `ztk::keyboard language ?NAME?` reads or sets
+  language of the list, and a list with one language has no globe key. `ztk::keyboard language ?NAME?` reads or sets
   the language.
 - A number pad is the default for a spinbox and for an entry with
   `-inputmode numeric`. `ztk::keyboard layout WIDGET NAME` selects the

@@ -1067,7 +1067,9 @@ pub const Builder = struct {
         const vis = intersect(rect, b.clip);
         if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
         const src = rs.image(rs.ctx, name) orelse return;
-        _ = try b.imageTiles(rs.atlas, src, rect, st.opacity * opacity, st.nearest);
+        const refused = rs.atlas.images.refused;
+        const done = try b.imageTiles(rs.atlas, src, rect, st.opacity * opacity, st.nearest);
+        if (!done and rs.atlas.images.refused != refused) rs.atlas.images_dropped +%= 1;
     }
 
     /// Adds an image stretched to `rect` in device pixels. An image that
@@ -1279,7 +1281,10 @@ pub const Builder = struct {
                 else => return,
             };
             defer b.gpa.free(img.pixels);
-            break :blk (try atlas.image(p.key, img.width, img.height, img.pixels)) orelse return;
+            break :blk (try atlas.image(p.key, img.width, img.height, img.pixels)) orelse {
+                atlas.images_dropped +%= 1;
+                return;
+            };
         };
         const rect = [4]f32{ @round(ox + g.x + p.x), @round(baseline + g.y + p.y), @round(p.w), @round(p.h) };
         const vis = intersect(rect, b.clip);
@@ -1316,7 +1321,10 @@ pub const Builder = struct {
                 else => return,
             }) orelse return;
             defer b.gpa.free(px);
-            break :blk (try atlas.image(key, cbox.w, cbox.h, px)) orelse return;
+            break :blk (try atlas.image(key, cbox.w, cbox.h, px)) orelse {
+                atlas.images_dropped +%= 1;
+                return;
+            };
         };
         const rect = [4]f32{ @round(ox + g.x) + @as(f32, @floatFromInt(cbox.left)), baseline + g.y + @as(f32, @floatFromInt(cbox.top)), @floatFromInt(cbox.w), @floatFromInt(cbox.h) };
         const vis = intersect(rect, b.clip);

@@ -134,6 +134,39 @@ await wait(600);
 await value("window.ztk.redraw(), 1");
 const still = await value("window.dmg");
 expect("a frame with no change draws nothing", still.length > 0 && still.every((n) => n === 0), still);
+// 24 pictures of 256 by 256 at a zoom: the image page grows past its 1024
+// rows (ztk#2573), and the texture of the renderer with it. Each picture has
+// a color of its own, and its center must have it.
+await tcl(`.c delete all; .c configure -zoom 0.25
+for {set i 0} {$i < 24} {incr i} {
+    image create photo grow$i -width 256 -height 256
+    grow$i put [format #%02x%02x80 [expr {$i * 10}] [expr {250 - $i * 10}]] -to 0 0 256 256
+    .c create image [expr {$i % 6 * 256}] [expr {$i / 6 * 256}] -image grow$i -anchor nw
+}
+update`);
+await settle();
+const rows = await value("window.ztk.exports.ztk_image_rows()");
+expect("the image page grows for 24 pictures", rows > 1024, rows);
+const at = await tcl("list [winfo rootx .c] [winfo rooty .c]");
+const wrong = await value(`(async () => {
+  const [cx, cy] = ${JSON.stringify(at)}.split(" ").map(Number);
+  const z = window.ztk;
+  const img = new Image();
+  img.src = z.snapshot();
+  await img.decode();
+  const c = new OffscreenCanvas(img.width, img.height);
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, 0);
+  const out = [];
+  for (let i = 0; i < 24; i++) {
+    const [r, gr, b] = g.getImageData(cx + (i % 6) * 64 + 32, cy + Math.floor(i / 6) * 64 + 32, 1, 1).data;
+    if (Math.abs(r - i * 10) > 8 || Math.abs(gr - 250 + i * 10) > 8 || Math.abs(b - 128) > 8) out.push([i, r, gr, b]);
+  }
+  return out;
+})()`);
+expect("each of the 24 pictures has its color", wrong?.length === 0, wrong);
+const d24 = await differ();
+expect("24 pictures: the canvas equals a full draw", d24 === 0, d24);
 clearTimeout(timer);
 child.kill();
 process.exit(ok ? 0 : 1);

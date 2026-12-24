@@ -1,0 +1,1 @@
+- **The outline of a widget stays below a widget that lies above it.** With `outline` in a style, the line was drawn over a panel that `raise` or `place` put on top. It still shows over a neighbor at the same level, such as a label next to an entry with the focus.

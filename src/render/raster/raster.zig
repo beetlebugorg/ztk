@@ -115,7 +115,7 @@ pub const Image = struct {
 };
 
 /// The pages of the atlas: the coverage of the glyphs, one byte for each
-/// texel, and the RGBA images. A side of a page is `size` texels.
+/// texel, and the RGBA images. A row of a page is `size` texels.
 pub const Pages = struct {
     glyphs: []const u8 = &.{},
     images: []const u8 = &.{},
@@ -127,6 +127,11 @@ pub const Pages = struct {
     mesh_idx: []const u32 = &.{},
     /// The external images, for the quads of kind `ext`.
     exts: []const Ext = &.{},
+
+    /// The image page: `size` texels in a row, and as many rows as it has.
+    pub fn imageTex(p: Pages) Tex {
+        return .{ .pixels = p.images, .w = p.size, .h = if (p.size == 0) 0 else p.images.len / (p.size * 4) };
+    }
 
     pub fn ext(p: Pages, id: u32) ?Tex {
         for (p.exts) |e| if (e.id == id) return .{ .pixels = e.pixels[0 .. @as(usize, e.w) * e.h * 4], .w = e.w, .h = e.h, .edge = true };
@@ -1898,7 +1903,7 @@ fn drawFloat(comptime alpha: bool, q: *const Quad, pages: Pages, out: Image) voi
         .box => drawBox(alpha, q, out),
         .shadow => drawShadow(alpha, q, out),
         .glyph => if (pages.glyphs.len > 0) drawGlyph(alpha, q, pages, out),
-        .image => if (pages.images.len > 0) drawImage(alpha, q, .{ .pixels = pages.images, .w = pages.size, .h = pages.size }, out),
+        .image => if (pages.images.len > 0) drawImage(alpha, q, pages.imageTex(), out),
         .ext => if (pages.ext(q.mesh[0])) |e| drawImage(alpha, q, e, out),
         .hole => drawHole(q, out),
         .mesh => if (pages.mesh_idx.len > 0) drawMesh(alpha, q, pages, out),
@@ -2116,7 +2121,7 @@ fn mappedPixel(comptime alpha: bool, q: *const Quad, pages: Pages, dst: []u8, px
             const tex: Tex = if (q.kind == @backingInt(Kind.ext))
                 (pages.ext(q.mesh[0]) orelse return)
             else
-                .{ .pixels = pages.images, .w = pages.size, .h = pages.size };
+                pages.imageTex();
             if (tex.pixels.len == 0 or tex.w < 2 or tex.h < 2) return;
             if (px < q.rect[0] or py < q.rect[1] or px >= q.rect[0] + q.rect[2] or py >= q.rect[1] + q.rect[3]) return;
             const c = texelAt(q, tex, px, py);

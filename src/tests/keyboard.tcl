@@ -73,6 +73,41 @@ ztk::keyboard level base
 foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "dead"} { tap {*}[center $k]; break } }
 foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "e"} { tap {*}[center $k]; break } }
 ok dead-key {[.e get] eq "ê"}
+# The dead key joins with a capital too (ztk#2579).
+ztk::keyboard language es
+ztk::keyboard level base
+.e delete 0 end
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "dead"} { tap {*}[center $k]; break } }
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "shift"} { tap {*}[center $k]; break } }
+foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "E"} { tap {*}[center $k]; break } }
+ok dead-key-capital {[.e get] eq "É"}
+# The shift of one letter ends with the dead key ¨ of the shift level, and
+# caps lock stays (ztk#2579).
+foreach {taps letter want} {1 u ü 2 U Ü} {
+    ztk::keyboard level base
+    .e delete 0 end
+    ztk::clock set [expr {[ztk::clock get] + 1000}]
+    for {set i 0} {$i < $taps} {incr i} {
+        foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "shift"} { tap {*}[center $k]; break } }
+    }
+    foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "¨"} { tap {*}[center $k]; break } }
+    foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq $letter} { tap {*}[center $k]; break } }
+    ok "dead-key-shift $want" {[.e get] eq $want}
+}
+ztk::keyboard level base
+
+# The globe key is there only with another language to go to, and the
+# space bar takes its room (ztk#2580).
+proc widthOf {kind} { foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq $kind} { return [lindex $k 4] } }; return 0 }
+ztk::keyboard configure -languages {fr de}
+set narrow [widthOf space]
+ok globe-two {[widthOf globe] > 0}
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "globe"} { tap {*}[center $k]; break } }
+ok globe-next {[ztk::keyboard language] eq "de"}
+foreach list {fr {fr fr} {en-US en_AU}} {
+    ztk::keyboard configure -languages $list
+    ok "globe-one $list" {[widthOf globe] == 0 && [widthOf space] > $narrow}
+}
 
 proc tapText {t} { foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "text" && [lindex $k 1] eq $t} { tap {*}[center $k]; return } } }
 
@@ -151,6 +186,25 @@ lassign [lindex $vs 0] vt vx vy vw vh
 ztk::inject . touch up 1 [expr {$vx + $vw/2}] [expr {$vy + $vh/2}]
 update
 ok long-press {[.e get] eq "é"}
+
+# A long press on a capital types the capital with its accent (ztk#2579).
+ztk::keyboard language es
+ztk::keyboard level shift
+.e delete 0 end
+foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "A"} { set ek $k; break } }
+lassign [center $ek] cx cy
+ztk::inject . touch down 1 $cx $cy
+ztk::clock set [expr {[ztk::clock get] + 600}]
+ztk::inject . touch move 1 $cx [expr {$cy - 1}]
+update
+set vs [ztk::keyboard variants]
+if {[llength $vs]} {
+    lassign [lindex $vs 0] vt vx vy vw vh
+    ztk::inject . touch up 1 [expr {$vx + $vw/2}] [expr {$vy + $vh/2}]
+} else { ztk::inject . touch up 1 2 2 }
+update
+ok long-press-capital {[.e get] eq "Á"}
+ztk::keyboard language en-US
 
 # The forms of ztk#2429 follow the size of the window.
 proc form {} { dict get [ztk::keyboard state] form }
