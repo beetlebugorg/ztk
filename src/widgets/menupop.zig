@@ -379,6 +379,12 @@ pub fn handleEvent(app: *App, ev: event.Event) bool {
     const win = ev.window() orelse return false;
     for (ps.ghosts[0..ps.ng]) |*p| if (p.win == win) {
         if (ev == .frame) refresh(app, p, p.abs, true);
+        // The finger that closed the menu goes up on the ghost: its gesture ends.
+        if (ev == .touch and (ev.touch.phase == .ended or ev.touch.phase == .cancelled)) if (p.spec.top.alive()) if (app.winOf(p.spec.top)) |tw| {
+            var t = retarget(ev, tw, p.abs).touch;
+            t.phase = .cancelled;
+            app.finger(t, p.spec.top);
+        };
         return true;
     };
     const k = for (ps.live[0..ps.n], 0..) |p, i| {
