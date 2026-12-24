@@ -292,8 +292,31 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     };
     if (argv.len < 3) return it.wrongArgs("wm option window ?arg ...?");
     const path = try it.str(argv[2]);
-    const w = app.find(path) orelse return options.badWindow(it, path);
+    const w = app.find(path) orelse blk: {
+        // In a <Destroy> binding, a toplevel still answers and takes a
+        // title, as in Tk. The other changes need a living window.
+        const asks = argv.len == 3 and !for ([_][]const u8{ "deiconify", "forget", "iconify", "manage", "withdraw" }) |n| {
+            if (eq(name, n)) break true;
+        } else false;
+        if (asks or eq(name, "title")) if (app.lookup(path)) |x| break :blk x;
+        return options.badWindow(it, path);
+    };
     return wmOn(w, name, argv[3..]);
+}
+
+/// `::ztk::priv::appname NAME`: the name of the app after `tk appname`. It
+/// is the title of the main window until the program sets one.
+pub fn cmdAppName(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 2) return it.wrongArgs("::ztk::priv::appname name");
+    const app = App.of(it);
+    const copy = try app.gpa.dupe(u8, try it.str(argv[1]));
+    app.gpa.free(app.app_name);
+    app.app_name = copy;
+    const w = app.root orelse return Value.empty;
+    if (app.wmOf(w).title_set) return Value.empty;
+    if (app.winOf(w)) |win| app.platform.vtable.setTitle(app.platform.ptr, win, copy);
+    w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+    return Value.empty;
 }
 
 /// `wm NAME W ARGS...` with the full name of the subcommand: the core of
