@@ -529,6 +529,9 @@ pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
         while (it.next()) |word| {
             if (n == max_keys) break;
             const k = layouts.parse(word);
+            // With no other language the space bar takes the room of the
+            // globe key (ztk#2580).
+            if (k == .globe and nextLayout(app) == null) continue;
             out[n] = .{ .key = k, .r = .{ .x = 0, .y = 0, .w = 0, .h = kh } };
             total += weight(k);
             n += 1;
@@ -962,27 +965,28 @@ fn typeText(app: *App, win: *plat.Window, text: []const u8) void {
     if (!s.caps) s.shifted = false;
 }
 
+/// The layout that the globe key goes to: the next one of `-languages`
+/// that is not the layout in use, or null.
+fn nextLayout(app: *App) ?*const layouts.Layout {
+    const langs = app.osk.langs.items;
+    if (langs.len < 2) return null;
+    const cur = current(app);
+    var i: usize = 0;
+    while (i < langs.len and layouts.find(langs[i]) != cur) i += 1;
+    for (1..langs.len + 1) |step| {
+        const l = layouts.find(langs[(i + step) % langs.len]) orelse continue;
+        if (l != cur) return l;
+    }
+    return null;
+}
+
 fn nextLanguage(app: *App) void {
     const s = &app.osk;
     s.shifted = false;
     s.dead = null;
     s.hangul = .{};
     s.reading_n = 0;
-    if (s.langs.items.len < 2) return;
-    const cur = current(app);
-    var i: usize = 0;
-    while (i < s.langs.items.len) : (i += 1) {
-        const l = layouts.find(s.langs.items[i]) orelse continue;
-        if (l == cur) break;
-    }
-    var step: usize = 1;
-    while (step <= s.langs.items.len) : (step += 1) {
-        const name = s.langs.items[(i + step) % s.langs.items.len];
-        if (layouts.find(name)) |l| {
-            s.cur = l;
-            return;
-        }
-    }
+    if (nextLayout(app)) |l| s.cur = l;
 }
 
 fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
