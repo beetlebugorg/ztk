@@ -3337,19 +3337,10 @@ pub const Wayland = struct {
         }
     }
 
-    fn sceneHash(scene: *const Scene, atlas: *const Atlas) u64 {
-        var h = std.hash.Wyhash.init(0);
-        h.update(std.mem.sliceAsBytes(scene.quads.items));
-        h.update(std.mem.sliceAsBytes(scene.nodes.items));
-        h.update(std.mem.asBytes(&scene.clear));
-        h.update(std.mem.asBytes(&[4]u32{ scene.width, scene.height, atlas.generation, atlas.images.generation }));
-        return h.final();
-    }
-
     /// Draws one frame with Vulkan into a dma-buf and commits it. A scene
     /// that equals the last one commits no buffer.
     fn drawGpu(w: *Wayland, v: *vulkan.Vulkan, win: *Window, scene: *const Scene) !void {
-        const h = sceneHash(scene, &w.atlas);
+        const h = renderer.frameHash(scene, &w.atlas);
         if (h == w.scene_hash and w.ack_serial == 0) return;
         const b = try w.gpuBufferFor(v, scene.width, scene.height);
         v.setTarget(b.target);
