@@ -3610,7 +3610,7 @@ pub const Wayland = struct {
             const ev = &list.items[i];
             if (ev.window() != win) {
                 i += 1;
-            } else if (ev.* == .touch and ev.touch.phase == .ended and w.window != null) {
+            } else if (ev.* == .touch and (ev.touch.phase == .ended or ev.touch.phase == .cancelled) and w.window != null) {
                 ev.touch.window = w.window.?;
                 ev.touch.phase = .cancelled;
                 i += 1;
