@@ -2066,7 +2066,9 @@ pub const Vulkan = struct {
         const r1 = host.nowUs();
         v.stats.upload_us = r1 - r0;
         v.stats.quad_bytes = need;
-        try v.growImagePage(atlas.images.rowCount());
+        // With no memory for it, the draw goes on with the rows that the
+        // image has, as with Metal and D3D12 (`syncAtlas`).
+        v.growImagePage(atlas.images.rowCount()) catch {};
         v.copyExtBuffers();
         try v.begin();
         if (v.query_pool != null) {
