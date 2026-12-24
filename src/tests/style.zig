@@ -724,3 +724,48 @@ test "style: a class of a parent changes its children, also when the parent stay
     try t.expectEqualStrings("1 1", try h.eval("ztk::class . add wide; update; sizes"));
     try t.expectEqualStrings("0 0", try h.eval("ztk::class . remove wide; update; sizes"));
 }
+
+test "style: a state of a parent restyles its children only when a rule reaches them" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    :root { --size: 20px; }
+        \\    Frame.big:hover { --size: 60px; }
+        \\    Frame.row:hover Label { font-size: 60px; }
+        \\    Label { font-size: var(--size); }
+        \\}
+        \\foreach f {none row big} {
+        \\    frame .$f; frame .$f.g; ztk::class .$f add $f
+        \\    for {set i 0} {$i < 20} {incr i} { label .$f.g.$i -text Ay; pack .$f.g.$i }
+        \\    pack .$f.g; pack .$f
+        \\}
+        \\update
+        \\proc big f { expr {[winfo reqheight .$f.g.7] > 50} }
+    );
+    const state: @import("../widget.zig").Dirty = .{ .style = true, .measure = false, .layout = false, .paint = true };
+    for ([_][]const u8{ ".none", ".row", ".big" }, [_]bool{ false, true, true }) |name, reaches| {
+        for ([_]bool{ true, false }) |on| {
+            const w = h.app.find(name).?;
+            w.state.hover = on;
+            w.invalidate(state);
+            const before = h.app.styles.compute_calls;
+            h.app.restyle();
+            const n = h.app.styles.compute_calls - before;
+            // The frame, the frame inside it, and the 20 labels.
+            if (reaches) try t.expect(n >= 22) else try t.expectEqual(@as(u64, 1), n);
+            try h.update();
+            var buf: [32]u8 = undefined;
+            const big = try h.eval(try std.fmt.bufPrint(&buf, "big {s}", .{name[1..]}));
+            try t.expectEqualStrings(if (reaches and on) "1" else "0", big);
+        }
+    }
+    // The window has a variable of its own, and it stays the same.
+    const root = h.app.root.?;
+    root.state.hover = true;
+    root.invalidate(state);
+    const before = h.app.styles.compute_calls;
+    h.app.restyle();
+    try t.expectEqual(before + 1, h.app.styles.compute_calls);
+}
