@@ -414,6 +414,21 @@ test "compact: vwait in a loop of a script waits in place" {
     try t.expectEqualStrings("foreach1 foreach1 for1 while1 lmap1 if1 window0 window0 top1", try h.eval("set log"));
 }
 
+// The main script does not run through `Interp.evalTop`, which sets the forms
+// of the release. So 010 was eight there, and ten in each callback.
+test "the main script reads a number as a callback does" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    try h.app.runScript(
+        \\set log [list [expr {010 + 0}] [expr {08 + 1}]]
+        \\after 0 {lappend log [expr {010 + 0}] [expr {08 + 1}]; set ::done 1}
+        \\vwait ::done
+    );
+    try t.expectEqualStrings("10 9 10 9", try h.eval("set log"));
+}
+
 test "compact: vwait in a body or a proc still waits in place" {
     var h: Harness = undefined;
     try h.init();
