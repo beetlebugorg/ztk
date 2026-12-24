@@ -385,6 +385,7 @@ fn outlineIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.R
         .smooth = style.corner_smooth,
         .step = style.corner_step,
         .opacity = style.opacity,
+        .outside = true,
     });
 }
 
@@ -959,7 +960,7 @@ pub fn styledBox(b: *scene.Builder, r: geom.Rect, style: *const Style) !void {
         var rr: [4]f32 = undefined;
         for (rad, 0..) |v, i| rr[i] = @max(v + @as(f32, @floatFromInt(grow)), 0);
         const ow = style.outline_width;
-        try b.box(.{ .x = r.x - grow, .y = r.y - grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{ .border = .{ ow, ow, ow, ow }, .border_color = style.outline_color, .radii = rr, .opacity = style.opacity });
+        try b.box(.{ .x = r.x - grow, .y = r.y - grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{ .border = .{ ow, ow, ow, ow }, .border_color = style.outline_color, .radii = rr, .opacity = style.opacity, .outside = true });
     }
 }
 

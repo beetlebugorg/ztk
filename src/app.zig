@@ -1527,9 +1527,10 @@ pub const App = struct {
 
     /// Paints a widget and its children. The children are clipped to the
     /// box of the widget, as a window of Tk is. A focus outline or a shadow
-    /// (`paint.overflow`) is drawn outside the box of its widget, so a
-    /// child gets the box grown by the reach of its subtree (`reach`),
-    /// inside the clip of the widget itself: the outline of an entry flush
+    /// (`paint.overflow`) is drawn outside the box of its widget, so it has
+    /// a clip of its own (`Builder.wide`): the box grown by the reach of
+    /// the subtree of the child (`reach`), inside that clip of the widget
+    /// itself. All else of the child stays in the box (ztk#2578). The outline of an entry flush
     /// with the edge of its frame shows on each side, also when that frame
     /// is flush with its own parent. A class whose children scroll with its
     /// content (`clips_children`) keeps each child inside its box.
@@ -1553,15 +1554,15 @@ pub const App = struct {
             break :blk true;
         } else false;
         defer if (mapped) b.popTransform();
-        const outer = b.clip;
+        const outer = b.wide;
         const ov = paint.reach(w, &w.style);
         b.pushClip(.{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
         defer b.popClip();
         // A widget outside the clip draws no pixel, and its children are
         // inside it, so the paint skips it. A child that reaches out of
-        // its parent (a shadow or a focus outline) gets its own wider clip
+        // its parent (a shadow or a focus outline) gets a wider clip for it
         // below, so the check uses the reach of the subtree.
-        if (b.clip[2] <= 0 or b.clip[3] <= 0) {
+        if (b.wide[2] <= 0 or b.wide[3] <= 0) {
             if (reach(w) <= ov) return;
         }
         app.paint_count += 1;
@@ -1583,13 +1584,26 @@ pub const App = struct {
                 try app.paintNode(c, b);
                 continue;
             }
-            b.pushClipIn(outer, .{ .x = -cov, .y = -cov, .w = w.geom.w + 2 * cov, .h = w.geom.h + 2 * cov });
+            b.pushWide(outer, roomOf(w, c, cov));
             defer b.popClip();
             try app.paintNode(c, b);
         };
         try app.raiseOutlines(w, b, outer, &rings, w.children.items.len);
         if (w.class.overlay) |f| try f(w, b);
         if (w.container_data != null) try flex_mod.paintThumbs(w, b);
+    }
+
+    /// The room of the shadows and the outlines of the child `c` in `w`:
+    /// the box of `w`, grown by `out`. At an edge that the child itself
+    /// goes past, the box ends the child, and its shadow and outline end
+    /// there too: the shadow lies under the whole child, so it would show
+    /// there in place of the child (ztk#2578).
+    fn roomOf(w: *const widget.Widget, c: *const widget.Widget, out: i32) geom.Rect {
+        const l = if (c.geom.x < 0) 0 else out;
+        const t = if (c.geom.y < 0) 0 else out;
+        const r = if (c.geom.x + c.geom.w > w.geom.w) 0 else out;
+        const b = if (c.geom.y + c.geom.h > w.geom.h) 0 else out;
+        return .{ .x = -l, .y = -t, .w = w.geom.w + l + r, .h = w.geom.h + t + b };
     }
 
     /// The outlines that `raiseOutlines` paints again.
@@ -1643,7 +1657,7 @@ pub const App = struct {
             const c = w.children.items[r.child];
             const s = anim.shown(app, c);
             const ov = paint.overflow(s);
-            b.pushClipIn(outer, .{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
+            b.pushWide(outer, roomOf(w, c, ov));
             defer b.popClip();
             b.pushOffset(c.geom.x, c.geom.y);
             defer b.popOffset();
@@ -1789,6 +1803,7 @@ pub const App = struct {
             .epoch = app.atlas.epoch(),
             .images = app.images.generation,
             .clip = .{ b.clip[0] - o[0], b.clip[1] - o[1], b.clip[2], b.clip[3] },
+            .wide = .{ b.wide[0] - o[0], b.wide[1] - o[1], b.wide[2], b.wide[3] },
             .cull = b.cull,
             .class = if (w.class.paint_key) |k| k(w) else 0,
         };

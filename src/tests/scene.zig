@@ -1377,7 +1377,7 @@ test "record: a node, a clip of the parent, a picture, or a mesh paint breaks a 
     b.record = &rec;
     try b.box(.{ .x = 0, .y = 0, .w = 4, .h = 4 }, .{ .fill = c(0xff0000, 255) });
     try t.expect(!rec.broken);
-    b.pushClipIn(b.clip, .{ .x = 0, .y = 0, .w = 10, .h = 10 });
+    b.pushWide(b.wide, .{ .x = 0, .y = 0, .w = 10, .h = 10 });
     b.popClip();
     try t.expect(rec.broken);
     rec.clear();
