@@ -398,6 +398,16 @@ check "merge-main: no check runs" [runs $out] {}
 check "merge-main: the words" [has $out "merges main into itself"] 1
 check "merge-main: the branch stays" [heads] x-mergemain
 
+# 10. land.yml runs one at a time, and its jobs run in a row: the whole
+# workflow has one concurrency group, no job has its own, and check-full
+# needs publish-fast, so the full check takes the main the fast push left
+# (ztk#2568).
+set yml [readFile [file join [file dirname [info script]] .. .. .github workflows land.yml]]
+check "workflow: a concurrency group at the top" [regexp -line {^concurrency:$} $yml] 1
+check "workflow: the group is ztk-land" [regexp -line {^  group: ztk-land$} $yml] 1
+check "workflow: no per-job concurrency group" [regexp {group: ztk-land-} $yml] 0
+check "workflow: check-full needs publish-fast" [regexp {needs: \[waits, publish-fast\]} $yml] 1
+
 file delete -force $tmp
 puts "land-workflow: $passes passed, $fails failed"
 exit [expr {$fails > 0}]

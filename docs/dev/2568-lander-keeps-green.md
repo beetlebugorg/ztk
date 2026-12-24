@@ -41,13 +41,14 @@ The first step, green now in `tools/test/land-workflow.tcl`:
   branches stays allowed.
 - Main that moves during the checks asks for the same rebase, with no retry
   and no merge: a moved main is not a fast-forward.
-- While a full check runs, the fast lane waits, code and text alike
-  (`land::fullInFlight`, fail closed). A fast land in that time moves main
-  under the 40 minute run and throws it away. A fast branch waits at most
-  one full run, then lands. The green-tree memory (step 2) makes the wait
-  short.
-- A branch that only needs the newest main has not failed: the lander says
-  so in the log and the record (the hub), and writes nothing on the issue.
+- `land.yml` runs one at a time, its four jobs in a row (check-fast,
+  publish-fast, check-full, publish-full). So the fast lane pushes before
+  the full check of the same run begins, and the full check takes the main
+  the fast push left, which it lands by a fast-forward. A hand land from a
+  host asks `land::fullInFlight` (fail closed) to wait, up to 40 minutes,
+  while a full check of CI runs; in CI the order of the jobs gives this.
+- A branch that only needs the newest main has not failed: the lander puts
+  one comment on the tip commit, and writes nothing on the issue.
 - Two branches pushed together land one at a time. The lander moves main to
   the first tip and asks the author to bring the second onto the new main.
   There is no stack and no merge.
