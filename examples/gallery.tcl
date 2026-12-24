@@ -321,9 +321,3 @@ if {$ztk && ![catch {package require ztcl::pdf}]} {
 }
 
 set status ""
-
-# As high as the cards, and not higher than the screen
-if {$ztk} {
-    update idletasks
-    wm geometry . [winfo reqwidth .]x[expr {min([winfo reqheight .], [winfo screenheight .] - 100)}]
-}
