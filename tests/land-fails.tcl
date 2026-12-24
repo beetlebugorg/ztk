@@ -284,6 +284,60 @@ set rows [land::runChecks $dir {a b} "" [file join $dir logs]]
 check "limit: none" [lmap r $rows {lrange $r 0 1}] {{a ok} {b ok}}
 set ::land::checks $savedChecks
 
+# A Zig cache with a manifest of an output that went: the check fails
+# while h/ has the manifest, and the lander empties h/ once and runs it
+# again. A check that fails for another reason runs once.
+set zc [file join $dir zc]
+file mkdir [file join $zc h] [file join $zc o]
+write zc/h/stale.txt "0 1 2 abc options.zig\n"
+set saidEnv [expr {[info exists ::env(ZIG_LOCAL_CACHE_DIR)] ? $::env(ZIG_LOCAL_CACHE_DIR) : ""}]
+set saidFake $::env(ZTK_LAND_FAKE)
+unset ::env(ZTK_LAND_FAKE)
+set ::env(ZIG_LOCAL_CACHE_DIR) $zc
+# The commands are scripts: exec of Tcl on Windows breaks up the quotes of a
+# command apart.
+write stale.sh "echo x >> count\nif test -f zc/h/stale.txt; then echo 'error: unable to load options.zig: FileNotFound'; exit 1; fi\n"
+write real.sh "echo x >> count.real\necho 'error: expected type bool, found u8'\nexit 1\n"
+set ::land::checks [dict create stale {{} {sh stale.sh}} real {{} {sh real.sh}}]
+set rows [land::runChecks $dir {stale real} "" [file join $dir logs]]
+proc runs {name} {set ch [open [file join $::dir $name]]; set n [llength [split [string trim [read $ch]] \n]]; close $ch; return $n}
+check "cache: the check passes on the second run" [lmap r $rows {lrange $r 0 1}] {{stale ok} {real fail}}
+check "cache: two runs of the check with the fault, one of the other" [list [runs count] [runs count.real]] {2 1}
+check "cache: the manifests are gone, h/ stays" [list [glob -nocomplain -directory [file join $zc h] *] [file isdirectory [file join $zc h]]] {{} 1}
+check "cacheFault: the forms of the fault" [lmap t {
+    "error: unable to load options.zig: FileNotFound"
+    "error: FileNotFound: CACHE/o/0123456789abcdef0123456789abcdef/options.zig"
+    "error: checking cache failed: FileNotFound"
+    "error: expected type bool, found u8"
+} {write f.log $t; expr {[land::cacheFault [file join $dir f.log]] ne ""}}] {1 1 1 0}
+if {$saidEnv eq ""} {unset ::env(ZIG_LOCAL_CACHE_DIR)} else {set ::env(ZIG_LOCAL_CACHE_DIR) $saidEnv}
+set ::env(ZTK_LAND_FAKE) $saidFake
+set ::land::checks $savedChecks
+
+# A prune deletes the oldest outputs and all of the manifests, and when it
+# stops on the way it leaves no manifest: h/ goes before o/.
+set zc [file join $dir zp]
+foreach {d age} {a 300 b 200 c 100} {
+    file mkdir [file join $zc o $d]
+    write zp/o/$d/big [string repeat x 400000]
+    file mtime [file join $zc o $d] [expr {[clock seconds] - $age}]
+}
+file mkdir [file join $zc h]
+write zp/h/m.txt manifest
+rename file land::realFile
+proc file {args} {
+    if {[lindex $args 0] eq "delete" && [string match */o/* [lindex $args end]]} {
+        set ::hAtDelete [glob -nocomplain -directory [file join $::zc h] *]
+    }
+    land::realFile {*}$args
+}
+set ::hAtDelete none
+land::prune $zc 0
+rename file {}
+rename land::realFile file
+check "prune: no manifest while an output goes" $::hAtDelete {}
+check "prune: the oldest outputs go, h/ stays and is empty" [list [lmap d [glob -nocomplain -directory [file join $zc o] *] {file tail $d}] [glob -nocomplain -directory [file join $zc h] *] [file isdirectory [file join $zc h]]] {c {} 1}
+
 # The full run of a pass: one branch with -handoff, none with -only fast.
 set o [dict create only "" limit 0]
 set ::land::handoff ""
