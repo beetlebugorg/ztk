@@ -708,7 +708,8 @@ pub const Direct = struct {
         d.prev_mapped = mapped;
         const size = d.outSize();
         const t0 = vNowUs(undefined);
-        if (vk_on) if (d.gpu) |v| v.syncExternals(&d.atlas);
+        // A frame that draws nothing leaves the changed pixels for the next one.
+        if (vk_on and damage.n > 0) if (d.gpu) |v| v.syncExternals(&d.atlas);
         // The GPU draws into the image that the screen shows next: no copy.
         if (vk_on) if (d.gpu) |v| if (d.kms) |k| if (d.scanReady(v, k, s, px)) {
             if (damage.n == 0 and d.frames >= 2) {
