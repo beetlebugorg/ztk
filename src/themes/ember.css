@@ -261,12 +261,12 @@ TCombobox:focus { border-color: var(--focus); outline-color: var(--focus); }
 TCombobox:invalid { border-color: var(--danger); outline-color: var(--danger); }
 TCombobox:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); box-shadow: none; }
 Checkbutton::indicator { background-color: var(--field); border-color: var(--line); border-radius: 2px; }
-Checkbutton:checked::indicator { background-color: var(--accent); border-color: var(--line); }
+Checkbutton:checked::indicator, Checkbutton:indeterminate::indicator { background-color: var(--accent); border-color: var(--line); }
 Checkbutton:hover::indicator { border-color: var(--accent); }
-Checkbutton:disabled::indicator { background-color: var(--off-bg); border-color: var(--off-line); }
+Checkbutton:disabled::indicator { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); opacity: 1; }
 Radiobutton::indicator { background-color: var(--field); border-color: var(--line); }
 Radiobutton:checked::indicator { background-color: var(--accent); border-color: var(--line); }
-Radiobutton:disabled::indicator { background-color: var(--off-bg); border-color: var(--off-line); }
+Radiobutton:disabled::indicator { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); opacity: 1; }
 Checkbutton.switch::indicator { background-color: var(--line); color: var(--surface); }
 Checkbutton.switch:checked::indicator { background-color: var(--accent); color: var(--surface); }
 Checkbutton.switch:disabled::indicator { background-color: var(--off-line); color: var(--off-bg); }
