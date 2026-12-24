@@ -1817,11 +1817,16 @@ pub const App = struct {
         const more = app.anim_more;
         app.anim_more = false;
         defer app.anim_more = app.anim_more or more;
+        // So does a paint that gives a motion to the render thread, as a
+        // running progress bar: a replay draws the quads with no motion
+        // (ztk#2576).
+        const anims = if (app.anim_frame) |fr| fr.anims.items.len else 0;
         try f(w, b);
+        const moves = if (app.anim_frame) |fr| fr.anims.items.len != anims else false;
         // A drag of the frame does not replay: a paint while a thumb
         // drags the view keeps no picture.
         const dragged = if (app.scroll_link) |l| l.target == w else false;
-        if (!pic.rec.broken and app.part_move == .none and !app.anim_more and !dragged) pic.key = key;
+        if (!pic.rec.broken and app.part_move == .none and !app.anim_more and !moves and !dragged) pic.key = key;
     }
 
     /// `ZTK_RECORD_CHECK=1`: the replay, then a paint in its place, and a
