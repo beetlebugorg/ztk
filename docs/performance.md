@@ -89,11 +89,10 @@ The calls of the geometry managers and of the canvas items got typed paths too (
 
 The frame rate on a real display, and the GPU path on a window. On Wayland the Vulkan renderer draws the window into dma-bufs.
 
-## `update idletasks` in a layout
+## The sizes in a layout: `ztk::sizes`
 
-`update idletasks` gives a script the sizes of its widgets: `winfo width`, `winfo reqheight`, and the count of a text are right after it. It runs the style, the layout, and the paint, with the scroll commands and the other scripts of a redisplay, as Tk does.
+`update idletasks` gives a script the sizes of its widgets, and it draws and shows the window, as in Tk. A script that says "Working ..." and then blocks needs that picture. A layout that only asks how high a text is does not, and on a slow computer each picture can cost 50 ms or more.
 
-It does not always draw and show the picture. When a picture came less than 50 ms ago, or the script of this turn of the loop began less than 50 ms ago, the picture is left to the loop, which draws it once when the script ends. Nobody sees two pictures that close, and on a slow computer each one can cost 50 ms or more. So a layout can ask for sizes as often as it needs.
+`ztk::sizes` is `update idletasks` with no picture. It runs the idle entries, the style, the layout, and the paint, with the scroll commands and the other scripts of a redisplay. After it, `winfo width`, `winfo reqheight`, and the count of a text are right. The loop draws the picture one time, when the script ends. So a layout can ask for sizes as often as it needs.
 
-A script that works for a long time and calls `update idletasks` to show how far it is gets its pictures as before, at most 20 a second.
-
+A script that must also run on Tk can ask: `if {[llength [info commands ztk::sizes]]} { ztk::sizes } else { update idletasks }`.

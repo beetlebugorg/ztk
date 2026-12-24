@@ -491,44 +491,59 @@ pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     return wrongOption(it, "argument", first);
 }
 
+/// The idle work of `update idletasks`: the idle entries, the maps of new
+/// toplevels, and a frame of each toplevel.
+fn idleTasks(app: *App) ztcl.Error!void {
+    // Tk calls a scroll command from the redisplay, itself an idle
+    // task: so the scripts that a frame queues run in this update too.
+    // Four rounds stop a script that changes the view each time.
+    var round: u8 = 0;
+    app.hold_maps = true;
+    defer app.hold_maps = false;
+    while (round < 4) : (round += 1) {
+        var ran = false;
+        while (try app.loop.runIdle()) ran = true;
+        if (round > 0 and !ran) break;
+        // Tk maps a new toplevel at idle time.
+        for (app.tops.items) |t| @import("layout.zig").mapTop(t);
+        if (app.root) |r| _ = app.frame(r) catch |e| app.frameError(e);
+        // Each other toplevel gets its geometry too, as the idle
+        // geometry update of Tk does. A binding can add or remove one.
+        var k: usize = 0;
+        while (k < app.tops.items.len) : (k += 1) {
+            const t = app.tops.items[k];
+            if (t.alive()) _ = app.frame(t) catch |e| app.frameError(e);
+        }
+    }
+    // The next frame reports the maps that wait.
+    if (app.maps_held) {
+        app.maps_held = false;
+        for (app.tops.items) |t| t.dirty.layout = true;
+        if (app.root) |r| r.dirty.layout = true;
+        app.requestFrame();
+    }
+}
+
+/// `ztk::sizes`: `update idletasks` with no picture. The style, the
+/// layout, and the paint run, with the scroll commands of a redisplay, so
+/// each `winfo` size and each count of a text is right after it. The
+/// picture itself is left to the loop.
+fn cmdSizes(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const app = App.of(it);
+    if (argv.len != 1) return it.wrongArgs("ztk::sizes");
+    app.no_picture = true;
+    defer app.no_picture = false;
+    try idleTasks(app);
+    return Value.empty;
+}
+
 fn cmdUpdate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len > 2) return it.wrongArgs("update ?idletasks?");
     if (argv.len == 2) {
         const sub = try it.str(argv[1]);
         if (!startsWith("idletasks", sub)) return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be idletasks", .{sub});
-        // Tk calls a scroll command from the redisplay, itself an idle
-        // task: so the scripts that a frame queues run in this update too.
-        // Four rounds stop a script that changes the view each time.
-        var round: u8 = 0;
-        app.hold_maps = true;
-        defer app.hold_maps = false;
-        // A script that asks for sizes several times in a row gets its
-        // geometry each time, and one picture.
-        app.no_picture = app.pictureSoon();
-        defer app.no_picture = false;
-        while (round < 4) : (round += 1) {
-            var ran = false;
-            while (try app.loop.runIdle()) ran = true;
-            if (round > 0 and !ran) break;
-            // Tk maps a new toplevel at idle time.
-            for (app.tops.items) |t| @import("layout.zig").mapTop(t);
-            if (app.root) |r| _ = app.frame(r) catch |e| app.frameError(e);
-            // Each other toplevel gets its geometry too, as the idle
-            // geometry update of Tk does. A binding can add or remove one.
-            var k: usize = 0;
-            while (k < app.tops.items.len) : (k += 1) {
-                const t = app.tops.items[k];
-                if (t.alive()) _ = app.frame(t) catch |e| app.frameError(e);
-            }
-        }
-        // The next frame reports the maps that wait.
-        if (app.maps_held) {
-            app.maps_held = false;
-            for (app.tops.items) |t| t.dirty.layout = true;
-            if (app.root) |r| r.dirty.layout = true;
-            app.requestFrame();
-        }
+        try idleTasks(app);
         app.flushRender();
         return Value.empty;
     }
@@ -724,6 +739,7 @@ pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("after", cmdAfter);
     try it.register("update", cmdUpdate);
+    try it.register("ztk::sizes", cmdSizes);
     try it.register("vwait", cmdVwait);
     try it.register("tkwait", cmdTkwait);
     try it.register("ztk::priv::vwait", cmdVwaitMark);
