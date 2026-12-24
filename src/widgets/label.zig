@@ -332,6 +332,9 @@ pub fn contentSize(w: *Widget, st: *const style_mod.Style) struct { all: geom.Si
     else
         return .{ .all = txt, .img = .{}, .txt = txt, .show_text = true, .show_image = false };
     const c = compoundOf(w);
+    // Beside an image the `-width` and the `-height` of a classic widget
+    // are pixels of both together, and `measure` has them.
+    if (!w.class.ttk and c != .text) txt = paint.textSize(app, shown_text.text, st.font);
     return switch (c) {
         .none, .image => .{ .all = img, .img = img, .txt = txt, .show_text = false, .show_image = true },
         .text => .{ .all = txt, .img = img, .txt = txt, .show_text = true, .show_image = false },
@@ -399,7 +402,14 @@ pub fn measure(w: *Widget) geom.Size {
         if (imageOnlySize(w, cs.img)) |sz| return sz;
     }
     const deg = textAngle(w);
-    const size = if (deg != 0 and cs.show_text and !cs.show_image) paint.turnedSize(cs.all, deg) else cs.all;
+    var size = if (deg != 0 and cs.show_text and !cs.show_image) paint.turnedSize(cs.all, deg) else cs.all;
+    // With an image and a text, `-width` and `-height` are pixels, as in Tk.
+    if (!w.class.ttk and cs.show_image and cs.show_text) {
+        const wd = options.get(w, "-width").value;
+        const ht = options.get(w, "-height").value;
+        if (wd == .int and wd.int > 0) size.w = @intCast(@min(wd.int, 10000));
+        if (ht == .int and ht.int > 0) size.h = @intCast(@min(ht.int, 10000));
+    }
     const ins = paint.insets(st);
     return .{
         .w = @max(num.add(size.w, ins.horizontal()), st.min_width),
