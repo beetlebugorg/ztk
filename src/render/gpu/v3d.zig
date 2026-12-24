@@ -50,12 +50,13 @@ fn tiles(_: ?*anyopaque, out: Image, clear: [4]u8, prims: []const rprim.Prim, li
     const ln = v3d.lanes();
     const sh: [4]u32 = .{ ln[0], ln[1], ln[2], ln[3] };
     var n: usize = 0;
+    var once: dev.Once = .{};
     for (prims) |*p| {
         // A primitive of weight 0 changes no pixel.
         if (p.a == 0) continue;
         const nu = rprim.uniforms(p, Bus{}, sh, @intFromBool(alpha), &unis[n]);
         items[n] = .{ .rect = .{ p.x0, p.y0, p.x1, p.y1 }, .program = @backingInt(p.kind), .uniforms = unis[n][0..nu] };
-        cleanInputs(p);
+        cleanInputs(p, &once);
         n += 1;
     }
     return v3d.submitTiles(@intFromPtr(out.pixels.ptr), out.width, out.height, clear, items[0..n], list);
@@ -63,7 +64,7 @@ fn tiles(_: ?*anyopaque, out: Image, clear: [4]u8, prims: []const rprim.Prim, li
 
 /// The bytes that the primitive P reads from its mask and its texture go
 /// to memory, where the QPU reads them.
-fn cleanInputs(p: *const rprim.Prim) void {
+fn cleanInputs(p: *const rprim.Prim, once: *dev.Once) void {
     const w: usize = p.x1 -| p.x0;
     const h: usize = p.y1 -| p.y0;
     if (w == 0 or h == 0) return;
@@ -79,7 +80,10 @@ fn cleanInputs(p: *const rprim.Prim) void {
             }
         },
         .tex, .texmask, .bilin => {
-            v3d.cleanRange(@intCast(p.t_addr), @as(usize, p.t_h) * p.t_stride);
+            // The whole texture, one time for the job: the image page
+            // has 4 to 16 MB, and each tile of a chart reads it.
+            const len = @as(usize, p.t_h) * p.t_stride;
+            if (once.first(@intCast(p.t_addr), len)) v3d.cleanRange(@intCast(p.t_addr), len);
             if (p.kind == .texmask) {
                 var y: usize = 0;
                 while (y < h) : (y += 1) {
