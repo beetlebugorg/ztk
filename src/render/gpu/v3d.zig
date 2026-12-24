@@ -79,7 +79,10 @@ fn cleanInputs(p: *const rprim.Prim) void {
             }
         },
         .tex, .texmask, .bilin => {
-            v3d.cleanRange(@intCast(p.t_addr), @as(usize, p.t_h) * p.t_stride);
+            // Only the texels that it reads: the texture of a picture is
+            // the image page of the atlas, with 4 MB.
+            const t = p.texels();
+            for (t.y0..t.y1 + 1) |y| v3d.cleanRange(@as(usize, @intCast(p.t_addr)) + y * p.t_stride + t.x0 * 4, (t.x1 - t.x0 + 1) * 4);
             if (p.kind == .texmask) {
                 var y: usize = 0;
                 while (y < h) : (y += 1) {
