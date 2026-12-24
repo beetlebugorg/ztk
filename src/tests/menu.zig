@@ -638,25 +638,32 @@ test "menu: a tap in the popup of a menu picks the entry under the finger" {
 }
 
 // The down and the up of a tap can come in one batch. When the menu closes at
-// the down, the up is for a window that is gone.
+// the down, the up is for a window that is gone, or for the picture that fades.
 test "menu: a menu that closes at the down of a finger lets the next tap work" {
-    var h: Harness = undefined;
-    try h.init();
-    defer h.deinit();
-    _ = try h.eval(setup);
-    _ = try h.eval("wm geometry . 400x300; set log {}; button .hit -command {lappend log hit}; place .hit -x 200 -y 200 -width 100 -height 50");
-    _ = try h.eval("bind all <<TouchBegan>> {.m unpost}; .m post 20 30");
-    try h.update();
-    const pw = h.app.menu_pops.live[0].win;
-    h.head.touch(pw, 0, .began, 30, 30);
-    h.head.touch(pw, 0, .ended, 30, 30);
-    try h.update();
-    try t.expect(h.app.menu_root == null);
-    try t.expectEqual(.none, h.app.dispatch.gesture.mode);
-    h.head.touch(h.win, 1, .began, 250, 225);
-    h.head.touch(h.win, 1, .ended, 250, 225);
-    try h.update();
-    try expectEval(&h, "set log", "hit");
+    for ([_]bool{ false, true }) |fades| for ([_]bool{ false, true }) |late| {
+        var h: Harness = undefined;
+        if (fades) try h.initAnimated() else try h.init();
+        defer h.deinit();
+        _ = try h.eval(setup);
+        _ = try h.eval("wm geometry . 400x300; set log {}; button .hit -command {lappend log hit}; place .hit -x 200 -y 200 -width 100 -height 50");
+        _ = try h.eval("bind all <<TouchBegan>> {.m unpost}; .m post 20 30");
+        h.head.advance(400);
+        try h.update();
+        const pw = h.app.menu_pops.live[0].win;
+        h.head.touch(pw, 0, .began, 30, 30);
+        if (late and fades) {
+            try h.update();
+            h.head.advance(20);
+        }
+        h.head.touch(pw, 0, .ended, 30, 30);
+        try h.update();
+        try t.expect(h.app.menu_root == null);
+        try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+        h.head.touch(h.win, 1, .began, 250, 225);
+        h.head.touch(h.win, 1, .ended, 250, 225);
+        try h.update();
+        try expectEval(&h, "set log", "hit");
+    };
 }
 
 test "menu: a menu bar cascade opens in a popup below its entry" {
