@@ -104,11 +104,12 @@ menu        src/widgets/menupop.zig src/widgets/menubutton.zig src/popover.zig
 menu        src/tests/menu.zig src/tests/popover.zig
 
 textw       src/text_widget/ src/tests/textw.zig
+textw       src/tests/textwords.zig
 textw       src/widgets/text.zig src/widgets/textbind.zig
 textw       src/widgets/textdebug.zig src/widgets/textembed.zig
 textw       src/widgets/textlines.zig src/widgets/textlayout.zig src/widgets/textmenu.zig
 textw       src/widgets/textsearch.zig src/widgets/textsync.zig
-textw       src/widgets/texttag.zig src/widgets/textview.zig
+textw       src/widgets/texttag.zig src/widgets/textview.zig src/widgets/textwords.zig
 textw       src/library/textmenu-mac.tcl src/library/textmenu-win.tcl
 
 ttk         src/ttk/ src/tests/ttk.zig src/tests/ttk2.zig

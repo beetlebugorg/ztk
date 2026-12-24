@@ -1,0 +1,7 @@
+- **`text`: undo, drag, and keys as in `wish`** (#2524):
+  - A click on the right half of a letter puts the insert cursor after the letter. It was before the letter.
+  - A drag after a double or a triple click keeps the place of the click, also when the text changes during the press. A click with Shift keeps the end of the selection that is far from it, Control with a click keeps the selection, and Shift with a move key starts at the insert cursor.
+  - Prior and Next scroll by a page and the insert cursor keeps its place in the window: in a text that fits in its window it does not move. Control-Up and Control-Down go by paragraphs (Option on macOS). Control-Prior and Control-Next scroll to the side. Shift-Delete, Control-Insert, and Shift-Insert cut, copy, and paste on Linux too, and Shift-Delete with no selection does nothing.
+  - Two `replace` in a row are one undo step. With `-autoseparators 0`, an edit after an undo joins the step before it. `<<Undo>>` and `<<Redo>>` on a disabled text move its steps. At 9.1, `edit undo` after `<<Undo>>` gives only its own ranges.
+  - Up on the first line goes to its start, and Down on the last line to its end. After a click or a new place of the insert cursor, Up and Down take the column of that place. Delete at the end of the text keeps the last newline.
+  - `<<Undo>>` at 9.1 takes time in proportion to the number of edits in the step, and not to its square, for the marks that it sets.

@@ -54,6 +54,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - With `--headless` on Windows, ztk measures a font of the system such as Arial with its own text path and not with GDI, so a width can differ by a pixel from `wish`: Arial -12 has 8 pixels where GDI gives 7 (the test entry-16.3 of Tk).
 - A font list with a named font as its family, such as `{TkFixedFont 9 bold}`, keeps the face of that named font with the new size and style, as Tk does.
 - Color emoji in the built-in text path (Linux, the web, and headless): the `ztk` program reads the font file of `ZTK_EMOJI_FONT` as a fallback face. With no variable it reads Noto Color Emoji from the font folders of Debian, Ubuntu, Arch, and Fedora on Linux, and on macOS with `--headless` the emoji font of the system. An empty `ZTK_EMOJI_FONT` turns it off. ztk reads the color bitmaps of the `sbix` table and of the `CBDT` and `CBLC` tables. A flag, a skin tone, a keycap, and a ZWJ sequence are one glyph: ztk reads them from the `GSUB` ligatures of the font, as in Noto Color Emoji, or from the `morx` table of a font with no `GSUB` ligatures, as in the emoji font of macOS. A font with only `COLR` tables shows no emoji yet ([#300](https://github.com/beetlebugorg/ztk/issues/300)).
+- At 9.1, Control-Left and Control-Right in a `text`, and `tk::startOfNextWord` and its two sister commands, split Chinese, Japanese, and Thai by the rules of Unicode alone: each Chinese character is a word. Tk uses the dictionaries of ICU. The reason: ztk links no ICU.
 
 ### Windows
 
@@ -122,6 +123,8 @@ Each platform has a native backend of its own, with no toolkit library between z
 - A window run of `ztk` asks the user at the first use of a command of a capability that is off, such as `socket` or `exec`, and the command runs when the user allows it ([Security](../SECURITY.md#asking-at-the-first-use)). An `unknown` of the script does not get those names. A bundled app, `--headless`, and a child interpreter get the error `invalid command name`.
 - `search -regexp` of a text can give other matches than Tk when the pattern matches over the end of a line and the search has `-backwards` or `-strictlimits`. With `-strictlimits`, ztk drops a match that ends after the stop index, where Tk can give a shorter match from the same start.
 - `<<Selection>>` of a text comes in the order of the `after idle` scripts. Tk sends it after the `after idle` scripts that wait at that time.
+- A click in a `text` right of the end of a line puts the insert cursor at the end of that line, and a drag to that place selects to the end of the line. In `wish`, a click past the middle of the space right of the text goes to the start of the next line, so a triple click there selects the next line.
+- A double click in a `text` selects a word of the Unicode rules (UAX #29): `can't` and `3.14` are one word each, and a comma is not in one selection with the space after it. `wish` selects a run of letters, digits, and `_`, or a run of all other characters. A run of spaces and line ends is one selection in both.
 
 ## Absent by design
 
