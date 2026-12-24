@@ -75,7 +75,9 @@ mkdir -p "$work/root"
 $cap "$ztk" --headless --root "$work/root" "$work/f.tcl" >/dev/null 2>&1
 check "the file goes in the root" "$(test -f "$work/root/out.txt" && echo yes)" "yes"
 out="$($cap "$ztk" --headless --allow nonsense "$work/f.tcl" 2>&1)"
-check "an unknown capability" "$out" 'ztk: unknown capability in "nonsense"'
+check "an unknown capability" "$(printf '%s\n' "$out" | head -1)" 'ztk: unknown capability "nonsense"'
+out="$($cap "$ztk" --headless --allow hotkey,file,chanels "$work/f.tcl" 2>&1)"
+check "a mistyped capability in a list" "$(printf '%s\n' "$out" | head -1)" 'ztk: unknown capability "chanels": did you mean channels?'
 printf 'puts [llength [info commands exec]]\n' >"$work/exec.tcl"
 check "exec needs --allow" "$($cap "$ztk" --headless "$work/exec.tcl" 2>/dev/null)" "0"
 printf 'puts done\n' >"$work/part.tcl"
