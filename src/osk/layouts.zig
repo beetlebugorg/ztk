@@ -91,6 +91,15 @@ pub const bottom_pages = "{abc} {globe} {space} {return}";
 pub const digits = [_][]const u8{ "1 2 3", "4 5 6", "7 8 9", "- 0 . {backspace}" };
 pub const bottom_digits = "{return}";
 
+/// The page of a field for a position on the earth, such as
+/// `38°58.3'N, 76°27.7'W`: the digits, the four directions, the marks,
+/// and the space bar. Three rows, so the keys are high.
+pub const position = [_][]const u8{ "1 2 3 4 5 6 7 8 9 0", "N S E W ° ' \" - {backspace}" };
+pub const bottom_position = "{abc} . {space} , {return}";
+/// The bottom row of the letters of that field. `{symbols}` goes back to
+/// the page of the position.
+pub const bottom_position_letters = "{symbols} {globe} {space} {return}";
+
 const records = [_]Layout{
     .{
         .name = "en-US",

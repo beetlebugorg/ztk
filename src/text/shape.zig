@@ -549,6 +549,12 @@ fn pick(font: *Font, first: Picked, cp: u21) Picked {
     return .{ .font = font, .gid = 0, .face = 0 };
 }
 
+/// True when `font`, a fallback font of it, or a font of the system has a
+/// glyph for `cp`.
+pub fn has(font: *Font, cp: u21) bool {
+    return pick(font, .{ .font = font, .gid = 0, .face = 0 }, cp).gid != 0;
+}
+
 /// The glyph of `cp` from the first fallback font of `font` that has it.
 fn fromChain(font: *Font, cp: u21) ?Picked {
     var f = font.fallback;

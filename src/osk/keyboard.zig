@@ -58,6 +58,7 @@ const event = @import("../base/event.zig");
 const geom = @import("../base/geom.zig");
 const keysym = @import("../base/keysym.zig");
 const paint = @import("../paint.zig");
+const shape = @import("../text/shape.zig");
 const scene = @import("../scene.zig");
 const layouts = @import("layouts.zig");
 const hangul_mod = @import("hangul.zig");
@@ -73,10 +74,19 @@ pub const Mode = enum { auto, on, off };
 pub const Form = enum { phone, @"phone-landscape", tablet, @"tablet-landscape" };
 
 /// The page of keys.
-pub const Page = enum { letters, @"123", @"#+=", digits };
+pub const Page = enum { letters, @"123", @"#+=", digits, position };
 
 /// The kind of text of a field: `ztk::keyboard field W -inputtype T`.
-pub const Field = enum { text, number, email, url };
+pub const Field = enum { text, number, email, url, position };
+
+/// The page that shows first in a field of the kind `f`.
+fn firstPage(f: Field) Page {
+    return switch (f) {
+        .number => .digits,
+        .position => .position,
+        else => .letters,
+    };
+}
 
 /// The height of a key and the room between keys of a form, in logical
 /// pixels, and the count of rows of its letters.
@@ -480,12 +490,14 @@ fn rowsOf(app: *App, f: Form, buf: *[8][]const u8) []const []const u8 {
             break :blk .{ if (s.shifted) l.shift else l.base, switch (s.field) {
                 .email => layouts.bottom_email,
                 .url => layouts.bottom_url,
+                .position => layouts.bottom_position_letters,
                 else => layouts.bottom,
             } };
         },
         .@"123" => .{ &layouts.numbers, layouts.bottom_pages },
         .@"#+=" => .{ &layouts.symbols, layouts.bottom_pages },
         .digits => .{ &layouts.digits, layouts.bottom_digits },
+        .position => .{ &layouts.position, layouts.bottom_position },
     };
     for (page) |r| {
         if (n == buf.len - 1) break;
@@ -532,6 +544,7 @@ pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
             // With no other language the space bar takes the room of the
             // globe key (ztk#2580).
             if (k == .globe and nextLayout(app) == null) continue;
+            if (k == .emoji and !hasEmoji(app)) continue;
             out[n] = .{ .key = k, .r = .{ .x = 0, .y = 0, .w = 0, .h = kh } };
             total += weight(k);
             n += 1;
@@ -560,6 +573,15 @@ pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
         }
     }
     return out[0..n];
+}
+
+/// False on a system whose fonts have no emoji: the key and the picker
+/// would show empty boxes. With no fonts of the system to search, as in
+/// the headless backend, the key stays.
+fn hasEmoji(app: *App) bool {
+    if (app.fonts.finder == null) return true;
+    const font = app.fonts.get(.{}, 1) catch return true;
+    return shape.has(font, 0x1f600);
 }
 
 fn isLetters(app: *App) bool {
@@ -765,9 +787,12 @@ pub fn focus(app: *App, win: *plat.Window, on: bool, field: ?*Widget) void {
         if (!enabled(app)) return;
         const s = &app.osk;
         const kind = if (field) |w| fieldOf(app, w) else .text;
-        if (kind != s.field or (kind == .number) != (s.page == .digits)) {
+        // A person can go from a position to the letters, but the next time
+        // that the keyboard opens, it has the page of the position again.
+        const again = kind == .position and !s.visible;
+        if (again or kind != s.field or (kind == .number) != (s.page == .digits)) {
             s.field = kind;
-            s.page = if (kind == .number) .digits else .letters;
+            s.page = firstPage(kind);
             s.press = null;
             if (s.visible) if (app.topOfWindow(win)) |top| invalidate(top);
         }
@@ -1012,7 +1037,8 @@ fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
         .space => typeText(app, win, " "),
         .globe => nextLanguage(app),
         .emoji => s.emoji.show(),
-        .symbols, .numbers => setPage(app, .@"123"),
+        .symbols => setPage(app, if (s.field == .position) .position else .@"123"),
+        .numbers => setPage(app, .@"123"),
         .more => setPage(app, .@"#+="),
         .abc => setPage(app, .letters),
     }
@@ -1606,7 +1632,7 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         if (argv.len > 3) return it.wrongArgs("ztk::keyboard page ?letters|123|#+=|digits?");
         if (argv.len == 3) {
             const v = try it.str(argv[2]);
-            setPage(app, std.meta.stringToEnum(Page, v) orelse return it.fail("bad page \"{s}\": must be letters, 123, #+=, or digits", .{v}));
+            setPage(app, std.meta.stringToEnum(Page, v) orelse return it.fail("bad page \"{s}\": must be letters, 123, #+=, digits, or position", .{v}));
             refresh(app);
         }
         return str(it, @tagName(s.page));
@@ -1681,7 +1707,7 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         if (argv.len == 5) {
             if (!eq(u8, try it.str(argv[3]), "-inputtype")) return it.fail("bad option \"{s}\": must be -inputtype", .{try it.str(argv[3])});
             const v = try it.str(argv[4]);
-            const kind = std.meta.stringToEnum(Field, v) orelse return it.fail("bad input type \"{s}\": must be text, number, email, or url", .{v});
+            const kind = std.meta.stringToEnum(Field, v) orelse return it.fail("bad input type \"{s}\": must be text, number, email, url, or position", .{v});
             try setField(app, w.path, kind);
         }
         return str(it, @tagName(fieldOf(app, w)));

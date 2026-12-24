@@ -313,6 +313,38 @@ update
 ok field-url {[lsearch -index 1 [ztk::keyboard keys] .com] >= 0}
 tapText .com
 ok url-com {[.url get] eq ".com"}
+# A position: the digits, the directions, the marks, and a space on one page.
+entry .pos
+pack .pos -side top
+ztk::keyboard field .pos -inputtype position
+focus -force .pos
+update
+ok field-position {[ztk::keyboard page] eq "position" && [dict get [ztk::keyboard state] field] eq "position"}
+foreach t [split "38°58.3'N, -76\"" ""] {
+    if {$t eq " "} { tapKind space } else { tapText $t }
+}
+ok position-type {[.pos get] eq "38°58.3'N, -76\""}
+tapKind backspace
+ok position-back {[.pos get] eq "38°58.3'N, -76"}
+tapKind abc
+ok position-letters {[ztk::keyboard page] eq "letters" && [lsearch -index 0 [ztk::keyboard keys] emoji] < 0}
+tapKind symbols
+ok position-page {[ztk::keyboard page] eq "position"}
+tapKind abc
+focus .b
+update
+focus -force .pos
+update
+ok position-again {[ztk::keyboard page] eq "position"}
+foreach size {390x844 844x390 800x480} {
+    wm geometry . $size
+    update
+    ok "position-size $size" {[tcl::mathfunc::min {*}[lmap k [ztk::keyboard keys] {lindex $k 5}]] >= 48}
+}
+wm geometry . 800x480
+focus -force .e
+update
+ok position-left {[ztk::keyboard page] eq "letters"}
 ok field-query {[ztk::keyboard field .url] eq "url" && [ztk::keyboard field .e] eq "text"}
 ok bad-form {[catch {ztk::keyboard configure -form watch} m] && $m eq {bad form "watch": must be auto, phone, phone-landscape, tablet, or tablet-landscape}}
 ztk::keyboard configure -form phone

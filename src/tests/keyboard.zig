@@ -57,3 +57,30 @@ test "keyboard: <<KeyboardShown>> and <<KeyboardHidden>> on the toplevel give th
     );
     try std.testing.expectEqualStrings("shown 1 hidden 0", r);
 }
+
+/// The fonts of a system with no emoji.
+const NoEmoji = struct {
+    const fd = @import("../text/fontdir.zig");
+    const vt: fd.Finder.VTable = .{ .find = find, .families = families, .cover = cover };
+    fn find(_: *anyopaque, _: []const u8, _: u16, _: bool) ?fd.Found {
+        return null;
+    }
+    fn families(_: *anyopaque) []const []const u8 {
+        return &.{};
+    }
+    fn cover(_: *anyopaque, _: u21) ?fd.Found {
+        return null;
+    }
+};
+
+test "keyboard: no emoji key when no font of the system has an emoji" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const count = "llength [lsearch -all -index 0 [ztk::keyboard keys] emoji]";
+    _ = try h.eval("ztk::keyboard configure -mode on; pack [entry .e]; focus -force .e; update");
+    try std.testing.expectEqualStrings("1", try h.eval(count));
+    var none: u8 = 0;
+    h.app.fonts.finder = .{ .ctx = &none, .vtable = &NoEmoji.vt };
+    try std.testing.expectEqualStrings("0", try h.eval(count));
+}

@@ -93,6 +93,13 @@ shot phone-symbols-light [layerTop]
 focus -force .mail
 update
 shot phone-email-light [layerTop]
+ztk::keyboard field .mail -inputtype position
+focus -force .name
+update
+focus -force .mail
+update
+shot phone-position-light [layerTop]
+ztk::keyboard field .mail -inputtype email
 focus -force .name
 update
 
