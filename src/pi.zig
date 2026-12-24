@@ -1764,6 +1764,8 @@ fn cmdLinux(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
         r.job.args = args;
         r.job.files = files;
         r.job.out_name = try a.dupe(u8, try i.str(argv[2]));
+        // The script may still hold memory that it no longer uses.
+        if (pi.heap.left() < r.job.memory + pi.linux.for_the_app) i.collect();
         pi.linux.start(&r.job) catch |e| return i.fail("the program does not start: {s}", .{@errorName(e)});
         return .{ .str = "" };
     }
