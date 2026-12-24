@@ -268,6 +268,16 @@ test "ttk2: only the shadow of a child goes past the edge of its frame" {
     const white = [3]u8{ 0xff, 0xff, 0xff };
     for ([_]usize{ 145, 155 }) |x| for ([_]usize{ 50, 65, 75, 90 }) |y| try t.expectEqual(white, at(img, x, y));
     try t.expectEqual(blue, at(img, 25, 75));
+    // A child that `translate` moves over the edge ends there in the same
+    // way: its box in the layout is inside the frame.
+    _ = try h.eval(
+        \\ztk::style add { Frame.child { translate: 60px 0px } }
+        \\place configure .room.c -width 100; update
+    );
+    const moved = h.head.image(h.win).?;
+    try t.expectEqual(red, at(moved, 135, 75));
+    try t.expectEqual(blue, at(moved, 90, 75));
+    for ([_]usize{ 145, 155 }) |x| for ([_]usize{ 50, 65, 75, 90 }) |y| try t.expectEqual(white, at(moved, x, y));
 }
 
 // A heading of a treeview draws a divider between two columns, and none
