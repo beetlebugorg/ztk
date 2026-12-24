@@ -2378,6 +2378,63 @@ test "canvas: a photo wider than the image page is image quads of its tiles, wit
     try t.expectEqual(@as(usize, 0), red_boxes);
 }
 
+test "canvas: a photo that the full image page cannot hold draws the same pixels, with no background between them (#2573)" {
+    // With a tie, a pixel center is on the edge between two texels, and
+    // each of the two is right.
+    for ([_][]const u8{ "0.4", "0.76", "1", "1.12", "1.6", "3", "1.1", "1.25", "1.5" }, 0..) |zoom, k| {
+        const tie = k >= 6;
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        // The image page holds four of the large photos. The fifth starts
+        // it again, one time in a paint, and the eighth fills it, so the
+        // small photo draws as boxes, over a white box.
+        var buf: [128]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "wm geometry . 400x300; canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0 -background white -zoom {s}", .{zoom}));
+        _ = try h.eval(
+            \\pack .c -fill both -expand 1
+            \\for {set i 0} {$i < 8} {incr i} {
+            \\    image create photo big$i -width 500 -height 500
+            \\    big$i put green -to 0 0 500 500
+            \\    .c create image 0 0 -image big$i -anchor nw -tags big
+            \\}
+            \\.c create rectangle -10 -10 1100 1100 -fill white -outline {}
+            \\image create photo small -width 61 -height 47
+            \\for {set y 0} {$y < 47} {incr y} {
+            \\    set row {}
+            \\    for {set x 0} {$x < 61} {incr x} { lappend row [format #%02x%02x40 [expr {$x / 3 * 12}] [expr {$y * 5}]] }
+            \\    small put [list $row] -to 0 $y
+            \\}
+            \\.c create image 7 5 -image small -anchor nw
+            \\update
+        );
+        try t.expect(!smallImage(&h));
+        const boxes = try canvasCopy(&h, t.allocator);
+        defer t.allocator.free(boxes);
+        _ = try h.eval(".c itemconfigure big -state hidden; update");
+        try t.expect(smallImage(&h));
+        const page = h.head.image(h.win).?.pixels;
+        var n: usize = 0;
+        var i: usize = 2;
+        while (i < page.len) : (i += 4) {
+            if (@abs(@as(i16, page[i]) - boxes[i]) > 1) n += 1;
+        }
+        if (!tie) n += differ(page, boxes, 1);
+        if (n > 0) {
+            std.debug.print("zoom {s}: {d} pixels differ\n", .{ zoom, n });
+            return error.TestExpectedEqual;
+        }
+    }
+}
+
+/// True when the last frame has the photo of 61 by 47 as an image quad.
+fn smallImage(h: *Harness) bool {
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == @backingInt(scene.Kind.image) and q.uv[2] == 61) return true;
+    }
+    return false;
+}
+
 // ---- The zoom of the view (ztk#1265) ----
 
 /// The items of the zoom tests at the scale K: shapes, a stroke whose
