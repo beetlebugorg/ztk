@@ -822,9 +822,7 @@ pub const Painter = struct {
     /// The stroke of a polyline into `sh`, with the dashes of `col`.
     fn strokeShape(p: *Painter, sh: *path.Shape, pts: []const path.Pt, col: Colors, cap: items.Cap, join: items.Join, closed: bool) !void {
         if (pts.len < 2) return;
-        var wd: f32 = @floatCast(@max(col.width, 1) * p.xf.s);
-        // A thinner line would fall between the samples of a pixel.
-        if (p.b.fast_edges) wd = @max(wd, 1);
+        const wd: f32 = @floatCast(@max(col.width, 1) * p.xf.s);
         if (col.dash.n >= 2) {
             var pieces: std.ArrayListUnmanaged([]path.Pt) = .empty;
             defer {
@@ -981,7 +979,7 @@ pub const Painter = struct {
                 h.add(x.oy);
             }
         }
-        // `-edges` marks the meshes and gives a thin line its width.
+        // `-edges` marks the meshes.
         h.add(p.b.fast_edges);
         h.add(p.xf.s);
         for (p.xf.clip) |v| h.add(v);

@@ -178,6 +178,10 @@ const script =
     \\.c paint create waves -type pattern -image dots -units canvas
     \\.c create path {M 30 100 L 120 110 L 110 170 L 20 150 Z} -fill "" -outline "" -fills {{paint waves}}
     \\.c create image 200 60 -image sign -transform {0.866 0.5 -0.5 0.866 56 -92}
+    \\.c create path {M 200 110 L 250 110 L 250 170 L 200 170 Z M 215 125 L 235 125 L 235 155 L 215 155 Z} -fill #804000 -outline "" -fillrule evenodd
+    \\.c create path {M 160 120 L 195 170 L 195 120 L 160 170 Z} -fill #408000 -outline ""
+    \\.c create polygon 125 120 155 120 125 165 155 165 140 110 -fill #004080 -outline ""
+    \\.c create line 20 172 90 176 60 150 40 178 -fill #40404080 -width 6
     \\.c create text 130 90 -text "12 fathoms" -anchor nw
     \\frame .card -background white -borderwidth 1 -relief solid
     \\place .card -x 150 -y 100 -width 70 -height 50
