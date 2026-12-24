@@ -155,6 +155,44 @@ fn boxQuad(rect: [4]f32, fill: [4]f32) Quad {
     return q;
 }
 
+/// The ranges of memory that one job cleaned already. Many primitives of
+/// a job read the same texture, as each tile of a chart reads the image
+/// page: the page goes to memory one time for the job, and not one time
+/// for each of them.
+pub const Once = struct {
+    seen: [16][2]usize = undefined,
+    n: usize = 0,
+
+    /// True the first time for the range of LEN bytes at ADDR. With more
+    /// ranges than it can hold, it says true again: a range is then
+    /// cleaned twice, which costs time and is not wrong.
+    pub fn first(o: *Once, addr: usize, len: usize) bool {
+        for (o.seen[0..o.n]) |r| if (r[0] == addr and r[1] == len) return false;
+        if (o.n < o.seen.len) {
+            o.seen[o.n] = .{ addr, len };
+            o.n += 1;
+        }
+        return true;
+    }
+};
+
+test "a range of memory is cleaned once for a job" {
+    var o: Once = .{};
+    try std.testing.expect(o.first(4096, 100));
+    try std.testing.expect(!o.first(4096, 100));
+    // Another length is another range: the page grew.
+    try std.testing.expect(o.first(4096, 200));
+    try std.testing.expect(o.first(8192, 100));
+    try std.testing.expect(!o.first(4096, 200));
+    // Past its room it cleans again, and forgets nothing that it has.
+    for (0..40) |k| _ = o.first(1 << 20, k + 1);
+    try std.testing.expect(!o.first(4096, 100));
+    try std.testing.expect(o.first(1 << 20, 40));
+    // A new job starts with nothing.
+    o = .{};
+    try std.testing.expect(o.first(4096, 100));
+}
+
 test "the fills of the opaque boxes at the start of a scene" {
     var quads = [_]Quad{
         boxQuad(.{ 0, 0, 100, 50 }, .{ 1, 0, 0, 1 }),
