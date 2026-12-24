@@ -3139,6 +3139,10 @@ pub const App = struct {
     /// form invalid, so the parser starts again after the wait.
     pub fn runScript(app: *App, text: []const u8) ztcl.Error!void {
         const it = app.it;
+        // As `Interp.evalTop`: the forms of a number and of a list in the
+        // release of the interpreter, for the parse too. Tcl 9.1 reads 010 as ten.
+        ztcl.value.octal_zero = !it.tcl9();
+        ztcl.value.list_join_halves = it.tcl == .v8_6;
         var pos: usize = 0;
         var line: u32 = 1;
         while (true) {
