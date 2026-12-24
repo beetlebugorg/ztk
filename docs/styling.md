@@ -8,7 +8,7 @@ This is the window of this page, first with no sheet and then with the one that 
 |---|---|
 | ![A form with the title New trip in small letters, a red Delete button, and a green Save button with square corners](site/shots/trip-plain-light.png) | ![The same form with a large bold title, gray help text, round corners, and a teal Save button](site/shots/trip-light.png) |
 
-Save it as `trip.tcl`:
+Save the script as `trip.tcl`:
 
 ```tcl
 ztk::style load trip.css
@@ -17,7 +17,8 @@ ttk::label .title -text "New trip"
 ttk::label .hint -text "The harbor opens at 8."
 ttk::entry .name -width 28
 .name insert 0 "Annapolis to St. Michaels"
-ttk::checkbutton .tide -text "Wait for the tide"
+set tide 1
+ttk::checkbutton .tide -text "Wait for the tide" -variable tide
 ttk::button .delete -text "Delete"
 ttk::button .save -text "Save" -default active
 ztk::class .hint add quiet

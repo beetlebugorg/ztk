@@ -7,7 +7,8 @@ ttk::label .title -text "New trip"
 ttk::label .hint -text "The harbor opens at 8."
 ttk::entry .name -width 28
 .name insert 0 "Annapolis to St. Michaels"
-ttk::checkbutton .tide -text "Wait for the tide"
+set tide 1
+ttk::checkbutton .tide -text "Wait for the tide" -variable tide
 ttk::button .delete -text "Delete"
 ttk::button .save -text "Save" -default active
 ztk::class .hint add quiet
