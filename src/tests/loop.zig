@@ -160,6 +160,33 @@ test "loop: vwait ends at an unset of the variable, as in Tcl" {
     try t.expectEqualStrings("0", try h.eval("set w(1) 1; after 20 {unset w(1)}; vwait w(1); info exists w(1)"));
 }
 
+test "loop: a wait ends when a script in a frame ends it (ztk#2575)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .f -width 50 -height 50; frame .g; frame .h; pack .f; update
+        \\bind .f <Configure> {if {$left} {set left 0; eval $do}}
+        \\proc go {script wait} {
+        \\    update
+        \\    set ::do $script; set ::left 1
+        \\    .f configure -width [expr {[.f cget -width] + 10}]
+        \\    eval $wait
+        \\}
+    );
+    // The binding writes the variable, or a timer does in its `update`.
+    _ = try h.eval("go {set x 1} {vwait ::x}");
+    _ = try h.eval("go {after 0 {set x 2}; update} {vwait ::x}");
+    try t.expectEqualStrings("2", try h.eval("set x"));
+    // The wait of ztcl (TIP 455), and a wait for a window.
+    _ = try h.eval("go {after 0 {set x 3}; update} {vwait -variable ::x}");
+    try t.expectEqualStrings("3", try h.eval("set x"));
+    _ = try h.eval("go {destroy .g} {tkwait window .g}");
+    _ = try h.eval("go {after 0 {destroy .h}; update} {tkwait window .h}");
+    // A script that does not end the wait: nothing can come any more.
+    try t.expectEqualStrings("can't wait for variable \"::never\": would wait forever", try h.evalError("go {set y 1} {vwait ::never}"));
+}
+
 test "loop: vwait with nothing to wait for" {
     var h: Harness = undefined;
     try h.init();
