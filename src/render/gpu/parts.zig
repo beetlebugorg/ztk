@@ -9,6 +9,10 @@
 //! edge, and the same pixels inside a shape. An app chooses the faster way
 //! for a canvas (`-edges fast`), which marks its meshes (`fast_edges`).
 //!
+//! The triangles of a mesh that a node moves stay in memory (`Parts.kept`):
+//! a scroll of a canvas changes only the offset of its part, and no corner
+//! is written again.
+//!
 //! A line gets at least one pixel of width: a thinner one would fall
 //! between the samples. A mesh with a color that shows the pixels behind it
 //! stays a mask, as its triangles can cover a pixel two times.
@@ -22,6 +26,9 @@ const prim = raster.prim;
 const Prim = prim.Prim;
 const Quad = raster.Quad;
 const Kept = @import("kept.zig").Kept;
+const scene_mod = @import("../../scene.zig");
+const Scene = scene_mod.Scene;
+const Node = scene_mod.Node;
 
 /// `Quad.params[0]` of a mesh of one color or of a pattern that an app
 /// draws with the edges of the device.
@@ -59,8 +66,10 @@ pub const Page = struct {
 };
 
 pub const Part = union(enum) {
-    /// The draws FIRST to END, and the clip X0 Y0 X1 Y1.
-    mesh: struct { first: u32, end: u32, clip: [4]u16 },
+    /// The draws FIRST to END, and the clip X0 Y0 X1 Y1. The vertices of the
+    /// draws are in `Parts.kept` with KEPT, else in `Parts.vertices`, and
+    /// OFFSET is the place of their origin in 1/16 of a pixel.
+    mesh: struct { first: u32, end: u32, clip: [4]u16, offset: [2]i16 = .{ 0, 0 }, kept: bool = false },
     /// The picture vertices FIRST to END, 3 for a triangle, and the clip.
     pictures: struct { first: u32, end: u32, page: Page, clip: [4]u16 },
     /// The primitives FIRST to END.
@@ -71,6 +80,20 @@ pub const Part = union(enum) {
 pub const max_colors = 1024;
 /// A vertex has a place below 2048 to each side.
 const reach = 2000;
+/// The most kept vertices. Above it, all of them go, and the frame makes
+/// those that it shows again.
+const max_kept = 600_000;
+
+/// The kept triangles of one mesh.
+const Entry = struct {
+    first: u32,
+    count: u32,
+    /// The place of the origin of the vertices in the space of the node.
+    origin: [2]f32,
+    /// The least and the most of the vertices, in 1/16 of a pixel.
+    lo: [2]i32,
+    hi: [2]i32,
+};
 
 pub const Parts = struct {
     list: std.ArrayList(Part) = .empty,
@@ -80,9 +103,20 @@ pub const Parts = struct {
     prims: std.ArrayList(Prim) = .empty,
     colors: std.ArrayList([4]u8) = .empty,
     clear: [4]u8 = .{ 0, 0, 0, 255 },
+    /// The vertices that stay from frame to frame, and where those of each
+    /// mesh are.
+    kept: std.ArrayList(Vertex) = .empty,
+    kept_at: std.AutoHashMapUnmanaged(u64, Entry) = .empty,
+    /// Counts up each time `kept` starts again from nothing: the device
+    /// then has none of its vertices.
+    kept_round: u32 = 0,
+    /// The points of a moved mesh that stays a mask, for its lowering.
+    moved_pts: std.ArrayList([6]f32) = .empty,
+    moved_idx: std.ArrayList(u32) = .empty,
 
     pub fn deinit(p: *Parts, gpa: std.mem.Allocator) void {
-        inline for (.{ &p.list, &p.vertices, &p.draws, &p.pictures, &p.prims, &p.colors }) |l| l.deinit(gpa);
+        inline for (.{ &p.list, &p.vertices, &p.draws, &p.pictures, &p.prims, &p.colors, &p.kept, &p.moved_pts, &p.moved_idx }) |l| l.deinit(gpa);
+        p.kept_at.deinit(gpa);
     }
 
     pub const Error = error{
@@ -93,20 +127,42 @@ pub const Parts = struct {
         TooMany,
     };
 
-    /// The parts of QUADS in the image IMG. ARENA holds the masks of the
+    /// The parts of the scene S in the image IMG, with its nodes applied. ARENA holds the masks of the
     /// frame, KEPT those that stay, and MAX is the most primitives of the
     /// device. The memory of the frame before is used again.
-    pub fn build(p: *Parts, gpa: std.mem.Allocator, quads: []const Quad, pages: raster.Pages, img: raster.Image, kept: ?*Kept, arena: []align(64) u8, max: usize) Error!void {
+    pub fn build(p: *Parts, gpa: std.mem.Allocator, s: *const Scene, pages: raster.Pages, img: raster.Image, kept: ?*Kept, arena: []align(64) u8, max: usize) Error!void {
         inline for (.{ &p.list, &p.vertices, &p.draws, &p.pictures, &p.prims, &p.colors }) |l| l.clearRetainingCapacity();
+        // A map of a node turns its quads: the other ways draw that.
+        if (s.hasXforms()) return error.NoPrimitives;
+        if (p.kept.items.len > max_kept) p.forget();
         var used: usize = 0;
-        for (quads) |*q| {
+        for (s.quads.items) |*raw| {
+            const moved = raw.node != 0 and raw.node < s.nodes.items.len;
+            var resolved: Quad = undefined;
+            const q: *const Quad = if (moved) blk: {
+                resolved = s.resolve(raw.*);
+                if (Scene.hidden(&resolved)) continue;
+                break :blk &resolved;
+            } else raw;
+            const nd: Node = if (moved) s.nodes.items[raw.node] else .{};
             if (wants(q) and raster.byte(q.fill[3] * q.params[3] * 255) == 255) {
-                if (q.shape == @backingInt(raster.MeshPaint.solid)) try p.mesh(gpa, q, pages, img) else try p.pattern(gpa, q, pages, img);
+                if (q.shape != @backingInt(raster.MeshPaint.solid)) {
+                    try p.pattern(gpa, q, nd, pages, img);
+                } else if (!moved or !try p.keptMesh(gpa, raw, q, nd, pages, img)) try p.mesh(gpa, q, nd, pages, img);
                 continue;
             }
             var o: lowering.Out = .{ .mem = arena[used..] };
-            const list = (if (kept) |k| k.lower(q, pages, img) else null) orelse blk: {
-                if (!lowering.lower(q, pages, img, &o)) return error.NoPrimitives;
+            // A moved mesh that stays a mask: the lowering reads its points
+            // at their place.
+            const mask_mesh = moved and q.kind == @backingInt(raster.Kind.mesh);
+            var local = pages;
+            var at_local: Quad = undefined;
+            if (mask_mesh) {
+                at_local = q.*;
+                if (!try p.movedPoints(gpa, &at_local, nd, &local)) continue;
+            }
+            const list = (if (mask_mesh) null else if (kept) |k| k.lower(q, pages, img) else null) orelse blk: {
+                if (!lowering.lower(if (mask_mesh) &at_local else q, local, img, &o)) return error.NoPrimitives;
                 used = @min(arena.len, used + std.mem.alignForward(usize, o.used, 64));
                 break :blk o.slice();
             };
@@ -126,6 +182,133 @@ pub const Parts = struct {
                 try p.list.append(gpa, .{ .prims = .{ .first = at, .end = at + 1 } });
             }
         }
+    }
+
+    /// Drops the kept vertices.
+    pub fn forget(p: *Parts) void {
+        p.kept.clearRetainingCapacity();
+        p.kept_at.clearRetainingCapacity();
+        p.kept_round +%= 1;
+    }
+
+    /// The points of the mesh of Q under the node ND as the only points of
+    /// LOCAL, and Q with their range. False for a mesh with no points.
+    fn movedPoints(p: *Parts, gpa: std.mem.Allocator, q: *Quad, nd: Node, local: *raster.Pages) Error!bool {
+        const first: usize = q.mesh[0];
+        const count: usize = q.mesh[1];
+        if (count == 0 or first + count > local.mesh_idx.len) return false;
+        const idx = local.mesh_idx[first..][0..count];
+        const lo = std.mem.min(u32, idx);
+        const hi = std.mem.max(u32, idx);
+        if (hi >= local.mesh_pts.len) return false;
+        p.moved_pts.clearRetainingCapacity();
+        p.moved_idx.clearRetainingCapacity();
+        try p.moved_pts.ensureTotalCapacity(gpa, hi - lo + 1);
+        try p.moved_idx.ensureTotalCapacity(gpa, count);
+        for (local.mesh_pts[lo .. hi + 1]) |v| p.moved_pts.appendAssumeCapacity(nd.point(v));
+        for (idx) |i| p.moved_idx.appendAssumeCapacity(i - lo);
+        local.mesh_pts = p.moved_pts.items;
+        local.mesh_idx = p.moved_idx.items;
+        q.mesh = .{ 0, @intCast(count) };
+        return true;
+    }
+
+    /// The mesh RAW of a node that moves it by ND, with its triangles from
+    /// `kept`: Q is RAW at its place. False when the mesh goes the other
+    /// way: a corner too far from its origin, or from the image.
+    fn keptMesh(p: *Parts, gpa: std.mem.Allocator, raw: *const Quad, q: *const Quad, nd: Node, pages: raster.Pages, img: raster.Image) Error!bool {
+        if (nd.mapped()) return false;
+        var h = std.hash.Wyhash.init(0x6b657074);
+        h.update(std.mem.asBytes(&raw.rect));
+        h.update(std.mem.asBytes(&raw.uv[0]));
+        h.update(std.mem.asBytes(&raw.mesh[1]));
+        h.update(std.mem.asBytes(&raw.params[2]));
+        h.update(std.mem.asBytes(&nd.s));
+        const key = h.final();
+        const e = p.kept_at.get(key) orelse blk: {
+            const made = (try p.keep(gpa, raw, nd, pages)) orelse return false;
+            try p.kept_at.put(gpa, key, made);
+            break :blk made;
+        };
+        if (e.count == 0) return true;
+        const off = [2]i32{
+            @intFromFloat(@round((nd.tx + e.origin[0]) * 16)),
+            @intFromFloat(@round((nd.ty + e.origin[1]) * 16)),
+        };
+        const far = reach * 16;
+        for (0..2) |a| if (e.lo[a] + off[a] < -far or e.hi[a] + off[a] > far or @abs(off[a]) > far) return false;
+        const cl = q.clip;
+        const clip = [4]u16{
+            side(cl[0], img.width),         side(cl[1], img.height),
+            side(cl[0] + cl[2], img.width), side(cl[1] + cl[3], img.height),
+        };
+        if (clip[2] <= clip[0] or clip[3] <= clip[1]) return true;
+        try p.drawn(gpa, e.first, e.count, try p.colorOf(gpa, q.fill), clip, .{ @intCast(off[0]), @intCast(off[1]) }, true);
+        return true;
+    }
+
+    /// The triangles of the mesh RAW in `kept`, around an origin near its
+    /// middle, at the scale of ND. Null when a corner is too far from it.
+    fn keep(p: *Parts, gpa: std.mem.Allocator, raw: *const Quad, nd: Node, pages: raster.Pages) Error!?Entry {
+        const first_idx: usize = raw.mesh[0];
+        if (first_idx + raw.mesh[1] > pages.mesh_idx.len) return null;
+        const idx = pages.mesh_idx[first_idx..][0..raw.mesh[1]];
+        const pts = pages.mesh_pts;
+        const s = nd.s;
+        // Whole steps of 256 pixels, so that the meshes of one item have one
+        // origin, and their draws one part.
+        const origin = [2]f32{
+            @round((raw.rect[0] + raw.rect[2] / 2) * s / 256) * 256,
+            @round((raw.rect[1] + raw.rect[3] / 2) * s / 256) * 256,
+        };
+        if (!std.math.isFinite(origin[0]) or !std.math.isFinite(origin[1])) return null;
+        const hw = raw.params[2] * s;
+        const k: f32 = if (hw > 0 and hw < 0.5) 0.5 / hw else 1;
+        const first: u32 = @intCast(p.kept.items.len);
+        errdefer p.kept.shrinkRetainingCapacity(first);
+        try p.kept.ensureUnusedCapacity(gpa, idx.len);
+        var lo: [2]i32 = .{ std.math.maxInt(i32), std.math.maxInt(i32) };
+        var hi: [2]i32 = .{ std.math.minInt(i32), std.math.minInt(i32) };
+        var t: usize = 0;
+        while (t + 2 < idx.len) : (t += 3) {
+            if (idx[t] >= pts.len or idx[t + 1] >= pts.len or idx[t + 2] >= pts.len) continue;
+            var v: [3]Vertex = undefined;
+            for (&v, 0..) |*o, i| {
+                const c = corner(pts[idx[t + i]], k);
+                const x = c[0] * s - origin[0];
+                const y = c[1] * s - origin[1];
+                if (!(@abs(x) <= reach and @abs(y) <= reach)) {
+                    p.kept.shrinkRetainingCapacity(first);
+                    return null;
+                }
+                o.* = vertex(.{ x, y });
+            }
+            if (flat(v)) continue;
+            for (v) |c| {
+                lo = .{ @min(lo[0], c.x), @min(lo[1], c.y) };
+                hi = .{ @max(hi[0], c.x), @max(hi[1], c.y) };
+            }
+            p.kept.appendSliceAssumeCapacity(&v);
+        }
+        return .{ .first = first, .count = @intCast(p.kept.items.len - first), .origin = origin, .lo = lo, .hi = hi };
+    }
+
+    /// COUNT vertices from FIRST as a draw of the last mesh part, or of a
+    /// new one.
+    fn drawn(p: *Parts, gpa: std.mem.Allocator, first: u32, count: u32, color: u16, clip: [4]u16, offset: [2]i16, kept: bool) Error!void {
+        const at: u32 = @intCast(p.draws.items.len);
+        if (p.last()) |l| if (l.* == .mesh and l.mesh.kept == kept and std.meta.eql(l.mesh.clip, clip) and std.meta.eql(l.mesh.offset, offset)) {
+            const d = &p.draws.items[at - 1];
+            if (d.color == color and d.first + d.count == first) {
+                d.count += count;
+                return;
+            }
+            try p.draws.append(gpa, .{ .first = first, .count = count, .color = color });
+            l.mesh.end += 1;
+            return;
+        };
+        try p.draws.append(gpa, .{ .first = first, .count = count, .color = color });
+        try p.list.append(gpa, .{ .mesh = .{ .first = at, .end = at + 1, .clip = clip, .offset = offset, .kept = kept } });
     }
 
     fn last(p: *Parts) ?*Part {
@@ -192,12 +375,12 @@ pub const Parts = struct {
 
     /// The triangles of a mesh with a tile. The place in the tile is linear
     /// in the pixel, so the varyings of the corners give it for each pixel.
-    fn pattern(p: *Parts, gpa: std.mem.Allocator, q: *const Quad, pages: raster.Pages, img: raster.Image) Error!void {
+    fn pattern(p: *Parts, gpa: std.mem.Allocator, q: *const Quad, nd: Node, pages: raster.Pages, img: raster.Image) Error!void {
         const t = q.border_color;
         if (pages.images.len == 0 or !(t[2] >= 1) or !(t[3] >= 1) or !(t[0] + t[2] <= @as(f32, @floatFromInt(pages.size))) or !(t[1] + t[3] <= @as(f32, @floatFromInt(pages.size)))) return;
         if (t[2] != @floor(t[2]) or t[3] != @floor(t[3])) return error.NoPrimitives;
         const from: u32 = @intCast(p.vertices.items.len);
-        const clip = (try p.triangles(gpa, q, pages, img)) orelse return;
+        const clip = (try p.triangles(gpa, q, nd, pages, img)) orelse return;
         // The vertices were only made to be cut: the pictures get them.
         defer p.vertices.shrinkRetainingCapacity(from);
         const list = p.vertices.items[from..];
@@ -254,7 +437,7 @@ pub const Parts = struct {
 
     /// The triangles of the mesh Q as vertices, and its clip. Null with no
     /// triangle in the clip.
-    fn triangles(p: *Parts, gpa: std.mem.Allocator, q: *const Quad, pages: raster.Pages, img: raster.Image) Error!?[4]u16 {
+    fn triangles(p: *Parts, gpa: std.mem.Allocator, q: *const Quad, nd: Node, pages: raster.Pages, img: raster.Image) Error!?[4]u16 {
         const b = raster.bounds(q, 1, img);
         if (b[2] <= b[0] or b[3] <= b[1]) return null;
         const first_idx: usize = q.mesh[0];
@@ -270,7 +453,7 @@ pub const Parts = struct {
         var t: usize = 0;
         while (t + 2 < idx.len) : (t += 3) {
             if (idx[t] >= pts.len or idx[t + 1] >= pts.len or idx[t + 2] >= pts.len) continue;
-            const c = [3][2]f32{ corner(pts[idx[t]], k), corner(pts[idx[t + 1]], k), corner(pts[idx[t + 2]], k) };
+            const c = [3][2]f32{ corner(nd.point(pts[idx[t]]), k), corner(nd.point(pts[idx[t + 1]]), k), corner(nd.point(pts[idx[t + 2]]), k) };
             const x0 = @min(c[0][0], c[1][0], c[2][0]);
             const y0 = @min(c[0][1], c[1][1], c[2][1]);
             const x1 = @max(c[0][0], c[1][0], c[2][0]);
@@ -290,24 +473,11 @@ pub const Parts = struct {
         };
     }
 
-    fn mesh(p: *Parts, gpa: std.mem.Allocator, q: *const Quad, pages: raster.Pages, img: raster.Image) Error!void {
+    fn mesh(p: *Parts, gpa: std.mem.Allocator, q: *const Quad, nd: Node, pages: raster.Pages, img: raster.Image) Error!void {
         const first: u32 = @intCast(p.vertices.items.len);
-        const clip = (try p.triangles(gpa, q, pages, img)) orelse return;
+        const clip = (try p.triangles(gpa, q, nd, pages, img)) orelse return;
         const n: u32 = @intCast(p.vertices.items.len - first);
-        const color = try p.colorOf(gpa, q.fill);
-        const at: u32 = @intCast(p.draws.items.len);
-        if (p.last()) |l| if (l.* == .mesh and std.meta.eql(l.mesh.clip, clip)) {
-            const d = &p.draws.items[at - 1];
-            if (d.color == color) {
-                d.count += n;
-                return;
-            }
-            try p.draws.append(gpa, .{ .first = first, .count = n, .color = color });
-            l.mesh.end += 1;
-            return;
-        };
-        try p.draws.append(gpa, .{ .first = first, .count = n, .color = color });
-        try p.list.append(gpa, .{ .mesh = .{ .first = at, .end = at + 1, .clip = clip } });
+        try p.drawn(gpa, first, n, try p.colorOf(gpa, q.fill), clip, .{ 0, 0 }, false);
     }
 
     fn side(v: f32, most: u32) u16 {
@@ -324,12 +494,16 @@ pub const Parts = struct {
 
     /// A triangle with no area covers no sample.
     fn triangle(p: *Parts, gpa: std.mem.Allocator, v: [3]Vertex) Error!void {
+        if (flat(v)) return;
+        try p.vertices.appendSlice(gpa, &v);
+    }
+
+    fn flat(v: [3]Vertex) bool {
         const ax = @as(i64, v[1].x) - v[0].x;
         const ay = @as(i64, v[1].y) - v[0].y;
         const bx = @as(i64, v[2].x) - v[0].x;
         const by = @as(i64, v[2].y) - v[0].y;
-        if (ax * by == ay * bx) return;
-        try p.vertices.appendSlice(gpa, &v);
+        return ax * by == ay * bx;
     }
 
     /// The triangle C cut at `reach` to each side, as a fan.

@@ -10,12 +10,16 @@ const Harness = @import("../testing.zig").Harness;
 const raster = @import("raster");
 const gpu = @import("../render/gpu/device.zig");
 const parts = @import("../render/gpu/parts.zig");
+const Scene = @import("../scene.zig").Scene;
 const t = std.testing;
 
 const Soft = struct {
     var frames: u32 = 0;
     /// The lists of the last frame: triangles, pictures, primitives, parts.
     var counts: [4]usize = undefined;
+    /// The kept vertices of the last frame, and the parts that draw them.
+    var kept: usize = 0;
+    var kept_parts: usize = 0;
 
     const vtable: gpu.Device.VTable = .{ .name = "soft", .fill = fill, .scene = scene, .max_prims = 1024 };
     const device: gpu.Device = .{ .vtable = &vtable };
@@ -30,15 +34,28 @@ const Soft = struct {
 
     fn scene(_: ?*anyopaque, out: raster.Image, p: *const parts.Parts) bool {
         frames += 1;
-        counts = .{ p.vertices.items.len / 3, p.pictures.items.len / 6, p.prims.items.len, p.list.items.len };
+        kept = p.kept.items.len;
+        kept_parts = 0;
+        for (p.list.items) |x| if (x == .mesh and x.mesh.kept) {
+            kept_parts += 1;
+        };
+        counts = .{ (p.vertices.items.len + p.kept.items.len) / 3, p.pictures.items.len / 6, p.prims.items.len, p.list.items.len };
         const n = @as(usize, out.width) * out.height;
         const s = t.allocator.alloc([4][4]u8, n) catch return false;
         defer t.allocator.free(s);
         @memset(s, @splat(p.clear));
         for (p.list.items) |part| switch (part) {
             .mesh => |m| for (p.draws.items[m.first..m.end]) |d| {
+                const from = if (m.kept) p.kept.items else p.vertices.items;
                 var i = d.first;
-                while (i < d.first + d.count) : (i += 3) triangle(s, out.width, p.vertices.items[i..][0..3], m.clip, p.colors.items[d.color]);
+                while (i < d.first + d.count) : (i += 3) {
+                    var v = from[i..][0..3].*;
+                    for (&v) |*c| {
+                        c.x += m.offset[0];
+                        c.y += m.offset[1];
+                    }
+                    triangle(s, out.width, &v, m.clip, p.colors.items[d.color]);
+                }
             },
             .pictures => |m| {
                 var i = m.first;
@@ -245,6 +262,9 @@ test "parts: a canvas with fast edges differs from the exact one only at the edg
 test "parts: a thin line keeps one pixel of width, and a far corner is cut" {
     var p: parts.Parts = .{};
     defer p.deinit(t.allocator);
+    var sc: Scene = .{};
+    defer sc.quads.deinit(t.allocator);
+    try sc.quads.append(t.allocator, undefined);
     var q = std.mem.zeroes(raster.Quad);
     q.kind = @backingInt(raster.Kind.mesh);
     q.rect = .{ -9000, -9000, 18000, 18000 };
@@ -256,7 +276,8 @@ test "parts: a thin line keeps one pixel of width, and a far corner is cut" {
     const line = [4][6]f32{ .{ 10, 40, 0, -0.1, 0, 0 }, .{ 90, 40, 0, -0.1, 0, 0 }, .{ 90, 40, 0, 0.1, 0, 0 }, .{ 10, 40, 0, 0.1, 0, 0 } };
     const idx = [6]u32{ 0, 1, 2, 0, 2, 3 };
     const img: raster.Image = .{ .width = 100, .height = 80, .pixels = &.{} };
-    try p.build(t.allocator, &.{q}, .{ .mesh_pts = &line, .mesh_idx = &idx }, img, null, &.{}, 8);
+    sc.quads.items[0] = q;
+    try p.build(t.allocator, &sc, .{ .mesh_pts = &line, .mesh_idx = &idx }, img, null, &.{}, 8);
     try t.expectEqual(6, p.vertices.items.len);
     try t.expectEqual(39.5 * 16, @as(f32, @floatFromInt(p.vertices.items[0].y)));
     try t.expectEqual(40.5 * 16, @as(f32, @floatFromInt(p.vertices.items[2].y)));
@@ -265,13 +286,68 @@ test "parts: a thin line keeps one pixel of width, and a far corner is cut" {
     q.params[2] = 0;
     q.mesh = .{ 0, 3 };
     const far = [3][6]f32{ .{ -9000, -9000, 0, 0, 0, 0 }, .{ 9000, -200, 0, 0, 0, 0 }, .{ -200, 9000, 0, 0, 0, 0 } };
-    try p.build(t.allocator, &.{q}, .{ .mesh_pts = &far, .mesh_idx = &idx }, img, null, &.{}, 8);
+    sc.quads.items[0] = q;
+    try p.build(t.allocator, &sc, .{ .mesh_pts = &far, .mesh_idx = &idx }, img, null, &.{}, 8);
     try t.expect(p.vertices.items.len > 3);
     var pixels: [100 * 80 * 4]u8 = undefined;
     try t.expect(Soft.scene(null, .{ .width = 100, .height = 80, .pixels = &pixels }, &p));
     for (0..100 * 80) |i| try t.expectEqual([4]u8{ 255, 0, 0, 255 }, pixels[i * 4 ..][0..4].*);
     // A triangle outside of the clip is left out.
     q.clip = .{ 0, 0, 5, 5 };
-    try p.build(t.allocator, &.{q}, .{ .mesh_pts = &line, .mesh_idx = &idx }, img, null, &.{}, 8);
+    sc.quads.items[0] = q;
+    try p.build(t.allocator, &sc, .{ .mesh_pts = &line, .mesh_idx = &idx }, img, null, &.{}, 8);
     try t.expectEqual(0, p.list.items.len);
+}
+
+test "parts: a scroll of a canvas writes no triangle again" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The way of a screen that keeps its last frame, as the Raspberry Pi.
+    h.head.damage_only = true;
+    const before = gpu.device;
+    defer gpu.device = before;
+    gpu.device = Soft.device;
+    _ = try h.eval(script);
+    _ = try h.eval(".c configure -edges fast -scrollregion {-400 -400 800 800} -xscrollincrement 1 -yscrollincrement 1; update");
+    // The second paint of a content is the one that the canvas keeps.
+    _ = try h.eval(".c xview scroll 1 units; update");
+    Soft.frames = 0;
+    _ = try h.eval(".c xview scroll 3 units; .c yview scroll 2 units; update");
+    try t.expectEqual(1, Soft.frames);
+    try t.expect(Soft.kept_parts > 0);
+    const kept = Soft.kept;
+    try t.expect(kept > 100);
+    const first = try t.allocator.dupe(u8, h.head.image(h.win).?.pixels);
+    defer t.allocator.free(first);
+    // The same frame again draws nothing.
+    _ = try h.eval(".c xview scroll 0 units; update");
+    try t.expectEqual(1, Soft.frames);
+    _ = try h.eval(".c xview scroll 5 units; .c yview scroll 1 units; update");
+    try t.expectEqual(2, Soft.frames);
+    try t.expectEqual(kept, Soft.kept);
+    // Back at the first place, the picture is the first one, and the kept
+    // triangles give the pixels of triangles that are made new.
+    _ = try h.eval(".c xview scroll -5 units; .c yview scroll -1 units; update");
+    try t.expectEqual(kept, Soft.kept);
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+    const fresh = fresh: {
+        var other: Harness = undefined;
+        try other.init();
+        defer other.deinit();
+        _ = try other.eval(script);
+        _ = try other.eval(".c configure -edges fast -scrollregion {-400 -400 800 800} -xscrollincrement 1 -yscrollincrement 1; .c xview scroll 4 units; .c yview scroll 2 units; update");
+        break :fresh try t.allocator.dupe(u8, other.head.image(other.win).?.pixels);
+    };
+    defer t.allocator.free(fresh);
+    try t.expectEqualSlices(u8, fresh, first);
+    // The exact edges come back through the image of the last frame.
+    _ = try h.eval(".c configure -edges exact; update");
+    const exact = try t.allocator.dupe(u8, h.head.image(h.win).?.pixels);
+    defer t.allocator.free(exact);
+    var differ: usize = 0;
+    for (0..exact.len / 4) |i| {
+        if (!std.mem.eql(u8, exact[i * 4 ..][0..3], first[i * 4 ..][0..3])) differ += 1;
+    }
+    try t.expect(differ > 100 and differ < 4000);
 }

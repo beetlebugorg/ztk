@@ -52,6 +52,9 @@ pub const Back = struct {
     /// its quads keep the space of the node, so the damage of the next
     /// frame cannot come from a compare of the quads.
     mapped: bool = false,
+    /// True when the device drew the last frame as parts (`cpu.partsScene`):
+    /// `raw` and `raw_nodes` are that frame, and `quads` is not.
+    parts: bool = false,
     /// The count of drawn frames, and the damage of the last ones, by count.
     seq: u64 = 0,
     hist: [8]Damage = undefined,
@@ -79,6 +82,12 @@ pub const Back = struct {
     /// Draws the damage of SCENE into the back image. An empty damage
     /// means that the frame is equal to the last one: nothing changes.
     pub fn draw(b: *Back, gpa: std.mem.Allocator, scene_in: *const Scene, atlas: ?*const anyopaque, patches: []const scene_mod.AtlasPatch) !Drawn {
+        if (cpu.partsWanted(scene_in)) {
+            if (try b.drawParts(gpa, scene_in, atlas, patches)) |drawn| return drawn;
+        } else if (b.parts) {
+            b.parts = false;
+            b.drop(gpa);
+        }
         // A node that moves changes the quads that the damage compares.
         const scene = &(try scene_in.flattened(gpa, &b.flat));
         const width = scene.width;
@@ -162,6 +171,45 @@ pub const Back = struct {
         b.seq += 1;
         b.hist[@intCast(b.seq % b.hist.len)] = damage;
         return .{ .damage = damage, .threads = most };
+    }
+
+    /// Draws the whole of SCENE with the parts of the device. A device that
+    /// draws triangles needs no damage: a frame costs it the same with one
+    /// moved node as with none. Null when the frame goes the other way.
+    fn drawParts(b: *Back, gpa: std.mem.Allocator, scene: *const Scene, atlas: ?*const anyopaque, patches: []const scene_mod.AtlasPatch) !?Drawn {
+        const width = scene.width;
+        const height = scene.height;
+        const fits = if (b.image) |p| p.width == width and p.height == height else false;
+        if (b.parts and fits and patches.len == 0 and std.mem.eql(f32, &b.clear, &scene.clear) and
+            std.mem.eql(u8, std.mem.sliceAsBytes(b.raw.items), std.mem.sliceAsBytes(scene.quads.items)) and
+            std.mem.eql(u8, std.mem.sliceAsBytes(b.raw_nodes.items), std.mem.sliceAsBytes(scene.nodes.items)))
+            return .{ .damage = .{}, .threads = 0 };
+        if (!fits) {
+            b.drop(gpa);
+            const img = try gpa.alloc(u8, @as(usize, width) * height * 4);
+            b.image = .{ .width = width, .height = height, .pixels = img };
+            b.base = b.seq + 1;
+        }
+        var out = b.image.?;
+        if (!cpu.partsScene(scene, atlas, &out)) {
+            // The image has no frame that the damage could start from.
+            b.parts = false;
+            b.drop(gpa);
+            return null;
+        }
+        b.parts = true;
+        b.mapped = false;
+        b.clear = scene.clear;
+        b.quads.clearRetainingCapacity();
+        try b.raw.resize(gpa, scene.quads.items.len);
+        @memcpy(b.raw.items, scene.quads.items);
+        try b.raw_nodes.resize(gpa, scene.nodes.items.len);
+        @memcpy(b.raw_nodes.items, scene.nodes.items);
+        var damage: Damage = .{};
+        damage.add(.{ 0, 0, @intCast(width), @intCast(height) });
+        b.seq += 1;
+        b.hist[@intCast(b.seq % b.hist.len)] = damage;
+        return .{ .damage = damage, .threads = 1 };
     }
 
     /// The rows that changed since the frame `seen.*` (0: none): the

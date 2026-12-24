@@ -301,6 +301,7 @@ fn partsFrame(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, d:
         if (gpu.parts.wants(q)) break;
     } else return false;
     if (scene.clear[3] < 1) return miss(1);
+    if (scene.hasXforms()) return false;
     const arena = gpu_arena orelse blk: {
         const m = std.heap.page_allocator.alignedAlloc(u8, .@"64", gpu_arena_size) catch return miss(2);
         gpu_arena = m;
@@ -310,7 +311,7 @@ fn partsFrame(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, d:
     const pages = pagesOf(scene, atlas_ptr, &exts);
     const cl = scene.clear;
     gpu_parts.clear = .{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
-    gpu_parts.build(std.heap.page_allocator, scene.quads.items, pages, out.*, keptFrame(), arena, d.vtable.max_prims) catch |e| return miss(switch (e) {
+    gpu_parts.build(std.heap.page_allocator, scene, pages, out.*, keptFrame(), arena, d.vtable.max_prims) catch |e| return miss(switch (e) {
         error.OutOfMemory => 2,
         error.NoPrimitives => 4,
         error.TooMany => 5,
@@ -318,6 +319,23 @@ fn partsFrame(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, d:
     if (!scene_fn(d.ptr, out.*, &gpu_parts)) return miss(6);
     gpu.frames += 1;
     return true;
+}
+
+/// True when `partsScene` can draw SCENE: a device that draws triangles,
+/// and a mesh that asks for its edges.
+pub fn partsWanted(scene: *const Scene) bool {
+    const d = gpu.device orelse return false;
+    if (d.vtable.scene == null or scene.clear[3] < 1 or scene.hasXforms()) return false;
+    for (scene.quads.items) |*q| if (gpu.parts.wants(q)) return true;
+    return false;
+}
+
+/// Draws the whole of SCENE, with its nodes as they are, as the parts of
+/// the device. The triangles of a moved mesh then stay in memory. False,
+/// with OUT unknown, when the frame must go another way.
+pub fn partsScene(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) bool {
+    const d = gpu.device orelse return false;
+    return partsFrame(scene, atlas_ptr, out, d);
 }
 
 /// The kept masks for a new frame, or null with no memory for them.

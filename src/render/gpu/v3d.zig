@@ -106,6 +106,9 @@ comptime {
     std.debug.assert(rprim.programs.len + rprim.page_programs.len <= v3d.max_programs);
 }
 
+/// The kept vertices that went to memory already.
+var clean: struct { ptr: usize = 0, round: u32 = 0, len: usize = 0 } = .{};
+
 /// The most parts of one scene.
 const max_parts = 1024;
 var scene_parts: [max_parts]v3d.Part = undefined;
@@ -122,10 +125,11 @@ fn scene(_: ?*anyopaque, out: Image, p: *const parts.Parts) bool {
     // The uniforms of the pages go after those of the primitives.
     var n = p.prims.items.len;
     const vertices: []const v3d.Vertex = @ptrCast(p.vertices.items);
+    const kept: []const v3d.Vertex = @ptrCast(p.kept.items);
     const pictures: []const v3d.PictureVertex = @ptrCast(p.pictures.items);
     const draws: []const v3d.Draw = @ptrCast(p.draws.items);
     for (p.list.items, scene_parts[0..p.list.items.len]) |*x, *o| o.* = switch (x.*) {
-        .mesh => |m| .{ .mesh = .{ .vertices = vertices, .draws = draws[m.first..m.end], .clip = m.clip } },
+        .mesh => |m| .{ .mesh = .{ .vertices = if (m.kept) kept else vertices, .draws = draws[m.first..m.end], .offset = m.offset, .clip = m.clip } },
         .prims => |m| .{ .items = items[m.first..m.end] },
         .pictures => |m| blk: {
             if (n == unis.len) return false;
@@ -143,6 +147,10 @@ fn scene(_: ?*anyopaque, out: Image, p: *const parts.Parts) bool {
         },
     };
     v3d.cleanRange(@intFromPtr(vertices.ptr), vertices.len * @sizeOf(v3d.Vertex));
+    // Of the kept vertices, only the new ones: the chip has the others.
+    const have = if (clean.ptr == @intFromPtr(kept.ptr) and clean.round == p.kept_round) @min(clean.len, kept.len) else 0;
+    v3d.cleanRange(@intFromPtr(kept.ptr) + have * @sizeOf(v3d.Vertex), (kept.len - have) * @sizeOf(v3d.Vertex));
+    clean = .{ .ptr = @intFromPtr(kept.ptr), .round = p.kept_round, .len = kept.len };
     v3d.cleanRange(@intFromPtr(pictures.ptr), pictures.len * @sizeOf(v3d.PictureVertex));
     return v3d.drawScene(@intFromPtr(out.pixels.ptr), out.width, out.height, &.{ .clear = p.clear, .colors = p.colors.items, .parts = scene_parts[0..p.list.items.len] });
 }

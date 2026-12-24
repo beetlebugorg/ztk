@@ -277,7 +277,7 @@ pub const Scene = struct {
     };
 
     /// True when no pixel of the quad is inside its clip.
-    fn hidden(q: *const Quad) bool {
+    pub fn hidden(q: *const Quad) bool {
         const pad: f32 = switch (q.kind) {
             // The edge of a mesh blends half a pixel out (meshgpu.zig).
             @backingInt(Kind.box), @backingInt(Kind.hole), @backingInt(Kind.mesh), @backingInt(Kind.ramp) => 1,

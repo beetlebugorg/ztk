@@ -587,9 +587,9 @@ command canvas {
         dbclass Edges
         summary {How the edges of the shapes are drawn.}
         description {
-            `exact` gives each pixel at an edge the exact part that the shape covers. `fast` lets a small GPU draw the shapes as triangles, with 4 samples for each pixel: a canvas with many shapes, such as a map, then moves smoothly on a Raspberry Pi with no operating system. The color inside a shape is the same for both. A line is at least one pixel wide with `fast`, as a thinner one would fall between the samples.
+            `exact` gives each pixel at an edge the exact part that the shape covers. `fast` lets the renderer draw the edges of the shapes in the quickest way of the device. The place of each shape, the order of the paint, and the color inside a shape stay the same. An edge can be less smooth, and a line is at least one pixel wide. Where the exact way is quick enough, nothing changes: `fast` is a permission, and `cget` gives what the app asked for.
 
-            On the other platforms `fast` changes only the width of the lines below one pixel.
+            A canvas with many shapes, such as a map, moves smoothly with `fast` on a Raspberry Pi with no operating system. `ztk::snapshot`, `postscript`, and the files of `ztk::draw` always have the exact edges.
         }
         example {
             canvas .edges -edges fast
