@@ -1536,16 +1536,11 @@ pub const App = struct {
     /// content (`clips_children`) keeps each child inside its box.
     pub fn paintNode(app: *App, w: *widget.Widget, b: *scene_mod.Builder) anyerror!void {
         if (!w.mapped) return;
-        // The time of the frame (`anim.tick`), so each widget moves by one time.
-        var slid: [2]f32 = if (w.slide != null) layout.slideOffset(w, app.anim_last_us) else .{ 0, 0 };
-        // `translate` of the shown style: a keyframe or a transition moves it.
         const shown = anim.shown(app, w);
-        const tr = shown.translate;
-        slid[0] += tr[0];
-        slid[1] += tr[1];
+        const at = app.shownBox(w);
         w.painted = .{ .x = w.geom.x, .y = w.geom.y, .frame = app.paint_frame };
         if (w.slide != null) app.slides_painted = true;
-        b.pushOffset(w.geom.x + num.pxRound(slid[0]), w.geom.y + num.pxRound(slid[1]));
+        b.pushOffset(at.x, at.y);
         defer b.popOffset();
         // `rotate`, `scale`, and `transform` map the paint of the subtree.
         const dr = b.deviceRect(.{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
@@ -1584,7 +1579,7 @@ pub const App = struct {
                 try app.paintNode(c, b);
                 continue;
             }
-            b.pushWide(outer, roomOf(w, c, cov));
+            b.pushWide(outer, app.roomOf(w, c, cov));
             defer b.popClip();
             try app.paintNode(c, b);
         };
@@ -1593,16 +1588,27 @@ pub const App = struct {
         if (w.container_data != null) try flex_mod.paintThumbs(w, b);
     }
 
+    /// The box of a widget in its parent as this frame shows it: its
+    /// geometry, moved by its slide to a new place and by `translate`.
+    fn shownBox(app: *App, w: *widget.Widget) geom.Rect {
+        // The time of the frame (`anim.tick`), so each widget moves by one time.
+        const slid: [2]f32 = if (w.slide != null) layout.slideOffset(w, app.anim_last_us) else .{ 0, 0 };
+        // `translate` of the shown style: a keyframe or a transition moves it.
+        const tr = anim.shown(app, w).translate;
+        return .{ .x = w.geom.x + num.pxRound(slid[0] + tr[0]), .y = w.geom.y + num.pxRound(slid[1] + tr[1]), .w = w.geom.w, .h = w.geom.h };
+    }
+
     /// The room of the shadows and the outlines of the child `c` in `w`:
     /// the box of `w`, grown by `out`. At an edge that the child itself
     /// goes past, the box ends the child, and its shadow and outline end
     /// there too: the shadow lies under the whole child, so it would show
     /// there in place of the child (ztk#2578).
-    fn roomOf(w: *const widget.Widget, c: *const widget.Widget, out: i32) geom.Rect {
-        const l = if (c.geom.x < 0) 0 else out;
-        const t = if (c.geom.y < 0) 0 else out;
-        const r = if (c.geom.x + c.geom.w > w.geom.w) 0 else out;
-        const b = if (c.geom.y + c.geom.h > w.geom.h) 0 else out;
+    fn roomOf(app: *App, w: *const widget.Widget, c: *widget.Widget, out: i32) geom.Rect {
+        const at = app.shownBox(c);
+        const l = if (at.x < 0) 0 else out;
+        const t = if (at.y < 0) 0 else out;
+        const r = if (at.x + at.w > w.geom.w) 0 else out;
+        const b = if (at.y + at.h > w.geom.h) 0 else out;
         return .{ .x = -l, .y = -t, .w = w.geom.w + l + r, .h = w.geom.h + t + b };
     }
 
@@ -1657,9 +1663,10 @@ pub const App = struct {
             const c = w.children.items[r.child];
             const s = anim.shown(app, c);
             const ov = paint.overflow(s);
-            b.pushWide(outer, roomOf(w, c, ov));
+            b.pushWide(outer, app.roomOf(w, c, ov));
             defer b.popClip();
-            b.pushOffset(c.geom.x, c.geom.y);
+            const box = app.shownBox(c);
+            b.pushOffset(box.x, box.y);
             defer b.popOffset();
             try paint.outline(c, b, s);
         }
