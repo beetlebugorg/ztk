@@ -491,9 +491,19 @@ pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     return wrongOption(it, "argument", first);
 }
 
+/// One frame of TOP for `idleTasks`, with a picture or with none. Only
+/// this frame has none: the idle entries and each script that the frame
+/// runs draw as they always do, so a script that says "Working ..." with
+/// `update idletasks` and then blocks is seen.
+fn idleFrame(app: *App, top: *@import("widget.zig").Widget, picture: bool) void {
+    app.no_picture = !picture;
+    _ = app.frame(top) catch |e| app.frameError(e);
+    app.no_picture = false;
+}
+
 /// The idle work of `update idletasks`: the idle entries, the maps of new
 /// toplevels, and a frame of each toplevel.
-fn idleTasks(app: *App) ztcl.Error!void {
+fn idleTasks(app: *App, picture: bool) ztcl.Error!void {
     // Tk calls a scroll command from the redisplay, itself an idle
     // task: so the scripts that a frame queues run in this update too.
     // Four rounds stop a script that changes the view each time.
@@ -506,13 +516,13 @@ fn idleTasks(app: *App) ztcl.Error!void {
         if (round > 0 and !ran) break;
         // Tk maps a new toplevel at idle time.
         for (app.tops.items) |t| @import("layout.zig").mapTop(t);
-        if (app.root) |r| _ = app.frame(r) catch |e| app.frameError(e);
+        if (app.root) |r| idleFrame(app, r, picture);
         // Each other toplevel gets its geometry too, as the idle
         // geometry update of Tk does. A binding can add or remove one.
         var k: usize = 0;
         while (k < app.tops.items.len) : (k += 1) {
             const t = app.tops.items[k];
-            if (t.alive()) _ = app.frame(t) catch |e| app.frameError(e);
+            if (t.alive()) idleFrame(app, t, picture);
         }
     }
     // The next frame reports the maps that wait.
@@ -534,13 +544,11 @@ fn cmdUpdate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         // of a redisplay, so each `winfo` size and each count of a text is
         // right after it. The picture itself is left to the loop.
         if (std.mem.eql(u8, sub, "geometry")) {
-            app.no_picture = true;
-            defer app.no_picture = false;
-            try idleTasks(app);
+            try idleTasks(app, false);
             return Value.empty;
         }
         if (!startsWith("idletasks", sub)) return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be idletasks", .{sub});
-        try idleTasks(app);
+        try idleTasks(app, true);
         app.flushRender();
         return Value.empty;
     }

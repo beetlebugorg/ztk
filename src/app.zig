@@ -2237,6 +2237,11 @@ pub const App = struct {
     pub fn frame(app: *App, top: *widget.Widget) !bool {
         app.enter();
         defer app.leave();
+        // `update geometry` asks for this one frame with no picture. A
+        // frame that a script starts inside this one, as `update
+        // idletasks` in a binding, has its picture.
+        const no_picture = app.no_picture;
+        app.no_picture = false;
         var on = app.shownTop(top) orelse return false;
         const now = app.platform.nowUs();
         const opt_running = @import("animate.zig").tick(app, now);
@@ -2388,7 +2393,7 @@ pub const App = struct {
         // `update geometry`: the paint ran, with the scroll commands and the
         // other scripts of a redisplay. The frame stays dirty, and the
         // loop draws and shows it.
-        if (app.no_picture) {
+        if (no_picture) {
             app.stats.end(.paint, wall.*());
             top.dirty.paint = true;
             app.requestFrame();
