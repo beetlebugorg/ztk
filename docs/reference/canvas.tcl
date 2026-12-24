@@ -578,6 +578,26 @@ command canvas {
         error {canvas .zoom2 -zoom 0} {bad zoom "0.0": must be from 0.015625 to 64} {NONE}
     }
 
+    option -edges {
+        since 1.0.0-beta.30
+        value {exact|fast}
+        type word
+        default exact
+        dbname edges
+        dbclass Edges
+        summary {How the edges of the shapes are drawn.}
+        description {
+            `exact` gives each pixel at an edge the exact part that the shape covers. `fast` lets a small GPU draw the shapes as triangles, with 4 samples for each pixel: a canvas with many shapes, such as a map, then moves smoothly on a Raspberry Pi with no operating system. The color inside a shape is the same for both. A line is at least one pixel wide with `fast`, as a thinner one would fall between the samples.
+
+            On the other platforms `fast` changes only the width of the lines below one pixel.
+        }
+        example {
+            canvas .edges -edges fast
+            .edges cget -edges
+        } fast
+        error {canvas .edges2 -edges soft} {bad edges "soft": must be exact or fast} {TCL LOOKUP INDEX edges soft}
+    }
+
     option -grid {
         since 1.0.0-beta.19
         value {DX ?DY? ?X0 Y0?}

@@ -18,14 +18,14 @@ comptime {
 
 const rprim = @import("raster").prim;
 
-const vtable: dev.Device.VTable = .{ .name = "v3d", .fill = fill, .tiles = tiles, .wait = wait, .max_prims = v3d.max_prims };
+const vtable: dev.Device.VTable = .{ .name = "v3d", .fill = fill, .tiles = tiles, .wait = wait, .scene = scene, .max_prims = v3d.max_prims };
 
 /// Turns on the V3D and gives its device, or null with the reason in
 /// `v3d.status`.
 pub fn open() ?dev.Device {
     v3d.init();
     if (!v3d.ready()) return null;
-    if (!v3d.loadPrograms(&rprim.programs)) return null;
+    if (!v3d.loadPrograms(&(rprim.programs ++ rprim.page_programs))) return null;
     return .{ .vtable = &vtable };
 }
 
@@ -93,4 +93,82 @@ fn cleanInputs(p: *const rprim.Prim) void {
 
 fn wait(_: ?*anyopaque) bool {
     return v3d.waitTiles();
+}
+
+const parts = dev.parts;
+
+comptime {
+    for (.{ .{ parts.Vertex, v3d.Vertex }, .{ parts.PictureVertex, v3d.PictureVertex }, .{ parts.Draw, v3d.Draw } }) |t| {
+        std.debug.assert(@sizeOf(t[0]) == @sizeOf(t[1]));
+        for (@typeInfo(t[0]).@"struct".field_names) |f| std.debug.assert(@offsetOf(t[0], f) == @offsetOf(t[1], f));
+    }
+    std.debug.assert(parts.max_colors <= v3d.max_colors);
+    std.debug.assert(rprim.programs.len + rprim.page_programs.len <= v3d.max_programs);
+}
+
+/// The most parts of one scene.
+const max_parts = 1024;
+var scene_parts: [max_parts]v3d.Part = undefined;
+
+fn scene(_: ?*anyopaque, out: Image, p: *const parts.Parts) bool {
+    if (p.list.items.len > max_parts or p.prims.items.len > items.len) return false;
+    const ln = v3d.lanes();
+    const sh: [4]u32 = .{ ln[0], ln[1], ln[2], ln[3] };
+    for (p.prims.items, 0..) |*x, i| {
+        const nu = rprim.uniforms(x, Bus{}, sh, 0, &unis[i]);
+        items[i] = .{ .rect = .{ x.x0, x.y0, x.x1, x.y1 }, .program = @backingInt(x.kind), .uniforms = unis[i][0..nu] };
+        cleanInputs(x);
+    }
+    // The uniforms of the pages go after those of the primitives.
+    var n = p.prims.items.len;
+    const vertices: []const v3d.Vertex = @ptrCast(p.vertices.items);
+    const pictures: []const v3d.PictureVertex = @ptrCast(p.pictures.items);
+    const draws: []const v3d.Draw = @ptrCast(p.draws.items);
+    for (p.list.items, scene_parts[0..p.list.items.len]) |*x, *o| o.* = switch (x.*) {
+        .mesh => |m| .{ .mesh = .{ .vertices = vertices, .draws = draws[m.first..m.end], .clip = m.clip } },
+        .prims => |m| .{ .items = items[m.first..m.end] },
+        .pictures => |m| blk: {
+            if (n == unis.len) return false;
+            const g = &m.page;
+            const u: []const u32 = switch (g.kind) {
+                .images => &.{ g.a, sh[0], sh[1], sh[2], sh[3], v3d.busOf(g.addr), g.stride },
+                .glyphs => &.{ g.color[0], g.color[1], g.color[2], g.a, sh[0], sh[1], sh[2], sh[3], v3d.busOf(g.addr), g.stride },
+                .tiles => &.{ g.a, sh[0], sh[1], sh[2], sh[3], v3d.busOf(g.addr), g.stride, bits(g.tile[0]), inverse(g.tile[0]), bits(g.tile[1]), inverse(g.tile[1]) },
+            };
+            @memcpy(unis[n][0..u.len], u);
+            n += 1;
+            const list = pictures[m.first..m.end];
+            cleanTexels(g, list);
+            break :blk .{ .pictures = .{ .vertices = list, .program = @intCast(rprim.programs.len + @backingInt(g.kind)), .uniforms = unis[n - 1][0..u.len], .clip = m.clip } };
+        },
+    };
+    v3d.cleanRange(@intFromPtr(vertices.ptr), vertices.len * @sizeOf(v3d.Vertex));
+    v3d.cleanRange(@intFromPtr(pictures.ptr), pictures.len * @sizeOf(v3d.PictureVertex));
+    return v3d.drawScene(@intFromPtr(out.pixels.ptr), out.width, out.height, &.{ .clear = p.clear, .colors = p.colors.items, .parts = scene_parts[0..p.list.items.len] });
+}
+
+fn bits(n: u16) u32 {
+    return @bitCast(@as(f32, @floatFromInt(n)));
+}
+
+fn inverse(n: u16) u32 {
+    return @bitCast(1 / @as(f32, @floatFromInt(n)));
+}
+
+/// The texels of the pictures LIST of the page G go to memory: the first
+/// and the third corner of each are its ends.
+fn cleanTexels(g: *const parts.Page, list: []const v3d.PictureVertex) void {
+    if (g.kind == .tiles) {
+        for (0..g.tile[1]) |y| v3d.cleanRange(@as(usize, @intCast(g.addr)) + y * g.stride, @as(usize, g.tile[0]) * 4);
+        return;
+    }
+    const size: usize = if (g.kind == .images) 4 else 1;
+    var i: usize = 0;
+    while (i < list.len) : (i += 6) {
+        const x0: usize = @intFromFloat(list[i].u);
+        const x1: usize = @intFromFloat(list[i + 2].u);
+        const y1: usize = @intFromFloat(list[i + 2].v);
+        var y: usize = @intFromFloat(list[i].v);
+        while (y < y1) : (y += 1) v3d.cleanRange(@as(usize, @intCast(g.addr)) + y * g.stride + x0 * size, (x1 - x0) * size);
+    }
 }

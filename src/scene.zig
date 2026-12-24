@@ -20,6 +20,7 @@ pub const Recording = @import("record.zig").Recording;
 
 pub const Kind = @import("raster").Kind;
 pub const Quad = @import("raster").Quad;
+const gpu_parts = @import("render/gpu/parts.zig");
 
 /// A region of a page of the atlas with its new bytes: rows of `w` bytes
 /// of the coverage page, or of `w * 4` bytes of the image page (`rgba`).
@@ -512,6 +513,9 @@ pub const Builder = struct {
     /// The color of each fill and stroke of a picture, in place of its
     /// own (`pictureTinted`).
     tint: ?[4]f32 = null,
+    /// The meshes of one color may take the edges of the device
+    /// (`render/gpu/parts.zig`): the app chose them for its canvas.
+    fast_edges: bool = false,
     /// The window shows materials under holes (`hole`): set by the app
     /// for a backend with materials.
     materials: bool = false,
@@ -954,6 +958,7 @@ pub const Builder = struct {
         q.params[3] = opacity;
         // The half width of a stroke in device pixels; 0 for a fill.
         q.params[2] = @floatCast(hw * sc);
+        if (b.fast_edges) q.params[0] = gpu_parts.fast_edges;
         q.uv[0] = @bitCast(meshHash(b.scene.mesh_pts.items[first_pt..], mesh.indices.items));
         q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
         try b.scene.quads.append(b.gpa, q);
@@ -1169,7 +1174,7 @@ pub const Builder = struct {
                 r.broken = true;
                 break :blk null;
             };
-            if (spans) |sp| b.note(.{ .mesh = .{ .verts = sp[0], .indices = sp[1], .color = color, .opacity = opacity, .hw = hw, .clip = clip, .origin = b.origin() } });
+            if (spans) |sp| b.note(.{ .mesh = .{ .verts = sp[0], .indices = sp[1], .color = color, .opacity = opacity, .hw = hw, .clip = clip, .origin = b.origin(), .fast_edges = b.fast_edges } });
         }
         if (mesh.indices.items.len == 0) return;
         const first_pt = b.scene.mesh_pts.items.len;
@@ -1198,6 +1203,7 @@ pub const Builder = struct {
         q.fill2 = color;
         q.params[3] = opacity;
         q.params[2] = hw;
+        if (b.fast_edges) q.params[0] = gpu_parts.fast_edges;
         q.uv[0] = @bitCast(meshHash(b.scene.mesh_pts.items[first_pt..], mesh.indices.items));
         q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
         try b.scene.quads.append(b.gpa, q);
@@ -1234,8 +1240,12 @@ pub const Builder = struct {
         q.uv[1] = paint.uv[0];
         q.uv[2] = paint.uv[1];
         q.uv[3] = paint.uv[2];
-        q.params[0] = paint.focus[0];
-        q.params[1] = paint.focus[1];
+        // Only a ramp reads the focus: the other paints keep the mark of
+        // the fast edges.
+        if (paint.kind == @backingInt(@import("raster").MeshPaint.ramp)) {
+            q.params[0] = paint.focus[0];
+            q.params[1] = paint.focus[1];
+        }
     }
 
     pub fn image(b: *Builder, r: geom.Rect, uv: [4]f32, opacity: f32) !void {

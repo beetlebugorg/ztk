@@ -822,7 +822,9 @@ pub const Painter = struct {
     /// The stroke of a polyline into `sh`, with the dashes of `col`.
     fn strokeShape(p: *Painter, sh: *path.Shape, pts: []const path.Pt, col: Colors, cap: items.Cap, join: items.Join, closed: bool) !void {
         if (pts.len < 2) return;
-        const wd: f32 = @floatCast(@max(col.width, 1) * p.xf.s);
+        var wd: f32 = @floatCast(@max(col.width, 1) * p.xf.s);
+        // A thinner line would fall between the samples of a pixel.
+        if (p.b.fast_edges) wd = @max(wd, 1);
         if (col.dash.n >= 2) {
             var pieces: std.ArrayListUnmanaged([]path.Pt) = .empty;
             defer {
@@ -979,6 +981,8 @@ pub const Painter = struct {
                 h.add(x.oy);
             }
         }
+        // `-edges` marks the meshes and gives a thin line its width.
+        h.add(p.b.fast_edges);
         h.add(p.xf.s);
         for (p.xf.clip) |v| h.add(v);
         return if (h.v == 0) 1 else h.v;
@@ -1463,9 +1467,9 @@ pub const Painter = struct {
                 const den = @max(ph.density, 1);
                 const o = items.anchorPixel(it.style.attr.anchor, c[0], c[1], @floatFromInt((cb[2] + den - 1) / den), @floatFromInt((cb[3] + den - 1) / den));
                 const src: PixSrc = if (it.style.attr.crop == null) .{ .photo = ph } else .{ .part = .{ .ph = ph, .x = cb[0], .y = cb[1] } };
-                if (it.style.attr.transform) |t| return p.mappedPixels(t, src, cb[2], cb[3], ph.density, o);
                 var key = std.hash.Wyhash.hash(ph.version, ph.name) ^ (@as(u64, @intFromPtr(ph)) << 1) ^ (@as(u64, ph.density) << 56);
                 if (it.style.attr.crop != null) key = std.hash.Wyhash.hash(key, std.mem.asBytes(&cb));
+                if (it.style.attr.transform) |t| return p.mappedPixels(key, t, src, cb[2], cb[3], ph.density, o);
                 if (try p.pixImage(key, cb[2], cb[3], ph.density, src, o)) return;
                 const qs = try p.pixQuads(key, cb[2], cb[3], ph.density, src);
                 try p.blit(qs, o);
@@ -1491,7 +1495,7 @@ pub const Painter = struct {
                 const seed = @as(u64, fgc.r) | @as(u64, fgc.g) << 8 | @as(u64, fgc.b) << 16 | @as(u64, fgc.a) << 24 | @as(u64, bgk.r) << 32 | @as(u64, bgk.g) << 40 | @as(u64, bgk.b) << 48 | @as(u64, bgk.a) << 56;
                 const key = std.hash.Wyhash.hash(seed, bm.name);
                 const bsrc = PixSrc{ .bits = .{ .bm = bm, .fg = fgc, .bg = bgc } };
-                if (a.transform) |t| return p.mappedPixels(t, bsrc, bm.w, bm.h, 1, o);
+                if (a.transform) |t| return p.mappedPixels(key, t, bsrc, bm.w, bm.h, 1, o);
                 if (try p.pixImage(key, bm.w, bm.h, 1, bsrc, o)) return;
                 const qs = try p.pixQuads(key, bm.w, bm.h, 1, bsrc);
                 try p.blit(qs, o);
@@ -1757,12 +1761,16 @@ pub const Painter = struct {
     /// at its center, bilinear with the color premultiplied, and a run of
     /// pixels of one color in a row is one quad. ORIGIN is the top-left
     /// canvas point of the level image, and DENSITY its pixels for each
-    /// logical pixel.
-    fn mappedPixels(p: *Painter, t: xform.Mat, src: PixSrc, pw: u32, ph: u32, density: u32, origin: [2]f64) !void {
+    /// logical pixel. A box of up to `max_mapped` pixels on a side is one
+    /// quad instead: its pixels go in the image page once for KEY and the
+    /// turn, and its corner on a whole pixel, as the corner of an image
+    /// with no transform does.
+    fn mappedPixels(p: *Painter, key: u64, t: xform.Mat, src: PixSrc, pw: u32, ph: u32, density: u32, origin: [2]f64) !void {
         const den: f64 = @floatFromInt(@max(density, 1));
         const img: xform.Mat = .{ 1 / den, 0, 0, 1 / den, origin[0], origin[1] };
         // IMG gives canvas points, so T comes next and then the device.
         const m = xform.mul(p.toDevice(), xform.mul(t, img));
+        if (try p.mappedImage(key, m, src, pw, ph)) return;
         const inv = xform.invert(m) orelse return;
         const fw: f64 = @floatFromInt(pw);
         const fh: f64 = @floatFromInt(ph);
@@ -1804,6 +1812,64 @@ pub const Painter = struct {
                 }
             }
         }
+    }
+
+    const max_mapped = 128;
+
+    /// `mappedPixels` as one quad of the image page. M maps the pixels of
+    /// SRC to the device. False when the box is too large, or the page has
+    /// no room.
+    fn mappedImage(p: *Painter, key0: u64, m: xform.Mat, src: PixSrc, pw: u32, ph: u32) !bool {
+        // The linear part in steps of 1/4096: a step of the side of 128
+        // pixels is below 1/16 of a pixel, and a zoom that gives the same
+        // turn with another last bit finds the same pixels.
+        var lin: [4]i32 = undefined;
+        for (&lin, m[0..4]) |*l, v| {
+            if (!(@abs(v) <= 64)) return false;
+            l.* = @intFromFloat(@round(v * 4096));
+        }
+        var flat: xform.Mat = .{ 0, 0, 0, 0, 0, 0 };
+        for (flat[0..4], lin) |*o, l| o.* = @as(f64, @floatFromInt(l)) / 4096;
+        const inv = xform.invert(flat) orelse return false;
+        const fw: f64 = @floatFromInt(pw);
+        const fh: f64 = @floatFromInt(ph);
+        var lo: [2]f64 = .{ 0, 0 };
+        var hi: [2]f64 = .{ 0, 0 };
+        for ([_][2]f64{ .{ fw, 0 }, .{ fw, fh }, .{ 0, fh } }) |k| {
+            const q = xform.apply(flat, k[0], k[1]);
+            for (0..2) |a| {
+                lo[a] = @min(lo[a], q[a]);
+                hi[a] = @max(hi[a], q[a]);
+            }
+        }
+        const x0 = @floor(lo[0]);
+        const y0 = @floor(lo[1]);
+        const w = @ceil(hi[0]) - x0;
+        const h = @ceil(hi[1]) - y0;
+        if (!(w <= max_mapped and h <= max_mapped)) return false;
+        if (w < 1 or h < 1) return true;
+        const rect = [4]f32{ @floatCast(@round(m[4]) + x0), @floatCast(@round(m[5]) + y0), @floatCast(w), @floatCast(h) };
+        const clip = p.xf.clip;
+        if (rect[0] >= clip[0] + clip[2] or rect[1] >= clip[1] + clip[3] or rect[0] + rect[2] <= clip[0] or rect[1] + rect[3] <= clip[1]) return true;
+        const key = std.hash.Wyhash.hash(key0 ^ 0x6d61_7070, std.mem.asBytes(&lin));
+        const atlas = &p.w.app.atlas;
+        const uv = atlas.imageAt(key) orelse blk: {
+            const wd: u32 = @intFromFloat(w);
+            const ht: u32 = @intFromFloat(h);
+            const buf = try p.gpa.alloc(u8, @as(usize, wd) * ht * 4);
+            defer p.gpa.free(buf);
+            for (0..ht) |y| for (0..wd) |x| {
+                const q = xform.apply(inv, x0 + @as(f64, @floatFromInt(x)) + 0.5, y0 + @as(f64, @floatFromInt(y)) + 0.5);
+                buf[(y * wd + x) * 4 ..][0..4].* = samplePix(src, pw, ph, q[0] - 0.5, q[1] - 0.5);
+            };
+            break :blk (try atlas.image(key, wd, ht, buf)) orelse return false;
+        };
+        var q = quad(rect, clip, .{ 0, 0, 0, 0 });
+        q.kind = @backingInt(scene.Kind.image);
+        q.uv = uv;
+        q.params = .{ 1, 0, 0, 1 };
+        try p.add(q);
+        return true;
     }
 
     /// A box of the level text, in canvas points, turned.

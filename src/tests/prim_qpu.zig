@@ -143,3 +143,74 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
         }
     }
 }
+
+test "the programs of a page mix their texels as the primitives do" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var diag: ztcl.subset.Diag = .{};
+    var prng = std.Random.DefaultPrng.init(12);
+    const rnd = prng.random();
+    rnd.bytes(&mem);
+    for (mem[0..2048]) |*m| m.* = switch (rnd.uintLessThan(u8, 4)) {
+        0 => 0,
+        1 => 255,
+        else => m.*,
+    };
+    for (prim.page_programs, 0..) |text, k| {
+        const images = k != 1;
+        const tiles = k == 2;
+        const sh = ztcl.qpu.gen.compileFor(arena.allocator(), text, .four, &diag) catch |e| {
+            std.debug.print("program {d}, line {d}: {s}\n", .{ k, diag.line, diag.msg });
+            return e;
+        };
+        try std.testing.expectEqual(2, sh.varyings);
+        const stride: u32 = if (images) 64 else 16;
+        for (0..200) |n| {
+            const a: u8 = if (n % 3 == 0) 255 else rnd.int(u8);
+            const color = [3]u8{ rnd.int(u8), rnd.int(u8), rnd.int(u8) };
+            const u0_: u32 = rnd.uintLessThan(u32, 8);
+            const v0: u32 = rnd.uintLessThan(u32, 20);
+            var part: [2]sim.Vec = undefined;
+            var color_in: sim.Vec = undefined;
+            for (0..16) |l| {
+                part[0][l] = @bitCast(@as(f32, @floatFromInt(u0_ + l % 4)) + 0.5 - 2.25);
+                part[1][l] = @bitCast(@as(f32, @floatFromInt(v0 + l / 4)) + 0.5 - 1.75);
+                color_in[l] = rnd.int(u32);
+            }
+            const samples: [4]sim.Vec = @splat(color_in);
+            const page = Bus.of(.{}, @intFromPtr(&mem));
+            // A tile of 5 by 3 texels, at places some tiles from its corner.
+            const f = struct {
+                fn of(x: f32) u32 {
+                    return @bitCast(x);
+                }
+            }.of;
+            const uni: []const u32 = if (tiles) &.{ a, 0, 8, 16, 24, page, stride, f(5), f(1.0 / 5.0), f(3), f(1.0 / 3.0) } else if (images) &.{ a, 0, 8, 16, 24, page, stride } else &.{ color[0], color[1], color[2], a, 0, 8, 16, 24, page, stride };
+            var b: sim.Batch = .{
+                .x = @splat(0),
+                .y = @splat(0),
+                .color = color_in,
+                .samples = &samples,
+                .uniforms = uni,
+                .vary = &.{ .{ .part = part[0], .constant = 2.25 }, .{ .part = part[1], .constant = 1.75 } },
+                .mem = &mem,
+                .mem_base = bus_base,
+            };
+            sim.run(sh.code, &b) catch |e| {
+                std.debug.print("program {d} at {d}: {s}\n", .{ k, b.at, b.why });
+                return e;
+            };
+            for (0..16) |l| {
+                const tx: u32 = @intCast(u0_ + l % 4);
+                const ty: u32 = @intCast(v0 + l / 4);
+                const at = (if (tiles) ty % 3 else ty) * stride + (if (tiles) tx % 5 else tx) * @as(u32, if (images) 4 else 1);
+                var want: [4]u8 = @bitCast(color_in[l]);
+                const w = prim.mul8(if (images) mem[at + 3] else mem[at], a);
+                prim.blend(false, &want, if (images) mem[at..][0..3].* else color, w);
+                if (w != 0) want[3] = 255;
+                try std.testing.expectEqual(want, @as([4]u8, @bitCast(b.color[l])));
+                try std.testing.expectEqual(w != 0, (b.wrote >> @intCast(l)) & 1 == 1);
+            }
+        }
+    }
+}

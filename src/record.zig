@@ -60,7 +60,7 @@ pub const Recording = struct {
         /// The pixels of `src` belong to the photo; a new version of the
         /// photo invalidates its widget.
         image_tiles: struct { src: scene.ImageSrc, rect: [4]f32, opacity: f32, nearest: bool, origin: [2]f32 },
-        mesh: struct { verts: Span, indices: Span, color: [4]f32, opacity: f32, hw: f32, clip: [4]f32, origin: [2]f32 },
+        mesh: struct { verts: Span, indices: Span, color: [4]f32, opacity: f32, hw: f32, clip: [4]f32, origin: [2]f32, fast_edges: bool = false },
         offset: struct { dx: i32, dy: i32 },
         pop_offset,
         clip: geom.Rect,
@@ -144,6 +144,9 @@ pub const Recording = struct {
                     v.x += @floatCast(d[0]);
                     v.y += @floatCast(d[1]);
                 };
+                const fast = b.fast_edges;
+                defer b.fast_edges = fast;
+                b.fast_edges = x.fast_edges;
                 try b.meshDevice(scratch, x.color, x.opacity, x.hw, moved(x.clip, d));
             },
             .offset => |x| b.pushOffset(x.dx, x.dy),

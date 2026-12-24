@@ -229,6 +229,7 @@ fn renderFull(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
     const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
     if (gpu.claim()) |d| {
         defer gpu.release();
+        if (partsFrame(scene, atlas_ptr, out, d)) return;
         if (splitFrame(scene, boxes, atlas_ptr, out, d)) return;
         if (raster_lib or scene.clear[3] < 1) return drawQuads(scene, boxes, atlas_ptr, out, full, 0, true);
         const p = gpu.prefix(scene.quads.items, out.width, out.height, &gpu_fills);
@@ -286,6 +287,37 @@ pub var split_miss: [7]u32 = @splat(0);
 fn miss(k: usize) bool {
     split_miss[k] +%= 1;
     return false;
+}
+
+/// The parts of the last frame of `partsFrame`, with their memory.
+var gpu_parts: gpu.parts.Parts = .{};
+
+/// Draws the whole image with a device that draws triangles, when an app
+/// chose its edges for a mesh of the scene. False when no mesh asks, or
+/// the frame stays on the other ways.
+fn partsFrame(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, d: gpu.Device) bool {
+    const scene_fn = d.vtable.scene orelse return false;
+    for (scene.quads.items) |*q| {
+        if (gpu.parts.wants(q)) break;
+    } else return false;
+    if (scene.clear[3] < 1) return miss(1);
+    const arena = gpu_arena orelse blk: {
+        const m = std.heap.page_allocator.alignedAlloc(u8, .@"64", gpu_arena_size) catch return miss(2);
+        gpu_arena = m;
+        break :blk m;
+    };
+    var exts: [max_exts]raster.Ext = undefined;
+    const pages = pagesOf(scene, atlas_ptr, &exts);
+    const cl = scene.clear;
+    gpu_parts.clear = .{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
+    gpu_parts.build(std.heap.page_allocator, scene.quads.items, pages, out.*, keptFrame(), arena, d.vtable.max_prims) catch |e| return miss(switch (e) {
+        error.OutOfMemory => 2,
+        error.NoPrimitives => 4,
+        error.TooMany => 5,
+    });
+    if (!scene_fn(d.ptr, out.*, &gpu_parts)) return miss(6);
+    gpu.frames += 1;
+    return true;
 }
 
 /// The kept masks for a new frame, or null with no memory for them.
@@ -391,9 +423,11 @@ fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
 pub var gpu_kinds: u32 = 0xffff_ffff;
 
 pub fn gpuAreas(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, rects: []const raster.Rect) bool {
-    if (raster_lib or rects.len == 0) return false;
+    if (rects.len == 0) return false;
     const d = gpu.claim() orelse return false;
     defer gpu.release();
+    if (partsFrame(scene, atlas_ptr, out, d)) return true;
+    if (raster_lib) return false;
     const tiles_fn = d.vtable.tiles orelse return miss(0);
     const wait_fn = d.vtable.wait orelse return miss(0);
     if (scene.clear[3] < 1) return miss(1);

@@ -272,7 +272,7 @@ pub const max_uniforms = 26;
 /// procs of `shaders/prim.tcl`: the source of the code of the QPU and of
 /// the lanes of the CPU (`tools/prim-gen`).
 pub const texts = struct {
-    const prelude = @embedFile("shaders/prim.tcl");
+    pub const prelude = @embedFile("shaders/prim.tcl");
     pub const fill = prelude ++ @embedFile("shaders/prim_fill.tcl");
     pub const mask = prelude ++ @embedFile("shaders/prim_mask.tcl");
     pub const lcd = prelude ++ @embedFile("shaders/prim_lcd.tcl");
@@ -290,6 +290,14 @@ pub const programs = blk: {
     var list: [names.len][]const u8 = undefined;
     for (names, 0..) |n, k| list[k] = @field(texts, n);
     break :blk list;
+};
+
+/// The programs of the pictures of one page (`render/gpu/parts.zig`), for a
+/// device that draws triangles: the images, the letters, and the tiles.
+pub const page_programs = [3][]const u8{
+    texts.prelude ++ @embedFile("shaders/page_images.tcl"),
+    texts.prelude ++ @embedFile("shaders/page_glyphs.tcl"),
+    texts.prelude ++ @embedFile("shaders/page_tiles.tcl"),
 };
 
 /// The uniforms of the shader of P, and their count. BUS gives the

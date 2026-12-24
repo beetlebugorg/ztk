@@ -93,6 +93,7 @@ pub const tickAnims = @import("anims.zig").tickAnims;
 
 const Item = ItemT;
 
+const edge_words = [_][]const u8{ "exact", "fast" };
 const state_words = [_][]const u8{ "normal", "disabled" };
 
 pub const specs = [_]Spec{
@@ -129,6 +130,9 @@ pub const specs = [_]Spec{
     .{ .name = "-zoom", .db_name = "zoom", .db_class = "Zoom", .type = .double, .default = "1", .extra = true },
     // ztk: the grid of `snap`, DX ?DY? ?X0 Y0? in canvas units (ztk#2342).
     .{ .name = "-grid", .db_name = "grid", .db_class = "Grid", .type = .string, .allow_empty = true, .extra = true },
+    // ztk: `fast` gives the areas and the lines the edges of the GPU, on a
+    // device that draws triangles for the CPU renderer (the Raspberry Pi).
+    .{ .name = "-edges", .db_name = "edges", .db_class = "Edges", .type = .word, .default = "exact", .words = &edge_words, .word_name = "edges", .extra = true },
 };
 
 const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview";
@@ -1103,6 +1107,9 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     if (retain) _ = try b.pushNode(0, 0, world_clip);
     ret.loose.clearRetainingCapacity();
     b.clip = item_clip;
+    const fast_edges = b.fast_edges;
+    defer b.fast_edges = fast_edges;
+    b.fast_edges = options.get(w, "-edges").value.word == 1;
     var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa };
     const fr = app.anim_frame;
     const now = if (fr) |f| f.time_us else 0;

@@ -365,7 +365,9 @@ test {
     _ = @import("render/cpu.zig");
     _ = @import("render/gpu/device.zig");
     _ = @import("render/gpu/kept.zig");
+    _ = @import("render/gpu/parts.zig");
     _ = @import("tests/prim_qpu.zig");
+    _ = @import("tests/parts.zig");
     _ = @import("render/cpuframe.zig");
     _ = @import("tests/headless.zig");
     _ = @import("tests/cursor.zig");

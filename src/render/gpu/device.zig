@@ -21,6 +21,7 @@ const raster = @import("raster");
 const Quad = raster.Quad;
 const Image = raster.Image;
 const Batch = @import("../batch.zig").Batch;
+pub const parts = @import("parts.zig");
 
 /// A rectangle (x0, y0) to (x1, y1), x1 and y1 not included, and its color
 /// as the 4 bytes of a pixel of the image (R, G, B, A).
@@ -51,7 +52,12 @@ pub const Device = struct {
         /// Waits for the job of `tiles`. False when it failed: the CPU
         /// then draws its tiles.
         wait: ?*const fn (ptr: ?*anyopaque) bool = null,
-        /// The most primitives of one job of `tiles`.
+        /// Draws the parts P over the whole of `out`, with smooth edges of
+        /// the triangles, and waits for the end. False when the device
+        /// failed: the CPU then draws the frame. Null for a device with no
+        /// triangles.
+        scene: ?*const fn (ptr: ?*anyopaque, out: Image, p: *const parts.Parts) bool = null,
+        /// The most primitives of one job of `tiles` or `scene`.
         max_prims: usize = 0,
     };
 };

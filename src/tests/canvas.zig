@@ -54,7 +54,7 @@ test "canvas: options and the messages of wish" {
         .{ ".c configure -xscrollincrement", "-xscrollincrement xScrollIncrement ScrollIncrement 0 0" },
         .{ ".c cget -state", "normal" },
         .{ "llength [.c configure]", "29" },
-        .{ "llength [.c configure -all]", "31" },
+        .{ "llength [.c configure -all]", "32" },
     });
     try expectErrors(&h, &.{
         .{ ".c bogus", "bad option \"bogus\": must be addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview" },
@@ -3410,6 +3410,27 @@ fn redBoxes(h: *Harness) [4]f32 {
     return bb;
 }
 
+/// The bounds of the pixels of the window that are nearer to COLOR than to
+/// the white around it, in logical pixels: x0, y0, x1, y1.
+fn pixelBounds(h: *Harness, color: [3]u8, scale: f32) [4]f32 {
+    const img = h.head.image(h.win).?;
+    var b: [4]f32 = .{ 1e9, 1e9, -1e9, -1e9 };
+    for (0..img.height) |y| for (0..img.width) |x| {
+        const px = img.pixels[(y * img.width + x) * 4 ..][0..3];
+        var to_color: u32 = 0;
+        var to_white: u32 = 0;
+        for (px, color) |a, c| {
+            to_color += @max(a, c) - @min(a, c);
+            to_white += 255 - a;
+        }
+        if (to_color >= to_white) continue;
+        const fx: f32 = @floatFromInt(x);
+        const fy: f32 = @floatFromInt(y);
+        b = .{ @min(b[0], fx / scale), @min(b[1], fy / scale), @max(b[2], (fx + 1) / scale), @max(b[3], (fy + 1) / scale) };
+    };
+    return b;
+}
+
 test "canvas: an image item under a transform paints its pixels mapped" {
     var h: Harness = undefined;
     try h.init();
@@ -3425,21 +3446,26 @@ test "canvas: an image item under a transform paints its pixels mapped" {
         \\.c create image 20 20 -image red -anchor nw -transform {2 0 0 2 0 0}
         \\update
     );
-    const bb = redBoxes(&h);
-    // The edge pixels sample half the photo, so they are not full red.
-    try t.expect(bb[0] >= 40 and bb[0] <= 42 and bb[2] >= 58 and bb[2] <= 60);
-    try t.expect(bb[1] >= 40 and bb[1] <= 42 and bb[3] >= 58 and bb[3] <= 60);
+    try t.expectEqual([4]f32{ 40, 40, 60, 60 }, pixelBounds(&h, .{ 255, 0, 0 }, 1));
     try t.expectEqualStrings("40 40 60 60", try h.eval(".c bbox 1"));
-    // A bitmap under a transform paints its set bits mapped, as quads of
-    // boxes, and no image quad.
+    // A bitmap under a transform paints its set bits mapped, as one image
+    // quad for all of its pixels.
     _ = try h.eval(".c delete all; .c create bitmap 50 50 -bitmap gray50 -foreground red -transform {1 0 0 1 10 0}; update");
     var img: usize = 0;
     for (h.app.lastScene().quads.items) |q| if (q.kind == @backingInt(@import("../scene.zig").Kind.image)) {
         img += 1;
     };
-    try t.expectEqual(@as(usize, 0), img);
-    const bb2 = redBoxes(&h);
-    try t.expect(bb2[2] > bb2[0]);
+    try t.expectEqual(@as(usize, 1), img);
+    // 16 by 16 bits around (60, 50).
+    try t.expectEqual([4]f32{ 52, 42, 68, 58 }, pixelBounds(&h, .{ 255, 0, 0 }, 1));
+    // A turn by an eighth, about its middle, is one quad too, and the same
+    // pixels of the page as the item moves.
+    _ = try h.eval(".c delete all; .c create image 50 50 -image red -transform {0.70710678 0.70710678 -0.70710678 0.70710678 50 -20.710678}; update");
+    const turned = pixelBounds(&h, .{ 255, 0, 0 }, 1);
+    for (turned, [4]f32{ 43, 43, 57, 57 }) |g, k| try t.expect(@abs(g - k) <= 1);
+    const page = h.app.atlas.images.map.count();
+    _ = try h.eval(".c move 1 7 3; update");
+    try t.expectEqual(page, h.app.atlas.images.map.count());
 }
 
 test "canvas: a text item under a transform paints its glyphs mapped" {
@@ -3510,7 +3536,7 @@ test "canvas: an image and a bitmap with -transform keep their place at each sca
                 _ = try h.eval(try std.fmt.bufPrint(&buf, ".c xview moveto 0; .c yview moveto 0; .c xview scroll {d} units; .c yview scroll {d} units", .{ scroll[0], scroll[1] }));
                 for (cases) |k| {
                     _ = try h.eval(try std.fmt.bufPrint(&buf, ".c itemconfigure 1 -transform {{{s}}}; update", .{k.t}));
-                    const got = fillBounds(&h, .{ 0, 0, 1 }, 0, scale);
+                    const got = pixelBounds(&h, .{ 0, 0, 255 }, scale);
                     for (0..4) |i| {
                         const want = k.box[i] + (if (i % 2 == 0) 7 - scroll[0] else 11 - scroll[1]);
                         if (@abs(got[i] - want) <= 1.01) continue;
