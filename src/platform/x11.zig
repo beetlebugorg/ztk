@@ -110,6 +110,7 @@ const Wake = @import("../sys/wake.zig").Wake;
 const linux = std.os.linux;
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
+const numbers = @import("../base/num.zig");
 const plat = @import("platform.zig");
 const art = @import("cursor_art.zig");
 const xcursor = @import("linux/xcursor.zig");
@@ -308,6 +309,13 @@ const XWin = struct {
     spare: std.ArrayListUnmanaged(u8) = .empty,
     /// The kinds of the drops of other apps, from `dropTypes`.
     drop_types: plat.DropTypes = .{},
+    /// The place of the window on the screen. Null: the window moved, so
+    /// the next `windowOrigin` asks the server.
+    place: ?plat.Platform.WindowPlace = null,
+    /// The least size of `wm minsize`, and the place of `wm geometry`:
+    /// both are in the one property WM_NORMAL_HINTS.
+    min: geom.Size = .{},
+    asked: ?geom.Point = null,
 };
 
 /// A drop whose data is on its way: `XdndDrop` came, and `XdndFinished`
@@ -470,6 +478,7 @@ pub const X11 = struct {
     /// The atoms of the window states of EWMH.
     net_wm_state: u32 = 0,
     net_wm_state_fullscreen: u32 = 0,
+    net_frame_extents: u32 = 0,
     net_wm_state_above: u32 = 0,
     net_wm_state_max_vert: u32 = 0,
     net_wm_state_max_horz: u32 = 0,
@@ -571,6 +580,7 @@ pub const X11 = struct {
         x.net_wm_icon = try x.atom("_NET_WM_ICON");
         x.net_wm_state = try x.atom("_NET_WM_STATE");
         x.net_wm_state_fullscreen = try x.atom("_NET_WM_STATE_FULLSCREEN");
+        x.net_frame_extents = try x.atom("_NET_FRAME_EXTENTS");
         x.net_wm_state_above = try x.atom("_NET_WM_STATE_ABOVE");
         x.net_wm_state_max_vert = try x.atom("_NET_WM_STATE_MAXIMIZED_VERT");
         x.net_wm_state_max_horz = try x.atom("_NET_WM_STATE_MAXIMIZED_HORZ");
@@ -630,6 +640,8 @@ pub const X11 = struct {
         .setIcon = vSetIcon,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
+        .windowOrigin = vWindowOrigin,
+        .moveWindow = vMoveWindow,
         .requestFrame = vRequestFrame,
         .wait = vWait,
         .wake = vWake,
@@ -1225,13 +1237,81 @@ pub const X11 = struct {
     }
 
     fn vSetMinSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
-        const x = self(ptr);
-        // WM_NORMAL_HINTS (40) of type WM_SIZE_HINTS (41): 18 words, the flag PMinSize (16).
+        const xw = xwinOf(win);
+        xw.min = size;
+        self(ptr).sizeHints(xw);
+    }
+
+    /// WM_NORMAL_HINTS (40) of type WM_SIZE_HINTS (41): 18 words, the
+    /// flags first. PMinSize (16) has the least size. USPosition (1) says
+    /// that the script chose the place, so the window manager does not
+    /// choose another one.
+    fn sizeHints(x: *X11, xw: *const XWin) void {
         var hints: [18]u32 = @splat(0);
         hints[0] = 16;
-        hints[5] = if (size.w > 0) x.device(size.w) else 0;
-        hints[6] = if (size.h > 0) x.device(size.h) else 0;
-        x.property(xwinOf(win).xid, 40, 41, 32, std.mem.sliceAsBytes(&hints)) catch {};
+        if (xw.asked) |p| {
+            hints[0] |= 1;
+            hints[1] = @bitCast(x.deviceAt(p.x));
+            hints[2] = @bitCast(x.deviceAt(p.y));
+        }
+        hints[5] = if (xw.min.w > 0) x.device(xw.min.w) else 0;
+        hints[6] = if (xw.min.h > 0) x.device(xw.min.h) else 0;
+        x.property(xw.xid, 40, 41, 32, std.mem.sliceAsBytes(&hints)) catch {};
+    }
+
+    /// A coordinate on the screen in device pixels. It can be negative.
+    fn deviceAt(x: *X11, v: i32) i32 {
+        return numbers.pxRound(@as(f64, @floatFromInt(v)) * x.scale);
+    }
+    fn logicalAt(x: *X11, v: i32) i32 {
+        return numbers.pxRound(@as(f64, @floatFromInt(v)) / x.scale);
+    }
+
+    /// Moves the frame of a window. The window manager puts the top left
+    /// corner of its frame at the place, as the gravity is NorthWest.
+    fn vMoveWindow(ptr: *anyopaque, win: *Window, frame: geom.Point) void {
+        const x = self(ptr);
+        const xw = xwinOf(win);
+        const was = vWindowOrigin(ptr, win);
+        xw.asked = frame;
+        x.sizeHints(xw);
+        // ConfigureWindow with the place, x (0x1) and y (0x2).
+        _ = x.send(Op.configure_window, 0, &.{ xw.xid, 0x1 | 0x2, @bitCast(x.deviceAt(frame.x)), @bitCast(x.deviceAt(frame.y)) }, "") catch return;
+        // The place is right for the script at once. The window manager
+        // answers later, with a ConfigureNotify, also when it refuses.
+        if (was) |o| xw.place = .{ .frame = frame, .client = .{ .x = frame.x +| (o.client.x -| o.frame.x), .y = frame.y +| (o.client.y -| o.frame.y) } };
+    }
+
+    /// The place of the client area from the server, and of the frame from
+    /// `_NET_FRAME_EXTENTS` of the window manager. With no window manager,
+    /// the two are the same.
+    fn vWindowOrigin(ptr: *anyopaque, win: *Window) ?plat.Platform.WindowPlace {
+        const x = self(ptr);
+        const xw = xwinOf(win);
+        if (xw.place) |p| return p;
+        const seq = x.send(Op.translate_coordinates, 0, &.{ xw.xid, x.root, 0 }, "") catch return null;
+        const r = x.reply(seq) catch return null;
+        defer x.gpa.free(r);
+        const at = [2]i32{ std.mem.readInt(i16, r[12..14], .little), std.mem.readInt(i16, r[14..16], .little) };
+        const e = x.frameExtents(xw.xid);
+        xw.place = .{
+            .client = .{ .x = x.logicalAt(at[0]), .y = x.logicalAt(at[1]) },
+            .frame = .{ .x = x.logicalAt(at[0] -| e[0]), .y = x.logicalAt(at[1] -| e[1]) },
+        };
+        return xw.place;
+    }
+
+    /// The width of the left border and the height of the title bar that
+    /// the window manager draws, in device pixels.
+    fn frameExtents(x: *X11, xid: u32) [2]i32 {
+        // Type CARDINAL (6): left, right, top, and bottom.
+        const seq = x.send(Op.get_property, 0, &.{ xid, x.net_frame_extents, 6, 0, 4 }, "") catch return .{ 0, 0 };
+        const r = x.reply(seq) catch return .{ 0, 0 };
+        defer x.gpa.free(r);
+        if (r[1] != 32 or r.len < 48) return .{ 0, 0 };
+        const left = std.mem.readInt(u32, r[32..36], .little);
+        const top = std.mem.readInt(u32, r[40..44], .little);
+        return if (left > 4096 or top > 4096) .{ 0, 0 } else .{ @intCast(left), @intCast(top) };
     }
 
     /// Full screen, maximized, and topmost through the window manager, as
@@ -1499,6 +1579,7 @@ pub const X11 = struct {
             12 => if (rd16(e, 16) == 0) x.putFrame(xw),
             // ConfigureNotify.
             22 => {
+                xw.place = null;
                 const size: geom.Size = .{ .w = x.logical(rd16(e, 20)), .h = x.logical(rd16(e, 22)) };
                 if (size.w != win.size.w or size.h != win.size.h) {
                     win.size = size;
@@ -2938,6 +3019,58 @@ test "x11: the events that come during the handler of a queued event stay in ord
     try t.expectEqual(@as(f32, 11), out.items[2].drop.x);
     for (out.items[3..]) |e| try t.expect(e == .focus);
     try t.expectEqual(@as(usize, 0), f.x.queued.items.len);
+}
+
+test "x11: the place of a window comes from the server, and a move has it at once" {
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    const t = std.testing;
+    const x = f.x;
+    f.win.impl = &f.xw;
+    x.net_frame_extents = 350;
+    x.scale = 2;
+    // The client area is at 14 64 and the frame has 4 at the left and 44 on top.
+    try f.point(x.seq + 1, 14, 64);
+    var r: [48]u8 = @splat(0);
+    r[0] = 1;
+    r[1] = 32;
+    // 4 words of the type CARDINAL (6).
+    r[4] = 4;
+    r[8] = 6;
+    r[16] = 4;
+    std.mem.writeInt(u16, r[2..4], x.seq + 2, .little);
+    for ([_]u32{ 4, 4, 44, 4 }, 0..) |v, i| std.mem.writeInt(u32, r[32 + 4 * i ..][0..4], v, .little);
+    try f.put(&r);
+    const o = X11.vWindowOrigin(x, &f.win).?;
+    try t.expectEqual(geom.Point{ .x = 7, .y = 32 }, o.client);
+    try t.expectEqual(geom.Point{ .x = 5, .y = 10 }, o.frame);
+    while (try f.next()) |_| {}
+
+    // The hints keep the least size and get the place. A place can be negative.
+    X11.vSetMinSize(x, &f.win, .{ .w = 50, .h = 40 });
+    _ = try f.next();
+    X11.vMoveWindow(x, &f.win, .{ .x = -3, .y = 100 });
+    const hints = (try f.next()).?;
+    try t.expectEqual(Op.change_property, hints[0]);
+    const w = std.mem.bytesAsSlice(u32, hints[24..]);
+    try t.expectEqual(@as(u32, 17), w[0]);
+    try t.expectEqual(@as(i32, -6), @as(i32, @bitCast(w[1])));
+    try t.expectEqual(@as(u32, 200), w[2]);
+    try t.expectEqual(@as(u32, 100), w[5]);
+    const move = (try f.next()).?;
+    try t.expectEqual(Op.configure_window, move[0]);
+    try t.expectEqual(@as(u32, 3), std.mem.readInt(u32, move[8..12], .little));
+    try t.expectEqual(geom.Point{ .x = -1, .y = 122 }, X11.vWindowOrigin(x, &f.win).?.client);
+
+    // The window manager says that the window moved: the next question goes to the server.
+    var e: [32]u8 = @splat(0);
+    e[0] = 22 | 0x80;
+    std.mem.writeInt(u32, e[8..12], f.xw.xid, .little);
+    std.mem.writeInt(u16, e[20..22], 400, .little);
+    std.mem.writeInt(u16, e[22..24], 200, .little);
+    x.handle(&e);
+    try t.expectEqual(null, f.xw.place);
 }
 
 test "x11: a drop is accepted only over a drop target" {
