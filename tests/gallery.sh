@@ -12,6 +12,8 @@ set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 ztk="${1:-$root/zig-out/bin/ztk}"
 [ -x "$ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
+# The last check runs in another folder.
+case "$ztk" in /*) ;; *) ztk="$PWD/$ztk" ;; esac
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cp "$root/examples/platform-gallery.tcl" "$work/"
