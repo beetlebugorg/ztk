@@ -85,14 +85,14 @@ test "loop: idle entries run after the timers of the pass" {
     try t.expectEqualStrings("t i", try h.eval("set l"));
 }
 
-test "loop: ztk::sizes gives the sizes and no picture, and update idletasks gives both" {
+test "loop: update geometry gives the sizes and no picture, and update idletasks gives both" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
     _ = try h.eval("frame .f -width 40 -height 30; pack .f; update");
     const before = h.app.frames;
     // A script that asks for a size three times in a row, as a layout does.
-    try t.expectEqualStrings("50 60 70", try h.eval("lmap w {50 60 70} {.f configure -width $w; ztk::sizes; winfo width .f}"));
+    try t.expectEqualStrings("50 60 70", try h.eval("lmap w {50 60 70} {.f configure -width $w; update geometry; winfo width .f}"));
     try t.expectEqual(before, h.app.frames);
     // The picture comes with the next frame of the loop.
     _ = try h.eval("update");
@@ -103,10 +103,10 @@ test "loop: ztk::sizes gives the sizes and no picture, and update idletasks give
     try t.expectEqual(before + 2, h.app.frames);
     _ = try h.eval(".f configure -width 90; update idletasks");
     try t.expectEqual(before + 3, h.app.frames);
-    // The scroll command of a redisplay runs in `ztk::sizes` too.
-    _ = try h.eval("text .t -width 10 -height 2 -yscrollcommand {apply {{a b} {set ::seen 1}}}; pack .t; .t insert end [string repeat \"a\\n\" 20]; ztk::sizes");
+    // The scroll command of a redisplay runs in `update geometry` too.
+    _ = try h.eval("text .t -width 10 -height 2 -yscrollcommand {apply {{a b} {set ::seen 1}}}; pack .t; .t insert end [string repeat \"a\\n\" 20]; update geometry");
     try t.expectEqualStrings("1", try h.eval("info exists ::seen"));
-    try t.expectEqualStrings("wrong # args: should be \"ztk::sizes\"", try h.eval("catch {ztk::sizes now} m; set m"));
+    try t.expectEqualStrings("wrong # args: should be \"update ?idletasks?\"", try h.eval("catch {update geometry now} m; set m"));
 }
 
 test "loop: an idle entry that adds an idle entry" {

@@ -319,7 +319,7 @@ pub const App = struct {
     capture: bool = false,
     /// The clock of the loop at the last frame.
     last_frame_us: i64 = 0,
-    /// True in `ztk::sizes`: `frame` does the geometry and the paint, and
+    /// True in `update geometry`: `frame` does the geometry and the paint, and
     /// leaves the picture to the next frame of the loop.
     no_picture: bool = false,
     /// The clock of the loop at the last frame that a change drew: a frame
@@ -2385,7 +2385,7 @@ pub const App = struct {
             std.log.warn("ztk: {d} images of a frame are not drawn: the image page of {d} x {d} pixels has no room for them", .{ dropped, Page.page_size, Page.max_rows });
         }
         top.images_dropped = dropped;
-        // `ztk::sizes`: the paint ran, with the scroll commands and the
+        // `update geometry`: the paint ran, with the scroll commands and the
         // other scripts of a redisplay. The frame stays dirty, and the
         // loop draws and shows it.
         if (app.no_picture) {

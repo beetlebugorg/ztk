@@ -524,24 +524,21 @@ fn idleTasks(app: *App) ztcl.Error!void {
     }
 }
 
-/// `ztk::sizes`: `update idletasks` with no picture. The style, the
-/// layout, and the paint run, with the scroll commands of a redisplay, so
-/// each `winfo` size and each count of a text is right after it. The
-/// picture itself is left to the loop.
-fn cmdSizes(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    const app = App.of(it);
-    if (argv.len != 1) return it.wrongArgs("ztk::sizes");
-    app.no_picture = true;
-    defer app.no_picture = false;
-    try idleTasks(app);
-    return Value.empty;
-}
-
 fn cmdUpdate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len > 2) return it.wrongArgs("update ?idletasks?");
     if (argv.len == 2) {
         const sub = try it.str(argv[1]);
+        // ztk: `update geometry` is `update idletasks` with no picture. The
+        // style, the layout, and the paint run, with the scroll commands
+        // of a redisplay, so each `winfo` size and each count of a text is
+        // right after it. The picture itself is left to the loop.
+        if (std.mem.eql(u8, sub, "geometry")) {
+            app.no_picture = true;
+            defer app.no_picture = false;
+            try idleTasks(app);
+            return Value.empty;
+        }
         if (!startsWith("idletasks", sub)) return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be idletasks", .{sub});
         try idleTasks(app);
         app.flushRender();
@@ -739,7 +736,6 @@ pub fn register(app: *App) !void {
     const it = app.it;
     try it.register("after", cmdAfter);
     try it.register("update", cmdUpdate);
-    try it.register("ztk::sizes", cmdSizes);
     try it.register("vwait", cmdVwait);
     try it.register("tkwait", cmdTkwait);
     try it.register("ztk::priv::vwait", cmdVwaitMark);
