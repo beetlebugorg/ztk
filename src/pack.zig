@@ -341,7 +341,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         1, 5 => {
             if (rest.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"pack {s} window\"", .{subcommands[found.idx]});
-            const w = try findWidget(it, app, try it.str(rest[0]));
+            const w = try app.anyWindow(try it.str(rest[0]));
             const a = it.alloc();
             const c = containerOf(w) orelse return Value.empty;
             const items = try a.alloc(Value, c.list.items.len);
@@ -355,7 +355,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             var result: Value = Value.empty;
             for (rest) |v| {
                 const name = try it.str(v);
-                const w = app.find(name) orelse {
+                const w = app.lookup(name) orelse {
                     result = .{ .str = try std.fmt.allocPrint(it.alloc(), "bad window path name \"{s}\"", .{name}) };
                     continue;
                 };
@@ -368,14 +368,14 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         3 => {
             if (rest.len != 1) return it.wrongArgs("pack info window");
-            const w = try findWidget(it, app, try it.str(rest[0]));
+            const w = try app.anyWindow(try it.str(rest[0]));
             const e = entryOf(w) orelse return options.failCode(it, "TK PACK NOT_PACKED", null, "window \"{s}\" isn't packed", .{w.path});
             if (!e.managed or w.manager != &manager) return options.failCode(it, "TK PACK NOT_PACKED", null, "window \"{s}\" isn't packed", .{w.path});
             return info(it, e);
         },
         4 => {
             if (rest.len < 1 or rest.len > 2) return it.wrongArgs("pack propagate window ?boolean?");
-            const w = try findWidget(it, app, try it.str(rest[0]));
+            const w = try app.anyWindow(try it.str(rest[0]));
             if (rest.len == 1) return .{ .int = @intFromBool(if (containerOf(w)) |c| c.propagate else true) };
             const b = try grid.boolArg(it, rest[1]);
             const c = try ensureContainer(w);

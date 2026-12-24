@@ -475,6 +475,12 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
     const app = w.app;
     const it = app.it;
     const a = it.alloc();
+    if (!w.alive()) switch (which) {
+        .manager => if (w.manager == null) return .{ .str = w.last.manager },
+        .ismapped => return .{ .int = @intFromBool(w.last.mapped) },
+        .viewable => return .{ .int = @intFromBool(w.last.viewable) },
+        else => {},
+    };
     // A menu is a window of its own, at its place on the screen.
     if (w.class == &menu_w.class) if (menudraw.screenBox(w)) |r| switch (which) {
         .x, .rootx => return .{ .int = r.x },

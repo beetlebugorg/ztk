@@ -722,3 +722,26 @@ test "destroy: 2,000 widgets leave the count of the memory maps flat (#2532)" {
     _ = try h.eval(cycle);
     try t.expect(try mapCount(t.io) < before + 200);
 }
+
+test "destroy: a Destroy binding can ask about its window (#2558)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each answer is the one of wish 8.6.14.
+    _ = try h.eval(
+        \\proc ask {w args} {foreach c $args {lappend ::got [catch [string map [list W $w] $c] r] $r}}
+        \\frame .f -width 30 -height 20; frame .f.c -width 12 -height 10; pack .f; grid .f.c; update
+        \\bind .f.c <Destroy> {ask %W {winfo manager W} {winfo ismapped W} {winfo viewable W}}
+        \\bind .f <Destroy> {ask %W {winfo manager W} {winfo ismapped W} {winfo exists W} {grab W} {grab status W} {grab current W} {grab release W} {pack slaves W} {grid size W} {place slaves W} {pack forget W} {grid info W} {focus -lastfor W}}
+        \\destroy .f
+    );
+    try t.expectEqualStrings("0 grid 0 1 0 1 0 pack 0 1 0 0 0 {} 0 local 0 .f 0 {} 0 {} 0 {0 0} 0 {} 0 {} 0 {} 0 .", try h.eval("set got"));
+    // A grab that the binding makes goes with the window.
+    try t.expectEqualStrings("", try h.eval("frame .g; bind .g <Destroy> {grab .g}; destroy .g; grab current"));
+    _ = try h.eval(
+        \\set got {}; toplevel .t; wm title .t Hello; update
+        \\bind .t <Destroy> {ask %W {wm title W} {wm state W} {wm title W new} {wm title W} {winfo manager W} {wm withdraw W}}
+        \\destroy .t
+    );
+    try t.expectEqualStrings("0 Hello 0 normal 0 {} 0 new 0 wm 1 {bad window path name \".t\"}", try h.eval("set got"));
+}

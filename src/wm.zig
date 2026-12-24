@@ -292,7 +292,15 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     };
     if (argv.len < 3) return it.wrongArgs("wm option window ?arg ...?");
     const path = try it.str(argv[2]);
-    const w = app.find(path) orelse return options.badWindow(it, path);
+    const w = app.find(path) orelse blk: {
+        // In a <Destroy> binding, a toplevel still answers and takes a
+        // title, as in Tk. The other changes need a living window.
+        const asks = argv.len == 3 and !for ([_][]const u8{ "deiconify", "forget", "iconify", "manage", "withdraw" }) |n| {
+            if (eq(name, n)) break true;
+        } else false;
+        if (asks or eq(name, "title")) if (app.lookup(path)) |x| break :blk x;
+        return options.badWindow(it, path);
+    };
     return wmOn(w, name, argv[3..]);
 }
 

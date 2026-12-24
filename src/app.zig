@@ -1061,6 +1061,13 @@ pub const App = struct {
         return if (w.sealed) null else w;
     }
 
+    /// `lookup` for a command that asks about a window, or the error of a
+    /// bad path. In a `<Destroy>` binding the window is still there for it,
+    /// as in Tk.
+    pub fn anyWindow(app: *App, path: []const u8) ztcl.Error!*Widget {
+        return app.lookup(path) orelse @import("options.zig").badWindow(app.it, path);
+    }
+
     /// Starts a stretch of Zig code that holds widget pointers across a
     /// script. Each path into widget code calls it. A widget that a script
     /// deletes stays in memory until the outermost `leave`.
