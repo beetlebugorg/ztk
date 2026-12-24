@@ -61,7 +61,7 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const first = try it.str(argv[1]);
     if (first.len > 0 and first[0] == '.') {
         if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"grab ?-global? window\"", .{});
-        return set(app, try findWidget(it, app, first), false);
+        return set(app, try app.anyWindow(first), false);
     }
     if (std.mem.eql(u8, first, "-global")) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"grab ?-global? window\"", .{});
@@ -80,7 +80,7 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             // without one (grab-1.9).
             // The answer is the grab on the display of the window, and
             // each window has the same one.
-            if (argv.len == 3) _ = try findWidget(it, app, try it.str(argv[2]));
+            if (argv.len == 3) _ = try app.anyWindow(try it.str(argv[2]));
             const g = app.grab.widget orelse return Value.empty;
             return .{ .str = try it.alloc().dupe(u8, g.path) };
         },
@@ -100,11 +100,11 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 return setGlobal(it, app, try findWidget(it, app, try it.str(argv[3])));
             }
             if (argv.len != 3) return it.wrongArgs("grab set ?-global? window");
-            return set(app, try findWidget(it, app, try it.str(argv[2])), false);
+            return set(app, try app.anyWindow(try it.str(argv[2])), false);
         },
         3 => {
             if (argv.len != 3) return it.wrongArgs("grab status window");
-            const w = try findWidget(it, app, try it.str(argv[2]));
+            const w = try app.anyWindow(try it.str(argv[2]));
             if (app.grab.widget != w) return .{ .str = "none" };
             return .{ .str = if (app.grab.global) "global" else "local" };
         },

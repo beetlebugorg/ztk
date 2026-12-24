@@ -245,6 +245,11 @@ fn retarget(ev: event.Event, win: *Window, o: geom.Point) event.Event {
             m.x += ox;
             m.y += oy;
         },
+        .touch => |*m| {
+            m.window = win;
+            m.x += ox;
+            m.y += oy;
+        },
         .leave => |*m| m.window = win,
         .key => |*m| m.window = win,
         .preedit => |*m| m.window = win,
@@ -273,6 +278,11 @@ pub fn handleEvent(app: *App, ev: event.Event) bool {
                 if (!top.alive()) return true;
                 const tw = app.winOf(top) orelse return true;
                 @import("dispatch.zig").handleIn(app, retarget(ev, tw, p.win.pos), top);
+            },
+            .touch => {
+                if (!top.alive()) return true;
+                const tw = app.winOf(top) orelse return true;
+                app.finger(retarget(ev, tw, p.win.pos).touch, top);
             },
             else => {},
         }

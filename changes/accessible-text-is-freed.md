@@ -1,0 +1,1 @@
+- **`ztk::accessible .w` gives a value that stays right.** The name, the description, and the role that it gave were the memory of the widget itself. After a new name was set, or the widget was destroyed, a value that a script had read before showed the bytes of something else.

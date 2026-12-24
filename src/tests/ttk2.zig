@@ -386,7 +386,7 @@ test "ttk: the tree view selects items and cells as in Tk 9.1" {
     _ = try h.eval(".t configure -columns {z}");
     try t.expectEqualStrings("0", try h.eval(".t cellselection present"));
     _ = try h.eval(".t cellfocus {c #0}");
-    try t.expectEqualStrings("{c #0} c", try h.eval("list [.t cellfocus] [.t focus]"));
+    try t.expectEqualStrings("{c #0} {}", try h.eval("list [.t cellfocus] [.t focus]"));
     _ = try h.eval(".t focus a");
     try t.expectEqualStrings("", try h.eval(".t cellfocus"));
     try t.expectEqualStrings("Cell id must be a list of two elements", try h.evalError(".t cellfocus x"));

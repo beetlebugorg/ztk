@@ -151,6 +151,7 @@ pub fn register(app: *App) !void {
     try it.register("clipboard", @import("clipboard.zig").command);
     try it.register("ztk::priv::sel::serial", @import("clipboard.zig").cmdSerial);
     try it.register("ztk::priv::sel::clipboardLost", @import("clipboard.zig").cmdLost);
+    try it.register("ztk::priv::appname", @import("wm.zig").cmdAppName);
     try it.register("ztk::priv::display", @import("clipboard.zig").cmdDisplay);
     if (comptime features.on("canvas")) {
         try @import("canvas/canvas.zig").register(app);
@@ -475,6 +476,12 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
     const app = w.app;
     const it = app.it;
     const a = it.alloc();
+    if (!w.alive()) switch (which) {
+        .manager => if (w.manager == null) return .{ .str = w.last.manager },
+        .ismapped => return .{ .int = @intFromBool(w.last.mapped) },
+        .viewable => return .{ .int = @intFromBool(w.last.viewable) },
+        else => {},
+    };
     // A menu is a window of its own, at its place on the screen.
     if (w.class == &menu_w.class) if (menudraw.screenBox(w)) |r| switch (which) {
         .x, .rootx => return .{ .int = r.x },

@@ -51,7 +51,8 @@ fn stateMatches(name: []const u8, w: *const Widget) bool {
     return false;
 }
 
-fn compoundMatches(c: *const parse.Compound, w: *const Widget) bool {
+/// True when the type, the id, the classes, and the states of `c` match `w` itself.
+pub fn compoundMatches(c: *const parse.Compound, w: *const Widget) bool {
     if (c.type_name) |t| if (!std.mem.eql(u8, t, w.styleType()) and !std.mem.eql(u8, t, w.class.css_base)) return false;
     if (c.id) |id| if (!std.mem.eql(u8, id, w.name())) return false;
     for (c.classes) |cl| if (!w.hasClass(cl)) return false;

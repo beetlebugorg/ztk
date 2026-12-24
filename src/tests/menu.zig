@@ -613,6 +613,30 @@ test "menu: the events of a popup window go to its menu" {
     try t.expectEqual(@as(usize, 0), h.app.menu_pops.n);
 }
 
+// A popup gave the events of the mouse to its menu, and dropped those of a
+// finger. So a tap on an entry did nothing on Wayland.
+test "menu: a tap in the popup of a menu picks the entry under the finger" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup);
+    _ = try h.eval("wm geometry . 400x300");
+    try h.update();
+    _ = try h.eval(".m post 20 30");
+    try h.update();
+    const pw = h.app.menu_pops.live[0].win;
+    const r = @import("../widgets/menudraw.zig").rect(h.app.find(".m").?);
+    const y1 = try std.fmt.parseInt(i32, try h.eval(".m yposition 1"), 10);
+    const x: f32 = @floatFromInt(r.x - pw.pos.x + 20);
+    const y: f32 = @floatFromInt(r.y - pw.pos.y + y1 + 4);
+    h.head.touch(pw, 0, .began, x, y);
+    h.head.touch(pw, 0, .ended, x, y);
+    try h.update();
+    try expectEval(&h, "set log", "open");
+    try t.expect(h.app.menu_root == null);
+    try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+}
+
 test "menu: a menu bar cascade opens in a popup below its entry" {
     var h: Harness = undefined;
     try h.init();
@@ -1093,4 +1117,25 @@ test "menu: a click picks the entry under the pointer when the window is not at 
     h.head.click(h.win, @floatFromInt(@import("../widgets/menudraw.zig").barX(bar, 1) + 4), 5);
     try h.update();
     try expectEval(&h, "list [winfo ismapped .m] [winfo ismapped .m2]", "0 1");
+}
+
+test "menu: an item that a proc adds leaves its global variable (#2555)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\menu .m; set wrap 1; set color red; set size 12; set opt(grid) 1
+        \\proc build {} {
+        \\    # A variable of the proc with the name is another one.
+        \\    set local 7
+        \\    .m add checkbutton -variable wrap
+        \\    .m add checkbutton -variable opt(grid)
+        \\    .m add radiobutton -variable color -value red
+        \\    .m add checkbutton -variable local -offvalue off
+        \\    tk_optionMenu .size size 10 12 14
+        \\    set local
+        \\}
+    );
+    try expectEval(&h, "build", "7");
+    try expectEval(&h, "list $wrap $opt(grid) $color $size $local", "1 1 red 12 off");
 }

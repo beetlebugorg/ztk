@@ -392,6 +392,28 @@ test "compact M-F: a top-level vwait compacts, and its memory stays flat" {
     try t.expectEqualStrings("", try h.eval("trace info variable ::done"));
 }
 
+// ztcl compiles a loop at the top of a script, and its body then has no level
+// of its own. So a `vwait` in it passed for one of the script itself, which
+// waits after its command: the loop went on, and the wait never came.
+test "compact: vwait in a loop of a script waits in place" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.app.runScript(
+        \\set log {}
+        \\proc in {} { set ::v 0; after 5 {set ::v 1} }
+        \\foreach i {1 2} { in; vwait ::v; lappend log foreach$v }
+        \\for {set i 0} {$i < 1} {incr i} { in; vwait ::v; lappend log for$v }
+        \\set i 1
+        \\while {$i} { set i 0; in; vwait ::v; lappend log while$v }
+        \\lmap i 1 { in; tkwait variable ::v; lappend log lmap$v }
+        \\if 1 { in; vwait ::v; lappend log if$v }
+        \\foreach i {1 2} { toplevel .d; after 5 {destroy .d}; tkwait window .d; lappend log window[winfo exists .d] }
+        \\in; vwait ::v; lappend log top$v
+    );
+    try t.expectEqualStrings("foreach1 foreach1 for1 while1 lmap1 if1 window0 window0 top1", try h.eval("set log"));
+}
+
 test "compact: vwait in a body or a proc still waits in place" {
     var h: Harness = undefined;
     try h.init();
@@ -721,4 +743,27 @@ test "destroy: 2,000 widgets leave the count of the memory maps flat (#2532)" {
     _ = try h.eval(cycle);
     _ = try h.eval(cycle);
     try t.expect(try mapCount(t.io) < before + 200);
+}
+
+test "destroy: a Destroy binding can ask about its window (#2558)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each answer is the one of wish 8.6.14.
+    _ = try h.eval(
+        \\proc ask {w args} {foreach c $args {lappend ::got [catch [string map [list W $w] $c] r] $r}}
+        \\frame .f -width 30 -height 20; frame .f.c -width 12 -height 10; pack .f; grid .f.c; update
+        \\bind .f.c <Destroy> {ask %W {winfo manager W} {winfo ismapped W} {winfo viewable W}}
+        \\bind .f <Destroy> {ask %W {winfo manager W} {winfo ismapped W} {winfo exists W} {grab W} {grab status W} {grab current W} {grab release W} {pack slaves W} {grid size W} {place slaves W} {pack forget W} {grid info W} {focus -lastfor W}}
+        \\destroy .f
+    );
+    try t.expectEqualStrings("0 grid 0 1 0 1 0 pack 0 1 0 0 0 {} 0 local 0 .f 0 {} 0 {} 0 {0 0} 0 {} 0 {} 0 {} 0 .", try h.eval("set got"));
+    // A grab that the binding makes goes with the window.
+    try t.expectEqualStrings("", try h.eval("frame .g; bind .g <Destroy> {grab .g}; destroy .g; grab current"));
+    _ = try h.eval(
+        \\set got {}; toplevel .t; wm title .t Hello; update
+        \\bind .t <Destroy> {ask %W {wm title W} {wm state W} {wm title W new} {wm title W} {winfo manager W} {wm withdraw W}}
+        \\destroy .t
+    );
+    try t.expectEqualStrings("0 Hello 0 normal 0 {} 0 new 0 wm 1 {bad window path name \".t\"}", try h.eval("set got"));
 }

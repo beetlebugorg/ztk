@@ -205,8 +205,9 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         const w = try findWidget(it, app, first);
         return configureCmd(it, app, w, argv[2..]);
     }
-    // Tk looks up the window before it checks the option name.
-    const w = try findWidget(it, app, try it.str(argv[2]));
+    // Tk looks up the window before it checks the option name. Only a
+    // living window takes options.
+    const w = if (argv.len > 4) try findWidget(it, app, try it.str(argv[2])) else try app.anyWindow(try it.str(argv[2]));
     const found = grid.findPrefix(void, &subcommands, first) orelse
         return options.failCode(it, "TCL LOOKUP INDEX option", first, "bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
     if (found.ambiguous) return options.failCode(it, "TCL LOOKUP INDEX option", first, "ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
