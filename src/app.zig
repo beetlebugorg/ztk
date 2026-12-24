@@ -545,6 +545,9 @@ pub const App = struct {
     /// down and the pointer stays near it: its release picks no entry. Also
     /// the point where a cascade opened under the pointer.
     menu_guard: ?[2]i32 = null,
+    /// The start of the finger that opened the cascade of `menu_guard`. The
+    /// press of a tap comes when that finger lifts, however long it stays.
+    menu_guard_finger: ?u32 = null,
     /// The toplevel that shows the posted chain.
     menu_top: ?*Widget = null,
     /// The menus of the last closed chain during their close move.

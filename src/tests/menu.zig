@@ -336,6 +336,11 @@ test "menu: the tap that opens a cascade over its parent picks no entry of it" {
     // The next tap is of an entry that the person saw.
     _ = try h.eval(tap);
     try t.expectEqualStrings("first", try h.eval("set log"));
+
+    // A finger that stays for a while presses only when it lifts.
+    _ = try h.eval("set log {}; tk_popup .m 0 20; update; ztk::inject . touch down 1 130 32; after 300; update; ztk::inject . touch up 1 130 32");
+    try t.expect(md.cascadeOf(h.app.find(".m").?) == c);
+    try t.expectEqualStrings("", try h.eval("set log"));
 }
 
 test "menu: a drawn menu fades in" {

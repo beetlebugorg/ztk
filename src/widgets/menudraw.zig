@@ -879,6 +879,12 @@ fn opening(app: *App) bool {
     return w != app.menu_root and app.platform.nowUs() - menu.data(w).open_us < 150_000;
 }
 
+/// The time when the finger that is the pointer came down, or null with no finger.
+fn fingerStart(app: *App) ?u32 {
+    const g = &app.dispatch.gesture;
+    return if (g.mode == .none) null else g.start_ms;
+}
+
 const Action = enum { motion, press, release, up, down, left, right, @"return", escape, char, bar, alt };
 
 /// The first toplevel whose drawn menu bar is `w`, or null.
@@ -947,9 +953,11 @@ fn cmdMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
             // The release of the press of the post, near its point, picks nothing.
             if (app.menu_guard) |g| {
                 const near = @abs(x - g[0]) <= guard_px and @abs(y - g[1]) <= guard_px;
-                // A finger moves the pointer and presses at once, so its press
-                // is of the entry that was there before the cascade.
-                const same = act == .press and near and opening(app);
+                // The press of the finger or of the quick click that opened the
+                // cascade is of the entry that was there before it.
+                const finger = fingerStart(app);
+                const same = act == .press and near and
+                    (opening(app) or (finger != null and finger == app.menu_guard_finger));
                 if (!near or (act != .motion and !same)) app.menu_guard = null;
                 if (near and act == .release) return Value.empty;
             }
@@ -970,7 +978,10 @@ fn cmdMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
                     const sub = cascadeOf(h.menu) orelse return Value.empty;
                     if (sub == old) return Value.empty;
                     const over = hitTest(app, x, y) orelse return Value.empty;
-                    if (over.menu == sub) app.menu_guard = .{ x, y };
+                    if (over.menu == sub) {
+                        app.menu_guard = .{ x, y };
+                        app.menu_guard_finger = fingerStart(app);
+                    }
                 },
                 .press => {
                     const h = hit orelse {
