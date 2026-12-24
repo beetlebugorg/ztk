@@ -873,6 +873,12 @@ fn firstUsable(w: *Widget, from: i64, step: i64) i64 {
     return -1;
 }
 
+/// True while the last cascade of the chain still opens.
+fn opening(app: *App) bool {
+    const w = deepest(app) orelse return false;
+    return w != app.menu_root and app.platform.nowUs() - menu.data(w).open_us < 150_000;
+}
+
 const Action = enum { motion, press, release, up, down, left, right, @"return", escape, char, bar, alt };
 
 /// The first toplevel whose drawn menu bar is `w`, or null.
@@ -941,7 +947,10 @@ fn cmdMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
             // The release of the press of the post, near its point, picks nothing.
             if (app.menu_guard) |g| {
                 const near = @abs(x - g[0]) <= guard_px and @abs(y - g[1]) <= guard_px;
-                if (!near or act != .motion) app.menu_guard = null;
+                // A finger moves the pointer and presses at once, so its press
+                // is of the entry that was there before the cascade.
+                const same = act == .press and near and opening(app);
+                if (!near or (act != .motion and !same)) app.menu_guard = null;
                 if (near and act == .release) return Value.empty;
             }
             switch (act) {
@@ -954,7 +963,14 @@ fn cmdMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
                     // A pointer over a menu with an open cascade, off its entries, keeps the cascade.
                     if (h.entry < 0 and cascadeOf(h.menu) != null) return Value.empty;
                     select(h.menu, h.entry);
+                    const old = cascadeOf(h.menu);
                     try postCascade(h.menu, menu.data(h.menu).active);
+                    // With no room at a side, the cascade opens over its
+                    // parent, and under the finger that opened it.
+                    const sub = cascadeOf(h.menu) orelse return Value.empty;
+                    if (sub == old) return Value.empty;
+                    const over = hitTest(app, x, y) orelse return Value.empty;
+                    if (over.menu == sub) app.menu_guard = .{ x, y };
                 },
                 .press => {
                     const h = hit orelse {
