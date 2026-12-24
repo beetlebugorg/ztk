@@ -1,10 +1,10 @@
 # Quick start
 
-You need two small files to make a window: one says what is in it, and the other says how it looks. Here you write both, and at the end you have a counter that you can click. [Install](install.md) ztk first, or open the same counter in the [playground](https://beetlebug.org/ztk/play/index.html?example=counter), where you can change the script and run it.
+You need two small files to make a window. The script puts the widgets into it, and the stylesheet sets their colors and fonts. Here you write both, and at the end you have a counter that you can click. [Install](install.md) ztk first, or open the same counter in the [playground](https://beetlebug.org/ztk/play/index.html?example=counter), where you can change the script and run it.
 
 ![The counter window: the number 0, an Add one button, and a switch with the text Count by ten](site/shots/counter-light.png)
 
-## Say what is in the window
+## Put widgets into the window
 
 Save this as `counter.tcl`:
 
@@ -22,9 +22,9 @@ bind . <Up> {.add invoke}
 
 If you know Tk, only the first line is new. `ttk::button`, `pack`, and `bind` work as in `wish`.
 
-If you do not, look at `-textvariable count`. The label shows the variable `count`, and the button only changes that variable. Nobody tells the label to draw itself again. It follows.
+If you do not, look at `-textvariable count`. The label shows the variable `count`, and the button only changes that variable. You need no line that draws the label again.
 
-## Say how it looks
+## Set the colors and the fonts
 
 Save this as `counter.css` in the same folder:
 
