@@ -211,7 +211,8 @@ pub const Externals = struct {
     }
 
     /// Shows the texture T of the program as image `id`. Call it again for
-    /// each new picture, also for one in the same texture.
+    /// each new picture. A texture that shows is not idle, so the next
+    /// picture goes to another one.
     pub fn show(e: *Externals, gpa: std.mem.Allocator, id: u32, t: *Texture) !void {
         std.debug.assert(id != 0 and id <= max_id);
         // The places come first, so a failure changes nothing.

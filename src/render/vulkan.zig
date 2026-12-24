@@ -1685,7 +1685,9 @@ pub const Vulkan = struct {
         var need: u64 = 0;
         for (ext.images.items, 0..) |im, i| {
             if (im.tex) |tex| {
-                if (ext.takeDirty(i) != null) v.showShared(im.id, tex) catch |err| {
+                // A renderer that starts anew has no image for a texture that
+                // did not change.
+                if (ext.takeDirty(i) != null or (v.extOf(im.id) == null and !tex.refused.load(.monotonic))) v.showShared(im.id, tex) catch |err| {
                     setReason("{s}: no import of a texture of the program ({s})", .{ v.deviceName(), @errorName(err) });
                     tex.refused.store(true, .release);
                 };
