@@ -249,6 +249,7 @@ fn renderFull(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
 }
 
 const gpu = @import("gpu/device.zig");
+const Kept = @import("gpu/kept.zig").Kept;
 const cores = @import("cores.zig");
 const lowering = raster.lowering;
 
@@ -256,6 +257,10 @@ const lowering = raster.lowering;
 /// GPU in one frame, made at the first frame of the GPU.
 var gpu_arena: ?[]align(64) u8 = null;
 const gpu_arena_size = 8 << 20;
+/// The masks of the boxes and the shadows that stay from frame to frame,
+/// made with the arena.
+var gpu_kept: ?*Kept = null;
+const gpu_kept_size = 4 << 20;
 var gpu_prims: [1024]raster.prim.Prim = undefined;
 var gpu_tiles: [1024]u16 = undefined;
 /// The share of the rows of tiles that the GPU draws, in 1/32. The split
@@ -283,6 +288,38 @@ fn miss(k: usize) bool {
     return false;
 }
 
+/// The kept masks for a new frame, or null with no memory for them.
+fn keptFrame() ?*Kept {
+    if (gpu_kept == null) {
+        const gpa = std.heap.page_allocator;
+        const mem = gpa.alignedAlloc(u8, .@"64", gpu_kept_size) catch return null;
+        const k = gpa.create(Kept) catch {
+            gpa.free(mem);
+            return null;
+        };
+        k.init(mem);
+        gpu_kept = k;
+    }
+    gpu_kept.?.frame();
+    return gpu_kept;
+}
+
+/// Adds the primitives of Q to those of the frame: N of them in
+/// `gpu_prims`, and USED bytes of ARENA. False with the reason counted
+/// when it does not lower, or there are more than MAX.
+fn lowerQuad(kept: ?*Kept, q: *const scene_mod.Quad, pages: raster.Pages, out: Image, arena: []align(64) u8, used: *usize, n: *usize, max: usize) bool {
+    var o: lowering.Out = .{ .mem = arena[used.*..] };
+    const list = (if (kept) |k| k.lower(q, pages, out) else null) orelse blk: {
+        if (!lowering.lower(q, pages, out, &o)) return miss(4);
+        used.* += std.mem.alignForward(usize, o.used, 64);
+        break :blk o.slice();
+    };
+    if (n.* + list.len > max) return miss(5);
+    @memcpy(gpu_prims[n.*..][0..list.len], list);
+    n.* += list.len;
+    return true;
+}
+
 fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const anyopaque, out: *Image, d: gpu.Device) bool {
     const tiles_fn = d.vtable.tiles orelse return miss(0);
     const wait_fn = d.vtable.wait orelse return miss(0);
@@ -306,6 +343,7 @@ fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
     const max = @min(gpu_prims.len, d.vtable.max_prims);
     var n: usize = 0;
     var used: usize = 0;
+    const kept = keptFrame();
     for (scene.quads.items) |*q| {
         const y0 = @max(q.clip[1], fy0);
         const y1 = @min(q.clip[1] + q.clip[3], fh);
@@ -313,12 +351,7 @@ fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
         var cut = q.*;
         cut.clip[1] = y0;
         cut.clip[3] = y1 - y0;
-        var o: lowering.Out = .{ .mem = arena[used..] };
-        if (!lowering.lower(&cut, pages, out.*, &o)) return miss(4);
-        if (n + o.n > max) return miss(5);
-        @memcpy(gpu_prims[n..][0..o.n], o.slice());
-        n += o.n;
-        used += std.mem.alignForward(usize, o.used, 64);
+        if (!lowerQuad(kept, &cut, pages, out.*, arena, &used, &n, max)) return false;
     }
     var k: usize = 0;
     for (ht - g..ht) |ty| for (0..wt) |tx| {
@@ -401,6 +434,7 @@ pub fn gpuAreas(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, 
     const max = @min(gpu_prims.len, d.vtable.max_prims);
     var n: usize = 0;
     var used: usize = 0;
+    const kept = keptFrame();
     for (scene.quads.items) |*q| {
         const x0 = @max(@max(q.clip[0], q.rect[0]), 0);
         const y0 = @max(@max(q.clip[1], q.rect[1]), 0);
@@ -419,12 +453,7 @@ pub fn gpuAreas(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, 
             };
             if (!hit) continue;
         }
-        var o: lowering.Out = .{ .mem = arena[used..] };
-        if (!lowering.lower(q, pages, out.*, &o)) return miss(4);
-        if (n + o.n > max) return miss(5);
-        @memcpy(gpu_prims[n..][0..o.n], o.slice());
-        n += o.n;
-        used += std.mem.alignForward(usize, o.used, 64);
+        if (!lowerQuad(kept, q, pages, out.*, arena, &used, &n, max)) return false;
     }
     const cl = scene.clear;
     const clear = [4]u8{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
