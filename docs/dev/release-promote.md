@@ -74,15 +74,16 @@ The release stores no secret in CI, and the signature of the owner is the
 one thing that lets a release out.
 
 1. The tag makes a draft release of the files of the green run, with
-   `SHA256SUMS` and the unsigned manifest of the runtimes, and stops.
+   `SHA256SUMS` and the unsigned manifest of the runtimes, and waits.
 2. The owner runs `tools/release-sign.tcl VERSION` on their own machine. It downloads
    `SHA256SUMS` of the draft and checks each file of the draft against it.
    It asks for the Ed25519 key (from a password manager or a hardware key),
    and signs two things: `SHA256SUMS`, as `SHA256SUMS.sig`, which covers
    each file of the release; and the manifest of the runtimes, which a
-   device checks offline. It uploads both signatures and publishes the
-   draft. The key is never stored, so `ZTK_RUNTIME_SIGNING_KEY` goes away.
-   The publish of the draft starts the npm job.
+   device checks offline. It uploads both signatures. The key is
+   never stored, so `ZTK_RUNTIME_SIGNING_KEY` goes away. Then the owner
+   approves the run, which checks the signatures, publishes the draft, and
+   starts the npm workflow.
 3. Each publish step after it checks `SHA256SUMS.sig` against the public
    key of the owner (the key of `src/bundle/runtimes.zig`, also committed in the tap), and each file
    against `SHA256SUMS`, and stops on a mismatch:

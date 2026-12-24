@@ -4,7 +4,8 @@
 # signature of another key, a changed file, a changed SHA256SUMS, a file that
 # SHA256SUMS does not name, and a release with no signature. With a fake
 # gh: tools/release-sign.tcl, its build attestations and the commit of the
-# tag.
+# tag, tools/release-publish.tcl, and the step of release.yml that makes
+# the draft.
 # Usage: tests/release-gate.sh
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
@@ -16,7 +17,7 @@ fail=0
 ok() { echo "ok $1"; }
 bad() { echo "FAIL $1"; fail=1; }
 sums() { if command -v sha256sum > /dev/null; then sha256sum -- *; else shasum -a 256 -- * | sed 's/  / /'; fi; }
-zig build-exe tools/runtime-sign.zig -femit-bin="$tmp/sign" -fno-emit-h 2> /dev/null || zig build-exe tools/runtime-sign.zig -femit-bin="$tmp/sign"
+zig build-exe tools/runtime-sign.zig -femit-bin="$tmp/sign" sign-file -fno-emit-h 2> /dev/null || zig build-exe tools/runtime-sign.zig -femit-bin="$tmp/sign"
 zig build-exe tools/release-verify.zig -femit-bin="$tmp/verify"
 pair=$("$tmp/sign" keygen)
 secret=$(echo "$pair" | sed -n 's/^secret key.*: //p')
@@ -90,6 +91,8 @@ case "$1 $2" in
 "release download") while [ $# -gt 0 ]; do [ "$1" = -D ] && d=$2; shift; done; cp "$FAKE_REL"/* "$d"/ ;;
 "release upload") shift 3; for f in "$@"; do case "$f" in -*) break ;; esac; cp "$f" "$FAKE_UP"/; done ;;
 "release edit") ;;
+"api repos/beetlebugorg/ztk/environments/release") [ "$FAKE_REVIEWERS" != error ] || { echo "HTTP 404" >&2; exit 1; }; echo "$FAKE_REVIEWERS" ;;
+"api repos/beetlebugorg/ztk/actions/workflows/release.yml/runs?event=push&head_sha="*) echo https://github.com/beetlebugorg/ztk/actions/runs/7 ;;
 "api repos/beetlebugorg/ztk/commits/tags/v1.0.0")
     # The tag moves when a call of gh with the text FAKE_MOVE was made.
     if [ -n "$FAKE_MOVE" ] && grep -q -- "$FAKE_MOVE" "$FAKE_LOG"; then echo 2222222222222222222222222222222222222222; else echo "$FAKE_COMMIT"; fi ;;
@@ -106,7 +109,7 @@ esac
 FAKE
     chmod +x "$bin/gh"
     mkdir -p "$tmp/tree/tools" "$tmp/tree/src/bundle"
-    cp tools/release-sign.tcl tools/runtime-sign.zig tools/release-verify.zig "$tmp/tree/tools/"
+    cp tools/release-sign.tcl tools/release-publish.tcl tools/release-draft.tcl tools/runtime-sign.zig tools/release-verify.zig "$tmp/tree/tools/"
     echo "$public" > "$tmp/tree/src/bundle/runtime-key.txt"
     rm -rf "$tmp/fake"; mkdir "$tmp/fake"
     cp "$tmp/dist/ztk-runtime-1.0.0-x86_64-linux.gz" "$tmp/dist/ztk-runtimes-1.0.0.json" "$tmp/fake/"
@@ -152,7 +155,8 @@ FAKE
     grep -q "release upload\|release edit" "$FAKE_LOG" && bad "--dry uploads or publishes" || ok "--dry uploads nothing"
     grep -q "$secret" "$tmp/sign.out" && bad "the key is printed" || ok "the key is not printed"
     : > "$FAKE_LOG"
-    sign true --key-cmd "echo $secret" && grep -q "release upload .*SHA256SUMS.sig" "$FAKE_LOG" && grep -q "release edit .*--draft=false --latest" "$FAKE_LOG" && ok "release-sign uploads and publishes" || bad "release-sign: $(tail -5 "$tmp/sign.out")"
+    sign true --key-cmd "echo $secret" && grep -q "release upload .*SHA256SUMS.sig" "$FAKE_LOG" && ! grep -q "release edit" "$FAKE_LOG" && ok "the signing tool uploads and does not publish" || bad "the signing tool: $(tail -5 "$tmp/sign.out")"
+    grep -q "Now approve the run: https://github.com/beetlebugorg/ztk/actions/runs/7$" "$tmp/sign.out" && ok "the address of the run is shown" || bad "the address of the run is not shown: $(tail -2 "$tmp/sign.out")"
     : > "$FAKE_LOG"
     sign true --dry --key-cmd "echo $other" && bad "a wrong key passes" || ok "a wrong key stops"
     sign false --dry --key-cmd "echo $secret" && bad "a published release passes" || ok "a release that is not a draft stops"
@@ -168,19 +172,11 @@ FAKE
     (FAKE_TAGGED=1111111111111111111111111111111111111111 ; export FAKE_TAGGED; sign true --dry --key-cmd "echo $secret") && bad "an attestation of another commit passes" || ok "an attestation of another commit stops"
     : > "$FAKE_LOG"
     (FAKE_SWAP=SHA256SUMS; export FAKE_SWAP; sign true --dry --key-cmd "echo $secret") && bad "a draft that changes during a dry run passes" || ok "a draft that changes during a dry run stops"
-    : > "$FAKE_LOG"
-    (FAKE_SWAP=ztk-runtimes-1.0.0.json; export FAKE_SWAP; sign true --key-cmd "echo $secret") && bad "a draft that changes before the publish passes" || { grep -q -- "--draft=false" "$FAKE_LOG" && bad "a changed draft is published" || ok "a draft that changes before the publish stays a draft"; }
-    : > "$FAKE_LOG"
-    (FAKE_SWAP_AFTER=ztk-runtimes-1.0.0.json; export FAKE_SWAP_AFTER; sign true --key-cmd "echo $secret") && bad "a release that changes after the publish passes" || { grep -q -- "--draft=true" "$FAKE_LOG" && ok "a release that changes after the publish is a draft again" || bad "a release that changes after the publish stays published"; }
+    (FAKE_SWAP=ztk-runtimes-1.0.0.json; export FAKE_SWAP; sign true --key-cmd "echo $secret") && bad "a draft that changes during the signing passes" || { grep -q "approve the run:" "$tmp/sign.out" && bad "a changed draft asks for the approval" || ok "a draft that changes during the signing asks for no approval"; }
     # The tag moves, and each file of the draft stays the same.
     : > "$FAKE_LOG"
     (FAKE_MOVE="attestation verify"; export FAKE_MOVE; sign true --dry --key-cmd "echo $secret") && bad "a tag that moves during a dry run passes" || { grep -q "the tag v1.0.0 is at 2222" "$tmp/sign.out" && ok "a tag that moves during a dry run stops" || bad "a tag that moves during a dry run: $(tail -3 "$tmp/sign.out")"; }
-    : > "$FAKE_LOG"
-    (FAKE_MOVE="release upload"; export FAKE_MOVE; sign true --key-cmd "echo $secret") && bad "a tag that moves before the publish passes" || { grep -q -- "--draft=false" "$FAKE_LOG" && bad "a release with a moved tag is published" || ok "a tag that moves before the publish leaves a draft"; }
-    : > "$FAKE_LOG"
-    (FAKE_MOVE="--draft=false"; export FAKE_MOVE; sign true --key-cmd "echo $secret") && bad "a tag that moves after the publish passes" || { grep -q -- "--draft=true" "$FAKE_LOG" && ok "a tag that moves after the publish makes a draft again" || bad "a release whose tag moved stays published"; }
-    : > "$FAKE_LOG"
-    (FAKE_DOWN=1; export FAKE_DOWN; sign true --key-cmd "echo $secret") && bad "a publish that nobody checked passes" || { grep -q -- "--draft=true" "$FAKE_LOG" && ok "no answer after the publish makes a draft again" || bad "no answer after the publish: the release stays published"; }
+    (FAKE_MOVE="release upload"; export FAKE_MOVE; sign true --key-cmd "echo $secret") && bad "a tag that moves during the signing passes" || { grep -q "approve the run:" "$tmp/sign.out" && bad "a moved tag asks for the approval" || ok "a tag that moves during the signing asks for no approval"; }
     # The signatures of a run that stopped after its upload are in the draft.
     echo old > "$tmp/fake/SHA256SUMS.sig"; echo old > "$tmp/fake/ztk-runtimes-1.0.0.json.sig"
     sign true --dry --key-cmd "echo $secret" && ok "a dry run after a run that stopped" || bad "a dry run after a run that stopped: $(tail -3 "$tmp/sign.out")"
@@ -189,5 +185,56 @@ FAKE
     rm "$tmp/fake"/*.sig
     echo x >> "$tmp/fake/ztk-runtime-1.0.0-x86_64-linux.gz"
     sign true --dry --key-cmd "echo $secret" && bad "a changed file passes" || ok "a changed file of the draft stops"
+
+    # tools/release-publish.tcl, the job after the approval, on a draft
+    # that the tool above signed.
+    base=$tmp/base; mkdir "$base"
+    cp "$tmp/dist/ztk-runtime-1.0.0-x86_64-linux.gz" "$tmp/dist/ztk-runtimes-1.0.0.json" "$base/"
+    (cd "$base" && sums > ../sums.txt && mv ../sums.txt SHA256SUMS)
+    printf '%s\n' "$secret" | "$tmp/sign" sign-file "$base/SHA256SUMS" > /dev/null
+    printf '%s\n' "$secret" | "$tmp/sign" sign-file "$base/ztk-runtimes-1.0.0.json" > /dev/null
+    export FAKE_REL=$tmp/pub FAKE_REVIEWERS=1
+    fresh() { rm -rf "$FAKE_REL" "$FAKE_UP"; mkdir "$FAKE_UP"; cp -R "$base" "$FAKE_REL"; : > "$FAKE_LOG"; }
+    publish() { : > "$tmp/pub.out"; FAKE_DRAFT=$1 PATH="$bin:$PATH" TMPDIR=$tmp tclsh "$tmp/tree/tools/release-publish.tcl" "${2:-1.0.0}" "$FAKE_COMMIT" >> "$tmp/pub.out" 2>&1; }
+    # stops NAME TEXT: the publish failed with TEXT, and made nothing public.
+    stops() { if grep -q -- "--draft=false" "$FAKE_LOG"; then bad "publish: $1 is public"; elif grep -q -- "$2" "$tmp/pub.out"; then ok "publish: $1 stops"; else bad "publish: $1: $(tail -3 "$tmp/pub.out")"; fi; }
+    fresh; publish true && grep -q "release edit v1.0.0 .*--draft=false --latest" "$FAKE_LOG" && ok "publish: a signed draft is public" || bad "publish: a signed draft: $(tail -5 "$tmp/pub.out")"
+    fresh; FAKE_REVIEWERS=0 publish true && bad "publish: no reviewer passes" || stops "an environment with no reviewer" "no required reviewer"
+    fresh; FAKE_REVIEWERS=error publish true && bad "publish: unknown reviewers pass" || stops "no answer about the reviewers" "gh api"
+    fresh; publish false && bad "publish: a public release passes" || stops "a release that is not a draft" "is not a draft"
+    fresh; rm "$FAKE_REL/SHA256SUMS.sig"; publish true && bad "publish: no signature passes" || stops "a draft with no signature" "has no SHA256SUMS.sig"
+    fresh; rm "$FAKE_REL/ztk-runtimes-1.0.0.json.sig"; publish true && bad "publish: an unsigned manifest passes" || stops "a manifest with no signature" "has no ztk-runtimes-1.0.0.json.sig"
+    fresh; printf '%s\n' "$other" | "$tmp/sign" sign-file "$FAKE_REL/SHA256SUMS" > /dev/null; publish true && bad "publish: another key passes" || stops "a signature of another key" "SHA256SUMS.sig is not a signature"
+    fresh; printf '%s\n' "$other" | "$tmp/sign" sign-file "$FAKE_REL/ztk-runtimes-1.0.0.json" > /dev/null; publish true && bad "publish: a manifest of another key passes" || stops "a manifest signed by another key" "json.sig is not a signature"
+    fresh; echo x >> "$FAKE_REL/ztk-runtime-1.0.0-x86_64-linux.gz"; publish true && bad "publish: a changed file passes" || stops "a changed file" "does not match SHA256SUMS"
+    fresh; echo x > "$FAKE_REL/extra.zip"; publish true && bad "publish: an extra file passes" || stops "a file that SHA256SUMS does not name" "extra.zip is in"
+    fresh; publish true 1.0.1 && bad "publish: the files of another version pass" || stops "a version with no such tag" "commit of v1.0.1"
+    fresh; FAKE_TAGGED=1111111111111111111111111111111111111111 publish true && bad "publish: files of another commit pass" || stops "a signed file set of another commit" "no build attestation"
+    fresh; FAKE_MOVE="environments/release" publish true && bad "publish: a moved tag passes" || stops "a tag that moved" "this run is of"
+    fresh; FAKE_MOVE="attestation verify" publish true && bad "publish: a tag that moves passes" || stops "a tag that moves during the check" "it stays a draft"
+    fresh; FAKE_SWAP=ztk-runtimes-1.0.0.json publish true && bad "publish: a changing draft passes" || stops "a draft that changes during the check" "it stays a draft"
+    again() { grep -q -- "--draft=true" "$FAKE_LOG" && ok "publish: $1 makes a draft again" || bad "publish: $1 stays public"; }
+    fresh; FAKE_SWAP_AFTER=ztk-runtimes-1.0.0.json publish true && bad "publish: a release that changes passes" || again "a release that changes after the publish"
+    fresh; FAKE_MOVE="--draft=false" publish true && bad "publish: a tag that moves after it passes" || again "a tag that moves after the publish"
+    fresh; FAKE_DOWN=1 publish true && bad "publish: a publish that nobody checked passes" || again "no answer after the publish"
 fi
+
+# The step "Draft release" of release.yml with a fake gh: it makes a draft,
+# replaces the files of a draft, and never touches a public release.
+mkdir -p "$tmp/step/bin" "$tmp/step/dist"
+printf '## v1.0.0 (2026-01-01)\n\ntext\n' > "$tmp/step/CHANGELOG.md"
+echo x > "$tmp/step/dist/x"
+awk '/^      - name: Draft release$/ {f = 1} f && /^      - uses:/ {exit} r {sub(/^          /, ""); print} f && /^        run: \|$/ {r = 1}' .github/workflows/release.yml > "$tmp/step/run.sh"
+cat > "$tmp/step/bin/gh" <<'FAKE'
+#!/bin/sh
+echo "$*" >> "$STEP_LOG"
+if [ "$1 $2" = "release view" ]; then [ -n "$STEP_DRAFT" ] || exit 1; echo "$STEP_DRAFT"; fi
+FAKE
+chmod +x "$tmp/step/bin/gh"
+step() { : > "$tmp/step/log"; (cd "$tmp/step" && STEP_DRAFT=$1 STEP_LOG=$tmp/step/log TAG=v1.0.0 PATH="$tmp/step/bin:$PATH" sh run.sh > out 2>&1); }
+step "" && grep -q "release create v1.0.0 dist/x .*--draft$" "$tmp/step/log" && ok "the workflow makes a draft" || bad "the workflow makes no draft: $(cat "$tmp/step/log" "$tmp/step/out")"
+step true && grep -q "release upload v1.0.0 dist/x --clobber" "$tmp/step/log" && ok "the workflow replaces the files of a draft" || bad "the workflow does not replace the files of a draft"
+step false && bad "the workflow changes a public release" || { grep -q "upload\|edit\|create" "$tmp/step/log" && bad "the workflow writes to a public release" || ok "the workflow leaves a public release as it is"; }
+grep -E -q -- '--draft=false|--latest|secrets\.' .github/workflows/release.yml && bad "release.yml publishes by itself or reads a secret" || ok "release.yml publishes only with publish.tcl and reads no secret"
+[ "$(awk '/^  [a-z-]+:$/ {job = $1} /^    environment: release$/ {e = job} /tclsh tools\/release-publish.tcl/ {p = p job} END {print e p}' .github/workflows/release.yml)" = "publish:publish:" ] && ok "the job that publishes waits for the environment release" || bad "the job that publishes does not wait for the environment release"
 exit $fail
