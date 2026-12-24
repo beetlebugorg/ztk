@@ -596,7 +596,7 @@ pub const ImagePage = struct {
     pub const page_size = Atlas.page_size;
     /// The most rows of the page: a side of 4096 is in the limits of each
     /// GPU that ztk draws on.
-    pub const max_rows = 4 * page_size;
+    pub const max_rows = page_size;
     const row_bytes = page_size * 4;
     /// The rows of `page_size` texels, `rowCount` of them.
     pixels: []u8 = &.{},
