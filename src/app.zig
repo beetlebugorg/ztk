@@ -2948,9 +2948,19 @@ pub const App = struct {
         if (wait) app.collectIfDue();
         if (wait) if (app.wait_step) |step| if (try step(app)) return true;
         const frames = app.frames;
+        const scripts = app.hub.scripts;
         if (!wait) if (app.platform.vtable.framesNow) |f| f(app.platform.ptr);
-        if (try app.passAll()) return true;
+        if (try app.passAll()) {
+            app.hub.scripts +%= 1;
+            return true;
+        }
         if (!wait) return false;
+        // A frame is no work, but a script that ran in it is: a binding of
+        // <Configure>, or what came in an `update` of it. It can have ended
+        // the wait of the caller, so the caller looks at it before the loop
+        // waits or gives up (ztk#2575). An `update` takes no part in this:
+        // a binding that runs at each frame of an animation would hold it.
+        if (app.hub.scripts != scripts) return true;
         // A pass that only drew a frame did no work of the script, but the
         // frame can be the last one of --exit-after-frames: the loop looks
         // at the count before the wait, so no extra frame comes.
@@ -2992,11 +3002,19 @@ pub const App = struct {
                 if (!app.hookThreads()) timeout = @min(timeout orelse 5000, 5000);
             } else app.unhookThreads();
         }
-        if (timeout == null and !armed and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) return false;
+        if (timeout == null and !armed and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) {
+            // Nothing can come but a frame that the window holds back for
+            // its pace: its bindings run now, before the caller gives up.
+            const f = app.platform.vtable.framesNow orelse return false;
+            f(app.platform.ptr);
+            if (try app.passAll()) app.hub.scripts +%= 1;
+            return app.hub.scripts != scripts;
+        }
         timeout = app.captureTimeout(timeout);
         app.platform.wait(timeout);
         app.captureIdle();
-        return app.passAll();
+        if (try app.passAll()) app.hub.scripts +%= 1;
+        return app.hub.scripts != scripts;
     }
 
     /// One pass of this app, then of the other apps of the hub: Tk has one
@@ -3267,6 +3285,7 @@ pub const App = struct {
     pub fn callback(app: *App, script: []const u8) void {
         const it = app.it;
         if (@import("childapp.zig").deleted(it)) return;
+        app.hub.scripts +%= 1;
         const saved_frame = it.frame;
         const saved_ns = it.ns;
         const saved_result = it.result;
@@ -3294,6 +3313,7 @@ pub const App = struct {
             const all = if (tail.len == 0) text else std.fmt.allocPrint(it.alloc(), "{s} {s}", .{ text, tail }) catch return;
             return app.callback(all);
         }
+        app.hub.scripts +%= 1;
         const saved_frame = it.frame;
         const saved_ns = it.ns;
         const saved_result = it.result;
