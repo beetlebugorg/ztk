@@ -266,6 +266,8 @@ pub const Data = struct {
     sel_dirty: bool = false,
     vx: scroll.View = .{},
     vy: scroll.View = .{ .elastic = true },
+    /// A plain click on a row: the drag after it moves the selection (Tk 9.1).
+    select_drag: bool = false,
     /// The column of a resize drag, and the heading of a press.
     drag_col: ?usize = null,
     /// The pointer is on the border of a heading, where a drag resizes
@@ -784,7 +786,7 @@ fn headHeight(w: *Widget) i32 {
 }
 
 /// The content of the widget: inside the border and `-padding`.
-fn content(w: *Widget) geom.Rect {
+pub fn content(w: *Widget) geom.Rect {
     // Tk 9.1 draws the field of a treeview with no border: the tree area
     // starts at the edge of the widget.
     const ins: geom.Insets = if (w.app.it.tcl9()) .{} else paint.insets(&w.style);
@@ -1015,14 +1017,14 @@ fn sync(w: *Widget) void {
     d.vx.setSize(@floatFromInt(totalWidth(w, cols) - columnX(w, cols, titleCols(w, cols))), @floatFromInt(r.w - band_x));
 }
 
-fn report(w: *Widget) void {
+pub fn report(w: *Widget) void {
     const d = data(w);
     scroll.report(w, &d.vx, "-xscrollcommand");
     scroll.report(w, &d.vy, "-yscrollcommand");
 }
 
 /// The x of the left edge of each shown column, from the left of the content.
-fn columnX(w: *Widget, cols: []const usize, k: usize) i32 {
+pub fn columnX(w: *Widget, cols: []const usize, k: usize) i32 {
     const d = data(w);
     var x: i32 = 0;
     for (cols[0..k]) |c| x += d.cols.items[c].width;
@@ -1044,7 +1046,7 @@ fn titleRows(w: *Widget, nrows: usize) usize {
 /// (`-titlecolumns` of Tk 9): the columns before display column #N,
 /// which stay at the left as the other columns scroll. The tree column
 /// counts, even when it does not show.
-fn titleCols(w: *Widget, cols: []const usize) usize {
+pub fn titleCols(w: *Widget, cols: []const usize) usize {
     const n = intOpt(w, "-titlecolumns");
     const shown = if (showTree(w)) n else n -| 1;
     return @min(shown, cols.len);
@@ -1621,7 +1623,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "selection")) return try cmdSelection(w, it, argv);
     if (eq(u8, name, "focus")) {
         if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} focus {s}\"", .{ w.path, if (it.tcl9()) "?item?" else "?newFocus?" });
-        if (argv.len == 2) return if (d.focus) |f| Value{ .str = f.id } else Value.empty;
+        if (argv.len == 2) {
+            // A focus cell is the answer of `cellfocus` only.
+            const f = if (d.cell_focus == null) d.focus else null;
+            return if (f) |x| Value{ .str = x.id } else Value.empty;
+        }
         const t = try it.str(argv[2]);
         const item = if (t.len == 0) null else try find(w, it, argv[2]);
         if (it.tcl9()) if (item) |x| if (tree9.isDetached(d, x)) return it.fail("detached item", .{});
@@ -1922,7 +1928,7 @@ pub fn see(w: *Widget, item: *Item) bool {
 
 /// `see ITEM COLUMN` of Tk 9: scrolls the shown column `col` into view
 /// when it is not a title column.
-fn seeColumn(w: *Widget, col: usize) void {
+pub fn seeColumn(w: *Widget, col: usize) void {
     const d = data(w);
     sync(w);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
@@ -1937,7 +1943,8 @@ fn seeColumn(w: *Widget, col: usize) void {
     if (left - band < d.vx.pos) {
         d.vx.moveTo(w, @max(left - band, 0), scroll.step_us);
     } else if (right - band > d.vx.pos + d.vx.visible) {
-        d.vx.moveTo(w, right - band - d.vx.visible, scroll.step_us);
+        // Tk puts the left edge of the column at the left of the view.
+        d.vx.moveTo(w, std.math.clamp(left - band, 0, @max(d.vx.total - d.vx.visible, 0)), scroll.step_us);
     }
     report(w);
     repaint(w);
@@ -1945,9 +1952,9 @@ fn seeColumn(w: *Widget, col: usize) void {
 
 const Region = enum { nothing, heading, separator, tree, cell };
 
-const Hit = struct { region: Region = .nothing, item: ?*Item = null, col: ?usize = null, shown_col: usize = 0, x_in: i32 = 0, depth: i32 = 0 };
+pub const Hit = struct { region: Region = .nothing, item: ?*Item = null, col: ?usize = null, shown_col: usize = 0, x_in: i32 = 0, depth: i32 = 0 };
 
-fn hitTest(w: *Widget, x: i64, y: i64) Hit {
+pub fn hitTest(w: *Widget, x: i64, y: i64) Hit {
     const d = data(w);
     sync(w);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
@@ -2630,7 +2637,7 @@ fn blockHeight(item: *const Item) i32 {
 
 // ---- The class bindings ----
 
-const Action = enum { press, shift, control, double, motion, release, leave, key, toggle, space };
+const Action = enum { press, shift, control, double, motion, release, leave, key, toggle, space, expand };
 
 /// `::ztk::priv::treeview action path ?args?`
 fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -2643,17 +2650,20 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (w.class.paint != paintTree) return Value.empty;
     const d = data(w);
     const disabled = w.state.disabled;
+    // At 9.1 each key and each click sends its own event.
+    defer if (it.tcl9() and w.alive()) flushSelect(w);
     switch (act) {
         .press, .shift, .control, .double, .motion, .release => {
             if (argv.len < 5) return Value.empty;
             const x = try it.int(argv[3]);
             const y = try it.int(argv[4]);
             if (act == .motion) {
-                if (d.drag_col) |k| try dragColumn(w, k, x);
+                if (d.drag_col) |k| try dragColumn(w, k, x) else if (d.select_drag and !disabled) try nav9.drag(w, it, x, y);
                 return Value.empty;
             }
             if (act == .release) {
                 d.drag_col = null;
+                d.select_drag = false;
                 const pk = d.pressed_heading orelse return Value.empty;
                 d.pressed_heading = null;
                 const h = hitTest(w, x, y);
@@ -2669,12 +2679,19 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (disabled) return Value.empty;
             if (focus.accepts(w)) focus.set(app, w);
             const h = hitTest(w, x, y);
+            d.select_drag = false;
             // In Tk 9.1 Shift and Control with a click work only with
             // `-selectmode extended`.
             const plain_only = it.tcl9() and (act == .shift or act == .control) and selectMode(w) != 2;
             switch (h.region) {
                 .separator => d.drag_col = h.col,
-                .heading => d.pressed_heading = h.col,
+                // At 9.1 only a plain click runs the `-command`: no Shift, no
+                // Control, and not the second click of a fast pair.
+                .heading => if (it.tcl9() and act != .press) {
+                    if (h.col) |k| if (act != .double and !plain_only and nav9.cellMode(w)) try nav9.column(w, k);
+                } else {
+                    d.pressed_heading = h.col;
+                },
                 .tree, .cell => {
                     if (plain_only) return Value.empty;
                     const item = h.item.?;
@@ -2687,13 +2704,19 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                             // At 9.1 the item becomes the selection, also
                             // after a click with Shift.
                             try choose(w, item, .set);
-                        }
+                            // Each click has its own event.
+                            nav9.sendSelect(w);
+                        } else if (it.tcl9()) if (h.col) |k| {
+                            try nav9.clickCell(w, it, .{ .item = item, .col = k }, .set);
+                            nav9.sendSelect(w);
+                        };
                         return Value.empty;
                     }
                     if (on_arrow and act == .press) {
                         try toggle(w, item);
                         return Value.empty;
                     }
+                    d.select_drag = it.tcl9() and act == .press;
                     if (it.tcl9() and nav9.cellMode(w)) if (h.col) |k| {
                         try nav9.clickCell(w, it, .{ .item = item, .col = k }, switch (act) {
                             .shift => .extend,
@@ -2717,6 +2740,10 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 d.hover_col = null;
                 repaint(w);
             }
+        },
+        .expand => {
+            if (argv.len < 4 or disabled) return Value.empty;
+            try nav9.expand(w, it, try it.str(argv[3]));
         },
         .toggle => {
             if (disabled) return Value.empty;
@@ -2985,6 +3012,16 @@ pub fn register(app: *App) !void {
         \\bind Treeview <Shift-MouseWheel> {%W xview scroll [expr {-%D / 4.0}] units}
         \\bind Treeview <Button-4> {%W yview scroll -5 units}
         \\bind Treeview <Button-5> {%W yview scroll 5 units}
+    );
+    // The keys of Tk 9.1 that move the focus by a page and open or close an
+    // item. Tk 8.6 only scrolls.
+    if (it.tcl9()) _ = try it.eval(
+        \\bind Treeview <Key-Prior> {::ztk::priv::treeview key %W prior %s}
+        \\bind Treeview <Key-Next> {::ztk::priv::treeview key %W next %s}
+        \\bind Treeview <Key-plus> {::ztk::priv::treeview expand %W plus}
+        \\bind Treeview <Key-minus> {::ztk::priv::treeview expand %W minus}
+        \\bind Treeview <Shift-Key-minus> {# no close}
+        \\bind Treeview <Key-asterisk> {::ztk::priv::treeview expand %W asterisk}
     );
 }
 
