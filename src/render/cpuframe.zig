@@ -89,7 +89,9 @@ pub const Back = struct {
         // A frame with a map, or after one, draws each pixel
         // (`cpu.renderLayers`). Not when the maps and their quads are those
         // of the last frame, as with a turned icon that stands still: the
-        // quads that changed have no map then, and their bounds are true.
+        // damage then takes the bounds of a mapped quad after its map
+        // (`cpu.mappedBounds`), as a change of the order next to it adds
+        // the bounds of that quad.
         const mapped = scene.hasXforms();
         const fits = if (b.image) |p| p.width == width and p.height == height and std.mem.eql(f32, &b.clear, &scene.clear) else false;
         const still = mapped and b.mapped and fits and b.sameLayers(scene, patches);
@@ -107,7 +109,20 @@ pub const Back = struct {
                 moved = true;
             };
             if (!moved) {
-                renderer.sceneDamage(b.quads.items, scene.quads.items, width, height, &damage);
+                if (mapped) {
+                    // The maps are those of the last frame (`sameLayers`),
+                    // so a node names the same map in both lists.
+                    const True = struct {
+                        s: *const Scene,
+                        pub fn bounds(c: @This(), q: *const scene_mod.Quad) Rect {
+                            const x = c.s.xformOf(q.node) orelse return raster.quadBounds(q, c.s.width, c.s.height);
+                            return cpu.mappedBounds(q, x, c.s.width, c.s.height);
+                        }
+                    };
+                    renderer.sceneDamageOf(b.quads.items, scene.quads.items, &damage, True{ .s = scene });
+                } else {
+                    renderer.sceneDamage(b.quads.items, scene.quads.items, width, height, &damage);
+                }
                 renderer.patchDamage(scene.quads.items, patches, width, height, &damage);
                 damage.join();
                 strips = damage;

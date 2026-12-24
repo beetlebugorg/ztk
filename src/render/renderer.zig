@@ -203,6 +203,21 @@ extern fn ztk_raster_same_quad(a: *const scene.Quad, b: *const scene.Quad) bool;
 /// compares for each quad of the middle, so a scene that changes in
 /// each quad costs a small multiple of a compare at each place.
 pub fn sceneDamage(prev: []const scene.Quad, cur: []const scene.Quad, width: u32, height: u32, out: *Damage) void {
+    const Plain = struct {
+        w: u32,
+        h: u32,
+        fn bounds(c: @This(), q: *const scene.Quad) Rect {
+            return raster.quadBounds(q, c.w, c.h);
+        }
+    };
+    sceneDamageOf(prev, cur, out, Plain{ .w = width, .h = height });
+}
+
+/// `sceneDamage` with the bounds of a quad from CTX: `ctx.bounds(q)` is
+/// the box of the pixels that the quad Q can change. A quad that a map
+/// moves draws at another place than its rectangle says, so its bounds
+/// are those after the map.
+pub fn sceneDamageOf(prev: []const scene.Quad, cur: []const scene.Quad, out: *Damage, ctx: anytype) void {
     const n = @min(prev.len, cur.len);
     var head: usize = 0;
     while (head < n and sameQuad(&prev[head], &cur[head])) head += 1;
@@ -222,13 +237,13 @@ pub fn sceneDamage(prev: []const scene.Quad, cur: []const scene.Quad, width: u32
         const skip = resync(pm[i..], cm[j..], &budget);
         const di = if (skip) |k| k[0] else 1;
         const dj = if (skip) |k| k[1] else 1;
-        for (pm[i .. i + di]) |*a| out.add(raster.quadBounds(a, width, height));
-        for (cm[j .. j + dj]) |*b| out.add(raster.quadBounds(b, width, height));
+        for (pm[i .. i + di]) |*a| out.add(ctx.bounds(a));
+        for (cm[j .. j + dj]) |*b| out.add(ctx.bounds(b));
         i += di;
         j += dj;
     }
-    for (pm[i..]) |*a| out.add(raster.quadBounds(a, width, height));
-    for (cm[j..]) |*b| out.add(raster.quadBounds(b, width, height));
+    for (pm[i..]) |*a| out.add(ctx.bounds(a));
+    for (cm[j..]) |*b| out.add(ctx.bounds(b));
 }
 
 /// The most quads that the walk of `sceneDamage` leaves out of the two

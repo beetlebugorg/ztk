@@ -616,3 +616,46 @@ test "transform: a turned widget that stands still leaves the damage to what cha
     for (H.lastDamage(ctx).items()) |r| area += @as(i64, r[2] - r[0]) * (r[3] - r[1]);
     try t.expectEqual(whole, area);
 }
+
+// Winifred found this one: the turned quads are the same, but their place
+// among the others changed. The frame is turned by 90 degrees, so it is
+// drawn where its rectangle is not.
+test "transform: a widget raised above a turned one is seen" {
+    const script =
+        \\wm geometry . 300x200
+        \\ztk::style add {.turn { transform: rotate(90deg); }}
+        \\frame .o -width 30 -height 20 -background #30a030
+        \\frame .a -width 100 -height 20 -background #c03030
+        \\place .a -x 40 -y 90
+        \\place .o -x 75 -y 55
+        \\ztk::class .a add turn
+        \\update
+    ;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.damage_only = true;
+    _ = try h.eval(script);
+    _ = try h.eval("update");
+    const steps = [_][]const u8{ "raise .o", "lower .o", "raise .o; place .o -x 80 -y 120" };
+    for (steps) |step| {
+        _ = try h.eval(step);
+        _ = try h.eval("update");
+        var other: Harness = undefined;
+        try other.init();
+        defer other.deinit();
+        _ = try other.eval(script);
+        for (steps) |st| {
+            _ = try other.eval(st);
+            if (st.ptr == step.ptr) break;
+        }
+        _ = try other.eval("update");
+        try t.expectEqualSlices(u8, other.head.image(other.win).?.pixels, h.head.image(h.win).?.pixels);
+    }
+    // And it did not draw the window in whole for that.
+    const H = @TypeOf(h.head.*);
+    const im = h.head.image(h.win).?;
+    var area: i64 = 0;
+    for (H.lastDamage(h.head.windows.items[0].surface).items()) |r| area += @as(i64, r[2] - r[0]) * (r[3] - r[1]);
+    try t.expect(area > 0 and area < @divTrunc(@as(i64, im.width) * im.height, 2));
+}

@@ -175,6 +175,38 @@ fn mappedBox(b: raster.Rect, x: scene_mod.Xform, w: u32, h: u32) raster.Rect {
     };
 }
 
+/// The box of the pixels that the quad Q can change when the map X moves
+/// it, in a scene of W by H: x0, y0, x1, y1. One pixel more on each side
+/// than the mapped corners, for the soft edge of a turned quad.
+pub fn mappedBounds(q: *const raster.Quad, x: scene_mod.Xform, w: u32, h: u32) raster.Rect {
+    const pad: f32 = switch (q.kind) {
+        @backingInt(raster.Kind.shadow) => @max(q.params[2], 1) + 1,
+        else => 1,
+    };
+    const x0 = @max(q.rect[0] - pad, q.clip[0]);
+    const y0 = @max(q.rect[1] - pad, q.clip[1]);
+    const x1 = @min(q.rect[0] + q.rect[2] + pad, q.clip[0] + q.clip[2]);
+    const y1 = @min(q.rect[1] + q.rect[3] + pad, q.clip[1] + q.clip[3]);
+    if (!(x1 > x0 and y1 > y0)) return .{ 0, 0, 0, 0 };
+    var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
+    var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
+    for ([4][2]f32{ .{ x0, y0 }, .{ x1, y0 }, .{ x1, y1 }, .{ x0, y1 } }) |c| {
+        const p = scene_mod.Xform.apply(x.m, c[0], c[1]);
+        lo = .{ @min(lo[0], p[0]), @min(lo[1], p[1]) };
+        hi = .{ @max(hi[0], p[0]), @max(hi[1], p[1]) };
+    }
+    const cl = x.clip;
+    const iw: i32 = @intCast(w);
+    const ih: i32 = @intCast(h);
+    const r: raster.Rect = .{
+        std.math.clamp(@max(raster.pxFloor(lo[0]) - 1, raster.pxFloor(cl[0])), 0, iw),
+        std.math.clamp(@max(raster.pxFloor(lo[1]) - 1, raster.pxFloor(cl[1])), 0, ih),
+        std.math.clamp(@min(raster.pxCeil(hi[0]) + 1, raster.pxCeil(cl[0] + cl[2])), 0, iw),
+        std.math.clamp(@min(raster.pxCeil(hi[1]) + 1, raster.pxCeil(cl[1] + cl[3])), 0, ih),
+    };
+    return if (r[2] <= r[0] or r[3] <= r[1]) .{ 0, 0, 0, 0 } else r;
+}
+
 /// Draws a run of the quads of one layer of SCENE through the map X into
 /// OUT, whose pixel (0, 0) is the pixel ORIGIN of the scene; with ALPHA,
 /// OUT has premultiplied alpha. For `layers.zig`.
