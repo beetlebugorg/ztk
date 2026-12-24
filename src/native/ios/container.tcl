@@ -13,9 +13,10 @@ oo::class create ztk::ios::Container {
     method add {kind args} {
         set classes {label Label image Image button Button switch Switch segmented Segmented picker Picker slider Slider datepicker DatePicker textfield TextField textview TextView stack Stack}
         # A kind with no class on this platform (slider on Android) is
-        # no kind.
+        # no kind. `info commands` looks only in the current namespace for a
+        # name with no leading ::, and that is the one of the object.
         dict for {k cls} $classes {
-            if {![llength [info commands ztk::ios::$cls]]} { dict unset classes $k }
+            if {![llength [info commands ::ztk::ios::$cls]]} { dict unset classes $k }
         }
         if {![dict exists $classes $kind]} {
             set names [lsort [dict keys $classes]]
