@@ -279,7 +279,7 @@ A callback of `native` goes to the export `app_event`, as a callback of `tk` doe
 
 ## From a module to one program file
 
-`ztk bundle` makes one app from a main script and its files ([An app in one file](../install.md#an-app-in-one-file)). The main script of a module app is one line, which loads the module next to it:
+`ztk bundle` makes one app from a main script and its files ([An app in one file](../app-in-one-file.md)). The main script of a module app is one line, which loads the module next to it:
 
 ```tcl
 # main.tcl

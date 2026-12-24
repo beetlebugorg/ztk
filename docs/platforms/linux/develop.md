@@ -99,8 +99,8 @@ The program gives its file name as the app id of its Wayland window, so the desk
 
 The program reads no flag: each word of its command line goes to `$argv`. `--allow` of `ztk bundle` sets its capabilities, and the default is `file,channels`.
 
-`ZTK_HEADLESS=1 ./notes` runs it with no window. `ztk bundle --strip` makes a smaller program with only the parts that the scripts use ([A smaller app](../../install.md#a-smaller-app)).
+`ZTK_HEADLESS=1 ./notes` runs it with no window. `ztk bundle --strip` makes a smaller program with only the parts that the scripts use ([A smaller app](../../app-in-one-file.md#a-smaller-app)).
 
-A program for another platform comes from the same command with `--target`, such as `--target x86_64-windows` or `--target aarch64-macos`. [Install](../../install.md#an-app-in-one-file) has the rules of the files of an app.
+A program for another platform comes from the same command with `--target`, such as `--target x86_64-windows` or `--target aarch64-macos`. [An app in one file](../../app-in-one-file.md) has the rules of the files of an app.
 
 The next page, [Widgets](widgets.md), shows how the widgets look and act on Linux.

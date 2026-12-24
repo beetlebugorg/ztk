@@ -24,6 +24,17 @@ T
 cat <<'T'
 ```
 
+## The environment of a run
+
+| Variable | What it does |
+|---|---|
+| `ZTK_HEADLESS=1` | Runs with no window, as `--headless` does. An app of `ztk bundle` reads it too. |
+| `ZTK_NO_ANIMATION=1` | Turns the animations off and shows each end state at once. |
+| `ZTK_RENDERER=cpu` | Uses the CPU renderer on Wayland, as `--cpu` does. |
+| `ZTK_RENDERER=vulkan` | Uses Vulkan on Wayland, and `ztk` exits when it cannot. |
+
+On Wayland, ztk renders the main window with Vulkan into dma-bufs when the GPU and the compositor share them (`zwp_linux_dmabuf_v1` with XBGR8888, with a modifier of the GPU or linear, and a test import that works), and else with the CPU renderer into shared memory. With the CPU renderer, ztk writes the cause to stderr once, for example `ztk: the CPU renderer: the compositor has no zwp_linux_dmabuf_v1 version 3`. Menus and other popups use the CPU renderer.
+
 ## ztk bundle
 
 `ztk bundle` makes an app for Linux, macOS, Windows, Android, or iOS from a script and its files. An Android app has the ztk runtime of `zig build android` ([Android](platforms/android/README.md)), and an iOS app has the ztk program of `zig build runtimes` ([iOS](platforms/ios/README.md)).

@@ -77,7 +77,7 @@ The program has the resources of a Windows app:
 
 The program uses the GUI subsystem, so it opens no console window. Started from a terminal, it writes `puts` and its errors to that terminal. `--console` gives a program with a console window of its own.
 
-The program reads no flag: each word of its command line goes to `$argv`. `--allow` of `ztk bundle` sets its capabilities, and the default is `file,channels`. `ztk bundle --strip` makes a smaller program with only the parts that the scripts use ([A smaller app](../../install.md#a-smaller-app)).
+The program reads no flag: each word of its command line goes to `$argv`. `--allow` of `ztk bundle` sets its capabilities, and the default is `file,channels`. `ztk bundle --strip` makes a smaller program with only the parts that the scripts use ([A smaller app](../../app-in-one-file.md#a-smaller-app)).
 
 A Linux or a macOS computer can also make a Windows program: give `--target x86_64-windows`, and the Windows program of that target with `--runner` or in `lib/ztk/runtime/TARGET/` next to `ztk`.
 

@@ -48,4 +48,4 @@ exit
 
 ## What a script can do
 
-A script in the `ztk` program has the commands of Tk and of the ztcl core. `--allow a,b` turns on more capabilities of ztcl ([Install](install.md)). In a browser, a script has no file, network, or process access. Tcl code is short, so a person can read the code of an app and see what it does.
+A script in the `ztk` program has the commands of Tk and of the ztcl core. `--allow a,b` turns on more capabilities of ztcl ([The ztk program](cli.md)). In a browser, a script has no file, network, or process access. Tcl code is short, so a person can read the code of an app and see what it does.

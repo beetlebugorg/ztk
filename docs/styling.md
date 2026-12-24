@@ -1,6 +1,6 @@
 # Styling and themes
 
-A stylesheet in a subset of CSS gives each widget its look. The widget tree is the document. The default theme is `modern`, with a light and a dark scheme. The theme `classic` has the sizes and the colors of Tk on X11.
+A stylesheet in a subset of CSS gives each widget its look. The widget tree is the document. The default theme is `ember`, with a light and a dark scheme. The theme `classic` has the sizes and the colors of Tk on X11.
 
 **Live:** the [status board](https://beetlebug.org/ztk/play/index.html?example=dashboard) and the [sign-in form](https://beetlebug.org/ztk/play/index.html?example=signin) each have a stylesheet. The playground shows it next to the script.
 

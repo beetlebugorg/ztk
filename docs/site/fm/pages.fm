@@ -22,6 +22,7 @@ docs/sheets/reliefs.md sheets/reliefs/ "Sheet: reliefs"
 docs/sheets/canvas.md sheets/canvas/ "Sheet: canvas lines"
 group "Build an app"
 docs/cli.md cli/ "Run and bundle"
+docs/app-in-one-file.md app-in-one-file/ "An app in one file"
 docs/projects.md projects/ "Run a project"
 docs/runtimes.md runtimes/ Runtimes
 docs/styling.md styling/ "Styling and themes"

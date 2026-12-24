@@ -7,7 +7,7 @@ ztk comes in several forms: a program, an SDK for other languages, runtimes, and
 | I want to | I need | Get it with |
 |---|---|---|
 | Run a Tcl/Tk script | the `ztk` program | `brew install beetlebugorg/tap/ztk`, or the release archive ([Install](install.md)) |
-| Ship a Tcl/Tk app for my computer | the `ztk` program, which is the runtime of its own platform | `ztk bundle` ([Install](install.md#an-app-in-one-file)) |
+| Ship a Tcl/Tk app for my computer | the `ztk` program, which is the runtime of its own platform | `ztk bundle` ([An app in one file](app-in-one-file.md)) |
 | Ship an app for another platform, a phone, or the web | the runtime of that target | `ztk runtime install TARGET`, or `ztk bundle` asks ([Runtimes](runtimes.md)) |
 | Write an app in Go, Rust, or C | the libztk SDK and a binding | `ztk sdk install`, then `eval "$(ztk sdk env)"` ([Go, Rust, or C](zig-api.md#start-an-app-in-go-rust-or-c)) |
 | Write an app in Zig | the Zig package | `zig fetch --save git+https://github.com/beetlebugorg/ztk` ([Embed in Zig](embedding.md)) |

@@ -60,7 +60,7 @@ You write the same Tcl and Tk commands as always. ztk runs them on a fresh inter
 
 - **[Made for agents.](https://beetlebug.org/ztk/agents/)** An agent can see the window, read each widget, and click in it, with no display.
 - **[Safe to run.](https://beetlebug.org/ztk/security/)** An app from a URL runs in a sandbox with no file, network, or process access.
-- **[One command to ship.](https://beetlebug.org/ztk/install/#an-app-in-one-file)** `ztk bundle` writes the app for each desktop and phone platform.
+- **[One command to ship.](https://beetlebug.org/ztk/app-in-one-file/)** `ztk bundle` writes the app for each desktop and phone platform.
 - **[No library to install.](https://beetlebug.org/ztk/references/)** ztk uses the platform, the ztcl interpreter, and the Zig standard library. The decoders of JPEG and WebP are compiled in.
 
 ## Install

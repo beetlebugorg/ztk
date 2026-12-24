@@ -171,7 +171,7 @@ This writes `app.img`, an image of an SD card for the Raspberry Pi Zero 2 W. Wri
 ## See also
 
 - [The ztk program](cli.md): the options of `ztk runtime` and `ztk bundle`.
-- [An app in one file](install.md#an-app-in-one-file): `ztk bundle`.
+- [An app in one file](app-in-one-file.md): `ztk bundle`.
 - [Develop on iOS](platforms/ios/develop.md) and [Develop on Android](platforms/android/develop.md).
 
 ## Packages

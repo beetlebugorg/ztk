@@ -217,7 +217,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <p>The same script runs as a native app on Linux, macOS, Windows, the web, iOS, and Android.</p>
         <p>On a phone the script builds its screens from the native views of the system: lists, alerts, and date pickers.</p>
         <p><code>ztk bundle</code> writes the app for each desktop and phone platform from any computer.</p>
-        <p class="feat-links"><a href="platforms/phones/">On phones</a> · <a href="platforms/ios/">iOS</a> · <a href="platforms/android/">Android</a> · <a href="install/#an-app-in-one-file">One command to ship</a></p>
+        <p class="feat-links"><a href="platforms/phones/">On phones</a> · <a href="platforms/ios/">iOS</a> · <a href="platforms/android/">Android</a> · <a href="app-in-one-file/">One command to ship</a></p>
       </div>
 
     </div>
@@ -303,7 +303,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="card"><span class="tag">Works</span><h3>See</h3><p class="muted"><code>ztk::snapshot .</code> gives a PNG of the window. <code>ztk --headless --screenshot</code> writes one with no display. It renders with the CPU renderer on each platform.</p></div>
       <div class="card"><span class="tag">Works</span><h3>Read and drive</h3><p class="muted"><code>ztk::tree</code> lists each widget with its class and its box. <code>ztk::inject</code> sends a click, a key, or text through the hit test and the focus, as a real backend does.</p></div>
       <div class="card"><span class="tag">Works</span><h3>Trust</h3><p class="muted">A script has the commands of Tk and of the ztcl core. Host access needs <code>--allow</code>. In a browser a script has no file, network, or process access. The code is short, so a person can read it.</p></div>
-      <div class="card"><span class="tag">Works</span><h3>Ship</h3><p class="muted"><code>ztk bundle</code> makes one program file for Linux, macOS, or Windows from any computer. It also makes a macOS app, an iOS app, and an Android APK. <a href="install/#an-app-in-one-file">An app in one file</a>. A build from the web page is in progress.</p></div>
+      <div class="card"><span class="tag">Works</span><h3>Ship</h3><p class="muted"><code>ztk bundle</code> makes one program file for Linux, macOS, or Windows from any computer. It also makes a macOS app, an iOS app, and an Android APK. <a href="app-in-one-file/">An app in one file</a>. A build from the web page is in progress.</p></div>
       <div class="card"><span class="tag">Works</span><h3>Ask why</h3><p class="muted"><code>ztk::debug why</code> gives the source of each option, <code>geometry</code> the chain of the layout, and <code>trace</code> each event and redraw. The Inspect panel shows the same in the page, and <code>ztk --mcp</code> gives it to an agent. <a href="debugging/">Debugging</a>.</p></div>
       <div class="card"><span class="tag">Works</span><h3>See what changed</h3><p class="muted"><code>ztk::debug mark</code> and <code>ztk::debug diff</code> compare the window before and after a change: the changed pixels in red, their box, and each widget that moved. A test can compare the window with a golden picture. <a href="debugging/visual-diff/">Visual diffs</a>.</p></div>
       <div class="card"><span class="tag">Works</span><h3>Files for agents</h3><p class="muted"><a href="llms.txt">llms.txt</a>, <a href="llms-full.txt">llms-full.txt</a>, an <a href="api.json">API index</a>, and a <a href="agents/">skill</a> with a check script that CI runs.</p></div>
