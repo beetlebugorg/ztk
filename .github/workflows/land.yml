@@ -21,7 +21,7 @@ name: Land
 # The workflow and tools/land.tcl always come from main: the workflow
 # has no trigger of a push, so a branch cannot change its own lander.
 # Two jobs:
-# - check, with no rights: it rebases and checks the branches as
+# - check, with no rights: it merges and checks the branches as
 #   tools/land.tcl does, and stops at the first stack that passes. It
 #   pushes nothing and comments on nothing, and hands its result on
 #   (-handoff): which branches passed on which base, and the tree of the

@@ -108,13 +108,21 @@ proc handoff {name tree} {
     write $name/events [list [list landed [list [item $::topic land/topic]] $res build 1]]
     return $h
 }
-# Quiet: a refusal here writes no comment on GitHub.
+# Quiet: a refusal here writes no comment on GitHub. With ZTK_LAND_FAKE, the
+# merge of the lander takes the place of the one of GitHub.
 set ::land::quiet 1
+set ::env(ZTK_LAND_FAKE) 1
+set ::env(ZTK_LAND_FAKE_UNSIGNED) [list "add b"]
+land::publish [handoff h0 $good]
+check "a commit with no valid signature: no push" [exec git -C $bare rev-parse main] $base
+unset ::env(ZTK_LAND_FAKE_UNSIGNED)
+g fetch -q origin
 land::publish [handoff h1 0123456789012345678901234567890123456789]
 check "a tree that differs: no push" [exec git -C $bare rev-parse main] $base
 g fetch -q origin
 land::publish [handoff h2 $good]
 check "the checked tree: the push" [exec git -C $bare rev-parse main^{tree}] $good
+check "the commit stays as its author made it" [exec git -C $bare log -1 --format=%P main] "$base $topic"
 check "the branch is gone" [catch {exec git -C $bare rev-parse -q --verify land/topic}] 1
 
 # A tip of tools/land-hold.txt of origin/main does not land; a new tip
@@ -131,7 +139,7 @@ check "held tip: no push" [land::trusted [list [item $topic land/topic]] $base] 
 check "new tip: lands" [land::todo "land/topic $evil" [land::held]] {land/topic}
 
 # A branch whose commits are on main in another form leaves no commit
-# after the rebase: it is refused as empty, with no check.
+# in a merge: it is refused as empty, with no check.
 g cherry-pick $topic
 g push -q origin main
 set wt2 [file join $dir wt2]
