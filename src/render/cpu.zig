@@ -72,19 +72,38 @@ fn layerOf(scene: *const Scene, q: *const raster.Quad) u16 {
 /// layer as `renderRegionFrom` draws them, and each run of a layer
 /// through its map, in the order of the list.
 pub fn renderLayers(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) void {
+    renderLayersIn(scene, atlas_ptr, out, .{ 0, 0, @intCast(out.width), @intCast(out.height) });
+}
+
+/// `renderLayers` for the pixels of REGION (x0, y0, x1, y1) only: the
+/// other pixels of OUT stay. A layer is cut to the region by its clip.
+pub fn renderLayersIn(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect) void {
     var exts: [max_exts]raster.Ext = undefined;
     const pages = pagesOf(scene, atlas_ptr, &exts);
-    const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
     const quads = scene.quads.items;
-    raster.renderRegionFrom(&.{}, scene.clear, true, pages, out.*, full);
+    raster.renderRegionFrom(&.{}, scene.clear, true, pages, out.*, region);
+    const rx0: f32 = @floatFromInt(region[0]);
+    const ry0: f32 = @floatFromInt(region[1]);
+    const rx1: f32 = @floatFromInt(region[2]);
+    const ry1: f32 = @floatFromInt(region[3]);
     var i: usize = 0;
     while (i < quads.len) {
         const layer = layerOf(scene, &quads[i]);
         var j = i + 1;
         while (j < quads.len and layerOf(scene, &quads[j]) == layer) j += 1;
         if (layer == 0) {
-            raster.renderRegionFrom(quads[i..j], scene.clear, false, pages, out.*, full);
-        } else drawRun(quads[i..j], scene.xformOf(quads[i].node).?, scene.clear[3] < 1, pages, out);
+            raster.renderRegionFrom(quads[i..j], scene.clear, false, pages, out.*, region);
+        } else {
+            var x = scene.xformOf(quads[i].node).?;
+            const x0 = @max(x.clip[0], rx0);
+            const y0 = @max(x.clip[1], ry0);
+            const x1 = @min(x.clip[0] + x.clip[2], rx1);
+            const y1 = @min(x.clip[1] + x.clip[3], ry1);
+            if (x1 > x0 and y1 > y0) {
+                x.clip = .{ x0, y0, x1 - x0, y1 - y0 };
+                drawRun(quads[i..j], x, scene.clear[3] < 1, pages, out);
+            }
+        }
         i = j;
     }
 }

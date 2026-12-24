@@ -52,6 +52,8 @@ pub const Back = struct {
     /// its quads keep the space of the node, so the damage of the next
     /// frame cannot come from a compare of the quads.
     mapped: bool = false,
+    /// The maps of the last frame, to see that a frame has the same ones.
+    xforms: std.ArrayListUnmanaged(scene_mod.Xform) = .empty,
     /// The count of drawn frames, and the damage of the last ones, by count.
     seq: u64 = 0,
     hist: [8]Damage = undefined,
@@ -68,6 +70,7 @@ pub const Back = struct {
         b.boxes.deinit(gpa);
         b.raw.deinit(gpa);
         b.raw_nodes.deinit(gpa);
+        b.xforms.deinit(gpa);
     }
 
     /// Frees the image, so the next frame draws each pixel.
@@ -84,15 +87,21 @@ pub const Back = struct {
         const width = scene.width;
         const height = scene.height;
         // A frame with a map, or after one, draws each pixel
-        // (`cpu.renderLayers`).
+        // (`cpu.renderLayers`). Not when the maps and their quads are those
+        // of the last frame, as with a turned icon that stands still: the
+        // quads that changed have no map then, and their bounds are true.
         const mapped = scene.hasXforms();
-        const same = !mapped and !b.mapped and if (b.image) |p| p.width == width and p.height == height and std.mem.eql(f32, &b.clear, &scene.clear) else false;
+        const fits = if (b.image) |p| p.width == width and p.height == height and std.mem.eql(f32, &b.clear, &scene.clear) else false;
+        const still = mapped and b.mapped and fits and b.sameLayers(scene, patches);
+        const same = still or (!mapped and !b.mapped and fits);
         b.mapped = mapped;
+        b.xforms.clearRetainingCapacity();
+        if (mapped) try b.xforms.appendSlice(gpa, scene.xforms.items);
         var damage: Damage = .{};
         var strips: Damage = .{};
         var moved = false;
         if (same) {
-            if (patches.len == 0) if (nodeShift(b, scene_in)) |sh| {
+            if (patches.len == 0 and !mapped) if (nodeShift(b, scene_in)) |sh| {
                 strips = shiftImage(b.image.?, sh);
                 damage.add(sh.clip);
                 moved = true;
@@ -140,7 +149,7 @@ pub const Back = struct {
         // fallback.
         if (mapped) {
             var out = back;
-            cpu.renderLayers(scene, atlas, &out);
+            if (whole) cpu.renderLayers(scene, atlas, &out) else for (strips.items()) |r| cpu.renderLayersIn(scene, atlas, &out, r);
             b.seq += 1;
             b.hist[@intCast(b.seq % b.hist.len)] = damage;
             return .{ .damage = damage, .threads = 1 };
@@ -162,6 +171,33 @@ pub const Back = struct {
         b.seq += 1;
         b.hist[@intCast(b.seq % b.hist.len)] = damage;
         return .{ .damage = damage, .threads = most };
+    }
+
+    /// True when SCENE has the maps of the last frame, and the quads of
+    /// their nodes are the same ones in the same order, with no new
+    /// texels of PATCHES under one of them.
+    fn sameLayers(b: *const Back, scene: *const Scene, patches: []const scene_mod.AtlasPatch) bool {
+        const old = b.xforms.items;
+        const new = scene.xforms.items;
+        if (old.len != new.len) return false;
+        for (old, new) |o, n| {
+            if (o.layer != n.layer or !std.mem.eql(f32, &o.m, &n.m) or !std.mem.eql(f32, &o.clip, &n.clip)) return false;
+        }
+        const prev = b.quads.items;
+        const cur = scene.quads.items;
+        var i: usize = 0;
+        var j: usize = 0;
+        while (true) {
+            while (i < prev.len and scene.xformOf(prev[i].node) == null) i += 1;
+            while (j < cur.len and scene.xformOf(cur[j].node) == null) j += 1;
+            if (i == prev.len or j == cur.len) return i == prev.len and j == cur.len;
+            if (!raster.sameQuad(&prev[i], &cur[j])) return false;
+            var under: Damage = .{};
+            renderer.patchDamage(cur[j..][0..1], patches, scene.width, scene.height, &under);
+            if (under.n > 0) return false;
+            i += 1;
+            j += 1;
+        }
     }
 
     /// The rows that changed since the frame `seen.*` (0: none): the

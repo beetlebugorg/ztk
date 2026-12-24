@@ -560,3 +560,59 @@ test "anim2: the animations of a widget end with it" {
     try h.update();
     try t.expectEqualStrings("1", try h.eval("expr {[ztk::animate info] eq $id}"));
 }
+
+/// A window with a turned frame, a text, and a frame that lies over a
+/// part of the turned one.
+const turned_script =
+    \\wm geometry . 300x200
+    \\ztk::style add {.turn { transform: rotate(180deg); }}
+    \\frame .a -width 80 -height 50 -background #c03030
+    \\frame .a.k -width 20 -height 12 -background #2040c0
+    \\place .a.k -x 0 -y 0
+    \\place .a -x 20 -y 20
+    \\ztk::class .a add turn
+    \\label .l -text "Depth 17 ft"
+    \\place .l -x 150 -y 120
+    \\frame .o -width 30 -height 30 -background #30a030
+    \\place .o -x 70 -y 40
+    \\update
+;
+
+test "transform: a turned widget that stands still leaves the damage to what changes" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The way of a screen that keeps its last frame.
+    h.head.damage_only = true;
+    _ = try h.eval(turned_script);
+    _ = try h.eval("update");
+    const H = @TypeOf(h.head.*);
+    const ctx = h.head.windows.items[0].surface;
+    const im = h.head.image(h.win).?;
+    const whole = @as(i64, im.width) * im.height;
+    // A text far from the turned frame, and then the frame that lies over it.
+    const steps = [_][]const u8{ ".l configure -text {Depth 59 ft}", "place .o -x 60 -y 30", ".l configure -text {}" };
+    for (steps) |step| {
+        _ = try h.eval(step);
+        _ = try h.eval("update");
+        var area: i64 = 0;
+        for (H.lastDamage(ctx).items()) |r| area += @as(i64, r[2] - r[0]) * (r[3] - r[1]);
+        try t.expect(area > 0 and area < @divTrunc(whole, 4));
+        // The pixels are those of a window that draws the frame in whole.
+        var other: Harness = undefined;
+        try other.init();
+        defer other.deinit();
+        _ = try other.eval(turned_script);
+        for (steps) |st| {
+            _ = try other.eval(st);
+            if (st.ptr == step.ptr) break;
+        }
+        _ = try other.eval("update");
+        try t.expectEqualSlices(u8, other.head.image(other.win).?.pixels, h.head.image(h.win).?.pixels);
+    }
+    // A change of the turned frame itself draws each pixel, as before.
+    _ = try h.eval(".a.k configure -background #ffffff; update");
+    var area: i64 = 0;
+    for (H.lastDamage(ctx).items()) |r| area += @as(i64, r[2] - r[0]) * (r[3] - r[1]);
+    try t.expectEqual(whole, area);
+}
