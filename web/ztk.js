@@ -731,6 +731,9 @@ function webgl2(canvas, ex, alpha = false) {
           quadAttrs(start);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - start);
         };
+        // Each call builds the quads of the whole scene again, so the frame
+        // makes one call for all its meshes (ztk#2562).
+        const quads = ex.ztk_quads();
         for (let i = 0; i < runs; i++) {
           quadRun(r[i * 3]);
           if (r[i * 3 + 2] > 0) {
@@ -738,7 +741,7 @@ function webgl2(canvas, ex, alpha = false) {
             gl.bindVertexArray(meshVao);
             // The paint of the quad: the floats of Quad (QUAD_BYTES each)
             // and its shape, the u32 at float 37.
-            const at = ex.ztk_quads() + r[i * 3] * QUAD_BYTES;
+            const at = quads + r[i * 3] * QUAD_BYTES;
             const qf = new Float32Array(ex.memory.buffer, at, QUAD_BYTES / 4);
             const paint = new Uint32Array(ex.memory.buffer, at, QUAD_BYTES / 4)[37] & 0xffff;
             gl.uniform1i(meshU.u_paint, paint);
