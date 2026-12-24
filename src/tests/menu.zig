@@ -312,6 +312,37 @@ test "menu: a drawn menu stays in the window and a cascade opens on its right" {
     try t.expect(h.app.menu_root == null);
 }
 
+test "menu: the tap that opens a cascade over its parent picks no entry of it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\menu .m -tearoff 0; menu .m.c -tearoff 0; set log {}
+        \\.m add cascade -label "A cascade with a long name" -menu .m.c
+        \\.m.c add command -label "The first entry of the cascade" -command {lappend log first}
+        \\.m.c add command -label Second -command {lappend log second}
+        \\wm geometry . 260x300; update; tk_popup .m 0 20
+    );
+    try h.update();
+    const md = @import("../widgets/menudraw.zig");
+    const c = h.app.find(".m.c").?;
+    const tap = "ztk::inject . touch down 1 130 32; ztk::inject . touch up 1 130 32";
+    _ = try h.eval(tap);
+    try h.update();
+    try t.expect(md.cascadeOf(h.app.find(".m").?) == c);
+    const r = md.rect(c);
+    try t.expect(r.x < 130 and r.x + r.w > 130 and r.y < 32);
+    try t.expectEqualStrings("", try h.eval("set log"));
+    // The next tap is of an entry that the person saw.
+    _ = try h.eval(tap);
+    try t.expectEqualStrings("first", try h.eval("set log"));
+
+    // A finger that stays for a while presses only when it lifts.
+    _ = try h.eval("set log {}; tk_popup .m 0 20; update; ztk::inject . touch down 1 130 32; after 300; update; ztk::inject . touch up 1 130 32");
+    try t.expect(md.cascadeOf(h.app.find(".m").?) == c);
+    try t.expectEqualStrings("", try h.eval("set log"));
+}
+
 test "menu: a drawn menu fades in" {
     var h: Harness = undefined;
     try h.initAnimated();

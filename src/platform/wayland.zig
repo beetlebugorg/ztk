@@ -1367,6 +1367,13 @@ pub const Wayland = struct {
     fn vRequestSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
         const w = self(ptr);
         if (win.size.w == size.w and win.size.h == size.h) return;
+        // The compositor sets the size of a maximized or full screen window,
+        // and Weston ends a client that commits another one. The size is for
+        // the window after that state.
+        if (popOf(win) == null and (w.maximized or w.fullscreen_now)) {
+            w.normal_size = size;
+            return;
+        }
         win.size = size;
         if (popOf(win)) |p| {
             const m = p.margin;
