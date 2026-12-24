@@ -381,3 +381,50 @@ test "parts: a scroll of a canvas writes no triangle again" {
     }
     try t.expect(differ > 100 and differ < 4000);
 }
+
+test "parts: with the memory of a screen, a canvas with exact edges still draws by the damage" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.damage_only = true;
+    const before = gpu.device;
+    defer gpu.device = before;
+    gpu.device = Soft.device;
+    _ = try h.eval(script);
+    _ = try h.eval(".c configure -scrollregion {-400 -400 800 800} -xscrollincrement 1 -yscrollincrement 1; update");
+    _ = try h.eval(".c xview scroll 1 units; update");
+    const im = h.head.image(h.win).?;
+    const screen = try t.allocator.alloc(u8, im.pixels.len);
+    defer t.allocator.free(screen);
+    @memset(screen, 0);
+    const shown = try t.allocator.alloc(u8, im.pixels.len);
+    defer t.allocator.free(shown);
+    @memset(shown, 0);
+    const H = @TypeOf(h.head.*);
+    const ctx = h.head.windows.items[0].surface;
+    var seen: u64 = 0;
+    Soft.frames = 0;
+    // The frames of the board: it offers a page of the screen before each
+    // draw, asks if the frame went there, and copies when it did not.
+    for (0..4) |k| {
+        H.screenTo(ctx, screen, im.width, im.height);
+        _ = try h.eval(".c xview scroll 2 units; update");
+        try t.expect(!H.onScreen(ctx, &seen));
+        // The image of the last frame stays: a new one costs a whole draw.
+        try t.expectEqual(im.pixels.ptr, h.head.image(h.win).?.pixels.ptr);
+        try t.expect(H.copyTo(ctx, shown, im.width, im.height, &seen));
+        const d = H.lastDamage(ctx);
+        var area: i64 = 0;
+        for (d.items()) |r| area += @as(i64, r[2]) * r[3];
+        // After the first copy, a scroll of 2 pixels draws a strip, and
+        // not the canvas.
+        if (k > 0 and area >= @as(i64, im.width) * im.height) return error.WholeFrame;
+    }
+    try t.expectEqual(0, Soft.frames);
+    try t.expect(std.mem.allEqual(u8, screen, 0));
+    for (0..im.pixels.len / 4) |i| {
+        const a = h.head.image(h.win).?.pixels[i * 4 ..][0..3];
+        const b = shown[i * 4 ..][0..3];
+        if (a[0] != b[2] or a[1] != b[1] or a[2] != b[0]) return error.WrongCopy;
+    }
+}
