@@ -2,9 +2,9 @@ name: npm
 
 # Builds and tests the npm package. A run by hand on main ends with
 # `npm publish --dry-run`. A pull request does not run it: the job is
-# too slow for the quick checks of a pull request. When the owner publishes
-# the draft release of a tag (tools/release-sign.tcl), it publishes the
-# package to npmjs.com. See docs/dev/npm.md.
+# too slow for the quick checks of a pull request. After the publish of a
+# signed release, release.yml starts it with the tag, and it stages the
+# package on npmjs.com. See docs/dev/npm.md.
 #
 # Before the build and before the publish, tools/release-verify.zig checks
 # the files of the release: SHA256SUMS.sig must be a signature of the owner
@@ -17,10 +17,8 @@ name: npm
 # again, run the workflow on main with the input tag.
 on:
   # A push to main does not start it: the job failed there too often for
-  # its worth. The publish of a release starts it, and a run by hand
+  # its worth. release.yml starts it after a publish, and a run by hand
   # checks main, or with the input tag publishes that release again.
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -30,16 +28,16 @@ on:
 permissions:
   contents: read
 
-# A publish of a release (the event, or the input tag) has its own group and
+# A publish of a release (the input tag) has its own group and
 # is never cancelled by a push to main.
 concurrency:
-  group: npm-${{ inputs.tag || github.event.release.tag_name || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'release' && !inputs.tag }}
+  group: npm-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ !inputs.tag }}
 
 env:
   ZIG_VERSION: "0.17.0"
   # The tag of the release, or empty for a run on a branch.
-  TAG: ${{ inputs.tag || github.event.release.tag_name || '' }}
+  TAG: ${{ inputs.tag || '' }}
 
 jobs:
   package:
@@ -104,7 +102,7 @@ jobs:
   publish:
     name: Publish
     needs: package
-    if: github.event_name == 'release' || inputs.tag != ''
+    if: inputs.tag != ''
     runs-on: ubuntu-latest
     environment: npm
     permissions:
