@@ -304,6 +304,21 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     return wmOn(w, name, argv[3..]);
 }
 
+/// `::ztk::priv::appname NAME`: the name of the app after `tk appname`. It
+/// is the title of the main window until the program sets one.
+pub fn cmdAppName(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 2) return it.wrongArgs("::ztk::priv::appname name");
+    const app = App.of(it);
+    const copy = try app.gpa.dupe(u8, try it.str(argv[1]));
+    app.gpa.free(app.app_name);
+    app.app_name = copy;
+    const w = app.root orelse return Value.empty;
+    if (app.wmOf(w).title_set) return Value.empty;
+    if (app.winOf(w)) |win| app.platform.vtable.setTitle(app.platform.ptr, win, copy);
+    w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+    return Value.empty;
+}
+
 /// `wm NAME W ARGS...` with the full name of the subcommand: the core of
 /// the wm command and of the typed calls of the native API (`wmCall`).
 pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value {

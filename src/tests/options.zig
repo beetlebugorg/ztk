@@ -574,3 +574,12 @@ test "options: a child app with Tk keeps the system color names of the main app 
     _ = try h.eval("interp create kid2; load {} Tk kid2; interp delete kid2");
     try t.expectEqualStrings("unknown color name \"SystemButtonFace\"", try h.evalError("winfo rgb . SystemButtonFace"));
 }
+
+test "options: tk appname is the title of the main window until wm title (#2559)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try std.testing.expectEqualStrings("Shop", try h.eval("tk appname Shop; wm title ."));
+    try std.testing.expectEqualStrings("Mine", try h.eval("wm title . Mine; tk appname Other; wm title ."));
+    try std.testing.expectEqualStrings("", try h.eval("wm title . {}; tk appname Third; wm title ."));
+}
