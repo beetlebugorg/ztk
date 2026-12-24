@@ -58,7 +58,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 
 ### Windows
 
-- `tk windowingsystem` gives `ztk`, so a script that tests for `x11`, `win32`, or `aqua` gets none of them. The flag `--windowingsystem NAME` of the `ztk` program gives the name that such an app needs ([Install](install.md)). libztk, the library for Python's tkinter ([Python tkinter](python-tkinter.md)), gives `x11` on Linux.
+- `tk windowingsystem` gives `win32` on Windows, `aqua` on macOS, and `x11` on every other system, also with Wayland, iOS, Android, and the web. [`ztk::platform`](commands/platform.md) gives the real backend. The flag `--windowingsystem NAME` of the `ztk` program gives another name ([Install](install.md)).
 - `winfo rootx` and `rooty` of a widget in a second toplevel count from the corner of its own window on Wayland, because a Wayland program does not know the position of its windows. For the same reason, `winfo x`, `winfo y`, `winfo geometry`, and `%x` and `%y` of `<Configure>` give a toplevel on Wayland the position of the last `wm geometry`, or 0 with none.
 - `grab -global` acts as a local grab, and `grab status` reports `global`. As in Tk, a window that is not on the screen gives `grab failed: window not viewable`.
 - `focus W` without `-force`, for a widget in another toplevel of an app that has the keyboard, moves the focus of ztk and its FocusIn and FocusOut, but the keyboard of the system stays on the window that had it. Tk on X11 moves the keyboard to the other toplevel. `focus -force` moves it on each backend.
