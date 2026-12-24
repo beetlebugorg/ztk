@@ -992,7 +992,7 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
         switch (sp.style_prop) {
             .background => {
                 var buf: [7]u8 = undefined;
-                return try it.alloc().dupe(u8, w.style.background.formatTk(&buf));
+                return try it.alloc().dupe(u8, shownBackground(w).formatTk(&buf));
             },
             .border_width => return try std.fmt.allocPrint(it.alloc(), "{d}", .{@as(i32, @intFromFloat(@round(w.style.border_width[0])))}),
             .padx => return try std.fmt.allocPrint(it.alloc(), "{d}", .{w.style.padding.left}),
@@ -1009,6 +1009,17 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
         }
     }
     return widgetDefault(w, sp, it);
+}
+
+/// The background of a widget as a color of Tk, which has no alpha. The
+/// theme gives a label a clear background, so the answer is the color of
+/// the windows behind it, and a program can put it back.
+fn shownBackground(w: *Widget) geom.Color {
+    w.app.ensureStyle(w);
+    const own = w.style.background;
+    if (own.a == 255) return own;
+    const behind: geom.Color = if (w.parent) |p| shownBackground(p) else .{ .r = 255, .g = 255, .b = 255 };
+    return @import("style.zig").over(own, behind);
 }
 
 /// The default of Tk for a classic widget under the classic look.
