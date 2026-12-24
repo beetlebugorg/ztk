@@ -8,8 +8,10 @@
 //! the case of its script, so the case rules of each script are data:
 //! `ß` and the final sigma `ς` of Greek have their own shift keys.
 //! A long press gives the variants of a key; a dead key changes the next
-//! key with the table of its record. `dir` is the order of the keys of a
-//! row: a right-to-left record lists them from right to left.
+//! key with the table of its record. A record lists the variants and the
+//! dead keys of its small letters, and `all` adds those of the capitals.
+//! `dir` is the order of the keys of a row: a right-to-left record lists
+//! them from right to left.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -89,7 +91,7 @@ pub const bottom_pages = "{abc} {globe} {space} {return}";
 pub const digits = [_][]const u8{ "1 2 3", "4 5 6", "7 8 9", "- 0 . {backspace}" };
 pub const bottom_digits = "{return}";
 
-pub const all = [_]Layout{
+const records = [_]Layout{
     .{
         .name = "en-US",
         .label = "EN",
@@ -104,8 +106,6 @@ pub const all = [_]Layout{
             .{ .key = "i", .list = "í ì î ï" },
             .{ .key = "c", .list = "ç" },
             .{ .key = "n", .list = "ñ" },
-            .{ .key = "E", .list = "É È Ê Ë" },
-            .{ .key = "A", .list = "Á À Â Ä" },
         },
     },
     .{
@@ -184,8 +184,6 @@ pub const all = [_]Layout{
         .variants = &.{
             .{ .key = "е", .list = "ё" },
             .{ .key = "ь", .list = "ъ" },
-            .{ .key = "Е", .list = "Ё" },
-            .{ .key = "Ь", .list = "Ъ" },
         },
     },
     .{
@@ -238,13 +236,6 @@ pub const all = [_]Layout{
             .{ .key = "i", .list = "í ì î ï" },
             .{ .key = "c", .list = "ç" },
             .{ .key = "n", .list = "ñ" },
-            .{ .key = "E", .list = "É È Ê Ë" },
-            .{ .key = "A", .list = "Á À Â Ä" },
-            .{ .key = "O", .list = "Ó Ò Ô Ö" },
-            .{ .key = "U", .list = "Ú Ù Û Ü" },
-            .{ .key = "I", .list = "Í Ì Î Ï" },
-            .{ .key = "C", .list = "Ç" },
-            .{ .key = "N", .list = "Ñ" },
         },
     },
     .{
@@ -258,11 +249,6 @@ pub const all = [_]Layout{
             .{ .key = "i", .list = "ì í" },
             .{ .key = "o", .list = "ò ó" },
             .{ .key = "u", .list = "ù ú" },
-            .{ .key = "E", .list = "È É Ê" },
-            .{ .key = "A", .list = "À Á" },
-            .{ .key = "I", .list = "Ì Í" },
-            .{ .key = "O", .list = "Ò Ó" },
-            .{ .key = "U", .list = "Ù Ú" },
         },
     },
     .{
@@ -277,12 +263,6 @@ pub const all = [_]Layout{
             .{ .key = "o", .list = "ó ô õ" },
             .{ .key = "u", .list = "ú ü" },
             .{ .key = "c", .list = "ç" },
-            .{ .key = "A", .list = "Á À Â Ã Ä" },
-            .{ .key = "E", .list = "É Ê" },
-            .{ .key = "I", .list = "Í" },
-            .{ .key = "O", .list = "Ó Ô Õ" },
-            .{ .key = "U", .list = "Ú Ü" },
-            .{ .key = "C", .list = "Ç" },
         },
     },
     .{
@@ -297,12 +277,6 @@ pub const all = [_]Layout{
             .{ .key = "o", .list = "ó ô õ" },
             .{ .key = "u", .list = "ú ü" },
             .{ .key = "c", .list = "ç" },
-            .{ .key = "A", .list = "Á À Â Ã Ä" },
-            .{ .key = "E", .list = "É Ê" },
-            .{ .key = "I", .list = "Í" },
-            .{ .key = "O", .list = "Ó Ô Õ" },
-            .{ .key = "U", .list = "Ú Ü" },
-            .{ .key = "C", .list = "Ç" },
         },
     },
     .{
@@ -318,13 +292,6 @@ pub const all = [_]Layout{
             .{ .key = "u", .list = "ú ü" },
             .{ .key = "c", .list = "ç" },
             .{ .key = "n", .list = "ñ" },
-            .{ .key = "E", .list = "É È Ê Ë" },
-            .{ .key = "A", .list = "Á À Ä" },
-            .{ .key = "I", .list = "Ï Í Ĳ" },
-            .{ .key = "O", .list = "Ó Ö" },
-            .{ .key = "U", .list = "Ú Ü" },
-            .{ .key = "C", .list = "Ç" },
-            .{ .key = "N", .list = "Ñ" },
         },
     },
     .{
@@ -338,11 +305,6 @@ pub const all = [_]Layout{
             .{ .key = "o", .list = "ö" },
             .{ .key = "u", .list = "ü" },
             .{ .key = "y", .list = "ý" },
-            .{ .key = "A", .list = "Ä" },
-            .{ .key = "E", .list = "É" },
-            .{ .key = "O", .list = "Ö" },
-            .{ .key = "U", .list = "Ü" },
-            .{ .key = "Y", .list = "Ý" },
         },
     },
     .{
@@ -356,11 +318,6 @@ pub const all = [_]Layout{
             .{ .key = "o", .list = "ó ò ô ö" },
             .{ .key = "u", .list = "ü" },
             .{ .key = "n", .list = "ñ" },
-            .{ .key = "A", .list = "Ä" },
-            .{ .key = "E", .list = "É È Ê" },
-            .{ .key = "O", .list = "Ó Ò Ô Ö" },
-            .{ .key = "U", .list = "Ü" },
-            .{ .key = "N", .list = "Ñ" },
         },
     },
     .{
@@ -374,11 +331,6 @@ pub const all = [_]Layout{
             .{ .key = "a", .list = "æ" },
             .{ .key = "o", .list = "ø" },
             .{ .key = "e", .list = "é" },
-            .{ .key = "S", .list = "Š" },
-            .{ .key = "Z", .list = "Ž" },
-            .{ .key = "A", .list = "Æ" },
-            .{ .key = "O", .list = "Ø" },
-            .{ .key = "E", .list = "É" },
         },
     },
     .{
@@ -395,14 +347,6 @@ pub const all = [_]Layout{
             .{ .key = "o", .list = "ó" },
             .{ .key = "s", .list = "ś" },
             .{ .key = "z", .list = "ź ż" },
-            .{ .key = "A", .list = "Ą" },
-            .{ .key = "C", .list = "Ć" },
-            .{ .key = "E", .list = "Ę" },
-            .{ .key = "L", .list = "Ł" },
-            .{ .key = "N", .list = "Ń" },
-            .{ .key = "O", .list = "Ó" },
-            .{ .key = "S", .list = "Ś" },
-            .{ .key = "Z", .list = "Ź Ż" },
         },
     },
     .{
@@ -424,19 +368,6 @@ pub const all = [_]Layout{
             .{ .key = "u", .list = "ú ů" },
             .{ .key = "y", .list = "ý" },
             .{ .key = "z", .list = "ž" },
-            .{ .key = "A", .list = "Á" },
-            .{ .key = "C", .list = "Č" },
-            .{ .key = "D", .list = "Ď" },
-            .{ .key = "E", .list = "É Ě" },
-            .{ .key = "I", .list = "Í" },
-            .{ .key = "N", .list = "Ň" },
-            .{ .key = "O", .list = "Ó" },
-            .{ .key = "R", .list = "Ř" },
-            .{ .key = "S", .list = "Š" },
-            .{ .key = "T", .list = "Ť" },
-            .{ .key = "U", .list = "Ú Ů" },
-            .{ .key = "Y", .list = "Ý" },
-            .{ .key = "Z", .list = "Ž" },
         },
     },
     .{
@@ -459,20 +390,6 @@ pub const all = [_]Layout{
             .{ .key = "u", .list = "ú" },
             .{ .key = "y", .list = "ý" },
             .{ .key = "z", .list = "ž" },
-            .{ .key = "A", .list = "Á Ä" },
-            .{ .key = "C", .list = "Č" },
-            .{ .key = "D", .list = "Ď" },
-            .{ .key = "E", .list = "É" },
-            .{ .key = "I", .list = "Í" },
-            .{ .key = "L", .list = "Ĺ Ľ" },
-            .{ .key = "N", .list = "Ň" },
-            .{ .key = "O", .list = "Ó Ô" },
-            .{ .key = "R", .list = "Ŕ" },
-            .{ .key = "S", .list = "Š" },
-            .{ .key = "T", .list = "Ť" },
-            .{ .key = "U", .list = "Ú" },
-            .{ .key = "Y", .list = "Ý" },
-            .{ .key = "Z", .list = "Ž" },
         },
     },
     .{
@@ -486,11 +403,6 @@ pub const all = [_]Layout{
             .{ .key = "i", .list = "í" },
             .{ .key = "o", .list = "ó ö ő" },
             .{ .key = "u", .list = "ú ü ű" },
-            .{ .key = "A", .list = "Á" },
-            .{ .key = "E", .list = "É" },
-            .{ .key = "I", .list = "Í" },
-            .{ .key = "O", .list = "Ó Ö Ő" },
-            .{ .key = "U", .list = "Ú Ü Ű" },
         },
     },
     .{
@@ -503,10 +415,6 @@ pub const all = [_]Layout{
             .{ .key = "i", .list = "î" },
             .{ .key = "s", .list = "ș" },
             .{ .key = "t", .list = "ț" },
-            .{ .key = "A", .list = "Ă Â" },
-            .{ .key = "I", .list = "Î" },
-            .{ .key = "S", .list = "Ș" },
-            .{ .key = "T", .list = "Ț" },
         },
     },
     .{
@@ -521,11 +429,6 @@ pub const all = [_]Layout{
             .{ .key = "i", .list = "ı" },
             .{ .key = "o", .list = "ö" },
             .{ .key = "u", .list = "ü" },
-            .{ .key = "C", .list = "Ç" },
-            .{ .key = "G", .list = "Ğ" },
-            .{ .key = "S", .list = "Ş" },
-            .{ .key = "O", .list = "Ö" },
-            .{ .key = "U", .list = "Ü" },
         },
     },
     .{
@@ -540,12 +443,6 @@ pub const all = [_]Layout{
             .{ .key = "o", .list = "ó" },
             .{ .key = "u", .list = "ú" },
             .{ .key = "y", .list = "ý" },
-            .{ .key = "A", .list = "Á" },
-            .{ .key = "E", .list = "É" },
-            .{ .key = "I", .list = "Í" },
-            .{ .key = "O", .list = "Ó" },
-            .{ .key = "U", .list = "Ú" },
-            .{ .key = "Y", .list = "Ý" },
         },
     },
     .{
@@ -558,10 +455,6 @@ pub const all = [_]Layout{
             .{ .key = "и", .list = "ї" },
             .{ .key = "е", .list = "є" },
             .{ .key = "ь", .list = "ъ" },
-            .{ .key = "Г", .list = "Ґ" },
-            .{ .key = "И", .list = "Ї" },
-            .{ .key = "Е", .list = "Є" },
-            .{ .key = "Ь", .list = "Ъ" },
         },
     },
     .{
@@ -571,7 +464,6 @@ pub const all = [_]Layout{
         .shift = &.{ "Я В Е Р Т Ъ У И О П Ч", "А С Д Ф Г Х Й К Л Ш Щ", "{shift} З Ь Ц Ж Б Н М Ю {backspace}" },
         .variants = &.{
             .{ .key = "и", .list = "ѝ" },
-            .{ .key = "И", .list = "Ѝ" },
         },
     },
     .{
@@ -590,10 +482,6 @@ pub const all = [_]Layout{
             .{ .key = "s", .list = "š" },
             .{ .key = "z", .list = "ž" },
             .{ .key = "d", .list = "đ" },
-            .{ .key = "C", .list = "Č Ć" },
-            .{ .key = "S", .list = "Š" },
-            .{ .key = "Z", .list = "Ž" },
-            .{ .key = "D", .list = "Đ" },
         },
     },
     .{
@@ -635,6 +523,93 @@ pub const all = [_]Layout{
         },
     },
 };
+
+/// Each record with the variants and the dead keys of its capitals.
+pub const all = blk: {
+    @setEvalBranchQuota(400_000);
+    var out = records;
+    for (&out) |*l| {
+        l.variants = l.variants ++ capitalVariants(l);
+        l.dead = l.dead ++ capitalDead(l);
+    }
+    const done = out;
+    break :blk done;
+};
+
+/// The variants of the capitals, from those of the small letters: the key
+/// that stands in the same place of the shift level, and the capital of
+/// each variant that has one. So a record lists its small letters only,
+/// and no layout can forget its capitals (ztk#2579). A script with no
+/// case gets none.
+fn capitalVariants(comptime l: *const Layout) []const Variant {
+    var out: []const Variant = &.{};
+    for (l.variants) |v| {
+        const key = shiftKey(l, v.key) orelse continue;
+        var list: []const u8 = "";
+        var it = std.mem.tokenizeScalar(u8, v.list, ' ');
+        while (it.next()) |c| {
+            const big = capital(c) orelse continue;
+            list = list ++ (if (list.len > 0) " " else "") ++ big;
+        }
+        if (list.len > 0) out = out ++ &[_]Variant{.{ .key = key, .list = list }};
+    }
+    return out;
+}
+
+/// The pairs of a dead key and a capital, from those of the small letters.
+fn capitalDead(comptime l: *const Layout) []const Dead {
+    var out: []const Dead = &.{};
+    for (l.dead) |d| {
+        const base = capital(d.base) orelse continue;
+        const big = capital(d.out) orelse continue;
+        out = out ++ &[_]Dead{.{ .dead = d.dead, .base = base, .out = big }};
+    }
+    return out;
+}
+
+/// The key of the shift level in the place of `key` of the base level,
+/// or null when the key is the same in the two levels.
+fn shiftKey(l: *const Layout, key: []const u8) ?[]const u8 {
+    for (l.base, l.shift) |b, s| {
+        var ib = std.mem.tokenizeScalar(u8, b, ' ');
+        var is = std.mem.tokenizeScalar(u8, s, ' ');
+        while (ib.next()) |kb| {
+            const ks = is.next() orelse break;
+            if (std.mem.eql(u8, kb, key)) return if (std.mem.eql(u8, ks, key)) null else ks;
+        }
+    }
+    return null;
+}
+
+/// The capital of the small letter `text`, or null for a text that has no
+/// capital of one character, such as `ΐ` or a letter of Hindi.
+fn capital(comptime text: []const u8) ?[]const u8 {
+    if (std.unicode.utf8CodepointSequenceLength(text[0]) catch unreachable != text.len) return null;
+    const c = std.unicode.utf8Decode(text) catch unreachable;
+    const big: u21 = switch (c) {
+        'a'...'z', 0xe0...0xf6, 0xf8...0xfe => c - 32,
+        // ß, ÿ, and the dotless i.
+        0xdf => 0x1e9e,
+        0xff => 0x178,
+        0x131 => 'I',
+        // Latin Extended-A and the comma letters of Romanian: a small
+        // letter follows its capital.
+        0x101...0x130, 0x132...0x137, 0x14a...0x177, 0x218...0x21b => if (c % 2 == 1) c - 1 else return null,
+        0x139...0x148, 0x179...0x17e => if (c % 2 == 0) c - 1 else return null,
+        // Greek.
+        0x3ac => 0x386,
+        0x3ad...0x3af => c - 37,
+        0x3b1...0x3c1, 0x3c3...0x3cb => c - 32,
+        0x3cc => 0x38c,
+        0x3cd, 0x3ce => c - 63,
+        // Cyrillic.
+        0x430...0x44f => c - 32,
+        0x450...0x45f => c - 80,
+        0x491 => 0x490,
+        else => return null,
+    };
+    return std.fmt.comptimePrint("{u}", .{big});
+}
 
 /// The layout of a language: an exact name, else the first record of the
 /// same language (`de-AT` gives `de`, `sv_SE.UTF-8` gives `sv`), else null.
@@ -780,4 +755,42 @@ test "the layout hi has the vowel signs on its base level and the vowels on its 
     try std.testing.expect(std.mem.indexOf(u8, hi.base[1], "ि") != null);
     try std.testing.expect(std.mem.indexOf(u8, hi.shift[1], "इ") != null);
     try std.testing.expect(std.mem.indexOf(u8, hi.base[1], "्") != null);
+}
+
+test "each capital has the variants and the dead keys of its small letter (ztk#2579)" {
+    const t = std.testing;
+    for ([_][3][]const u8{
+        .{ "en-US", "O", "Ó Ò Ô Ö" },
+        .{ "de", "E", "É È Ê" },
+        .{ "de", "S", "ẞ" },
+        .{ "fr", "O", "Ô Œ" },
+        .{ "es", "U", "Ú Ü" },
+        .{ "sv", "O", "Ø" },
+        .{ "el", "Ι", "Ί Ϊ" },
+        .{ "el", "Ω", "Ώ" },
+        .{ "ru", "Е", "Ё" },
+        .{ "uk", "Г", "Ґ" },
+        .{ "bg", "И", "Ѝ" },
+        .{ "sk", "L", "Ĺ Ľ" },
+        .{ "hu", "O", "Ó Ö Ő" },
+        .{ "ro", "S", "Ș" },
+        .{ "nl", "I", "Ï Í Ĳ" },
+        .{ "tr", "İ", "I" },
+        .{ "hi", "ढ", "ढ़" },
+        .{ "tr", "I", "" },
+    }) |c| try t.expectEqualStrings(c[2], variants(find(c[0]).?, c[1]));
+    for ([_][4][]const u8{
+        .{ "es", "´", "E", "É" },
+        .{ "es", "¨", "U", "Ü" },
+        .{ "fr", "^", "A", "Â" },
+        .{ "fr", "¨", "I", "Ï" },
+    }) |c| try t.expectEqualStrings(c[3], compose(find(c[0]).?, c[1], c[2]).?);
+    // No layout forgets one. The two levels of Hindi are no case.
+    for (&all) |*l| {
+        for (l.variants) |v| {
+            const key = shiftKey(l, v.key) orelse continue;
+            if (std.mem.eql(u8, l.name, "hi")) continue;
+            try t.expect(variants(l, key).len > 0);
+        }
+    }
 }
