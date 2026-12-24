@@ -1,6 +1,6 @@
 # Install
 
-ztk is one program file. It has the interpreter, the widgets, and the fonts in it, so there is nothing else to install.
+ztk is one program file. It has the interpreter, the widgets, and the fonts in it, so there is nothing else to install. The download is about 20 MB, and 31 MB when it is unpacked.
 
 You want to look first? Open the [playground](https://beetlebug.org/ztk/play/index.html): it runs ztk in your browser, and you can change each example there.
 
