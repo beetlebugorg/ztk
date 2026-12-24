@@ -1,0 +1,1 @@
+- **A `text` widget with `-wrap word` keeps the words after a tab whole.** The line broke inside a word when the text after the tab was too long for it. It breaks before the word now, as in Tk.
