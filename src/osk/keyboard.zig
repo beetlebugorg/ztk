@@ -993,7 +993,11 @@ fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
     const s = &app.osk;
     switch (k) {
         .text => |t| typeText(app, win, t),
-        .dead => |d| s.dead = d,
+        .dead => |d| {
+            s.dead = d;
+            // One shift is for one key; caps lock keeps it.
+            if (!s.caps) s.shifted = false;
+        },
         .shift => tapShift(app),
         .backspace => deleteBack(app, win, 1),
         .@"return" => {

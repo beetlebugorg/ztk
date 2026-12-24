@@ -81,6 +81,20 @@ foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "dead"} { tap {*}[center $
 foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "shift"} { tap {*}[center $k]; break } }
 foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "E"} { tap {*}[center $k]; break } }
 ok dead-key-capital {[.e get] eq "É"}
+# The shift of one letter ends with the dead key ¨ of the shift level, and
+# caps lock stays (ztk#2579).
+foreach {taps letter want} {1 u ü 2 U Ü} {
+    ztk::keyboard level base
+    .e delete 0 end
+    ztk::clock set [expr {[ztk::clock get] + 1000}]
+    for {set i 0} {$i < $taps} {incr i} {
+        foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "shift"} { tap {*}[center $k]; break } }
+    }
+    foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "¨"} { tap {*}[center $k]; break } }
+    foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq $letter} { tap {*}[center $k]; break } }
+    ok "dead-key-shift $want" {[.e get] eq $want}
+}
+ztk::keyboard level base
 
 # The globe key is there only with another language to go to, and the
 # space bar takes its room (ztk#2580).
