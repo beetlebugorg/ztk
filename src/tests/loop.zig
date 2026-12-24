@@ -85,6 +85,53 @@ test "loop: idle entries run after the timers of the pass" {
     try t.expectEqualStrings("t i", try h.eval("set l"));
 }
 
+test "loop: update geometry gives the sizes and no picture, and update idletasks gives both" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 40 -height 30; pack .f; update");
+    const before = h.app.frames;
+    // A script that asks for a size three times in a row, as a layout does.
+    try t.expectEqualStrings("50 60 70", try h.eval("lmap w {50 60 70} {.f configure -width $w; update geometry; winfo width .f}"));
+    try t.expectEqual(before, h.app.frames);
+    // The picture comes with the next frame of the loop.
+    _ = try h.eval("update");
+    try t.expectEqual(before + 1, h.app.frames);
+    // A script that says "Working" and then blocks needs its picture at
+    // once, as in Tk: `update idletasks` draws each time.
+    _ = try h.eval(".f configure -width 80; update idletasks");
+    try t.expectEqual(before + 2, h.app.frames);
+    _ = try h.eval(".f configure -width 90; update idletasks");
+    try t.expectEqual(before + 3, h.app.frames);
+    // The scroll command of a redisplay runs in `update geometry` too.
+    _ = try h.eval("text .t -width 10 -height 2 -yscrollcommand {apply {{a b} {set ::seen 1}}}; pack .t; .t insert end [string repeat \"a\\n\" 20]; update geometry");
+    try t.expectEqualStrings("1", try h.eval("info exists ::seen"));
+    // A second `update geometry` with no change between paints nothing,
+    // and the picture still comes with the next frame of the loop.
+    _ = try h.eval("update; .f configure -width 85; update geometry");
+    const painted = h.app.paint_count;
+    const shown = h.app.frames;
+    _ = try h.eval("update geometry; update geometry; winfo width .f");
+    try t.expectEqual(painted, h.app.paint_count);
+    try t.expectEqual(shown, h.app.frames);
+    _ = try h.eval("update");
+    try t.expectEqual(shown + 1, h.app.frames);
+    // A script that runs inside `update geometry` has its picture: an
+    // idle entry that says "Working ..." and then blocks is seen.
+    _ = try h.eval("update");
+    const inside = h.app.frames;
+    _ = try h.eval("after idle {.f configure -width 95; update idletasks}; update geometry");
+    try t.expectEqual(inside + 1, h.app.frames);
+    // And so has the loop that a script of the redisplay runs, as a
+    // dialog does: the scroll command of a text with `update` in it.
+    _ = try h.eval("update; .t configure -yscrollcommand {apply {{a b} {if {![info exists ::once]} {set ::once 1; update}}}}");
+    const within = h.app.frames;
+    _ = try h.eval(".t insert end [string repeat \"b\\n\" 30]; update geometry");
+    try t.expectEqualStrings("1", try h.eval("info exists ::once"));
+    try t.expect(h.app.frames > within);
+    try t.expectEqualStrings("wrong # args: should be \"update ?idletasks?\"", try h.eval("catch {update geometry now} m; set m"));
+}
+
 test "loop: an idle entry that adds an idle entry" {
     var h: Harness = undefined;
     try h.init();
