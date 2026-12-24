@@ -106,6 +106,16 @@ test "loop: update geometry gives the sizes and no picture, and update idletasks
     // The scroll command of a redisplay runs in `update geometry` too.
     _ = try h.eval("text .t -width 10 -height 2 -yscrollcommand {apply {{a b} {set ::seen 1}}}; pack .t; .t insert end [string repeat \"a\\n\" 20]; update geometry");
     try t.expectEqualStrings("1", try h.eval("info exists ::seen"));
+    // A second `update geometry` with no change between paints nothing,
+    // and the picture still comes with the next frame of the loop.
+    _ = try h.eval("update; .f configure -width 85; update geometry");
+    const painted = h.app.paint_count;
+    const shown = h.app.frames;
+    _ = try h.eval("update geometry; update geometry; winfo width .f");
+    try t.expectEqual(painted, h.app.paint_count);
+    try t.expectEqual(shown, h.app.frames);
+    _ = try h.eval("update");
+    try t.expectEqual(shown + 1, h.app.frames);
     // A script that runs inside `update geometry` has its picture: an
     // idle entry that says "Working ..." and then blocks is seen.
     _ = try h.eval("update");

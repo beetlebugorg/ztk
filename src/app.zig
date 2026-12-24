@@ -2242,6 +2242,10 @@ pub const App = struct {
         // idletasks` in a binding, has its picture.
         const no_picture = app.no_picture;
         app.no_picture = false;
+        if (!no_picture and top.picture_owed) {
+            top.picture_owed = false;
+            top.dirty.paint = true;
+        }
         var on = app.shownTop(top) orelse return false;
         const now = app.platform.nowUs();
         const opt_running = @import("animate.zig").tick(app, now);
@@ -2391,11 +2395,13 @@ pub const App = struct {
         }
         top.images_dropped = dropped;
         // `update geometry`: the paint ran, with the scroll commands and the
-        // other scripts of a redisplay. The frame stays dirty, and the
-        // loop draws and shows it.
+        // other scripts of a redisplay. The toplevel owes a picture, and
+        // the loop paints and shows it. It is not dirty: a second `update
+        // geometry` with no change between costs no paint.
         if (no_picture) {
             app.stats.end(.paint, wall.*());
-            top.dirty.paint = true;
+            top.dirty = widget.Dirty.none;
+            top.picture_owed = true;
             app.requestFrame();
             return false;
         }
