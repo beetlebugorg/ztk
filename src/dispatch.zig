@@ -52,6 +52,9 @@ pub const State = struct {
     cursor_win: ?*const anyopaque = null,
     /// The last position of the pointer, in the coordinates of its toplevel.
     pointer: struct { x: i32 = 0, y: i32 = 0 } = .{},
+    /// The toplevel whose window got the input that runs now. A grab or a
+    /// posted menu can send it to a widget of another toplevel.
+    input_top: ?*Widget = null,
     /// The place of the pointer on the screen, for the Leave and Enter
     /// of the idle time: after a warp, after the hovered window is
     /// deleted, and after a toplevel maps or unmaps under the pointer.
@@ -83,6 +86,7 @@ pub const State = struct {
         s.gesture.forget(w);
         if (s.hover == w) s.hover = null;
         if (s.grab == w) s.grab = null;
+        if (s.input_top == w) s.input_top = null;
         if (s.thumb) |t| if (t.w == w) {
             s.thumb = null;
         };
@@ -205,13 +209,22 @@ fn setPressed(w: *Widget, on: bool) void {
     w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
 }
 
-fn pointerEvent(app: *App, t: bind.EventType, w: *Widget, x: f32, y: f32, mods: event.Mods, time_ms: u32) WidgetEvent {
+fn pointerEvent(app: *App, kind: bind.EventType, w: *Widget, x: f32, y: f32, mods: event.Mods, time_ms: u32) WidgetEvent {
     const o = rootOrigin(w);
-    const ix: i32 = num.pxFloor(x);
-    const iy: i32 = num.pxFloor(y);
+    var ix: i32 = num.pxFloor(x);
+    var iy: i32 = num.pxFloor(y);
+    // The place is in the window that got the input. A widget of another
+    // toplevel has it in its own window.
+    if (app.dispatch.input_top) |t| if (t != w.toplevel()) {
+        const wm = @import("wm.zig");
+        const from = wm.rootOffset(app, t);
+        const to = wm.rootOffset(app, w);
+        ix = ix +| from.x -| to.x;
+        iy = iy +| from.y -| to.y;
+    };
     app.dispatch.pointer = .{ .x = ix, .y = iy };
     return .{
-        .type = t,
+        .type = kind,
         .widget = w,
         .x = num.px(@as(i64, ix) - o.x),
         .y = num.px(@as(i64, iy) - o.y),
@@ -527,6 +540,10 @@ fn fireRehover(ctx: ?*anyopaque) void {
             d.pointer = .{ .x = d.root_ptr.x -| o.x, .y = d.root_ptr.y -| o.y };
         }
     };
+    // `x` and `y` are in the window of `under`.
+    const outer = d.input_top;
+    d.input_top = if (under) |u| u.toplevel() else null;
+    defer d.input_top = if (outer) |t| (if (t.alive()) t else null) else null;
     if (lost and d.hover == null) {
         moveHover(app, .{ .from = lostParent(app), .gone = true }, under, x, y, .{}, 0);
         return;
@@ -713,6 +730,11 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
         else => {},
     };
     const d = &app.dispatch;
+    const outer = d.input_top;
+    d.input_top = root;
+    // A binding can run the loop, and an input in it comes back here. The
+    // toplevel of the outer one can be gone then.
+    defer d.input_top = if (outer) |t| (if (t.alive()) t else null) else null;
     // The title bar that the core draws and its resize edges take the
     // pointer first, unless a widget or a posted menu holds the pointer.
     if ((ev == .motion or ev == .button or ev == .leave) and d.grab == null and app.menu_root == null) {

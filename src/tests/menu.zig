@@ -1096,6 +1096,59 @@ test "menu: winfo gives the place of a posted menu, as in wish" {
     try expectEval(&h, "winfo containing 155 125", ".");
 }
 
+test "menu: winfo keeps the place of a menu that did not fit at its point" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup);
+    _ = try h.eval("wm geometry . 200x200+100+80; update; .m post 5000 5000; update; set open [winfo geometry .m]");
+    try expectEval(&h, "expr {[winfo rootx .m] < 5000 && [winfo rooty .m] < 5000}", "1");
+    // The fade of the menu takes its popup window away.
+    try expectEval(&h, ".m unpost; string equal $open [winfo geometry .m]", "1");
+}
+
+test "menu: with two toplevels, a click takes the entry under the pointer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200+100+80; toplevel .t; wm geometry .t 200x200+420+330
+        \\set log {}
+        \\foreach m {.m .t.m} {
+        \\    menu $m -tearoff 0
+        \\    foreach e {one two three} { $m add command -label $e -command [list lappend log $m $e] }
+        \\}
+        \\update
+        \\proc click {m top} {
+        \\    set win [winfo toplevel $m]
+        \\    $m post [expr {[winfo rootx $top] + 10}] [expr {[winfo rooty $top] + 10}]; update
+        \\    set x [expr {[winfo rootx $m] - [winfo rootx $win] + 10}]
+        \\    set y [expr {[winfo rooty $m] - [winfo rooty $win] + [$m yposition 1] + 8}]
+        \\    ztk::inject $win motion $x $y; ztk::inject $win press 1 $x $y; ztk::inject $win release 1 $x $y; update
+        \\}
+    );
+    // Each menu over each window.
+    try expectEval(&h, "foreach m {.m .t.m} { foreach top {. .t} { click $m $top } }; set log", ".m two .m two .t.m two .t.m two");
+    // The same place in the other window is not on the menu: no entry lights
+    // up, and a click there closes the menu and runs nothing.
+    try expectEval(&h, "set log {}; .m post 110 90; update; set y [expr {10 + [.m yposition 1] + 8}]; ztk::inject .t motion 20 $y; .m index active", "none");
+    try expectEval(&h, "ztk::inject .t press 1 20 $y; ztk::inject .t release 1 20 $y; update; list $log [winfo ismapped .m]", "{} 0");
+}
+
+test "menu: an event that a grab takes from another toplevel has the place of the pointer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200+100+80; toplevel .t; wm geometry .t 200x200+420+330
+        \\frame .f -width 200 -height 200; pack .f; update
+        \\set log {}; bind .f <Motion> {lappend log %x %y %X %Y}; grab .f
+        \\ztk::inject .t motion 20 48
+    );
+    try expectEval(&h, "set log", "340 298 440 378");
+    try expectEval(&h, "winfo pointerxy .", "440 378");
+}
+
 test "menu: a click picks the entry under the pointer when the window is not at 0,0" {
     var h: Harness = undefined;
     try h.init();
