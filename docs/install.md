@@ -20,15 +20,15 @@ This is the way on Windows, and on each computer without Homebrew. [Download](do
 
 ## See that it works
 
-Ask `ztk` for its version:
+Print the version of `ztk`:
 
 ```sh
 ztk --version
 ```
 
-It answers, and you are ready for the [quick start](quickstart.md), where you make your first window.
+When you see a number, you are ready for the [quick start](quickstart.md), where you make your first window.
 
-When the terminal does not find `ztk`, the folder of the program is not on your `PATH`. Open a new terminal first, because an old one does not know a new `PATH`.
+When the terminal does not find `ztk`, the folder of the program is not on your `PATH`. Open a new terminal first, because an old one still has the old `PATH`.
 
 ## In your own web page
 
