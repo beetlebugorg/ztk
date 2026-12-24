@@ -727,6 +727,28 @@ test "vulkan: a card of the display takes an exported target as a framebuffer" {
     try t.expect(took > 0);
 }
 
+test "vulkan: the image page grows, and its new rows draw as with the CPU renderer (#2573)" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // A draw with the page of 1024 rows first, so that the page of the
+    // renderer grows between two draws.
+    {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildMeshPaint(t.allocator, &s, &atlas, false);
+        try compareWith(v, "mesh-paint", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+        try t.expectEqual(@as(u32, 1024), atlas.images.rowCount());
+    }
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try scene_tests.buildGrownImages(t.allocator, &s, &atlas);
+    try t.expectEqual(@as(u32, 4096), atlas.images.rowCount());
+    try compare(v, "image-page-grown", &s, &atlas);
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
 test "vulkan: meshes with a ramp or a tile paint are near the CPU renderer" {
     const v = open() orelse return error.SkipZigTest;
     defer v.deinit();

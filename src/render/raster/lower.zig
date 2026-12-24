@@ -92,7 +92,7 @@ pub fn lower(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) 
         .ramp => return pages.images.len == 0 or ramp(q, pages, img, out),
         .mesh => return pages.mesh_idx.len == 0 or mesh(q, pages, img, out),
         .glyph => glyph(q, pages, img, out),
-        .image => if (pages.images.len > 0) image(q, @intFromPtr(pages.images.ptr), pages.size, pages.size, false, img, out),
+        .image => if (pages.images.len > 0) image(q, @intFromPtr(pages.images.ptr), pages.size, pages.imageTex().h, false, img, out),
         .ext => if (pages.ext(q.mesh[0])) |e| image(q, @intFromPtr(e.pixels.ptr), e.w, e.h, true, img, out),
     }
     return true;

@@ -1573,8 +1573,12 @@ pub const App = struct {
         // A child toplevel has its own window and its own scene.
         // A flex container with `overflow` keeps its items strictly in its box.
         const strict = w.class.clips_children or flex_mod.clips(w);
-        for (w.children.items) |c| if (!c.isToplevel()) {
+        var rings: Rings = .{};
+        defer rings.list.deinit(app.gpa);
+        for (w.children.items, 0..) |c, i| if (!c.isToplevel()) {
+            try app.raiseOutlines(w, b, outer, &rings, i);
             const cov = if (strict) 0 else reach(c);
+            if (!strict) try app.noteOutline(w, &rings, i);
             if (cov == 0) {
                 try app.paintNode(c, b);
                 continue;
@@ -1583,27 +1587,62 @@ pub const App = struct {
             defer b.popClip();
             try app.paintNode(c, b);
         };
-        if (!strict) try app.raiseOutlines(w, b, outer);
+        try app.raiseOutlines(w, b, outer, &rings, w.children.items.len);
         if (w.class.overlay) |f| try f(w, b);
         if (w.container_data != null) try flex_mod.paintThumbs(w, b);
     }
 
+    /// The outlines that `raiseOutlines` paints again.
+    const Rings = struct {
+        const Ring = struct { child: usize, before: usize };
+        list: std.ArrayListUnmanaged(Ring) = .empty,
+        /// The least `before` of the list that is still to come.
+        next: usize = std.math.maxInt(usize),
+    };
+
     /// The focus outline of a child goes outside its box, and a sibling
     /// painted after the child can cover it: the label of a grid row
     /// flush with its entry (ztk#737). The outline of such a child is
-    /// painted again after its siblings, so no neighbor covers it.
-    fn raiseOutlines(app: *App, w: *widget.Widget, b: *scene_mod.Builder, outer: [4]f32) !void {
+    /// painted again after these neighbors, but before the first sibling
+    /// that lies above the child, such as an open panel (ztk#2571).
+    fn noteOutline(app: *App, w: *widget.Widget, rings: *Rings, i: usize) !void {
         const kids = w.children.items;
-        for (kids, 0..) |c, i| {
-            if (!c.mapped or c.isToplevel()) continue;
+        const c = kids[i];
+        if (!c.mapped) return;
+        const s = anim.shown(app, c);
+        if (!paint.hasOutline(s)) return;
+        const ov = paint.overflow(s);
+        const ring: geom.Rect = .{ .x = c.geom.x - ov, .y = c.geom.y - ov, .w = c.geom.w + 2 * ov, .h = c.geom.h + 2 * ov };
+        var covered = false;
+        const before = for (kids[i + 1 ..], i + 1..) |n, k| {
+            if (!n.mapped or n.isToplevel() or ring.intersect(n.geom).isEmpty()) continue;
+            if (liesAbove(n, c)) break k;
+            covered = true;
+        } else kids.len;
+        if (!covered) return;
+        try rings.list.append(app.gpa, .{ .child = i, .before = before });
+        rings.next = @min(rings.next, before);
+    }
+
+    /// True when the later sibling `n` lies on `c`, and is no neighbor of
+    /// it: it covers a part of the box, or `place` puts it over the
+    /// widgets of another manager.
+    fn liesAbove(n: *const widget.Widget, c: *const widget.Widget) bool {
+        if (!c.geom.intersect(n.geom).isEmpty()) return true;
+        const place = &@import("place.zig").manager;
+        return n.manager == place and c.manager != place;
+    }
+
+    /// Paints the outlines of `rings` that come before the child `at`.
+    fn raiseOutlines(app: *App, w: *widget.Widget, b: *scene_mod.Builder, outer: [4]f32, rings: *Rings, at: usize) !void {
+        if (rings.next != at) return;
+        rings.next = std.math.maxInt(usize);
+        for (rings.list.items) |r| {
+            if (r.before > at) rings.next = @min(rings.next, r.before);
+            if (r.before != at) continue;
+            const c = w.children.items[r.child];
             const s = anim.shown(app, c);
-            if (!paint.hasOutline(s)) continue;
             const ov = paint.overflow(s);
-            const ring: geom.Rect = .{ .x = c.geom.x - ov, .y = c.geom.y - ov, .w = c.geom.w + 2 * ov, .h = c.geom.h + 2 * ov };
-            const covered = for (kids[i + 1 ..]) |n| {
-                if (n.mapped and !n.isToplevel() and !ring.intersect(n.geom).isEmpty()) break true;
-            } else false;
-            if (!covered) continue;
             b.pushClipIn(outer, .{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
             defer b.popClip();
             b.pushOffset(c.geom.x, c.geom.y);
@@ -2336,6 +2375,13 @@ pub const App = struct {
             try app.paintSplash(now, dw, dh, &b);
             if (!app.atlas.paintAgain()) break;
         }
+        // One line when it starts, and not one for each frame (ztk#2574).
+        const dropped = app.atlas.images_dropped;
+        if (dropped > 0 and top.images_dropped == 0) {
+            const Page = @TypeOf(app.atlas.images);
+            std.log.warn("ztk: {d} images of a frame are not drawn: the image page of {d} x {d} pixels has no room for them", .{ dropped, Page.page_size, Page.max_rows });
+        }
+        top.images_dropped = dropped;
         // A renderer that cannot map quads gets the layers of `transform`
         // as external images (layers.zig).
         if (!app.platform.target(on.win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));

@@ -10,7 +10,7 @@ ttk::label .l -text "Message"
 entry .e
 pack .l -side top -anchor w -padx 12 -pady {12 4}
 pack .e -side top -fill x -padx 12
-ztk::keyboard configure -mode on -languages en-US
+ztk::keyboard configure -mode on -languages {en-US de}
 focus -force .e
 update
 proc tap {k} {

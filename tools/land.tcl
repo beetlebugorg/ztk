@@ -368,7 +368,7 @@ proc land::unsignedWords {list} {
 # The id of a run whose full CHECK has not finished, "" when none runs, or
 # "unknown" when GitHub can not be asked. A hand land from a host calls it
 # before it moves main: a full check of CI runs a branch against its base
-# for up to 40 minutes, and a fast land in that time moves main under it, so
+# for up to 60 minutes, and a fast land in that time moves main under it, so
 # the full run is thrown away (ztk#2568). In CI the order of the jobs of
 # land.yml gives the same promise, so CI does not call it. A test sets
 # ZTK_LAND_FULL. Off GitHub, or with no gh, it returns "", so a hand run
@@ -400,7 +400,7 @@ proc land::fullInFlight {} {
 # "" when the branch (one item) can move main forward onto BASE: the tip has
 # BASE below it, and no commit between them merges main in place of a
 # rebase. Else a sentence for the author. Asked before the first check, so a
-# branch that is not on the newest main hears it at once, not after a 40
+# branch that is not on the newest main hears it at once, not after a 60
 # minute run (ztk#2568).
 proc land::landable {items base} {
     if {[llength $items] != 1} {
@@ -919,7 +919,7 @@ proc land::attemptRuns {items o mode} {
     set out [dict create result moved rows {} onMain {} unknown {} base "" sha ""]
     # Ask before the first check: a tip that has not the newest main below
     # it, or that merges main in place of a rebase, can not move main
-    # forward, so the author hears it at once, not after a 40 minute run
+    # forward, so the author hears it at once, not after a 60 minute run
     # (ztk#2568).
     git fetch -q origin +refs/heads/main:refs/remotes/origin/main
     set why [landable $items [git rev-parse origin/main]]
@@ -1007,13 +1007,13 @@ proc land::attemptRuns {items o mode} {
         # retry: a moved main is not a fast-forward, so a second run of the
         # same tip does not change it.
         # A hand land from a host (-watch, or ./dev land) waits while a full
-        # check of CI runs: else it moves main under that 40 minute run and
+        # check of CI runs: else it moves main under that 60 minute run and
         # throws it away (ztk#2568). In CI the order of the jobs of land.yml
         # gives this, so fullInFlight asks GitHub only here, for the host.
         if {$mode eq "build"} {
             set holder [fullInFlight]
             if {$holder ne ""} {
-                puts "land: [names $items]: a full check of CI is in flight (run $holder): the fast land waits for its end, up to 40 minutes"
+                puts "land: [names $items]: a full check of CI is in flight (run $holder): the fast land waits for its end, up to 60 minutes"
                 return [dict replace $out result wait]
             }
         }
@@ -1139,7 +1139,7 @@ proc land::stack {items o {mode full}} {
         }
         limit {
             foreach item $items {
-                refused $item $res "the full run passed its limit of [dict get $o limit] min: merge main into it, sign that merge, and it lands by the fast path"
+                refused $item $res "the full run passed its limit of [dict get $o limit] min. A change that is not deep takes the fast path once main moves: merge main in, sign that merge, and push again. A deep change (build.zig, a workflow, or the lander) always takes the full checks, so it cannot use the fast path and lands only when the full run fits the limit"
             }
         }
     }

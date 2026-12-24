@@ -1569,7 +1569,8 @@ pub const Painter = struct {
 
     /// The quads of an image at the origin, from the cache: one for each run of equal pixels in a row.
     /// `density` is the count of source pixels in one logical pixel along
-    /// each side.
+    /// each side. The edges are at whole device pixels (`pixEdge`), so no
+    /// quad has a soft edge that lets the background through (ztk#2573).
     fn pixQuads(p: *Painter, key: u64, wd: u32, ht: u32, density: u8, src: PixSrc) ![]const scene.Quad {
         const d = dataOf(p.w);
         const scale: f32 = @floatCast(p.xf.s);
@@ -1580,14 +1581,20 @@ pub const Painter = struct {
         errdefer out.deinit(p.gpa);
         var y: u32 = 0;
         while (y < ht) : (y += 1) {
+            const y0 = pixEdge(y, ht, s);
+            const y1 = pixEdge(y + 1, ht, s);
+            // At a scale below 1, no device pixel shows some of the rows.
+            if (!(y1 > y0)) continue;
             var x: u32 = 0;
             while (x < wd) {
                 const px = src.at(x, y);
                 var e = x + 1;
                 while (e < wd and std.mem.eql(u8, &src.at(e, y), &px)) e += 1;
-                if (px[3] > 0) {
+                const x0 = pixEdge(x, wd, s);
+                const x1 = pixEdge(e, wd, s);
+                if (px[3] > 0 and x1 > x0) {
                     const f: [4]f32 = .{ @as(f32, @floatFromInt(px[0])) / 255, @as(f32, @floatFromInt(px[1])) / 255, @as(f32, @floatFromInt(px[2])) / 255, @as(f32, @floatFromInt(px[3])) / 255 };
-                    try out.append(p.gpa, quad(.{ @as(f32, @floatFromInt(x)) * s, @as(f32, @floatFromInt(y)) * s, @as(f32, @floatFromInt(e - x)) * s, s }, .{ 0, 0, 0, 0 }, f));
+                    try out.append(p.gpa, quad(.{ x0, y0, x1 - x0, y1 - y0 }, .{ 0, 0, 0, 0 }, f));
                 }
                 x = e;
             }
@@ -1595,6 +1602,18 @@ pub const Painter = struct {
         const qs = try out.toOwnedSlice(p.gpa);
         try d.pix_cache.append(p.gpa, .{ .key = key, .scale = scale, .quads = qs });
         return qs;
+    }
+
+    /// The place of the edge before texel `i` of `n` at `s` device pixels
+    /// for each texel: the first device pixel whose center is in the texel
+    /// or after it, so a pixel shows the texel that `pixImage` shows. The
+    /// last edge is after each pixel that the image touches, as an image
+    /// quad draws it, so no line is open between two images side by side.
+    fn pixEdge(i: u32, n: u32, s: f32) f32 {
+        // Less than a rounding error of `n * s` touches no pixel.
+        const end = @max(@ceil(@as(f32, @floatFromInt(n)) * s - 1.0 / 1024.0), 1);
+        if (i >= n) return end;
+        return @min(@ceil(@as(f32, @floatFromInt(i)) * s - 0.5), end);
     }
 
     fn blit(p: *Painter, qs: []const scene.Quad, o: [2]f64) !void {
