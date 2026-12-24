@@ -2613,12 +2613,7 @@ pub const App = struct {
             },
             .touch => |tc| {
                 if (@import("osk/keyboard.zig").touch(app, top, tc.id, tc.phase, tc.x, tc.y)) return;
-                app.input += 1;
-                defer app.input -= 1;
-                app.input_at_us = app.platform.nowUs();
-                const t = @import("lift.zig").shift(app, top, ev).touch;
-                dispatch.touchFinger(app, t, top);
-                @import("gesture.zig").feed(app, t, top);
+                app.finger(@import("lift.zig").shift(app, top, ev).touch, top);
             },
             .pinch => {
                 app.input += 1;
@@ -2648,6 +2643,17 @@ pub const App = struct {
             .menu => |m| @import("widgets/menu.zig").handleEvent(app, m.menu, m.entry, m.action),
             .app_command, .native, .open, .shared, .font_panel => {},
         }
+    }
+
+    /// A finger at a point of the toplevel `top`: its touch events, and the
+    /// gestures of the first finger. A finger in a popup comes here with
+    /// its point in the toplevel (menupop.zig, popover.zig).
+    pub fn finger(app: *App, t: @FieldType(event.Event, "touch"), top: *Widget) void {
+        app.input += 1;
+        defer app.input -= 1;
+        app.input_at_us = app.platform.nowUs();
+        dispatch.touchFinger(app, t, top);
+        if (top.alive()) @import("gesture.zig").feed(app, t, top);
     }
 
     /// Sends the virtual event `<<name>>` to a widget.

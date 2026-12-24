@@ -582,6 +582,30 @@ test "menu: the events of a popup window go to its menu" {
     try t.expectEqual(@as(usize, 0), h.app.menu_pops.n);
 }
 
+// A popup gave the events of the mouse to its menu, and dropped those of a
+// finger. So a tap on an entry did nothing on Wayland.
+test "menu: a tap in the popup of a menu picks the entry under the finger" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup);
+    _ = try h.eval("wm geometry . 400x300");
+    try h.update();
+    _ = try h.eval(".m post 20 30");
+    try h.update();
+    const pw = h.app.menu_pops.live[0].win;
+    const r = @import("../widgets/menudraw.zig").rect(h.app.find(".m").?);
+    const y1 = try std.fmt.parseInt(i32, try h.eval(".m yposition 1"), 10);
+    const x: f32 = @floatFromInt(r.x - pw.pos.x + 20);
+    const y: f32 = @floatFromInt(r.y - pw.pos.y + y1 + 4);
+    h.head.touch(pw, 0, .began, x, y);
+    h.head.touch(pw, 0, .ended, x, y);
+    try h.update();
+    try expectEval(&h, "set log", "open");
+    try t.expect(h.app.menu_root == null);
+    try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+}
+
 test "menu: a menu bar cascade opens in a popup below its entry" {
     var h: Harness = undefined;
     try h.init();
