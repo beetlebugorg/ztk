@@ -1380,6 +1380,7 @@ fn run() u32 {
     it.register("tclos::cursor", cmdCursor) catch return fail("no memory for tclos::cursor");
     it.register("tclos::hvs", cmdHvs) catch return fail("no memory for tclos::hvs");
     it.register("tclos::pv", cmdHvs) catch return fail("no memory for tclos::pv");
+    it.register("tclos::linux", cmdLinux) catch return fail("no memory for tclos::linux");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
@@ -1688,6 +1689,85 @@ fn monoUs() i64 {
 
 fn runOnCores(ctx: *anyopaque, job: ztk.cores.Job, count: u32) void {
     pi.smp.run(ctx, job, count);
+}
+
+// ---- A program for Linux (`pi/linux.zig` of ztcl) ----
+
+/// The files that a program can read, and the program itself, by name
+var linux_files: std.StringArrayHashMapUnmanaged([]const u8) = .empty;
+const LinuxRun = struct { job: pi.linux.Job, arena: std.heap.ArenaAllocator };
+var linux_run: ?*LinuxRun = null;
+
+fn linuxFree() void {
+    const r = linux_run orelse return;
+    linux_run = null;
+    r.job.free();
+    r.arena.deinit();
+    gpa.destroy(r);
+}
+
+/// `tclos::linux file NAME BYTES` keeps a file for the programs, and no BYTES
+/// removes it. `tclos::linux start OUT PROGRAM ?ARG ...?` starts the file
+/// PROGRAM, which can write the file OUT. `tclos::linux result` is empty while
+/// it runs. Then it gives {code N out BYTES said TEXT most BYTES us TIME} one
+/// time.
+fn cmdLinux(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    const usage = "tclos::linux file NAME ?BYTES?|start OUT PROGRAM ?ARG ...?|result";
+    if (argv.len < 2) return i.wrongArgs(usage);
+    const sub = try i.str(argv[1]);
+    if (std.mem.eql(u8, sub, "result") and argv.len == 2) {
+        const r = linux_run orelse return i.fail("no program runs", .{});
+        if (!r.job.done()) return .{ .str = "" };
+        defer linuxFree();
+        const a = i.alloc();
+        const j = &r.job;
+        const said = try ztcl.value.newBytes(a, try a.dupe(u8, j.said.items));
+        const out = try ztcl.value.newBytes(a, try a.dupe(u8, j.out.items));
+        return ztcl.value.newList(a, &.{
+            .{ .str = "code" }, .{ .int = j.code },
+            .{ .str = "out" },  out,
+            .{ .str = "said" }, said,
+            .{ .str = "most" }, .{ .int = @intCast(j.most) },
+            .{ .str = "us" },   .{ .int = j.us },
+        });
+    }
+    // The running program reads the files.
+    if (linux_run) |r| {
+        if (!r.job.done()) return i.fail("a program runs", .{});
+        linuxFree();
+    }
+    if (std.mem.eql(u8, sub, "file") and (argv.len == 3 or argv.len == 4)) {
+        const name = try i.str(argv[2]);
+        if (linux_files.fetchSwapRemove(name)) |old| {
+            gpa.free(old.key);
+            gpa.free(old.value);
+        }
+        if (argv.len == 3) return .{ .str = "" };
+        const data = try gpa.dupe(u8, try ztcl.more.bytesOf(i, argv[3]));
+        errdefer gpa.free(data);
+        const key = try gpa.dupe(u8, name);
+        errdefer gpa.free(key);
+        try linux_files.put(gpa, key, data);
+        return .{ .str = "" };
+    }
+    if (std.mem.eql(u8, sub, "start") and argv.len >= 4) {
+        const program = linux_files.get(try i.str(argv[3])) orelse return i.fail("no file \"{s}\"", .{try i.str(argv[3])});
+        const r = try gpa.create(LinuxRun);
+        r.* = .{ .job = .{ .elf = program, .args = &.{} }, .arena = .init(gpa) };
+        linux_run = r;
+        errdefer linuxFree();
+        const a = r.arena.allocator();
+        const args = try a.alloc([]const u8, argv.len - 3);
+        for (args, argv[3..]) |*to, v| to.* = try a.dupe(u8, try i.str(v));
+        const files = try a.alloc(pi.linux.File, linux_files.count());
+        for (files, linux_files.keys(), linux_files.values()) |*f, name, data| f.* = .{ .name = name, .data = data };
+        r.job.args = args;
+        r.job.files = files;
+        r.job.out_name = try a.dupe(u8, try i.str(argv[2]));
+        pi.linux.start(&r.job) catch |e| return i.fail("the program does not start: {s}", .{@errorName(e)});
+        return .{ .str = "" };
+    }
+    return i.wrongArgs(usage);
 }
 
 /// `tclos::publish TEXT`: the text of the next stats datagram of the
