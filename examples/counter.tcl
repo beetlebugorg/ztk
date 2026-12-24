@@ -9,4 +9,4 @@ ttk::label .value -textvariable count
 ttk::button .add -text "Add one" -style Accent.TButton -command {incr count [expr {$fast ? 10 : 1}]}
 ttk::checkbutton .fast -text "Count by ten" -style Switch.TCheckbutton -variable fast
 pack .value .add .fast -padx 16 -pady 6
-bind . <Key-space> {.add invoke}
+bind . <Up> {.add invoke}

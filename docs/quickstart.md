@@ -1,10 +1,12 @@
 # Quick start
 
-This page builds a small window with a script and a stylesheet. [Install](install.md) ztk first, or paste the script into the [playground](https://beetlebug.org/ztk/play/index.html).
+You need two small files to make a window: one says what is in it, and the other says how it looks. Here you write both, and at the end you have a counter that you can click. [Install](install.md) ztk first, or open the same counter in the [playground](https://beetlebug.org/ztk/play/index.html?example=counter), where you can change the script and run it.
 
-## The script
+![The counter window: the number 0, an Add one button, and a switch with the text Count by ten](site/shots/counter-light.png)
 
-Save this file as `counter.tcl`:
+## Say what is in the window
+
+Save this as `counter.tcl`:
 
 ```tcl
 ztk::style load counter.css
@@ -15,14 +17,16 @@ ttk::label .value -textvariable count
 ttk::button .add -text "Add one" -style Accent.TButton -command {incr count [expr {$fast ? 10 : 1}]}
 ttk::checkbutton .fast -text "Count by ten" -style Switch.TCheckbutton -variable fast
 pack .value .add .fast -padx 16 -pady 6
-bind . <Key-space> {.add invoke}
+bind . <Up> {.add invoke}
 ```
 
-The commands are the commands of Tk. `ttk::button`, `pack`, `-textvariable`, and `bind` work as in `wish`.
+If you know Tk, only the first line is new. `ttk::button`, `pack`, and `bind` work as in `wish`.
 
-## The stylesheet
+If you do not, look at `-textvariable count`. The label shows the variable `count`, and the button only changes that variable. Nobody tells the label to draw itself again. It follows.
 
-Save this file as `counter.css` in the same folder:
+## Say how it looks
+
+Save this as `counter.css` in the same folder:
 
 ```css
 #value { font-size: 32px; color: var(--accent); }
@@ -30,20 +34,33 @@ TButton.Accent { background: var(--accent); color: var(--accent-fg); border-radi
 TButton.Accent:hover { background: var(--accent-hover); }
 ```
 
-A type selector is the class of a widget (`TButton`), `#value` is the last part of the path `.value`, and `.Accent` is the style `Accent.TButton`. The variables come from the modern theme, so the colors follow the light and the dark scheme.
+This is the CSS that you know from the web, and the names come from the script:
+
+- `#value` is the widget `.value`.
+- `TButton` is each button.
+- `.Accent` is each one with the style `Accent.TButton`.
+
+The colors have names and no numbers, such as `var(--accent)`. They come from the theme, so your window fits the light and the dark scheme of the computer, and you wrote no second set of colors.
 
 ## Run it
 
+Go to the folder with the two files, and start the script:
+
 ```sh
-ztk counter.tcl                       # a window, in a Wayland session
+ztk counter.tcl
+```
+
+Click the button, or press the up arrow. Turn on the switch, and the button counts by ten.
+
+You can also run it with no window, for a test or for a page like this one. ztk then draws one frame and saves it as a picture:
+
+```sh
 ztk --headless --scale 2 --exit-after-frames 1 --screenshot counter.png counter.tcl
 ```
 
-![The counter window: the number 0 in blue, an Add one button, and a switch that is off](site/shots/counter-light.png)
-
-## Next steps
+## Go on from here
 
 - [All widgets](widgets/README.md), each with a live example.
-- [Styling and themes](styling.md): CSS, the classic theme, and `ttk::style`.
-- [Animation](animation.md): transitions and `ztk::animate`.
-- [On the web](web.md): run the same script in a page.
+- [Styling and themes](styling.md), when the look should be your own.
+- [Animation](animation.md), for a button that moves.
+- [On the web](web.md), to run the same script in a page.
