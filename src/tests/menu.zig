@@ -1063,3 +1063,24 @@ test "menu: a click picks the entry under the pointer when the window is not at 
     try h.update();
     try expectEval(&h, "list [winfo ismapped .m] [winfo ismapped .m2]", "0 1");
 }
+
+test "menu: an item that a proc adds leaves its global variable (#2555)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\menu .m; set wrap 1; set color red; set size 12; set opt(grid) 1
+        \\proc build {} {
+        \\    # A variable of the proc with the name is another one.
+        \\    set local 7
+        \\    .m add checkbutton -variable wrap
+        \\    .m add checkbutton -variable opt(grid)
+        \\    .m add radiobutton -variable color -value red
+        \\    .m add checkbutton -variable local -offvalue off
+        \\    tk_optionMenu .size size 10 12 14
+        \\    set local
+        \\}
+    );
+    try expectEval(&h, "build", "7");
+    try expectEval(&h, "list $wrap $opt(grid) $color $size $local", "1 1 red 12 off");
+}

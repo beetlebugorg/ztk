@@ -1,0 +1,1 @@
+- **A menu item that a proc adds keeps the value of its variable** (#2555). A checkbutton or a radiobutton of a menu, and `tk_optionMenu`, set the global variable to off when a proc made them. So a program lost its settings when it built its menus.
