@@ -1772,6 +1772,7 @@ fn cmdStats(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
     if (argv.len != 1) return i.wrongArgs("tclos::stats");
     const st = app.stats.stage_total;
     const m = ztk.cpu.split_miss;
-    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} draws {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d} wait {d} script {d} draw {d} present {d} ev {d} style {d} layout {d} paint {d} render {d} split_miss {{{d} {d} {d} {d} {d} {d} {d}}} wifi {{{s}}}", .{ fresh, head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000, wait_us, script_us, paint_us + render_us, copy_us, st[0], st[1], st[2], st[3], render_us, m[0], m[1], m[2], m[3], m[4], m[5], m[6], pi.wifi.statusText() });
+    var miss_buf: [256]u8 = undefined;
+    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} draws {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d} wait {d} script {d} draw {d} present {d} ev {d} style {d} layout {d} paint {d} render {d} split_miss {{{d} {d} {d} {d} {d} {d} {d}}} gpu_miss {{{s}}} wifi {{{s}}}", .{ fresh, head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000, wait_us, script_us, paint_us + render_us, copy_us, st[0], st[1], st[2], st[3], render_us, m[0], m[1], m[2], m[3], m[4], m[5], m[6], ztk.cpu.missText(&miss_buf), pi.wifi.statusText() });
     return .{ .str = text };
 }

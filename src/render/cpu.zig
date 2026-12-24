@@ -37,7 +37,10 @@ pub fn render(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) vo
         var scratch: scene_mod.Scene.Flat = .{};
         defer scratch.deinit(gpa);
         const flat = scene.flattened(gpa, &scratch) catch return;
-        if (flat.hasXforms()) return renderLayers(&flat, atlas_ptr, out);
+        if (flat.hasXforms()) {
+            missed(.transform);
+            return renderLayers(&flat, atlas_ptr, out);
+        }
         return renderBoxed(&flat, atlas_ptr, out);
     }
     renderBoxed(scene, atlas_ptr, out);
@@ -283,6 +286,90 @@ fn miss(k: usize) bool {
     return false;
 }
 
+/// Why a frame stayed on the CPU though the program has a GPU device.
+/// The first seven are the counts of `split_miss`, with names. The last
+/// three had no count: such a frame looked like one that nobody refused.
+pub const Miss = enum(u8) {
+    /// The device has no tile job.
+    no_tiles,
+    /// The clear color is not opaque.
+    clear,
+    /// No memory for the masks and the textures of a frame.
+    memory,
+    /// More tiles than a job takes.
+    tiles,
+    /// A quad that has no primitive.
+    quad,
+    /// More primitives than a job takes.
+    primitives,
+    /// The device did not start the job.
+    refused,
+    /// A quad of the scene has a transform (`cpu.renderLayers`).
+    transform,
+    /// Another thread draws with the device.
+    busy,
+    /// The job started and did not end well.
+    failed,
+};
+
+const miss_first_new = @backingInt(Miss.transform);
+/// The counts of the reasons from `Miss.transform` on.
+var miss_more: [std.enums.values(Miss).len - miss_first_new]u32 = @splat(0);
+
+/// Counts a frame that the GPU did not draw for the reason WHY. With no
+/// device it counts nothing: then no frame could go there.
+pub fn missed(why: Miss) void {
+    if (gpu.device == null) return;
+    const k = @backingInt(why);
+    if (k < miss_first_new) split_miss[k] +%= 1 else miss_more[k - miss_first_new] +%= 1;
+}
+
+/// The count of the frames that stayed on the CPU for the reason WHY.
+pub fn missCount(why: Miss) u32 {
+    const k = @backingInt(why);
+    return if (k < miss_first_new) split_miss[k] else miss_more[k - miss_first_new];
+}
+
+/// The text "NAME COUNT NAME COUNT ...", a dict of Tcl, of each reason.
+pub fn missText(out: []u8) []const u8 {
+    var w = std.Io.Writer.fixed(out);
+    for (std.enums.values(Miss), 0..) |why, k| {
+        w.print("{s}{s} {d}", .{ if (k == 0) "" else " ", @tagName(why), missCount(why) }) catch break;
+    }
+    return w.buffered();
+}
+
+test "each reason for a frame with no GPU has a name and a count" {
+    const fake: gpu.Device.VTable = .{ .name = "fake", .fill = struct {
+        fn f(_: ?*anyopaque, _: Image, _: [4]u8, _: []const gpu.Fill) bool {
+            return false;
+        }
+    }.f };
+    const before_device = gpu.device;
+    defer gpu.device = before_device;
+    // With no device no frame could go to a GPU: nothing counts.
+    gpu.device = null;
+    const t0 = missCount(.transform);
+    missed(.transform);
+    try std.testing.expectEqual(t0, missCount(.transform));
+    gpu.device = .{ .vtable = &fake };
+    missed(.transform);
+    missed(.transform);
+    missed(.failed);
+    try std.testing.expectEqual(t0 + 2, missCount(.transform));
+    // The old list keeps its places: the sixth is "too many primitives".
+    const p0 = split_miss[5];
+    missed(.primitives);
+    try std.testing.expectEqual(p0 + 1, split_miss[5]);
+    try std.testing.expectEqual(p0 + 1, missCount(.primitives));
+    var buf: [256]u8 = undefined;
+    const text = missText(&buf);
+    try std.testing.expect(std.mem.startsWith(u8, text, "no_tiles "));
+    try std.testing.expect(std.mem.indexOf(u8, text, " transform ") != null);
+    try std.testing.expect(std.mem.indexOf(u8, text, " busy ") != null);
+    try std.testing.expect(std.mem.indexOf(u8, text, " failed ") != null);
+}
+
 fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const anyopaque, out: *Image, d: gpu.Device) bool {
     const tiles_fn = d.vtable.tiles orelse return miss(0);
     const wait_fn = d.vtable.wait orelse return miss(0);
@@ -335,7 +422,10 @@ fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
     const t1 = if (now) |f| f() else 0;
     const ok = wait_fn(d.ptr);
     const t2 = if (now) |f| f() else 0;
-    if (!ok) drawQuads(scene, boxes, atlas_ptr, out, .{ 0, split_y, @intCast(out.width), @intCast(out.height) }, 0, true);
+    if (!ok) {
+        missed(.failed);
+        drawQuads(scene, boxes, atlas_ptr, out, .{ 0, split_y, @intCast(out.width), @intCast(out.height) }, 0, true);
+    }
     split_cpu_us = t1 - t0;
     split_wait_us = t2 - t1;
     // A wait of more than 1 ms: the GPU has too much; none: too little.
@@ -359,7 +449,10 @@ pub var gpu_kinds: u32 = 0xffff_ffff;
 
 pub fn gpuAreas(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, rects: []const raster.Rect) bool {
     if (raster_lib or rects.len == 0) return false;
-    const d = gpu.claim() orelse return false;
+    const d = gpu.claim() orelse {
+        missed(.busy);
+        return false;
+    };
     defer gpu.release();
     const tiles_fn = d.vtable.tiles orelse return miss(0);
     const wait_fn = d.vtable.wait orelse return miss(0);
@@ -436,6 +529,7 @@ pub fn gpuAreas(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, 
     gpu.frames += 1;
     if (wait_fn(d.ptr)) return true;
     // The device failed: the CPU draws the areas.
+    missed(.failed);
     return false;
 }
 

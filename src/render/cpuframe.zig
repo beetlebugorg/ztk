@@ -140,6 +140,7 @@ pub const Back = struct {
         // fallback.
         if (mapped) {
             var out = back;
+            cpu.missed(.transform);
             cpu.renderLayers(scene, atlas, &out);
             b.seq += 1;
             b.hist[@intCast(b.seq % b.hist.len)] = damage;
