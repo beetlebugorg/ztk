@@ -29,7 +29,9 @@
 //! parts that a platform draws) with straight alpha. An image has a
 //! border of one texel that repeats its edge, so a filtered sample at
 //! the edge stays inside the image. A full image page starts again
-//! empty: each image goes in again at its next use.
+//! empty: each image goes in again at its next use. A paint that fills it
+//! a second time needs more than it has, and the page gets twice as high,
+//! up to 4096 rows (`ImagePage.grow`).
 //!
 //! `ext` holds the external images: an image with a texture of its own,
 //! too large for the image page, such as the frame of a web view
@@ -127,8 +129,8 @@ pub const Atlas = struct {
     /// (`beginPaint`): a second fill of the page in the paint is
     /// `error.AtlasFull`.
     glyph_restarted: bool = false,
-    /// The image page started again in this paint: it does not start
-    /// again, so the quads of the paint keep the places of their images
+    /// The image page started again in this paint: it grows and does not
+    /// start again, so the quads of the paint keep the places of their images
     /// (ztk#2381).
     image_restarted: bool = false,
     /// The tries of the current paint (`paintAgain`).
@@ -136,6 +138,9 @@ pub const Atlas = struct {
     /// Counts the glyphs that a frame left out because the page was full.
     /// The web build gives it to its tests (`ztk_glyphs_dropped`).
     dropped: u32 = 0,
+    /// Counts the images that a try of a paint left out because the
+    /// largest image page was full. The frame writes a line about them.
+    images_dropped: u32 = 0,
     images: ImagePage = .{},
     ext: Externals = .{},
     /// The options of the rasterizer for the glyphs of the page.
@@ -193,7 +198,9 @@ pub const Atlas = struct {
         return a.images.map.get(key);
     }
 
-    /// 1024 by 1024 texels of RGBA, 4 bytes each, or empty with no image.
+    /// Rows of 1024 texels of RGBA, 4 bytes each, or empty with no image.
+    /// The page has 1024 rows, and more when a paint needs them
+    /// (`ImagePage.grow`).
     pub fn imagePage(a: *const Atlas) []const u8 {
         return a.images.pixels;
     }
@@ -555,6 +562,7 @@ pub const Atlas = struct {
         a.restarted = false;
         a.glyph_restarted = false;
         a.image_restarted = false;
+        a.images_dropped = 0;
         a.tries = 0;
     }
 
@@ -567,7 +575,9 @@ pub const Atlas = struct {
         a.restarted = false;
         a.touch_all = true;
         a.tries += 1;
-        return a.tries < max_tries;
+        if (a.tries >= max_tries) return false;
+        a.images_dropped = 0;
+        return true;
     }
 
     /// Counts the restarts of both pages (`restarts`).
@@ -584,6 +594,11 @@ pub const Atlas = struct {
 /// The RGBA page of the atlas, with a shelf packer as the coverage page.
 pub const ImagePage = struct {
     pub const page_size = Atlas.page_size;
+    /// The most rows of the page: a side of 4096 is in the limits of each
+    /// GPU that ztk draws on.
+    pub const max_rows = 4 * page_size;
+    const row_bytes = page_size * 4;
+    /// The rows of `page_size` texels, `rowCount` of them.
     pixels: []u8 = &.{},
     /// The rows of `pixels` from the top that are zero or hold images.
     /// A page is zeroed a row at a time as its shelves grow, so the
@@ -595,6 +610,8 @@ pub const ImagePage = struct {
     cursor_x: u32 = 0,
     generation: u32 = 0,
     restarts: u32 = 0,
+    /// Counts the images that found no place in the largest page.
+    refused: u32 = 0,
     pending: std.ArrayListUnmanaged([4]u32) = .empty,
 
     fn deinit(p: *ImagePage, gpa: std.mem.Allocator) void {
@@ -609,6 +626,21 @@ pub const ImagePage = struct {
         p.zeroed = 0;
     }
 
+    /// The rows of the page: 1024, 2048, or 4096, and 0 with no page.
+    pub fn rowCount(p: *const ImagePage) u32 {
+        return @intCast(p.pixels.len / row_bytes);
+    }
+
+    /// Makes the page twice as high until it has `rows` rows. Each image
+    /// keeps its place. False past `max_rows`, or with no memory.
+    fn grow(p: *ImagePage, gpa: std.mem.Allocator, rows: u32) bool {
+        var n = p.rowCount();
+        while (n < rows) n *= 2;
+        if (n > max_rows) return false;
+        p.pixels = gpa.realloc(p.pixels, @as(usize, n) * row_bytes) catch return false;
+        return true;
+    }
+
     /// Starts the page again with no image.
     fn empty(p: *ImagePage) void {
         p.restarts +%= 1;
@@ -618,8 +650,11 @@ pub const ImagePage = struct {
         p.cursor_x = 0;
     }
 
-    /// With `may_restart` false, a part that the page cannot hold gives
-    /// null: the page keeps the images that the paint placed.
+    /// A full page starts again, which drops the images of old frames.
+    /// With `may_restart` false it did so in this paint, and the page
+    /// grows: the paint needs more than the page has (ztk#2573). Null for
+    /// a part that the largest page cannot hold: the page keeps the
+    /// images that the paint placed.
     fn putPart(p: *ImagePage, gpa: std.mem.Allocator, key: u64, width: u32, height: u32, rgba: []const u8, part: [4]u32, may_restart: bool) !?[4]f32 {
         if (p.map.get(key)) |uv| return uv;
         // The part with its border of one texel on each side, from the
@@ -634,10 +669,15 @@ pub const ImagePage = struct {
             p.shelf_h = 0;
             p.cursor_x = 0;
         }
-        if (p.shelf_y + h > page_size) {
-            if (!may_restart) return null;
-            p.empty();
-            return p.putPart(gpa, key, width, height, rgba, part, false);
+        if (p.shelf_y + h > p.rowCount()) {
+            if (may_restart) {
+                p.empty();
+                return p.putPart(gpa, key, width, height, rgba, part, false);
+            }
+            if (!p.grow(gpa, p.shelf_y + h)) {
+                p.refused +%= 1;
+                return null;
+            }
         }
         const x0 = p.cursor_x;
         const y0 = p.shelf_y;
@@ -687,7 +727,7 @@ pub const ImagePage = struct {
     /// One patch with each used row, for a surface that missed a take.
     fn takeAll(p: *ImagePage, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(AtlasPatch)) !void {
         p.pending.clearRetainingCapacity();
-        const rows = @min(p.shelf_y + p.shelf_h, page_size);
+        const rows = @min(p.shelf_y + p.shelf_h, p.rowCount());
         if (p.pixels.len == 0 or rows == 0) return;
         const patch = try p.copy(gpa, .{ 0, 0, page_size, rows });
         out.append(gpa, patch) catch |e| {
@@ -698,7 +738,10 @@ pub const ImagePage = struct {
 
     fn apply(p: *ImagePage, gpa: std.mem.Allocator, patch: AtlasPatch) !void {
         try p.ensure(gpa);
-        zeroRows(p.pixels, &p.zeroed, patch.y + patch.h, page_size * 4);
+        // The page of the UI side grew.
+        const end = @as(u32, patch.y) + patch.h;
+        if (end > p.rowCount() and !p.grow(gpa, end)) return error.OutOfMemory;
+        zeroRows(p.pixels, &p.zeroed, end, page_size * 4);
         const row = @as(usize, patch.w) * 4;
         var y: u32 = 0;
         while (y < patch.h) : (y += 1) {
@@ -743,6 +786,55 @@ test "atlas: an image goes in the image page with a border of its edge" {
     try std.testing.expectEqualSlices(u8, px[4..8], at(copy.imagePage(), 2, 1));
     // An image larger than the page has no place.
     try std.testing.expect((try a.image(8, Atlas.page_size, 1, &.{})) == null);
+}
+
+test "atlas: the image page grows when one paint fills it two times, and its copy grows with it (#2573)" {
+    const gpa = std.testing.allocator;
+    var a = Atlas.init(gpa);
+    defer a.deinit();
+    var copy = Atlas.init(gpa);
+    defer copy.deinit();
+    var px: [250 * 250 * 4]u8 = undefined;
+    // 4 images in a row of the page, and 4 rows in 1024.
+    const put = struct {
+        fn f(at: *Atlas, buf: *[250 * 250 * 4]u8, key: u64) !?[4]f32 {
+            @memset(buf, @intCast(key & 255));
+            return at.image(key, 250, 250, buf);
+        }
+    }.f;
+    // Paints that each hold few images: the page starts again and keeps its size.
+    for (0..6) |p| {
+        a.beginPaint();
+        for (0..10) |k| _ = (try put(&a, &px, p * 10 + k)).?;
+        try std.testing.expectEqual(@as(u32, 1024), a.images.rowCount());
+    }
+    // One paint with 40 images: each has its place.
+    a.beginPaint();
+    var uv: [40][4]f32 = undefined;
+    for (&uv, 100..) |*u, k| u.* = (try put(&a, &px, k)).?;
+    try std.testing.expectEqual(@as(u32, 4096), a.images.rowCount());
+    try std.testing.expect(a.image_restarted);
+    a.beginPaint();
+    for (&uv, 100..) |*u, k| u.* = (try put(&a, &px, k)).?;
+    try std.testing.expect(!a.image_restarted);
+    var patches: std.ArrayListUnmanaged(AtlasPatch) = .empty;
+    defer {
+        for (patches.items) |p| gpa.free(p.bytes);
+        patches.deinit(gpa);
+    }
+    try a.takePatches(gpa, &patches);
+    for (patches.items) |p| try copy.applyPatch(p);
+    for (&uv, 100..) |u, k| for ([_]*Atlas{ &a, &copy }) |at| {
+        const o = (@as(usize, @intFromFloat(u[1])) * Atlas.page_size + @as(usize, @intFromFloat(u[0]))) * 4;
+        try std.testing.expectEqual(@as(u8, @intCast(k & 255)), at.imagePage()[o]);
+    };
+    // The largest page is full: no place, and the page keeps its images.
+    a.beginPaint();
+    var n: usize = 0;
+    while (n < 200) : (n += 1) if (try put(&a, &px, 1000 + n) == null) break;
+    try std.testing.expect(n >= 64 and n < 200);
+    try std.testing.expectEqual(@as(u32, ImagePage.max_rows), a.images.rowCount());
+    try std.testing.expect(a.imageAt(1000 + n - 1) != null);
 }
 
 /// Puts a square glyph of `n` texels under key `glyph` of a font that the
