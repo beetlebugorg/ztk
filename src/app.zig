@@ -2057,6 +2057,24 @@ pub const App = struct {
         }
     }
 
+    /// A widget that was hidden shows again: it goes from the style of
+    /// `@starting-style` to its style once more, as a new widget does (ztk#836).
+    fn startAgain(app: *App, w: *widget.Widget) void {
+        if (!app.styles.has_starting or !w.styled or w.isToplevel()) return;
+        const to = anim.target(app, w).*;
+        if (!to.transition.any()) return;
+        const parent_style: ?*const style_mod.Style = if (w.parent) |p| &p.style else null;
+        var env = app.env;
+        env.starting = true;
+        const first = app.styles.compute(w, null, parent_style, env);
+        // `compute` keeps the variables of the widget: the true style
+        // puts its own back.
+        _ = app.styles.compute(w, null, parent_style, app.env);
+        if (first.eql(&to)) return;
+        anim.start(app, w, &first, &to, app.platform.nowUs()) catch return;
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+    }
+
     /// Delivers Map, Unmap, and Configure events for each widget whose
     /// mapped flag or geometry changed since the last report.
     pub fn reportGeometry(app: *App, w: *widget.Widget) void {
@@ -2094,6 +2112,10 @@ pub const App = struct {
                 @import("widgets/textdebug.zig").windowGone(w);
             }
             w.cfg_mapped = mapped;
+            if (mapped) {
+                if (w.shown_once) app.startAgain(w);
+                w.shown_once = true;
+            }
             var ev: bind.WidgetEvent = .{ .type = if (mapped) .map else .unmap, .widget = w };
             bind.deliver(app, &ev);
             if (!w.alive()) return;
