@@ -86,6 +86,7 @@ layout      src/tests/align.zig
 button      src/widgets/button.zig src/widgets/check.zig src/widgets/badge.zig
 button      src/widgets/label.zig src/widgets/message.zig
 button      src/tests/button.zig src/tests/check.zig src/tests/badge.zig
+button      src/tests/label_spans.zig
 
 scale       src/widgets/scale.zig src/widgets/scrollbar.zig
 scale       src/widgets/paned.zig

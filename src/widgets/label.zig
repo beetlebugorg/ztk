@@ -60,6 +60,8 @@ pub const specs = [_]Spec{
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
     .{ .name = "-state", .db_name = "state", .db_class = "State", .type = .state, .default = "normal", .words = &state_words },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "0" },
+    // ztk: parts of the text in the look of a CSS part (ztk#631).
+    .{ .name = "-spans", .db_name = "spans", .db_class = "Spans", .type = .string, .allow_empty = true, .extra = true, .check = checkSpans },
     .{ .name = "-text", .db_name = "text", .db_class = "Text", .type = .string, .allow_empty = true },
     // Tk 9.1: the turn of the text in degrees, anticlockwise.
     .{ .name = "-textangle", .db_name = "textangle", .db_class = "Angle", .type = .double, .default = "0.0", .extra = true, .listed9 = true },
@@ -479,7 +481,9 @@ pub fn textAngle(w: *const Widget) f64 {
 pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const style_mod.Style, anchor: options.Anchor, justify: options.Justify, photo: ?*const image_mod.Photo) !void {
     const cs = contentSize(w, st);
     const shown_text = wrapped(w, st);
-    if (!cs.show_image) return paint.labelSized(w, b, rect, shown_text.text, shown_text.size, st, anchor, justify, paint.underlineOf(w));
+    var span_buf: [max_spans]paint.TextSpan = undefined;
+    const spans = spansOf(w, st, shown_text.text, &span_buf);
+    if (!cs.show_image) return paint.labelSpans(w, b, rect, shown_text.text, shown_text.size, st, anchor, justify, paint.underlineOf(w), spans);
     const blk = anchored(rect, cs.all, anchor);
     const c = compoundOf(w);
     var img_at: geom.Rect = .{ .x = blk.x + @divTrunc(blk.w - cs.img.w, 2), .y = blk.y + @divTrunc(blk.h - cs.img.h, 2), .w = cs.img.w, .h = cs.img.h };
@@ -506,7 +510,93 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
     if (photo) |ph| {
         try drawImage(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
     } else if (bitmapOf(w)) |bm| try drawBitmap(b, bm, img_at.x, img_at.y, st.color, st.opacity);
-    if (cs.show_text) try paint.labelSized(w, b, txt_at, shown_text.text, shown_text.size, st, .center, justify, paint.underlineOf(w));
+    if (cs.show_text) try paint.labelSpans(w, b, txt_at, shown_text.text, shown_text.size, st, .center, justify, paint.underlineOf(w), spans);
+}
+
+/// The most spans that a label draws; the rest draw as plain text.
+pub const max_spans = 64;
+
+/// The words of a value of `-spans` as a Tcl list, in `a`, or null when
+/// the value is not a list of groups of a start, an end, and a part.
+fn spanWords(a: std.mem.Allocator, value: []const u8) ?[]const ztcl.Value {
+    const words = ztcl.value.parseList(a, value) catch return null;
+    if (words.len % 3 != 0) return null;
+    for (words, 0..) |v, n| {
+        const word = v.str;
+        const ok = if (n % 3 == 2) partName(word) else if (std.fmt.parseInt(i64, std.mem.trim(u8, word, " \t"), 10)) |x| x >= 0 else |_| false;
+        if (!ok) return null;
+    }
+    return words;
+}
+
+/// Checks a value of `-spans`: a list of groups of three words, a start,
+/// an end, and the name of a part.
+pub fn checkSpans(w: *const Widget, it: *ztcl.Interp, value: []const u8) ztcl.Error!void {
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    if (spanWords(arena.allocator(), value) == null) return it.failCode("TK VALUE SPANS", "bad span list \"{s}\": must be start end part ?start end part ...?", .{value});
+}
+
+/// Whether `word` is the name of a CSS part: letters, digits, `-`, and `_`.
+fn partName(word: []const u8) bool {
+    if (word.len == 0 or std.ascii.isDigit(word[0])) return false;
+    for (word) |c| if (!(std.ascii.isAlphanumeric(c) or c == '-' or c == '_')) return false;
+    return true;
+}
+
+/// The index in `shown` of the code point `k` of `orig`, where `shown` is
+/// `orig` with line breaks put in and the spaces at a break taken out
+/// (`paint.wrapText`). A code point that went away maps to the next one
+/// that stays.
+fn shownIndex(orig: []const u8, shown: []const u8, k: i64) i64 {
+    if (orig.ptr == shown.ptr) return k;
+    var o: usize = 0;
+    var s: usize = 0;
+    var n: i64 = 0;
+    var out: i64 = 0;
+    while (n < k and o < orig.len) {
+        const ol = std.unicode.utf8ByteSequenceLength(orig[o]) catch 1;
+        if (s < shown.len and std.mem.eql(u8, orig[o..@min(o + ol, orig.len)], shown[s..@min(s + ol, shown.len)])) {
+            s += ol;
+            out += 1;
+            o += ol;
+            n += 1;
+        } else if (s < shown.len and shown[s] == '\n') {
+            s += 1;
+            out += 1;
+        } else {
+            o += ol;
+            n += 1;
+        }
+    }
+    // A break that the wrap put in before code point k.
+    while (s < shown.len and shown[s] == '\n' and (o >= orig.len or orig[o] != '\n')) {
+        s += 1;
+        out += 1;
+    }
+    return out +| (k - n);
+}
+
+/// The spans of `-spans` of `w` on the text `shown`, each with the style
+/// of its part on the style `st` of the label. A class with no `-spans`
+/// has none.
+pub fn spansOf(w: *Widget, st: *const style_mod.Style, shown: []const u8, buf: []paint.TextSpan) []const paint.TextSpan {
+    const slot = options.maybe(w, "-spans") orelse return &.{};
+    if (slot.text.len == 0) return &.{};
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const words = spanWords(arena.allocator(), slot.text) orelse return &.{};
+    const orig = text(w);
+    var n: usize = 0;
+    var k: usize = 0;
+    while (k + 3 <= words.len and n < buf.len) : (k += 3) {
+        const start = std.fmt.parseInt(i64, std.mem.trim(u8, words[k].str, " \t"), 10) catch continue;
+        const end = std.fmt.parseInt(i64, std.mem.trim(u8, words[k + 1].str, " \t"), 10) catch continue;
+        if (end <= start) continue;
+        buf[n] = .{ .start = shownIndex(orig, shown, start), .end = shownIndex(orig, shown, end), .style = w.app.styles.compute(w, words[k + 2].str, st, w.app.env) };
+        n += 1;
+    }
+    return buf[0..n];
 }
 
 /// The text of the widget with a line break where a line gets longer

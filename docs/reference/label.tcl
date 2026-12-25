@@ -395,6 +395,23 @@ command label {
         } groove
         error {label .re2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
     }
+    option -spans {
+        value LIST
+        type {span list}
+        default {}
+        dbname spans
+        dbclass Spans
+        summary {Parts of the text in the look of a CSS part, as the matched letters of a search.}
+        description {
+            LIST has groups of three words: START, END, and PART. The characters from index START up to END, not including END, take the color, the background, and the `text-decoration` of the CSS part PART of the label, as `Label::PART` or `.myclass::PART` in `ztk::style add`. LIST is a Tcl list. The indexes count code points from 0 across the lines, as `-underline` counts, and follow a wrap of `-wraplength`. A span starts and ends at the edges of whole grapheme clusters, and a span in text from right to left covers the places of its characters. The spans stay when the text changes. A span with an end at or before its start draws nothing, a span past the end of the text is cut at the end, a span stops before the ellipsis of `text-overflow: ellipsis`, and spans past the first 64 draw nothing. A part with no rule draws in the style of the label. A font in the rule has no effect, so the size of the label stays the same. A later span draws over an earlier one where they overlap. A line with a tab draws no span. A disabled label keeps the colors of its spans: a rule as `Label::hit:disabled` gives them another look. Tk lacks this option: ztk adds it.
+        }
+        example {
+            ztk::style add {Label::hit {color: #b91c1c; background: #fef08a}}
+            label .sp -text "Find the match" -spans {9 14 hit}
+            .sp cget -spans
+        } {9 14 hit}
+        error {label .sp2 -spans {0 4}} {bad span list "0 4": must be start end part ?start end part ...?} {TK VALUE SPANS}
+    }
     option -state {
         look {normal disabled} -with {-text Name}
         value STATE
