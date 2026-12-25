@@ -589,3 +589,47 @@ test "anim2: the animations of a widget end with it" {
     try h.update();
     try t.expectEqualStrings("1", try h.eval("expr {[ztk::animate info] eq $id}"));
 }
+
+test "ztk::animate next runs a script one time at the next frame, with the time of the frame" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 40 -height 40; place .f -x 0 -y 0; update; ztk::clock set 1000; update");
+    // Nothing runs before the frame, and one call is one run.
+    _ = try h.eval("set got {}; set id [ztk::animate next {lappend got}]");
+    try t.expectEqualStrings("anim#", (try h.eval("set id"))[0..5]);
+    try t.expectEqualStrings("1 {-target {} -state waiting -elapsed 0}", try h.eval("list [expr {$id in [ztk::animate info]}] [ztk::animate info $id]"));
+    try t.expectEqualStrings("", try h.eval("set got"));
+    try t.expectEqualStrings("1000", try h.eval("update; set got"));
+    try t.expectEqualStrings("1000 {}", try h.eval("ztk::clock set 1016; update; list $got [ztk::animate info]"));
+    // What the script places is in the picture of the same frame, and a
+    // script that asks again runs once for each frame of the clock.
+    _ = try h.eval(
+        \\set got {}
+        \\proc step {t} {
+        \\    lappend ::got $t
+        \\    place .f -x [expr {($t - 2000) / 2}] -y 0
+        \\    if {$t < 2032} { set ::id [ztk::animate next step] }
+        \\}
+        \\ztk::clock set 2000
+        \\ztk::animate next step
+        \\update
+    );
+    try t.expectEqualStrings("2000 0", try h.eval("list $got [winfo x .f]"));
+    // The clock stands: an update makes no second run.
+    try t.expectEqualStrings("2000", try h.eval("update; update; set got"));
+    try t.expectEqualStrings("2000 2016 8", try h.eval("ztk::clock set 2016; update; list {*}$got [winfo x .f]"));
+    try t.expectEqualStrings("2000 2016 2032 16", try h.eval("ztk::clock set 2032; update; list {*}$got [winfo x .f]"));
+    try t.expectEqualStrings("2000 2016 2032", try h.eval("ztk::clock set 2048; update; set got"));
+    // Cancel before the frame, and from a script of the same frame.
+    _ = try h.eval("set got {}; set a [ztk::animate next {lappend got a}]; ztk::animate cancel $a; ztk::clock set 3000; update");
+    try t.expectEqualStrings("", try h.eval("set got"));
+    _ = try h.eval("set b [ztk::animate next {ztk::animate cancel $c; lappend got b}]; set c [ztk::animate next {lappend got c}]; ztk::clock set 3016; update");
+    try t.expectEqualStrings("b 3016", try h.eval("set got"));
+    // An error goes to bgerror, and the next script still runs.
+    _ = try h.eval("set got {}; set err {}; interp bgerror {} {apply {{m o} {lappend ::err $m}}}; ztk::animate next {error boom;#}; ztk::animate next {lappend got ok}; ztk::clock set 3032; update");
+    try t.expectEqualStrings("ok 3032 boom", try h.eval("update; list {*}$got {*}$err"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::animate next script\"", try h.evalError("ztk::animate next"));
+    // A script that waits when the app ends is freed (the test allocator checks).
+    _ = try h.eval("ztk::animate next {lappend got never}");
+}
