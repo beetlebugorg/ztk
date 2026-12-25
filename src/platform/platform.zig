@@ -140,6 +140,8 @@ pub const AccessNode = struct {
     /// The role of the widget class, such as `button` or `check box`.
     role: []const u8,
     name: []const u8,
+    /// More words about the widget (`ztk::accessible -description`).
+    description: []const u8 = "",
     /// The rectangle in logical pixels of the window.
     rect: geom.Rect,
     /// The index of the parent in the list, or null for the window.
@@ -165,7 +167,7 @@ pub const AccessTree = struct {
     ctx: *anyopaque,
     call: *const fn (ctx: *anyopaque, w: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(AccessNode)) void,
     /// Does the main action of the node `id` of `w`: the press of a
-    /// button, a check box, or a radio button. False when the window has
+    /// button, a check box, a radio button, or a line of a menu. False when the window has
     /// no such node or the node has no action.
     act: ?*const fn (ctx: *anyopaque, w: *Window, id: u64) bool = null,
     /// The text value of the node `id` of `w`, in memory of `gpa`: the

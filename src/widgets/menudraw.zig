@@ -45,6 +45,7 @@ const loop_mod = @import("../loop.zig");
 const style_mod = @import("../style.zig");
 const menu = @import("menu.zig");
 const menupop = @import("menupop.zig");
+const a11y = @import("../a11y.zig");
 const titlebar = @import("../titlebar.zig");
 const options = @import("../options.zig");
 const App = @import("../app.zig").App;
@@ -118,7 +119,7 @@ pub fn size(w: *Widget) geom.Size {
 }
 
 /// The toplevel that shows the chain.
-fn shownTop(w: *Widget) *Widget {
+pub fn shownTop(w: *Widget) *Widget {
     if (w.app.menu_top) |t| if (t.alive()) return t;
     return w.toplevel();
 }
@@ -225,6 +226,19 @@ pub fn post(w: *Widget) void {
     app.grab = .{ .widget = w, .global = false };
     repaint(w);
     menupop.sync(app);
+    tellFocus(w);
+}
+
+/// The screen readers follow the keys: to the active line of the menu `w`,
+/// or to the menu while no line is active.
+pub fn tellFocus(w: *Widget) void {
+    const app = w.app;
+    // The system tells of its own menus.
+    if (app.platform.hasNativeMenus()) return;
+    const win = app.winOf(shownTop(w)) orelse return;
+    const d = menu.data(w);
+    const on = d.active >= 0 and d.active < d.entries.items.len;
+    app.platform.accessFocus(win, if (on) a11y.lineId(w, &d.entries.items[@intCast(d.active)]) else a11y.idOf(w.path));
 }
 
 /// Opens the cascade of an entry, or closes the open cascade when the
@@ -299,10 +313,13 @@ pub fn unpost(w: *Widget) void {
     if (app.menu_root == w) return unpostAll(app);
     // A cascade in the chain: its parent menu loses the open cascade.
     var list: [max_depth]*Widget = undefined;
+    var from: ?*Widget = null;
     for (chain(app, &list)) |x| if (cascadeOf(x) == w) {
         menu.data(x).cascade = -1;
+        from = x;
     };
     unpostChain(w);
+    if (from) |x| tellFocus(x);
 }
 
 /// A menu of a closed chain during its close move.
@@ -378,6 +395,10 @@ pub fn unpostAll(app: *App) void {
     if (app.grab.widget == r) app.grab.widget = null;
     if (r.alive()) unpostChain(r);
     menupop.sync(app);
+    // The keys go back to the widget with the focus.
+    if (app.focus.window_focused) if (app.focus.current) |c| if (c.alive()) {
+        if (app.winOf(c.toplevel())) |win| app.platform.accessFocus(win, a11y.idOf(c.path));
+    };
 }
 
 /// Removes a menu that is going away from the chain.
@@ -858,6 +879,21 @@ fn choose(w: *Widget, index: i64) ztcl.Error!void {
     }
     unpostAll(app);
     _ = try menu.invoke(w, index);
+}
+
+/// The press of a screen reader on an entry of the bar or of a posted
+/// menu of the window of `top`, as a click. False for an entry with no action.
+pub fn press(w: *Widget, top: *Widget, index: i64) ztcl.Error!bool {
+    const app = w.app;
+    const d = menu.data(w);
+    if (index < 0 or index >= d.entries.items.len or !d.entries.items[@intCast(index)].usable()) return false;
+    if (!d.is_bar) {
+        try choose(w, index);
+        return true;
+    }
+    if (app.menu_root == w) try barSelect(w, index) else try startBar(w, top, index);
+    if (cascadeOf(w)) |sub| select(sub, firstUsable(sub, 0, 1));
+    return true;
 }
 
 /// The next usable entry from `from` in the direction `step`, with a wrap, or -1.

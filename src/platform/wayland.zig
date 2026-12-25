@@ -231,6 +231,9 @@ const Pop = struct {
     parent_margin: geom.Insets,
     /// The popup that this one opened from. A popup of a toplevel has none.
     parent: ?*Pop = null,
+    /// True with the grab of the seat. The popup of a popup may ask for a
+    /// grab only when its parent has it.
+    grabbed: bool = false,
     configured: bool = false,
     frame_cb: u32 = 0,
     bufs: [3]?*Buf = .{ null, null, null },
@@ -790,7 +793,14 @@ pub const Wayland = struct {
         if (@as(isize, @bitCast(r)) <= 0) return false;
         drainFd(w.wake_ui[0]);
         if (pfd[2].fd >= 0 and pfd[2].revents != 0) w.onBus();
-        if (pfd[3].fd >= 0 and pfd[3].revents != 0) if (w.a11y) |b| b.onReadable();
+        if (pfd[3].fd >= 0 and pfd[3].revents != 0) if (w.a11y) |b| {
+            // The press of a screen reader has no serial of an input. A menu
+            // that it posts asks for no grab: with the serial of an old key,
+            // the compositor closes the menu at once.
+            const serial = @atomicRmw(u32, &w.press_serial, .Xchg, 0, .acq_rel);
+            defer _ = @cmpxchgStrong(u32, &w.press_serial, 0, serial, .acq_rel, .acquire);
+            b.onReadable();
+        };
         if (pfd[4].fd >= 0 and pfd[4].revents != 0) w.onShortcuts(true);
         if (pfd[0].revents & (linux.POLL.IN | linux.POLL.HUP | linux.POLL.ERR) == 0) return false;
         const got = try w.conn.read();
@@ -3487,7 +3497,10 @@ pub const Wayland = struct {
         win.impl = p;
         w.req(xs, 3, .{ m.left, m.top, bw, bh });
         const serial = @atomicLoad(u32, &w.press_serial, .acquire);
-        if (opt.grab and serial != 0 and w.seat != 0) w.req(xp, 1, .{ w.seat, serial });
+        if (opt.grab and serial != 0 and w.seat != 0 and (p.parent == null or p.parent.?.grabbed)) {
+            w.req(xp, 1, .{ w.seat, serial });
+            p.grabbed = true;
+        }
         if (w.viewporter != 0) {
             p.viewport = try w.new(I.viewport, .main, 0);
             w.req(w.viewporter, 1, .{ p.viewport, surface });

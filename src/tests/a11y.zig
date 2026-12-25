@@ -425,3 +425,130 @@ test "a11y: the texts that ztk::accessible gave stay the same after a new one is
         \\dict get $before -name
     ));
 }
+
+/// The node with the name `name`, or an error.
+fn named(nodes: []const a11y.Node, name: []const u8) !a11y.Node {
+    return nodes[find(nodes, name) orelse return error.NoNode];
+}
+
+test "a11y: the node of a widget has the text of -description" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\button .a -text Connect; button .b -text Close
+        \\pack .a .b
+        \\ztk::accessible .a -description "Not connected"
+        \\update
+    );
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    try t.expectEqualStrings("Not connected", (try named(nodes.items, "Connect")).description);
+    try t.expectEqualStrings("", (try named(nodes.items, "Close")).description);
+}
+
+test "a11y: a frame with the role of a control gets the click of a press" {
+    const App = @import("../app.zig").App;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set ::got {}
+        \\foreach w {.ship .gone .plain} {
+        \\    frame $w -width 40 -height 20
+        \\    pack $w
+        \\    bind $w <Button-1> {lappend ::got press%W %x %y}
+        \\    bind $w <ButtonRelease-1> {lappend ::got release%W}
+        \\}
+        \\bind .ship <Enter> {lappend ::got in}
+        \\bind .ship <Leave> {lappend ::got out}
+        \\ztk::accessible .ship -name Alma -role button
+        \\ztk::accessible .gone -name Gone -role "check box"
+        \\bind .gone <Button-1> {lappend ::got gone; destroy .gone}
+        \\update
+    );
+    const win = h.app.window.?;
+    try t.expect(App.accessAct(h.app, win, a11y.idOf(".ship")));
+    try t.expectEqualStrings("in press.ship 20 10 release.ship out", try h.eval("set ::got"));
+    // A script of the press can destroy the widget.
+    _ = try h.eval("set ::got {}");
+    try t.expect(App.accessAct(h.app, win, a11y.idOf(".gone")));
+    try t.expectEqualStrings("gone", try h.eval("set ::got"));
+    // A frame with no role of a control has no press.
+    try t.expect(!App.accessAct(h.app, win, a11y.idOf(".plain")));
+    try t.expectEqualStrings("gone", try h.eval("set ::got"));
+}
+
+test "a11y: the lines of a drawn menu are nodes with a role, a state, and a press" {
+    const App = @import("../app.zig").App;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x240
+        \\set ::ran {}
+        \\menu .bar -tearoff 0
+        \\menu .bar.file -tearoff 1
+        \\.bar.file add command -label Open -accelerator Ctrl+O -command {lappend ::ran open}
+        \\.bar.file add checkbutton -label Grid -variable ::grid
+        \\.bar.file add separator
+        \\.bar.file add command -label Locked -state disabled -command {lappend ::ran locked}
+        \\.bar add cascade -label File -menu .bar.file
+        \\. configure -menu .bar
+        \\button .b -text Go
+        \\pack .b
+        \\set ::grid 1
+        \\update
+        \\focus -force .b
+        \\update
+    );
+    const root = h.app.root.?;
+    const win = h.app.window.?;
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    // A closed menu bar shows its own entries only.
+    try a11y.collect(t.allocator, root, &nodes);
+    const file = try named(nodes.items, "File");
+    try t.expectEqualStrings("menu", file.role);
+    try t.expectEqualStrings("menu bar", nodes.items[file.parent.?].role);
+    try t.expect(find(nodes.items, "Open") == null);
+    try t.expect((try named(nodes.items, "Go")).focused);
+    // A press on File opens it, and its first line has the focus.
+    try t.expect(App.accessAct(h.app, win, file.id));
+    try h.update();
+    nodes.clearRetainingCapacity();
+    try a11y.collect(t.allocator, root, &nodes);
+    const open = try named(nodes.items, "Open");
+    try t.expectEqualStrings("menu item", open.role);
+    try t.expectEqualStrings("Ctrl+O", open.description);
+    try t.expectEqual(file.id, nodes.items[open.parent.?].id);
+    try t.expect(open.focused and !(try named(nodes.items, "Go")).focused);
+    const grid = try named(nodes.items, "Grid");
+    try t.expectEqualStrings("check menu item", grid.role);
+    try t.expect(grid.selected and !grid.focused);
+    try t.expect(open.rect.h > 0 and grid.rect.y == open.rect.y + open.rect.h);
+    const locked = try named(nodes.items, "Locked");
+    try t.expect(locked.disabled);
+    // The arrow moves the focus, and there is one focus.
+    _ = try h.eval("ztk::inject . key Down; update");
+    nodes.clearRetainingCapacity();
+    try a11y.collect(t.allocator, root, &nodes);
+    try t.expect((try named(nodes.items, "Grid")).focused);
+    var focused: u32 = 0;
+    for (nodes.items) |n| focused += @intFromBool(n.focused);
+    try t.expectEqual(@as(u32, 1), focused);
+    // A disabled line has no press. The press of a line runs it and closes the menu.
+    try t.expect(!App.accessAct(h.app, win, locked.id));
+    try t.expect(App.accessAct(h.app, win, open.id));
+    try h.update();
+    try t.expectEqualStrings("open", try h.eval("set ::ran"));
+    try t.expect(!App.accessAct(h.app, win, open.id));
+    // A posted menu is a popup menu of the window.
+    _ = try h.eval("tk_popup .bar.file 20 60; update");
+    nodes.clearRetainingCapacity();
+    try a11y.collect(t.allocator, root, &nodes);
+    const line = try named(nodes.items, "Open");
+    try t.expectEqualStrings("popup menu", nodes.items[line.parent.?].role);
+    _ = try h.eval(".bar.file unpost; update");
+}

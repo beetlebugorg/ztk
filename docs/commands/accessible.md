@@ -14,8 +14,8 @@ ztk::accessible PATHNAME ?-name TEXT? ?-description TEXT? ?-role ROLE? ?-live of
 |---|---|---|---|
 | `PATHNAME` | widget path | | The widget. |
 | `-name` | text | the text of the widget | The name that a screen reader says. Give it to a widget with no text, such as a button with only an icon. An empty text gives the text of the widget again. A widget with no text, such as an entry or a scale with no `-label`, takes the text of the label to its left on its row, or of the label above it, in the same parent. |
-| `-description` | text | empty | More words about the widget, such as what a click does. |
-| `-role` | text | the role of the class | The role that a screen reader says, such as `button` or `label`. The role `status` makes a polite live region, and `alert` an assertive one. An empty text gives the role of the class again. |
+| `-description` | text | empty | More words about the widget, such as what a click does or its state. The screen reader says them after the name and the role. |
+| `-role` | text | the role of the class | The role that a screen reader says, such as `button` or `label`. The role `status` makes a polite live region, and `alert` an assertive one. An empty text gives the role of the class again. With the role `button`, `check box`, or `radio button`, a press of the screen reader on a widget with no `invoke`, such as a frame, sends it a click: `<Enter>`, `<ButtonPress-1>`, and `<ButtonRelease-1>` in its middle. |
 | `-live` | `off`, `polite`, or `assertive` | from the role | Makes the widget a live region, or stops it. |
 
 With no option, the command gives a dict of `-name`, `-description`, `-role`, and `-live`. `-role` is the role of the class when none was set, and `-live` is the politeness that the role gives when `-live` was not set.
@@ -39,12 +39,16 @@ ztk::accessible .status -role status
 
 | Subcommand | Description |
 |---|---|
-| `tk accessible set_acc_KEY PATHNAME VALUE` | Sets a text. KEY is `name`, `description`, `role`, `value`, `state`, `action`, or `help`. The name and the role go to the screen reader. `set_acc_role PATHNAME status` makes a live region, as `-role status`. |
+| `tk accessible set_acc_KEY PATHNAME VALUE` | Sets a text. KEY is `name`, `description`, `role`, `value`, `state`, `action`, or `help`. The name, the description, and the role go to the screen reader. `set_acc_role PATHNAME status` makes a live region, as `-role status`. |
 | `tk accessible get_acc_KEY PATHNAME` | Gives a text. |
 | `tk accessible add_acc_object PATHNAME` | Checks the path. ztk adds each widget to the tree of the screen reader itself. |
 | `tk accessible emit_focus_change PATHNAME` | Checks the path. ztk tells the screen reader about each change itself. |
 | `tk accessible emit_selection_change PATHNAME` | Checks the path. ztk tells the screen reader about each change itself. |
 | `tk accessible check_screenreader` | 1 when the backend gives the tree to a screen reader, else 0. |
+
+### Menus
+
+A menu that ztk draws needs no `ztk::accessible`. The menu bar, a posted menu, and each line of them are in the tree of the screen reader: the label is the name of a line, and the accelerator is its description. The screen reader follows the active line, and its press on a line does what a click does.
 
 ## Return value
 

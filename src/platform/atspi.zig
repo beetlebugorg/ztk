@@ -15,6 +15,7 @@
 //! widgets. The path of a node has the index of its window and its id,
 //! `/org/a11y/atspi/accessible/K_ID` (ID in hex), so it stays the same
 //! while the widget lives. A node that is gone gives the state `defunct`.
+//! A line of a drawn menu is a node too, below its menu.
 //!
 //! Each node has the interfaces `Accessible` and `Component`. A node with
 //! a main action (a button, a check box, a radio button) has `Action`,
@@ -60,6 +61,11 @@ pub fn roleNumber(role: []const u8, password: bool) u32 {
         .{ "text area", 61 }, // text
         .{ "listbox", 31 }, // list
         .{ "menu", 33 },
+        .{ "menu bar", 34 },
+        .{ "menu item", 35 },
+        .{ "check menu item", 8 },
+        .{ "radio menu item", 45 },
+        .{ "popup menu", 41 },
         .{ "progress bar", 42 },
         .{ "radio button", 44 },
         .{ "scroll bar", 48 },
@@ -93,6 +99,11 @@ fn roleName(n: u32) []const u8 {
         61 => "text",
         31 => "list",
         33 => "menu",
+        34 => "menu bar",
+        35 => "menu item",
+        8 => "check menu item",
+        45 => "radio menu item",
+        41 => "popup menu",
         42 => "progress bar",
         44 => "radio button",
         48 => "scroll bar",
@@ -130,13 +141,15 @@ const State = struct {
 };
 
 fn focusableRole(role: []const u8) bool {
-    const no = [_][]const u8{ "window", "label", "group", "separator", "progress bar", "scroll bar", "canvas" };
+    const no = [_][]const u8{ "window", "label", "group", "separator", "progress bar", "scroll bar", "canvas", "menu bar" };
     for (no) |r| if (std.mem.eql(u8, r, role)) return false;
     return true;
 }
 
 fn hasAction(role: []const u8) bool {
-    return std.mem.eql(u8, role, "button") or std.mem.eql(u8, role, "check box") or std.mem.eql(u8, role, "radio button");
+    const yes = [_][]const u8{ "button", "check box", "radio button", "menu", "menu item", "check menu item", "radio menu item" };
+    for (yes) |r| if (std.mem.eql(u8, r, role)) return true;
+    return false;
 }
 
 /// The two words of `GetState` for a node.
@@ -158,7 +171,10 @@ pub fn stateBits(node: plat.AccessNode, active: bool, editable: ?bool) [2]u32 {
         if (active) set(&bits, State.active);
     } else if (focusableRole(role)) set(&bits, State.focusable);
     if (node.focused) set(&bits, State.focused);
-    if (std.mem.eql(u8, role, "check box") or std.mem.eql(u8, role, "radio button")) {
+    const checks = [_][]const u8{ "check box", "radio button", "check menu item", "radio menu item" };
+    if (for (checks) |r| {
+        if (std.mem.eql(u8, r, role)) break true;
+    } else false) {
         if (node.selected) set(&bits, State.checked);
     } else if (node.selected) {
         set(&bits, State.selectable);
@@ -810,7 +826,10 @@ pub const Bridge = struct {
         if (eq(prop, "Name")) {
             w.variant("s");
             w.string(if (node.parent == null and node.name.len == 0) b.frameTitle(k) else node.name);
-        } else if (eq(prop, "Description") or eq(prop, "AccessibleId") or eq(prop, "HelpText")) {
+        } else if (eq(prop, "Description")) {
+            w.variant("s");
+            w.string(node.description);
+        } else if (eq(prop, "AccessibleId") or eq(prop, "HelpText")) {
             w.variant("s");
             w.string("");
         } else if (eq(prop, "Locale")) {
@@ -933,6 +952,9 @@ test "atspi: the roles and the states of nodes" {
     try t.expectEqual(@as(u32, 79), roleNumber("text field", false));
     try t.expectEqual(@as(u32, 40), roleNumber("text field", true));
     try t.expectEqual(@as(u32, 67), roleNumber("gauge", false));
+    try t.expectEqual(@as(u32, 34), roleNumber("menu bar", false));
+    try t.expectEqual(@as(u32, 35), roleNumber("menu item", false));
+    try t.expect(hasAction("menu item") and !hasAction("popup menu"));
     const box: plat.AccessNode = .{ .id = 1, .role = "check box", .name = "Wrap", .rect = .{}, .parent = 0, .selected = true, .focused = true };
     const s = stateBits(box, false, null);
     const bit = struct {
@@ -985,7 +1007,7 @@ const FakeCore = struct {
 
     fn nodes(_: *anyopaque, _: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(plat.AccessNode)) void {
         out.append(gpa, .{ .id = 1, .role = "window", .name = "", .rect = .{ .w = 200, .h = 100 }, .parent = null }) catch {};
-        out.append(gpa, .{ .id = 2, .role = "button", .name = "Save", .rect = .{ .x = 10, .y = 10, .w = 60, .h = 24 }, .parent = 0 }) catch {};
+        out.append(gpa, .{ .id = 2, .role = "button", .name = "Save", .description = "Writes the notes", .rect = .{ .x = 10, .y = 10, .w = 60, .h = 24 }, .parent = 0 }) catch {};
         out.append(gpa, .{ .id = 3, .role = "text field", .name = "", .rect = .{ .x = 10, .y = 40, .w = 120, .h = 24 }, .parent = 0, .focused = true }) catch {};
         out.append(gpa, .{ .id = 4, .role = "status", .name = "Saved", .rect = .{ .x = 10, .y = 70, .w = 120, .h = 20 }, .parent = 0, .live = .polite }) catch {};
     }
@@ -1053,6 +1075,17 @@ test "atspi: the bridge answers the calls of a screen reader" {
     var rn = name.reader();
     try t.expectEqualStrings("s", try rn.signature());
     try t.expectEqualStrings("Notes", try rn.string());
+
+    // The button gives its description.
+    var wd: dbus.Writer = .{ .gpa = t.allocator };
+    defer wd.deinit();
+    wd.string("org.a11y.atspi.Accessible");
+    wd.string("Description");
+    const desc = try ask(&client, &server, "/org/a11y/atspi/accessible/0_2", "org.freedesktop.DBus.Properties", "Get", "ss", try wd.bytes());
+    defer desc.deinit(t.allocator);
+    var rdesc = desc.reader();
+    try t.expectEqualStrings("s", try rdesc.signature());
+    try t.expectEqualStrings("Writes the notes", try rdesc.string());
 
     // The button is a push button, and its action presses it.
     const role = try ask(&client, &server, "/org/a11y/atspi/accessible/0_2", "org.a11y.atspi.Accessible", "GetRole", "", "");
