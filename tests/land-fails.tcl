@@ -365,14 +365,33 @@ file mkdir [file join $zc h.old-$gone x]
 land::emptyManifests $zc
 check "emptyManifests: the old h/ of one that stopped goes" [glob -nocomplain -tails -directory $zc h.old-*] {}
 
-# The full run of a pass: one branch with -handoff, none with -only fast.
+# The full run of a pass: each branch, and none with -only fast. A job of
+# a workflow (-handoff) stops after the first branch that had a check: a
+# branch refused before its checks (land::landable) lets the next one go.
 set o [dict create only "" limit 0]
 set ::land::handoff ""
 check "pickFull: a stack on a host" [land::pickFull {x y z} $o] {x y z}
 set ::land::handoff /tmp/h
-check "pickFull: one branch in a job" [land::pickFull {x y z} $o] {x}
+check "pickFull: each branch in a job too" [land::pickFull {x y z} $o] {x y z}
 check "pickFull: none with -only fast" [land::pickFull {x y z} [dict replace $o only fast]] {}
+rename land::stack land::realStack
+proc land::stack {items o {mode full}} {
+    lappend ::stacked [lindex $items 0]
+    if {[lindex $items 0] in $::refusedEarly} {set ::land::early 1}
+}
+set ::land::stop 0
+set ::stacked {}; set ::refusedEarly {x}
+land::fullRun {x y z} $o
+check "fullRun: in a job, a refusal before the checks lets the next branch go" $::stacked {x y}
+set ::stacked {}; set ::refusedEarly {}
+land::fullRun {x y z} $o
+check "fullRun: in a job, the first branch with a check ends the pass" $::stacked {x}
 set ::land::handoff ""
+set ::stacked {}
+land::fullRun {x y z} $o
+check "fullRun: on a host, each branch" $::stacked {x y z}
+rename land::stack {}
+rename land::realStack land::stack
 
 file delete -force $dir
 if {$bad} {exit 1}
