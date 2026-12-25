@@ -671,3 +671,20 @@ test "a11y: a grab of the keyboard says no focus, and a new widget of the same p
     _ = try h.eval("destroy .e; pack [entry .e]; focus .e; update");
     try t.expectEqual(start + 2, Ear.said);
 }
+
+test "a11y: a focus that moves during a grab of the keyboard is said at its end" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var vt = h.app.platform.vtable.*;
+    vt.accessFocus = Ear.accessFocus;
+    h.app.platform.vtable = &vt;
+    _ = try h.eval("pack [entry .e] [entry .f]; update; focus -force .e; update");
+    const start = Ear.said;
+    h.head.push(.{ .focus = .{ .window = h.win, .focused = false, .grab = true } });
+    _ = try h.eval("update; focus .f; update");
+    h.head.push(.{ .focus = .{ .window = h.win, .focused = true, .grab = true } });
+    _ = try h.eval("update");
+    try t.expectEqualStrings(".f", try h.eval("focus"));
+    try t.expectEqual(start + 1, Ear.said);
+}
