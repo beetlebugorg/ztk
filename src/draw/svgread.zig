@@ -36,7 +36,9 @@
 //! `use` walks the bytes of the element of its `href` again, under its
 //! own style, its transform, and a move by its `x` and `y`; for a
 //! `symbol`, the children of the symbol. A chain of `use` is followed
-//! to a depth of 8, so a loop ends.
+//! to a depth of 8, so a loop ends. The elements that `use` walks again
+//! can be many times the document, so they share a limit of `max_use`
+//! bytes: a document past it is an error.
 //!
 //! Each item keeps the name of its layer of Inkscape, or an empty name.
 //!
@@ -160,6 +162,11 @@ pub const Doc = struct {
 
 pub const Error = error{ OutOfMemory, BadImage };
 
+/// The most bytes of the document that all its `use` elements walk again.
+/// Eight groups that each draw the group before 100 times are 20 KB of
+/// text and 100^8 shapes.
+const max_use = 16 << 20;
+
 const Ctx = struct {
     gpa: std.mem.Allocator,
     out: std.ArrayListUnmanaged(Item) = .empty,
@@ -177,6 +184,8 @@ const Ctx = struct {
     elems: std.StringHashMapUnmanaged(Elem) = .empty,
     /// The depth of `use` in the walk.
     depth: usize = 0,
+    /// The bytes that `use` walked so far (`max_use`).
+    used: usize = 0,
 
     /// The document.
     text: []const u8 = "",
@@ -459,9 +468,12 @@ fn takeItem(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) a
         const x = svg.attrNum(attrs, "x");
         const y = svg.attrNum(attrs, "y");
         top.m = (svg.Mat{ .e = x, .f = y }).then(st.m);
+        const part = if (e.symbol) e.inner else e.whole;
+        c.used += part.len;
+        if (c.used > max_use) return error.BadImage;
         c.depth += 1;
         defer c.depth -= 1;
-        try svg.walkFragment(c.gpa, if (e.symbol) e.inner else e.whole, top, c, take);
+        try svg.walkFragment(c.gpa, part, top, c, take);
         return false;
     }
     if (eql(u8, name, "text")) {

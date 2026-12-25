@@ -290,6 +290,25 @@ fn shapes(s: *Set) !void {
     try s.add(.shapes, .ok, "shapes-right", good);
     try s.cuts(.shapes, "shapes", good, 40);
     try s.add(.shapes, .any, "shapes-use-self", "<svg><g id='a'><use href='#a'/><use href='#a'/><rect width='1' height='1'/></g><use href='#a'/></svg>");
+    // Each group draws the group before it 40 times: 40^7 shapes.
+    var wide: List = .empty;
+    try wide.appendSlice(a, "<svg><defs><g id='x0'><rect width='1' height='1'/></g>");
+    for (1..8) |k| {
+        try wide.print(a, "<g id='x{d}'>", .{k});
+        for (0..40) |_| try wide.print(a, "<use href='#x{d}'/>", .{k - 1});
+        try wide.appendSlice(a, "</g>");
+    }
+    try wide.appendSlice(a, "</defs><use href='#x7'/></svg>");
+    try s.add(.shapes, .any, "shapes-use-wide", wide.items);
+    var empty: List = .empty;
+    try empty.appendSlice(a, "<svg><defs>");
+    for (1..8) |k| {
+        try empty.print(a, "<g id='x{d}'>", .{k});
+        for (0..40) |_| try empty.print(a, "<use href='#x{d}'/>", .{k - 1});
+        try empty.appendSlice(a, "</g>");
+    }
+    try empty.appendSlice(a, "</defs><use href='#x7'/></svg>");
+    try s.add(.shapes, .any, "shapes-use-wide-empty", empty.items);
     try s.add(.shapes, .any, "shapes-gradient-loop", "<svg><linearGradient id='a' href='#b'/><linearGradient id='b' href='#a'/><rect width='1' height='1' fill='url(#a)'/></svg>");
     try s.add(.shapes, .any, "shapes-deep", try std.mem.concat(a, u8, &.{ "<svg>", try repeat(a, "<g id='a'>", 100000), "</svg>" }));
     try s.add(.shapes, .any, "shapes-image", "<svg><image href='data:image/png;base64,AAA'/><image href='data:;base64,===='/><image href='data:image/png;base64,iVBORw=='/></svg>");
