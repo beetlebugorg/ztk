@@ -2057,10 +2057,20 @@ pub const App = struct {
         }
     }
 
-    /// A widget that was hidden shows again: it goes from the style of
+    /// True when `w` goes off the screen because the program hid it. A window
+    /// of a text or a canvas that scrolls out of the view was there all the
+    /// time for the reader, and so was the content of a window that comes
+    /// back from an icon.
+    fn programHid(_: *App, w: *widget.Widget) bool {
+        if (w.isToplevel()) return false;
+        const m = w.manager orelse return true;
+        return !std.mem.eql(u8, m.name, "text") and !std.mem.eql(u8, m.name, "canvas");
+    }
+
+    /// A widget that the program hid shows again: it goes from the style of
     /// `@starting-style` to its style once more, as a new widget does (ztk#836).
     fn startAgain(app: *App, w: *widget.Widget) void {
-        if (!app.styles.has_starting or !w.styled or w.isToplevel()) return;
+        if (!app.styles.has_starting or !w.styled) return;
         const to = anim.target(app, w).*;
         if (!to.transition.any()) return;
         const parent_style: ?*const style_mod.Style = if (w.parent) |p| &p.style else null;
@@ -2104,6 +2114,7 @@ pub const App = struct {
             app.maps_held = true;
         } else if (mapped != w.cfg_mapped) {
             if (!mapped) {
+                w.starts_again = if (off) w.parent.?.starts_again else app.programHid(w);
                 // The content gets Unmap first, as in Tk.
                 app.reportContent(w, false, true);
                 // A binding of the content can run `update`, which reports
@@ -2112,9 +2123,9 @@ pub const App = struct {
                 @import("widgets/textdebug.zig").windowGone(w);
             }
             w.cfg_mapped = mapped;
-            if (mapped) {
-                if (w.shown_once) app.startAgain(w);
-                w.shown_once = true;
+            if (mapped and w.starts_again) {
+                w.starts_again = false;
+                app.startAgain(w);
             }
             var ev: bind.WidgetEvent = .{ .type = if (mapped) .map else .unmap, .widget = w };
             bind.deliver(app, &ev);

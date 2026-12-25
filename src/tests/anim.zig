@@ -466,3 +466,27 @@ test "anim: a widget that is hidden and shown again starts from its @starting-st
     _ = try h.eval("grid remove .f; update; grid .f; update");
     try t.expect(anim.transitionOf(h.app, h.app.find(".f.c").?) != null);
 }
+
+test "anim: a scroll and an icon do not start a widget from its @starting-style again" {
+    const cases = [_][3][]const u8{
+        .{ "text .t -width 20 -height 5; pack .t; button .b -text OK; .t window create end -window .b; .t insert end [string repeat \\nline 100]", ".t yview moveto 1", ".t yview moveto 0" },
+        .{ "canvas .c -width 100 -height 100 -scrollregion {0 0 100 5000}; button .b -text OK; .c create window 20 20 -window .b; pack .c", ".c yview moveto 0.5", ".c yview moveto 0" },
+        .{ "button .b -text OK; pack .b", "wm iconify .", "wm deiconify ." },
+    };
+    for (cases) |case| {
+        var h: Harness = undefined;
+        try h.initAnimated();
+        defer h.deinit();
+        _ = try h.eval("ztk::style add {Button { background-color: #ffffff; border: 0; transition: background-color 120ms linear } @starting-style { Button { background-color: #000000 } }}");
+        for (case, 0..) |script, i| {
+            _ = try h.eval(script);
+            _ = try h.eval("update");
+            try t.expectEqualStrings(if (i == 1) "0" else "1", try h.eval("winfo ismapped .b"));
+            if (i < 2) {
+                h.head.advance(200);
+                try h.update();
+            }
+        }
+        try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".b"));
+    }
+}
