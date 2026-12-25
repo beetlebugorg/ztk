@@ -4,7 +4,8 @@
 # audio,event,channels, runs it, and passes when each check of the app is
 # ok. The app plays a quiet sine through `ztcl::audio configure -device
 # default` (AAudio), and the position of the engine must advance with the
-# clock. It needs the runtime of the target next to the ztk program and
+# clock. Then it opens the output again with `-category alarm`, and the
+# players of the system must show that output with the usage of an alarm. It needs the runtime of the target next to the ztk program and
 # adb.
 #
 #   tests/android-audio.sh [-s SERIAL] [ztk] [target]
@@ -40,6 +41,15 @@ done
 log | sed -n 's/.*ztk-android: //p'
 fail=0
 log | grep -q "ztk-android: done 0 failures" || fail=1
+# The second output of the app has the usage of an alarm (ztcl#2668).
+if log | grep -q "ztk-android: alarm played"; then
+    if adb shell dumpsys audio | tr -d '\r' | grep "package:$pkg" | grep -q "usage=USAGE_ALARM"; then
+        echo "android-audio.sh: ok the alarm has the usage of an alarm"
+    else
+        echo "android-audio.sh: FAIL the alarm has no usage of an alarm" >&2
+        fail=1
+    fi
+fi
 adb uninstall $pkg > /dev/null
 [ $fail = 0 ] || { echo "android-audio.sh: a check failed" >&2; exit 1; }
 echo "android-audio.sh: passed"

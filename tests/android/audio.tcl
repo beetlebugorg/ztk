@@ -40,5 +40,18 @@ say "frames $a -> $b at $rate Hz"
 check advances [expr {$b - $a > $rate * 7 / 10 && $b - $a < $rate * 13 / 10}] 1
 ztcl::audio stop $v
 ztcl::audio configure -device none
+# An alarm has the volume of alarms (ztcl#2668): the output opens again
+# with the category alarm, and the test script finds the usage in the
+# players of the system. A ztcl with no such category says "alarm skip".
+if {[catch {ztcl::audio configure -category alarm -device default} msg]} {
+    say "alarm skip: $msg"
+} else {
+    check alarm-category [ztcl::audio cget -category] alarm
+    set v [ztcl::audio play $s -gain 0.02]
+    settle 500
+    ztcl::audio stop $v
+    ztcl::audio configure -device none
+    say "alarm played"
+}
 say "done $failures failures"
 say ready

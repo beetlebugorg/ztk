@@ -50,15 +50,17 @@ pub fn host(s: *Android) dev.Host {
     aout = .{ .gpa = s.gpa };
     aout_table = .{};
     aout.fill(&aout_table);
-    return .{ .ctx = s, .battery = battery, .network = network, .vibrate = vibrate, .haptic = haptic, .watch = watch, .stop = stop, .motion_has = motion.has, .motion = motionStart, .location_status = location.status, .locate = location.locate, .session = session, .play = play, .volume = volume, .audio_open = audioOpen, .audio_close = audioClose, .audio_pause = audioPause, .audio_resume = audioResume };
+    return .{ .ctx = s, .battery = battery, .network = network, .vibrate = vibrate, .haptic = haptic, .watch = watch, .stop = stop, .motion_has = motion.has, .motion = motionStart, .location_status = location.status, .locate = location.locate, .session = session, .play = play, .volume = volume, .audio_open = audioOpen, .audio_close = audioClose, .audio_late = audioLate, .audio_pause = audioPause, .audio_resume = audioResume, .audio_category = audioCategory, .mic_open = micOpen, .mic_close = micClose, .mic_inputs = micInputs };
 }
 
 // ---- The sound output of the audio engine ----
 
 /// The AAudio output of ztcl (ztcl#1140) for `ztcl::audio configure
-/// -device default`. Its table has the output as its context, and the
-/// table of this file has the backend, so the functions below pass the
-/// call on.
+/// -device default`, and its input for `ztcl::audio listen`. Its table
+/// has the output as its context, and the table of this file has the
+/// backend, so the functions below pass each call of the table on: the
+/// category of `-category alarm` (ztcl#2668), the late buffers of the
+/// `xrun` event, and the microphone, as well as the output.
 var aout: ztcl.aaudio.HostOutput = undefined;
 var aout_table: dev.Host = .{};
 
@@ -74,6 +76,29 @@ fn audioOpen(ctx: ?*anyopaque, st: *const dev.AudioStream, rate: u32, latency_ms
 fn audioClose(ctx: ?*anyopaque) void {
     if (aout_table.audio_close) |f| f(aout_table.ctx);
     if (here(ctx)) |h| playback.stop(h.j, h.cx);
+}
+
+fn audioLate(_: ?*anyopaque) u32 {
+    const f = aout_table.audio_late orelse return 0;
+    return f(aout_table.ctx);
+}
+
+fn audioCategory(_: ?*anyopaque, c: dev.AudioCategory) void {
+    if (aout_table.audio_category) |f| f(aout_table.ctx, c);
+}
+
+fn micOpen(_: ?*anyopaque, ring: *dev.MicRing, rate: u32, name: ?[]const u8) u32 {
+    const f = aout_table.mic_open orelse return 0;
+    return f(aout_table.ctx, ring, rate, name);
+}
+
+fn micClose(_: ?*anyopaque) void {
+    if (aout_table.mic_close) |f| f(aout_table.ctx);
+}
+
+fn micInputs(_: ?*anyopaque, gpa: std.mem.Allocator, out: *std.ArrayList(u8)) bool {
+    const f = aout_table.mic_inputs orelse return false;
+    return f(aout_table.ctx, gpa, out);
 }
 
 fn audioPause(_: ?*anyopaque) void {
