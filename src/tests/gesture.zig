@@ -772,3 +772,42 @@ test "gesture: the magnifier of a handle drag shows the line of the text" {
     h.head.touch(h.win, 1, .ended, kx + 60, ky);
     try h.update();
 }
+
+test "gesture: a touch in the vwait of a release gets its own press and release (ztk#2560)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The label moves nothing (the finger is a mouse at once), and the
+    // listbox scrolls (the press waits for the lift).
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\label .l -text L; pack .l -fill x -ipady 30
+        \\listbox .lb; for {set i 0} {$i < 100} {incr i} {.lb insert end r$i}; pack .lb -fill both -expand 1
+        \\set log {}
+        \\foreach w {.l .lb} {
+        \\    bind $w <ButtonPress-1> {lappend log press}
+        \\    bind $w <ButtonRelease-1> {lappend log release; if {![info exists in]} {set in 1; after 300 {set woke 1}; vwait woke; unset in; lappend log woke}}
+        \\}
+        \\update
+    );
+    for ([_]f32{ 20, 120 }) |y| {
+        _ = try h.eval("set log {}");
+        h.head.touch(h.win, 0, .began, 50, y);
+        h.head.touch(h.win, 0, .ended, 50, y);
+        h.head.touch(h.win, 0, .began, 60, y);
+        h.head.touch(h.win, 0, .ended, 60, y);
+        try h.update();
+        try t.expectEqualStrings("press release press release woke", try h.eval("set log"));
+        // A finger that is still down when the wait ends stays down.
+        _ = try h.eval("set log {}");
+        h.head.touch(h.win, 0, .began, 50, y);
+        h.head.touch(h.win, 0, .ended, 50, y);
+        h.head.touch(h.win, 0, .began, 60, y);
+        try h.update();
+        _ = try h.eval("lappend log lift");
+        h.head.touch(h.win, 0, .ended, 60, y);
+        try h.update();
+        try t.expectEqualStrings(if (y < 100) "press release press woke lift release woke" else "press release woke lift press release woke", try h.eval("set log"));
+        try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+    }
+}

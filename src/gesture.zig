@@ -131,6 +131,12 @@ pub const State = struct {
     pinch_d0: f32 = 1,
     /// The widget of a pinch of a trackpad, from its start (`trackpad`).
     pad: ?*Widget = null,
+    /// The finger is up, and the scripts of its end run. A script can wait
+    /// in `vwait`, and a touch that begins then is a new first finger.
+    ending: bool = false,
+    /// The number of the first finger: it tells the end of one finger
+    /// that another one began in its scripts.
+    seq: u32 = 0,
 
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
@@ -156,7 +162,7 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
     const s = &app.dispatch.gesture;
     switch (t.phase) {
         .began => {
-            if (s.mode == .none) return begin(app, s, t, top);
+            if (s.mode == .none or s.ending) return begin(app, s, t, top);
             if (t.id == s.id) return;
             // A second finger: no tap and no pan.
             if (s.mode == .wait or s.mode == .pan) {
@@ -171,7 +177,7 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
             }
         },
         .moved => {
-            if (s.mode == .none) return;
+            if (s.mode == .none or s.ending) return;
             if (t.id == s.id) {
                 move(app, s, t);
             } else if (s.second == t.id) {
@@ -180,13 +186,12 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
             if (s.second != null) pinch(app, s, "PinchMoved");
         },
         .ended, .cancelled => {
-            if (s.mode == .none) return;
-            if (s.second != null and (t.id == s.id or s.second == t.id)) {
-                if (s.second == t.id) s.second_pt = .{ t.x, t.y };
-                pinch(app, s, "PinchEnded");
-                s.second = null;
-            }
-            if (t.id == s.id) end(app, s, t);
+            if (s.mode == .none or s.ending) return;
+            const pinched = s.second != null and (t.id == s.id or s.second == t.id);
+            if (s.second == t.id) s.second_pt = .{ t.x, t.y };
+            if (pinched) s.second = null;
+            if (t.id == s.id) return end(app, s, t, pinched);
+            if (pinched) pinch(app, s, "PinchEnded");
         },
     }
 }
@@ -241,7 +246,7 @@ fn sendPinch(app: *App, w: *Widget, name: []const u8, scale: f32, cx: f32, cy: f
 }
 
 fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
-    s.* = .{ .mode = .dead, .id = t.id, .window = t.window, .top = top, .start = .{ t.x, t.y }, .last = .{ t.x, t.y }, .start_ms = t.time_ms };
+    s.* = .{ .mode = .dead, .seq = s.seq +% 1, .id = t.id, .window = t.window, .top = top, .start = .{ t.x, t.y }, .last = .{ t.x, t.y }, .start_ms = t.time_ms };
     s.samples[0] = .{ .ms = t.time_ms, .x = t.x, .y = t.y };
     s.n = 1;
     s.aim = s.start;
@@ -313,9 +318,16 @@ fn move(app: *App, s: *State, t: TouchEvent) void {
     }
 }
 
-fn end(app: *App, s: *State, t: TouchEvent) void {
-    cancelTimer(app, s);
-    if (t.phase == .ended) s.last = .{ t.x, t.y };
+/// The end of the first finger. Its scripts can wait in `vwait`, where
+/// another touch can begin and take the state (ztk#2560). So the rest of
+/// the events of this finger comes from a copy of its state.
+fn end(app: *App, state: *State, t: TouchEvent, pinched: bool) void {
+    cancelTimer(app, state);
+    if (t.phase == .ended) state.last = .{ t.x, t.y };
+    state.ending = true;
+    var own = state.*;
+    const s = &own;
+    if (pinched) pinch(app, s, "PinchEnded");
     switch (s.mode) {
         .wait => if (t.phase == .ended) {
             // A tap: the press waited until now.
@@ -334,10 +346,12 @@ fn end(app: *App, s: *State, t: TouchEvent) void {
         .lens => lens_mod.stop(app),
         .dead, .none => {},
     }
+    // Another finger has the pointer now: this one sends no leave.
+    if (state.seq != s.seq) return;
     // The selection that a finger made or changed shows its handles.
-    if (t.phase == .ended) if (s.lens orelse s.under) |w| if (w.alive()) lens_mod.showHandles(app, w);
-    if (s.window) |win| send(app, s, .{ .leave = .{ .window = win } });
-    s.* = .{};
+    if (t.phase == .ended) if (state.lens orelse state.under) |w| if (w.alive()) lens_mod.showHandles(app, w);
+    if (state.window) |win| send(app, state, .{ .leave = .{ .window = win } });
+    if (state.seq == s.seq) state.* = .{ .seq = s.seq };
 }
 
 /// The long press: a press of button 3 for a widget with a binding of
