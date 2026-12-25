@@ -1096,6 +1096,13 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
             // Beside a narrower keyboard the touch goes to the app.
             const sp = kbSpan(app, w);
             if (x < @as(f32, @floatFromInt(sp.x0)) or x >= @as(f32, @floatFromInt(sp.x0 + sp.w))) return false;
+            // Two thumbs: the next finger comes down before the last one
+            // is up. The key of the last one is typed now, as at its
+            // lift, and is not lost.
+            if (s.press) |p| if (p.id != id) {
+                _ = touch(app, top, p.id, .ended, p.x, p.y);
+                return touch(app, top, id, phase, x, y);
+            };
             s.press = null;
             if (s.reading_n > 0) {
                 var cb: [256]u8 = undefined;

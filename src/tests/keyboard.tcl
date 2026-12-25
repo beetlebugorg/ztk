@@ -66,6 +66,21 @@ foreach k [ztk::keyboard keys] {
 }
 ok shift-level {[ztk::keyboard level] eq "shift"}
 
+# Two thumbs: the second key comes down before the first one is up, and
+# each key types its letter, in the order of the presses.
+ztk::keyboard level base
+.e delete 0 end
+proc keyOf {t} { foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq $t} { return [center $k] } } }
+lassign [keyOf h] hx hy
+lassign [keyOf i] ix iy
+ztk::inject . touch down 1 $hx $hy
+ztk::inject . touch down 2 $ix $iy
+ztk::inject . touch up 1 $hx $hy
+ztk::inject . touch up 2 $ix $iy
+update
+ok two-thumbs {[.e get] eq "hi"}
+.e delete 0 end
+
 # A dead key and the next letter.
 ztk::keyboard language fr
 ztk::keyboard level base

@@ -37,8 +37,18 @@
 //!   combobox, or a text it shows the magnifier (lens.zig): the drag moves
 //!   the insertion cursor, and the lift leaves it there.
 //!
+//! A pan starts on the view that scrolls the way the finger goes: a drag
+//! down that begins on a list that only scrolls across moves the page
+//! around the list.
+//!
 //! A finger on a view that glides stops the glide and gives no click. A
-//! second finger during the wait or the pan ends them with no click. A
+//! second finger on a widget with a binding for a pinch ends the wait or
+//! the pan with no click. On each other widget it ends nothing: a pan, a
+//! drag, the magnifier, and a held menu go on with the first finger. A
+//! first finger that is still a tap on a widget with no binding for a
+//! drag ends as a tap at once, and the new
+//! finger is the first one, so two thumbs can tap one key after the
+//! other with no lift between. A
 //! cancel (a gesture of the system, a call) ends a press with a release
 //! and a `leave`, so a grab ends.
 //!
@@ -167,7 +177,27 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
         .began => {
             if (s.mode == .none or s.ending) return begin(app, s, t, top);
             if (t.id == s.id) return;
-            // A second finger: no tap and no pan.
+            // A second finger. Where a script waits for a pinch, the two
+            // fingers are the pinch: no tap and no pan.
+            const pinches = if (s.under) |u| u.alive() and bindsPinch(app, u) else false;
+            if (!pinches) {
+                // The view goes on with the first finger, and so does a
+                // drag, the magnifier, and a held menu: a second finger
+                // that rests on the screen ends nothing.
+                const still = std.math.hypot(s.last[0] - s.start[0], s.last[1] - s.start[1]) <= slop;
+                if (s.mode == .pan or s.mode == .lens or s.mode == .hold or (s.mode == .direct and !still)) return;
+                // A pressed widget that follows a drag, such as a page
+                // to draw on or a scale, keeps its finger too.
+                if (s.mode == .direct) if (s.under) |u| if (u.alive() and followsDrag(app, u)) return;
+                // The first finger is a tap that has not ended, as with
+                // two thumbs on the keys of a calculator: it ends now,
+                // and the new finger is the first one.
+                if (s.mode == .wait or s.mode == .direct) {
+                    end(app, s, .{ .window = t.window, .id = s.id, .phase = .ended, .x = s.last[0], .y = s.last[1], .time_ms = t.time_ms }, false);
+                }
+                if (s.mode == .none or s.mode == .dead or s.ending) begin(app, s, t, top);
+                return;
+            }
             if (s.mode == .wait or s.mode == .pan) {
                 cancelTimer(app, s);
                 s.mode = .dead;
@@ -277,13 +307,8 @@ fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
     // A touch that stops a glide is no click.
     if (stopped) return;
     s.menu = bindsMenu(app, @import("grab.zig").redirect(app, under));
-    const found = scroller(app, under, px, py);
-    if (found) |p| {
-        s.target = p.w;
-        s.views = .{ p.pan.x, p.pan.y };
-        s.layout = p.pan.layout;
-        s.unit = p.pan.unit;
-    }
+    const found = scroller(app, under, px, py, null);
+    if (found) |p| aimAt(s, p);
     // A text widget waits too: a long press shows the magnifier.
     if (!s.menu and lens_mod.takes(under) and lens_mod.enabled(app)) s.lens = under;
     if (found != null or s.menu or s.lens != null) {
@@ -293,6 +318,27 @@ fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
     }
     s.mode = .direct;
     press(app, s, s.aim, t.time_ms);
+}
+
+/// The finger moves the views of `p` from now on.
+fn aimAt(s: *State, p: Found) void {
+    s.target = p.w;
+    s.views = .{ p.pan.x, p.pan.y };
+    s.layout = p.pan.layout;
+    s.unit = p.pan.unit;
+}
+
+/// At the start of a pan: when the view of the finger does not scroll the
+/// way the finger goes, the pan takes the next view around it that does.
+/// So a drag down on a line of a page scrolls the page, also when the
+/// finger began on a list or an entry that only scrolls across.
+fn retarget(app: *App, s: *State, t: TouchEvent) void {
+    const axis: u1 = if (@abs(t.x - s.start[0]) > @abs(t.y - s.start[1])) 0 else 1;
+    if (s.views[axis]) |v| if (v.total > v.visible) return;
+    const from = (s.target orelse return).parent orelse return;
+    if (s.target.?.isToplevel()) return;
+    const num = @import("base/num.zig");
+    if (scroller(app, from, num.pxFloor(s.aim[0]), num.pxFloor(s.aim[1]), axis)) |p| aimAt(s, p);
 }
 
 fn move(app: *App, s: *State, t: TouchEvent) void {
@@ -318,6 +364,7 @@ fn move(app: *App, s: *State, t: TouchEvent) void {
                 return;
             }
             s.mode = .pan;
+            retarget(app, s, t);
             for (s.views, 0..) |v, a| s.base[a] = if (v) |view| view.pos else 0;
             pan(s);
         },
@@ -459,6 +506,28 @@ fn nearest(app: *App, w: *Widget, ox: i32, oy: i32, x: i32, y: i32, best: *?*Wid
     }
 }
 
+/// True when a tag of the widget has a binding for a drag of button 1.
+fn followsDrag(app: *App, w: *Widget) bool {
+    var buf: [4][]const u8 = undefined;
+    const ev: bind.WidgetEvent = .{ .type = .motion, .widget = w, .mods = .{ .button1 = true } };
+    for (bind.tagsOf(w, &buf)) |tag| {
+        if (app.bindings.match(tag, &ev) != null) return true;
+    }
+    return false;
+}
+
+/// True when a tag of the widget has a binding for a pinch.
+fn bindsPinch(app: *App, w: *Widget) bool {
+    var buf: [4][]const u8 = undefined;
+    for (bind.tagsOf(w, &buf)) |tag| {
+        for ([_][]const u8{ "PinchBegan", "PinchMoved", "PinchEnded" }) |name| {
+            const ev: bind.WidgetEvent = .{ .type = .virtual, .widget = w, .virtual = name };
+            if (app.bindings.match(tag, &ev) != null) return true;
+        }
+    }
+    return false;
+}
+
 /// True when a tag of the widget has a binding for a press of button 3.
 fn bindsMenu(app: *App, w: *Widget) bool {
     var buf: [4][]const u8 = undefined;
@@ -593,15 +662,18 @@ fn stopGlides(w: *Widget) bool {
 
 const Found = struct { w: *Widget, pan: scroll.Pan };
 
-/// The widget that a drag from a point of the toplevel scrolls, or null.
-fn scroller(app: *App, under: *Widget, x: i32, y: i32) ?Found {
+/// The widget that a drag from a point of the toplevel scrolls, or null:
+/// the first one from `under` up whose content is larger than its window.
+/// With `axis`, only a widget that scrolls along it (0 across, 1 down).
+fn scroller(app: *App, under: *Widget, x: i32, y: i32, axis: ?u1) ?Found {
     var cur = under;
     while (true) {
         if (ownsDrag(app, cur)) return null;
         const o = dispatch.rootOrigin(cur);
         if (if (cur.class.pan) |f| f(cur, x - o.x, y - o.y) else flex.pan(cur)) |p| {
             if (p.own) return null;
-            if (p.x.total > p.x.visible or p.y.total > p.y.visible) return .{ .w = cur, .pan = p };
+            const fits = [2]bool{ p.x.total > p.x.visible, p.y.total > p.y.visible };
+            if (if (axis) |a| fits[a] else fits[0] or fits[1]) return .{ .w = cur, .pan = p };
         }
         if (cur.isToplevel()) return null;
         cur = cur.parent orelse return null;
