@@ -5,7 +5,8 @@
 //! leaves the text as it was. The size is the size of the text plus the
 //! border and the padding of the style. With `-textangle` (Tk 9.1) the
 //! text turns about its middle, and the size is the box around the
-//! turned text.
+//! turned text. The label keeps its text as `-wraplength` broke it
+//! (`Laid`), so a paint of a long text does not measure each word again.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -22,6 +23,7 @@ const scene = @import("../scene.zig");
 const App = @import("../app.zig").App;
 const image_mod = @import("../image.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
+const Font = @import("../text/font.zig").Font;
 const style_mod = @import("../style.zig");
 const Spec = options.Spec;
 const Widget = widget.Widget;
@@ -111,6 +113,29 @@ pub const Data = struct {
     inside: bool = false,
     /// The data of a class that builds on the label, for example the checkbutton. That class frees it.
     ext: ?*anyopaque = null,
+    /// The text with the breaks of `-wraplength`, from its last use.
+    laid: ?Laid = null,
+};
+
+/// A text with its line breaks and all that they depend on. A use with
+/// another text, font, width, or set of faces makes a new one, so no
+/// change of an option or of the theme has to clear it.
+const Laid = struct {
+    /// The text with no breaks, a copy.
+    src: []u8,
+    /// The font for the measures. A font lives as long as `Fonts`.
+    font: *const Font,
+    /// `Fonts.face_serial` before the measures.
+    faces: u64,
+    limit: i32,
+    text: []u8,
+    /// The size of `text`.
+    size: geom.Size,
+
+    fn free(l: *const Laid, gpa: std.mem.Allocator) void {
+        gpa.free(l.src);
+        gpa.free(l.text);
+    }
 };
 
 pub fn dataOf(w: *const Widget) *Data {
@@ -128,6 +153,7 @@ pub fn deinit(w: *Widget) void {
     const d = dataOf(w);
     gpa.free(d.var_name);
     gpa.free(d.shown);
+    if (d.laid) |*l| l.free(gpa);
     gpa.destroy(d);
     w.data = null;
 }
@@ -314,9 +340,8 @@ const image_gap = 4;
 /// The size of the image and the text together, and the size of each one.
 pub fn contentSize(w: *Widget, st: *const style_mod.Style) struct { all: geom.Size, img: geom.Size, txt: geom.Size, show_text: bool, show_image: bool } {
     const app = w.app;
-    const shown_text = wrapped(w, st);
-    defer if (shown_text.owned) app.gpa.free(shown_text.text);
-    var txt = paint.textSize(app, shown_text.text, st.font);
+    const shown_size = wrapped(w, st).size;
+    var txt = shown_size;
     var wd = options.get(w, "-width").value;
     const ht = options.get(w, "-height").value;
     // The `-width` of a `ttk` widget is a string, as in Tk.
@@ -334,7 +359,7 @@ pub fn contentSize(w: *Widget, st: *const style_mod.Style) struct { all: geom.Si
     const c = compoundOf(w);
     // Beside an image the `-width` and the `-height` of a classic widget
     // are pixels of both together, and `measure` has them.
-    if (!w.class.ttk and c != .text) txt = paint.textSize(app, shown_text.text, st.font);
+    if (!w.class.ttk and c != .text) txt = shown_size;
     return switch (c) {
         .none, .image => .{ .all = img, .img = img, .txt = txt, .show_text = false, .show_image = true },
         .text => .{ .all = txt, .img = img, .txt = txt, .show_text = true, .show_image = false },
@@ -429,7 +454,6 @@ pub fn paintLabel(w: *Widget, b: *scene.Builder) anyerror!void {
     const deg = textAngle(w);
     if (deg != 0 and !contentSize(w, st).show_image) {
         const shown_text = wrapped(w, st);
-        defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
         return paint.labelTurned(w, b, paint.contentRect(w, st), shown_text.text, st, anchor, justify, deg);
     }
     try paintContent(w, b, paint.contentRect(w, st), st, anchor, justify, photoOf(w));
@@ -455,8 +479,7 @@ pub fn textAngle(w: *const Widget) f64 {
 pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const style_mod.Style, anchor: options.Anchor, justify: options.Justify, photo: ?*const image_mod.Photo) !void {
     const cs = contentSize(w, st);
     const shown_text = wrapped(w, st);
-    defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
-    if (!cs.show_image) return paint.labelUnderline(w, b, rect, shown_text.text, st, anchor, justify, paint.underlineOf(w));
+    if (!cs.show_image) return paint.labelSized(w, b, rect, shown_text.text, shown_text.size, st, anchor, justify, paint.underlineOf(w));
     const blk = anchored(rect, cs.all, anchor);
     const c = compoundOf(w);
     var img_at: geom.Rect = .{ .x = blk.x + @divTrunc(blk.w - cs.img.w, 2), .y = blk.y + @divTrunc(blk.h - cs.img.h, 2), .w = cs.img.w, .h = cs.img.h };
@@ -483,23 +506,42 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
     if (photo) |ph| {
         try drawImage(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
     } else if (bitmapOf(w)) |bm| try drawBitmap(b, bm, img_at.x, img_at.y, st.color, st.opacity);
-    if (cs.show_text) try paint.labelUnderline(w, b, txt_at, shown_text.text, st, .center, justify, paint.underlineOf(w));
+    if (cs.show_text) try paint.labelSized(w, b, txt_at, shown_text.text, shown_text.size, st, .center, justify, paint.underlineOf(w));
 }
 
 /// The text of the widget with a line break where a line gets longer
-/// than `-wraplength`. With no `-wraplength`, the text is the text of
-/// the widget and is not owned.
-fn wrapped(w: *const Widget, st: *const style_mod.Style) struct { text: []const u8, owned: bool } {
+/// than `-wraplength`, and its size. With no `-wraplength`, the text is
+/// the text of the widget. The text belongs to the label, and is good
+/// until the next call or the next change of the label.
+fn wrapped(w: *const Widget, st: *const style_mod.Style) struct { text: []const u8, size: geom.Size } {
+    const app = w.app;
     const t = text(w);
-    const slot = options.maybe(w, "-wraplength") orelse return .{ .text = t, .owned = false };
-    const limit: i32 = switch (slot.value) {
+    const limit: i32 = if (options.maybe(w, "-wraplength")) |slot| switch (slot.value) {
         .pixels => |p| p,
         .int => |n| @intCast(std.math.clamp(n, 0, 1 << 20)),
         else => 0,
-    };
-    if (limit <= 0) return .{ .text = t, .owned = false };
-    const out = paint.wrapText(w.app, w.app.gpa, t, st.font, limit) catch return .{ .text = t, .owned = false };
-    return .{ .text = out, .owned = true };
+    } else 0;
+    if (limit > 0) if (laidOut(w, t, st, limit) catch null) |l| return .{ .text = l.text, .size = l.size };
+    return .{ .text = t, .size = paint.textSize(app, t, st.font) };
+}
+
+/// The kept line breaks of the label, made again when `t`, the font, the
+/// faces, or `limit` differ. Null with no font.
+fn laidOut(w: *const Widget, t: []const u8, st: *const style_mod.Style, limit: i32) !?*const Laid {
+    const app = w.app;
+    const gpa = app.gpa;
+    const d = dataOf(w);
+    const font = paint.measureFont(app, st.font) orelse return null;
+    // A measure can read a new face. The number from before it does not
+    // match at the next use, which then breaks the lines again.
+    const faces = app.fonts.face_serial;
+    if (d.laid) |*l| if (l.font == font and l.faces == faces and l.limit == limit and std.mem.eql(u8, l.src, t)) return l;
+    const src = try gpa.dupe(u8, t);
+    errdefer gpa.free(src);
+    const out = try paint.wrapText(app, gpa, t, st.font, limit);
+    if (d.laid) |*l| l.free(gpa);
+    d.laid = .{ .src = src, .font = font, .faces = faces, .limit = limit, .text = out, .size = paint.textSize(app, out, st.font) };
+    return &d.laid.?;
 }
 
 /// A rectangle of a size at an anchor in a rectangle.
