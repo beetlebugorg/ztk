@@ -155,6 +155,7 @@ pub const Options = struct {
 
 const xft = @import("linux/xft.zig");
 const dbus = @import("dbus.zig");
+const sni = @import("sni.zig");
 const xdnd = @import("linux/xdnd.zig");
 const xdndsrc = @import("linux/xdndsrc.zig");
 const portal = @import("portal.zig");
@@ -584,6 +585,10 @@ pub const X11 = struct {
     a11y: ?*atspi.Bridge = null,
     /// The session bus, while no reader has asked for the nodes.
     status_bus: ?*dbus.Conn = null,
+    /// The tray icons (StatusNotifierItem) with a connection of their own,
+    /// after the first `trayCreate`: `status_bus` ends when a reader starts.
+    tray: ?sni.Tray = null,
+    tray_bus: ?*dbus.Conn = null,
     /// The window with the keyboard, or null.
     key_win: ?*Window = null,
 
@@ -632,6 +637,8 @@ pub const X11 = struct {
     pub fn deinit(x: *X11) void {
         if (x.a11y) |b| b.deinit();
         if (x.status_bus) |bus| bus.deinit();
+        if (x.tray) |*t| t.deinit();
+        if (x.tray_bus) |bus| bus.deinit();
         _ = linux.close(x.fd);
         if (x.wake) |w| w.deinit();
         x.in.deinit(x.gpa);
@@ -650,7 +657,7 @@ pub const X11 = struct {
     }
 
     pub fn platform(x: *X11) Platform {
-        return .{ .ptr = x, .vtable = &vtable, .live = true };
+        return .{ .ptr = x, .vtable = &vtable, .live = true, .tray_menus = true };
     }
 
     const vtable: Platform.VTable = .{
@@ -687,6 +694,12 @@ pub const X11 = struct {
         .accessFocus = vAccessFocus,
         .accessChanged = vAccessChanged,
         .announce = vAnnounce,
+        .trayCreate = vTrayCreate,
+        .traySet = vTraySet,
+        .trayDrop = vTrayDrop,
+        .menuSet = vMenuSet,
+        .menuEntrySet = vMenuEntrySet,
+        .menuDrop = vMenuDrop,
     };
 
     /// The size of the screen in logical pixels (ztk#1482).
@@ -1444,11 +1457,12 @@ pub const X11 = struct {
         // The connection, the wake of another thread, and the buses of the
         // screen readers: a wake or a message ends the wait, and bytes of
         // the server are read as before. `vPoll` reads the buses.
-        var pfd = [4]linux.pollfd{
+        var pfd = [5]linux.pollfd{
             .{ .fd = x.fd, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = if (x.wake) |w| w.read_fd else -1, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = if (x.a11y) |b| b.pollFd() else -1, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = if (x.status_bus) |b| b.fd else -1, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (x.tray_bus) |b| b.fd else -1, .events = linux.POLL.IN, .revents = 0 },
         };
         const r = linux.poll(&pfd, pfd.len, ms);
         if (@as(isize, @bitCast(r)) <= 0) return;
@@ -1482,6 +1496,7 @@ pub const X11 = struct {
         const x = self(ptr);
         x.drain() catch x.lost();
         x.readReaders();
+        x.readTray();
         if (x.drop_read) |r| if (nowUs() >= r.deadline_us) x.dropDone(false);
         x.dropTransfers(0);
         if (x.frameLeftUs()) |l| if (l == 0) {
@@ -1636,7 +1651,7 @@ pub const X11 = struct {
         }
     }
 
-    fn push(x: *X11, ev: Event) void {
+    pub fn push(x: *X11, ev: Event) void {
         x.events.append(x.gpa, ev) catch {};
     }
 
@@ -1724,6 +1739,65 @@ pub const X11 = struct {
             defer m.deinit(x.gpa);
             if (std.mem.eql(u8, m.member, "PropertiesChanged") and atspi.statusOn(m.body)) return x.startReaders();
         }
+    }
+
+    // ---- Tray icons ----
+
+    /// The panel of the desktop shows the icon through the session bus, as
+    /// on Wayland. Gives 0 with no session bus.
+    fn vTrayCreate(ptr: *anyopaque, _: *Window, icon: plat.TrayIcon, _: bool, tooltip: []const u8) plat.TrayId {
+        const x = self(ptr);
+        if (x.tray_bus == null) {
+            const addr = x.opts.bus_address orelse return 0;
+            const bus = dbus.Conn.connectWith(x.gpa, addr, .{ .deadline_us = nowUs() + status_wait_ms * 1000 }) catch return 0;
+            x.tray_bus = bus;
+            if (x.tray == null) x.tray = .{ .gpa = x.gpa, .app_id = x.opts.app_id };
+            bus.objects = .{ .ctx = &x.tray.?, .call = sni.Tray.handle };
+            bus.addMatch(sni.watcher_rule) catch {};
+        }
+        return x.tray.?.create(x.tray_bus.?, linux.getpid(), icon, tooltip);
+    }
+
+    fn vTraySet(ptr: *anyopaque, id: plat.TrayId, icon: plat.TrayIcon, _: bool, tooltip: []const u8, menu: plat.MenuId) void {
+        const x = self(ptr);
+        if (x.tray_bus) |bus| x.tray.?.set(bus, id, icon, tooltip, menu);
+    }
+
+    fn vTrayDrop(ptr: *anyopaque, id: plat.TrayId) void {
+        const x = self(ptr);
+        if (x.tray_bus) |bus| x.tray.?.drop(bus, id);
+    }
+
+    // The native menus of the trays only (`tray_menus`).
+
+    fn vMenuSet(ptr: *anyopaque, m: *const plat.Menu) void {
+        const x = self(ptr);
+        if (x.tray_bus) |bus| x.tray.?.menuSet(bus, m);
+    }
+
+    fn vMenuEntrySet(ptr: *anyopaque, id: plat.MenuId, index: u32, e: *const plat.MenuEntry) void {
+        const x = self(ptr);
+        if (x.tray_bus) |bus| x.tray.?.menuEntrySet(bus, id, index, e);
+    }
+
+    fn vMenuDrop(ptr: *anyopaque, id: plat.MenuId) void {
+        const x = self(ptr);
+        if (x.tray_bus) |bus| x.tray.?.menuDrop(bus, id);
+    }
+
+    /// Answers the calls of the panel, and gives its actions as events.
+    fn readTray(x: *X11) void {
+        const bus = x.tray_bus orelse return;
+        while (bus.readable(0) catch false) {
+            const m = bus.read(100) catch |e| {
+                if (e == error.Timeout) break;
+                bus.deinit();
+                x.tray_bus = null;
+                return;
+            };
+            bus.other(m);
+        }
+        x.tray.?.give(bus, if (x.wins.items.len > 0) x.wins.items[0].win else null, x);
     }
 
     /// The window `win` got or lost the keyboard.
