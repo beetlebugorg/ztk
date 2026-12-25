@@ -398,6 +398,30 @@ check "merge-main: no check runs" [runs $out] {}
 check "merge-main: the words" [has $out "merges main into itself"] 1
 check "merge-main: the branch stays" [heads] x-mergemain
 
+# 9b. A train: two branches from an older main, each merged into the newest
+# main. Main is the first parent, so it lands, and both commits stay as they
+# are.
+reset
+set old [mainSha]
+toMain "Main moved for the train test" [list src/tr.zig "// tr\n"]
+g fetch -q origin
+set tips {}
+foreach n {one two} {
+    g checkout -q -B train-$n $old
+    wfile $wc/src/tr-$n.zig "// $n\n"
+    g add -A
+    g commit -q -m "Change train $n"
+    lappend tips [g rev-parse HEAD]
+}
+g checkout -q -B work [mainSha]
+foreach n {one two} {g merge -q --no-ff -m "Merge train-$n: Change train $n" train-$n}
+g push -q -f origin work:refs/heads/land/x-train
+g fetch -q origin
+lassign [land -watch -once] rc out
+check "train: both branches land" [list [onMain src/tr-one.zig] [onMain src/tr-two.zig]] {1 1}
+g fetch -q origin
+check "train: the commits stay as they are" [lmap t $tips {catch {g merge-base --is-ancestor $t [mainSha]}}] {0 0}
+
 # 10. land.yml runs one at a time, and its jobs run in a row: the whole
 # workflow has one concurrency group, no job has its own, and check-full
 # needs publish-fast, so the full check takes the main the fast push left

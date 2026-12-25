@@ -399,9 +399,11 @@ proc land::fullInFlight {} {
 
 # "" when the branch (one item) can move main forward onto BASE: the tip has
 # BASE below it, and no commit between them merges main in place of a
-# rebase. Else a sentence for the author. Asked before the first check, so a
-# branch that is not on the newest main hears it at once, not after a 60
-# minute run (ztk#2568).
+# rebase. Such a merge has main as a later parent. A merge of a branch into
+# main has main as its first parent, and it is good: a train of several
+# branches is made of them. Else a sentence for the author. Asked before the
+# first check, so a branch that is not on the newest main hears it at once,
+# not after a 60 minute run (ztk#2568).
 proc land::landable {items base} {
     if {[llength $items] != 1} {
         return "a stack does not land as one any more: push [names $items] one branch at a time, each on the newest main"
@@ -413,7 +415,7 @@ proc land::landable {items base} {
     }
     foreach c [split [git rev-list --merges $base..$tip] \n] {
         if {$c eq ""} continue
-        foreach p [split [git log -1 --format=%P $c] " "] {
+        foreach p [lrange [split [git log -1 --format=%P $c] " "] 1 end] {
             if {![catch {git merge-base --is-ancestor $p $base}]} {
                 return "[dict get $item ref] merges main into itself ([string range $c 0 9]): rebase your own commits, in place of a merge of main, and push land/ again"
             }
