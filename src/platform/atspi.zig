@@ -1536,7 +1536,8 @@ pub const Bridge = struct {
         return switch (n) {
             0 => .char,
             1 => .word,
-            2, 4 => .paragraph,
+            2 => .sentence,
+            4 => .paragraph,
             else => .line,
         };
     }
@@ -1546,8 +1547,10 @@ pub const Bridge = struct {
     fn boundary(n: u32) plat.AccessUnit {
         return switch (n) {
             0 => .char,
-            1, 2 => .word,
-            3, 4 => .paragraph,
+            1 => .word,
+            2 => .word_end,
+            3 => .sentence,
+            4 => .sentence_end,
             else => .line,
         };
     }
@@ -2505,6 +2508,39 @@ test "atspi: a move of the caret and a selection are told at once, and the lette
         try t.expectEqualStrings(want[2], try r.string());
         try t.expectEqual(want[3], try r.uint());
         try t.expectEqual(want[4], try r.uint());
+    }
+
+    // Both ways over a letter with its own accent, the sentences, and the
+    // ends of the words and the sentences.
+    const Ask = struct { []const u8, []const u8, u32, u32, []const u8, u32, u32 };
+    for ([_]Ask{
+        .{ "e\u{301}X", "GetStringAtOffset", 0, 0, "e\u{301}", 0, 2 },
+        .{ "e\u{301}X", "GetStringAtOffset", 1, 0, "e\u{301}", 0, 2 },
+        .{ "e\u{301}X", "GetTextAfterOffset", 0, 0, "X", 2, 3 },
+        .{ "e\u{301}X", "GetTextAfterOffset", 1, 0, "X", 2, 3 },
+        .{ "e\u{301}X", "GetTextBeforeOffset", 2, 0, "e\u{301}", 0, 2 },
+        .{ "One. Two.", "GetStringAtOffset", 1, 2, "One. ", 0, 5 },
+        .{ "One. Two.", "GetStringAtOffset", 6, 2, "Two.", 5, 9 },
+        .{ "One. Two.", "GetTextAtOffset", 6, 3, "Two.", 5, 9 },
+        .{ "One. Two.", "GetTextAtOffset", 6, 4, " Two.", 4, 9 },
+        .{ "One. Two.", "GetTextBeforeOffset", 6, 4, "One.", 0, 4 },
+        .{ "red green", "GetTextAtOffset", 5, 1, "green", 4, 9 },
+        .{ "red green", "GetTextAtOffset", 5, 2, " green", 3, 9 },
+        .{ "red green", "GetTextAtOffset", 1, 2, "red", 0, 3 },
+        .{ "red green", "GetTextBeforeOffset", 5, 2, "red", 0, 3 },
+        .{ "red green", "GetTextAfterOffset", 1, 2, " green", 3, 9 },
+    }) |want| {
+        core.text = want[0];
+        var w: dbus.Writer = .{ .gpa = t.allocator };
+        defer w.deinit();
+        w.uint(want[2]);
+        w.uint(want[3]);
+        const m = try ask(&x.client, &x.server, node_prefix ++ "0_2", "org.a11y.atspi.Text", want[1], "iu", try w.bytes());
+        defer m.deinit(t.allocator);
+        var r = m.reader();
+        try t.expectEqualStrings(want[4], try r.string());
+        try t.expectEqual(want[5], try r.uint());
+        try t.expectEqual(want[6], try r.uint());
     }
 }
 

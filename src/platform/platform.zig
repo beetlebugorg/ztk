@@ -191,7 +191,9 @@ pub const AccessEdit = struct {
 /// The part of a text that a reader asks for: the characters from a place
 /// to another one, or the character, the word, the line, or the paragraph
 /// at a place.
-pub const AccessUnit = enum { range, char, word, line, paragraph };
+/// `word_end` and `sentence_end` go from the end of the part before to the
+/// end of their own part, so the space before it is in them.
+pub const AccessUnit = enum { range, char, word, word_end, sentence, sentence_end, line, paragraph };
 
 /// A part of an accessible text, and its place in characters.
 pub const AccessSpan = struct { text: []u8, start: u32, end: u32 };
