@@ -114,6 +114,8 @@ pub const Direct = struct {
     /// With KMS: how long before a vertical blank a frame starts. The render
     /// thread learns it from the time that a frame takes; the UI thread reads it.
     lead_us: std.atomic.Value(i64) = .init(6000),
+    /// Of the render thread: what `lead_us` comes from.
+    lead: kms_mod.Lead = .{},
     frame_clock: FrameClock = .vblank,
     /// The start time of the wanted frame, fixed when it is first asked
     /// for, so a wake a little after it does not move it to the next blank.
@@ -654,15 +656,12 @@ pub const Direct = struct {
     }
 
     /// The lead: the time of this frame from its start, without the wait for
-    /// a flip, with a margin. It grows at once and shrinks by an eighth of the gap.
+    /// a flip, with a margin (`kms.Lead`).
     /// The first frames lay out the whole scene, and say nothing of the rest.
     fn noteLead(d: *Direct, k: *kms_mod.Kms, frame: *const Frame) void {
         if (d.frames < 3) return;
         const busy = vNowUs(undefined) - frame.time_us - k.waited_us;
-        const period = k.period_us.load(.monotonic);
-        const want = std.math.clamp(@divTrunc(busy * 5, 4) + 1500, 2000, @max(period - 1000, 2000));
-        const old = d.lead_us.load(.monotonic);
-        d.lead_us.store(if (want > old) want else old - @max(@divTrunc(old - want, 8), 50), .monotonic);
+        d.lead_us.store(d.lead.note(busy, k.period_us.load(.monotonic)), .monotonic);
     }
 
     /// Runs on the render thread: applies the atlas patches, draws the scene with the CPU
