@@ -88,10 +88,16 @@ fn spanOfText(w: *Widget, unit: plat.AccessUnit, at: u32, end: u32, gpa: std.mem
     const next: Pos = .{ .line = p.line + 1 };
     const r: [2]Pos = switch (unit) {
         .range => .{ p, buf.forward(p, end -| at) },
-        .char => .{ p, buf.nextCluster(p) },
-        .word => word: {
+        .char => char: {
+            // The end of a line is its newline.
             const s = buf.lineText(p.line);
-            const b = wordAt(s, buf.byteAt(p));
+            const at_byte = buf.byteAt(p);
+            const from: Pos = if (at_byte < s.len) .{ .line = p.line, .ch = count(s[0..clusterAt(s, at_byte)[0]]) } else p;
+            break :char .{ from, buf.nextCluster(from) };
+        },
+        .word, .word_end, .sentence, .sentence_end => word: {
+            const s = buf.lineText(p.line);
+            const b = partAt(s, unit, buf.byteAt(p));
             const z: Pos = if (b[1] == s.len) next else .{ .line = p.line, .ch = count(s[0..b[1]]) };
             break :word .{ .{ .line = p.line, .ch = count(s[0..b[0]]) }, z };
         },
@@ -126,8 +132,8 @@ pub fn spanIn(s: []const u8, unit: plat.AccessUnit, at: u32, end: u32, gpa: std.
     const from = byteOf(s, at);
     const r: [2]usize = switch (unit) {
         .range => .{ from, @max(from, byteOf(s, end)) },
-        .char => .{ from, if (from < s.len) seg.graphemeEnd(s, from) else from },
-        .word => wordAt(s, from),
+        .char => clusterAt(s, from),
+        .word, .word_end, .sentence, .sentence_end => partAt(s, unit, from),
         .line, .paragraph => .{ 0, s.len },
     };
     return .{
@@ -135,6 +141,70 @@ pub fn spanIn(s: []const u8, unit: plat.AccessUnit, at: u32, end: u32, gpa: std.
         .start = count(s[0..r[0]]),
         .end = count(s[0..r[1]]),
     };
+}
+
+/// The visible character that has the byte `at`: a letter with its accents,
+/// also when `at` is one of the accents. The end of the text has none.
+fn clusterAt(s: []const u8, at: usize) [2]usize {
+    if (at >= s.len) return .{ s.len, s.len };
+    var from: usize = 0;
+    while (true) {
+        const to = seg.graphemeEnd(s, from);
+        if (to > at) return .{ from, to };
+        from = to;
+    }
+}
+
+fn partAt(s: []const u8, unit: Unit, at: usize) [2]usize {
+    return switch (unit) {
+        .word_end => wordEndAt(s, at),
+        .sentence => sentenceAt(s, at),
+        .sentence_end => sentenceEndAt(s, at),
+        else => wordAt(s, at),
+    };
+}
+
+/// The word that has the byte `at`, with what comes before it from the end
+/// of the word before. What comes after the last word is a part too.
+fn wordEndAt(s: []const u8, at: usize) [2]usize {
+    var it: seg.Words = .{ .s = s };
+    var pos: usize = 0;
+    var from: usize = 0;
+    while (it.next()) |part| {
+        pos += part.len;
+        if (!seg.wordLike(part)) continue;
+        if (pos > at or pos == s.len) return .{ from, pos };
+        from = pos;
+    }
+    return .{ from, s.len };
+}
+
+/// The sentence of UAX #29 that has the byte `at`, with the space after it.
+/// The end of the text belongs to the last sentence.
+fn sentenceAt(s: []const u8, at: usize) [2]usize {
+    var it: seg.Sentences = .{ .s = s };
+    var from: usize = 0;
+    while (it.next()) |part| {
+        const to = from + part.len;
+        if (to > at or to == s.len) return .{ from, to };
+        from = to;
+    }
+    return .{ from, s.len };
+}
+
+/// The sentence that has the byte `at`, with the space before it and not
+/// the space after it.
+fn sentenceEndAt(s: []const u8, at: usize) [2]usize {
+    var it: seg.Sentences = .{ .s = s };
+    var pos: usize = 0;
+    var from: usize = 0;
+    while (it.next()) |part| {
+        const to = pos + std.mem.trimEnd(u8, part, " \t").len;
+        pos += part.len;
+        if (to > at or to == s.len) return .{ from, to };
+        from = to;
+    }
+    return .{ from, s.len };
 }
 
 /// The word that has the byte `at`, with what comes after it up to the
