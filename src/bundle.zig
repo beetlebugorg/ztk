@@ -266,6 +266,8 @@ pub const Start = struct {
     hotkey: bool,
     tcl: TclVersion,
     limits: []const u8,
+    /// The variables that a program of `exec` gets (`Conf.exec_env`).
+    exec_env: ?[]const u8 = null,
     /// The path of `ext.zip`, the extensions of the app, or null.
     ext: ?[]const u8 = null,
 };
@@ -297,6 +299,7 @@ pub fn start(io: Io, arena: std.mem.Allocator) ?Start {
         .hotkey = conf.hotkey,
         .tcl = conf.tcl,
         .limits = conf.limits,
+        .exec_env = conf.exec_env,
         .ext = if (conf.ext) std.fs.path.join(arena, &.{ res, ext_zip }) catch return null else null,
     };
 }
@@ -312,6 +315,15 @@ pub const ext_zip = "ext.zip";
 /// `//zipfs:/app`, so the modules load with no capability file, as in
 /// a program file, and nothing else of the disk opens up.
 var ext_files: []const appbin.File = &.{};
+
+/// The key `exec_env` of the project, joined by spaces, or null without
+/// the key (ztk#2477).
+var exec_env: ?[]const u8 = null;
+
+/// The line of `ztk.conf` for `exec_env`, or "".
+fn envLine(a: std.mem.Allocator) ![]const u8 {
+    return std.fmt.allocPrint(a, "exec_env={s}\n", .{exec_env orelse return ""});
+}
 
 /// The zip of `ext_files` and the line of `ztk.conf`, or "" with no
 /// extension.
@@ -386,6 +398,9 @@ pub const Conf = struct {
     /// `ext=1`: the app has the extensions of its project in `ext.zip`
     /// next to `ztk.conf` (ztcl#2379).
     ext: bool = false,
+    /// `exec_env=NAME NAME`: a program of `exec` gets these variables of
+    /// the environment and no other. Null, with no line: it gets each one.
+    exec_env: ?[]const u8 = null,
 };
 
 /// Reads `main=`, `allow=`, `tcl=`, `limits=`, and `background=` lines. Null without a
@@ -400,6 +415,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     var documents = false;
     var services: []const u8 = "";
     var ext = false;
+    var env_names: ?[]const u8 = null;
     var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
         const eq = std.mem.indexOfScalar(u8, line, '=') orelse continue;
@@ -411,6 +427,7 @@ pub fn parseConf(text: []const u8) ?Conf {
         if (std.mem.eql(u8, key, "background")) background_audio = std.mem.eql(u8, value, "audio");
         if (std.mem.eql(u8, key, "documents")) documents = std.mem.eql(u8, value, "1");
         if (std.mem.eql(u8, key, "services")) services = value;
+        if (std.mem.eql(u8, key, "exec_env")) env_names = value;
         if (std.mem.eql(u8, key, "ext")) ext = std.mem.eql(u8, value, "1");
         if (std.mem.eql(u8, key, "limits")) {
             var check: ztcl.thread.Limits = .{};
@@ -420,7 +437,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     }
     const m = main orelse return null;
     if (!safeRelative(m)) return null;
-    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents, .services = services, .ext = ext };
+    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents, .services = services, .ext = ext, .exec_env = env_names };
 }
 
 /// Adds the document type of a dict of the key `documents` of the project,
@@ -516,7 +533,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     try cwd.copyFile(files[0], app, try std.fs.path.join(a, &.{ "app", names[0] }), io, .{ .make_path = true });
     for (files[1..], names[1..]) |f, n| try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "app", n }));
     const ext_line = try writeExt(io, a, app, ext_zip);
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}", .{ names[0], allow, tcl.version(), limits, if (opts.opens.documents) "documents=1\n" else "", ext_line });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}{s}", .{ names[0], allow, tcl.version(), limits, if (opts.opens.documents) "documents=1\n" else "", ext_line, try envLine(a) });
     const conf_all = if (opts.bonjour.len > 0) try std.fmt.allocPrint(a, "{s}services={s}\n", .{ conf, try std.mem.join(a, ",", opts.bonjour) }) else conf;
     try app.writeFile(io, .{ .sub_path = "ztk.conf", .data = conf_all });
     // The list of the files of app/, which the program copies to its data
@@ -1114,6 +1131,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (version_flag == null) version_flag = proj.version;
         if (tcl_flag == null) tcl_flag = proj.tcl;
         if (allow_flag == null) allow_flag = try std.mem.join(a, ",", proj.allow);
+        if (proj.exec_env) |names| exec_env = try std.mem.join(a, " ", names);
         var exts: std.ArrayList(ztcl.runcmd.File) = .empty;
         if (!try @import("runproject.zig").addExtensions(io, a, Io.Dir.cwd(), "ztk bundle", proj, env, true, &exts, err)) return 1;
         if (exts.items.len > 0) {
@@ -1172,6 +1190,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const tcl = tcl_flag orelse TclVersion.host_default;
     if (if (target) |tg| std.mem.eql(u8, tg, "pi-zero2") else false) {
         if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
+        if (exec_env != null) return usageError(err, "ztk bundle: the key exec_env of ztcl.project is not in a card of --target pi-zero2 yet\n", .{});
         const o = output orelse return usageError(err, "ztk bundle: --target pi-zero2 needs -o NAME.img\n", .{});
         if (parseGrants(allow) == null) return usageError(err, "ztk bundle: unknown capability in \"{s}\"\n", .{allow});
         return piCard(io, a, env, err, .{ .out_path = o, .runner = runner, .allow = allow, .screen = screen, .wifi_dir = wifi_dir, .paths = files.items });
@@ -1319,7 +1338,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "Contents/Resources/app", n }));
     }
     const ext_line = try writeExt(io, a, app, "Contents/Resources/" ++ ext_zip);
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}", .{ main_name, allow, tcl.version(), limits, ext_line });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}", .{ main_name, allow, tcl.version(), limits, ext_line, try envLine(a) });
     try app.writeFile(io, .{ .sub_path = "Contents/Resources/ztk.conf", .data = conf });
 
     if (icon_set) |set| try app.writeFile(io, .{ .sub_path = "Contents/Resources/AppIcon.icns", .data = set });
@@ -1659,7 +1678,7 @@ fn singleFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const 
         try err.print("ztk bundle: the resources of {s}: {s}\n", .{ out_path, @errorName(e) });
         return 1;
     } else runtime;
-    const unsigned = appbin.buildFor(a, program, files, allow, null, std.fs.path.basename(out_path), tcl, limits) catch |e| {
+    const unsigned = appbin.buildFor(a, program, files, allow, null, std.fs.path.basename(out_path), tcl, limits, exec_env) catch |e| {
         try err.print("ztk bundle: {s}: {s}\n", .{ rt_path, appbin.describe(e) });
         return 1;
     };
@@ -1953,7 +1972,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
         try addTree(io, a, f, dest, &entries);
     }
     try dropTwice(a, &entries);
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}", .{ names[0], o.allow, o.tcl.version(), o.limits, if (o.background_audio) "background=audio\n" else "", if (ext_files.len > 0) "ext=1\n" else "" });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}{s}", .{ names[0], o.allow, o.tcl.version(), o.limits, if (o.background_audio) "background=audio\n" else "", if (ext_files.len > 0) "ext=1\n" else "", try envLine(a) });
     // The list of the files of assets/app, one path on each line: the
     // asset manager of Android lists no subfolder, so the runtime copies
     // the app with this list.
@@ -2146,6 +2165,10 @@ test "bundle: the conf file gives the main script and the capabilities" {
     try t.expectEqualStrings("", parseConf("main=a.tcl\n").?.limits);
     try t.expectEqualStrings("--threads 16 --threads-process 2", parseConf("main=a.tcl\nlimits=--threads 16 --threads-process 2\n").?.limits);
     try t.expect(parseConf("main=a.tcl\nlimits=--threads x\n") == null);
+    // The key exec_env: no line, a list, and an empty list (ztk#2477).
+    try t.expect(parseConf("main=a.tcl\n").?.exec_env == null);
+    try t.expectEqualStrings("PATH LANG", parseConf("main=a.tcl\nexec_env=PATH LANG\n").?.exec_env.?);
+    try t.expectEqualStrings("", parseConf("main=a.tcl\nexec_env=\n").?.exec_env.?);
 }
 
 test "bundle: Info.plist has the keys of the app" {
@@ -2321,7 +2344,7 @@ fn webFindings(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map
         try sources.append(a, .{ .name = f.name, .text = f.data });
         try webcheck.scan(a, f.name, f.data, &findings);
     }
-    const zip = appbin.payloadFor(a, files, "", null, tcl, limits) catch |e| {
+    const zip = appbin.payloadFor(a, files, "", null, tcl, limits, exec_env) catch |e| {
         try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
         return null;
     };
@@ -2595,7 +2618,7 @@ fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8
         }
         return null;
     };
-    const zip = appbin.payloadFor(a, files, allow, null, tcl, limits) catch |e| {
+    const zip = appbin.payloadFor(a, files, allow, null, tcl, limits, exec_env) catch |e| {
         try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
         return null;
     };
