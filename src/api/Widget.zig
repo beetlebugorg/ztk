@@ -1508,6 +1508,51 @@ pub fn canvasPathData(w: Widget, item: []const u8) Error![]const u8 {
     return w.run(calls.canvas_path_data, types.Item{ .item = item });
 }
 
+/// The SVG path data of an item with lines only, at most tolerance from its curves (path flatten).
+pub fn canvasPathFlatten(w: Widget, item: []const u8, tolerance: f64) Error![]const u8 {
+    return w.run(calls.canvas_path_flatten, types.ItemTolerance{ .item = item, .tolerance = tolerance });
+}
+
+/// Turns each path, line, and polygon of the items the other way (path reverse).
+pub fn canvasPathReverse(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.canvas_path_reverse, types.Item{ .item = item });
+}
+
+/// The point at a fraction of the length of an item, from 0 to 1, as a list x y angle with the angle in degrees (path point).
+pub fn canvasPathPoint(w: Widget, item: []const u8, fraction: f64) Error![]const u8 {
+    return w.run(calls.canvas_path_point, types.ItemFraction{ .item = item, .fraction = fraction });
+}
+
+/// Makes a path item of the stroke of each item, and gives the list of their ids (path outline).
+pub fn canvasPathOutline(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_outline, types.Item{ .item = item });
+}
+
+/// Makes a path item of the letters of each text item, and gives the list of their ids (path fromtext).
+pub fn canvasPathFromtext(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_fromtext, types.Item{ .item = item });
+}
+
+/// Replaces the items with one path item of all their regions, and gives its id (path unite).
+pub fn canvasPathUnite(w: Widget, ids: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_unite, types.Ids{ .ids = ids });
+}
+
+/// Replaces the items with one path item of the region of the lowest item without the others, and gives its id, or an empty text when no area is left (path subtract).
+pub fn canvasPathSubtract(w: Widget, ids: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_subtract, types.Ids{ .ids = ids });
+}
+
+/// Replaces the items with one path item of the region that is in each of them, and gives its id, or an empty text when no area is left (path intersect).
+pub fn canvasPathIntersect(w: Widget, ids: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_intersect, types.Ids{ .ids = ids });
+}
+
+/// Replaces the items with one path item of the regions that are in an odd count of them, and gives its id, or an empty text when no area is left (path exclude).
+pub fn canvasPathExclude(w: Widget, ids: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_exclude, types.Ids{ .ids = ids });
+}
+
 /// Makes a named paint of the canvas (paint create).
 pub fn canvasPaintCreate(w: Widget, name: []const u8) Error![]const u8 {
     return w.run(calls.canvas_paint_create, types.Name{ .name = name });
