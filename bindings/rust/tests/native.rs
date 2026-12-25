@@ -230,6 +230,8 @@ fn style_calls() {
     assert_eq!(ztk.style_get_scheme().unwrap(), "dark");
     assert!(ztk.style_set_scheme("purple").is_err());
     let b = ztk.button(&ztk.root(), ButtonOptions { text: Some("Go".into()), ..Default::default() }).unwrap();
+    ztk.style_add("Button { --ink: #123456; }").unwrap();
+    assert_eq!(b.w.style_get("--ink").unwrap(), "#123456");
     b.w.class_add("big").unwrap();
     assert_eq!(b.w.class_names().unwrap(), "big");
     b.w.class_clear().unwrap();

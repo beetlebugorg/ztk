@@ -650,6 +650,22 @@ pub fn classNames(w: Widget) Error![]const u8 {
 
 /// The old name of `classNames`, for one release.
 pub const classes = classNames;
+/// The value that the style of the widget gives a CSS property, such as
+/// "background-color", or a variable, such as "--accent" (`ztk::style get`).
+pub fn styleGet(w: Widget, property: []const u8) Error![]const u8 {
+    return w.run(calls.style_get, types.Property{ .property = property });
+}
+/// The color scheme that the window of the widget shows: "light" or
+/// "dark" (`ztk::style scheme`).
+pub fn styleGetWindowScheme(w: Widget) Error![]const u8 {
+    return w.run(calls.style_get_window_scheme, .{});
+}
+/// Gives a window a color scheme of its own: "light", "dark", or
+/// "inherit", which follows its parent window or the app again
+/// (`ztk::style scheme`).
+pub fn styleSetWindowScheme(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.style_set_window_scheme, types.Name{ .name = name });
+}
 /// Adds the style class `name`, so the selector `.name` matches the
 /// widget (`ztk::class add`).
 pub fn classAdd(w: Widget, name: []const u8) Error!void {

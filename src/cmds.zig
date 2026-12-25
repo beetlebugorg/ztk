@@ -505,7 +505,7 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
                 const top = w.toplevel();
                 return .{ .int = @intFromBool(std.mem.eql(u8, app.wmOf(top).prop("-appearance"), "dark")) };
             }
-            return .{ .int = @intFromBool(app.env.dark) };
+            return .{ .int = @intFromBool(w.dark()) };
         },
         // A widget of a live handle exists.
         .exists => return .{ .int = 1 },

@@ -34,6 +34,10 @@ pub const Pseudo = enum {
     placeholder_shown,
     /// A button with `-default active`: the default button of a dialog.
     default,
+    /// ztk: `:scheme(dark)` and `:scheme(light)`, the color scheme that the
+    /// window of the widget shows.
+    scheme_dark,
+    scheme_light,
 };
 
 pub const Compound = struct {
@@ -332,6 +336,12 @@ const prop_names = [_]struct { []const u8, Prop }{
     .{ "max-width", .max_width },
     .{ "max-height", .max_height },
 };
+
+/// The property of a CSS name in any case, or null. A variable is no property here.
+pub fn propOf(name: []const u8) ?Prop {
+    for (prop_names) |pn| if (std.ascii.eqlIgnoreCase(pn[0], name)) return pn[1];
+    return null;
+}
 
 const pseudo_names = [_]struct { []const u8, Pseudo }{
     .{ "hover", .hover },
@@ -817,6 +827,19 @@ const Parser = struct {
                             i += 2;
                         },
                         .function => |name| {
+                            if (std.ascii.eqlIgnoreCase(name, "scheme")) {
+                                const word: []const u8 = if (i + 3 < t.len and t[i + 2] == .ident and t[i + 3] == .rparen) t[i + 2].ident else "";
+                                const dark = std.ascii.eqlIgnoreCase(word, "dark");
+                                if (!dark and !std.ascii.eqlIgnoreCase(word, "light")) {
+                                    try p.diag(line, ":scheme() takes dark or light", .{});
+                                    return null;
+                                }
+                                try pseudos.append(p.a, if (dark) .scheme_dark else .scheme_light);
+                                cls += 1;
+                                have_any = true;
+                                i += 4;
+                                continue;
+                            }
                             // `:state(!name)` matches a widget without the state.
                             const neg = i + 3 < t.len and t[i + 2] == .delim and t[i + 2].delim == '!';
                             const k = i + 2 + @intFromBool(neg);
@@ -926,12 +949,7 @@ const Parser = struct {
         var prop: ?Prop = null;
         if (std.mem.startsWith(u8, name, "--")) {
             prop = .custom;
-        } else for (prop_names) |pn| {
-            if (std.ascii.eqlIgnoreCase(pn[0], name)) {
-                prop = pn[1];
-                break;
-            }
-        }
+        } else prop = propOf(name);
         const pr = prop orelse {
             try p.diag(line, "unknown property {s}", .{name});
             return;

@@ -115,7 +115,7 @@ pub fn openWindow(w: *widget.Widget) !void {
     // at it, with no first Configure at 200x200.
     const size: geom.Size = if (w.req.w > 1 and w.req.h > 1) w.req else .{ .w = 200, .h = 200 };
     // The title of a toplevel with no `wm title` is its name, as in wish.
-    const win = try app.platform.createWindow(.{ .size = size, .dark = app.env.dark, .title = w.name() });
+    const win = try app.platform.createWindow(.{ .size = size, .dark = w.dark(), .title = w.name() });
     errdefer app.platform.destroyWindow(win);
     win.user = w;
     if (app.window) |main| win.scale = main.scale;

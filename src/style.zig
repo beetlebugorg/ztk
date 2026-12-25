@@ -751,12 +751,13 @@ pub const StyleSet = struct {
         return sig;
     }
 
-    /// `env` with the width of the toplevel of `w`.
+    /// `env` with the width of the toplevel of `w` and its color scheme.
     pub fn forWidget(env: Env, w: *const Widget) Env {
         var e = env;
         var x = w;
         while (!x.isToplevel()) x = x.parent orelse break;
         e.width = @floatFromInt(@max(x.geom.w, 0));
+        e.dark = w.schemeOr(env.dark);
         return e;
     }
 
@@ -771,7 +772,8 @@ pub const StyleSet = struct {
         const bits: u16 = @bitCast(w.state);
         try out.appendSlice(buf, std.mem.asBytes(&bits));
         try out.append(buf, w.ttk_user);
-        try out.append(buf, if (w.parent == null) 1 else 0);
+        const own: u8 = if (w.own_dark) |d| (if (d) 4 else 2) else 0;
+        try out.append(buf, @as(u8, if (w.parent == null) 1 else 0) | own);
         if (s.has_ids) try out.appendSlice(buf, w.name());
         try out.append(buf, 0);
         for (w.classes.items) |cl| {
@@ -791,7 +793,9 @@ pub const StyleSet = struct {
     /// same key match the same rules.
     fn matchKey(s: *const StyleSet, w: *const Widget, part: ?[]const u8, env: Env, out: *std.ArrayListUnmanaged(u8), buf: std.mem.Allocator) !void {
         try out.append(buf, @as(u8, @intFromBool(env.dark)) | @as(u8, @intFromBool(env.coarse)) << 1 | @as(u8, @intFromBool(env.legacy_scrollbars)) << 2 |
-            @as(u8, @intFromBool(env.more_contrast)) << 3 | @as(u8, @intFromBool(env.less_transparency)) << 4 | @as(u8, @intFromBool(env.less_motion)) << 5 | @as(u8, @intFromBool(env.starting)) << 6);
+            @as(u8, @intFromBool(env.more_contrast)) << 3 | @as(u8, @intFromBool(env.less_transparency)) << 4 | @as(u8, @intFromBool(env.less_motion)) << 5 | @as(u8, @intFromBool(env.starting)) << 6 |
+            // The scheme of an ancestor above a window with a scheme of its own.
+            @as(u8, @intFromBool(w.app.env.dark)) << 7);
         if (s.width_conds.items.len > 0) {
             var sig: [8]u8 = undefined;
             std.mem.writeInt(u64, &sig, s.widthSignature(env.width), .little);
@@ -1058,6 +1062,25 @@ pub const StyleSet = struct {
             }
         }
         return best;
+    }
+
+    /// The value of the variable `name` (with its `--`) for `w`, with each
+    /// `var()` replaced. A color is `#rrggbb` or `#rrggbbaa`; another value
+    /// is the text of the sheet. Null when `w` sees no valid value. The
+    /// styles of `w` and its ancestors must be valid.
+    pub fn variable(s: *StyleSet, a: std.mem.Allocator, w: *const Widget, env: Env, name: []const u8) !?[]const u8 {
+        const c: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = null, .parent_font_size = 0 };
+        const tokens = c.lookupVar(name) orelse return null;
+        return c.valueText(tokens);
+    }
+
+    /// The text of the declaration of `prop` that wins for `w`, with each
+    /// `var()` replaced, or null with no valid declaration.
+    pub fn declared(s: *StyleSet, a: std.mem.Allocator, w: *const Widget, env: Env, prop: css_parse.Prop) !?[]const u8 {
+        const e = s.explain(w, env, &.{prop}) orelse return null;
+        const c: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = null, .parent_font_size = 0 };
+        const text = try c.valueText(e.decl.value) orelse return null;
+        return if (std.ascii.eqlIgnoreCase(text, "initial")) null else text;
     }
 
     fn mediaOk(m: css_parse.Media, env: Env) bool {
@@ -1531,6 +1554,20 @@ const Ctx = struct {
             if (c.s.vars.get(wd)) |vars| if (vars.get(name)) |v| return v;
         }
         return null;
+    }
+
+    /// The text of a value with each var() replaced, or null when the
+    /// value is invalid. A color has the form of Tk with an alpha.
+    fn valueText(c: Ctx, tokens: []const Token) !?[]const u8 {
+        var out: std.ArrayListUnmanaged(Token) = .empty;
+        var left: usize = max_var_tokens;
+        c.expand(tokens, 0, &left, &out) orelse return null;
+        const v = trim(out.items);
+        if (css_value.parseColor(v)) |col| {
+            var buf: [9]u8 = undefined;
+            return try c.a.dupe(u8, col.formatTkAlpha(&buf));
+        }
+        return try tokensText(c.a, v);
     }
 
     /// Replaces each var() in the tokens. Null means the value is invalid.
@@ -3342,6 +3379,22 @@ pub fn styleSetScheme(app: *App, name: []const u8) ztcl.Error!void {
     app.setScheme(dark);
 }
 
+/// `ztk::style scheme PATH`: the scheme that the window of `w` shows.
+pub fn styleGetWindowScheme(w: *Widget) ztcl.Error![]const u8 {
+    return if (w.dark()) "dark" else "light";
+}
+
+/// `ztk::style scheme PATH light|dark|inherit`: the scheme of the window
+/// `w` and of the windows below it, over the scheme of the app.
+pub fn styleSetWindowScheme(w: *Widget, name: []const u8) ztcl.Error!void {
+    const app = w.app;
+    const own: ?bool = if (std.mem.eql(u8, name, "dark")) true else if (std.mem.eql(u8, name, "light")) false else if (std.mem.eql(u8, name, "inherit")) null else return app.it.fail("bad scheme \"{s}\": must be dark, inherit, or light", .{name});
+    if (!w.isToplevel()) return app.it.fail("window \"{s}\" isn't a top-level window", .{w.path});
+    const gen0 = app.styles.generation;
+    defer redrawAfter(app, gen0);
+    app.setWindowScheme(w, own);
+}
+
 /// The dict of `ztk::style system`: the settings of the system that the
 /// styles follow, with the values of the media features of CSS.
 fn systemList(app: *App) ztcl.Error!ztcl.Value {
@@ -3369,7 +3422,7 @@ fn stringResult(it: *ztcl.Interp, text: []const u8) ztcl.Error!ztcl.Value {
     return .{ .str = try it.alloc().dupe(u8, text) };
 }
 
-/// `ztk::style add|load|remove|diagnostics|scheme|theme`
+/// `ztk::style add|load|remove|diagnostics|get|scheme|theme`
 pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     const app = App.of(it);
     app.enter();
@@ -3383,6 +3436,12 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
     if (std.mem.eql(u8, sub, "load")) {
         if (argv.len != 3) return it.wrongArgs("ztk::style load fileName");
         return stringResult(it, try styleLoad(app, try it.str(argv[2])));
+    }
+    if (std.mem.eql(u8, sub, "get")) {
+        if (argv.len != 4) return it.wrongArgs("ztk::style get pathName property");
+        const path = try it.str(argv[2]);
+        const w = app.lookup(path) orelse return options.badWindow(it, path);
+        return stringResult(it, try @import("styleget.zig").styleGet(w, try it.str(argv[3])));
     }
     if (std.mem.eql(u8, sub, "remove") or std.mem.eql(u8, sub, "diagnostics")) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::style {s} id\"", .{sub});
@@ -3408,6 +3467,14 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         return ztcl.Value.empty;
     }
     if (std.mem.eql(u8, sub, "scheme")) {
+        const path = if (argv.len > 2) try it.str(argv[2]) else "";
+        if (path.len > 0 and path[0] == '.') {
+            if (argv.len > 4) return it.wrongArgs("ztk::style scheme pathName ?light|dark|inherit?");
+            const w = app.lookup(path) orelse return options.badWindow(it, path);
+            if (argv.len == 3) return stringResult(it, try styleGetWindowScheme(w));
+            try styleSetWindowScheme(w, try it.str(argv[3]));
+            return ztcl.Value.empty;
+        }
         if (argv.len > 3) return it.wrongArgs("ztk::style scheme ?light|dark|system?");
         if (argv.len == 2) return stringResult(it, try styleGetScheme(app));
         try styleSetScheme(app, try it.str(argv[2]));
@@ -3417,7 +3484,7 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         if (argv.len != 2) return it.wrongArgs("ztk::style system");
         return systemList(app);
     }
-    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, system, theme, or themes", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, cursors, diagnostics, get, load, remove, scheme, system, theme, or themes", .{sub});
 }
 
 /// `ztk::class path ?add|remove|set? ?name ...?`

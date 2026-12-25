@@ -251,6 +251,9 @@ pub const Widget = struct {
     a11y: ?*@import("a11y.zig").Texts = null,
     /// One slot for each option spec of the class.
     opts: []options.Slot = &.{},
+    /// The color scheme of a toplevel that has one of its own: true is
+    /// dark (`ztk::style scheme PATH dark`). Null follows the parent.
+    own_dark: ?bool = null,
     /// True after the first style was computed. A new widget does not animate.
     styled: bool = false,
     /// Which rules of the sheets reach the widgets inside this one
@@ -397,6 +400,19 @@ pub const Widget = struct {
         var x = w;
         while (!x.isToplevel()) x = x.parent orelse return x;
         return x;
+    }
+
+    /// True when the widget shows the dark scheme: the scheme of its
+    /// nearest window with one of its own, else the scheme of the app.
+    pub fn dark(w: *const Widget) bool {
+        return w.schemeOr(w.app.env.dark);
+    }
+
+    /// As `dark`, with `base` in place of the scheme of the app.
+    pub fn schemeOr(w: *const Widget, base: bool) bool {
+        var x: ?*const Widget = w;
+        while (x) |v| : (x = v.parent) if (v.own_dark) |d| return d;
+        return base;
     }
 
     pub fn isToplevel(w: *const Widget) bool {

@@ -443,3 +443,64 @@ test "appearance: Ember with more contrast (ztk#1221)" {
     try t.expectEqual(@as(u8, 0xbd), l.style.color.r);
     try t.expectEqual(@as(u8, 0), b.style.background.r);
 }
+
+test "appearance: a window has a scheme of its own, and :scheme() matches it (#625)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    :root { --ink: #111111; --paper: #eeeeee; }
+        \\    @media (prefers-color-scheme: dark) { :root { --ink: #dddddd; } }
+        \\    :root:scheme(dark) { --paper: #222222; }
+        \\    Label { color: var(--ink); background-color: var(--paper); }
+        \\    Label:scheme(light) { padding: 1px; }
+        \\    Label:scheme(dark) { padding: 2px; }
+        \\    Frame:scheme(dark) Label { border-width: 4px; }
+        \\    Frame:scheme(light) Label { border-width: 3px; }
+        \\}
+        \\proc look w {join [lmap p {color background-color padding-top border-top-width} {ztk::style get $w $p}]}
+        \\set log {}
+        \\toplevel .t; toplevel .t.u
+        \\foreach w {. .t .t.u} {bind $w <<SchemeChanged>> "if {{%W} eq {$w}} {lappend ::log $w}"}
+        \\foreach w {"" .t .t.u} {frame $w.f; label $w.f.l -text x; pack $w.f; pack $w.f.l}
+        \\update
+    );
+    const light = "#111111 #eeeeee 1 3";
+    const dark = "#dddddd #222222 2 4";
+    const looks = "list [look .f.l] [look .t.f.l] [look .t.u.f.l]";
+    try t.expectEqualStrings("{" ++ light ++ "} {" ++ light ++ "} {" ++ light ++ "}", try h.eval(looks));
+    // The window and the window below it follow; `.` does not.
+    try t.expectEqualStrings("{" ++ light ++ "} {" ++ dark ++ "} {" ++ dark ++ "}", try h.eval("ztk::style scheme .t dark; update; " ++ looks));
+    try t.expectEqualStrings("light light dark dark", try h.eval("list [ztk::style scheme] [ztk::style scheme .f.l] [ztk::style scheme .t.f.l] [ztk::style scheme .t.u]"));
+    try t.expectEqual(@as(?bool, true), h.head.window_dark);
+    // A window inside a dark window can be light, and the app can be dark.
+    try t.expectEqualStrings("{" ++ dark ++ "} {" ++ dark ++ "} {" ++ light ++ "}", try h.eval("ztk::style scheme .t.u light; ztk::style scheme dark; update; " ++ looks));
+    try t.expectEqualStrings("{" ++ light ++ "} {" ++ light ++ "} {" ++ light ++ "}", try h.eval("ztk::style scheme light; ztk::style scheme .t inherit; update; " ++ looks));
+    // `.t` gets the event when its own scheme changes what it shows, and
+    // `.` when the scheme of the app changes.
+    try t.expectEqualStrings(".t .t.u . . .t", try h.eval("set log"));
+    // The scheme of `.` applies to each window with none of its own.
+    try t.expectEqualStrings("light {" ++ dark ++ "} {" ++ dark ++ "} {" ++ light ++ "}", try h.eval("ztk::style scheme . dark; update; list [ztk::style scheme] {*}[" ++ looks ++ "]"));
+    try t.expectEqualStrings("bad scheme \"blue\": must be dark, inherit, or light", try h.evalError("ztk::style scheme .t blue"));
+    try t.expectEqualStrings("window \".f\" isn't a top-level window", try h.evalError("ztk::style scheme .f dark"));
+    try t.expectEqualStrings("bad window path name \".zz\"", try h.evalError("ztk::style scheme .zz"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::style scheme pathName ?light|dark|inherit?\"", try h.evalError("ztk::style scheme .t dark x"));
+    try t.expectEqualStrings("{1 {:scheme() takes dark or light}}", try h.eval("ztk::style diagnostics [ztk::style add {Label:scheme(sepia) { color: red; }}]"));
+}
+
+test "appearance: a dark window has the colors of the dark scheme of its theme (#625)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const look = "proc look w {lmap p {background-color color} {ztk::style get $w $p}}; ";
+    _ = try h.eval(look ++ "toplevel .t; foreach w {{} .t} {ttk::button $w.b -text x; entry $w.e; pack $w.b $w.e}; update");
+    inline for (.{ "ember", "modern", "pixel" }) |theme| {
+        _ = try h.eval("ztk::style theme " ++ theme ++ "; ztk::style scheme .t inherit; ztk::style scheme dark; update; set want [list [look .t] [look .t.b] [look .t.e]]; ztk::style scheme light; update; set light [list [look .t] [look .t.b] [look .t.e]]");
+        try t.expect(!std.mem.eql(u8, try h.eval("set want"), try h.eval("set light")));
+        const got = try t.allocator.dupe(u8, try h.eval("ztk::style scheme .t dark; update; list [look .t] [look .t.b] [look .t.e]"));
+        defer t.allocator.free(got);
+        try t.expectEqualStrings(try h.eval("set want"), got);
+        try t.expectEqualStrings(try h.eval("set light"), try h.eval("list [look .] [look .b] [look .e]"));
+    }
+}
