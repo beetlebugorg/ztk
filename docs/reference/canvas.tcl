@@ -1906,6 +1906,7 @@ command canvas {
         synopsis {PATHNAME view center X Y}
         synopsis {PATHNAME view map X Y}
         synopsis {PATHNAME view unmap X Y}
+        synopsis {PATHNAME view bind ?-wheel BOOLEAN? ?-pinch BOOLEAN? ?-drag BUTTON?}
         summary {Zooms the view, and maps between the window and the canvas.}
         description {
             Window points are in logical pixels from the top-left corner of the window, as `%x` and `%y` of an event. Canvas points are in canvas units.
@@ -1914,18 +1915,38 @@ command canvas {
             - `box`: gives the part of the canvas in the window. With a box, sets the zoom that shows all of it and puts its center at the center of the window.
             - `center`: puts the canvas point X Y at the center of the window.
             - `map`: the canvas point of the window point X Y. `unmap`: the window point of the canvas point X Y.
+            - `bind`: turns the ready bindings of the view on or off. `-wheel 1` zooms with the wheel around the pointer, in place of the scroll. `-pinch 1` zooms with two fingers around the point between them. `-drag BUTTON` moves the view with that button, from 1 to 5, and 0 turns it off. An option that is not given stays as it is. With no option, gives the three of them.
+
+            The bindings of `bind` are on tags of their own in `bindtags`, before the class of the canvas. A binding of the canvas itself runs first, and its `break` stops them. A `-drag` with a button that also moves items moves both, so take a button that the items leave free.
 
             With a `-scrollregion`, the view stays inside the region.
         }
-        returns {The zoom for `zoom`, a list of 4 numbers for `box` with no box, a list of 2 numbers for `map` and `unmap`, or an empty string.}
+        returns {The zoom for `zoom`, a list of 4 numbers for `box` with no box, a list of 2 numbers for `map` and `unmap`, a list of options and values for `bind` with no option, or an empty string.}
         see {{canvas canvasx} {canvas xview}}
         example {
             canvas .vw -width 400 -height 300 -highlightthickness 0 -borderwidth 0
             .vw view zoom 2 100 100
             .vw view map 100 100
         } {100.0 100.0}
+        example {
+            canvas .vb
+            .vb view bind -wheel 1 -pinch 1 -drag 2
+            .vb view bind
+        } {-wheel 1 -pinch 1 -drag 2}
         error {canvas .vw2; .vw2 view zoom 0} {bad zoom factor "0": must be above 0} {NONE}
-        error {canvas .vw3; .vw3 view spin} {bad view option "spin": must be zoom, box, center, map, or unmap} {NONE}
+        error {canvas .vw3; .vw3 view spin} {bad view option "spin": must be zoom, box, center, map, unmap, or bind} {NONE}
+        option -wheel {
+            type {boolean}
+            summary {With `bind`: the wheel zooms around the pointer.}
+        }
+        option -pinch {
+            type {boolean}
+            summary {With `bind`: two fingers zoom around the point between them.}
+        }
+        option -drag {
+            type {integer}
+            summary {With `bind`: the mouse button that moves the view, or 0.}
+        }
     }
 
     subcommand xview {

@@ -2688,6 +2688,46 @@ test "canvas: -zoom keeps the point at the top-left corner, and the view counts 
     try t.expectEqualStrings("bad zoom \"100.0\": must be from 0.015625 to 64", try h.evalError(".c configure -zoom 100"));
 }
 
+test "canvas: view bind zooms with the wheel and the pinch, and pans with a drag (ztk#1265)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0; pack .c; update");
+    const wheel = "event generate .c <MouseWheel> -delta {d} -x 100 -y 100; format %.3f [.c view zoom]";
+    var buf: [200]u8 = undefined;
+    // Off at the start: the wheel leaves the zoom.
+    try t.expectEqualStrings("-wheel 0 -pinch 0 -drag 0", try h.eval(".c view bind"));
+    try t.expectEqualStrings("1.000", try h.eval(try std.fmt.bufPrint(&buf, wheel, .{120})));
+    _ = try h.eval(".c view bind -wheel 1 -drag 2; .c view bind -pinch 1");
+    try t.expectEqualStrings("-wheel 1 -pinch 1 -drag 2", try h.eval(".c view bind"));
+    try t.expectEqualStrings(".c CanvasViewWheel CanvasViewPinch CanvasViewDrag2 Canvas . all", try h.eval("bindtags .c"));
+    try t.expectEqualStrings("1.200", try h.eval(try std.fmt.bufPrint(&buf, wheel, .{120})));
+    // The point under the pointer stays.
+    try t.expectEqualStrings("100.0 100.0", try h.eval("lmap v [.c view map 100 100] {format %.1f $v}"));
+    try t.expectEqualStrings("1.000", try h.eval(try std.fmt.bufPrint(&buf, wheel, .{-120})));
+    // A very large distance stops at the limits, with no background error.
+    _ = try h.eval("set err {}; interp bgerror {} {lappend ::err}");
+    try t.expectEqualStrings("6.192", try h.eval(try std.fmt.bufPrint(&buf, wheel, .{4800000})));
+    for (0..3) |_| _ = try h.eval(try std.fmt.bufPrint(&buf, wheel, .{4800000}));
+    try t.expectEqualStrings("64.0", try h.eval(".c view zoom"));
+    for (0..6) |_| _ = try h.eval(try std.fmt.bufPrint(&buf, wheel, .{-4800000}));
+    try t.expectEqualStrings("0.015625", try h.eval(".c view zoom"));
+    // The pinch: the scale counts from its start.
+    _ = try h.eval(".c configure -zoom 1; .c view box 0 0 400 300");
+    _ = try h.eval("event generate .c <<PinchBegan>> -data 1.0 -x 100 -y 100; event generate .c <<PinchMoved>> -data 1.5 -x 100 -y 100; event generate .c <<PinchMoved>> -data 2.0 -x 100 -y 100; event generate .c <<PinchEnded>> -data 2.0 -x 100 -y 100");
+    try t.expectEqualStrings("2.000 100.0 100.0", try h.eval("list [format %.3f [.c view zoom]] {*}[lmap v [.c view map 100 100] {format %.1f $v}]"));
+    // The drag moves the canvas with the pointer.
+    _ = try h.eval("event generate .c <ButtonPress-2> -x 100 -y 100; event generate .c <B2-Motion> -x 120 -y 90; event generate .c <ButtonRelease-2> -x 120 -y 90");
+    try t.expectEqualStrings("100.0 100.0", try h.eval("lmap v [.c view map 120 90] {format %.1f $v}"));
+    try t.expectEqualStrings("", try h.eval("update; set err"));
+    // Off again, with the tags as they were.
+    _ = try h.eval(".c view bind -wheel 0 -pinch 0 -drag 0");
+    try t.expectEqualStrings(".c Canvas . all", try h.eval("bindtags .c"));
+    try t.expectEqualStrings("bad button \"9\": must be from 1 to 5, or 0 for no drag", try h.eval("catch {.c view bind -drag 9} e; set e"));
+    try t.expectEqualStrings("bad option \"-x\": must be -wheel, -pinch, or -drag", try h.eval("catch {.c view bind -x 1} e; set e"));
+    try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.eval("catch {.c view bind -wheel maybe} e; set e"));
+}
+
 test "canvas: view zoom keeps the canvas point under the window point" {
     var h: Harness = undefined;
     try h.init();
