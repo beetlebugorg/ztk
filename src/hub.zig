@@ -137,6 +137,14 @@ pub const Hub = struct {
         return App.accessValue(@ptrCast(appFor(ctx, w)), w, id, gpa);
     }
 
+    pub fn accessEdit(ctx: *anyopaque, w: *Window, id: u64) ?platform_mod.AccessEdit {
+        return App.accessEdit(@ptrCast(appFor(ctx, w)), w, id);
+    }
+
+    pub fn accessSpan(ctx: *anyopaque, w: *Window, id: u64, unit: platform_mod.AccessUnit, at: u32, end: u32, gpa: std.mem.Allocator) ?platform_mod.AccessSpan {
+        return App.accessSpan(@ptrCast(appFor(ctx, w)), w, id, unit, at, end, gpa);
+    }
+
     pub fn accessSetValue(ctx: *anyopaque, w: *Window, id: u64, text: []const u8) bool {
         return App.accessSetValue(@ptrCast(appFor(ctx, w)), w, id, text);
     }

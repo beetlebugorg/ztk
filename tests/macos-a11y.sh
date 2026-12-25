@@ -27,7 +27,7 @@ echo "$out" | grep -q '^ax: not trusted' && fail "the terminal has no permission
 echo "$out" | grep -q '^ax: 1|AXStaticText|Plants||1|' || fail "no static text Plants"
 echo "$out" | grep -q '^ax: 1|AXButton|Water||1|' || fail "no button Water"
 echo "$out" | grep -q '^ax: 1|AXCheckBox|Daily|1|1|' || fail "no check box Daily with the value 1"
-echo "$out" | grep -q '^ax: 1|AXTextField||Fern|1|' || fail "no text field with the value Fern"
+echo "$out" | grep -q '^ax: 1|AXTextField|Plants|Fern|1|' || fail "no text field Plants with the value Fern"
 echo "$out" | grep -q '^ax: 1|AXButton|Off||0|' || fail "the button Off is enabled"
 echo "$out" | grep -q '^ax: pressed' || fail "the press of Water failed"
 grep -q '^pressed' "$log" || fail "the button Water did not run its command"
