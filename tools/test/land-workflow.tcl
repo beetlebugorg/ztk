@@ -543,6 +543,12 @@ wfile $f "web {landed x}"
 lassign [land -publish $h] rc out
 check "parts, a broken file: it does not land" [list $rc [mainSha] [has $out "y-tips.web.land: not a result"] [has $out "no result of the part web"]] [list 0 $base 1 1]
 
+# A check runs the code of its branch, so a branch can write a file that has
+# the form of a refusal, but no commit. It must not stop the other branches.
+wfile $f "web {refused {ref land/y-tips} {rows {}} {} x}"
+lassign [land -publish $h] rc out
+check "parts, a file with no commit: the publish goes on" [list $rc [mainSha] [has $out "y-tips.web.land: not a result"] [has $out "no result of the part web"]] [list 0 $base 1 1]
+
 # The publish job makes the list of the checks itself: parts that all say
 # passed, with no row of a check, do not land.
 reset

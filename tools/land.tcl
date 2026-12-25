@@ -1338,6 +1338,7 @@ proc land::results {dir} {
             set item [lindex $event 1]
             if {[lindex $event 0] eq "landed"} {set item [lindex $item 0]}
             set name [dict get $item ref]
+            set commit [dict get $item commit]
             dict get [lindex $event 2] rows
             if {$part ni [partNames] || [lindex $event 0] ni {landed refused}} {error form}
             if {[lindex $event 0] eq "landed"} {
@@ -1346,7 +1347,7 @@ proc land::results {dir} {
                 if {![string is integer -strict [lindex $event 4]]} {error form}
             }
         }]} {puts "land: [file tail $f]: not a result"; continue}
-        dict set byName $name $part [list [dict get $item commit] $event]
+        dict set byName $name $part [list $commit $event]
     }
     set out {}
     dict for {name got} $byName {
