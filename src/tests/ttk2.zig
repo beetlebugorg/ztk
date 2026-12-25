@@ -330,6 +330,26 @@ test "ttk2: only the shadow of a child goes past the edge of its frame" {
     try t.expectEqual(red, at(moved, 135, 75));
     try t.expectEqual(blue, at(moved, 90, 75));
     for ([_]usize{ 145, 155 }) |x| for ([_]usize{ 50, 65, 75, 90 }) |y| try t.expectEqual(white, at(moved, x, y));
+    // `scale` and `rotate` map the child, and its ground and its shadow
+    // end at the edge that it grows past. Over the top edge, which it does
+    // not reach, the shadow shows.
+    for ([_][:0]const u8{ "scale: 1.5; rotate: 0deg", "scale: 1; rotate: 45deg" }, 0..) |css, k| {
+        var buf: [512]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "ztk::style add {{ Frame.child {{ translate: 0px 0px; {s} }} }}; place configure .room.c -x {d} -width 100; update", .{ css, @as(i32, if (k == 0) 0 else 40) }));
+        const grown = h.head.image(h.win).?;
+        for ([_]usize{ 145, 155 }) |x| for ([_]usize{ 50, 65, 75, 90 }) |y| try t.expectEqual(white, at(grown, x, y));
+        if (k == 0) {
+            try t.expectEqual(red, at(grown, 135, 75));
+            for ([_]usize{ 25, 35 }) |x| try t.expectEqual(white, at(grown, x, 75));
+            try t.expectEqual(blue, at(grown, 90, 32));
+        }
+    }
+    // A child that grows and stays inside keeps its shadow on each side.
+    _ = try h.eval("ztk::style add { Frame.child { scale: 1.5; rotate: 0deg } }; place configure .room.c -x 20 -width 60; update");
+    const inside = h.head.image(h.win).?;
+    try t.expectEqual(red, at(inside, 90, 75));
+    try t.expectEqual(blue, at(inside, 145, 75));
+    try t.expectEqual(blue, at(inside, 35, 75));
 }
 
 // A heading of a treeview draws a divider between two columns, and none

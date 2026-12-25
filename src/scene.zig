@@ -544,7 +544,11 @@ pub const Builder = struct {
     /// The node of the quads that the builder adds, and the nodes that
     /// `pushNode` left, each with the count of quads at its start.
     node: u16 = 0,
-    nodes: [max_depth]struct { node: u16, first: usize } = undefined,
+    nodes: [max_depth]struct { node: u16, first: usize, outside: u16 } = undefined,
+    /// Inside a map, the node of the quads that can go past the box of the
+    /// parent (a shadow, an outline), whose clip after the map is `wide`.
+    /// 0: they are in `node`, as the others.
+    outside: u16 = 0,
     n_nodes: usize = 0,
     /// The clips that `pushTransform` set aside, one for each open map.
     xclips: [max_depth]Clips = undefined,
@@ -633,9 +637,10 @@ pub const Builder = struct {
         // A node inside a node with a map has the same map: its quads
         // move by its own translation, then the map moves them.
         if (b.scene.xformOf(b.node)) |x| try b.setXform(index, x);
-        b.nodes[b.n_nodes] = .{ .node = b.node, .first = b.scene.quads.items.len };
+        b.nodes[b.n_nodes] = .{ .node = b.node, .first = b.scene.quads.items.len, .outside = b.outside };
         b.n_nodes += 1;
         b.node = index;
+        b.outside = 0;
         return index;
     }
 
@@ -655,7 +660,9 @@ pub const Builder = struct {
     /// map, M follows the outer map. The clip of the builder cuts the
     /// quads after the map; inside, the quads have no clip but their own
     /// and the clips that the content pushes. A map with no area hides
-    /// the quads.
+    /// the quads. A shadow and an outline have the wide clip, and all else
+    /// the clip of the box: where the two differ, the map has a second
+    /// node for the wide one (`outside`).
     pub fn pushTransform(b: *Builder, m: [6]f32) !void {
         if (b.n_xclips == max_depth) {
             b.failed = true;
@@ -664,9 +671,18 @@ pub const Builder = struct {
         const outer = b.scene.xformOf(b.node);
         const total = if (outer) |o| Xform.compose(o.m, m) else m;
         // The clip cuts after the map: the clip of an outer map stays.
-        const clip = if (outer != null) b.scene.nodes.items[b.node].clip else b.wide;
+        const nodes = &b.scene.nodes;
+        const clip = if (outer != null) nodes.items[b.node].clip else b.clip;
+        const wide = if (outer == null) b.wide else if (b.outside != 0) nodes.items[b.outside].clip else clip;
         const index: u16 = @intCast(try b.pushNode(0, 0, clip));
         try b.setXform(index, .{ .m = total, .layer = index, .clip = clip });
+        if (!std.meta.eql(clip, wide)) {
+            if (nodes.items.len > std.math.maxInt(u16)) return error.TooManyNodes;
+            const second: u16 = @intCast(nodes.items.len);
+            try nodes.append(b.gpa, .{ .clip = wide });
+            try b.setXform(second, .{ .m = total, .layer = second, .clip = wide });
+            b.outside = second;
+        }
         b.xclips[b.n_xclips] = .{ .clip = b.clip, .wide = b.wide };
         b.n_xclips += 1;
         b.clip = no_clip;
@@ -691,6 +707,7 @@ pub const Builder = struct {
             q.node = b.node;
         };
         b.node = open.node;
+        b.outside = open.outside;
     }
 
     pub fn deviceRect(b: *const Builder, r: geom.Rect) [4]f32 {
@@ -791,6 +808,7 @@ pub const Builder = struct {
         if (b.cull and (intersect(rect, clip)[2] <= 0 or intersect(rect, clip)[3] <= 0)) return;
         var q = b.base(.box, rect);
         q.clip = clip;
+        if (style.outside) q.node = b.outside;
         var has_border = false;
         for (style.border, 0..) |w, i| {
             if (w > 0) {
@@ -1401,6 +1419,7 @@ pub const Builder = struct {
         if (rect[2] <= 0 or rect[3] <= 0) return;
         var q = b.base(.shadow, rect);
         q.clip = b.wide;
+        q.node = b.outside;
         for (radii, 0..) |rad, i| q.radii[i] = @max(0, rad * b.scale + sp);
         q.shape = cornerShape(rect, &q.radii, s.smooth, s.step, b.scale);
         q.fill = colorF(s.color);
@@ -1454,6 +1473,7 @@ pub const Builder = struct {
         if (rect[2] <= 0 or rect[3] <= 0) return;
         var q = b.base(.shadow, rect);
         q.clip = b.wide;
+        q.node = b.outside;
         q.radii = .{ 0, 0, 0, 0 };
         q.fill = colorF(color);
         q.fill2 = q.fill;

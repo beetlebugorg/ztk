@@ -1598,17 +1598,37 @@ pub const App = struct {
         return .{ .x = w.geom.x + num.pxRound(slid[0] + tr[0]), .y = w.geom.y + num.pxRound(slid[1] + tr[1]), .w = w.geom.w, .h = w.geom.h };
     }
 
+    /// The box of `shownBox` after `rotate`, `scale`, and `transform`: x0,
+    /// y0, x1, y1 of the box around it.
+    fn drawnBox(app: *App, w: *widget.Widget) [4]f32 {
+        const s = app.shownBox(w);
+        const x: f32 = @floatFromInt(s.x);
+        const y: f32 = @floatFromInt(s.y);
+        const wd: f32 = @floatFromInt(s.w);
+        const ht: f32 = @floatFromInt(s.h);
+        const m = anim.shown(app, w).transformMatrix(x, y, wd, ht, 1) orelse return .{ x, y, x + wd, y + ht };
+        const p0 = scene_mod.Xform.apply(m, x, y);
+        var r: [4]f32 = .{ p0[0], p0[1], p0[0], p0[1] };
+        for ([3][2]f32{ .{ x + wd, y }, .{ x + wd, y + ht }, .{ x, y + ht } }) |c| {
+            const p = scene_mod.Xform.apply(m, c[0], c[1]);
+            r = .{ @min(r[0], p[0]), @min(r[1], p[1]), @max(r[2], p[0]), @max(r[3], p[1]) };
+        }
+        return r;
+    }
+
     /// The room of the shadows and the outlines of the child `c` in `w`:
     /// the box of `w`, grown by `out`. At an edge that the child itself
     /// goes past, the box ends the child, and its shadow and outline end
     /// there too: the shadow lies under the whole child, so it would show
     /// there in place of the child (ztk#2578).
     fn roomOf(app: *App, w: *const widget.Widget, c: *widget.Widget, out: i32) geom.Rect {
-        const at = app.shownBox(c);
-        const l = if (at.x < 0) 0 else out;
-        const t = if (at.y < 0) 0 else out;
-        const r = if (at.x + at.w > w.geom.w) 0 else out;
-        const b = if (at.y + at.h > w.geom.h) 0 else out;
+        const at = app.drawnBox(c);
+        // Less than this past an edge is the rounding of the map.
+        const eps = 0.01;
+        const l = if (at[0] < -eps) 0 else out;
+        const t = if (at[1] < -eps) 0 else out;
+        const r = if (at[2] > @as(f32, @floatFromInt(w.geom.w)) + eps) 0 else out;
+        const b = if (at[3] > @as(f32, @floatFromInt(w.geom.h)) + eps) 0 else out;
         return .{ .x = -l, .y = -t, .w = w.geom.w + l + r, .h = w.geom.h + t + b };
     }
 
