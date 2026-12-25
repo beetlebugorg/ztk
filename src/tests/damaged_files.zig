@@ -291,7 +291,11 @@ fn svgs(s: *Set) !void {
     try s.add(.picture, .any, "svg-deep-groups", try std.mem.concat(a, u8, &.{ "<svg width='4' height='4'>", try repeat(a, "<g>", 100000), "<rect width='4' height='4'/></svg>" }));
     try s.add(.picture, .any, "svg-deep-skipped", try std.mem.concat(a, u8, &.{ "<svg width='4' height='4'>", try repeat(a, "<a>", 100000), "</svg>" }));
     try s.add(.picture, .any, "svg-many-attributes", try std.mem.concat(a, u8, &.{ "<svg width='4' height='4'><rect ", try repeat(a, "a='1' ", 1000), "/></svg>" }));
-    // Two lines with some thousand dashes each.
+    // A little text that asks for much work: shapes over the whole image,
+    // tall edges, and wide strokes.
+    try s.add(.picture, .any, "svg-work-shapes", try std.mem.concat(a, u8, &.{ "<svg width='2048' height='2048'>", try repeat(a, "<rect width='9999' height='9999'/>", 3000), "</svg>" }));
+    try s.add(.picture, .any, "svg-work-edges", try std.mem.concat(a, u8, &.{ "<svg width='2048' height='2048'><path d='M0 0", try repeat(a, "V9999H9V0H1", 8000), "'/></svg>" }));
+    try s.add(.picture, .any, "svg-work-strokes", try std.mem.concat(a, u8, &.{ "<svg width='2048' height='2048'><path stroke='red' stroke-width='900' stroke-linejoin='round' d='M0 0", try repeat(a, "L2048 2048L0 9", 4000), "'/></svg>" }));
     try s.add(.picture, .any, "svg-work-dashes", "<svg width='2048' height='2048'><g stroke='red' stroke-width='2000' stroke-dasharray='.3'><path d='M0 0L2048 2048L0 2048L2048 0z'/><path d='M0 0L2048 2048L0 2048L2048 0z'/></g></svg>");
 }
 
@@ -320,6 +324,11 @@ fn shapes(s: *Set) !void {
     }
     try empty.appendSlice(a, "</defs><use href='#x7'/></svg>");
     try s.add(.shapes, .any, "shapes-use-wide-empty", empty.items);
+    // Text that each item copies.
+    try s.add(.shapes, .any, "shapes-stops-copied", try std.mem.concat(a, u8, &.{ "<svg><linearGradient id='s'>", try repeat(a, "<stop/>", 12000), "</linearGradient>", try repeat(a, "<linearGradient href='#s'/>", 8000), "</svg>" }));
+    try s.add(.shapes, .any, "shapes-text-copied", try std.mem.concat(a, u8, &.{ "<svg>", try repeat(a, "<text>aaaaaaaaaa</b>", 10000), "</text></svg>" }));
+    try s.add(.shapes, .any, "shapes-layer-copied", try std.mem.concat(a, u8, &.{ "<svg><g inkscape:groupmode='layer' id='", try repeat(a, "x", 100000), "'>", try repeat(a, "<line/>", 15000), "</g></svg>" }));
+    try s.add(.shapes, .any, "shapes-entities", try std.mem.concat(a, u8, &.{ "<svg><text>", try repeat(a, "&", 200000), ";</text></svg>" }));
     try s.add(.shapes, .any, "shapes-gradient-loop", "<svg><linearGradient id='a' href='#b'/><linearGradient id='b' href='#a'/><rect width='1' height='1' fill='url(#a)'/></svg>");
     try s.add(.shapes, .any, "shapes-deep", try std.mem.concat(a, u8, &.{ "<svg>", try repeat(a, "<g id='a'>", 100000), "</svg>" }));
     try s.add(.shapes, .any, "shapes-image", "<svg><image href='data:image/png;base64,AAA'/><image href='data:;base64,===='/><image href='data:image/png;base64,iVBORw=='/></svg>");
@@ -456,8 +465,22 @@ fn fonts(s: *Set) !void {
     try s.add(.font, .any, "font-parts-self-wide", try (try fontOf(a, tri, try composite(a, &@as([60]u16, @splat(2))))).file(a));
     try s.add(.font, .any, "font-parts-loop", try (try fontOf(a, try composite(a, &@as([9]u16, @splat(2))), try composite(a, &@as([9]u16, @splat(1))))).file(a));
     try s.add(.font, .any, "font-part-none", try (try fontOf(a, tri, try composite(a, &.{0xffff}))).file(a));
-    // A large glyph.
+    // Large glyphs, and the most points.
     try s.add(.font, .any, "font-glyph-32767", try (try fontOf(a, try triangle(a, 32767, -32768), comp)).file(a));
+    var many: List = .empty;
+    try many.appendSlice(a, &be16(1));
+    try many.appendSlice(a, &@as([8]u8, @splat(0)));
+    try many.appendSlice(a, &be16(16383));
+    try many.appendSlice(a, &be16(0));
+    try many.appendSlice(a, try repeat(a, "\x09\xff", 64));
+    // Up and down over 28,000 units with each point.
+    for (0..16384) |i| try many.appendSlice(a, &be16(if (i % 2 == 0) 4 else 0));
+    for (0..16384) |i| try many.appendSlice(a, &be16(@bitCast(@as(i16, if (i % 2 == 0) 28000 else -28000))));
+    var tall = try fontOf(a, many.items, comp);
+    try s.add(.font, .any, "font-tall-16384-points", try tall.file(a));
+    const small_em = try s.patched(tall.head, 18, "\x00\x64");
+    tall.head = small_em;
+    try s.add(.font, .any, "font-tall-em-100", try tall.file(a));
     // The metrics at the ends of their range.
     var m = right;
     m.hhea = try s.patched(right.hhea, 4, "\x80\x00\x80\x00\x7f\xff");

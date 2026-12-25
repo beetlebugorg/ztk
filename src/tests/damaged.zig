@@ -29,6 +29,7 @@ pub const small = files.small;
 pub const mutate = files.mutate;
 
 pub const jpeg = @embedFile("../base/codecs/testdata/red-blue.jpg");
+pub const max_work = imagefile.svg.max_work;
 pub const inter = @embedFile("inter_regular");
 pub const jpeg_prog = @embedFile("../base/codecs/testdata/progressive.jpg");
 
@@ -88,11 +89,12 @@ pub const Limited = struct {
     }
 };
 
-/// Reads the file as the program does. True when the reader took it.
-pub fn run(gpa: std.mem.Allocator, kind: Kind, bytes: []const u8) bool {
+/// Reads the file as the program does, with `work` steps for the raster of
+/// an SVG. True when the reader took it.
+pub fn run(gpa: std.mem.Allocator, kind: Kind, bytes: []const u8, work: u64) bool {
     switch (kind) {
         .picture => {
-            const img = imagefile.decode(gpa, bytes) catch return false;
+            const img = imagefile.decodeWith(gpa, bytes, .{ .work = work }) catch return false;
             defer gpa.free(img.pixels);
             return img.pixels.len == @as(usize, img.width) * img.height * 4;
         },
@@ -141,6 +143,9 @@ fn runFont(gpa: std.mem.Allocator, bytes: []const u8) !bool {
 /// The most time of one file in the tests: a debug build on a busy machine
 /// takes many times the time of a release build.
 const max_ms = 10_000;
+/// The steps of the raster of an SVG in the tests: a debug build takes many
+/// times the time of a release build for each one.
+const test_work = 1 << 26;
 /// The most memory of one file in the tests.
 const max_bytes = 512 << 20;
 
@@ -156,7 +161,7 @@ fn check(f: File) !void {
     // trace of each allocation, and that takes most of the time.
     var l: Limited = .{ .child = std.heap.smp_allocator, .limit = max_bytes };
     const from = nowMs(t.io);
-    const got = run(l.allocator(), f.kind, f.bytes);
+    const got = run(l.allocator(), f.kind, f.bytes, test_work);
     const ms = nowMs(t.io) - from;
     const wrong = switch (f.want) {
         .ok => !got,
@@ -202,4 +207,12 @@ test "damaged pictures and fonts: CANVAS svg import with a font size out of the 
         defer std.testing.allocator.free(cmd);
         try std.testing.expectEqualStrings("text", try h.eval(try std.fmt.allocPrint(h.it.alloc(), ".c type [{s}]", .{cmd})));
     }
+}
+
+test "damaged pictures and fonts: a picture past its budget of work is an error" {
+    const gpa = std.testing.allocator;
+    const doc = "<svg width='64' height='64'><rect width='64' height='64'/></svg>";
+    const img = try imagefile.decodeWith(gpa, doc, .{ .work = 100_000 });
+    gpa.free(img.pixels);
+    try std.testing.expectError(error.BadImage, imagefile.decodeWith(gpa, doc, .{ .work = 40_000 }));
 }

@@ -399,6 +399,7 @@ test {
     _ = @import("tests/native_choice.zig");
     _ = @import("tests/svgphoto.zig");
     _ = @import("tests/damaged.zig");
+    _ = @import("base/budget.zig");
     _ = @import("tests/wasmapp.zig");
     _ = @import("tests/native_views.zig");
     _ = @import("wasmapp.zig");

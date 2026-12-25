@@ -51,7 +51,7 @@ fn child(io: Io, gpa: std.mem.Allocator, kind: []const u8, path: []const u8, mb:
     _ = std.c.setrlimit(.AS, &lim);
     _ = alarm(seconds);
     var l: damaged.Limited = .{ .child = gpa, .limit = std.math.maxInt(usize) };
-    const got = damaged.run(l.allocator(), std.meta.stringToEnum(damaged.Kind, kind) orelse return 2, bytes);
+    const got = damaged.run(l.allocator(), std.meta.stringToEnum(damaged.Kind, kind) orelse return 2, bytes, damaged.max_work);
     var buf: [128]u8 = undefined;
     var w = Io.File.stdout().writerStreaming(io, &buf);
     try w.interface.print("{d}\n", .{l.peak >> 10});
