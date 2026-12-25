@@ -1405,9 +1405,15 @@ pub const App = struct {
         if (!new.eql(anim.target(app, w)) or !w.styled) {
             const old = anim.target(app, w).*;
             w.style = new;
-            // A widget that has no style yet does not animate.
+            // A widget that has no style yet does not animate, but from
+            // the style that `@starting-style` gives it: so it can fade in.
             if (w.styled) {
                 if (sheet) anim.cut(app, w) else anim.start(app, w, &old, &new, now) catch {};
+            } else if (app.styles.has_starting and new.transition.any()) {
+                var first_env = app.env;
+                first_env.starting = true;
+                const first = app.styles.compute(w, null, parent_style, first_env);
+                if (!first.eql(&new)) anim.start(app, w, &first, &new, now) catch {};
             }
             w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
             // The flex properties of an item change the layout of its container.

@@ -381,6 +381,9 @@ pub const Env = struct {
     more_contrast: bool = false,
     less_transparency: bool = false,
     less_motion: bool = false,
+    /// The style is the one from which a new widget starts: the rules of
+    /// `@starting-style` count too.
+    starting: bool = false,
 };
 
 const Sheet = struct {
@@ -649,6 +652,8 @@ pub const StyleSet = struct {
     /// The width conditions of the media of the sheets, with no repeats:
     /// the widths where the matched rules can change.
     width_conds: std.ArrayListUnmanaged(WidthCond) = .empty,
+    /// A sheet has a rule in `@starting-style`.
+    has_starting: bool = false,
     /// The compounds of the selectors that an ancestor matches, such as
     /// `.wide` of `.wide Label`, with a class or a state. They point
     /// into the sheets (`reach`).
@@ -688,7 +693,9 @@ pub const StyleSet = struct {
         s.has_ids = false;
         s.width_conds.clearRetainingCapacity();
         s.outer.clearRetainingCapacity();
+        s.has_starting = false;
         for (s.sheets.items) |sh| for (sh.sheet.rules) |rule| {
+            if (rule.media.starting) s.has_starting = true;
             if (rule.media.min_width) |v| s.addWidthCond(.{ .min = true, .v = v });
             if (rule.media.max_width) |v| s.addWidthCond(.{ .min = false, .v = v });
         };
@@ -784,7 +791,7 @@ pub const StyleSet = struct {
     /// same key match the same rules.
     fn matchKey(s: *const StyleSet, w: *const Widget, part: ?[]const u8, env: Env, out: *std.ArrayListUnmanaged(u8), buf: std.mem.Allocator) !void {
         try out.append(buf, @as(u8, @intFromBool(env.dark)) | @as(u8, @intFromBool(env.coarse)) << 1 | @as(u8, @intFromBool(env.legacy_scrollbars)) << 2 |
-            @as(u8, @intFromBool(env.more_contrast)) << 3 | @as(u8, @intFromBool(env.less_transparency)) << 4 | @as(u8, @intFromBool(env.less_motion)) << 5);
+            @as(u8, @intFromBool(env.more_contrast)) << 3 | @as(u8, @intFromBool(env.less_transparency)) << 4 | @as(u8, @intFromBool(env.less_motion)) << 5 | @as(u8, @intFromBool(env.starting)) << 6);
         if (s.width_conds.items.len > 0) {
             var sig: [8]u8 = undefined;
             std.mem.writeInt(u64, &sig, s.widthSignature(env.width), .little);
@@ -1054,6 +1061,7 @@ pub const StyleSet = struct {
     }
 
     fn mediaOk(m: css_parse.Media, env: Env) bool {
+        if (m.starting and !env.starting) return false;
         if (m.dark) |d| if (d != env.dark) return false;
         if (m.coarse) |c| if (c != env.coarse) return false;
         if (m.legacy_scrollbars) |v| if (v != env.legacy_scrollbars) return false;
