@@ -1386,6 +1386,13 @@ pub const App = struct {
         const ws = @import("wm.zig").windowingOf(app);
         app.env.platform = if (std.mem.eql(u8, ws, "win32")) "windows" else if (std.mem.eql(u8, ws, "aqua")) "macos" else "linux";
         const vars = app.styles.vars_gen;
+        // The style from which `@starting-style` starts a new widget. It comes
+        // before the true one, as `compute` keeps the variables of the widget.
+        const first: ?style_mod.Style = if (!w.styled and app.styles.has_starting) first: {
+            var env = app.env;
+            env.starting = true;
+            break :first app.styles.compute(w, null, parent_style, env);
+        } else null;
         var new = app.styles.compute(w, null, parent_style, app.env);
         const opens = app.styles.reach(w);
         // A class or a state can open a rule such as `.wide Label`, or
@@ -1405,9 +1412,12 @@ pub const App = struct {
         if (!new.eql(anim.target(app, w)) or !w.styled) {
             const old = anim.target(app, w).*;
             w.style = new;
-            // A widget that has no style yet does not animate.
+            // A widget that has no style yet does not animate, but from
+            // the style that `@starting-style` gives it: so it can fade in.
             if (w.styled) {
                 if (sheet) anim.cut(app, w) else anim.start(app, w, &old, &new, now) catch {};
+            } else if (first) |*f| {
+                if (new.transition.any() and !f.eql(&new)) anim.start(app, w, f, &new, now) catch {};
             }
             w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
             // The flex properties of an item change the layout of its container.

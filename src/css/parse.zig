@@ -190,6 +190,9 @@ pub const Media = struct {
     /// true, no-preference is false.
     less_transparency: ?bool = null,
     less_motion: ?bool = null,
+    /// The rule stands in `@starting-style`: it is for the first frame of a
+    /// widget only, as the start of its transition.
+    starting: bool = false,
 };
 
 pub const Rule = struct {
@@ -435,6 +438,23 @@ const Parser = struct {
             if (!has_block) return p.diag(line, "@font-face has no block", .{});
             const inner_end = if (block_end > block_open + 1 and p.toks[block_end - 1] == .rbrace) block_end - 1 else block_end;
             return p.fontFaceRule(block_open + 1, inner_end, line);
+        }
+        if (std.ascii.eqlIgnoreCase(name, "starting-style")) {
+            // The rules of the block give the style from which a new widget
+            // starts. Its `transition` then moves it to its true style.
+            if (!has_block) return p.diag(line, "@starting-style has no block", .{});
+            if (trimWs(prelude).len != 0) return p.diag(line, "@starting-style takes no condition", .{});
+            if (p.media_depth == max_media_depth) return p.diag(line, "@media blocks are nested more than {d} levels deep", .{max_media_depth});
+            var m = media;
+            m.starting = true;
+            const inner_end = if (block_end > block_open + 1 and p.toks[block_end - 1] == .rbrace) block_end - 1 else block_end;
+            const saved = p.pos;
+            p.pos = block_open + 1;
+            p.media_depth += 1;
+            defer p.media_depth -= 1;
+            try p.parseRules(m, inner_end);
+            p.pos = saved;
+            return;
         }
         if (!std.ascii.eqlIgnoreCase(name, "media")) {
             return p.diag(line, "unsupported at-rule @{s}", .{name});
