@@ -818,6 +818,25 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
     return pen;
 }
 
+/// The most code points of width 0 in a row in `text`: the marks that
+/// `layout` can put one on top of the other (mark-to-mark). Text in ASCII
+/// has none, and costs one look at its bytes.
+pub fn stackedMarks(text: []const u8) usize {
+    const start = for (text, 0..) |c, k| {
+        if (c >= 0x80) break k;
+    } else return 0;
+    var most: usize = 0;
+    var n: usize = 0;
+    var i = start;
+    while (i < text.len) {
+        const d = decode(text, i);
+        i += d.len;
+        n = if (d.valid and seg.props(d.cp).width == 0) n + 1 else 0;
+        most = @max(most, n);
+    }
+    return most;
+}
+
 /// The width of a line in logical pixels. The result is cached.
 pub fn measure(fonts: *Fonts, font: *Font, text: []const u8) i32 {
     if (text.len == 0) return 0;
@@ -831,7 +850,7 @@ pub fn measure(fonts: *Fonts, font: *Font, text: []const u8) i32 {
     @memcpy(key[8..], text);
     if (fonts.widths.get(key)) |w| return w;
     const w = computeWidth(gpa, font, text);
-    if (fonts.widths.count() >= 4096) fonts.clearWidths();
+    if (fonts.widths.count() >= 4096) fonts.dropWidths();
     const owned = gpa.dupe(u8, key) catch return w;
     fonts.widths.put(gpa, owned, w) catch gpa.free(owned);
     return w;

@@ -214,6 +214,9 @@ pub const Fonts = struct {
     /// Each advance of `shape.layout` is a whole logical pixel, as in
     /// the classic look of Tk on X11. `setWholeAdvances` sets it.
     whole_advances: bool = false,
+    /// Goes up with each change of the faces that can change a measure
+    /// (`clearWidths`), for a layout that is kept outside this cache.
+    face_serial: u64 = 0,
     /// The cache of `measure`.
     widths: std.StringHashMapUnmanaged(i32) = .empty,
     /// The cache of `shape.cached`: the glyphs of a line for a font, with
@@ -361,6 +364,13 @@ pub const Fonts = struct {
     /// Clears the widths and the shaped runs: a change of the faces can
     /// change both.
     pub fn clearWidths(f: *Fonts) void {
+        f.face_serial +%= 1;
+        f.dropWidths();
+    }
+
+    /// Empties the two caches when they are full. The measures stay the
+    /// same, so `face_serial` stays too.
+    pub fn dropWidths(f: *Fonts) void {
         var it = f.widths.keyIterator();
         while (it.next()) |k| f.gpa.free(k.*);
         f.widths.clearRetainingCapacity();
