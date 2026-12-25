@@ -18,6 +18,10 @@ pub fn register(it: *ztcl.Interp) !void {
 fn cmdFormat(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 2) return it.wrongArgs("demo::format n");
     const n = try it.int(argv[1]);
+    // format.c gives 2 * N as an int of C, so N fits in half of one. A
+    // larger N is an error of the script, and no crash of the app.
+    const half = std.math.maxInt(c_int) / 2;
+    if (n > half or n < -half) return it.fail("demo::format: {d} is out of range", .{n});
     var buf: [32]u8 = undefined;
     const len = demo_format(&buf, buf.len, @intCast(n));
     if (len < 0 or len >= buf.len) return it.fail("demo::format: no room", .{});
