@@ -686,14 +686,16 @@ proc ::ztk::priv::tk_unknown {ens sub args} {
 }
 
 # `tk systray` and `tk sysnotify` of Tk 9 (ztk#1065). They check their
-# arguments and keep the options as Tk does, so a script of Tk 9 runs.
-# The backends have no tray icon and no notification yet: create shows
-# nothing, and sysnotify shows nothing. The messages are those of wish
-# 9.1, from the Tk library file systray.tcl (docs/references/tk.md).
+# arguments and keep the options as Tk does. `ztk::tray` shows the icon
+# and `ztcl::notify` the notification. With no tray or no service for
+# notifications, they show nothing, and a script of Tk 9 still runs. The
+# messages are those of wish 9.1, from the Tk library file systray.tcl
+# (docs/references/tk.md).
 if {[string match 9.* [info tclversion]]} {
     namespace eval ::tk::systray {
         variable created 0
         variable current {}
+        variable icon {}
         namespace export create configure destroy exists
         namespace ensemble create
     }
@@ -713,6 +715,28 @@ if {[string match 9.* [info tclversion]]} {
             return -code error -errorcode [list TK LOOKUP IMAGE [dict get $words -image]] "image \"[dict get $words -image]\" does not exist"
         }
     }
+    # Sends the options to the tray of the system.
+    proc ::tk::systray::Show {} {
+        variable current
+        variable icon
+        set o [list -image [dict get $current -image] -tooltip [dict get $current -text]]
+        if {$icon ne ""} {
+            ::ztk::tray configure $icon {*}$o
+        } elseif {[::ztk::has tray]} {
+            # A desktop with no session bus gives an error.
+            catch {set icon [::ztk::tray create {*}$o -command {::tk::systray::Click %a}]}
+        }
+    }
+    # The second click of a double click is a press of button 1 of its
+    # own on macOS. On Linux `double` is the middle button.
+    proc ::tk::systray::Click {action} {
+        variable current
+        if {$action eq "click" || ($action eq "double" && [tk windowingsystem] eq "aqua")} {
+            uplevel #0 [dict get $current -button1]
+        } elseif {$action eq "menu"} {
+            uplevel #0 [dict get $current -button3]
+        }
+    }
     proc ::tk::systray::create {args} {
         variable created
         variable current
@@ -726,6 +750,7 @@ if {[string match 9.* [info tclversion]]} {
         Image $args
         set current [dict merge {-image "" -text "" -button1 "" -button3 ""} $args]
         set created 1
+        Show
         return
     }
     proc ::tk::systray::configure {args} {
@@ -739,16 +764,20 @@ if {[string match 9.* [info tclversion]]} {
         if {[llength $args] == 1} { return [dict get $current [lindex $args 0]] }
         Image $args
         set current [dict merge $current $args]
+        Show
         return
     }
     proc ::tk::systray::destroy {} {
         variable created
         variable current
+        variable icon
         if {!$created} {
             return -code error -errorcode {TK SYSTRAY DESTROY} "systray not created"
         }
+        if {$icon ne ""} {::ztk::tray destroy $icon}
         set created 0
         set current {}
+        set icon {}
         return
     }
     proc ::tk::systray::exists {} {
@@ -761,6 +790,10 @@ if {[string match 9.* [info tclversion]]} {
         if {[tk windowingsystem] eq "win32" && !$::tk::systray::created} {
             return -code error "must create a system tray icon with the \"tk systray\" command first"
         }
+        # A notification needs a title, and has room for 256 bytes of it
+        # and 4096 of the message. As in Tk, a refusal is no error.
+        if {$title eq ""} {set title [tk appname]}
+        catch {ztcl::notify [string range $title 0 63] -body [string range $message 0 1023]}
         return
     }
     namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] {systray ::tk::systray sysnotify ::tk::Sysnotify attribtable ::ztk::priv::attribtable}]

@@ -6,7 +6,7 @@ Some commands exist on each platform but work only on some. Test the platform fi
 
 | Test | 1 on Linux when |
 |---|---|
-| `ztk::has tray` | `ztk::tray` can show an icon: a Wayland session with a session bus. |
+| `ztk::has tray` | `ztk::tray` can show an icon: a Wayland or an X11 session with a session bus. |
 | `ztk::has taskbar` | `ztk::taskbar` sends its state to the dock: a Wayland session. |
 | `ztk::has native-menus` | Never: ztk draws the menus. |
 
@@ -25,7 +25,8 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 | Input methods | Yes (`text-input-v3`) | No |
 | Drags with other apps | Yes | Yes (XDND), out of the window with a mouse only |
 | Fingers of a touch screen | Yes | Yes, with XInput 2.2 |
-| Tray, portal dialogs | Yes, with a session bus | No |
+| Tray | Yes, with a session bus | Yes, with a session bus |
+| Portal dialogs | Yes, with a session bus | No |
 | Dark mode and accent color of the desktop | Yes, with the Settings portal | No |
 | `wm iconphoto` | Yes (`xdg-toplevel-icon-v1`) | Yes (`_NET_WM_ICON`) |
 

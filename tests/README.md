@@ -22,7 +22,7 @@ The first word of the name is the subject.
 
 | Name | What it tests | What it needs |
 |---|---|---|
-| `wayland-*`, `x11-*`, `tray-linux`, `dbus` | The Linux backends: input, scale, clipboard, icons, resize | Linux, with sway or weston, or Xvfb |
+| `wayland-*`, `x11-*`, `tray-linux`, `systray-x11`, `dbus` | The Linux backends: input, scale, clipboard, icons, resize | Linux, with sway or weston, or Xvfb |
 | `macos-*` | Accessibility and live resize of a macOS window | A Mac |
 | `window-shot.tcl`, `emoji-window` | One real window on the desktop | A display |
 | `ios-*` | An app in the iOS Simulator | A Mac with Xcode |

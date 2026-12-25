@@ -65,7 +65,7 @@ The scripts of `tests/` run the real backends, on a private server where they ca
 |---|---|
 | Wayland | `tests/wayland-*.sh`, such as `wayland-input.sh` |
 | X11 | `tests/x11-*.sh`, such as `x11-input.sh` |
-| D-Bus services | `tests/dbus.sh`, `tests/tray-linux.sh` |
+| D-Bus services | `tests/dbus.sh`, `tests/tray-linux.sh`, `tests/systray-x11.sh` |
 | iOS Simulator | `tests/ios-*.sh`, such as `ios-sim.sh` |
 | Android | `tests/android-*.sh`, such as `android-app.sh` |
 
