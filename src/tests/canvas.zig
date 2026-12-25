@@ -397,6 +397,79 @@ test "canvas: ztk::animate moves items, with a frame in the middle and a replace
     try t.expectEqualStrings("1", try h.eval("set done"));
 }
 
+test "canvas: a text that the edge cuts shows its own letters in each moment of a move (ztk#2586)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    // Two lines, 0 and 1, go up by one line in a canvas of one line. Then
+    // ten digits go to the left in a canvas of 60 pixels. In each moment
+    // the item looks as it does when `coords` puts it at that place.
+    _ = try h.eval(
+        \\set high [font metrics {Helvetica 32} -linespace]
+        \\canvas .c -width 60 -height $high -background white -highlightthickness 0
+        \\pack .c
+        \\ztk::animate reduce 0
+        \\proc differ {to} {
+        \\    set home [.c coords col]
+        \\    set bad {}
+        \\    foreach ms {20 100 200 300} {
+        \\        .c coords col {*}$home
+        \\        set from [ztk::clock get]
+        \\        ztk::clock set $from
+        \\        update
+        \\        set id [ztk::animate {.c col} -coords $to -duration 400 -easing linear]
+        \\        ztk::clock set [expr {$from + $ms}]
+        \\        update
+        \\        set at [.c coords col]
+        \\        set moved [ztk::snapshot .c]
+        \\        ztk::animate cancel $id
+        \\        .c coords col 10 200
+        \\        update
+        \\        .c coords col {*}$at
+        \\        update
+        \\        if {$moved ne [ztk::snapshot .c]} { lappend bad $ms }
+        \\    }
+        \\    .c coords col {*}$home
+        \\    return $bad
+        \\}
+        \\.c create text 10 0 -anchor nw -text 0\n1 -font {Helvetica 32} -tags col
+        \\update
+    );
+    try t.expectEqualStrings("", try h.eval("differ [list 10 -$high]"));
+    _ = try h.eval(".c itemconfigure col -text 0123456789; update");
+    try t.expectEqualStrings("", try h.eval("differ {-140 0}"));
+}
+
+test "canvas: a width that an easing takes past 0 stays at 0 (ztk#2585)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 100 -height 60 -background white -highlightthickness 0
+        \\pack .c
+        \\.c create rectangle 10 10 60 40 -fill {} -outline red -width 2 -tags x
+        \\ztk::animate reduce 0
+        \\update
+        \\set from [ztk::clock get]
+        \\ztk::clock set $from
+        \\update
+        \\ztk::animate {.c x} -width 0 -duration 400 -easing {cubic-bezier 0.5 -1 0.5 2}
+        \\ztk::clock set [expr {$from + 320}]
+        \\update
+        \\set w320 [.c itemcget x -width]
+        \\set s320 [ztk::snapshot .c]
+        \\ztk::clock set [expr {$from + 400}]
+        \\update
+    );
+    // The same picture as at the end, where the width is 0: no outline.
+    try t.expectEqualStrings("0", try h.eval("set w320"));
+    try t.expectEqualStrings("0", try h.eval(".c itemcget x -width"));
+    try t.expectEqualStrings("1", try h.eval("expr {$s320 eq [ztk::snapshot .c]}"));
+    // On the way up from 0, the same curve goes below 0 at its start.
+    _ = try h.eval("set from [ztk::clock get]; ztk::animate {.c x} -width 4 -duration 400 -easing {cubic-bezier 0.5 -1 0.5 2}; ztk::clock set [expr {$from + 80}]; update");
+    try t.expectEqualStrings("0", try h.eval(".c itemcget x -width"));
+}
+
 test "canvas: a polygon, a line, and an oval of a new size show in each moment of a move" {
     var h: Harness = undefined;
     try h.initAnimated();

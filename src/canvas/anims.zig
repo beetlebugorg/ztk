@@ -132,7 +132,16 @@ fn applyTracks(w: *Widget, item: *ItemT, tracks: []const Track, p: f32) bool {
             const col: geom.Color = .{ .r = byte(v[0]), .g = byte(v[1]), .b = byte(v[2]), .a = byte(v[3]) };
             var cb: [9]u8 = undefined;
             break :blk std.fmt.bufPrint(&buf, "{s}", .{col.formatTkAlpha(&cb)}) catch continue;
-        } else std.fmt.bufPrint(&buf, "{d}", .{tr.from[0] + (tr.to[0] - tr.from[0]) * p}) catch continue;
+        } else blk: {
+            var v = tr.from[0] + (tr.to[0] - tr.from[0]) * p;
+            // A curve that passes its end, or a spring, can go below 0 on
+            // the way to 0. No width is below 0 (ztk#2585).
+            switch (items.optsOf(item.type)[k].field) {
+                .width, .active_width, .disabled_width, .text_width, .win_width, .win_height => v = @max(v, 0),
+                else => {},
+            }
+            break :blk std.fmt.bufPrint(&buf, "{d}", .{v}) catch continue;
+        };
         if (item.style.vals[k]) |s| if (std.mem.eql(u8, s, text)) continue;
         const copy = gpa.dupe(u8, text) catch continue;
         const vals = ownVals(w, item) catch {
@@ -239,6 +248,14 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     if (pr.done or !pr.started or @abs(1 - pr.p) < 1e-3) return false;
     const quads = &p.b.scene.quads;
     const at = quads.items.len;
+    // Both paints keep the quads outside the clip, so quad k is the same
+    // glyph in each. With the culling, a text that the edge of the canvas
+    // cuts kept other glyphs in each paint with the same count, and the
+    // render thread drew the glyphs of the end at the places of now
+    // (ztk#2586), as `paintStops` of app.zig says for a widget.
+    const cull = p.b.cull;
+    p.b.cull = false;
+    defer p.b.cull = cull;
     try p.item(item);
     const n = quads.items.len - at;
     if (n == 0) return true;
