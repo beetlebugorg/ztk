@@ -344,7 +344,12 @@ pub fn pdfResolve(app: *App) pdf.Resolve {
             const fc = @import("fontcmd.zig");
             const d = fc.parse(a, desc, fc.baseDesc(a)) orelse fc.baseDesc(a);
             const f = a.fonts.get(d, 1) catch return null;
-            return .{ .bytes = f.face.data, .size = d.size };
+            return .{
+                .bytes = f.face.data,
+                .size = d.size,
+                .weight = if (f.face.axes.find("wght") != null) d.weight else null,
+                .slant = if (f.slant) @import("text/font.zig").slant_shear else 0,
+            };
         }
     };
     const sv = svgResolve(app);

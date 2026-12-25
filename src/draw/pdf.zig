@@ -39,7 +39,15 @@ const pathdata = @import("pathdata.zig");
 const pw = ztcl.pdf_writer;
 
 /// A font for a text: the bytes of its TrueType file and its size in units.
-pub const FontFile = struct { bytes: []const u8, size: f64 };
+pub const FontFile = struct {
+    bytes: []const u8,
+    size: f64,
+    /// The value of the axis `wght` of a variable file, or null for a file
+    /// with no such axis.
+    weight: ?u16 = null,
+    /// The shear of an italic whose file is upright, or 0.
+    slant: f32 = 0,
+};
 
 pub const Resolve = struct {
     ctx: *anyopaque,
@@ -78,8 +86,9 @@ const State = struct {
     /// The scale of the transforms inside the base matrix.
     scale: f64 = 1,
     opacity: f32 = 1,
-    /// The font id of each font file, by the address of its bytes.
-    fonts: std.AutoHashMapUnmanaged(usize, ?u32) = .empty,
+    /// The font id of each font file, by the address of its bytes and the
+    /// weight.
+    fonts: std.AutoHashMapUnmanaged(struct { usize, ?u16 }, ?u32) = .empty,
 
     const Saved = struct { scale: f64, opacity: f32 };
 
@@ -242,10 +251,11 @@ const State = struct {
     }
 
     fn fontId(s: *State, f: FontFile) Error!?u32 {
-        const key = @intFromPtr(f.bytes.ptr);
+        const key = .{ @intFromPtr(f.bytes.ptr), f.weight };
         if (s.fonts.get(key)) |id| return id;
         // A file that the writer can not read leaves its texts out.
-        const id: ?u32 = s.doc.addFont(f.bytes) catch |e| switch (e) {
+        const added = if (f.weight) |w| s.doc.addFontInstance(f.bytes, &.{.{ .tag = "wght".*, .value = @floatFromInt(w) }}) else s.doc.addFont(f.bytes);
+        const id: ?u32 = added catch |e| switch (e) {
             error.OutOfMemory => return e,
             else => null,
         };
@@ -258,7 +268,7 @@ const State = struct {
         const id = (try s.fontId(f)) orelse return;
         try s.doc.save(s.pg);
         // The y axis up again at the base line, so the glyphs stand up.
-        try s.doc.transform(s.pg, .{ 1, 0, 0, -1, @floatCast(x), @floatCast(y) });
+        try s.doc.transform(s.pg, .{ 1, 0, f.slant, -1, @floatCast(x), @floatCast(y) });
         _ = try s.doc.text(s.pg, id, @floatCast(f.size), 0, 0, str, rgb(st.color), false);
         try s.doc.restore(s.pg);
     }

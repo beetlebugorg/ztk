@@ -3011,6 +3011,17 @@ test "canvas: pdf keeps the alpha of the stops of a gradient as a soft mask (ztk
     try t.expect(std.mem.indexOf(u8, try h.eval(".c pdf -x 0 -y 0 -width 300 -height 300"), "/SMask") == null);
 }
 
+test "canvas: pdf writes bold and italic text as the canvas shows it (ztk#2507)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c; proc fonts {args} {.c delete all; foreach f $args {.c create text 10 10 -font [list Helvetica -20 {*}$f] -text Bold}; set p [.c pdf -x 0 -y 0 -width 100 -height 40]; llength [regexp -all -inline {/FontFile2} $p]}; proc body {f} {fonts $f; .c pdf -x 0 -y 0 -width 100 -height 40}");
+    // Each weight is a font of its own, one time in the file.
+    try t.expectEqualStrings("1 1 2", try h.eval("list [fonts {} {}] [fonts bold bold] [fonts {} bold]"));
+    // An italic is the upright font with a shear.
+    try t.expectEqualStrings("1 1", try h.eval("list [fonts {} italic] [expr {[body {}] ne [body italic]}]"));
+}
+
 test "canvas: pdf writes a page of vectors in the area" {
     var h: Harness = undefined;
     try h.init();
