@@ -115,6 +115,45 @@ test "wasm app: a module of a URL runs with no capability and without the host c
     try t.expectEqualStrings("", h.err.items);
 }
 
+test "wasm app: the sandbox in a program with each right has none, and these commands only" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const C = ztcl.interp.Capability;
+    try h.it.allow(@backingInt(C.interp) | @backingInt(C.file) | @backingInt(C.channels) | @backingInt(C.exec) | @backingInt(C.socket) | @backingInt(C.env));
+    _ = try h.eval(
+        \\set ::env(SECRET) 1
+        \\frame .f -container 1; pack .f; update
+        \\interp create p
+        \\p eval [list set argv [list -use [winfo id .f]]]
+        \\load {} Tk p
+        \\p eval {catch {ztk::wasm::run -sandbox 1 -data x}}
+    );
+    // A new command fails this test until somebody looks at what it reaches.
+    _ = try h.eval(
+        \\set known {
+        \\    . after append apply array bell bgerror binary bind bindtags break button canvas
+        \\    case catch checkbutton clipboard clock concat continue coroutine destroy dict entry
+        \\    error eval event exit expr flex focus font for foreach format frame global grab grid
+        \\    if image incr info join label labelframe lappend lassign lindex linsert list listbox
+        \\    llength lmap lower lrange lrepeat lreplace lreverse lsearch lset lsort menu
+        \\    menubutton message namespace noise3 option pack panedwindow place proc puts
+        \\    radiobutton raise regexp regsub rename return scale scan scrollbar selection set
+        \\    spinbox split string subst switch tailcall tcl_endOfWord tcl_startOfNextWord
+        \\    tcl_startOfPreviousWord tcl_wordBreakAfter tcl_wordBreakBefore text throw time
+        \\    timerate tk tk_bisque tk_focusFollowsMouse tk_focusNext tk_focusPrev tk_optionMenu
+        \\    tk_popup tk_setPalette tk_textCopy tk_textCut tk_textPaste trace try unknown unset
+        \\    update uplevel upvar variable while winfo wm yield yieldto zlib
+        \\}
+    );
+    try t.expectEqualStrings("", try h.eval("lmap c [p eval {info commands}] { if {$c in $known} continue; set c }"));
+    try t.expectEqualStrings("0", try h.eval("p eval {info exists ::env}"));
+    // The environment of the program is as it was.
+    try t.expectEqualStrings("1", try h.eval("set ::env(SECRET)"));
+    // With no right to read files an image has none either.
+    try t.expectEqualStrings("1", try h.eval("p eval {catch {image create photo -file tests/wasm/plugin.wasm}}"));
+}
+
 test "wasm app: run -remote with no module of a URL is an error" {
     var h: Harness = undefined;
     try h.init();

@@ -138,7 +138,10 @@ const sandbox_script =
     \\    tk_getOpenFile tk_getSaveFile tk_chooseDirectory
     \\    ztk::hotkey ztk::tray ztk::recent ztk::taskbar ztk::dnd ztk::toast
     \\    ztk::terminal ztk::webview ztk::inject ztk::snapshot ztk::debug
+    \\    chan close eof fblocked fconfigure fcopy fileevent flush gets read seek tell
+    \\    encoding foreachLine readFile writeFile pid auto_execok
     \\} { catch {rename $ztk_c {}} }
+    \\unset -nocomplain ::env ::argv ::argv0
     \\foreach ztk_c [concat [info commands ::ztk::mac::*] [info commands ::ztk::win::*] [info commands ::ztcl::*]] {
     \\    if {$ztk_c ne "::ztcl::wasm"} { catch {rename $ztk_c {}} }
     \\}
@@ -165,14 +168,31 @@ const sandbox_script =
     \\
 ;
 
-/// Makes the interpreter the sandbox of an app from a URL. The runner
-/// gave it no capability of ztcl. This removes the commands of
-/// `sandbox_script`, keeps the clipboard of the system away, and sets a
-/// memory limit when the embedder set none.
+/// A guest has its place in the window of its host, so it opens no other window. A wait
+/// inside of it would hold a call of the host.
+const guest_script =
+    \\foreach ztk_c {toplevel tk_messageBox tk_dialog tk_chooseColor vwait tkwait} { catch {rename $ztk_c {}} }
+    \\unset ztk_c
+    \\
+;
+
+/// The capabilities that reach nothing outside the interpreter. ztk has its own `after`
+/// and `update` in the place of those of `event`, so `deny` must not remove them.
+const harmless = @backingInt(ztcl.interp.Capability.event) | @backingInt(ztcl.interp.Capability.clock);
+
+/// Makes the interpreter the sandbox of a stranger: an app from a URL, or a plugin in a
+/// child of a program. A child has the capabilities of its parent, so they go here, and
+/// no caller can forget it. Then the commands of `sandbox_script` go, and the clipboard
+/// of the system, and a memory limit comes when the embedder set none.
 pub fn sandbox(it: *ztcl.Interp) ztcl.Error!void {
-    @import("app.zig").App.of(it).sandboxed = true;
+    const app = @import("app.zig").App.of(it);
+    app.sandboxed = true;
+    try it.deny(it.capabilities & ~@as(u64, harmless));
+    // A hidden command has its capability while it runs.
+    if (it.capabilities & ~@as(u64, harmless) != 0 or it.hidden.count() != 0) return it.fail("the sandbox has a capability", .{});
     if (it.mem_limit > remote_mem_limit) it.mem_limit = remote_mem_limit;
     _ = try it.eval(sandbox_script);
+    if (app.guest != null) _ = try it.eval(guest_script);
 }
 
 /// `ztk::wasm::utf8 decode BYTES` gives the text of UTF-8 bytes, and

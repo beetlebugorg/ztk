@@ -18,7 +18,7 @@ ztk::wasm::run -remote
 | `-compute UNITS` | integer | none | The compute limit of each call of the module: `app_init` and each event. A call that goes past it stops with the error `compute limit reached`, and the widgets of the app stay. |
 | `-data BYTES` | bytes | | The bytes of the module, in place of `FILE`. |
 | `-interface {WIT PREFIX}` | list | | Functions of your program for the module. `WIT` is the text of a WIT file with one `interface`, whose name is the import module. A call of the function `a-b` runs `PREFIX a-b ARGUMENT ...`, and its result goes back to the module. Give the option once for each interface. See [An interface of your program](#an-interface-of-your-program). |
-| `-sandbox BOOL` | boolean | 0 | Takes every command from the interpreter that reaches outside of its window, as `-remote` does, before the module starts. The sandbox is the interpreter and not the module, so `-in` does not go with it. |
+| `-sandbox BOOL` | boolean | 0 | Takes every command from the interpreter that reaches outside of its window, as `-remote` does, before the module starts. It also takes its rights, such as those to read files and the environment, which a child has from its parent. In a guest (`-use` with a frame of the host) no other window opens either: no toplevel and no message box. The sandbox is the interpreter and not the module, so `-in` does not go with it. |
 | `-remote` | flag | | Runs the module that `ztk https://HOST/FILE.wasm` downloaded, in the sandbox. No other option goes with it. |
 
 The first call reads the host scripts of the interface and makes the commands [`ztk::wasm::widget`](widget.md) and [`ztk::wasm::item`](item.md).
