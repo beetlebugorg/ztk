@@ -22,7 +22,7 @@ With no option, the command gives a dict of `-name`, `-description`, `-role`, an
 
 ### Live regions
 
-A live region is a widget whose text changes with no move of the focus, such as a status line. When its text changes, ztk gives the new text to the screen reader at the next frame, and the focus stays where it is. A polite text waits until the screen reader ends what it says; an assertive text stops it. The text that the widget shows when it becomes a live region is not said, and an empty text is not said.
+A live region is a widget whose text changes with no move of the focus, such as a status line. When its text changes, ztk gives the new text to the screen reader at the next frame, and the focus stays where it is. A polite text waits until the screen reader ends what it says; an assertive text stops it. The text that the widget shows when it becomes a live region is not said, and an empty text is not said. Each other text is said, so do not make a live region of a clock.
 
 ```tcl
 label .status -text ""
@@ -48,7 +48,7 @@ ztk::accessible .status -role status
 
 ### Menus
 
-A menu that ztk draws needs no `ztk::accessible`. The menu bar, a posted menu, and each line of them are in the tree of the screen reader: the label is the name of a line, and the accelerator is its description. The screen reader follows the active line, and its press on a line does what a click does.
+A menu that ztk draws needs no `ztk::accessible`. The menu bar, a posted menu, and each line of them are in the tree of the screen reader: the label is the name of a line, and the accelerator is its description. The screen reader follows the active line, and its press on a line does what a click does. A second press on the open entry of the menu bar closes its menu, and a press on an entry of the bar with no menu runs its command.
 
 ## Return value
 
@@ -68,12 +68,12 @@ All platforms. On a backend with no screen reader, the texts stay set, and `tk a
 
 | Platform | A live region |
 |---|---|
-| Linux on Wayland | The role `status bar` or `alert` of AT-SPI, the attributes `live` and `container-live`, and the event `Announcement` of AT-SPI 2.46, which Orca reads. |
+| Linux, on Wayland and on X11 | The role `status bar` or `alert` of AT-SPI, the attributes `live` and `container-live`, and the event `Announcement` of AT-SPI 2.46, which Orca reads. |
 | Windows | The property `LiveSetting` of UI Automation, and a notification event (`UiaRaiseNotificationEvent`, Windows 10 1709 and later). |
 | macOS | An announcement of NSAccessibility (`NSAccessibilityAnnouncementRequestedNotification`) for VoiceOver, with the priority medium or high. |
 | iOS | An announcement of UIAccessibility for VoiceOver; a polite text waits in its queue. |
 | The web | The role `status` or `alert` in the tree of the page, and a region of the page with `aria-live` that gets each text. |
-| X11, Android, headless | No screen reader. The role and the politeness show in `ztk::accessible`, and the texts in `ztk::announce`. |
+| Android, headless | No screen reader. The role and the politeness show in `ztk::accessible`, and the texts in `ztk::announce`. |
 
 ## Example
 

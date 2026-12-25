@@ -645,7 +645,7 @@ pub const App = struct {
         // The callbacks of the backend go through the hub to the app of the window.
         if (app.hub_owned) {
             app.platform.setLiveResize(.{ .ctx = app.hub, .call = Hub.liveResize, .tick = Hub.liveTick });
-            app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .act = Hub.accessAct, .value = Hub.accessValue, .set_value = Hub.accessSetValue });
+            app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .root = Hub.accessRoot, .act = Hub.accessAct, .value = Hub.accessValue, .set_value = Hub.accessSetValue });
             app.platform.setDropTest(.{ .ctx = app.hub, .call = Hub.dropTest });
         }
         return app;
@@ -686,6 +686,13 @@ pub const App = struct {
         const app: *App = @ptrCast(@alignCast(ctx));
         const top = app.topOfWindow(w) orelse return;
         @import("a11y.zig").collect(gpa, top, out) catch out.clearRetainingCapacity();
+    }
+
+    /// The function `root` of `setAccessTree`: the node of the window `w`.
+    pub fn accessRoot(ctx: *anyopaque, w: *platform_mod.Window) ?platform_mod.AccessNode {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        const top = app.topOfWindow(w) orelse return null;
+        return @import("a11y.zig").windowNode(top);
     }
 
     /// The function of `setDropTest`: the types of the drop target at a
@@ -2414,6 +2421,7 @@ pub const App = struct {
             top.picture_owed = false;
             top.dirty.paint = true;
         }
+        app.platform.accessChanged(on.win);
         if (on.wms.withdrawn or !top.dirty.paint) {
             top.dirty.measure = false;
             top.dirty.layout = false;
@@ -2768,7 +2776,7 @@ pub const App = struct {
             },
             .focus => |f| {
                 if (app.game) |g| g.focus(app, top, f.focused);
-                if (top.alive()) focus_mod.windowFocus(app, top, f.focused);
+                if (top.alive()) focus_mod.windowFocusAt(app, top, f.focused, .{ .grab = f.grab });
             },
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
             .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => {

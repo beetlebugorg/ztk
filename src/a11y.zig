@@ -188,16 +188,31 @@ fn nearLabel(w: *Widget) ?*Widget {
 /// Adds the nodes of the window of `root` to `out`: `root` is "." or a
 /// toplevel.
 pub fn collect(gpa: std.mem.Allocator, root: *Widget, out: *std.ArrayListUnmanaged(Node)) !void {
-    try out.append(gpa, .{
+    try out.append(gpa, windowNode(root));
+    for (root.children.items) |c| try walk(gpa, c, 0, 0, 0, out);
+    try menus(gpa, root, out);
+}
+
+/// The node of the window of `root` alone.
+pub fn windowNode(root: *Widget) Node {
+    return .{
         .id = idOf(root.path),
         .role = "window",
         .name = "",
         .rect = .{ .x = 0, .y = 0, .w = root.geom.w, .h = root.geom.h },
         .parent = null,
         .focused = root.state.focus,
-    });
-    for (root.children.items) |c| try walk(gpa, c, 0, 0, 0, out);
-    try menus(gpa, root, out);
+        .dialog = isDialog(root),
+        .hidden = root.app.wmOf(root).withdrawn,
+    };
+}
+
+/// True for a toplevel that is a dialog: its class is `Dialog`, as the
+/// dialogs of Tk have it, or `wm transient` gave it a master. EWMH says
+/// that a transient window with no type is a dialog.
+fn isDialog(root: *Widget) bool {
+    if (std.mem.eql(u8, root.tk_class, "Dialog")) return true;
+    return root.app.wmOf(root).prop("transient").len > 0;
 }
 
 /// Adds the drawn menu bar of the window of `root` and its posted menu.
@@ -314,9 +329,51 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: 
             .selected = w.state.selected,
             .focused = w.state.focus,
             .live = liveOf(w),
+            .range = rangeOf(w),
         });
     }
     for (w.children.items) |c| try walk(gpa, c, x, y, me, out);
+}
+
+/// The number of a scale, of a progress bar in the determinate mode, or
+/// of a spinbox. A spinbox with words (`-values`) has the place of its
+/// word in the list, and one with another text has no number.
+pub fn rangeOf(w: *Widget) ?plat.AccessRange {
+    const role = w.class.role;
+    if (std.mem.eql(u8, role, "slider")) {
+        const a = number(w, "-from");
+        const z = number(w, "-to");
+        return .{ .now = @import("widgets/scale.zig").valueOf(w), .min = @min(a, z), .max = @max(a, z), .step = number(w, "-resolution") };
+    }
+    if (std.mem.eql(u8, role, "progress bar")) {
+        if (std.mem.eql(u8, options.get(w, "-mode").text, "indeterminate")) return null;
+        return .{ .now = number(w, "-value"), .min = 0, .max = number(w, "-maximum") };
+    }
+    if (std.mem.eql(u8, role, "spin button")) {
+        const text = @import("widgets/entry.zig").dataOf(w).edit.text();
+        const words = options.get(w, "-values").text;
+        if (words.len > 0) {
+            const list = w.app.it.list(.{ .str = words }) catch return null;
+            for (list, 0..) |v, i| {
+                const s = w.app.it.str(v) catch return null;
+                if (std.mem.eql(u8, s, text)) return .{ .now = @floatFromInt(i), .min = 0, .max = @floatFromInt(list.len - 1), .step = 1 };
+            }
+            return null;
+        }
+        const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return null;
+        return .{ .now = v, .min = number(w, "-from"), .max = number(w, "-to"), .step = number(w, "-increment") };
+    }
+    return null;
+}
+
+/// The number of an option, or 0 for a widget without it.
+fn number(w: *const Widget, name: []const u8) f64 {
+    for (w.class.specs, w.opts) |sp, slot| if (std.mem.eql(u8, sp.name, name)) return switch (slot.value) {
+        .double => |v| v,
+        .int => |v| @floatFromInt(v),
+        else => std.fmt.parseFloat(f64, if (slot.text.len > 0) slot.text else sp.default) catch 0,
+    };
+    return 0;
 }
 
 /// The role of a widget: the one of `ztk::accessible`, else of its class.
@@ -392,6 +449,7 @@ pub fn setOne(w: *Widget, k: Texts.Key, v: []const u8) !void {
     const old = t.text.get(k);
     if (old.len > 0) gpa.free(old);
     t.text.set(k, copy);
+    if (w.app.winOf(w.toplevel())) |win| w.app.platform.accessChanged(win);
     // A widget that becomes a live region says its next change, not the
     // text that it shows now.
     if (!was_live and liveOf(w) != .off) {

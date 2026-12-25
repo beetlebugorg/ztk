@@ -882,13 +882,19 @@ fn choose(w: *Widget, index: i64) ztcl.Error!void {
 }
 
 /// The press of a screen reader on an entry of the bar or of a posted
-/// menu of the window of `top`, as a click. False for an entry with no action.
+/// menu of the window of `top`, as a click. On the bar, a press on the
+/// open entry closes its menu, and an entry with no menu runs its command,
+/// as a click does in Tk. False for an entry with no action.
 pub fn press(w: *Widget, top: *Widget, index: i64) ztcl.Error!bool {
     const app = w.app;
     const d = menu.data(w);
     if (index < 0 or index >= d.entries.items.len or !d.entries.items[@intCast(index)].usable()) return false;
-    if (!d.is_bar) {
+    if (!d.is_bar or d.entries.items[@intCast(index)].kind != .cascade) {
         try choose(w, index);
+        return true;
+    }
+    if (app.menu_root == w and d.active == index) {
+        unpostAll(app);
         return true;
     }
     if (app.menu_root == w) try barSelect(w, index) else try startBar(w, top, index);

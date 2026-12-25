@@ -35,12 +35,12 @@ The text goes to the screen reader of the window that has the focus, else of the
 
 | Platform | How |
 |---|---|
-| Linux on Wayland | The event `Announcement` of AT-SPI 2.46, which Orca reads, with the politeness 1 or 2. |
+| Linux, on Wayland and on X11 | The event `Announcement` of AT-SPI 2.46, which Orca reads, with the politeness 1 or 2. |
 | Windows | A notification event of UI Automation (`UiaRaiseNotificationEvent`, Windows 10 1709 and later). An assertive text is important. |
 | macOS | An announcement of NSAccessibility for VoiceOver, with the priority medium or high. |
 | iOS | An announcement of UIAccessibility for VoiceOver; a polite text waits in its queue. |
 | The web | A region of the page with `aria-live` `polite` or `assertive`. |
-| X11, Android, headless | No screen reader. The text goes only to the list of `ztk::announce`. |
+| Android, headless | No screen reader. The text goes only to the list of `ztk::announce`. |
 
 The output of a script does not change on any backend.
 
