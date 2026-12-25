@@ -456,7 +456,7 @@ set landTcl [file join $wc tools land.tcl]
 # The value of a script in the namespace land of the lander.
 proc inLand {script} {exec tclsh << "set argv0 none; set argv {}; source [list $::landTcl]; puts \[namespace eval land [list $script]\]"}
 set parts [inLand partNames]
-set deepChecks [concat $core {bindings web ztcl-package theme-contrast package-paths speed buckets site}]
+set deepChecks [concat $core {bindings web ztcl-package theme-contrast package-paths lander speed buckets site}]
 # Runs the parts NAMES with the handoff H, as the jobs of the workflow do. Gives the checks of each part, as NAME CHECKS, and its output in ::said.
 proc runParts {h names} {
     set r {}
