@@ -319,6 +319,9 @@ pub const App = struct {
     capture: bool = false,
     /// The clock of the loop at the last frame.
     last_frame_us: i64 = 0,
+    /// True in `update geometry`: `frame` does the geometry and the paint, and
+    /// leaves the picture to the next frame of the loop.
+    no_picture: bool = false,
     /// The clock of the loop at the last frame that a change drew: a frame
     /// of `capture` does not move it.
     last_change_us: i64 = 0,
@@ -2261,6 +2264,15 @@ pub const App = struct {
     pub fn frame(app: *App, top: *widget.Widget) !bool {
         app.enter();
         defer app.leave();
+        // `update geometry` asks for this one frame with no picture. A
+        // frame that a script starts inside this one, as `update
+        // idletasks` in a binding, has its picture.
+        const no_picture = app.no_picture;
+        app.no_picture = false;
+        if (!no_picture and top.picture_owed) {
+            top.picture_owed = false;
+            top.dirty.paint = true;
+        }
         var on = app.shownTop(top) orelse return false;
         const now = app.platform.nowUs();
         const opt_running = @import("animate.zig").tick(app, now);
@@ -2348,6 +2360,13 @@ pub const App = struct {
         // there when its frame changes size.
         if (on.wms.corner[0] or on.wms.corner[1]) wm_mod.placeWindow(app, top);
         on.wms.geom_asked = false;
+        // A script of this frame, as a layout in a binding of `<Configure>`,
+        // can have called `update geometry`: the toplevel is then clean and
+        // owes its picture, and this frame pays it.
+        if (!no_picture and top.picture_owed) {
+            top.picture_owed = false;
+            top.dirty.paint = true;
+        }
         if (on.wms.withdrawn or !top.dirty.paint) {
             top.dirty.measure = false;
             top.dirty.layout = false;
@@ -2410,6 +2429,17 @@ pub const App = struct {
             std.log.warn("ztk: {d} images of a frame are not drawn: the image page of {d} x {d} pixels has no room for them", .{ dropped, Page.page_size, Page.max_rows });
         }
         top.images_dropped = dropped;
+        // `update geometry`: the paint ran, with the scroll commands and the
+        // other scripts of a redisplay. The toplevel owes a picture, and
+        // the loop paints and shows it. It is not dirty: a second `update
+        // geometry` with no change between costs no paint.
+        if (no_picture) {
+            app.stats.end(.paint, wall.*());
+            top.dirty = widget.Dirty.none;
+            top.picture_owed = true;
+            app.requestFrame();
+            return false;
+        }
         // A renderer that cannot map quads gets the layers of `transform`
         // as external images (layers.zig).
         if (!app.platform.target(on.win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
