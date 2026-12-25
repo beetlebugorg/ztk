@@ -19,4 +19,5 @@ echo "$out" | grep -qx "moved 300x200+60+240 normal 0" || fail "wm geometry did 
 echo "$out" | grep -qx "grown 360x250+60+240 normal 0" || fail "the window did not keep its top left corner"
 echo "$out" | grep -q "^zoomed .* zoomed 1$" || fail "wm state zoomed did nothing"
 echo "$out" | grep -qx "normal 360x250+60+240 normal 0" || fail "the window did not go back to its place"
+echo "$out" | grep -qx "fixed 360x250+60+240 normal 0" || fail "a window of a fixed size was zoomed"
 echo "macos-place.sh: passed"

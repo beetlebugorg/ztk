@@ -1055,7 +1055,12 @@ pub const AppKit = struct {
         return zoomed(winOf(win));
     }
 
+    /// AppKit compares the frame with the largest one that the window may
+    /// have, so it says yes for a window of a fixed size: such a one is
+    /// never zoomed.
     fn zoomed(w: *Win) bool {
+        const resizable: usize = 1 << 3; // NSWindowStyleMaskResizable
+        if (objc.call(fn (Id, Sel) callconv(.c) usize, w.ns_window, "styleMask", .{}) & resizable == 0) return false;
         return objc.call(fn (Id, Sel) callconv(.c) bool, w.ns_window, "isZoomed", .{});
     }
 

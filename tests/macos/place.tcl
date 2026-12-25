@@ -15,4 +15,5 @@ wm geometry .t +60+240; step moved
 wm geometry .t 360x250; step grown
 wm state .t zoomed; step zoomed
 wm state .t normal; step normal
+wm resizable .t 0 0; wm attributes .t -topmost 1; step fixed
 exit
