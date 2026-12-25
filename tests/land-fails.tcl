@@ -172,6 +172,25 @@ check "held tip: no land" [land::todo "land/topic $topic" [land::held]] {}
 check "held tip: no push" [land::trusted [list [item $topic land/topic]] $base] "land/topic is held at [string range $topic 0 9] (tools/land-hold.txt)"
 check "new tip: lands" [land::todo "land/topic $evil" [land::held]] {land/topic}
 
+# A refused tip of a branch land/* waits for its author: -waiting names it
+# with its newest reason, and not a held tip or a tip that is on main.
+set state [file join [land::gitdir] ztk-land]
+file mkdir $state
+g checkout -q -B w1 main
+write repo/w1.txt "w1\n"
+g add w1.txt; g commit -qm w1
+set w1 [g rev-parse HEAD]
+g checkout -q main
+g push -q -f origin w1:refs/heads/land/w1 $topic:refs/heads/land/topic $base:refs/heads/land/old
+g fetch -q origin
+set f [open [file join $state failed] a]; puts $f $w1; puts $f $topic; puts $f $base; close $f
+set f [open [file join $state why] a]; puts $f "$w1 the old reason"; puts $f "$w1 bring land/w1 onto the newest main"; close $f
+check "waiting: the refused tip, with its newest reason" [land::waiting] [list [list land/w1 $w1 "bring land/w1 onto the newest main"]]
+g push -q origin :refs/heads/land/w1 :refs/heads/land/topic :refs/heads/land/old
+g fetch -q --prune origin
+check "waiting: none" [land::waiting] {}
+file delete [file join $state failed] [file join $state why]
+
 # A branch whose commits are on main in another form leaves no commit
 # in a merge: it is refused as empty, with no check.
 g cherry-pick $topic
