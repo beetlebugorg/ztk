@@ -192,11 +192,8 @@ pub const App = struct {
     guests: guest_mod.Input = .{},
     loop: loop.Loop,
     err_output: ?ztcl.Output,
-    /// A handler of a background error gave `break`: the other background
-    /// errors of the same pass of the event loop are dropped, as Tcl drops
-    /// the errors of its queue.
-    bg_drop: bool = false,
-    /// The errors of bindings that wait for the idle time.
+    /// The background errors that wait for the idle time. The first one
+    /// stays here while its handler runs (ztk#2514).
     bg_queue: std.ArrayList(Waiting) = .empty,
     styles: style_mod.StyleSet,
     /// The themes and the settings of `ttk::style`.
@@ -2173,16 +2170,18 @@ pub const App = struct {
         if (hold and mapped and !w.cfg_mapped) {
             app.maps_held = true;
         } else if (mapped != w.cfg_mapped) {
+            // The flag changes before an event goes out, as in Tk: a
+            // binding of the content that maps `w` again and runs `update`
+            // gets the Map event of `w` there, before its Unmap event
+            // (ztk#2514).
+            w.cfg_mapped = mapped;
             if (!mapped) {
                 w.starts_again = if (off) w.parent.?.starts_again else app.programHid(w);
                 // The content gets Unmap first, as in Tk.
                 app.reportContent(w, false, true);
-                // A binding of the content can run `update`, which reports
-                // `w` itself.
-                if (!w.alive() or !w.cfg_mapped) return;
-                @import("widgets/textdebug.zig").windowGone(w);
+                if (!w.alive()) return;
+                if (!w.cfg_mapped) @import("widgets/textdebug.zig").windowGone(w);
             }
-            w.cfg_mapped = mapped;
             if (mapped and w.starts_again) {
                 w.starts_again = false;
                 app.startAgain(w);
@@ -2202,6 +2201,9 @@ pub const App = struct {
                 if (w.alive()) app.reportContent(w, held, false);
                 return;
             }
+            // The binding took `w` off the screen: it gets Unmap now, and
+            // its content does not map.
+            if (mapped and !app.onScreen(w, off)) return app.reportGeometryIn(w, held, off);
             // A window that maps becomes visible, as X11 reports it.
             if (mapped and w.alive()) {
                 var vis: bind.WidgetEvent = .{ .type = .visibility, .widget = w };
@@ -3189,7 +3191,6 @@ pub const App = struct {
             if (try ztcl.thread.serve(app.it, 64)) ran = true;
         }
         if (!ran) ran = try app.loop.runIdle();
-        app.bg_drop = false;
         // An event or a timer can move the focus or change the text: the
         // input method of the backend hears of it now, also with no `update`.
         if (ran) @import("textinput.zig").sync(app);
@@ -3649,36 +3650,53 @@ pub const App = struct {
     fn reportWaiting(ctx: ?*anyopaque) void {
         const app: *App = @ptrCast(@alignCast(ctx.?));
         const it = app.it;
-        // The handler can queue more errors: they get an idle call of their own.
-        var list = app.bg_queue;
-        app.bg_queue = .empty;
         const saved_result = it.result;
         app.enter();
         defer {
             it.result = saved_result;
             app.leave();
-            for (list.items) |e| e.free(app.gpa);
-            list.deinit(app.gpa);
         }
-        // A `break` of the handler drops the errors that wait now, and not
-        // a later one: a script can run only `update idletasks`, and no
-        // `doOneEvent` clears `bg_drop` then.
-        app.bg_drop = false;
-        defer app.bg_drop = false;
-        for (list.items) |e| {
-            if (app.bg_drop or @import("childapp.zig").deleted(it)) return;
-            const a = it.alloc();
-            const msg = a.dupe(u8, e.msg) catch return;
-            const opts = a.dupe(u8, e.opts) catch return;
-            const info = a.dupe(u8, e.info) catch return;
-            const code = a.dupe(u8, e.code) catch return;
-            // A handler of `interp bgerror` gets them in the options only.
-            if (it.bg_handler == null) {
-                it.setVar("::errorInfo", .{ .str = info }) catch {};
-                it.setVar("::errorCode", .{ .str = code }) catch {};
-            }
-            app.callBackground(.{ .str = msg }, .{ .str = opts });
+        // The error stays in the list while its handler runs, so an error
+        // of an event loop in the handler joins the list, and no idle call
+        // enters the handler again. Tcl does the same (ztk#2514).
+        while (app.bg_queue.items.len > 0) {
+            const drop = app.reportFirst() catch false;
+            app.bg_queue.orderedRemove(0).free(app.gpa);
+            // A `break` of the handler drops the errors that wait now, and
+            // not a later one.
+            if (!drop) continue;
+            for (app.bg_queue.items) |e| e.free(app.gpa);
+            app.bg_queue.clearRetainingCapacity();
         }
+    }
+
+    /// Reports the first error of the list. Gives true when the handler
+    /// gave `break`.
+    fn reportFirst(app: *App) !bool {
+        const it = app.it;
+        const e = app.bg_queue.items[0];
+        const a = it.alloc();
+        if (@import("childapp.zig").deleted(it)) {
+            // The handler deleted its own interpreter: Tcl calls it for
+            // each error that waits, and writes the error of each call.
+            const handler = it.bg_handler orelse return false;
+            const prefix = it.list(.{ .str = handler }) catch return false;
+            const call = try std.mem.concat(a, ztcl.Value, &.{ prefix, &.{ .{ .str = e.msg }, .{ .str = e.opts } } });
+            const text = try it.str(try ztcl.value.newList(a, call));
+            const cut = text.len > 150;
+            app.handlerError(try std.fmt.allocPrint(a, "attempt to call eval in deleted interpreter\n    while executing\n\"{s}{s}\"", .{ if (cut) text[0..150] else text, if (cut) "..." else "" }));
+            return false;
+        }
+        const msg = try a.dupe(u8, e.msg);
+        const opts = try a.dupe(u8, e.opts);
+        const info = try a.dupe(u8, e.info);
+        const code = try a.dupe(u8, e.code);
+        // A handler of `interp bgerror` gets them in the options only.
+        if (it.bg_handler == null) {
+            it.setVar("::errorInfo", .{ .str = info }) catch {};
+            it.setVar("::errorCode", .{ .str = code }) catch {};
+        }
+        return app.callBackground(.{ .str = msg }, .{ .str = opts });
     }
 
     fn finishedBackgroundError(app: *App, e: ztcl.Error) void {
@@ -3688,7 +3706,7 @@ pub const App = struct {
     /// Calls the handler of a finished error: `interp bgerror`, `bgerror`,
     /// or the trace on the error output.
     fn reportBackground(app: *App) void {
-        app.callBackground(app.it.result, errorOptions(app.it) catch return);
+        _ = app.callBackground(app.it.result, errorOptions(app.it) catch return);
     }
 
     /// The options of the last error, in the order of `Caught.options` of ztcl.
@@ -3703,17 +3721,25 @@ pub const App = struct {
         });
     }
 
-    fn callBackground(app: *App, msg: ztcl.Value, opts: ztcl.Value) void {
+    /// Writes the trace of an error of a handler of `interp bgerror`.
+    fn handlerError(app: *App, info: []const u8) void {
+        app.writeError("error in background error handler:\n");
+        app.writeError(info);
+        app.writeError("\n");
+    }
+
+    /// Calls the handler. Gives true when it gave `break`, which drops the
+    /// other errors.
+    fn callBackground(app: *App, msg: ztcl.Value, opts: ztcl.Value) bool {
         const it = app.it;
-        if (app.bg_drop) return;
         if (it.bg_handler) |handler| {
             const a = it.alloc();
-            const prefix = it.list(.{ .str = handler }) catch return;
+            const prefix = it.list(.{ .str = handler }) catch return false;
             var words: std.ArrayListUnmanaged(ztcl.Value) = .empty;
-            words.ensureTotalCapacity(a, prefix.len + 2) catch return;
-            words.appendSlice(a, prefix) catch return;
-            words.append(a, msg) catch return;
-            words.append(a, opts) catch return;
+            words.ensureTotalCapacity(a, prefix.len + 2) catch return false;
+            words.appendSlice(a, prefix) catch return false;
+            words.append(a, msg) catch return false;
+            words.append(a, opts) catch return false;
             const saved_frame = it.frame;
             const saved_ns = it.ns;
             it.frame = &it.global;
@@ -3722,33 +3748,28 @@ pub const App = struct {
                 it.frame = saved_frame;
                 it.ns = saved_ns;
             }
-            if (it.callWords(words.items)) |_| return else |err| {
-                if (@import("childapp.zig").deleted(it)) return;
-                // A `break` of the handler drops the error and the others
-                // of this pass.
-                if (err == error.TclBreak) app.bg_drop = true;
-                if (err != error.TclError) return;
-                it.finishError() catch return;
-                const text = it.str(it.result) catch return;
-                app.writeError(text);
-                app.writeError("\n");
+            if (it.callWords(words.items)) |_| return false else |err| {
+                if (@import("childapp.zig").deleted(it)) return false;
+                if (err != error.TclError) return err == error.TclBreak;
+                it.finishError() catch return false;
+                app.handlerError(it.str(it.last_info) catch return false);
+                return false;
             }
-            return;
         }
         // The default `bgerror` of ztk writes the trace, as the lines
         // below do, so only a command of the script, or the `tkerror` of
         // the script that the default calls, gets a call.
         if (it.findCommand("bgerror")) |c| if (!(c.impl == .native and c.impl.native == &cmdBgerror) or it.findCommand("tkerror") != null) {
-            if (it.callWords(&.{ .{ .str = "bgerror" }, msg })) |_| return else |err| {
-                if (err == error.TclBreak) app.bg_drop = true;
-                if (err != error.TclError) return;
+            if (it.callWords(&.{ .{ .str = "bgerror" }, msg })) |_| return false else |err| {
+                if (err != error.TclError) return err == error.TclBreak;
             }
-            it.finishError() catch return;
+            it.finishError() catch return false;
         };
         const info = it.getVarPlain("::errorInfo") catch it.result;
-        const text = it.str(info) catch return;
+        const text = it.str(info) catch return false;
         app.writeError(text);
         app.writeError("\n");
+        return false;
     }
 
     /// `bgerror message`: the default command of Tk for an error in an
