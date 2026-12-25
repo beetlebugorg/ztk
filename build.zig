@@ -1138,6 +1138,10 @@ pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compi
     const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
     wasm.entry = .disabled;
     wasm.rdynamic = true;
+    // Twice the stack that the interpreter can use (`native_stack` in
+    // src/web.zig). The linker gives 1 MiB, and a deep recursion wrote past
+    // it and ended the module (ztk#2479).
+    wasm.stack_size = 2 << 20;
     if (web.lto) wasm.lto = .full;
     return wasm;
 }
