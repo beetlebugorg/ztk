@@ -512,6 +512,11 @@ pub fn debugExplain(w: Widget) Error![]const u8 {
 pub fn debugExplainOption(w: Widget, option: []const u8) Error![]const u8 {
     return w.run(calls.debug_explain_option, types.OptionName{ .option = option });
 }
+/// What a screen reader gets for the widget and all below it, as a list
+/// of dicts (`ztk::debug access`).
+pub fn debugAccess(w: Widget) Error![]const u8 {
+    return w.run(calls.debug_access, .{});
+}
 /// The size and the place of the widget and why (`ztk::debug geometry`).
 pub fn debugGeometry(w: Widget) Error![]const u8 {
     return w.run(calls.debug_geometry, .{});

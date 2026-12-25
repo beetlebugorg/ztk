@@ -7,6 +7,7 @@ Gives the source of an option, the geometry chain of a widget, a trace of events
 ```tcl
 ztk::debug sources ?BOOLEAN?
 ztk::debug why PATHNAME ?OPTION? ?-all?
+ztk::debug access ?PATHNAME?
 ztk::debug geometry PATHNAME
 ztk::debug style PATHNAME
 ztk::debug trace start ?-kinds LIST? ?-size N?
@@ -30,6 +31,7 @@ ztk::debug tree ?PATHNAME?
 |---|---|---|---|
 | `sources ?BOOLEAN?` | subcommand | 0 | 1 records the call that sets each option. With no value, gives the current state. |
 | `why PATHNAME ?OPTION?` | subcommand | | Gives a dict of the source of the option. With no option, gives a list of dicts: one for each option that a call, a style, or a variable set. `-all` gives each option. |
+| `access ?PATHNAME?` | subcommand | `.` | Gives what a screen reader gets for the widget and all below it, as a list of dicts. Each dict has `widget` (the path, and for a line of a menu the path of the menu), `role`, `name`, `description`, `state` (a list of `disabled`, `selected`, `focused`, `readonly`, `password`, `dialog`, and `hidden`), `range` (the value, the ends, and the step of a scale, a progress bar, or a spinbox), `live`, `box` (x, y, width, height in logical px of the window), and `parent`: the index of the parent in this list, and -1 for the first one. |
 | `geometry PATHNAME` | subcommand | | Gives a list of dicts, one for each level from the widget up to its toplevel: the requested size, the box, the manager, and notes. |
 | `style PATHNAME` | subcommand | | Gives the style that ztk computed for the widget, as a dict: `border`, `padding`, and `margin` (each a list of top, right, bottom, and left in logical px), `radius` (top left, top right, bottom right, bottom left), `outline` (width, offset, color), `background`, `color`, `border-color`, `font` (family, size, weight), `opacity`, and `shadow` (dx, dy, blur, spread, color, and 1 for an inset shadow; empty with no shadow). Colors are `#rrggbbaa`. The margin is inside the window of the widget. |
 | `trace start` | subcommand | | Starts a ring of records. `-kinds` is a list of `event`, `motion`, `binding`, `command`, `option`, `geometry`, `dirty`, `frame`, `focus`, and `grab`, or `all`. The default is each kind but `motion`. `-size` is 1 to 1000000 records, default 10000. |
@@ -66,7 +68,7 @@ The value in the table for each subcommand. `trace start`, `trace stop`, `trace 
 | `bad option "X": must be clear, records, start, status, or stop` | An unknown subcommand of `trace`. |
 | `no mark "NAME"` | `diff` or `changes` of an unknown mark. |
 | `bad option "-X": must be -image or -tolerance` | An unknown option of `diff`. |
-| `bad option "X": must be changes, click, diff, explain, forget, geometry, mark, marks, ran, sources, trace, tree, type, or why` | An unknown subcommand. |
+| `bad option "X": must be access, changes, click, diff, explain, forget, geometry, mark, marks, ran, sources, trace, tree, type, or why` | An unknown subcommand. |
 
 ## Platforms
 
