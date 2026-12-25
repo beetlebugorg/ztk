@@ -417,3 +417,22 @@ test "headless: on the real clock an update draws at once, and after MS waits MS
     _ = try h.eval("after 50");
     try t.expect(h.app.platform.nowUs() - t0 >= 50_000);
 }
+
+test "anim: a variable of @starting-style does not stay for the widgets inside" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Frame { --c: #ffffff; transition: background-color 120ms linear; background-color: var(--c) } @starting-style { Frame { --c: #000000 } } Button { border: 0; background-color: var(--c) }}");
+    _ = try h.eval("frame .f; button .f.b -text OK; grid .f.b -padx 20 -pady 20; grid .f; update");
+    h.head.advance(200);
+    try h.update();
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".f.b"));
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".f"));
+}
+
+test "css: blocks of @starting-style in each other end at a limit" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = h.eval("ztk::style add [string repeat \"@starting-style \\{\" 100000]") catch {};
+}
