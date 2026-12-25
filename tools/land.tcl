@@ -12,6 +12,9 @@
 #   tclsh tools/land.tcl -watch -once -handoff DIR   the pass of a job with
 #                                        no rights: no push, no comment
 #   tclsh tools/land.tcl -publish DIR    push and comment what DIR hands on
+#   tclsh tools/land.tcl -waiting        the branches land/NAME that wait
+#                                        for their authors; exit code 1
+#                                        when there is one
 #   ... -only fast|full                  only the branches of the fast path,
 #                                        or only those of a full run
 #   ... -limit MIN                       a full run that passes MIN minutes
@@ -1079,7 +1082,11 @@ proc land::refused {item res why} {
     set commit [dict get $item commit]
     set base [git rev-parse origin/main]
     set ::land::bad 1
-    if {!$::land::quiet} {addLine [file join $dir failed] $commit}
+    if {!$::land::quiet} {
+        addLine [file join $dir failed] $commit
+        # The reason, for -waiting: one line, the newest last.
+        addLine [file join $dir why] "$commit [string range [string map {\n { } \r { }} $why] 0 299]"
+    }
     # A branch that only needs the newest main has not failed: the lander
     # writes one comment on the tip commit, and nothing on the issue, since
     # it comes several times a day. The hub reads comments on commits and
@@ -1451,9 +1458,47 @@ proc land::todo {lines failed} {
     return $todo
 }
 
+# The branches land/NAME that wait for their authors: a tip in the file
+# failed that tools/land-hold.txt does not hold and main does not have
+# (a train of the lead can bring it to main). Gives a list of {NAME SHA WHY}, oldest
+# first; WHY is the newest reason of the file why for the tip, else "".
+# A pass skips such a tip with no word, so the workflow Land goes red on
+# this list (-waiting).
+proc land::waiting {} {
+    set dir [file join [gitdir] ztk-land]
+    set failed {}
+    if {[file exists [file join $dir failed]]} {set ch [open [file join $dir failed]]; set failed [split [read $ch] \n]; close $ch}
+    set why [dict create]
+    if {[file exists [file join $dir why]]} {
+        set ch [open [file join $dir why]]
+        foreach l [split [read $ch] \n] {if {[regexp {^([0-9a-f]{40}) (.*)$} $l -> c w]} {dict set why $c $w}}
+        close $ch
+    }
+    set hold [held]
+    set out {}
+    set lines [git for-each-ref --sort=committerdate {--format=%(refname:lstrip=3) %(objectname)} refs/remotes/origin/land]
+    foreach {name sha} [split $lines " \n"] {
+        if {$name eq "" || $sha ni $failed || $sha in $hold} continue
+        if {![catch {git merge-base --is-ancestor $sha origin/main}]} continue
+        lappend out [list $name $sha [expr {[dict exists $why $sha] ? [dict get $why $sha] : ""}]]
+    }
+    return $out
+}
+
 proc land::main {argv} {
     if {[lindex $argv 0] eq "-counts"} {exit [counts {*}[lrange $argv 1 2]]}
     if {[lindex $argv 0] eq "-copyright"} {copyrightFix [lrange $argv 1 end]; return}
+    # The branches that wait for their authors, one line each: exit code 1
+    # when there is one (the last job of the workflow Land).
+    if {[lindex $argv 0] eq "-waiting"} {
+        git fetch -q --prune origin +refs/heads/land/*:refs/remotes/origin/land/* +refs/heads/main:refs/remotes/origin/main
+        set w [waiting]
+        foreach x $w {
+            lassign $x name sha why
+            puts "$name [string range $sha 0 9]: [expr {$why eq "" ? "refused: see the comment on the commit or its issue" : $why}]"
+        }
+        exit [expr {[llength $w] > 0}]
+    }
     if {[lindex $argv 0] eq "-why"} {
         set file [lindex $argv 1]
         set why [areasOf $file]
@@ -1490,7 +1535,7 @@ proc land::main {argv} {
         # the lander would: the author runs it before a push of land/NAME.
         if {![llength $refs] && [dict get $o dry]} {set refs [list [git rev-parse HEAD]]}
         if {![llength $refs]} {
-            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once ?-handoff DIR?? ?-only fast|full? ?-limit MIN? | -publish DIR | -why FILE"
+            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once ?-handoff DIR?? ?-only fast|full? ?-limit MIN? | -publish DIR | -why FILE | -waiting"
             exit 2
         }
         # A land or a dry run that fails, or a branch that does not merge
