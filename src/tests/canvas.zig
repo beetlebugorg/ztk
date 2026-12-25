@@ -4892,3 +4892,37 @@ test "canvas: a tab of a text item has the glyph of a space, and not the box of 
     // The places stay: the b is at a tab stop, far right of the a.
     try t.expect(run.glyphs[2].x - run.glyphs[0].x > 40);
 }
+
+test "canvas: a text item draws the underline and the overstrike of its font (ztk#2490)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 300 -height 120 -background white -highlightthickness 0; pack .c; .c create text 10 30 -anchor nw -text {Over strike} -font {Helvetica 24} -fill black -tags a; update");
+    // The dark pixels of each row of the picture: a line of the font is a row that is dark from the left of the text to its right.
+    _ = try h.eval(
+        \\image create photo shot
+        \\proc rows {} {
+        \\    update; shot put [ztk::snapshot .c]
+        \\    lassign [.c bbox a] x0 y0 x1 y1
+        \\    set full {}
+        \\    for {set y 0} {$y < 120} {incr y} {
+        \\        set n 0
+        \\        for {set x [expr {$x0 + 3}]} {$x < $x1 - 3} {incr x} {if {[lindex [shot get $x $y] 0] < 128} {incr n}}
+        \\        if {$n == $x1 - $x0 - 6} {lappend full $y}
+        \\    }
+        \\    return $full
+        \\}
+        \\set plain [rows]
+        \\.c itemconfigure a -font {Helvetica 24 underline}; set under [rows]
+        \\.c itemconfigure a -font {Helvetica 24 overstrike}; set over [rows]
+        \\.c itemconfigure a -font {Helvetica 24 underline overstrike}; set both [rows]
+        \\font create Named -family Helvetica -size 24 -overstrike 1
+        \\.c itemconfigure a -font Named; set named [rows]
+    );
+    try t.expectEqualStrings("0 1 1 2", try h.eval("list [llength $plain] [llength $under] [llength $over] [llength $both]"));
+    // The overstrike is above the underline, inside of the letters, and a named font gives it too.
+    try t.expectEqualStrings("1 1 1", try h.eval("list [expr {[lindex $over 0] < [lindex $under 0] - 4}] [expr {$both eq [concat $over $under]}] [expr {$named eq $over}]"));
+    // A turned text has the lines too.
+    _ = try h.eval(".c itemconfigure a -font {Helvetica 24} -angle 20; update; set p2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 underline}; update; set u2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 overstrike}; update; set o2 [ztk::snapshot .c]");
+    try t.expectEqualStrings("0 0 0", try h.eval("list [expr {$p2 eq $u2}] [expr {$p2 eq $o2}] [expr {$u2 eq $o2}]"));
+}
