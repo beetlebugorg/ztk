@@ -11,7 +11,7 @@ tclsh tools/fetch-apps.tcl
 tests/famous-apps.sh shots
 ```
 
-An app runs with the flag `--windowingsystem x11`, because these apps test for `x11`, `win32`, or `aqua`. For example, tkcon:
+These apps ask `tk windowingsystem` for the system, and the tests use the path for `x11`. That is the default on Linux. On Windows and macOS, the flag `--windowingsystem x11` gives an app this path. For example, tkcon:
 
 ```sh
 ztk --windowingsystem x11 --allow package,clock,event,env,interp \

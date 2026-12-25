@@ -12,6 +12,9 @@
 #   tclsh tools/land.tcl -watch -once -handoff DIR   the pass of a job with
 #                                        no rights: no push, no comment
 #   tclsh tools/land.tcl -publish DIR    push and comment what DIR hands on
+#   tclsh tools/land.tcl -waiting        the branches land/NAME that wait
+#                                        for their authors; exit code 1
+#                                        when there is one
 #   ... -only fast|full                  only the branches of the fast path,
 #                                        or only those of a full run
 #   ... -limit MIN                       a full run that passes MIN minutes
@@ -399,9 +402,11 @@ proc land::fullInFlight {} {
 
 # "" when the branch (one item) can move main forward onto BASE: the tip has
 # BASE below it, and no commit between them merges main in place of a
-# rebase. Else a sentence for the author. Asked before the first check, so a
-# branch that is not on the newest main hears it at once, not after a 60
-# minute run (ztk#2568).
+# rebase. Such a merge has main as a later parent. A merge of a branch into
+# main has main as its first parent, and it is good: a train of several
+# branches is made of them. Else a sentence for the author. Asked before the
+# first check, so a branch that is not on the newest main hears it at once,
+# not after a 60 minute run (ztk#2568).
 proc land::landable {items base} {
     if {[llength $items] != 1} {
         return "a stack does not land as one any more: push [names $items] one branch at a time, each on the newest main"
@@ -413,7 +418,7 @@ proc land::landable {items base} {
     }
     foreach c [split [git rev-list --merges $base..$tip] \n] {
         if {$c eq ""} continue
-        foreach p [split [git log -1 --format=%P $c] " "] {
+        foreach p [lrange [split [git log -1 --format=%P $c] " "] 1 end] {
             if {![catch {git merge-base --is-ancestor $p $base}]} {
                 return "[dict get $item ref] merges main into itself ([string range $c 0 9]): rebase your own commits, in place of a merge of main, and push land/ again"
             }
@@ -507,6 +512,15 @@ proc land::runChecks {wt names wrap logs {stop {}}} {
             set ch [open $log w]; puts $ch "$n [expr {$code ? {failed (fake)} : {ok (fake)}}]"; close $ch
         } else {
             set code [catch {exec sh -c "cd [shq $wt] && $wrap sh -c [shq $command] > [shq $log] 2>&1"}]
+            # A cache with a manifest of an output that went fails each
+            # build until the manifest goes, whatever took the output. The
+            # lander empties the manifests once and runs the check again.
+            if {$code && [set fault [cacheFault $log]] ne ""} {
+                puts [format "cache %-12s %s: empty the manifests of the Zig cache, and run it again" $n [string range $fault 0 119]]
+                flush stdout
+                emptyManifests [localCache $wt]
+                set code [catch {exec sh -c "cd [shq $wt] && $wrap sh -c [shq $command] > [shq $log] 2>&1"}]
+            }
         }
         set secs [expr {[clock seconds] - $t0}]
         set state [expr {$code ? "fail" : "ok"}]
@@ -721,6 +735,13 @@ proc land::prune {cache limit} {
     if {[catch {exec du -sm $cache/} du] || [lindex $du 0] <= $limit * 1024} return
     set total [lindex $du 0]
     puts "land: the Zig cache has $total MB: prune it"
+    # A manifest of h/ names its output in o/, and a step whose output is
+    # gone fails ("unable to load options.zig: FileNotFound") in place of
+    # a new run, until its manifest goes. So the manifests go first: a
+    # prune that stops on the way leaves outputs that no manifest names,
+    # and never a manifest with no output. Each step checks its inputs
+    # again, once.
+    emptyManifests $cache
     set dirs [lsort -index 0 -integer [lmap d [glob -nocomplain -directory [file join $cache o] *] {
         list [file mtime $d] $d
     }]]
@@ -730,10 +751,56 @@ proc land::prune {cache limit} {
         if {![catch {exec du -sm $d} m]} {incr total -[lindex $m 0]}
         file delete -force $d
     }
-    # A manifest of h/ names its output in o/, and a step whose output is
-    # gone fails with "checking cache failed" in place of a new run. So the
-    # manifests go too: each step checks its inputs again, once.
-    file delete -force [file join $cache h]
+    # A build of an agent that shares the cache can write a manifest of an
+    # output that went while the prune ran.
+    emptyManifests $cache
+}
+
+# Deletes PATH.old-PID, which a rename of PATH left behind when its process
+# stopped before the delete: du of the cache never counts it, and nobody
+# else deletes it. The folder of a process that still runs stays.
+proc land::dropOld {path} {
+    foreach old [glob -nocomplain -directory [file dirname $path] -- "[file tail $path].old-*"] {
+        if {[regexp {\.old-(\d+)$} $old - pid] && ($pid == [pid] || ![alive $pid])} {
+            catch {file delete -force $old}
+        }
+    }
+}
+
+# The Zig cache of the builds in the worktree `wt`.
+proc land::localCache {wt} {
+    if {[info exists ::env(ZIG_LOCAL_CACHE_DIR)] && $::env(ZIG_LOCAL_CACHE_DIR) ne ""} {return $::env(ZIG_LOCAL_CACHE_DIR)}
+    file join $wt .zig-cache
+}
+
+# Empties h/ of the Zig cache `cache`. The rename is one step, so a build
+# sees all of the old manifests or none of them.
+proc land::emptyManifests {cache} {
+    set h [file join $cache h]
+    dropOld $h
+    if {![file isdirectory $h]} return
+    set old $h.old-[pid]
+    file rename $h $old
+    file mkdir $h
+    file delete -force $old
+}
+
+# Gives the line of the log `log` that says that the Zig cache names an
+# output that is gone, or "": an output of o/ went, and its manifest in
+# h/ stayed. A file that the code imports and that is missing gives the
+# first form too: then the check runs twice, and fails twice.
+proc land::cacheFault {log} {
+    if {[catch {open $log} ch]} {return ""}
+    set text [read $ch]
+    close $ch
+    foreach re {
+        {unable to load [^\n]*: FileNotFound[^\n]*}
+        {FileNotFound[^\n]*[/\\]o[/\\][0-9a-f]{32}[^\n]*}
+        {checking cache failed[^\n]*}
+    } {
+        if {[regexp $re $text line]} {return $line}
+    }
+    return ""
 }
 
 # The issues that the commits base..head name: number -> 1 when a commit
@@ -1079,7 +1146,11 @@ proc land::refused {item res why} {
     set commit [dict get $item commit]
     set base [git rev-parse origin/main]
     set ::land::bad 1
-    if {!$::land::quiet} {addLine [file join $dir failed] $commit}
+    if {!$::land::quiet} {
+        addLine [file join $dir failed] $commit
+        # The reason, for -waiting: one line, the newest last.
+        addLine [file join $dir why] "$commit [string range [string map {\n { } \r { }} $why] 0 299]"
+    }
     # A branch that only needs the newest main has not failed: the lander
     # writes one comment on the tip commit, and nothing on the issue, since
     # it comes several times a day. The hub reads comments on commits and
@@ -1451,9 +1522,47 @@ proc land::todo {lines failed} {
     return $todo
 }
 
+# The branches land/NAME that wait for their authors: a tip in the file
+# failed that tools/land-hold.txt does not hold and main does not have
+# (a train of the lead can bring it to main). Gives a list of {NAME SHA WHY}, oldest
+# first; WHY is the newest reason of the file why for the tip, else "".
+# A pass skips such a tip with no word, so the workflow Land goes red on
+# this list (-waiting).
+proc land::waiting {} {
+    set dir [file join [gitdir] ztk-land]
+    set failed {}
+    if {[file exists [file join $dir failed]]} {set ch [open [file join $dir failed]]; set failed [split [read $ch] \n]; close $ch}
+    set why [dict create]
+    if {[file exists [file join $dir why]]} {
+        set ch [open [file join $dir why]]
+        foreach l [split [read $ch] \n] {if {[regexp {^([0-9a-f]{40}) (.*)$} $l -> c w]} {dict set why $c $w}}
+        close $ch
+    }
+    set hold [held]
+    set out {}
+    set lines [git for-each-ref --sort=committerdate {--format=%(refname:lstrip=3) %(objectname)} refs/remotes/origin/land]
+    foreach {name sha} [split $lines " \n"] {
+        if {$name eq "" || $sha ni $failed || $sha in $hold} continue
+        if {![catch {git merge-base --is-ancestor $sha origin/main}]} continue
+        lappend out [list $name $sha [expr {[dict exists $why $sha] ? [dict get $why $sha] : ""}]]
+    }
+    return $out
+}
+
 proc land::main {argv} {
     if {[lindex $argv 0] eq "-counts"} {exit [counts {*}[lrange $argv 1 2]]}
     if {[lindex $argv 0] eq "-copyright"} {copyrightFix [lrange $argv 1 end]; return}
+    # The branches that wait for their authors, one line each: exit code 1
+    # when there is one (the last job of the workflow Land).
+    if {[lindex $argv 0] eq "-waiting"} {
+        git fetch -q --prune origin +refs/heads/land/*:refs/remotes/origin/land/* +refs/heads/main:refs/remotes/origin/main
+        set w [waiting]
+        foreach x $w {
+            lassign $x name sha why
+            puts "$name [string range $sha 0 9]: [expr {$why eq "" ? "refused: see the comment on the commit or its issue" : $why}]"
+        }
+        exit [expr {[llength $w] > 0}]
+    }
     if {[lindex $argv 0] eq "-why"} {
         set file [lindex $argv 1]
         set why [areasOf $file]
@@ -1490,7 +1599,7 @@ proc land::main {argv} {
         # the lander would: the author runs it before a push of land/NAME.
         if {![llength $refs] && [dict get $o dry]} {set refs [list [git rev-parse HEAD]]}
         if {![llength $refs]} {
-            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once ?-handoff DIR?? ?-only fast|full? ?-limit MIN? | -publish DIR | -why FILE"
+            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once ?-handoff DIR?? ?-only fast|full? ?-limit MIN? | -publish DIR | -why FILE | -waiting"
             exit 2
         }
         # A land or a dry run that fails, or a branch that does not merge

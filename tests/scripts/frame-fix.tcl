@@ -23,8 +23,15 @@ toplevel .t
 check top-req [expr {[winfo reqwidth .t] == 200 && [winfo reqheight .t] == 200}]
 update idletasks
 check top-mapped [winfo ismapped .t]
-# A labelframe with a thick border keeps room for it.
+# A labelframe with a thick border keeps room for it around a child:
+# 10 + 2 * 20, as wish 8.6.14 in the classic theme. With no child it asks
+# for 1, as wish.
+ztk::style theme classic
 labelframe .l -text "" -borderwidth 20 -labelwidget [label .l2 -text x -padx 0 -pady 0 -bd 0 -highlightthickness 0]
 update idletasks
-check lf-border [expr {[winfo reqheight .l] >= 20}]
+check lf-empty [expr {[winfo reqheight .l] == 1}]
+pack [frame .l.f -width 10 -height 10]
+pack .l
+update idletasks
+check lf-border [expr {[winfo reqheight .l] == 50}]
 exit
