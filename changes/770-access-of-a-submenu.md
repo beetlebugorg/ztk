@@ -1,0 +1,1 @@
+- **`ztk::debug access` of an open submenu gives its lines** (#770), where it gave an empty list.

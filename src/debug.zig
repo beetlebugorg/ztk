@@ -522,9 +522,13 @@ fn cmdAccess(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!Value {
     const places = try a.alloc(i64, nodes.items.len);
     var out: std.ArrayList(Value) = .empty;
     const first = a11y.idOf(w.path);
+    const is_menu = std.mem.eql(u8, w.class.command, "menu");
     for (nodes.items, places) |n, *place| {
         const parent: i64 = if (n.parent) |i| places[i] else -1;
-        place.* = if (n.id == first or parent >= 0) @intCast(out.items.len) else -1;
+        // An open submenu has no node of its own: its lines hang on the line
+        // that opened it, so for the submenu each of them is a first one.
+        const own = n.id == first or (is_menu and std.mem.eql(u8, a11y.pathOf(top, n.id), w.path));
+        place.* = if (own or parent >= 0) @intCast(out.items.len) else -1;
         if (place.* >= 0) try out.append(a, try accessNode(a, top, n, parent));
     }
     return ztcl.value.wrapList(a, out.items);

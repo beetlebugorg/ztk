@@ -96,6 +96,8 @@ test "debug: the accessible nodes of a window and of a widget (ztk#770)" {
     try t.expectEqualStrings("{.f -1} {.f.ok 0} {.f.c 0}", try h.eval("lmap n $some { list [dict get $n widget] [dict get $n parent] }"));
     // A drawn menu and its lines are in the list of its window while it is open.
     try t.expectEqualStrings("{{popup menu} {}} {{menu item} Copy}", try h.eval("menu .m -tearoff 0; .m add command -label Copy; tk_popup .m 5 5; update; set r [lmap n [ztk::debug access] { if {[dict get $n widget] ne {.m}} continue; list [dict get $n role] [dict get $n name] }]; .m unpost; set r"));
+    // An open submenu gives its own lines, with no line of the menu above it.
+    try t.expectEqualStrings("{{menu item} Save -1} {separator {} -1}", try h.eval("menu .n -tearoff 0; menu .n.s -tearoff 0; .n add cascade -label File -menu .n.s; .n.s add command -label Save; .n.s add separator; tk_popup .n 5 5; update; .n postcascade 0; update; set r [lmap n [ztk::debug access .n.s] { list [dict get $n role] [dict get $n name] [dict get $n parent] }]; .n unpost; set r"));
     // No node has an empty path. A widget that is not on the screen has no node.
     try t.expectEqualStrings("0 0", try h.eval("tk_popup .m 5 5; update; set n 0; foreach x [ztk::debug access] { if {[dict get $x widget] eq {}} { incr n } }; .m unpost; button .off; list $n [llength [ztk::debug access .off]]"));
     try t.expectEqualStrings("bad window path name \".no\"", try h.evalError("ztk::debug access .no"));
