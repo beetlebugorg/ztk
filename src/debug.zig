@@ -531,8 +531,6 @@ fn cmdAccess(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!Value {
 }
 
 fn accessNode(a: std.mem.Allocator, top: *Widget, n: a11y.Node, parent: i64) !Value {
-    // A line of a menu is no widget of its own: it has the path of its menu.
-    const path = if (a11y.find(top, n.id)) |w| w.path else if (a11y.findLine(top, n.id)) |l| l.menu.path else "";
     var state: std.ArrayList(Value) = .empty;
     const flags = [_]struct { []const u8, bool }{
         .{ "disabled", n.disabled },
@@ -549,7 +547,7 @@ fn accessNode(a: std.mem.Allocator, top: *Widget, n: a11y.Node, parent: i64) !Va
     else
         Value.empty;
     return ztcl.value.newList(a, &.{
-        .{ .str = "widget" },      .{ .str = try a.dupe(u8, path) },
+        .{ .str = "widget" },      .{ .str = try a.dupe(u8, a11y.pathOf(top, n.id)) },
         .{ .str = "role" },        .{ .str = try a.dupe(u8, n.role) },
         .{ .str = "name" },        .{ .str = try a.dupe(u8, n.name) },
         .{ .str = "description" }, .{ .str = try a.dupe(u8, n.description) },

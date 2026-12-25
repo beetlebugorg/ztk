@@ -491,6 +491,17 @@ pub fn pressable(role: []const u8) bool {
     return false;
 }
 
+/// The path of the widget of the node `id` in the window of `root`. A line
+/// of a menu is no widget of its own: it has the path of its menu. "" with
+/// no such node.
+pub fn pathOf(root: *Widget, id: u64) []const u8 {
+    if (find(root, id)) |w| return w.path;
+    if (findLine(root, id)) |l| return l.menu.path;
+    var list: [2]*Widget = undefined;
+    for (firstMenus(root, &list)) |m| if (idOf(m.path) == id) return m.path;
+    return "";
+}
+
 /// The mapped widget with the id `id` in the window of `root`, or null.
 pub fn find(root: *Widget, id: u64) ?*Widget {
     if (idOf(root.path) == id) return root;
