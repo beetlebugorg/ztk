@@ -461,6 +461,36 @@ test "label: the spaces at the end of a line count when the line fits its wrap l
     }
 }
 
+test "label: a word wider than its wrap length breaks after its hyphen, or at a zero-width space (ztk#2561)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set f {Courier -12}; label .l -font $f -bd 0 -padx 0 -pady 0 -highlightthickness 0; pack .l");
+    // Each text, the room in characters, and the lines that the label must have.
+    const cases = [_][3][]const u8{
+        // After the hyphen, which stays on the first line.
+        .{ "Saskatchewan-Mississauga", "16", "Saskatchewan-\nMississauga" },
+        // At the zero-width space, which goes away.
+        .{ "SaskatchewanX\\u200bMississauga", "16", "SaskatchewanX\nMississauga" },
+        // A space goes before a hyphen, and the word after it breaks then.
+        .{ "to Saskatchewan-Mississauga", "16", "to\nSaskatchewan-\nMississauga" },
+        // A part that is still too wide breaks at a letter, as before.
+        .{ "Saskatchewan-Mississauga", "8", "Saskatch\newan-\nMississa\nuga" },
+        // No break after a hyphen at the start, at the end, or beside a space.
+        .{ "-Saskatchewanabc", "8", "-Saskatc\nhewanabc" },
+        // A word that fits does not break at its hyphen.
+        .{ "well-known fact", "10", "well-known\nfact" },
+    };
+    for (cases) |c| {
+        const got = try std.fmt.allocPrint(t.allocator, ".l config -text \"{s}\" -wraplength [font measure $f [string repeat 0 {s}]]; update; set a [list [winfo reqwidth .l] [winfo reqheight .l]]; .l config -text \"{s}\" -wraplength 0; update; expr {{$a eq [list [winfo reqwidth .l] [winfo reqheight .l]]}}", .{ c[0], c[1], c[2] });
+        defer t.allocator.free(got);
+        t.expectEqualStrings("1", try h.eval(got)) catch |e| {
+            std.debug.print("the case: {s} in {s}\n", .{ c[0], c[1] });
+            return e;
+        };
+    }
+}
+
 test "frame stats: an input that changes nothing gives no latency to a later frame (ztk#1344)" {
     var h: Harness = undefined;
     try h.init();

@@ -571,8 +571,10 @@ pub fn textSize(app: *App, text: []const u8, desc: font_mod.FontDesc) geom.Size 
 }
 
 /// The text with a line break where a line gets wider than `limit`
-/// logical pixels. A break goes at a space when the line has one, and
-/// else between two characters. As in Tk, a break at a space drops the
+/// logical pixels. A break goes at a space when the line has one. A word
+/// that is wider than the line breaks after a hyphen of it, or at a
+/// zero-width space (U+200B), which goes away there, and else between
+/// two characters. As in Tk, a break at a space drops the
 /// spaces around it, so a line ends with its last word and the next line
 /// starts with its first word, and a break at the end of the text adds
 /// no empty line. The caller frees the result with `gpa`.
@@ -593,14 +595,22 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
             var cut: usize = 0;
             var last_space: ?usize = null;
             var tab_end: ?usize = null;
+            // A place inside of a word where it can break: the end of the
+            // first part, and where the next part starts.
+            var soft: ?[2]usize = null;
             var i: usize = 0;
             while (i < line.len) {
                 const n = std.unicode.utf8ByteSequenceLength(line[i]) catch 1;
                 const next = @min(i + n, line.len);
+                // A zero-width space has no width, so it is a break also
+                // when the part before it fills the line.
+                if (i > 0 and next < line.len and std.mem.eql(u8, line[i..next], "\u{200B}")) soft = .{ i, next };
                 if (lineWidth(app, font, line[0..next]) > limit) {
                     if (line[i] == '\t') tab_end = next;
                     break;
                 }
+                // After a hyphen between two letters, as in a name of two parts.
+                if (line[i] == '-' and i > 0 and next < line.len and wordByte(line[i - 1]) and wordByte(line[next])) soft = .{ next, next };
                 if (line[i] == ' ') last_space = i;
                 if (line[i] == '\t') tab_end = next;
                 i = next;
@@ -622,6 +632,12 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
                 continue;
             }
             if (tab_end != null and tab_cut == null) break;
+            if (soft) |s| {
+                try out.appendSlice(gpa, line[0..s[0]]);
+                try out.append(gpa, '\n');
+                line = line[s[1]..];
+                continue;
+            }
             if (cut == 0) cut = @min(line.len, std.unicode.utf8ByteSequenceLength(line[0]) catch 1);
             try out.appendSlice(gpa, line[0..cut]);
             line = line[cut..];
@@ -634,6 +650,11 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
         try out.appendSlice(gpa, line);
     }
     return out.toOwnedSlice(gpa);
+}
+
+/// True for a byte of a word: no space, no tab, and no hyphen.
+fn wordByte(c: u8) bool {
+    return c != ' ' and c != '\t' and c != '-';
 }
 
 /// The width of a space.
