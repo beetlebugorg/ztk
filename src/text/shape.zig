@@ -240,11 +240,20 @@ pub fn shapeTabbedAt(gpa: std.mem.Allocator, font: *Font, text: []const u8, tab_
     var zero = try shape(gpa, tab_font, "0");
     defer zero.deinit(gpa);
     const tw: f32 = @floatFromInt(@max(1, 8 * zero.width));
+    // A font has no glyph for a tab, and the glyph of a missing character
+    // is a box. The gap of a tab is empty: it gets the glyph of a space.
+    var blank = try shape(gpa, font, " ");
+    defer blank.deinit(gpa);
     var shift: f32 = 0;
     for (gs, 0..) |*g, k| {
         const natural = (if (k + 1 < gs.len) gs[k + 1].x else r.end_x) - g.x;
         g.x += shift;
         if (g.cluster < text.len and text[g.cluster] == '\t') {
+            if (blank.glyphs.len == 1) {
+                g.id = blank.glyphs[0].id;
+                g.face = blank.glyphs[0].face;
+                g.color = false;
+            }
             const stop = (@floor((at + g.x) / font.scale / tw) + 1) * tw * font.scale - at;
             shift += (stop - g.x) - natural;
         }
