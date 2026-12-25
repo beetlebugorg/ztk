@@ -1612,7 +1612,7 @@ fn sameBuild(io: Io, a: std.mem.Allocator, path: []const u8, host: bool) !bool {
     if (found) |m| try printMark(w, m) else try w.writeAll("of an older ztk, which does not say its version");
     try w.writeAll(", and this ztk is ");
     try printMark(w, mine);
-    try w.writeAll(if (host) ". I use this ztk itself.\n" else ". It is not used. Build the runtimes again (`zig build runtimes`), delete this one, or give a runtime with --runner.\n");
+    try w.writeAll(if (host) ". This ztk goes in instead.\n" else ". It is not used. Build the runtimes again (`zig build runtimes`), delete this one, or give a runtime with --runner.\n");
     return false;
 }
 

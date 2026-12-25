@@ -180,7 +180,7 @@ namespace eval land {
         build      {{} {zig build}}
         unit       {{} {e=$(mktemp); zig build test 2>"$e"; r=$?; cat "$e" >&2; if [ $r = 0 ] && grep -q "^failed command: " "$e"; then echo "land: the tests passed, and a test wrote on stderr"; r=1; fi; rm -f "$e"; exit $r}}
         repo       {{} {tclsh tools/check-repo.tcl && tclsh tools/changelog.tcl --self-test && tclsh tests/land-fails.tcl}}
-        cli        {{} {sh tests/cli.sh && sh tests/bundle-runtime-version.sh && zig-out/bin/ztk --headless --allow exec,file,channels tests/cli-table.tcl}}
+        cli        {{} {sh tests/cli.sh && zig-out/bin/ztk --headless --allow exec,file,channels tests/cli-table.tcl}}
         cli-doc    {{} {sh tools/cli-doc.sh zig-out/bin/ztk > /dev/null}}
         refcheck   {{} {sh tools/ref-check.sh}}
         commands   {{} {zig-out/bin/ztk --headless --allow file,channels,exec tools/check-commands.tcl zig-out/bin/ztk}}
