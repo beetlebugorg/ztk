@@ -304,13 +304,24 @@ fn tellReader(app: *App, w: *Widget) void {
 
 /// The window of a toplevel gains or loses the keyboard.
 pub fn windowFocus(app: *App, top: *Widget, focused: bool) void {
-    windowFocusAt(app, top, focused, false);
+    windowFocusAt(app, top, focused, .{});
 }
 
-/// `windowFocus`, with the events on the queue of the next pass when
-/// `queued`, as Tk queues the focus events of an event that
-/// `event generate` gives to the wrapper of a toplevel.
-pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void {
+/// How a focus event of a window came.
+pub const How = struct {
+    /// The events go on the queue of the next pass, as Tk queues the focus
+    /// events of an event that `event generate` gives to the wrapper of a
+    /// toplevel.
+    queued: bool = false,
+    /// Another program grabs a key, or ends its grab. A screen reader does it
+    /// for each of its keys on X11, and the person did not go anywhere: so
+    /// the reader hears nothing of it.
+    grab: bool = false,
+};
+
+/// `windowFocus`, for an event that came in another way.
+pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, how: How) void {
+    const queued = how.queued;
     const f = &app.focus;
     if (focused) if (f.current) |c| if (c.alive() and c.toplevel() != top) {
         // The keyboard moved to another toplevel: its last focus widget
@@ -332,7 +343,7 @@ pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void 
         markStyle(top);
         mark(target, true);
         transition(app, if (was) c else null, false, target, queued);
-        tellReader(app, target);
+        if (!how.grab) tellReader(app, target);
         return;
     };
     // The loss of a window after the gain of another one changes nothing.
@@ -348,7 +359,7 @@ pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void 
             mark(c, true);
         }
         transition(app, null, false, target, queued);
-        tellReader(app, target);
+        if (!how.grab) tellReader(app, target);
     } else {
         if (f.current) |c| {
             mark(c, false);

@@ -1611,7 +1611,7 @@ pub const X11 = struct {
             8 => x.push(.{ .leave = .{ .window = win } }),
             // FocusIn, FocusOut.
             9, 10 => {
-                x.push(.{ .focus = .{ .window = win, .focused = code == 9 } });
+                x.push(.{ .focus = .{ .window = win, .focused = code == 9, .grab = grabFocus(e) } });
                 if (!grabFocus(e)) x.keyWindow(win, code == 9);
             },
             // Expose: the last frame again, once for the last of a series.

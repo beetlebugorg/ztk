@@ -2776,7 +2776,7 @@ pub const App = struct {
             },
             .focus => |f| {
                 if (app.game) |g| g.focus(app, top, f.focused);
-                if (top.alive()) focus_mod.windowFocus(app, top, f.focused);
+                if (top.alive()) focus_mod.windowFocusAt(app, top, f.focused, .{ .grab = f.grab });
             },
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
             .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => {

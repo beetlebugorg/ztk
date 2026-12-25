@@ -374,10 +374,6 @@ pub const Bridge = struct {
     /// event of a window that is not active, so the event waits for the
     /// keyboard: after the end of a dialog, it comes later than the focus.
     waiting: ?struct { win: *Window, id: u64 } = null,
-    /// The focus that the readers heard last, until its window loses the
-    /// keyboard. On X11 the core sees a loss and a gain of the window when a
-    /// reader grabs a key, and gives the same focus again.
-    said: ?struct { win: *Window, id: u64 } = null,
     text: ?Text = null,
     /// The time of the last key or press of the person.
     touched_us: i64 = std.math.minInt(i64) / 2,
@@ -635,9 +631,6 @@ pub const Bridge = struct {
         var s = b.shown.orderedRemove(i);
         s.items.deinit(b.gpa);
         if (b.text) |x| if (x.win == s.win) b.dropText();
-        if (b.said) |f| if (f.win == s.win) {
-            b.said = null;
-        };
         var buf: [96]u8 = undefined;
         const path = writePath(&buf, s.number, s.root);
         b.signal(path, window_events, "Destroy", "", 0, 0, .{ .int = 0 });
@@ -697,8 +690,6 @@ pub const Bridge = struct {
             return;
         }
         b.waiting = null;
-        if (b.said) |f| if (f.win == win and f.id == id) return;
-        b.said = .{ .win = win, .id = id };
         var buf: [96]u8 = undefined;
         const path = writePath(&buf, b.shown.items[b.positionOf(win).?].number, id);
         b.signal(path, object_events, "StateChanged", "focused", 1, 0, .{ .int = 0 });
@@ -725,9 +716,6 @@ pub const Bridge = struct {
     pub fn activate(b: *Bridge, win: *Window, on: bool) void {
         b.update();
         if (on) b.active = win else if (b.active == win) b.active = null;
-        if (!on) if (b.said) |f| if (f.win == win) {
-            b.said = null;
-        };
         // A window that the core does not know yet: `update` tells it later.
         const k = b.positionOf(win) orelse return;
         b.tellActive(b.shown.items[k], on);
@@ -1768,38 +1756,6 @@ test "atspi: a dialog has its own tree from its opening to its close, and its nu
     core.withdrawn = true;
     b.update();
     try t.expectEqualStrings("2_20 Destroy  0 0\nroot ChildrenChanged remove 1 2_20\n", try x.heard(&buf));
-}
-
-test "atspi: the same focus is said one time, and again after the window had no keyboard" {
-    var core: TwoWindows = .{ .open = true };
-    var x: Wire = .{};
-    try x.init(.{ .ctx = &core, .call = TwoWindows.nodes, .root = TwoWindows.root }, .{ .ctx = &core, .list = TwoWindows.list, .title = TwoWindows.title, .active = TwoWindows.none });
-    defer x.deinit();
-    const b = &x.bridge;
-    var buf: [2048]u8 = undefined;
-    b.update();
-    b.activate(&core.ask, true);
-    b.focus(&core.ask, 0x21);
-    _ = try x.heard(&buf);
-
-    // A key that the reader grabs on X11: the core loses and gains the
-    // window, and tells the same focus.
-    b.focus(&core.ask, 0x21);
-    try t.expectEqualStrings("", try x.heard(&buf));
-
-    // The person goes to another program and comes back.
-    b.activate(&core.ask, false);
-    b.activate(&core.ask, true);
-    b.focus(&core.ask, 0x21);
-    try t.expectEqualStrings(
-        \\1_20 Deactivate  0 0
-        \\1_20 StateChanged active 0 0
-        \\1_20 Activate  0 0
-        \\1_20 StateChanged active 1 0
-        \\1_21 StateChanged focused 1 0
-        \\1_21 Focus  0 0
-        \\
-    , try x.heard(&buf));
 }
 
 test "atspi: the end of the bus ends the poll of its descriptor" {

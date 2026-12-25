@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const a11y = @import("../a11y.zig");
+const plat = @import("../platform/platform.zig");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
 
@@ -626,4 +627,47 @@ test "a11y: a scale, a progress bar, and a spinbox have a number with its ends" 
             try t.expectEqual(want, .{ r.?.now, r.?.min, r.?.max, r.?.step });
         } else try t.expect(r == null);
     }
+}
+
+/// Counts what the screen readers hear of the focus.
+const Ear = struct {
+    var said: u32 = 0;
+    var id: u64 = 0;
+
+    fn accessFocus(_: *anyopaque, _: *plat.Window, node: u64) void {
+        said += 1;
+        id = node;
+    }
+};
+
+test "a11y: a grab of the keyboard says no focus, and a new widget of the same path says it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var vt = h.app.platform.vtable.*;
+    vt.accessFocus = Ear.accessFocus;
+    h.app.platform.vtable = &vt;
+    Ear.said = 0;
+    _ = try h.eval("pack [entry .e]; update; focus -force .e; update");
+    try t.expectEqual(a11y.idOf(".e"), Ear.id);
+    const start = Ear.said;
+
+    // A reader grabs a key of its own on X11, two times.
+    for (0..2) |_| {
+        h.head.push(.{ .focus = .{ .window = h.win, .focused = false, .grab = true } });
+        h.head.push(.{ .focus = .{ .window = h.win, .focused = true, .grab = true } });
+        _ = try h.eval("update");
+    }
+    try t.expectEqual(start, Ear.said);
+    try t.expectEqualStrings(".e", try h.eval("focus"));
+
+    // The person goes to another program and comes back.
+    h.head.setFocused(h.win, false);
+    h.head.setFocused(h.win, true);
+    _ = try h.eval("update");
+    try t.expectEqual(start + 1, Ear.said);
+
+    // A page that is made new has the same path and the same id.
+    _ = try h.eval("destroy .e; pack [entry .e]; focus .e; update");
+    try t.expectEqual(start + 2, Ear.said);
 }
