@@ -122,5 +122,5 @@ if {$fmRunner eq ""} { set fmRunner $runner }
 set mode [expr {[string match ztk* [file tail $fmRunner]] ? "--headless" : "--tclsh"}]
 puts [run $fmRunner --allow interp,file,channels,package,clock $mode [file join $fm main.tcl] \
     build -site [file join $root docs site fm site.fm] -root $root $out]
-puts [run $runner --headless --allow file,channels,env [file join $root tools site-webp.tcl] $out]
+puts [run $runner --headless --allow file,channels,env,exec [file join $root tools site-webp.tcl] $out -jobs 4]
 exit

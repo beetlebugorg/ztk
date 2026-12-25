@@ -18,10 +18,13 @@ cd "$root/examples/web-extension"
 # The cache is in the temp folder. Zig fetches the packages into
 # zig-pkg/ of the example; the test removes it, so that nothing stays
 # below examples/.
-zig build -Dnone --prefix "$work/none" --cache-dir "$work/cache"
+# Both builds run at the same time: each one compiles on one core.
+zig build --prefix "$work/ext" --cache-dir "$work/cache-ext" >"$work/ext.log" 2>&1 &
+ext=$!
+zig build -Dnone --prefix "$work/none" --cache-dir "$work/cache" || { wait $ext || true; exit 1; }
 cmp "$wasm" "$work/none/web/ztk.wasm" || { echo "FAIL: the build with no extensions differs from zig build wasm"; exit 1; }
 echo "ok: the build with no extensions is the same file as zig build wasm"
-zig build --prefix "$work/ext" --cache-dir "$work/cache"
+wait $ext || { cat "$work/ext.log"; echo "FAIL: the build with the extension"; exit 1; }
 for f in ztk.js webgpu.js fonts/InterVariable.ttf; do
   [ -f "$work/ext/web/$f" ] || { echo "FAIL: no $f"; exit 1; }
 done
