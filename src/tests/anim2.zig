@@ -361,6 +361,35 @@ test "anim2: an animation that waits or changes nothing asks for the next frame 
     try t.expectEqualStrings("", try h.eval("ztk::animate info"));
 }
 
+test "anim2: two frames in the same microsecond of a clock that runs: the animation in its delay still gets its next frame (ztk#2588)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("set log {}; canvas .c -width 200 -height 100; pack .c; .c create rectangle 0 20 10 30 -tags b; update");
+    // The clock of `ztk --headless` runs. Two frames that draw nothing
+    // can come so fast that both read the same microsecond.
+    h.head.clock_runs = true;
+    _ = try h.eval("ztk::animate {.c b} -coords {20 20 30 30} -duration 100 -delay 1000 -command {lappend log b}");
+    const top = h.app.root.?;
+    _ = try h.app.frame(top);
+    for (0..3) |_| {
+        h.app.frame_requested = false;
+        const n = h.head.frames_requested;
+        _ = try h.app.frame(top);
+        try t.expect(h.head.frames_requested > n);
+    }
+    // A clock that stands asks for no frame at the same time, so it does not loop.
+    h.head.clock_runs = null;
+    h.app.frame_requested = false;
+    const n = h.head.frames_requested;
+    _ = try h.app.frame(top);
+    try t.expectEqual(n, h.head.frames_requested);
+    h.head.advance(1200);
+    try h.update();
+    try h.update();
+    try t.expectEqualStrings("b", try h.eval("set log"));
+}
+
 test "anim2: reduced motion gives the end state in the next frame" {
     var h: Harness = undefined;
     try h.initAnimated();

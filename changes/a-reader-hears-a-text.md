@@ -1,0 +1,1 @@
+- **Orca reads the `text` widget.** It gave no text to a screen reader on Linux. Now the arrow keys say the letter, the word, or the line on the screen, and the selection and each typed letter are told. Only the part that the reader asks for is copied, so a log of 50,000 lines stays quick.

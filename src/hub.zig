@@ -27,6 +27,10 @@ pub const Hub = struct {
     /// next safe point, so the garbage of `load` and of the deleted
     /// interpreter goes back to the heap (ztk#2449).
     collect_due: bool = false,
+    /// Counts the callbacks and the bindings that ran, and the passes that
+    /// did work, so a step of the loop knows of a script that ran in a
+    /// frame (`App.doOneEvent`).
+    scripts: u64 = 0,
     /// A child app went: after the collection, the free memory of malloc
     /// goes back to the system (`giveBack`).
     trim_due: bool = false,
@@ -117,6 +121,10 @@ pub const Hub = struct {
         App.accessTree(@ptrCast(appFor(ctx, w)), w, gpa, out);
     }
 
+    pub fn accessRoot(ctx: *anyopaque, w: *Window) ?platform_mod.AccessNode {
+        return App.accessRoot(@ptrCast(appFor(ctx, w)), w);
+    }
+
     pub fn dropTest(ctx: *anyopaque, w: *Window, x: f32, y: f32, offer: platform_mod.DropTypes) platform_mod.DropTypes {
         return App.dropTest(@ptrCast(appFor(ctx, w)), w, x, y, offer);
     }
@@ -127,6 +135,14 @@ pub const Hub = struct {
 
     pub fn accessValue(ctx: *anyopaque, w: *Window, id: u64, gpa: std.mem.Allocator) ?platform_mod.AccessValue {
         return App.accessValue(@ptrCast(appFor(ctx, w)), w, id, gpa);
+    }
+
+    pub fn accessEdit(ctx: *anyopaque, w: *Window, id: u64) ?platform_mod.AccessEdit {
+        return App.accessEdit(@ptrCast(appFor(ctx, w)), w, id);
+    }
+
+    pub fn accessSpan(ctx: *anyopaque, w: *Window, id: u64, unit: platform_mod.AccessUnit, at: u32, end: u32, gpa: std.mem.Allocator) ?platform_mod.AccessSpan {
+        return App.accessSpan(@ptrCast(appFor(ctx, w)), w, id, unit, at, end, gpa);
     }
 
     pub fn accessSetValue(ctx: *anyopaque, w: *Window, id: u64, text: []const u8) bool {

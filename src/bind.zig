@@ -1256,6 +1256,7 @@ fn field(gpa: std.mem.Allocator, out: *std.ArrayList(u8), raw: bool, v: []const 
 const Code = enum { ok, brk, cont, err };
 
 fn runEntry(app: *App, e: *Entry, ev: *const WidgetEvent) Code {
+    app.hub.scripts +%= 1;
     if (e.parts) |pp| return runParts(app, pp, ev);
     const it = app.it;
     const saved_frame = it.frame;

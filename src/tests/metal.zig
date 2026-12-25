@@ -14,6 +14,7 @@ const cpu = @import("../render/cpu.zig");
 const png = @import("../base/png.zig");
 const r = @import("../render/renderer.zig");
 const atlas_mod = @import("../text/atlas.zig");
+const external = @import("../text/external.zig");
 const mtl = if (build_options.appkit) @import("../render/metal.zig") else @import("../render/metal_off.zig");
 const scene_tests = @import("scene.zig");
 const text_tests = @import("text.zig");
@@ -369,6 +370,65 @@ test "metal: a draw of the damage alone gives the bytes of a full draw" {
     }
 }
 
+/// A 2 by 2 image of four colors at 4 times its size with the nearest
+/// filter (`params[0]` 1 of an image quad): 4 solid blocks of 4 by 4.
+fn nearestScene(v: *mtl.Metal) !void {
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    const colors = [4][4]u8{ .{ 255, 0, 0, 255 }, .{ 0, 0, 255, 255 }, .{ 0, 255, 0, 255 }, .{ 255, 255, 255, 255 } };
+    var px: [16]u8 = undefined;
+    for (colors, 0..) |c, i| px[i * 4 ..][0..4].* = c;
+    const uv = (try atlas.image(1, 2, 2, &px)).?;
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(16, 16);
+    s.clear = .{ 0, 0, 0, 1 };
+    var b = scene_mod.Builder.init(t.allocator, &s, 1);
+    try b.image(.{ .x = 4, .y = 4, .w = 8, .h = 8 }, uv, 1);
+    s.quads.items[s.quads.items.len - 1].params[0] = 1;
+    const target = try v.createOffscreen(16, 16);
+    defer v.destroyTarget(target);
+    v.setTarget(target);
+    try v.draw(&s, &atlas);
+    var img = try newImage(16, 16);
+    defer t.allocator.free(img.pixels);
+    try v.readPixels(target, &img);
+    for (0..8) |y| for (0..8) |x| {
+        const want = colors[(y / 4) * 2 + x / 4];
+        const o = ((y + 4) * 16 + x + 4) * 4;
+        const got = img.pixels[o..][0..4];
+        tst.noteIf(!std.mem.eql(u8, got, &want), "metal nearest: pixel {d},{d} is {any}, want {any}", .{ x + 4, y + 4, got.*, want });
+        try t.expectEqualSlices(u8, &want, got);
+    };
+}
+
+test "metal: an image quad with the nearest filter draws whole texels (#2573)" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    try nearestScene(v);
+}
+
+test "metal: the image page grows, and its new rows draw as with the CPU renderer (#2573)" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // A draw with the page of 1024 rows first, so that the page of the
+    // renderer grows between two draws.
+    {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildMeshPaint(t.allocator, &s, &atlas, false);
+        try compareWith(v, "mesh-paint", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+        try t.expectEqual(@as(u32, 1024), atlas.images.rowCount());
+    }
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try scene_tests.buildGrownImages(t.allocator, &s, &atlas);
+    try t.expectEqual(@as(u32, 4096), atlas.images.rowCount());
+    try compare(v, "image-page-grown", &s, &atlas);
+}
+
 test "metal: meshes with a ramp or a tile paint are near the CPU renderer" {
     const v = open() orelse return error.SkipZigTest;
     defer v.deinit();
@@ -393,11 +453,67 @@ fn extTexel(x: usize, y: usize) [4]u8 {
 fn moveExt(ui: *atlas_mod.Atlas, rs: *atlas_mod.Atlas, seen: *u32) !void {
     var patches: std.ArrayListUnmanaged(scene_mod.AtlasPatch) = .empty;
     defer {
-        for (patches.items) |p| t.allocator.free(p.bytes);
+        for (patches.items) |p| p.deinit(t.allocator);
         patches.deinit(t.allocator);
     }
     try ui.takePatchesFor(t.allocator, &patches, seen);
     for (patches.items) |p| try rs.applyPatch(p);
+}
+
+fn keepTexture(_: *external.Texture) void {}
+
+test "metal: textures of the program show each pixel with no copy" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    const w = 320;
+    const h = 200;
+    var ui = atlas_mod.Atlas.init(t.allocator);
+    defer ui.deinit();
+    var rs = atlas_mod.Atlas.init(t.allocator);
+    defer rs.deinit();
+    var seen: u32 = atlas_mod.Atlas.seen_none;
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    s.reset(w, h);
+    var b = scene_mod.Builder.init(t.allocator, &s, 1);
+    try b.external(.{ .x = 0, .y = 0, .w = w, .h = h }, 4, w, h, 1);
+    const target = try v.createOffscreen(w, h);
+    defer v.destroyTarget(target);
+    var img = try newImage(w, h);
+    defer t.allocator.free(img.pixels);
+    var want = try newImage(w, h);
+    defer t.allocator.free(want.pixels);
+    // The renderer draws the pictures itself, into two other targets.
+    var made: [2]*mtl.Target = undefined;
+    var tex: [2]external.Texture = undefined;
+    for (&made, &tex) |*m, *x| {
+        m.* = try v.createOffscreen(w, h);
+        x.* = .init(w, h, .{ .metal = @ptrCast(m.*.texture) }, keepTexture);
+    }
+    defer for (made) |m| v.destroyTarget(m);
+    var none = atlas_mod.Atlas.init(t.allocator);
+    defer none.deinit();
+    for (0..4) |step| {
+        const k = step % 2;
+        var pic: Scene = .{};
+        defer pic.deinit(t.allocator);
+        pic.reset(w, h);
+        var pb = scene_mod.Builder.init(t.allocator, &pic, 1);
+        for (0..32) |i| try pb.box(.{ .x = @intCast(i * 10), .y = 0, .w = 10, .h = h }, .{ .fill = .{ .r = @intCast(i * 7 + step), .g = @intCast(255 - i * 8), .b = @intCast(step * 60), .a = 255 } });
+        try t.expect(tex[k].idle());
+        v.setTarget(made[k]);
+        try v.draw(&pic, &none);
+        try v.readPixels(made[k], &want);
+        try ui.ext.show(t.allocator, 4, &tex[k]);
+        try moveExt(&ui, &rs, &seen);
+        v.syncExternals(&rs);
+        try t.expect(!tex[k].refused.load(.acquire));
+        v.setTarget(target);
+        try v.draw(&s, &rs);
+        try v.readPixels(target, &img);
+        try t.expectEqualSlices(u8, want.pixels, img.pixels);
+    }
+    try t.expectEqual(@as(usize, 1), v.exts.items.len);
 }
 
 test "metal: an external image of 1920x1200 at scale 2 shows each pixel, and a change uploads its part" {

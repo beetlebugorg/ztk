@@ -2378,6 +2378,133 @@ test "canvas: a photo wider than the image page is image quads of its tiles, wit
     try t.expectEqual(@as(usize, 0), red_boxes);
 }
 
+test "canvas: a photo that the full image page cannot hold draws the same pixels, with no background between them (#2573)" {
+    // With a tie, a pixel center is on the edge between two texels, and
+    // each of the two is right.
+    for ([_][]const u8{ "0.4", "0.76", "1", "1.12", "1.6", "3", "1.1", "1.25", "1.5" }, 0..) |zoom, k| {
+        const tie = k >= 6;
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        // The largest image page holds 16 of the large photos, two in each
+        // of its 8 shelves. The 24 photos fill it, so the small photo
+        // draws as boxes, over a white box.
+        var buf: [128]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "wm geometry . 400x300; canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0 -background white -zoom {s}", .{zoom}));
+        _ = try h.eval(
+            \\pack .c -fill both -expand 1
+            \\for {set i 0} {$i < 24} {incr i} {
+            \\    image create photo big$i -width 500 -height 510
+            \\    big$i put green -to 0 0 500 510
+            \\    .c create image 0 0 -image big$i -anchor nw -tags big
+            \\}
+            \\.c create rectangle -10 -10 1100 1100 -fill white -outline {}
+            \\image create photo small -width 61 -height 47
+            \\for {set y 0} {$y < 47} {incr y} {
+            \\    set row {}
+            \\    for {set x 0} {$x < 61} {incr x} { lappend row [format #%02x%02x40 [expr {$x / 3 * 12}] [expr {$y * 5}]] }
+            \\    small put [list $row] -to 0 $y
+            \\}
+            \\.c create image 7 5 -image small -anchor nw
+            \\update
+        );
+        try t.expect(!smallImage(&h));
+        const boxes = try canvasCopy(&h, t.allocator);
+        defer t.allocator.free(boxes);
+        _ = try h.eval(".c itemconfigure big -state hidden; update");
+        try t.expect(smallImage(&h));
+        const page = h.head.image(h.win).?.pixels;
+        var n: usize = 0;
+        var i: usize = 2;
+        while (i < page.len) : (i += 4) {
+            if (@abs(@as(i16, page[i]) - boxes[i]) > 1) n += 1;
+        }
+        if (!tie) n += differ(page, boxes, 1);
+        if (n > 0) {
+            std.debug.print("zoom {s}: {d} pixels differ\n", .{ zoom, n });
+            return error.TestExpectedEqual;
+        }
+    }
+}
+
+test "canvas: 24 photos at a zoom are 24 image quads, also after a zoom (#2573)" {
+    // The speed of a paint is in the count of its quads: a photo that the
+    // image page cannot hold is thousands of boxes.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 800x600
+        \\canvas .c -highlightthickness 0 -borderwidth 0 -zoom 0.4
+        \\pack .c -fill both -expand 1
+        \\for {set i 0} {$i < 24} {incr i} {
+        \\    image create photo p$i -width 256 -height 256
+        \\    for {set y 0} {$y < 256} {incr y 8} { p$i put [format #%02x%02x40 [expr {$i * 10}] $y] -to [expr {$y / 2}] $y 256 [expr {$y + 8}] }
+        \\    .c create image [expr {$i % 6 * 256}] [expr {$i / 6 * 256}] -image p$i -anchor nw
+        \\}
+        \\update
+    );
+    for ([_][]const u8{ "0.4", "0.45", "0.5" }) |zoom| {
+        var buf: [64]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c configure -zoom {s}; update", .{zoom}));
+        var images: usize = 0;
+        const quads = h.app.lastScene().quads.items;
+        for (quads) |q| {
+            if (q.kind == @backingInt(scene.Kind.image)) images += 1;
+        }
+        try t.expectEqual(@as(usize, 24), images);
+        try t.expect(quads.len < 40);
+    }
+    // The paints after the first one find each photo in the page.
+    const r0 = h.app.atlas.images.restarts;
+    _ = try h.eval(".c configure -zoom 0.4; update; .c configure -zoom 0.48; update");
+    try t.expectEqual(r0, h.app.atlas.images.restarts);
+}
+
+test "canvas: ztk::draw image draws 16 photos, and counts the photos that find no room (#2574)" {
+    // The line about the photos with no room is a warning: keep it off the
+    // output of the tests.
+    const level = t.log_level;
+    t.log_level = .err;
+    defer t.log_level = level;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 800x800
+        \\canvas .c -highlightthickness 0 -borderwidth 0
+        \\pack .c -fill both -expand 1
+        \\ztk::draw create p
+        \\.c create picture 0 0 -picture p
+        \\proc add {from to} {
+        \\    for {set i $from} {$i < $to} {incr i} {
+        \\        image create photo p$i -width 256 -height 256
+        \\        p$i put #ff0000 -to 0 0 256 256
+        \\        ztk::draw image p p$i [expr {$i % 8 * 100}] [expr {$i / 8 * 100}] 90 90
+        \\    }
+        \\    update
+        \\}
+    );
+    // The largest page holds 45 of these photos: 3 in each of 15 shelves.
+    for ([_][]const u8{ "add 0 16", "add 16 45", "add 45 60" }, [_]usize{ 16, 45, 45 }, [_]u32{ 0, 0, 15 }) |script, want, left| {
+        _ = try h.eval(script);
+        var images: usize = 0;
+        for (h.app.lastScene().quads.items) |q| {
+            if (q.kind == @backingInt(scene.Kind.image)) images += 1;
+        }
+        try t.expectEqual(want, images);
+        try t.expectEqual(left, h.app.atlas.images_dropped);
+    }
+}
+
+/// True when the last frame has the photo of 61 by 47 as an image quad.
+fn smallImage(h: *Harness) bool {
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == @backingInt(scene.Kind.image) and q.uv[2] == 61) return true;
+    }
+    return false;
+}
+
 // ---- The zoom of the view (ztk#1265) ----
 
 /// The items of the zoom tests at the scale K: shapes, a stroke whose

@@ -120,6 +120,8 @@ pub const linux_fonts = if (@import("builtin").os.tag == .linux) @import("platfo
 };
 pub const shape = @import("text/shape.zig");
 pub const atlas = @import("text/atlas.zig");
+/// Images with a texture of their own, also a texture of the program.
+pub const external = @import("text/external.zig");
 pub const style = @import("style.zig");
 pub const themes = @import("themes/themes.zig");
 pub const select = @import("css/select.zig");
@@ -255,6 +257,7 @@ pub const dispatch = @import("dispatch.zig");
 pub const focus = @import("focus.zig");
 pub const testcmds = @import("testcmds.zig");
 pub const testing = @import("testing.zig");
+pub const damaged = @import("tests/damaged.zig");
 pub const App = app.App;
 
 // A run with -Dtest-filter=TEXT fails when no test has the text in its
@@ -322,8 +325,6 @@ test {
     _ = @import("widgets/textlines.zig");
     _ = @import("tests/combobox_list.zig");
     _ = @import("draw/earcut.zig");
-    _ = @import("draw/crossings.zig");
-    _ = @import("draw/boolean.zig");
     _ = @import("draw/stroke.zig");
     _ = @import("base/codecs/heif.zig");
     _ = @import("testproject.zig");
@@ -364,6 +365,7 @@ test {
     _ = @import("tests/record.zig");
     _ = @import("render/cpu.zig");
     _ = @import("render/gpu/device.zig");
+    _ = @import("render/gpu/kept.zig");
     _ = @import("tests/prim_qpu.zig");
     _ = @import("render/cpuframe.zig");
     _ = @import("tests/headless.zig");
@@ -396,6 +398,8 @@ test {
     _ = @import("tests/density.zig");
     _ = @import("tests/native_choice.zig");
     _ = @import("tests/svgphoto.zig");
+    _ = @import("tests/damaged.zig");
+    _ = @import("base/budget.zig");
     _ = @import("tests/wasmapp.zig");
     _ = @import("tests/native_views.zig");
     _ = @import("wasmapp.zig");
@@ -648,6 +652,8 @@ test {
     _ = @import("tests/along.zig");
     _ = @import("canvas/along.zig");
     _ = @import("canvas/spans.zig");
+    _ = @import("tests/canvas_path.zig");
+    _ = @import("canvas/pathedit.zig");
     _ = @import("tests/canvas_items.zig");
     _ = @import("canvas/tags.zig");
     _ = @import("canvas/items.zig");

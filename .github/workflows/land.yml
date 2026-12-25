@@ -16,9 +16,13 @@ concurrency:
 # starts on a main that the fast lane has yet to move.
 # - fast: the branches whose files main did not change since their base,
 #   with a compile only (-only fast).
-# - full: one other branch, with the checks of its areas, for at most 40
-#   minutes (-only full -limit 40). A branch past the limit gets the
-#   comment "rebase it on main, and it lands by the fast path".
+# - full: one other branch, with the checks of its areas, for at most 60
+#   minutes (-only full -limit 60). Its parts (-part, the table parts of
+#   tools/land.tcl) run in jobs at the same time, and each one that
+#   needs the program of the build makes it. publish-full joins their results, and pushes only when each
+#   check of the branch has one. A branch past the limit gets the
+#   comment that a non-deep branch takes the fast path once main moves,
+#   and a deep branch lands only when the full run fits the limit.
 # Each publish job saves the state of the lander (.git/ztk-land) whole. The
 # jobs run in a row, never at once, so no line of the state is lost.
 #
@@ -178,13 +182,21 @@ jobs:
           key: ztk-land-fast-${{ github.run_id }}
 
   check-full:
-    name: Check the branches land/* (a full run)
+    # The end "(a full run)" stays: land::fullInFlight finds the job by it.
+    name: Check ${{ matrix.part }} of the branches land/* (a full run)
     # In a row after the fast lane (ztk#2568), so the full check takes the
     # main that the fast push left. It runs even when the fast part had
     # nothing or failed, but not when the run is cancelled.
     needs: [waits, publish-fast]
     if: ${{ !cancelled() && needs.waits.outputs.count != '0' }}
-    runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud' || 'ubuntu-latest' }}
+    # The parts of the table parts in tools/land.tcl. A part that fails
+    # stops no other part, so the author gets each failed check at once.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [main, bindings, web, speed, site]
+    # Not on ztcl-cloud: the parts need a runner each at the same time.
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
       contents: read
@@ -222,11 +234,11 @@ jobs:
           git config user.email jeremy.collins@beetlebug.org
           mkdir -p "$DEV_WORKTREES" handoff
           start=$(date +%s)
-          tclsh tools/land.tcl -watch -once -handoff handoff -only full -limit 40
+          tclsh tools/land.tcl -watch -once -handoff handoff -only full -limit 60 -part ${{ matrix.part }}
           echo "check pass: $(( $(date +%s) - start )) s" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: land-handoff-full
+          name: land-handoff-full-${{ matrix.part }}
           path: handoff
           if-no-files-found: ignore
           retention-days: 3
@@ -252,8 +264,10 @@ jobs:
         run: command -v tclsh > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq tcl > /dev/null; }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: land-handoff-full
+          # The files NAME.PART.land of the parts, in one folder.
+          pattern: land-handoff-full-*
           path: handoff
+          merge-multiple: true
         continue-on-error: true
       - name: Restore the state of the lander
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -284,3 +298,45 @@ jobs:
         with:
           path: .git/ztk-land
           key: ztk-land-full-${{ github.run_id }}
+
+  # A pass skips a refused tip with no word: a branch with no test, or one
+  # that another land left behind main, stood for hours while the runs were
+  # green. This job lists each branch land/* that waits for its author
+  # (tools/land.tcl -waiting) and goes red when there is one, so a green
+  # run means that no branch waits. The author has a comment with the
+  # reason on the tip or its issue; tools/land-hold.txt holds a branch
+  # that waits for good.
+  waiting:
+    name: The branches that wait for their authors
+    needs: [waits, publish-fast, publish-full]
+    if: ${{ !cancelled() && needs.waits.outputs.count != '0' }}
+    runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud-small' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Install tclsh
+        run: command -v tclsh > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq tcl > /dev/null; }
+      # The state that the last publish job of this run saved.
+      - name: Restore the state of the lander
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/ztk-land
+          key: ztk-land-waiting-${{ github.run_id }}
+          restore-keys: |
+            ztk-land-full-${{ github.run_id }}
+            ztk-land-fast-${{ github.run_id }}
+            ztk-land-
+      - name: List them
+        run: |
+          if out=$(tclsh tools/land.tcl -waiting); then echo "no branch land/* waits for its author"; exit 0; fi
+          printf '%s\n' "$out"
+          { echo "### Waits for its author"; printf '%s\n' "$out" | sed 's/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          exit 1

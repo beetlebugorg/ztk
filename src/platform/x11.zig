@@ -100,6 +100,14 @@
 //! The cursor is a closed hand over a target that accepts the data, else
 //! `not-allowed`. Escape ends the drag with no action.
 //!
+//! A screen reader reads the accessible nodes of the core through the
+//! AT-SPI bridge of `atspi.zig`. The backend asks `org.a11y.Status` of the
+//! session bus once, and with no reader it waits on that connection for the
+//! signal of one (`readerCheck`). FocusIn and FocusOut give the active
+//! window, but not the ones of a grab of the keyboard: a reader grabs its
+//! own keys, and each of them would read the window again. `vWait` polls
+//! the buses with the connection of the server, and `vPoll` reads them.
+//!
 //! The source of the protocol is the X Window System Protocol document
 //! and the ICCCM and EWMH documents (docs/references/x11.md).
 //! Copyright (c) 2026 Jeremy Collins
@@ -110,6 +118,7 @@ const Wake = @import("../sys/wake.zig").Wake;
 const linux = std.os.linux;
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
+const numbers = @import("../base/num.zig");
 const plat = @import("platform.zig");
 const art = @import("cursor_art.zig");
 const xcursor = @import("linux/xcursor.zig");
@@ -139,6 +148,9 @@ pub const Options = struct {
     /// The address of the session bus (DBUS_SESSION_BUS_ADDRESS), for the
     /// setting for less motion of the settings portal. Null: none.
     bus_address: ?[]const u8 = null,
+    /// ZTK_ACCESSIBILITY=1: the nodes go to the accessibility bus with no
+    /// request of a reader.
+    accessibility: bool = false,
 };
 
 const xft = @import("linux/xft.zig");
@@ -146,6 +158,7 @@ const dbus = @import("dbus.zig");
 const xdnd = @import("linux/xdnd.zig");
 const xdndsrc = @import("linux/xdndsrc.zig");
 const portal = @import("portal.zig");
+const atspi = @import("atspi.zig");
 const FontSettings = @import("../text/fontrender.zig").Settings;
 
 const Op = struct {
@@ -308,6 +321,15 @@ const XWin = struct {
     spare: std.ArrayListUnmanaged(u8) = .empty,
     /// The kinds of the drops of other apps, from `dropTypes`.
     drop_types: plat.DropTypes = .{},
+    /// The place of the window on the screen. Null: the window moved, so
+    /// the next `windowOrigin` asks the server.
+    place: ?plat.Platform.WindowPlace = null,
+    /// The least size of `wm minsize`, and the place of `wm geometry`:
+    /// both are in the one property WM_NORMAL_HINTS.
+    min: geom.Size = .{},
+    asked: ?geom.Point = null,
+    /// The title, for the screen readers.
+    title: atspi.Title = .{},
 };
 
 /// A drop whose data is on its way: `XdndDrop` came, and `XdndFinished`
@@ -470,6 +492,7 @@ pub const X11 = struct {
     /// The atoms of the window states of EWMH.
     net_wm_state: u32 = 0,
     net_wm_state_fullscreen: u32 = 0,
+    net_frame_extents: u32 = 0,
     net_wm_state_above: u32 = 0,
     net_wm_state_max_vert: u32 = 0,
     net_wm_state_max_horz: u32 = 0,
@@ -555,6 +578,14 @@ pub const X11 = struct {
     /// An X error is expected, as another client can destroy its window:
     /// `reply` prints no line.
     quiet: bool = false,
+    /// The accessible nodes of the core, and the bridge to the screen
+    /// readers while one runs.
+    access_hook: ?plat.AccessTree = null,
+    a11y: ?*atspi.Bridge = null,
+    /// The session bus, while no reader has asked for the nodes.
+    status_bus: ?*dbus.Conn = null,
+    /// The window with the keyboard, or null.
+    key_win: ?*Window = null,
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*X11 {
         const fd = try connectDisplay(opts.display);
@@ -571,6 +602,7 @@ pub const X11 = struct {
         x.net_wm_icon = try x.atom("_NET_WM_ICON");
         x.net_wm_state = try x.atom("_NET_WM_STATE");
         x.net_wm_state_fullscreen = try x.atom("_NET_WM_STATE_FULLSCREEN");
+        x.net_frame_extents = try x.atom("_NET_FRAME_EXTENTS");
         x.net_wm_state_above = try x.atom("_NET_WM_STATE_ABOVE");
         x.net_wm_state_max_vert = try x.atom("_NET_WM_STATE_MAXIMIZED_VERT");
         x.net_wm_state_max_horz = try x.atom("_NET_WM_STATE_MAXIMIZED_HORZ");
@@ -598,6 +630,8 @@ pub const X11 = struct {
     }
 
     pub fn deinit(x: *X11) void {
+        if (x.a11y) |b| b.deinit();
+        if (x.status_bus) |bus| bus.deinit();
         _ = linux.close(x.fd);
         if (x.wake) |w| w.deinit();
         x.in.deinit(x.gpa);
@@ -630,6 +664,8 @@ pub const X11 = struct {
         .setIcon = vSetIcon,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
+        .windowOrigin = vWindowOrigin,
+        .moveWindow = vMoveWindow,
         .requestFrame = vRequestFrame,
         .wait = vWait,
         .wake = vWake,
@@ -647,6 +683,10 @@ pub const X11 = struct {
         .dropTypes = vDropTypes,
         .setDropTest = vSetDropTest,
         .dragStart = vDragStart,
+        .setAccessTree = vSetAccessTree,
+        .accessFocus = vAccessFocus,
+        .accessChanged = vAccessChanged,
+        .announce = vAnnounce,
     };
 
     /// The size of the screen in logical pixels (ztk#1482).
@@ -1136,6 +1176,8 @@ pub const X11 = struct {
     fn vDestroyWindow(ptr: *anyopaque, win: *Window) void {
         const x = self(ptr);
         const xw = xwinOf(win);
+        if (x.a11y) |b| b.closed(win);
+        if (x.key_win == win) x.key_win = null;
         // The events of the window go too, below.
         x.dropFingers(win);
         for (x.wins.items, 0..) |o, i| if (o == xw) {
@@ -1173,6 +1215,8 @@ pub const X11 = struct {
     fn vSetTitle(ptr: *anyopaque, win: *Window, title: []const u8) void {
         const x = self(ptr);
         const id = xwinOf(win).xid;
+        xwinOf(win).title.set(title);
+        if (x.a11y) |b| b.changed(win);
         x.property(id, x.net_wm_name, x.utf8_string, 8, title) catch {};
         // WM_NAME (39) of type STRING (31), for an old window manager.
         x.property(id, 39, 31, 8, title) catch {};
@@ -1225,13 +1269,81 @@ pub const X11 = struct {
     }
 
     fn vSetMinSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
-        const x = self(ptr);
-        // WM_NORMAL_HINTS (40) of type WM_SIZE_HINTS (41): 18 words, the flag PMinSize (16).
+        const xw = xwinOf(win);
+        xw.min = size;
+        self(ptr).sizeHints(xw);
+    }
+
+    /// WM_NORMAL_HINTS (40) of type WM_SIZE_HINTS (41): 18 words, the
+    /// flags first. PMinSize (16) has the least size. USPosition (1) says
+    /// that the script chose the place, so the window manager does not
+    /// choose another one.
+    fn sizeHints(x: *X11, xw: *const XWin) void {
         var hints: [18]u32 = @splat(0);
         hints[0] = 16;
-        hints[5] = if (size.w > 0) x.device(size.w) else 0;
-        hints[6] = if (size.h > 0) x.device(size.h) else 0;
-        x.property(xwinOf(win).xid, 40, 41, 32, std.mem.sliceAsBytes(&hints)) catch {};
+        if (xw.asked) |p| {
+            hints[0] |= 1;
+            hints[1] = @bitCast(x.deviceAt(p.x));
+            hints[2] = @bitCast(x.deviceAt(p.y));
+        }
+        hints[5] = if (xw.min.w > 0) x.device(xw.min.w) else 0;
+        hints[6] = if (xw.min.h > 0) x.device(xw.min.h) else 0;
+        x.property(xw.xid, 40, 41, 32, std.mem.sliceAsBytes(&hints)) catch {};
+    }
+
+    /// A coordinate on the screen in device pixels. It can be negative.
+    fn deviceAt(x: *X11, v: i32) i32 {
+        return numbers.pxRound(@as(f64, @floatFromInt(v)) * x.scale);
+    }
+    fn logicalAt(x: *X11, v: i32) i32 {
+        return numbers.pxRound(@as(f64, @floatFromInt(v)) / x.scale);
+    }
+
+    /// Moves the frame of a window. The window manager puts the top left
+    /// corner of its frame at the place, as the gravity is NorthWest.
+    fn vMoveWindow(ptr: *anyopaque, win: *Window, frame: geom.Point) void {
+        const x = self(ptr);
+        const xw = xwinOf(win);
+        const was = vWindowOrigin(ptr, win);
+        xw.asked = frame;
+        x.sizeHints(xw);
+        // ConfigureWindow with the place, x (0x1) and y (0x2).
+        _ = x.send(Op.configure_window, 0, &.{ xw.xid, 0x1 | 0x2, @bitCast(x.deviceAt(frame.x)), @bitCast(x.deviceAt(frame.y)) }, "") catch return;
+        // The place is right for the script at once. The window manager
+        // answers later, with a ConfigureNotify, also when it refuses.
+        if (was) |o| xw.place = .{ .frame = frame, .client = .{ .x = frame.x +| (o.client.x -| o.frame.x), .y = frame.y +| (o.client.y -| o.frame.y) } };
+    }
+
+    /// The place of the client area from the server, and of the frame from
+    /// `_NET_FRAME_EXTENTS` of the window manager. With no window manager,
+    /// the two are the same.
+    fn vWindowOrigin(ptr: *anyopaque, win: *Window) ?plat.Platform.WindowPlace {
+        const x = self(ptr);
+        const xw = xwinOf(win);
+        if (xw.place) |p| return p;
+        const seq = x.send(Op.translate_coordinates, 0, &.{ xw.xid, x.root, 0 }, "") catch return null;
+        const r = x.reply(seq) catch return null;
+        defer x.gpa.free(r);
+        const at = [2]i32{ std.mem.readInt(i16, r[12..14], .little), std.mem.readInt(i16, r[14..16], .little) };
+        const e = x.frameExtents(xw.xid);
+        xw.place = .{
+            .client = .{ .x = x.logicalAt(at[0]), .y = x.logicalAt(at[1]) },
+            .frame = .{ .x = x.logicalAt(at[0] -| e[0]), .y = x.logicalAt(at[1] -| e[1]) },
+        };
+        return xw.place;
+    }
+
+    /// The width of the left border and the height of the title bar that
+    /// the window manager draws, in device pixels.
+    fn frameExtents(x: *X11, xid: u32) [2]i32 {
+        // Type CARDINAL (6): left, right, top, and bottom.
+        const seq = x.send(Op.get_property, 0, &.{ xid, x.net_frame_extents, 6, 0, 4 }, "") catch return .{ 0, 0 };
+        const r = x.reply(seq) catch return .{ 0, 0 };
+        defer x.gpa.free(r);
+        if (r[1] != 32 or r.len < 48) return .{ 0, 0 };
+        const left = std.mem.readInt(u32, r[32..36], .little);
+        const top = std.mem.readInt(u32, r[40..44], .little);
+        return if (left > 4096 or top > 4096) .{ 0, 0 } else .{ @intCast(left), @intCast(top) };
     }
 
     /// Full screen, maximized, and topmost through the window manager, as
@@ -1312,6 +1424,9 @@ pub const X11 = struct {
             const l = @max(r.deadline_us - nowUs(), 0);
             limit = if (limit) |t| @min(t, l) else l;
         }
+        if (x.a11y) |b| if (b.leftUs()) |l| {
+            limit = if (limit) |t| @min(t, l) else l;
+        };
         for (x.transfers.items) |tr| {
             const l = @max(tr.deadline_us - nowUs(), 0);
             limit = if (limit) |t| @min(t, l) else l;
@@ -1326,19 +1441,18 @@ pub const X11 = struct {
             limit = if (limit) |t| @min(t, l) else l;
         };
         const ms: i32 = if (limit) |l| @intCast(@min(@divFloor(l +| 999, 1000), std.math.maxInt(i32))) else -1;
-        const w = x.wake orelse {
-            _ = x.fill(32, ms) catch x.lost();
-            return;
-        };
-        // The connection and the wake of another thread: a wake ends the
-        // wait, and bytes of the server are read as before.
-        var pfd = [2]linux.pollfd{
+        // The connection, the wake of another thread, and the buses of the
+        // screen readers: a wake or a message ends the wait, and bytes of
+        // the server are read as before. `vPoll` reads the buses.
+        var pfd = [4]linux.pollfd{
             .{ .fd = x.fd, .events = linux.POLL.IN, .revents = 0 },
-            .{ .fd = w.read_fd, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (x.wake) |w| w.read_fd else -1, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (x.a11y) |b| b.pollFd() else -1, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (x.status_bus) |b| b.fd else -1, .events = linux.POLL.IN, .revents = 0 },
         };
-        const r = linux.poll(&pfd, 2, ms);
+        const r = linux.poll(&pfd, pfd.len, ms);
         if (@as(isize, @bitCast(r)) <= 0) return;
-        if (pfd[1].revents != 0) w.drain();
+        if (pfd[1].revents != 0) x.wake.?.drain();
         if (pfd[0].revents != 0) _ = x.fill(32, 0) catch x.lost();
     }
 
@@ -1367,6 +1481,7 @@ pub const X11 = struct {
     fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
         const x = self(ptr);
         x.drain() catch x.lost();
+        x.readReaders();
         if (x.drop_read) |r| if (nowUs() >= r.deadline_us) x.dropDone(false);
         x.dropTransfers(0);
         if (x.frameLeftUs()) |l| if (l == 0) {
@@ -1376,6 +1491,7 @@ pub const X11 = struct {
                 try x.events.append(x.gpa, .{ .frame = .{ .window = xw.win, .time_us = x.last_frame_us } });
             };
         };
+        if (x.a11y) |b| b.sawEvents(x.events.items);
         try out.appendSlice(gpa, x.events.items);
         x.events.clearRetainingCapacity();
     }
@@ -1494,11 +1610,15 @@ pub const X11 = struct {
             // LeaveNotify.
             8 => x.push(.{ .leave = .{ .window = win } }),
             // FocusIn, FocusOut.
-            9, 10 => x.push(.{ .focus = .{ .window = win, .focused = code == 9 } }),
+            9, 10 => {
+                x.push(.{ .focus = .{ .window = win, .focused = code == 9, .grab = grabFocus(e) } });
+                if (!grabFocus(e)) x.keyWindow(win, code == 9);
+            },
             // Expose: the last frame again, once for the last of a series.
             12 => if (rd16(e, 16) == 0) x.putFrame(xw),
             // ConfigureNotify.
             22 => {
+                xw.place = null;
                 const size: geom.Size = .{ .w = x.logical(rd16(e, 20)), .h = x.logical(rd16(e, 22)) };
                 if (size.w != win.size.w or size.h != win.size.h) {
                     win.size = size;
@@ -1526,6 +1646,102 @@ pub const X11 = struct {
         if (x.in.items.len < 32) return false;
         const n = x.in.items[0..32];
         return n[0] & 0x7f == 2 and n[1] == rel[1] and std.mem.eql(u8, n[4..8], rel[4..8]);
+    }
+
+    // ---- Screen readers ----
+
+    /// The time that the start of the app waits for the session bus.
+    const status_wait_ms = 500;
+
+    /// The hook of the core for the accessible nodes. The bridge starts
+    /// when a screen reader asks for accessibility, at once or later.
+    fn vSetAccessTree(ptr: *anyopaque, hook: plat.AccessTree) void {
+        const x = self(ptr);
+        const first = x.access_hook == null;
+        x.access_hook = hook;
+        if (!first) return;
+        const addr = x.opts.bus_address orelse return;
+        const bus = dbus.Conn.connectWith(x.gpa, addr, .{ .deadline_us = nowUs() + status_wait_ms * 1000 }) catch return;
+        x.status_bus = bus;
+        // First the rule and then the question, so no change is lost.
+        bus.addMatch(atspi.status_rule) catch {};
+        bus.deadline_us = nowUs() + status_wait_ms * 1000;
+        const on = x.opts.accessibility or atspi.enabled(x.gpa, bus);
+        bus.deadline_us = null;
+        if (on) x.startReaders();
+    }
+
+    fn vAccessFocus(ptr: *anyopaque, win: *Window, id: u64) void {
+        if (self(ptr).a11y) |b| b.focus(win, id);
+    }
+
+    fn vAccessChanged(ptr: *anyopaque, win: *Window) void {
+        if (self(ptr).a11y) |b| b.changed(win);
+    }
+
+    fn vAnnounce(ptr: *anyopaque, win: *Window, text: []const u8, politeness: plat.Politeness) void {
+        if (self(ptr).a11y) |b| b.announce(win, text, politeness);
+    }
+
+    /// Starts the bridge. The session bus has no other use then.
+    fn startReaders(x: *X11) void {
+        const bus = x.status_bus orelse return;
+        const hook = x.access_hook orelse return;
+        defer {
+            bus.deinit();
+            x.status_bus = null;
+        }
+        const addr = atspi.busAddress(x.gpa, bus) orelse return;
+        defer x.gpa.free(addr);
+        x.a11y = atspi.Bridge.start(x.gpa, addr, hook, .{ .ctx = x, .list = a11yWindows, .title = a11yTitle, .active = a11yActive }) catch |e| {
+            std.debug.print("ztk: the accessibility bus failed: {s}\n", .{@errorName(e)});
+            return;
+        };
+    }
+
+    /// Answers the reader, tells it of the windows that came or went, and
+    /// without a reader looks for the signal of one.
+    fn readReaders(x: *X11) void {
+        if (x.a11y) |b| {
+            if (b.pollFd() >= 0 and (b.conn.readable(0) catch false)) b.onReadable();
+            return b.update();
+        }
+        const bus = x.status_bus orelse return;
+        while (true) {
+            const m = if (bus.pending.items.len > 0) bus.pending.orderedRemove(0) else m: {
+                if (!(bus.readable(0) catch false)) return;
+                break :m bus.read(100) catch |e| {
+                    if (e == error.Timeout) return;
+                    bus.deinit();
+                    x.status_bus = null;
+                    return;
+                };
+            };
+            if (m.type != .signal) {
+                bus.other(m);
+                continue;
+            }
+            defer m.deinit(x.gpa);
+            if (std.mem.eql(u8, m.member, "PropertiesChanged") and atspi.statusOn(m.body)) return x.startReaders();
+        }
+    }
+
+    /// The window `win` got or lost the keyboard.
+    fn keyWindow(x: *X11, win: *Window, on: bool) void {
+        if (on) x.key_win = win else if (x.key_win == win) x.key_win = null;
+        if (x.a11y) |b| b.activate(win, on);
+    }
+
+    fn a11yTitle(_: *anyopaque, win: *Window) []const u8 {
+        return xwinOf(win).title.text();
+    }
+
+    fn a11yActive(ctx: *anyopaque) ?*Window {
+        return self(ctx).key_win;
+    }
+
+    fn a11yWindows(ctx: *anyopaque, out: *std.ArrayListUnmanaged(*Window), gpa: std.mem.Allocator) void {
+        for (self(ctx).wins.items) |xw| out.append(gpa, xw.win) catch {};
     }
 
     // ---- The clipboard ----
@@ -1649,6 +1865,12 @@ pub const X11 = struct {
     fn propertyNotify(x: *X11, e: *const [32]u8) void {
         const win = rd32(e, 4);
         const prop = rd32(e, 8);
+        // A window manager can give the size of its frame after it shows the
+        // window, with no move.
+        if (prop == x.net_frame_extents and prop != 0) {
+            if (x.winById(win)) |xw| xw.place = null;
+            return;
+        }
         // A new value or the delete of a source of the font settings.
         if ((win == x.root and prop == 23) or (win != 0 and win == x.xsettings_owner and prop == x.xsettings_prop)) return x.settingsChanged();
         // The next part of the data of a drop: the state 0 is NewValue.
@@ -2939,6 +3161,58 @@ test "x11: the events that come during the handler of a queued event stay in ord
     try t.expectEqual(@as(usize, 0), f.x.queued.items.len);
 }
 
+test "x11: the place of a window comes from the server, and a move has it at once" {
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    const t = std.testing;
+    const x = f.x;
+    f.win.impl = &f.xw;
+    x.net_frame_extents = 350;
+    x.scale = 2;
+    // The client area is at 14 64 and the frame has 4 at the left and 44 on top.
+    try f.point(x.seq + 1, 14, 64);
+    var r: [48]u8 = @splat(0);
+    r[0] = 1;
+    r[1] = 32;
+    // 4 words of the type CARDINAL (6).
+    r[4] = 4;
+    r[8] = 6;
+    r[16] = 4;
+    std.mem.writeInt(u16, r[2..4], x.seq + 2, .little);
+    for ([_]u32{ 4, 4, 44, 4 }, 0..) |v, i| std.mem.writeInt(u32, r[32 + 4 * i ..][0..4], v, .little);
+    try f.put(&r);
+    const o = X11.vWindowOrigin(x, &f.win).?;
+    try t.expectEqual(geom.Point{ .x = 7, .y = 32 }, o.client);
+    try t.expectEqual(geom.Point{ .x = 5, .y = 10 }, o.frame);
+    while (try f.next()) |_| {}
+
+    // The hints keep the least size and get the place. A place can be negative.
+    X11.vSetMinSize(x, &f.win, .{ .w = 50, .h = 40 });
+    _ = try f.next();
+    X11.vMoveWindow(x, &f.win, .{ .x = -3, .y = 100 });
+    const hints = (try f.next()).?;
+    try t.expectEqual(Op.change_property, hints[0]);
+    const w = std.mem.bytesAsSlice(u32, hints[24..]);
+    try t.expectEqual(@as(u32, 17), w[0]);
+    try t.expectEqual(@as(i32, -6), @as(i32, @bitCast(w[1])));
+    try t.expectEqual(@as(u32, 200), w[2]);
+    try t.expectEqual(@as(u32, 100), w[5]);
+    const move = (try f.next()).?;
+    try t.expectEqual(Op.configure_window, move[0]);
+    try t.expectEqual(@as(u32, 3), std.mem.readInt(u32, move[8..12], .little));
+    try t.expectEqual(geom.Point{ .x = -1, .y = 122 }, X11.vWindowOrigin(x, &f.win).?.client);
+
+    // The window manager says that the window moved: the next question goes to the server.
+    var e: [32]u8 = @splat(0);
+    e[0] = 22 | 0x80;
+    std.mem.writeInt(u32, e[8..12], f.xw.xid, .little);
+    std.mem.writeInt(u16, e[20..22], 400, .little);
+    std.mem.writeInt(u16, e[22..24], 200, .little);
+    x.handle(&e);
+    try t.expectEqual(null, f.xw.place);
+}
+
 test "x11: a drop is accepted only over a drop target" {
     const t = std.testing;
     var f: FakeServer = undefined;
@@ -3724,4 +3998,56 @@ test "x11: a cut property is no data of a drop" {
     var data: std.ArrayListUnmanaged(u8) = .empty;
     defer data.deinit(t.allocator);
     try t.expectError(error.TooLarge, f.x.getProperty(f.xw.xid, t.allocator, &data));
+}
+
+/// The core of the test of the screen readers: each window has its node.
+fn testNode(_: *anyopaque, w: *Window) ?plat.AccessNode {
+    return .{ .id = @intCast(w.size.w), .role = "window", .name = "", .rect = .{}, .parent = null };
+}
+fn testNodes(ctx: *anyopaque, w: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(plat.AccessNode)) void {
+    out.append(gpa, testNode(ctx, w).?) catch {};
+}
+
+test "x11: a screen reader hears the active window, and not the grab of a key" {
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    f.win.size.w = 0x30;
+    f.win.impl = &f.xw;
+    var wire: atspi.Wire = .{};
+    try wire.init(.{ .ctx = f.x, .call = testNodes, .root = testNode }, .{ .ctx = f.x, .list = X11.a11yWindows, .title = X11.a11yTitle, .active = X11.a11yActive });
+    defer wire.deinit();
+    f.x.a11y = &wire.bridge;
+    defer f.x.a11y = null;
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(std.testing.allocator);
+    var heard: [1024]u8 = undefined;
+
+    const focus = struct {
+        /// FocusIn (9) or FocusOut (10) of the window, with its mode.
+        fn send(s: *FakeServer, code: u8, mode: u8) !void {
+            var e: [32]u8 = @splat(0);
+            e[0] = code;
+            std.mem.writeInt(u32, e[4..8], 0x501, .little);
+            e[8] = mode;
+            try s.put(&e);
+        }
+    }.send;
+    try focus(&f, 9, 0);
+    try f.poll(&out);
+    try std.testing.expectEqualStrings("0_30 Activate  0 0\n0_30 StateChanged active 1 0\n", try wire.heard(&heard));
+    try std.testing.expect(X11.a11yActive(f.x) == &f.win);
+    // A grab of the keyboard and its end: the window stays active.
+    try focus(&f, 10, 1);
+    try focus(&f, 9, 2);
+    try f.poll(&out);
+    try std.testing.expectEqualStrings("", try wire.heard(&heard));
+    // The focus and a text go to the bridge through the entries of the backend.
+    f.x.platform().accessFocus(&f.win, 0x31);
+    f.x.platform().announce(&f.win, "Saved", .polite);
+    try std.testing.expectEqualStrings("0_31 StateChanged focused 1 0\n0_31 Focus  0 0\n0_30 Announcement  1 Saved\n", try wire.heard(&heard));
+    try focus(&f, 10, 0);
+    try f.poll(&out);
+    try std.testing.expectEqualStrings("0_30 Deactivate  0 0\n0_30 StateChanged active 0 0\n", try wire.heard(&heard));
+    try std.testing.expect(X11.a11yActive(f.x) == null);
 }

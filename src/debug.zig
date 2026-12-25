@@ -35,6 +35,7 @@ const widget_mod = @import("widget.zig");
 const options = @import("options.zig");
 const css_parse = @import("css/parse.zig");
 const style_mod = @import("style.zig");
+const a11y = @import("a11y.zig");
 const App = app_mod.App;
 const Widget = widget_mod.Widget;
 const Value = ztcl.Value;
@@ -280,7 +281,7 @@ const short_cmds = [_]struct { name: []const u8, usage: []const u8, min: usize, 
     .{ .name = "tree", .usage = "ztk::debug tree ?pathName?", .min = 0, .max = 1 },
 };
 
-const usage = "ztk::debug sources ?on|off? | why pathName ?option? ?-all? | geometry pathName | style pathName | trace subcommand ?arg ...? | mark name ?pathName? | diff name ?-image? ?-tolerance n? | marks | forget name | explain pathName ?option? | ran ?seq? | click pathName ?button? | type text ?pathName? | changes name | tree ?pathName?";
+const usage = "ztk::debug sources ?on|off? | access ?pathName? | why pathName ?option? ?-all? | geometry pathName | style pathName | trace subcommand ?arg ...? | mark name ?pathName? | diff name ?-image? ?-tolerance n? | marks | forget name | explain pathName ?option? | ran ?seq? | click pathName ?button? | type text ?pathName? | changes name | tree ?pathName?";
 
 pub fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len < 2) return it.wrongArgs(usage);
@@ -325,6 +326,10 @@ pub fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         }
         return Value.empty;
     }
+    if (std.mem.eql(u8, sub, "access")) {
+        if (argv.len > 3) return it.wrongArgs("ztk::debug access ?pathName?");
+        return cmdAccess(it, app, if (argv.len == 3) try it.str(argv[2]) else ".");
+    }
     if (std.mem.eql(u8, sub, "geometry")) {
         if (argv.len != 3) return it.wrongArgs("ztk::debug geometry pathName");
         return cmdGeometry(it, app, try it.str(argv[2]));
@@ -333,7 +338,7 @@ pub fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (argv.len != 3) return it.wrongArgs("ztk::debug style pathName");
         return cmdStyle(it, app, try it.str(argv[2]));
     }
-    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be changes, click, diff, explain, forget, geometry, mark, marks, ran, sources, style, trace, tree, type, or why", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be access, changes, click, diff, explain, forget, geometry, mark, marks, ran, sources, style, trace, tree, type, or why", .{sub});
 }
 
 fn widgetOf(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
@@ -498,6 +503,60 @@ fn why(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!Value {
 fn firstWord(text: []const u8) []const u8 {
     const end = std.mem.indexOfScalar(u8, text, ' ') orelse text.len;
     return text[0..end];
+}
+
+/// The nodes that a screen reader gets for the widget `path` and all below
+/// it, a list of dicts (ztk#770). A toplevel also has its drawn menus. The
+/// parent of a node is its index in the list, and -1 for the first one.
+fn cmdAccess(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!Value {
+    _ = try widgetOf(it, app, path);
+    try app.flush();
+    // A script in the flush can delete the widget.
+    const w = try widgetOf(it, app, path);
+    const top = w.toplevel();
+    const a = it.alloc();
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    try a11y.collect(a, top, &nodes);
+    // The new index of each node that is in the answer. A parent stands
+    // before its children in the list, so one pass finds all of them.
+    const places = try a.alloc(i64, nodes.items.len);
+    var out: std.ArrayList(Value) = .empty;
+    const first = a11y.idOf(w.path);
+    for (nodes.items, places) |n, *place| {
+        const parent: i64 = if (n.parent) |i| places[i] else -1;
+        place.* = if (n.id == first or parent >= 0) @intCast(out.items.len) else -1;
+        if (place.* >= 0) try out.append(a, try accessNode(a, top, n, parent));
+    }
+    return ztcl.value.wrapList(a, out.items);
+}
+
+fn accessNode(a: std.mem.Allocator, top: *Widget, n: a11y.Node, parent: i64) !Value {
+    var state: std.ArrayList(Value) = .empty;
+    const flags = [_]struct { []const u8, bool }{
+        .{ "disabled", n.disabled },
+        .{ "selected", n.selected },
+        .{ "focused", n.focused },
+        .{ "readonly", if (n.text) |x| x.read_only else false },
+        .{ "password", if (n.text) |x| x.password else false },
+        .{ "dialog", n.dialog },
+        .{ "hidden", n.hidden },
+    };
+    for (flags) |f| if (f[1]) try state.append(a, .{ .str = f[0] });
+    const range = if (n.range) |r|
+        try ztcl.value.newList(a, &.{ .{ .double = r.now }, .{ .double = r.min }, .{ .double = r.max }, .{ .double = r.step } })
+    else
+        Value.empty;
+    return ztcl.value.newList(a, &.{
+        .{ .str = "widget" },      .{ .str = try a.dupe(u8, a11y.pathOf(top, n.id)) },
+        .{ .str = "role" },        .{ .str = try a.dupe(u8, n.role) },
+        .{ .str = "name" },        .{ .str = try a.dupe(u8, n.name) },
+        .{ .str = "description" }, .{ .str = try a.dupe(u8, n.description) },
+        .{ .str = "state" },       try ztcl.value.wrapList(a, state.items),
+        .{ .str = "range" },       range,
+        .{ .str = "live" },        .{ .str = @tagName(n.live) },
+        .{ .str = "box" },         try ztcl.value.newList(a, &.{ .{ .int = n.rect.x }, .{ .int = n.rect.y }, .{ .int = n.rect.w }, .{ .int = n.rect.h } }),
+        .{ .str = "parent" },      .{ .int = parent },
+    });
 }
 
 fn cmdGeometry(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!Value {

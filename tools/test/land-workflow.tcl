@@ -12,7 +12,11 @@
 # - a branch that does not merge with main is a conflict;
 # - the branches that wait land as one stack;
 # - main that moves during the checks gives the result moved;
-# - a commit with no valid signature does not land.
+# - a commit with no valid signature does not land;
+# - the parts of a full run have each check between them, and a part with
+#   no result, with a failure, or with another main stops the land;
+# - in a check job, a branch refused before its first check does not end
+#   the pass.
 #
 #   tclsh tools/test/land-workflow.tcl
 
@@ -165,7 +169,7 @@ check "full: the branch stays, in the file failed" [list [heads] [failedList]] [
 reset
 branch land/d-deep [list build.zig "// build\n"]
 lassign [land -full -watch -once] rc out
-check "deep: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths speed buckets site}]]]
+check "deep: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths lander speed buckets site}]]]
 check "deep: it lands" [onMain build.zig] 1
 # A quiet file selects no area: the checks that always run.
 branch land/e-quiet [list docs/dev/note.md "# note\n"]
@@ -175,7 +179,7 @@ check "quiet: it lands" [onMain docs/dev/note.md] 1
 # A deep file runs the full checks even with no -full, then fast-forwards.
 branch land/f-deepfast [list build.zig "// deepfast\n"]
 lassign [land -watch -once] rc out
-check "deep, no -full: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths speed buckets site}]]]
+check "deep, no -full: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths lander speed buckets site}]]]
 check "deep, no -full: it lands" [onMain build.zig] 1
 
 # 3. A failed check. In a full run, unit passes on main, so its failure
@@ -377,6 +381,22 @@ lassign [land -watch -once] rc out
 check "hold: with no full in flight, the fast land lands" [onMain src/wf.zig] 1
 unset env(ZTK_LAND_FULL)
 
+# A host asks GitHub if a full check runs, and CI does not, as the order of
+# its jobs says it. ZTK_LAND_FULL above hides that question, so here a gh
+# answers it, with no fakes of the lander.
+proc inFlight {ci job} {
+    wfile $::tmp/gh2/gh "#!/bin/sh\ncase \"\$*\" in\n*'runs?per_page'*) echo 77;;\n*runs/77/jobs*) $job;;\nesac\n"
+    file attributes $::tmp/gh2/gh -permissions 0755
+    wfile $::tmp/ask.tcl "set argv0 ask\nsource [list $::wc/tools/land.tcl]\nputs \"<\[land::fullInFlight\]>\"\n"
+    set env [list PATH=$::tmp/gh2:$::env(PATH)]
+    if {$ci} {lappend env GITHUB_ACTIONS=true}
+    lindex [split [exec env -u GITHUB_ACTIONS -u ZTK_LAND_FAKE {*}$env [info nameofexecutable] $::tmp/ask.tcl] \n] end
+}
+check "in flight: a host sees the full check of CI" [inFlight 0 "echo 'Check the branches land/* (a full run)'"] <77>
+check "in flight: a publish job is no full check" [inFlight 0 "echo 'Push and comment (a full run)'"] <>
+check "in flight: with no answer the host waits" [inFlight 0 "exit 1"] <unknown>
+check "in flight: a job of CI does not ask" [inFlight 1 "echo 'Check the branches land/* (a full run)'"] <>
+
 # 9. A branch that merges main into itself: the lander asks for a rebase in
 # place of the merge, before any check (ztk#2568).
 reset
@@ -398,6 +418,69 @@ check "merge-main: no check runs" [runs $out] {}
 check "merge-main: the words" [has $out "merges main into itself"] 1
 check "merge-main: the branch stays" [heads] x-mergemain
 
+# 9b. A train: two branches from an older main, each merged into the newest
+# main. Main is the first parent, so it lands, and both commits stay as they
+# are.
+reset
+set old [mainSha]
+toMain "Main moved for the train test" [list src/tr.zig "// tr\n"]
+g fetch -q origin
+set tips {}
+foreach n {one two} {
+    g checkout -q -B train-$n $old
+    wfile $wc/src/tr-$n.zig "// $n\n"
+    g add -A
+    g commit -q -m "Change train $n"
+    lappend tips [g rev-parse HEAD]
+}
+g checkout -q -B work [mainSha]
+foreach n {one two} {g merge -q --no-ff -m "Merge train-$n: Change train $n" train-$n}
+g push -q -f origin work:refs/heads/land/x-train
+g fetch -q origin
+lassign [land -watch -once] rc out
+check "train: both branches land" [list [onMain src/tr-one.zig] [onMain src/tr-two.zig]] {1 1}
+g fetch -q origin
+check "train: the commits stay as they are" [lmap t $tips {catch {g merge-base --is-ancestor $t [mainSha]}}] {0 0}
+
+# 9c. In a check job (-handoff), a branch that is refused before its first
+# check does not end the pass: the job goes on to the next branch, and the
+# pass stops after the first branch with a check. Else an old branch that
+# merges main took the pass, and no pass came after it for an hour.
+reset
+set old [mainSha]
+toMain "Main moved for the pass test" [list src/ps.zig "// ps\n"]
+set main [mainSha]
+g fetch -q origin
+g checkout -q -B work $old
+wfile $wc/build.zig "// pass-merge\n"
+g add -A
+g commit -q -m "Change passmerge"
+g merge -q --no-ff -m "Merge main into passmerge" $main
+g push -q -f origin work:refs/heads/land/p-merge
+after 1100
+set good [branch land/q-good [list build.zig "// pass-good\n"]]
+after 1100
+set later [branch land/r-later [list build.zig "// pass-later\n" src/later.zig "// later\n"]]
+set h [file join $tmp h-pass]
+lassign [land -watch -once -handoff $h -only full] rc out
+set ev [events $h]
+check "pass: the check job ends well" $rc 0
+check "pass: the refusal, then the branch with checks" [lmap e $ev {list [lindex $e 0] [expr {[lindex $e 0] eq "refused" ? [dict get [lindex $e 1] ref] : [dict get [lindex [lindex $e 1] 0] ref]}]}] {{refused land/p-merge} {landed land/q-good}}
+check "pass: no check of the branch after it" [has $out "land/r-later"] 0
+lassign [land -publish $h] rc out
+check "pass: the good one lands, the merge stays in the file failed" [list [mainSha] [lsort [heads]] [llength [failedList]]] [list $good {p-merge r-later} 1]
+# A failed check still ends the pass.
+reset
+greenOnMain {unit}
+branch land/s-bad [list build.zig "// s-bad\n"]
+after 1100
+branch land/t-next [list src/t-next.zig "// t\n" build.zig "// t-next\n"]
+set env(ZTK_LAND_FAKE_FAIL) unit
+set h [file join $tmp h-pass2]
+lassign [land -watch -once -handoff $h -only full] rc out
+unset env(ZTK_LAND_FAKE_FAIL)
+check "pass: a failed check ends the pass" [lmap e [events $h] {list [lindex $e 0] [dict get [lindex $e 1] ref]}] {{refused land/s-bad}}
+
 # 10. land.yml runs one at a time, and its jobs run in a row: the whole
 # workflow has one concurrency group, no job has its own, and check-full
 # needs publish-fast, so the full check takes the main the fast push left
@@ -407,6 +490,163 @@ check "workflow: a concurrency group at the top" [regexp -line {^concurrency:$} 
 check "workflow: the group is ztk-land" [regexp -line {^  group: ztk-land$} $yml] 1
 check "workflow: no per-job concurrency group" [regexp {group: ztk-land-} $yml] 0
 check "workflow: check-full needs publish-fast" [regexp {needs: \[waits, publish-fast\]} $yml] 1
+
+# 11. A full run in parts (-part): jobs of the workflow at the same time,
+# each with a file NAME.PART.land, that the publish job puts together.
+set landTcl [file join $wc tools land.tcl]
+# The value of a script in the namespace land of the lander.
+proc inLand {script} {exec tclsh << "set argv0 none; set argv {}; source [list $::landTcl]; puts \[namespace eval land [list $script]\]"}
+set parts [inLand partNames]
+set deepChecks [concat $core {bindings web ztcl-package theme-contrast package-paths lander speed buckets site}]
+# Runs the parts NAMES with the handoff H, as the jobs of the workflow do. Gives the checks of each part, as NAME CHECKS, and its output in ::said.
+proc runParts {h names} {
+    set r {}
+    foreach p $names {
+        lassign [land -watch -once -handoff $h -only full -limit 60 -part $p] rc ::said($p)
+        if {$rc} {lappend r $p "exit $rc: $::said($p)"; continue}
+        lappend r $p [lindex [runs $::said($p)] 0 1]
+    }
+    return $r
+}
+proc ghCount {what} {regexp -all -line $what [readFile $::tmp/gh.log]}
+
+check "parts: no check has two parts" [inLand {set all [concat {*}[dict values $parts]]; expr {[llength $all] == [llength [lsort -unique $all]]}}] 1
+check "parts: a check in no part is in main" [inLand {ofPart {build unit new-check web} main}] {build unit new-check}
+check "parts: a check with its own program, beside another, builds" [inLand {set ownBuild {speed web}; set parts {x {speed site}}; ofPart {build speed site} x}] {build speed site}
+check "parts: a part with none of the checks runs none" [inLand {ofPart {build unit} web}] {}
+
+reset
+set tip [branch land/y-parts [list build.zig "// parts\n"]]
+set h [file join $tmp h-parts]
+set ran [runParts $h $parts]
+set all {}
+set noBuild {}
+foreach {p names} $ran {
+    if {[lindex $names 0] ne "build"} {lappend noBuild $p}
+    lappend all {*}[lmap n $names {if {$n eq "build"} continue; set n}]
+}
+check "parts: each one builds first, but not the one with its own program" $noBuild speed
+check "parts: together each check of a deep file, one time" [lsort $all] [lsort [lrange $deepChecks 1 end]]
+lassign [land -publish $h] rc out
+check "parts: all passed, it lands" [list $rc [mainSha]] [list 0 $tip]
+
+# A quiet file: the other parts have nothing to do, and it lands.
+reset
+set tip [branch land/y-quiet [list docs/dev/parts.md "# parts\n"]]
+set h [file join $tmp h-parts-quiet]
+set ran {}
+foreach p $parts {
+    lassign [land -full -watch -once -handoff $h -part $p] rc out
+    lappend ran {*}[lindex [runs $out] 0 1]
+}
+check "parts, quiet: only the first has checks" $ran {build unit repo}
+lassign [land -publish $h] rc out
+check "parts, quiet: it lands" [mainSha] $tip
+
+# A job that dies gives no handoff: its checks have no result.
+reset
+set base [mainSha]
+set tip [branch land/y-lost [list build.zig "// lost\n"]]
+set h [file join $tmp h-parts-lost]
+runParts $h [lsearch -all -inline -not $parts speed]
+lassign [land -publish $h] rc out
+check "parts, one lost: it does not land" [mainSha] $base
+check "parts, one lost: the words" [has $out "no result of the part speed"] 1
+check "parts, one lost: the branch waits, not failed" [list [heads] [failedList]] {y-lost {}}
+runParts $h speed
+lassign [land -publish $h] rc out
+check "parts, the lost one back: it lands" [mainSha] $tip
+
+# Two parts fail: one refusal with both checks.
+reset
+set base [mainSha]
+set tip [branch land/y-bad [list build.zig "// bad parts\n"]]
+greenOnMain {unit web}
+set h [file join $tmp h-parts-bad]
+set env(ZTK_LAND_FAKE_FAIL) {unit web}
+runParts $h $parts
+unset env(ZTK_LAND_FAKE_FAIL)
+file delete $tmp/gh.log
+lassign [land -publish $h] rc out
+check "parts, two bad: it does not land" [mainSha] $base
+check "parts, two bad: the words name both" [has $out "(unit, web)"] 1
+check "parts, two bad: one comment" [ghCount {/comments}] 1
+check "parts, two bad: in the file failed one time" [failedList] $tip
+
+# The parts of a run that saw two states of main do not make one result.
+reset
+set tip [branch land/y-odd [list build.zig "// odd\n"]]
+set h [file join $tmp h-parts-odd]
+runParts $h $parts
+set base [mainSha]
+set f [file join $h y-odd.web.land]
+wfile $f [string map [list $base [string repeat a 40]] [readFile $f]]
+lassign [land -publish $h] rc out
+check "parts, two mains: it does not land" [list [mainSha] [heads]] [list $base y-odd]
+check "parts, two mains: the words" [has $out "checked different trees"] 1
+
+# Two parts that saw different tips land nothing.
+reset
+set tip [branch land/y-tips [list build.zig "// tips\n"]]
+set h [file join $tmp h-parts-tips]
+runParts $h $parts
+set f [file join $h y-tips.web.land]
+wfile $f [string map [list $tip [string repeat b 40]] [readFile $f]]
+lassign [land -publish $h] rc out
+check "parts, two tips: it does not land" [list [mainSha] [heads] [has $out "checked different tips"]] [list $base y-tips 1]
+
+# A file with no form of a result counts as a part that is missing.
+wfile $f "web {landed x}"
+lassign [land -publish $h] rc out
+check "parts, a broken file: it does not land" [list $rc [mainSha] [has $out "y-tips.web.land: not a result"] [has $out "no result of the part web"]] [list 0 $base 1 1]
+
+# A check runs the code of its branch, so a branch can write a file that has
+# the form of a refusal, but no commit. It must not stop the other branches.
+wfile $f "web {refused {ref land/y-tips} {rows {}} {} x}"
+lassign [land -publish $h] rc out
+check "parts, a file with no commit: the publish goes on" [list $rc [mainSha] [has $out "y-tips.web.land: not a result"] [has $out "no result of the part web"]] [list 0 $base 1 1]
+
+# The publish job makes the list of the checks itself: parts that all say
+# passed, with no row of a check, do not land.
+reset
+set tip [branch land/y-short [list build.zig "// short\n"]]
+set h [file join $tmp h-parts-short]
+runParts $h $parts
+set f [file join $h y-short.speed.land]
+wfile $f [string map {"{speed ok 0 {}}" ""} [readFile $f]]
+check "parts, a check with no row: the file has none" [has [readFile $f] "speed ok"] 0
+lassign [land -publish $h] rc out
+check "parts, a check with no row: it does not land" [list [mainSha] [has $out "no result of speed"]] [list $base 1]
+
+# Each part has a new empty cache, also when the job names a kept one. In a
+# kept cache zig takes the old result of the unit tests and runs none.
+reset
+set tip [branch land/y-cache [list docs/dev/cache.md "# cache\n"]]
+set kept [file join $tmp kept-cache]
+wfile $kept/o/old "old\n"
+set script "set argv0 none; set argv {}; source [list $landTcl]
+proc land::many {refs o} {puts \"cache: \[cacheDir\] \$::env(ZIG_LOCAL_CACHE_DIR) \[file exists \[cacheDir\]\]\"}
+land::main {-watch -once -handoff [file join $tmp h-cache] -only full -part main}"
+set save $env(ZTK_ZIG_CACHE)
+set env(ZTK_ZIG_CACHE) $kept
+set env(ZIG_LOCAL_CACHE_DIR) $kept
+set out [exec tclsh << $script]
+set env(ZTK_ZIG_CACHE) $save
+unset env(ZIG_LOCAL_CACHE_DIR)
+regexp {cache: (\S+) (\S+) (\d)} $out - a b there
+check "parts: a new empty cache for zig" [list [expr {$a eq $b}] [expr {$a ne $kept}] $there] {1 1 0}
+check "parts: the kept cache stays" [file exists $kept/o/old] 1
+
+check "parts: a name of no part" [lindex [land -watch -once -handoff $h -only full -part none] 0] 1
+check "parts: no -part with no -handoff" [has [lindex [land -watch -once -only full -part web] 1] "-part needs -handoff"] 1
+
+# The workflow runs each part of the table, and no part stops another.
+check "workflow: the parts of the lander" [split [string map {" " ""} [lindex [regexp -inline -line {^        part: \[(.*)\]$} $yml] 1]] ,] $parts
+check "workflow: a failed part stops no other" [regexp -line {^      fail-fast: false$} $yml] 1
+check "workflow: each part has -part" [regexp -line {land\.tcl .*-only full .*-part \$\{\{ matrix\.part \}\}$} $yml] 1
+check "workflow: each part has its handoff" [list [regexp -line {^ +name: land-handoff-full-\$\{\{ matrix\.part \}\}$} $yml] [regexp -line {^ +pattern: land-handoff-full-\*$} $yml] [regexp -line {^ +merge-multiple: true$} $yml]] {1 1 1}
+check "workflow: each part has a runner of GitHub" [regexp {\n  check-full:.*?\n    runs-on: ubuntu-latest\n} $yml] 1
+check "workflow: the name that fullInFlight looks for" [regexp -line {^    name: Check .*\(a full run\)$} $yml] 1
 
 file delete -force $tmp
 puts "land-workflow: $passes passed, $fails failed"

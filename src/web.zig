@@ -601,12 +601,19 @@ export fn ztk_atlas() ?[*]const u8 {
     return page.ptr;
 }
 
-/// The RGBA image page of the atlas, 1024 by 1024 texels of 4 bytes, or
-/// null before the first image. It changes with `ztk_atlas_version`.
+/// The RGBA image page of the atlas, `ztk_image_rows` rows of 1024 texels
+/// of 4 bytes, or null before the first image. It changes with
+/// `ztk_atlas_version`.
 export fn ztk_images() ?[*]const u8 {
     const page = head.imagePage(app.window.?) orelse return null;
     if (page.len == 0) return null;
     return page.ptr;
+}
+
+/// The rows of the image page: 1024, and more when a paint needs them.
+export fn ztk_image_rows() u32 {
+    const page = head.imagePage(app.window.?) orelse return 0;
+    return @intCast(page.len / (1024 * 4));
 }
 
 // ---- The size, the scale, and the zoom of the window ----

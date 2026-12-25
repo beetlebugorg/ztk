@@ -1124,6 +1124,35 @@ fn polygonMesh(gpa: std.mem.Allocator, m: *draw.Mesh, cx: f32, cy: f32, rx: f32,
 /// The points where `buildMeshPaint` puts a mesh, each with a paint.
 pub const mesh_paint_centers = [_][2]usize{ .{ 50, 50 }, .{ 150, 50 }, .{ 250, 50 }, .{ 60, 150 }, .{ 200, 150 } };
 
+/// Images of the image page past its row 1024 (ztk#2573): 60 images of 250
+/// by 250, 16 in 1024 rows, start the page again once and then make it grow.
+/// The scene draws the last three, with the nearest texel and with a
+/// bilinear read.
+pub fn buildGrownImages(gpa: std.mem.Allocator, s: *Scene, atlas: anytype) !void {
+    const n = 250;
+    const texels = try gpa.alloc(u8, n * n * 4);
+    defer gpa.free(texels);
+    s.reset(300, 200);
+    s.clear = .{ 1, 1, 1, 1 };
+    atlas.beginPaint();
+    for (0..60) |k| {
+        for (0..n * n) |i| texels[i * 4 ..][0..4].* = .{ @intCast(i % n), @intCast(i / n), @intCast(k * 4), if (i % 7 == 0) 128 else 255 };
+        const uv = (try atlas.image(0x7a3b1000 + k, n, n, texels)).?;
+        if (k < 57) continue;
+        try std.testing.expect(uv[1] > 2048);
+        const x: f32 = @floatFromInt((k - 57) * 95 + 5);
+        for ([_]f32{ 1, 0 }, [_]f32{ 5, 100 }) |nearest, y| {
+            var q = std.mem.zeroes(Quad);
+            q.kind = @backingInt(scene_mod.Kind.image);
+            q.rect = .{ x, y, 90, 90 };
+            q.clip = .{ 0, 0, 300, 200 };
+            q.uv = uv;
+            q.params = .{ nearest, 0, 0, 1 };
+            try s.quads.append(gpa, q);
+        }
+    }
+}
+
 /// A scene of 300 by 200 of meshes with a paint (`MeshPaint` of the
 /// raster): a linear ramp with pad, a radial one with a focus and
 /// reflect, a conic one with repeat, a tile of 2 device pixels a texel,
@@ -1348,7 +1377,7 @@ test "record: a node, a clip of the parent, a picture, or a mesh paint breaks a 
     b.record = &rec;
     try b.box(.{ .x = 0, .y = 0, .w = 4, .h = 4 }, .{ .fill = c(0xff0000, 255) });
     try t.expect(!rec.broken);
-    b.pushClipIn(b.clip, .{ .x = 0, .y = 0, .w = 10, .h = 10 });
+    b.pushWide(b.wide, .{ .x = 0, .y = 0, .w = 10, .h = 10 });
     b.popClip();
     try t.expect(rec.broken);
     rec.clear();
@@ -1380,7 +1409,7 @@ pub fn buildScaled(gpa: std.mem.Allocator, s: *Scene, k: f32, by_hand: bool) !vo
         s.nodes.items[n].s = k;
         // The clip of the items in the node is in its own units, as the
         // canvas gives it: the view, not the target at scale 1.
-        b.clip = .{ 20, 16, 150, 88 };
+        _ = b.setClip(.{ 20, 16, 150, 88 });
     }
     try b.shadow(.{ .x = 40, .y = 30, .w = 60, .h = 40 }, .{ 6, 6, 6, 6 }, .{ .dy = 4, .blur = 8, .color = c(0x000000, 100) });
     try b.box(.{ .x = 40, .y = 30, .w = 60, .h = 40 }, .{ .fill = c(0x3366cc, 255), .fill2 = c(0x99ccff, 255), .radii = .{ 6, 6, 6, 6 }, .border = .{ 2, 2, 2, 2 }, .border_color = c(0x112244, 255) });

@@ -6,6 +6,8 @@
 
 const std = @import("std");
 const a11y = @import("../a11y.zig");
+const a11ytext = @import("../a11ytext.zig");
+const plat = @import("../platform/platform.zig");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
 
@@ -424,4 +426,396 @@ test "a11y: the texts that ztk::accessible gave stay the same after a new one is
         \\destroy .l
         \\dict get $before -name
     ));
+}
+
+/// The node with the name `name`, or an error.
+fn named(nodes: []const a11y.Node, name: []const u8) !a11y.Node {
+    return nodes[find(nodes, name) orelse return error.NoNode];
+}
+
+test "a11y: the node of a widget has the text of -description" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\button .a -text Connect; button .b -text Close
+        \\pack .a .b
+        \\ztk::accessible .a -description "Not connected"
+        \\update
+    );
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    try t.expectEqualStrings("Not connected", (try named(nodes.items, "Connect")).description);
+    try t.expectEqualStrings("", (try named(nodes.items, "Close")).description);
+}
+
+test "a11y: a frame with the role of a control gets the click of a press" {
+    const App = @import("../app.zig").App;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set ::got {}
+        \\foreach w {.ship .gone .plain} {
+        \\    frame $w -width 40 -height 20
+        \\    pack $w
+        \\    bind $w <Button-1> {lappend ::got press%W %x %y}
+        \\    bind $w <ButtonRelease-1> {lappend ::got release%W}
+        \\}
+        \\bind .ship <Enter> {lappend ::got in}
+        \\bind .ship <Leave> {lappend ::got out}
+        \\ztk::accessible .ship -name Alma -role button
+        \\ztk::accessible .gone -name Gone -role "check box"
+        \\bind .gone <Button-1> {lappend ::got gone; destroy .gone}
+        \\update
+    );
+    const win = h.app.window.?;
+    try t.expect(App.accessAct(h.app, win, a11y.idOf(".ship")));
+    try t.expectEqualStrings("in press.ship 20 10 release.ship out", try h.eval("set ::got"));
+    // A script of the press can destroy the widget.
+    _ = try h.eval("set ::got {}");
+    try t.expect(App.accessAct(h.app, win, a11y.idOf(".gone")));
+    try t.expectEqualStrings("gone", try h.eval("set ::got"));
+    // A frame with no role of a control has no press.
+    try t.expect(!App.accessAct(h.app, win, a11y.idOf(".plain")));
+    try t.expectEqualStrings("gone", try h.eval("set ::got"));
+}
+
+test "a11y: the lines of a drawn menu are nodes with a role, a state, and a press" {
+    const App = @import("../app.zig").App;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x240
+        \\set ::ran {}
+        \\menu .bar -tearoff 0
+        \\menu .bar.file -tearoff 1
+        \\.bar.file add command -label Open -accelerator Ctrl+O -command {lappend ::ran open}
+        \\.bar.file add checkbutton -label Grid -variable ::grid
+        \\.bar.file add separator
+        \\.bar.file add command -label Locked -state disabled -command {lappend ::ran locked}
+        \\.bar add cascade -label File -menu .bar.file
+        \\. configure -menu .bar
+        \\button .b -text Go
+        \\pack .b
+        \\set ::grid 1
+        \\update
+        \\focus -force .b
+        \\update
+    );
+    const root = h.app.root.?;
+    const win = h.app.window.?;
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    // A closed menu bar shows its own entries only.
+    try a11y.collect(t.allocator, root, &nodes);
+    const file = try named(nodes.items, "File");
+    try t.expectEqualStrings("menu", file.role);
+    try t.expectEqualStrings("menu bar", nodes.items[file.parent.?].role);
+    try t.expect(find(nodes.items, "Open") == null);
+    try t.expect((try named(nodes.items, "Go")).focused);
+    // A press on File opens it, and its first line has the focus.
+    try t.expect(App.accessAct(h.app, win, file.id));
+    try h.update();
+    nodes.clearRetainingCapacity();
+    try a11y.collect(t.allocator, root, &nodes);
+    const open = try named(nodes.items, "Open");
+    try t.expectEqualStrings("menu item", open.role);
+    try t.expectEqualStrings("Ctrl+O", open.description);
+    try t.expectEqual(file.id, nodes.items[open.parent.?].id);
+    try t.expect(open.focused and !(try named(nodes.items, "Go")).focused);
+    const grid = try named(nodes.items, "Grid");
+    try t.expectEqualStrings("check menu item", grid.role);
+    try t.expect(grid.selected and !grid.focused);
+    try t.expect(open.rect.h > 0 and grid.rect.y == open.rect.y + open.rect.h);
+    const locked = try named(nodes.items, "Locked");
+    try t.expect(locked.disabled);
+    // The arrow moves the focus, and there is one focus.
+    _ = try h.eval("ztk::inject . key Down; update");
+    nodes.clearRetainingCapacity();
+    try a11y.collect(t.allocator, root, &nodes);
+    try t.expect((try named(nodes.items, "Grid")).focused);
+    var focused: u32 = 0;
+    for (nodes.items) |n| focused += @intFromBool(n.focused);
+    try t.expectEqual(@as(u32, 1), focused);
+    // A disabled line has no press. The press of a line runs it and closes the menu.
+    try t.expect(!App.accessAct(h.app, win, locked.id));
+    try t.expect(App.accessAct(h.app, win, open.id));
+    try h.update();
+    try t.expectEqualStrings("open", try h.eval("set ::ran"));
+    try t.expect(!App.accessAct(h.app, win, open.id));
+    // A second press on the open entry of the bar closes its menu.
+    try t.expect(App.accessAct(h.app, win, file.id));
+    try t.expect(h.app.menu_root != null);
+    try t.expect(App.accessAct(h.app, win, file.id));
+    try t.expect(h.app.menu_root == null);
+    // An entry of the bar with no menu runs its command, also while the
+    // menu of another entry is open.
+    _ = try h.eval("set ::ran {}; .bar add command -label Help -command {lappend ::ran help}; update");
+    nodes.clearRetainingCapacity();
+    try a11y.collect(t.allocator, root, &nodes);
+    const help = try named(nodes.items, "Help");
+    try t.expectEqualStrings("menu item", help.role);
+    try t.expect(App.accessAct(h.app, win, help.id));
+    try t.expect(App.accessAct(h.app, win, file.id));
+    try t.expect(App.accessAct(h.app, win, help.id));
+    try t.expect(h.app.menu_root == null);
+    try t.expectEqualStrings("help help", try h.eval("set ::ran"));
+    // A posted menu is a popup menu of the window.
+    _ = try h.eval("tk_popup .bar.file 20 60; update");
+    nodes.clearRetainingCapacity();
+    try a11y.collect(t.allocator, root, &nodes);
+    const line = try named(nodes.items, "Open");
+    try t.expectEqualStrings("popup menu", nodes.items[line.parent.?].role);
+    _ = try h.eval(".bar.file unpost; update");
+}
+
+test "a11y: a toplevel of the class Dialog or with a master is a dialog, and a withdrawn one is hidden" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\toplevel .plain
+        \\toplevel .class -class Dialog
+        \\toplevel .master
+        \\wm transient .master .
+        \\toplevel .gone
+        \\wm withdraw .gone
+        \\update
+    );
+    const cases = [_]struct { []const u8, bool, bool }{
+        .{ ".", false, false },      .{ ".plain", false, false }, .{ ".class", true, false },
+        .{ ".master", true, false }, .{ ".gone", false, true },
+    };
+    for (cases) |c| {
+        const n = a11y.windowNode(h.app.find(c[0]).?);
+        try t.expectEqualStrings("window", n.role);
+        try t.expectEqual(c[1], n.dialog);
+        try t.expectEqual(c[2], n.hidden);
+    }
+}
+
+test "a11y: a scale, a progress bar, and a spinbox have a number with its ends" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\scale .s -from 0 -to 50 -resolution 5
+        \\.s set 20
+        \\ttk::scale .ts -from 10 -to 0 -value 4
+        \\ttk::progressbar .p -maximum 200 -value 30
+        \\ttk::progressbar .busy -mode indeterminate
+        \\spinbox .n -from 1 -to 9 -increment 2
+        \\.n set 3
+        \\ttk::spinbox .w -values {red green blue}
+        \\.w set green
+        \\spinbox .bad -from 1 -to 9
+        \\.bad delete 0 end
+        \\button .b
+        \\update
+    );
+    const cases = [_]struct { []const u8, ?[4]f64 }{
+        .{ ".s", .{ 20, 0, 50, 5 } }, .{ ".ts", .{ 4, 0, 10, 0 } }, .{ ".p", .{ 30, 0, 200, 0 } },
+        .{ ".busy", null },           .{ ".n", .{ 3, 1, 9, 2 } },   .{ ".w", .{ 1, 0, 2, 1 } },
+        .{ ".bad", null },            .{ ".b", null },
+    };
+    for (cases) |c| {
+        errdefer std.debug.print("the widget {s}\n", .{c[0]});
+        const r = a11y.rangeOf(h.app.find(c[0]).?);
+        if (c[1]) |want| {
+            try t.expectEqual(want, .{ r.?.now, r.?.min, r.?.max, r.?.step });
+        } else try t.expect(r == null);
+    }
+}
+
+test "a11y: each field of a large form has the name that a scan of its neighbors gives" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Labels and entries at places with rows, columns, and equal gaps.
+    _ = try h.eval(
+        \\. configure -width 900 -height 900
+        \\for {set i 0} {$i < 200} {incr i} {
+        \\  set x [expr {($i * 37) % 23 * 30}]
+        \\  set y [expr {($i * 53) % 29 * 25}]
+        \\  if {$i % 3 == 0} { label .w$i -text "L$i" } else { entry .w$i }
+        \\  place .w$i -x $x -y $y -width [expr {20 + $i % 4 * 15}] -height 20
+        \\}
+        \\update
+    );
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    const root = h.app.root.?;
+    try a11y.collect(t.allocator, root, &nodes);
+    try t.expectEqual(@as(usize, 201), nodes.items.len);
+    var with_name: usize = 0;
+    for (nodes.items[1..]) |n| {
+        try t.expectEqualStrings(a11y.nameOf(a11y.find(root, n.id).?), n.name);
+        if (n.name.len > 0) with_name += 1;
+    }
+    try t.expect(with_name > 100);
+}
+
+test "a11y: an entry gives its caret, its selection, and the word at the caret, and a password nothing" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [entry .e] [entry .p -show *] [ttk::combobox .c]
+        \\.e insert 0 "caf\u00e9 au lait"
+        \\.e icursor 5
+        \\.e selection range 5 7
+        \\.p insert 0 secret
+        \\.c set "one two"
+        \\.c icursor 4
+        \\update
+    );
+    const e = a11ytext.editOf(h.app.find(".e").?).?;
+    try t.expectEqual(@as(u32, 12), e.chars);
+    try t.expectEqual(@as(u32, 5), e.caret);
+    try t.expectEqual([2]u32{ 5, 7 }, [2]u32{ e.first, e.last });
+    const word = a11ytext.spanOf(h.app.find(".e").?, .word, 5, 0, t.allocator).?;
+    defer t.allocator.free(word.text);
+    try t.expectEqualStrings("au ", word.text);
+    try t.expectEqual([2]u32{ 5, 8 }, [2]u32{ word.start, word.end });
+    try t.expectEqual(@as(u32, 4), a11ytext.editOf(h.app.find(".c").?).?.caret);
+    const p = a11ytext.editOf(h.app.find(".p").?).?;
+    try t.expect(p.password and p.chars == 0 and p.caret == 0);
+    const none = a11ytext.spanOf(h.app.find(".p").?, .range, 0, 99, t.allocator).?;
+    defer t.allocator.free(none.text);
+    try t.expectEqualStrings("", none.text);
+}
+
+test "a11y: a text gives its caret, its selection, its lines on the screen, and only the part that is asked for" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [text .t -width 20 -height 5 -wrap word]
+        \\.t insert end "first line\nseven words that go over the edge\nend"
+        \\.t mark set insert 2.6
+        \\.t tag add sel 2.0 2.5
+        \\update
+    );
+    const w = h.app.find(".t").?;
+    const e = a11ytext.editOf(w).?;
+    try t.expectEqual(@as(u32, 11 + 34 + 3), e.chars);
+    try t.expectEqual(@as(u32, 17), e.caret);
+    try t.expectEqual([2]u32{ 11, 16 }, [2]u32{ e.first, e.last });
+    try t.expect(!e.read_only);
+    const Want = struct { unit: a11ytext.Unit, at: u32, text: []const u8, start: u32 };
+    for ([_]Want{
+        .{ .unit = .char, .at = 17, .text = "w", .start = 17 },
+        .{ .unit = .char, .at = 10, .text = "\n", .start = 10 },
+        .{ .unit = .word, .at = 17, .text = "words ", .start = 17 },
+        .{ .unit = .word, .at = 10, .text = "line\n", .start = 6 },
+        .{ .unit = .line, .at = 3, .text = "first line\n", .start = 0 },
+        .{ .unit = .line, .at = 47, .text = "end", .start = 45 },
+        .{ .unit = .line, .at = 48, .text = "end", .start = 45 },
+        .{ .unit = .paragraph, .at = 40, .text = "seven words that go over the edge\n", .start = 11 },
+    }) |want| {
+        const s = a11ytext.spanOf(w, want.unit, want.at, 0, t.allocator).?;
+        defer t.allocator.free(s.text);
+        try t.expectEqualStrings(want.text, s.text);
+        try t.expectEqual(want.start, s.start);
+        try t.expectEqual(want.start + a11ytext.count(want.text), s.end);
+    }
+    // The lines on the screen of the second paragraph give it together.
+    var at: u32 = 11;
+    var lines: u32 = 0;
+    while (at < 45) : (lines += 1) {
+        const s = a11ytext.spanOf(w, .line, at, 0, t.allocator).?;
+        defer t.allocator.free(s.text);
+        try t.expectEqual(at, s.start);
+        at = s.end;
+    }
+    try t.expectEqual(@as(u32, 45), at);
+    try t.expect(lines >= 2);
+    const part = a11ytext.spanOf(w, .range, 6, 16, t.allocator).?;
+    defer t.allocator.free(part.text);
+    try t.expectEqualStrings("line\nseven", part.text);
+}
+
+test "a11y: the caret and a line of a log of 50,000 lines take a small part of a frame" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [text .t -width 40 -height 5]
+        \\.t insert end [string repeat "a line of the log\n" 50000]
+        \\.t mark set insert 49000.3
+        \\update
+    );
+    const w = h.app.find(".t").?;
+    var bytes: [256]u8 = undefined;
+    for (0..20) |_| {
+        const e = a11ytext.editOf(w).?;
+        try t.expectEqual(@as(u32, 48999 * 18 + 3), e.caret);
+        // The answer has the memory of a line, and never of the text.
+        var small = std.heap.FixedBufferAllocator.init(&bytes);
+        const s = a11ytext.spanOf(w, .line, e.caret, 0, small.allocator()).?;
+        try t.expectEqualStrings("a line of the log\n", s.text);
+    }
+}
+
+/// Counts what the screen readers hear of the focus.
+const Ear = struct {
+    var said: u32 = 0;
+    var id: u64 = 0;
+
+    fn accessFocus(_: *anyopaque, _: *plat.Window, node: u64) void {
+        said += 1;
+        id = node;
+    }
+};
+
+test "a11y: a grab of the keyboard says no focus, and a new widget of the same path says it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var vt = h.app.platform.vtable.*;
+    vt.accessFocus = Ear.accessFocus;
+    h.app.platform.vtable = &vt;
+    Ear.said = 0;
+    _ = try h.eval("pack [entry .e]; update; focus -force .e; update");
+    try t.expectEqual(a11y.idOf(".e"), Ear.id);
+    const start = Ear.said;
+
+    // A reader grabs a key of its own on X11, two times.
+    for (0..2) |_| {
+        h.head.push(.{ .focus = .{ .window = h.win, .focused = false, .grab = true } });
+        h.head.push(.{ .focus = .{ .window = h.win, .focused = true, .grab = true } });
+        _ = try h.eval("update");
+    }
+    try t.expectEqual(start, Ear.said);
+    try t.expectEqualStrings(".e", try h.eval("focus"));
+
+    // The person goes to another program and comes back.
+    h.head.setFocused(h.win, false);
+    h.head.setFocused(h.win, true);
+    _ = try h.eval("update");
+    try t.expectEqual(start + 1, Ear.said);
+
+    // A page that is made new has the same path and the same id.
+    _ = try h.eval("destroy .e; pack [entry .e]; focus .e; update");
+    try t.expectEqual(start + 2, Ear.said);
+}
+
+test "a11y: a focus that moves during a grab of the keyboard is said at its end" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var vt = h.app.platform.vtable.*;
+    vt.accessFocus = Ear.accessFocus;
+    h.app.platform.vtable = &vt;
+    _ = try h.eval("pack [entry .e] [entry .f]; update; focus -force .e; update");
+    const start = Ear.said;
+    h.head.push(.{ .focus = .{ .window = h.win, .focused = false, .grab = true } });
+    _ = try h.eval("update; focus .f; update");
+    h.head.push(.{ .focus = .{ .window = h.win, .focused = true, .grab = true } });
+    _ = try h.eval("update");
+    try t.expectEqualStrings(".f", try h.eval("focus"));
+    try t.expectEqual(start + 1, Ear.said);
 }

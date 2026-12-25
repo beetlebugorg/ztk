@@ -34,7 +34,7 @@ iOS, the iPhone 18 Pro simulator, with `-mode on`: the form keeps out of the sta
 
 ```tcl
 ztk::keyboard configure ?-mode auto|on|off? ?-languages LIST? ?-form FORM? ?-split BOOLEAN? ?-maxwidth PIXELS? ?-anchor center|left|right? ?-strip BOOLEAN? ?-haptics BOOLEAN? ?-command SCRIPT?
-ztk::keyboard field PATHNAME ?-inputtype text|number|email|url?
+ztk::keyboard field PATHNAME ?-inputtype text|number|email|url|position?
 ztk::keyboard show ?-layout NAME?
 ztk::keyboard hide
 ztk::keyboard state
@@ -48,7 +48,7 @@ ztk::keyboard emoji search QUERY
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `configure -mode` | `auto`, `on`, or `off` | `auto` | With `on`, the keyboard shows while an entry, a spinbox, a combobox, or a text widget has the focus, and hides when the focus leaves. `auto` is `on` on the direct backend of Linux and `off` elsewhere. |
-| `configure -languages` | list | the language of the locale | The languages of the globe key, in its order. |
+| `configure -languages` | list | the language of the locale | The languages of the globe key, in its order. With one language there is no globe key, and the space bar takes its room. |
 | `configure -form` | `auto`, `phone`, `phone-landscape`, `tablet`, or `tablet-landscape` | `auto` | The form of the keys. `auto` follows the size of the window: see [Forms](#forms). |
 | `configure -split` | boolean | `0` | With `1`, the tablet form in portrait has a gap in the middle of each row, for two thumbs. |
 | `configure -maxwidth` | integer | `0` | The most width of the keyboard in pixels. With `0` or a width of the window or less, the keyboard fills the width. On a wide screen, a tap beside a narrower keyboard goes to the app. |
@@ -56,10 +56,10 @@ ztk::keyboard emoji search QUERY
 | `configure -strip` | boolean | `0` | With `1`, a strip 34 pixels high at the top of the keyboard shows the last 8 texts typed since the keyboard showed, the newest at the right. The keyboard and its inset are 34 pixels higher. |
 | `configure -haptics` | boolean | `0` | With `1`, each sent key plays the light haptic of `ztcl::device haptic` through the device host of the embedder. With no device host, as in the default build and the headless backend, it plays no haptic. |
 | `configure -command` | script | empty | A command prefix that runs for each sent key with one more word: the text of a character key, or the name of a special key, such as `backspace`. An app can play a sound or a haptic from it. An error goes to `bgerror`. |
-| `field PATHNAME ?-inputtype TYPE?` | subcommand | `text` | Sets the kind of text of a field, and gives it. `number` shows the digits only, `email` puts `@` and `.` in the bottom row, and `url` puts `/`, `.`, and `.com` there. A spinbox with no `-values` is `number` by default. |
+| `field PATHNAME ?-inputtype TYPE?` | subcommand | `text` | Sets the kind of text of a field, and gives it. `number` shows the digits only, `email` puts `@` and `.` in the bottom row, and `url` puts `/`, `.`, and `.com` there. `position` has a page for a position on the earth: the digits, `N`, `S`, `E`, `W`, `°`, `'`, `"`, `-`, a period, a comma, and a space. Its key `ABC` goes to the letters. A spinbox with no `-values` is `number` by default. |
 | `show ?-layout NAME?` | subcommand | | Shows the keyboard now, with the layout of the language `NAME`. |
 | `hide` | subcommand | | Hides the keyboard. |
-| `state` | subcommand | | Gives a dict: `visible` (0 or 1), `language`, `level` (`base`, `shift`, or `caps`), `height` in pixels, `form`, `page` (`letters`, `123`, `#+=`, or `digits`), and `field`. |
+| `state` | subcommand | | Gives a dict: `visible` (0 or 1), `language`, `level` (`base`, `shift`, or `caps`), `height` in pixels, `form`, `page` (`letters`, `123`, `#+=`, `digits`, or `position`), and `field`. |
 | `language ?NAME?` | subcommand | | Gives the language, or sets it to `NAME`. |
 | `emoji open`, `emoji close` | subcommand | | Opens the emoji picker in the place of the keys, or goes back to the keys. The keyboard must show. |
 | `emoji state` | subcommand | | Gives a dict: `open` and `search` (0 or 1), `query` (the text of the search field), `scroll` in pixels, and `recent`, the list of the recent emoji, the newest first. |
@@ -92,9 +92,9 @@ The layout `zh` with the reading `zhong` and its candidates. A tap on one puts i
 
 The layout `ja` after the keys n i h o n g o: the reading shows in hiragana, and the row has its word, its katakana, and its hiragana.
 
-A key of a character types it in the field with the focus, as a key of a real keyboard does: the bindings and the validation of the field see it. The globe key goes to the next language of `-languages`. A press of 500 ms on a key shows its variants, such as `é è ê ë` on `e`, and a release on a variant types it. The layouts `fr` and `es` have dead keys: `^` then `e` types `ê`. The window moves its content up, so the field with the focus stays above the keyboard.
+A key of a character types it in the field with the focus, as a key of a real keyboard does: the bindings and the validation of the field see it. The globe key goes to the next language of `-languages`. A press of 500 ms on a key shows its variants, such as `é è ê ë` on `e`, and a release on a variant types it. A capital has the capitals of these variants, such as `É È Ê Ë` on `E`. The layouts `fr` and `es` have dead keys: `^` then `e` types `ê`, and `^` then `E` types `Ê`. The window moves its content up, so the field with the focus stays above the keyboard.
 
-The emoji key, next to the space bar, opens the emoji picker in the place of the keys. The picker has the emoji of Unicode 17.0 in the groups of Unicode (smileys and emotion, people and body, animals and nature, food and drink, travel and places, activities, objects, symbols, and flags), after a section of the 32 emoji used most recently. The grid scrolls by a drag of the finger and by the wheel, and a tab of the bar under it scrolls to its group. A tap types the emoji in the field as one commit. A press of 500 ms on an emoji with skin tones shows the emoji and its five tones above it, and a release on one types it. The search key gives a field and letters: an emoji matches when each word of the field starts a word of its CLDR short name, such as `red heart` for ❤️. The key ABC goes back to the letters. The emoji table comes from the Unicode file `emoji-test.txt` at build time, in the program, with no download. The recent list stays in the memory of the app and goes when the app ends: the default build keeps no data on the host. An app that wants the list saved can give its own store through a hook later.
+The emoji key, next to the space bar, opens the emoji picker in the place of the keys. The picker has the emoji of Unicode 17.0 in the groups of Unicode (smileys and emotion, people and body, animals and nature, food and drink, travel and places, activities, objects, symbols, and flags), after a section of the 32 emoji used most recently. The grid scrolls by a drag of the finger and by the wheel, and a tab of the bar under it scrolls to its group. A tap types the emoji in the field as one commit. A press of 500 ms on an emoji with skin tones shows the emoji and its five tones above it, and a release on one types it. The search key gives a field and letters: an emoji matches when each word of the field starts a word of its CLDR short name, such as `red heart` for ❤️. The key ABC goes back to the letters. On a system whose fonts have no emoji there is no emoji key. The emoji table comes from the Unicode file `emoji-test.txt` at build time, in the program, with no download. The recent list stays in the memory of the app and goes when the app ends: the default build keeps no data on the host. An app that wants the list saved can give its own store through a hook later.
 
 ![The emoji picker in the place of the keys: a row of three recent emoji, the grid of the smileys, and a bar with the key ABC, a tab for the recent emoji and for each group, a search key, and backspace](../site/shots/keyboard-emoji-headless-light.png)
 
@@ -136,6 +136,10 @@ The key `123` shows the digits and the common symbols, and `#+=` on that page sh
 ![The page #+=: brackets, braces, # % ^ * + =, _ \ | ~ < > € £ ¥ •, and a key 123](../site/shots/keyboard-phone-symbols-light.png)
 
 ![The keys of an email field: the bottom row has @ and . beside the space bar](../site/shots/keyboard-phone-email-light.png)
+
+![The keys of a position: a row of the digits, a row of N, S, E, W, and the marks, and a row with a period and a comma beside the space bar](../site/shots/keyboard-phone-position-light.png)
+
+The keys of a field with `-inputtype position`, for a text such as `38°58.3'N, 76°27.7'W`.
 
 ### Answers to a press
 
@@ -221,7 +225,7 @@ bind . <<KeyboardHidden>> {.form configure -pady 0}
 | `no layout for language "X"` | `language`, `show -layout`, or `-languages` names a language with no layout. |
 | `bad mode "X": must be auto, on, or off` | A wrong value of `-mode`. |
 | `bad form "X": must be auto, phone, phone-landscape, tablet, or tablet-landscape` | A wrong value of `-form`. |
-| `bad input type "X": must be text, number, email, or url` | A wrong value of `field -inputtype`. |
+| `bad input type "X": must be text, number, email, url, or position` | A wrong value of `field -inputtype`. |
 | `bad window path name "X"` | `field` names no widget. |
 | `bad option "X": must be -anchor, -command, -form, -haptics, -languages, -maxwidth, -mode, -split, or -strip` | A wrong option of `configure`. |
 | `bad anchor "X": must be center, left, or right` | A wrong value of `-anchor`. |

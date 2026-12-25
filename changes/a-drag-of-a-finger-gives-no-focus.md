@@ -1,0 +1,2 @@
+<!-- area: Platforms -->
+- **A finger that drags from a text field scrolls the page and opens no keyboard** (#2584). An `entry`, a `spinbox`, a `combobox`, and their ttk forms took the focus at the press of each drag, so a scroll of a long form that began on a field opened the on-screen keyboard. The field now takes the focus at the lift of a tap. A drag of a finger in such a field no longer selects text: a long press and the handles do. With `set ::ztk::magnifier 0`, the drag selects as before.

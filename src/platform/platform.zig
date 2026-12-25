@@ -140,6 +140,8 @@ pub const AccessNode = struct {
     /// The role of the widget class, such as `button` or `check box`.
     role: []const u8,
     name: []const u8,
+    /// More words about the widget (`ztk::accessible -description`).
+    description: []const u8 = "",
     /// The rectangle in logical pixels of the window.
     rect: geom.Rect,
     /// The index of the parent in the list, or null for the window.
@@ -149,7 +151,21 @@ pub const AccessNode = struct {
     focused: bool = false,
     /// A live region: a change of its name is spoken (`a11y.liveOf`).
     live: Politeness = .off,
+    /// The number of a scale, a progress bar, or a spinbox.
+    range: ?AccessRange = null,
+    /// The kind of the text of a field, or null for a node with no text.
+    text: ?AccessField = null,
+    /// Only for the window: a dialog, whose text a reader says at once.
+    dialog: bool = false,
+    /// Only for the window: withdrawn, so a reader does not see it.
+    hidden: bool = false,
 };
+
+/// A field with a text: a person cannot change it, or it has a password.
+pub const AccessField = struct { read_only: bool = false, password: bool = false };
+
+/// The number of an accessible node, with its ends and its step.
+pub const AccessRange = struct { now: f64, min: f64, max: f64, step: f64 = 0 };
 
 /// The text value of an accessible node. The text of a password field
 /// (an entry with `-show`) is empty, so a screen reader does not read it.
@@ -159,19 +175,49 @@ pub const AccessValue = struct {
     password: bool = false,
 };
 
+/// The caret and the selection of an accessible text. Each place is a
+/// count of characters (code points) from the start. Of a password field,
+/// all the numbers are 0.
+pub const AccessEdit = struct {
+    chars: u32 = 0,
+    caret: u32 = 0,
+    /// The selection is [first, last). Two equal numbers: none.
+    first: u32 = 0,
+    last: u32 = 0,
+    read_only: bool = false,
+    password: bool = false,
+};
+
+/// The part of a text that a reader asks for: the characters from a place
+/// to another one, or the character, the word, the line, or the paragraph
+/// at a place.
+pub const AccessUnit = enum { range, char, word, line, paragraph };
+
+/// A part of an accessible text, and its place in characters.
+pub const AccessSpan = struct { text: []u8, start: u32, end: u32 };
+
 /// The function of `setAccessTree`: adds the nodes of `w` to `out`, the
 /// window first. The list is in memory of `gpa`.
 pub const AccessTree = struct {
     ctx: *anyopaque,
     call: *const fn (ctx: *anyopaque, w: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(AccessNode)) void,
+    /// The node of the window `w` alone, with no walk of its widgets.
+    /// Null for a window that has no toplevel yet, or no more.
+    root: ?*const fn (ctx: *anyopaque, w: *Window) ?AccessNode = null,
     /// Does the main action of the node `id` of `w`: the press of a
-    /// button, a check box, or a radio button. False when the window has
+    /// button, a check box, a radio button, or a line of a menu. False when the window has
     /// no such node or the node has no action.
     act: ?*const fn (ctx: *anyopaque, w: *Window, id: u64) bool = null,
     /// The text value of the node `id` of `w`, in memory of `gpa`: the
     /// text of an entry, a combobox, or a spinbox. Null when the window
     /// has no such node or the node has no value.
     value: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, gpa: std.mem.Allocator) ?AccessValue = null,
+    /// The caret and the selection of the text of the node, or null for a
+    /// node with no text. It runs no script and copies no text.
+    edit: ?*const fn (ctx: *anyopaque, w: *Window, id: u64) ?AccessEdit = null,
+    /// The part `unit` at `at` of the text of the node, in memory of `gpa`.
+    /// Only `range` uses `end`.
+    span: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, unit: AccessUnit, at: u32, end: u32, gpa: std.mem.Allocator) ?AccessSpan = null,
     /// Sets the text value of the node. False for a node with no value
     /// and for a node that does not take a change.
     set_value: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, text: []const u8) bool = null,
@@ -854,6 +900,9 @@ pub const Platform = struct {
         target: *const fn (ptr: *anyopaque, w: *Window) Target,
         /// Sets the clock. Only a backend with a manual clock has it.
         setTimeUs: ?*const fn (ptr: *anyopaque, us: i64) void = null,
+        /// False when the clock stands until a script or a test moves it.
+        /// Null: the clock runs by itself.
+        clockRuns: ?*const fn (ptr: *anyopaque) bool = null,
         /// The clock of the timers of the loop, when it differs from
         /// `nowUs` after `setTimeUs` (ztk#2360). Null: the timers use
         /// `nowUs`.
@@ -1074,6 +1123,10 @@ pub const Platform = struct {
         /// The keyboard focus moved to the node `id` of a window. A backend
         /// tells the screen readers, which follow the focus.
         accessFocus: ?*const fn (ptr: *anyopaque, w: *Window, id: u64) void = null,
+        /// The nodes of a window can have changed: a frame laid out or
+        /// painted something, or a script set a text of a node. It comes
+        /// often, so a backend only takes a note of it.
+        accessChanged: ?*const fn (ptr: *anyopaque, w: *Window) void = null,
         /// Gives the screen readers a text to speak, from a live region
         /// of `w` or from `ztk::announce`, with the focus where it is.
         /// Polite waits for what the reader says now; assertive speaks
@@ -1297,6 +1350,9 @@ pub const Platform = struct {
     }
     pub fn announce(p: Platform, w: *Window, text: []const u8, politeness: Politeness) void {
         if (p.vtable.announce) |f| f(p.ptr, w, text, politeness);
+    }
+    pub fn accessChanged(p: Platform, w: *Window) void {
+        if (p.vtable.accessChanged) |f| f(p.ptr, w);
     }
     pub fn accessFocus(p: Platform, w: *Window, id: u64) void {
         if (p.vtable.accessFocus) |f| f(p.ptr, w, id);
@@ -1539,6 +1595,12 @@ pub const Platform = struct {
     }
     pub fn nowUs(p: Platform) i64 {
         return p.vtable.nowUs(p.ptr);
+    }
+    /// True when the clock runs by itself. With such a clock two frames
+    /// can still read the same microsecond.
+    pub fn clockRuns(p: Platform) bool {
+        const f = p.vtable.clockRuns orelse return true;
+        return f(p.ptr);
     }
     pub fn wait(p: Platform, timeout_us: ?i64) void {
         p.vtable.wait(p.ptr, timeout_us);

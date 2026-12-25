@@ -26,6 +26,7 @@ The path of the word "Hi" in a label:
 | Color emoji | `color.zig` |
 | Text on Windows, macOS, or iOS | `platform/dwrite.zig` or `platform/macos/coretext.zig`, behind `system.zig` |
 | The caret and the selection of an entry | `edit.zig` |
+| A picture with a texture of its own, or a texture that the program draws | `external.zig` |
 
 ## What to watch out for
 

@@ -385,6 +385,7 @@ fn outlineIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.R
         .smooth = style.corner_smooth,
         .step = style.corner_step,
         .opacity = style.opacity,
+        .outside = true,
     });
 }
 
@@ -684,13 +685,51 @@ pub fn underlineOf(w: *const Widget) i64 {
 /// (`-underline` of Tk), counted across the lines. A negative index
 /// draws no line.
 pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, style: *const Style, anchor: options.Anchor, justify: options.Justify, under: i64) !void {
+    return labelSized(w, b, r, text, textSize(w.app, text, style.font), style, anchor, justify, under);
+}
+
+/// The lines of text that can show in the clip of a Builder. A label with
+/// a long text in a view that scrolls has most of its lines outside, and
+/// a line that is not drawn is also not in the recording of the widget,
+/// so a replay is short too.
+const Shown = struct {
+    top: f32,
+    bottom: f32,
+    /// The room for ink outside the box of its line, and the room of one
+    /// more mark of a stack, in device pixels.
+    room: f32,
+    mark: f32,
+
+    /// Ink can leave the box of its line: a tall glyph of a fallback face,
+    /// or a `line-height` below the size of the font. So the room is four
+    /// times the larger of the two, and more for stacked marks.
+    fn of(b: *const scene.Builder, font: *const font_mod.Font, m: font_mod.Metrics) ?Shown {
+        // Each set of an animation needs the same quads (`App.paintStops`).
+        if (!b.cull) return null;
+        const em = @max(font.size, @as(f32, @floatFromInt(@max(m.line_height, m.ascent + m.descent)))) * b.scale;
+        return .{ .top = b.clip[1], .bottom = b.clip[1] + b.clip[3], .room = 4 * em, .mark = em };
+    }
+
+    /// True when no pixel of `line` can be in the clip. `y` is the top of
+    /// the line and `h` its height, in logical pixels.
+    fn misses(s: Shown, b: *const scene.Builder, line: []const u8, y: i32, h: i32) bool {
+        const y0 = @as(f32, @floatFromInt(y +| b.off.y)) * b.scale;
+        const y1 = y0 + @as(f32, @floatFromInt(h)) * b.scale;
+        const gap = @max(s.top - y1, y0 - s.bottom) - s.room;
+        if (gap <= 0) return false;
+        return gap > s.mark * @as(f32, @floatFromInt(shape.stackedMarks(line)));
+    }
+};
+
+/// `labelUnderline` for a caller that has the size of `text` (`textSize`).
+pub fn labelSized(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, text_size: geom.Size, style: *const Style, anchor: options.Anchor, justify: options.Justify, under: i64) !void {
     const app = w.app;
     if (text.len == 0 or r.w <= 0 or r.h <= 0) return;
     const win_scale: f32 = b.scale;
     const mfont = measureFont(app, style.font) orelse return;
     const pfont = try app.fonts.get(style.font, win_scale);
     const m = font_mod.Fonts.metrics(mfont);
-    var size = textSize(app, text, style.font);
+    var size = text_size;
     // With `text-overflow: ellipsis`, a line wider than the box ends with
     // an ellipsis in the box. The block of the text then has the width of
     // its widest line as shown, so the anchor and the justification place
@@ -720,6 +759,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
         .sw, .s, .se => by += r.h - size.h,
         .nw, .n, .ne => {},
     }
+    const shown = Shown.of(b, mfont, m);
     var i: i32 = 0;
     // The index of the first character of the line, for `under`.
     var first_char: i64 = 0;
@@ -728,6 +768,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
         const line_chars: i64 = @intCast(std.unicode.utf8CountCodepoints(whole) catch whole.len);
         defer first_char += line_chars + 1;
         if (whole.len == 0) continue;
+        if (shown) |s| if (s.misses(b, whole, by +| i *| m.line_height, m.line_height)) continue;
         const line = if (cut) fitLine(app, mfont, whole, r.w, &buf) else whole;
         const lw = lineWidth(app, mfont, line);
         const lx = bx + switch (justify) {
@@ -959,7 +1000,7 @@ pub fn styledBox(b: *scene.Builder, r: geom.Rect, style: *const Style) !void {
         var rr: [4]f32 = undefined;
         for (rad, 0..) |v, i| rr[i] = @max(v + @as(f32, @floatFromInt(grow)), 0);
         const ow = style.outline_width;
-        try b.box(.{ .x = r.x - grow, .y = r.y - grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{ .border = .{ ow, ow, ow, ow }, .border_color = style.outline_color, .radii = rr, .opacity = style.opacity });
+        try b.box(.{ .x = r.x - grow, .y = r.y - grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{ .border = .{ ow, ow, ow, ow }, .border_color = style.outline_color, .radii = rr, .opacity = style.opacity, .outside = true });
     }
 }
 

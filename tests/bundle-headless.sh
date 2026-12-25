@@ -88,7 +88,9 @@ if [ "$out" != "$want" ]; then
     exit 1
 fi
 # --desktop writes the desktop entry with the name of the program file.
-case "$("$ztk" bundle --help 2>&1)" in *--desktop*)
+# It is for a Linux target, and the target is this host: the help names
+# the flag on each system, so the check asks for the system (ztk#681).
+case "$(uname -s)" in Linux)
     "$ztk" bundle -o "$dir/notes" --desktop --name "My Notes" "$dir/app.tcl" 2>/dev/null
     grep -qx 'Exec=notes' "$dir/notes.desktop" && grep -qx 'Name=My Notes' "$dir/notes.desktop" || {
         echo "bundle-headless: notes.desktop is missing or wrong" >&2

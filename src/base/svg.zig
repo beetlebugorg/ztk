@@ -36,6 +36,7 @@
 
 const std = @import("std");
 const Image = @import("../render/renderer.zig").Image;
+const Budget = @import("budget.zig").Budget;
 
 pub const Options = struct {
     /// The factor of the size, as `-scale` of Tk.
@@ -46,7 +47,14 @@ pub const Options = struct {
     /// `-scaletoheight`: the other side keeps the shape.
     scale_to_width: ?u32 = null,
     scale_to_height: ?u32 = null,
+    /// The steps of the raster (`budget.zig`): a column of a sample line
+    /// is one, and an edge that a sample line crosses is `edge_steps`.
+    work: u64 = max_work,
 };
+
+/// Four shapes over the whole of the largest image: 2 to 5 seconds.
+pub const max_work: u64 = 4 << 30;
+const edge_steps = 8;
 
 /// The most pixels on each side of an image.
 pub const max_side = 8192;
@@ -188,6 +196,7 @@ const Raster = struct {
     rows: Cols = .{},
     /// The cover of one row of the polygons of `fill`, clear between rows.
     row: []f32,
+    budget: Budget,
     /// The rows that the dashes of the image have used (`max_dash_rows`).
     dash_rows: usize = 0,
     /// The edges of the polygons of `fill`, and those that the sample
@@ -303,6 +312,7 @@ const Raster = struct {
         var y = ya;
         while (y < yb) : (y += 1) {
             var cols: Cols = .{};
+            var crossed: u64 = 0;
             for (0..lines) |k| {
                 const sy = @as(f32, @floatFromInt(y)) + (@as(f32, @floatFromInt(k)) + 0.5) / lines;
                 while (next < r.edges.items.len and r.edges.items[next].lo.y <= sy) : (next += 1) try r.live.append(gpa, r.edges.items[next]);
@@ -315,6 +325,7 @@ const Raster = struct {
                     live += 1;
                 }
                 r.live.items.len = live;
+                crossed += live;
                 order(r.live.items);
                 var wind: i32 = 0;
                 for (r.live.items, 0..) |c, n| {
@@ -323,6 +334,7 @@ const Raster = struct {
                     if (in and n + 1 < live) r.span(&cols, c.x, r.live.items[n + 1].x);
                 }
             }
+            try r.budget.spend(crossed * edge_steps + lines * (cols.hi -| cols.lo));
             if (cols.lo >= cols.hi) continue;
             const part = r.row[cols.lo..cols.hi];
             for (r.cov[y * r.w + cols.lo ..][0..part.len], part) |*c, v| c.* = @max(c.*, @min(v, 1));
@@ -1428,7 +1440,7 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, opts: Options) Error!Im
     const row = try gpa.alloc(f32, w);
     defer gpa.free(row);
     @memset(row, 0);
-    var r: Raster = .{ .w = w, .h = h, .px = px, .cov = cov, .spans = spans, .row = row };
+    var r: Raster = .{ .w = w, .h = h, .px = px, .cov = cov, .spans = spans, .row = row, .budget = .{ .left = opts.work } };
     defer r.deinit(gpa);
 
     var top = styleOf(.{}, &attrs);

@@ -233,6 +233,46 @@ test "focus: the outline of an entry flush with its frames shows on each side" {
     try t.expectEqualSlices(u8, &rgb(&h, 3, cmid), &rgb(&h, cx - 1, cmid));
 }
 
+test "focus: an outline shows over a neighbor and stays below a widget that lies above (#2571)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const red = [3]u8{ 255, 0, 0 };
+    const green = [3]u8{ 0, 255, 0 };
+    const blue = [3]u8{ 0, 0, 255 };
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    Frame.ring { outline: 6px solid #ff0000; }
+        \\    Frame.next { background: #00ff00; }
+        \\    Frame.panel { background: #0000ff; }
+        \\}
+        \\wm geometry . 200x100
+        \\foreach c {ring next panel} { frame .$c -width 40 -height 40; ztk::class .$c add $c }
+        \\place .ring -x 40 -y 30 -width 40 -height 40
+        \\place .next -x 80 -y 30 -width 40 -height 40
+        \\place .panel -x 60 -y 0 -width 140 -height 50
+        \\raise .panel; update
+    );
+    try h.update();
+    // The panel covers the upper half of the ring at its right side, and
+    // the neighbor does not cover the lower half.
+    try t.expectEqualSlices(u8, &blue, &rgb(&h, 82, 40));
+    try t.expectEqualSlices(u8, &red, &rgb(&h, 82, 60));
+    try t.expectEqualSlices(u8, &green, &rgb(&h, 100, 60));
+    try t.expectEqualSlices(u8, &red, &rgb(&h, 37, 40));
+    // The ring lies above a panel below it.
+    _ = try h.eval("lower .panel; update");
+    try h.update();
+    try t.expectEqualSlices(u8, &red, &rgb(&h, 82, 40));
+    // A panel of `place` over widgets of another manager lies above them,
+    // also where it covers the ring and not the box.
+    _ = try h.eval("place forget .ring; place forget .next; grid .ring .next -pady 30; raise .panel; update; place .panel -x [expr {[winfo x .ring] + 42}] -y 0 -width 140 -height 50; update");
+    try h.update();
+    const edge = try num(&h, "expr {[winfo rootx .ring] + 43}");
+    try t.expectEqualSlices(u8, &blue, &rgb(&h, edge, 40));
+    try t.expectEqualSlices(u8, &red, &rgb(&h, edge, 60));
+}
+
 test "focus: the toplevel gets the focus of a destroyed widget, and an option can be short (#699)" {
     var h: Harness = undefined;
     try h.init();

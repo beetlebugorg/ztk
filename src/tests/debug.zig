@@ -68,6 +68,40 @@ test "debug: no record while off, default, style, and variable sources" {
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::debug why .nope"));
 }
 
+test "debug: the accessible nodes of a window and of a widget (ztk#770)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .f
+        \\button .f.ok -text OK
+        \\checkbutton .f.c -text Wrap -state disabled
+        \\ttk::scale .s -from 0 -to 10 -value 4
+        \\entry .p -show *
+        \\ztk::accessible .f.ok -name "Save the file" -description "Writes it"
+        \\pack .f .s .p
+        \\pack .f.ok .f.c
+        \\proc of {nodes w} { foreach n $nodes { if {[dict get $n widget] eq $w} { return $n } }; error "no node of $w" }
+        \\set all [ztk::debug access]
+        \\set some [ztk::debug access .f]
+    );
+    // The window is first. The parent of a node is its place in the list.
+    try t.expectEqualStrings("window . -1", try h.eval("set n [lindex $all 0]; list [dict get $n role] [dict get $n widget] [dict get $n parent]"));
+    try t.expectEqualStrings("button {Save the file} {Writes it} {} .f", try h.eval("set n [of $all .f.ok]; list [dict get $n role] [dict get $n name] [dict get $n description] [dict get $n state] [dict get [lindex $all [dict get $n parent]] widget]"));
+    try t.expectEqualStrings("disabled", try h.eval("dict get [of $all .f.c] state"));
+    try t.expectEqualStrings("password", try h.eval("dict get [of $all .p] state"));
+    try t.expectEqualStrings("4.0 0.0 10.0", try h.eval("lrange [dict get [of $all .s] range] 0 2"));
+    try t.expectEqualStrings("1", try h.eval("expr {[lrange [dict get [of $all .s] box] 2 3] eq [list [winfo width .s] [winfo height .s]]}"));
+    // Of a widget: only it and what is below it, with parents of this list.
+    try t.expectEqualStrings("{.f -1} {.f.ok 0} {.f.c 0}", try h.eval("lmap n $some { list [dict get $n widget] [dict get $n parent] }"));
+    // A drawn menu and its lines are in the list of its window while it is open.
+    try t.expectEqualStrings("{{popup menu} {}} {{menu item} Copy}", try h.eval("menu .m -tearoff 0; .m add command -label Copy; tk_popup .m 5 5; update; set r [lmap n [ztk::debug access] { if {[dict get $n widget] ne {.m}} continue; list [dict get $n role] [dict get $n name] }]; .m unpost; set r"));
+    // No node has an empty path. A widget that is not on the screen has no node.
+    try t.expectEqualStrings("0 0", try h.eval("tk_popup .m 5 5; update; set n 0; foreach x [ztk::debug access] { if {[dict get $x widget] eq {}} { incr n } }; .m unpost; button .off; list $n [llength [ztk::debug access .off]]"));
+    try t.expectEqualStrings("bad window path name \".no\"", try h.evalError("ztk::debug access .no"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::debug access ?pathName?\"", try h.evalError("ztk::debug access . x"));
+}
+
 test "debug: the geometry chain" {
     var h: Harness = undefined;
     try h.init();

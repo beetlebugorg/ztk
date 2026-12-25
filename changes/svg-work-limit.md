@@ -1,0 +1,1 @@
+- **An SVG that asks for too much work is an error, and no longer holds the program.** A file of some KB could take many seconds or not end, in `image create photo` and in `CANVAS svg import`. The limit of a photo is about four layers over a whole image of 8,192 by 8,192 pixels, or 16 layers at 4,096 by 4,096.

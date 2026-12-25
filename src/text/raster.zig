@@ -37,10 +37,17 @@ pub const Bitmap = struct {
 
 const Pt = struct { x: f32, y: f32 };
 
+/// The most pieces of lines of one glyph: a line has a piece in each row
+/// that it crosses. A glyph of a few hundred points at the largest size
+/// has less than a million. A font of a stranger can have 16,384 points
+/// that each cross 4,096 rows.
+const max_pieces = 8 << 20;
+
 const Acc = struct {
     w: usize,
     h: usize,
     a: []f32,
+    pieces: usize = 0,
 
     /// Adds `dy` (signed) at column position x within row y.
     fn cell(acc: *Acc, y: usize, i: i64, dy: f32, frac: f32) void {
@@ -86,6 +93,8 @@ const Acc = struct {
         const y_end = @min(b.y, @as(f32, @floatFromInt(acc.h)));
         if (y_end <= y_start) return;
         var row: usize = @intFromFloat(@floor(y_start));
+        acc.pieces += @as(usize, @intFromFloat(@ceil(y_end))) - row;
+        if (acc.pieces > max_pieces) return;
         while (@as(f32, @floatFromInt(row)) < y_end and row < acc.h) : (row += 1) {
             const top = @max(y_start, @as(f32, @floatFromInt(row)));
             const bot = @min(y_end, @as(f32, @floatFromInt(row + 1)));
@@ -218,6 +227,7 @@ pub fn rasterizeXf(gpa: std.mem.Allocator, o: ttf.Outline, xf: Xf) !Bitmap {
         if (pending) |c| flatten(&acc, cur, c, first) else acc.line(cur, first);
     }
 
+    if (acc.pieces > max_pieces) return error.GlyphTooLarge;
     const pixels = try gpa.alloc(u8, w * h);
     var y: usize = 0;
     while (y < h) : (y += 1) {

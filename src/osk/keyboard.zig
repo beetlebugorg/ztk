@@ -58,6 +58,7 @@ const event = @import("../base/event.zig");
 const geom = @import("../base/geom.zig");
 const keysym = @import("../base/keysym.zig");
 const paint = @import("../paint.zig");
+const shape = @import("../text/shape.zig");
 const scene = @import("../scene.zig");
 const layouts = @import("layouts.zig");
 const hangul_mod = @import("hangul.zig");
@@ -73,10 +74,19 @@ pub const Mode = enum { auto, on, off };
 pub const Form = enum { phone, @"phone-landscape", tablet, @"tablet-landscape" };
 
 /// The page of keys.
-pub const Page = enum { letters, @"123", @"#+=", digits };
+pub const Page = enum { letters, @"123", @"#+=", digits, position };
 
 /// The kind of text of a field: `ztk::keyboard field W -inputtype T`.
-pub const Field = enum { text, number, email, url };
+pub const Field = enum { text, number, email, url, position };
+
+/// The page that shows first in a field of the kind `f`.
+fn firstPage(f: Field) Page {
+    return switch (f) {
+        .number => .digits,
+        .position => .position,
+        else => .letters,
+    };
+}
 
 /// The height of a key and the room between keys of a form, in logical
 /// pixels, and the count of rows of its letters.
@@ -188,6 +198,8 @@ pub const State = struct {
     max_width: i32 = 0,
     /// `-anchor`: where a narrower keyboard sits.
     anchor: Anchor = .center,
+    /// The hash of the path of the last field with the focus.
+    field_id: u64 = 0,
     /// The kind of the field with the focus, and the kinds that
     /// `ztk::keyboard field` set.
     field: Field = .text,
@@ -480,12 +492,14 @@ fn rowsOf(app: *App, f: Form, buf: *[8][]const u8) []const []const u8 {
             break :blk .{ if (s.shifted) l.shift else l.base, switch (s.field) {
                 .email => layouts.bottom_email,
                 .url => layouts.bottom_url,
+                .position => layouts.bottom_position_letters,
                 else => layouts.bottom,
             } };
         },
         .@"123" => .{ &layouts.numbers, layouts.bottom_pages },
         .@"#+=" => .{ &layouts.symbols, layouts.bottom_pages },
         .digits => .{ &layouts.digits, layouts.bottom_digits },
+        .position => .{ &layouts.position, layouts.bottom_position },
     };
     for (page) |r| {
         if (n == buf.len - 1) break;
@@ -529,6 +543,10 @@ pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
         while (it.next()) |word| {
             if (n == max_keys) break;
             const k = layouts.parse(word);
+            // With no other language the space bar takes the room of the
+            // globe key (ztk#2580).
+            if (k == .globe and nextLayout(app) == null) continue;
+            if (k == .emoji and !hasEmoji(app)) continue;
             out[n] = .{ .key = k, .r = .{ .x = 0, .y = 0, .w = 0, .h = kh } };
             total += weight(k);
             n += 1;
@@ -557,6 +575,16 @@ pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
         }
     }
     return out[0..n];
+}
+
+/// False on a system whose fonts have no emoji: the key and the picker
+/// would show empty boxes. With no fonts of the system to search, as in
+/// the headless backend, the key stays.
+fn hasEmoji(app: *App) bool {
+    if (app.fonts.finder == null) return true;
+    const font = app.fonts.get(.{}, 1) catch return true;
+    // The thumb and not a face: DejaVu Sans has the faces and few others.
+    return shape.has(font, 0x1f44d);
 }
 
 fn isLetters(app: *App) bool {
@@ -762,9 +790,16 @@ pub fn focus(app: *App, win: *plat.Window, on: bool, field: ?*Widget) void {
         if (!enabled(app)) return;
         const s = &app.osk;
         const kind = if (field) |w| fieldOf(app, w) else .text;
-        if (kind != s.field or (kind == .number) != (s.page == .digits)) {
+        // A person can go to another page, such as the signs. The next
+        // time that the keyboard opens it has the first page of the field
+        // again, and so has the next field: who ends a text with a sign does
+        // not begin the next one with the signs.
+        const id = if (field) |w| std.hash.Wyhash.hash(0, w.path) else 0;
+        const again = !s.visible or id != s.field_id;
+        s.field_id = id;
+        if (again or kind != s.field or (kind == .number) != (s.page == .digits)) {
             s.field = kind;
-            s.page = if (kind == .number) .digits else .letters;
+            s.page = firstPage(kind);
             s.press = null;
             if (s.visible) if (app.topOfWindow(win)) |top| invalidate(top);
         }
@@ -962,34 +997,39 @@ fn typeText(app: *App, win: *plat.Window, text: []const u8) void {
     if (!s.caps) s.shifted = false;
 }
 
+/// The layout that the globe key goes to: the next one of `-languages`
+/// that is not the layout in use, or null.
+fn nextLayout(app: *App) ?*const layouts.Layout {
+    const langs = app.osk.langs.items;
+    if (langs.len < 2) return null;
+    const cur = current(app);
+    var i: usize = 0;
+    while (i < langs.len and layouts.find(langs[i]) != cur) i += 1;
+    for (1..langs.len + 1) |step| {
+        const l = layouts.find(langs[(i + step) % langs.len]) orelse continue;
+        if (l != cur) return l;
+    }
+    return null;
+}
+
 fn nextLanguage(app: *App) void {
     const s = &app.osk;
     s.shifted = false;
     s.dead = null;
     s.hangul = .{};
     s.reading_n = 0;
-    if (s.langs.items.len < 2) return;
-    const cur = current(app);
-    var i: usize = 0;
-    while (i < s.langs.items.len) : (i += 1) {
-        const l = layouts.find(s.langs.items[i]) orelse continue;
-        if (l == cur) break;
-    }
-    var step: usize = 1;
-    while (step <= s.langs.items.len) : (step += 1) {
-        const name = s.langs.items[(i + step) % s.langs.items.len];
-        if (layouts.find(name)) |l| {
-            s.cur = l;
-            return;
-        }
-    }
+    if (nextLayout(app)) |l| s.cur = l;
 }
 
 fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
     const s = &app.osk;
     switch (k) {
         .text => |t| typeText(app, win, t),
-        .dead => |d| s.dead = d,
+        .dead => |d| {
+            s.dead = d;
+            // One shift is for one key; caps lock keeps it.
+            if (!s.caps) s.shifted = false;
+        },
         .shift => tapShift(app),
         .backspace => deleteBack(app, win, 1),
         .@"return" => {
@@ -1004,7 +1044,8 @@ fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
         .space => typeText(app, win, " "),
         .globe => nextLanguage(app),
         .emoji => s.emoji.show(),
-        .symbols, .numbers => setPage(app, .@"123"),
+        .symbols => setPage(app, if (s.field == .position) .position else .@"123"),
+        .numbers => setPage(app, .@"123"),
         .more => setPage(app, .@"#+="),
         .abc => setPage(app, .letters),
     }
@@ -1055,6 +1096,13 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
             // Beside a narrower keyboard the touch goes to the app.
             const sp = kbSpan(app, w);
             if (x < @as(f32, @floatFromInt(sp.x0)) or x >= @as(f32, @floatFromInt(sp.x0 + sp.w))) return false;
+            // Two thumbs: the next finger comes down before the last one
+            // is up. The key of the last one is typed now, as at its
+            // lift, and is not lost.
+            if (s.press) |p| if (p.id != id) {
+                _ = touch(app, top, p.id, .ended, p.x, p.y);
+                return touch(app, top, id, phase, x, y);
+            };
             s.press = null;
             if (s.reading_n > 0) {
                 var cb: [256]u8 = undefined;
@@ -1595,10 +1643,10 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         return str(it, levelName(s));
     }
     if (eq(u8, sub, "page")) {
-        if (argv.len > 3) return it.wrongArgs("ztk::keyboard page ?letters|123|#+=|digits?");
+        if (argv.len > 3) return it.wrongArgs("ztk::keyboard page ?letters|123|#+=|digits|position?");
         if (argv.len == 3) {
             const v = try it.str(argv[2]);
-            setPage(app, std.meta.stringToEnum(Page, v) orelse return it.fail("bad page \"{s}\": must be letters, 123, #+=, or digits", .{v}));
+            setPage(app, std.meta.stringToEnum(Page, v) orelse return it.fail("bad page \"{s}\": must be letters, 123, #+=, digits, or position", .{v}));
             refresh(app);
         }
         return str(it, @tagName(s.page));
@@ -1673,7 +1721,7 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         if (argv.len == 5) {
             if (!eq(u8, try it.str(argv[3]), "-inputtype")) return it.fail("bad option \"{s}\": must be -inputtype", .{try it.str(argv[3])});
             const v = try it.str(argv[4]);
-            const kind = std.meta.stringToEnum(Field, v) orelse return it.fail("bad input type \"{s}\": must be text, number, email, or url", .{v});
+            const kind = std.meta.stringToEnum(Field, v) orelse return it.fail("bad input type \"{s}\": must be text, number, email, url, or position", .{v});
             try setField(app, w.path, kind);
         }
         return str(it, @tagName(fieldOf(app, w)));

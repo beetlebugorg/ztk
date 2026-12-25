@@ -73,3 +73,7 @@ c515c2468ba5aa839f362214c94f35edeeb985d7 land/workshop-art-ship
 675cb83ab974213f9c38756ff089caa54c08fdf5 land/train-w2-3
 a947ac91668fc0cb0578721566ce5b1269dc7fa9 land/2529-svg-stroke
 906ee6143b8d6cfdd3ae3bc250f2deba3ce2ab39 land/2503-text-trees
+# 2026-12-25: on main by the subject of each commit (a rebase or a train).
+c7c76bf4e650d5ce87e63139f81030c91fdf172e land/1851-win32-rows
+cbc88ac00d999bb12702d91de996299082aac8f2 land/2566-width-rule-one-resize-late
+ee428c307d267eed7eb93fa9238790d8b2e2d23c land/the-texture-of-a-program

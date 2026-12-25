@@ -30,7 +30,7 @@ command canvas {
 
         ### Indices
 
-        A text item has an index for each character, and a line or a polygon has one for each coordinate. An index is a number from 0, `end` (after the last), `insert` (the insertion cursor of a text), `sel.first` and `sel.last` (the selection of a text), or `@X,Y` (the character or the coordinate nearest to that point of the canvas). With Tcl 9.1 an index of a text can also be an expression such as `end-1` or `2+3`. `index`, `insert`, `dchars`, `rchars`, `icursor`, and `select` take an index.
+        A text item has an index for each character, and a line, a polygon, or a `path` has one for each coordinate. An index is a number from 0, `end` (after the last), `insert` (the insertion cursor of a text), `sel.first` and `sel.last` (the selection of a text), or `@X,Y` (the character or the coordinate nearest to that point of the canvas). With Tcl 9.1 an index of a text can also be an expression such as `end-1` or `2+3`. `index`, `insert`, `dchars`, `rchars`, `icursor`, and `select` take an index.
 
         ### Dash patterns
 
@@ -757,7 +757,7 @@ command canvas {
             - `image`: one point. `-image` and `-anchor`.
             - `bitmap`: one point. `-bitmap`, `-foreground`, `-background`, and `-anchor`.
             - `window`: one point. `-window` for a child widget of the canvas, `-width`, `-height`, and `-anchor`.
-            - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data, and `itemcget -d` gives the data after a `move` or a `scale`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
+            - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data: the control points and the end points of its curves, and only the end point of an arc. `itemcget -d` gives the data after a `move`, a `scale`, a `rotate`, or an `insert`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
             - `picture`, a type of ztk: one point. `-picture`, the name of a picture of `ztk::draw`. The picture draws with its point 0 0 at the point of the item. The picture keeps its triangles, so a move, a scroll, or a `-transform` of the item makes no new triangles. The box of the item is the box of the picture. A change of the picture shows at the next frame.
 
             Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`, a number of 1 or more, default 10: a corner with the join `miter` whose point is longer than this number times the width of the outline is cut off, as with `bevel`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity`, `-fillopacity`, and `-spans`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
@@ -822,9 +822,11 @@ command canvas {
 
     subcommand dchars {
         synopsis {PATHNAME dchars TAGORID FIRST ?LAST?}
-        summary {Deletes characters of a text item, or points of a line or a polygon.}
+        summary {Deletes characters of a text item, or points of a line, a polygon, or a path.}
         description {
             For a text item, deletes the characters from the index FIRST to the index LAST, both included. For a line or a polygon, deletes the coordinates from FIRST to LAST, where each number is one coordinate. With no LAST, deletes one character or one coordinate.
+
+            For a `path`, FIRST and LAST name points as for a polygon. A segment that loses its end point goes away. A cubic curve that loses one control point becomes a quadratic curve, and a curve that loses each control point becomes a line. A subpath that loses its start begins at the end of its next segment.
         }
         returns {An empty string.}
         see {{canvas insert} {canvas index}}
@@ -1306,7 +1308,7 @@ command canvas {
     }
     subcommand imove {
         synopsis {PATHNAME imove TAGORID INDEX X Y}
-        summary {Moves one point of a line or a polygon.}
+        summary {Moves one point of a line, a polygon, or a path.}
         description {
             Moves one point of each item of TAGORID to X,Y. INDEX counts the coordinates, as in `index`, and the point that holds the coordinate at INDEX moves. The other points stay.
         }
@@ -1323,9 +1325,9 @@ command canvas {
 
     subcommand index {
         synopsis {PATHNAME index TAGORID INDEX}
-        summary {Gives the number of a place in a text item, or of a coordinate of a line or a polygon.}
+        summary {Gives the number of a place in a text item, or of a coordinate of a line, a polygon, or a path.}
         description {
-            For a text item, INDEX is a number, `end`, `insert`, `sel.first`, `sel.last`, or `@X,Y`. For a line or a polygon, the index counts the coordinates, and `end` is the count of the coordinates.
+            For a text item, INDEX is a number, `end`, `insert`, `sel.first`, `sel.last`, or `@X,Y`. For a line, a polygon, or a `path`, the index counts the coordinates, and `end` is the count of the coordinates.
         }
         returns {An integer.}
         see {{canvas icursor} {canvas dchars}}
@@ -1340,9 +1342,11 @@ command canvas {
 
     subcommand insert {
         synopsis {PATHNAME insert TAGORID INDEX TEXT}
-        summary {Inserts text into a text item, or points into a line or a polygon.}
+        summary {Inserts text into a text item, or points into a line, a polygon, or a path.}
         description {
             For a text item, puts TEXT before the character at INDEX. For a line or a polygon, TEXT is a list of coordinates, and the coordinates go before the coordinate at INDEX.
+
+            For a `path`, each new point is the end of a line. The lines go before the segment that has the point at INDEX, so a point in the middle of a curve puts them before the curve. At the start of a subpath, the first new point is the new start. At `end`, the lines go before the last close of the path.
         }
         returns {An empty string.}
         see {{canvas dchars} {canvas rchars}}
@@ -1777,9 +1781,9 @@ command canvas {
 
     subcommand rchars {
         synopsis {PATHNAME rchars TAGORID FIRST LAST TEXT}
-        summary {Replaces characters of a text item, or coordinates of a line or a polygon.}
+        summary {Replaces characters of a text item, or coordinates of a line, a polygon, or a path.}
         description {
-            Replaces the characters or the coordinates from FIRST to LAST, both included, with TEXT. For a line or a polygon, TEXT is a list of coordinates.
+            Replaces the characters or the coordinates from FIRST to LAST, both included, with TEXT. For a line, a polygon, or a `path`, TEXT is a list of coordinates.
         }
         returns {An empty string.}
         see {{canvas dchars} {canvas insert}}

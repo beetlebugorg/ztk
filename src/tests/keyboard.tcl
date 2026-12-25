@@ -66,6 +66,21 @@ foreach k [ztk::keyboard keys] {
 }
 ok shift-level {[ztk::keyboard level] eq "shift"}
 
+# Two thumbs: the second key comes down before the first one is up, and
+# each key types its letter, in the order of the presses.
+ztk::keyboard level base
+.e delete 0 end
+proc keyOf {t} { foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq $t} { return [center $k] } } }
+lassign [keyOf h] hx hy
+lassign [keyOf i] ix iy
+ztk::inject . touch down 1 $hx $hy
+ztk::inject . touch down 2 $ix $iy
+ztk::inject . touch up 1 $hx $hy
+ztk::inject . touch up 2 $ix $iy
+update
+ok two-thumbs {[.e get] eq "hi"}
+.e delete 0 end
+
 # A dead key and the next letter.
 ztk::keyboard language fr
 ztk::keyboard level base
@@ -73,6 +88,41 @@ ztk::keyboard level base
 foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "dead"} { tap {*}[center $k]; break } }
 foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "e"} { tap {*}[center $k]; break } }
 ok dead-key {[.e get] eq "ê"}
+# The dead key joins with a capital too (ztk#2579).
+ztk::keyboard language es
+ztk::keyboard level base
+.e delete 0 end
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "dead"} { tap {*}[center $k]; break } }
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "shift"} { tap {*}[center $k]; break } }
+foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "E"} { tap {*}[center $k]; break } }
+ok dead-key-capital {[.e get] eq "É"}
+# The shift of one letter ends with the dead key ¨ of the shift level, and
+# caps lock stays (ztk#2579).
+foreach {taps letter want} {1 u ü 2 U Ü} {
+    ztk::keyboard level base
+    .e delete 0 end
+    ztk::clock set [expr {[ztk::clock get] + 1000}]
+    for {set i 0} {$i < $taps} {incr i} {
+        foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "shift"} { tap {*}[center $k]; break } }
+    }
+    foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "¨"} { tap {*}[center $k]; break } }
+    foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq $letter} { tap {*}[center $k]; break } }
+    ok "dead-key-shift $want" {[.e get] eq $want}
+}
+ztk::keyboard level base
+
+# The globe key is there only with another language to go to, and the
+# space bar takes its room (ztk#2580).
+proc widthOf {kind} { foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq $kind} { return [lindex $k 4] } }; return 0 }
+ztk::keyboard configure -languages {fr de}
+set narrow [widthOf space]
+ok globe-two {[widthOf globe] > 0}
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "globe"} { tap {*}[center $k]; break } }
+ok globe-next {[ztk::keyboard language] eq "de"}
+foreach list {fr {fr fr} {en-US en_AU}} {
+    ztk::keyboard configure -languages $list
+    ok "globe-one $list" {[widthOf globe] == 0 && [widthOf space] > $narrow}
+}
 
 proc tapText {t} { foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "text" && [lindex $k 1] eq $t} { tap {*}[center $k]; return } } }
 
@@ -151,6 +201,25 @@ lassign [lindex $vs 0] vt vx vy vw vh
 ztk::inject . touch up 1 [expr {$vx + $vw/2}] [expr {$vy + $vh/2}]
 update
 ok long-press {[.e get] eq "é"}
+
+# A long press on a capital types the capital with its accent (ztk#2579).
+ztk::keyboard language es
+ztk::keyboard level shift
+.e delete 0 end
+foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "A"} { set ek $k; break } }
+lassign [center $ek] cx cy
+ztk::inject . touch down 1 $cx $cy
+ztk::clock set [expr {[ztk::clock get] + 600}]
+ztk::inject . touch move 1 $cx [expr {$cy - 1}]
+update
+set vs [ztk::keyboard variants]
+if {[llength $vs]} {
+    lassign [lindex $vs 0] vt vx vy vw vh
+    ztk::inject . touch up 1 [expr {$vx + $vw/2}] [expr {$vy + $vh/2}]
+} else { ztk::inject . touch up 1 2 2 }
+update
+ok long-press-capital {[.e get] eq "Á"}
+ztk::keyboard language en-US
 
 # The forms of ztk#2429 follow the size of the window.
 proc form {} { dict get [ztk::keyboard state] form }
@@ -259,6 +328,69 @@ update
 ok field-url {[lsearch -index 1 [ztk::keyboard keys] .com] >= 0}
 tapText .com
 ok url-com {[.url get] eq ".com"}
+# A position: the digits, the directions, the marks, and a space on one page.
+entry .pos
+pack .pos -side top
+ztk::keyboard field .pos -inputtype position
+focus -force .pos
+update
+ok field-position {[ztk::keyboard page] eq "position" && [dict get [ztk::keyboard state] field] eq "position"}
+foreach t [split "38°58.3'N, -76\"" ""] {
+    if {$t eq " "} { tapKind space } else { tapText $t }
+}
+ok position-type {[.pos get] eq "38°58.3'N, -76\""}
+tapKind backspace
+ok position-back {[.pos get] eq "38°58.3'N, -76"}
+tapKind abc
+ok position-letters {[ztk::keyboard page] eq "letters" && [lsearch -index 0 [ztk::keyboard keys] emoji] < 0}
+tapKind symbols
+ok position-page {[ztk::keyboard page] eq "position"}
+tapKind abc
+focus .b
+update
+focus -force .pos
+update
+ok position-again {[ztk::keyboard page] eq "position"}
+tapKind abc
+entry .pos2
+pack .pos2 -side top
+ztk::keyboard field .pos2 -inputtype position
+focus -force .pos2
+update
+ok position-next {[ztk::keyboard page] eq "position"}
+# The next text field begins with the letters, with the keyboard up and after
+# a hide (#2583).
+entry .t1
+entry .t2
+pack .t1 .t2 -side top
+foreach hide {0 1} {
+    focus -force .t1
+    update
+    if {[ztk::keyboard page] eq "letters"} { tapKind symbols; tapKind numbers }
+    ok next-field-setup-$hide {[ztk::keyboard page] eq "123"}
+    if {$hide} { focus .; update; ztk::keyboard hide; update }
+    focus -force .t2
+    update
+    ok next-field-letters-$hide {[ztk::keyboard page] eq "letters"}
+}
+# The same field keeps its page while the keyboard is up.
+tapKind symbols
+set kept [ztk::keyboard page]
+focus -force .t2
+update
+ok same-field-keeps-page {[ztk::keyboard page] eq $kept && $kept ne "letters"}
+destroy .t1 .t2
+focus -force .pos2
+update
+foreach size {390x844 844x390 800x480} {
+    wm geometry . $size
+    update
+    ok "position-size $size" {[tcl::mathfunc::min {*}[lmap k [ztk::keyboard keys] {lindex $k 5}]] >= 48}
+}
+wm geometry . 800x480
+focus -force .e
+update
+ok position-left {[ztk::keyboard page] eq "letters"}
 ok field-query {[ztk::keyboard field .url] eq "url" && [ztk::keyboard field .e] eq "text"}
 ok bad-form {[catch {ztk::keyboard configure -form watch} m] && $m eq {bad form "watch": must be auto, phone, phone-landscape, tablet, or tablet-landscape}}
 ztk::keyboard configure -form phone

@@ -58,7 +58,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 
 ### Windows
 
-- `tk windowingsystem` gives `ztk`, so a script that tests for `x11`, `win32`, or `aqua` gets none of them. The flag `--windowingsystem NAME` of the `ztk` program gives the name that such an app needs ([Install](install.md)). libztk, the library for Python's tkinter ([Python tkinter](python-tkinter.md)), gives `x11` on Linux.
+- `tk windowingsystem` gives `win32` on Windows, `aqua` on macOS, and `x11` on every other system, also with Wayland, iOS, Android, and the web. [`ztk::platform`](commands/platform.md) gives the real backend. The flag `--windowingsystem NAME` of the `ztk` program gives another name ([Install](install.md)).
 - `winfo rootx` and `rooty` of a widget in a second toplevel count from the corner of its own window on Wayland, because a Wayland program does not know the position of its windows. For the same reason, `winfo x`, `winfo y`, `winfo geometry`, and `%x` and `%y` of `<Configure>` give a toplevel on Wayland the position of the last `wm geometry`, or 0 with none.
 - `grab -global` acts as a local grab, and `grab status` reports `global`. As in Tk, a window that is not on the screen gives `grab failed: window not viewable`.
 - `focus W` without `-force`, for a widget in another toplevel of an app that has the keyboard, moves the focus of ztk and its FocusIn and FocusOut, but the keyboard of the system stays on the window that had it. Tk on X11 moves the keyboard to the other toplevel. `focus -force` moves it on each backend.
@@ -147,7 +147,7 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - `ztk::game`, the loop, the actions, the random numbers, the fit, and the saves of a 2D game ([Games: the loop and actions](game-loop.md)).
 - `ztk::snapshot`, `ztk::tree`, and `ztk::inject` for tests and agents ([For agents](agents.md)), and `ztk::debug` with the Inspect panel and its Probe tab on the site ([Debugging](debugging.md)).
 - The platform commands: `ztk::dnd`, `ztk::tray`, `ztk::taskbar`, `ztk::recent`, `ztk::hotkey`, `ztk::win::*`, and `ztk::mac::*`.
-- The canvas item type `path` with the path data of SVG and `-fillrule`, and the widget command `path` with `data`, `flatten`, `reverse`, `point`, `outline`, `fromtext`, and the boolean operations `unite`, `subtract`, `intersect`, and `exclude`.
+- The canvas item type `path` with the path data of SVG and `-fillrule`, and the widget command `path` with `data`, `flatten`, `reverse`, `point`, `outline`, `fromtext`, and the boolean operations `unite`, `subtract`, `intersect`, and `exclude`. `coords`, `move`, `scale`, `rotate`, `index`, `insert`, `dchars`, `rchars`, `imove`, and `postscript` work on a `path` too.
 - The canvas widget command `paint` for linear, radial, and conic gradients and patterns, and the item options `-fills`, `-strokes`, `-opacity`, `-fillopacity`, `-strokeopacity`, and `-miterlimit`.
 - The canvas option `-transform` on each item type but a window, and the widget command `transform`, with `translate`, `rotate`, `scale`, `skew`, `map`, and `unmap`. The full list of `itemconfigure` has `-transform` only after a script sets it.
 - The canvas option `-spans` of a text item: parts of the text with a font, a color, an underline, and a base line of their own. `insert` and `dchars` move the spans with the text. The full list of `itemconfigure` has it only after a script sets it.

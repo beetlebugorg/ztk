@@ -1448,6 +1448,18 @@ pub fn build(b: *std.Build) void {
     }) });
     b.step("test-pointer", "Build the virtual pointer of the Wayland drag test").dependOn(&b.addInstallArtifact(test_pointer, .{}).step);
 
+    // The long run of the damaged pictures and fonts (tools/damaged.zig).
+    const damaged = b.addExecutable(.{ .name = "ztk-damaged", .use_llvm = main_ztk.use_llvm, .use_lld = main_ztk.use_lld, .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/damaged.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{ .name = "ztk", .module = main_ztk.ztk }},
+    }) });
+    const damaged_run = b.addRunArtifact(damaged);
+    damaged_run.addPassthruArgs();
+    b.step("damaged", "Read damaged pictures and fonts, one process for each file: zig build damaged -- --seeds 100").dependOn(&damaged_run.step);
+
     // The unit tests. `-Dtest-area` and `-Dtest-group` select the files of
     // the tests with the filters of the compiler, so the tests of the
     // other files do not compile. `-Dtest-fast` has a ztk module of its

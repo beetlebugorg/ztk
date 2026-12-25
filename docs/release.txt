@@ -1,0 +1,2 @@
+ZTK_VERSION=1.0.0-beta.29
+ZTCL_VERSION=1.0.0-beta.29

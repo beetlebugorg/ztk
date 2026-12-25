@@ -36,7 +36,10 @@
 //! `use` walks the bytes of the element of its `href` again, under its
 //! own style, its transform, and a move by its `x` and `y`; for a
 //! `symbol`, the children of the symbol. A chain of `use` is followed
-//! to a depth of 8, so a loop ends.
+//! to a depth of 8, so a loop ends. The elements that `use` walks again
+//! can be many times the document, so they spend a budget of `max_work`
+//! steps, as each text that the items copy does: a document past it is an
+//! error.
 //!
 //! Each item keeps the name of its layer of Inkscape, or an empty name.
 //!
@@ -47,6 +50,7 @@ const std = @import("std");
 const svg = @import("../base/svg.zig");
 const draw = @import("draw.zig");
 const pathdata = @import("pathdata.zig");
+const Budget = @import("../base/budget.zig").Budget;
 
 const Seg = pathdata.Seg;
 const eql = std.mem.eql;
@@ -160,6 +164,14 @@ pub const Doc = struct {
 
 pub const Error = error{ OutOfMemory, BadImage };
 
+/// The bytes that the items copy from the document, and `use_steps` for
+/// each byte that a `use` walks again. Eight groups that each draw the
+/// group before 100 times are 20 KB of text and 100^8 shapes.
+const max_work = 64 << 20;
+const use_steps = 4;
+/// For each byte of a text, which `textOf` reads one by one.
+const text_steps = 2;
+
 const Ctx = struct {
     gpa: std.mem.Allocator,
     out: std.ArrayListUnmanaged(Item) = .empty,
@@ -177,6 +189,7 @@ const Ctx = struct {
     elems: std.StringHashMapUnmanaged(Elem) = .empty,
     /// The depth of `use` in the walk.
     depth: usize = 0,
+    budget: Budget = .{ .left = max_work },
 
     /// The document.
     text: []const u8 = "",
@@ -290,6 +303,7 @@ fn linkStops(c: *Ctx) !void {
         while (n < 8) : (n += 1) {
             j = c.gradient(c.hrefs.items[j]) orelse break;
             if (c.grads.items[j].stops.len > 0) {
+                try c.budget.spend(c.grads.items[j].stops.len * @sizeOf(Stop));
                 g.stops = try c.gpa.dupe(Stop, c.grads.items[j].stops);
                 break;
             }
@@ -376,6 +390,9 @@ fn matOf(m: anytype) draw.Mat {
     return .{ .a = m.a, .b = m.b, .c = m.c, .d = m.d, .e = m.e, .f = m.f };
 }
 
+/// The most bytes of an entity such as `&#x1F600;`, with its zeros.
+const max_entity = 32;
+
 /// The characters of the body of a `text`: the tags go, the entities are
 /// decoded, and each run of white space is one space, with none at the
 /// ends.
@@ -397,7 +414,9 @@ fn textOf(gpa: std.mem.Allocator, body: []const u8) ![]u8 {
         }
         if (space and out.items.len > 0) try out.append(gpa, ' ');
         space = false;
-        if (ch == '&') if (std.mem.indexOfScalarPos(u8, body, i, ';')) |semi| {
+        // The end of an entity is near: a search to the end of the text for
+        // each `&` would take the square of its length.
+        if (ch == '&') if (std.mem.indexOfScalarPos(u8, body[0..@min(body.len, i + max_entity)], i, ';')) |semi| {
             const e = body[i + 1 .. semi];
             const cp: ?u21 = if (eql(u8, e, "lt")) '<' else if (eql(u8, e, "gt")) '>' else if (eql(u8, e, "amp")) '&' else if (eql(u8, e, "quot")) '"' else if (eql(u8, e, "apos")) '\'' else if (e.len > 2 and e[0] == '#' and (e[1] == 'x' or e[1] == 'X'))
                 std.fmt.parseInt(u21, e[2..], 16) catch null
@@ -441,6 +460,7 @@ fn take(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) anyer
     const n = c.out.items.len;
     const used = try takeItem(c, name, attrs, st);
     if (c.out.items.len > n and st.layer.len > 0) {
+        try c.budget.spend(st.layer.len);
         const l = try c.gpa.dupe(u8, st.layer);
         switch (c.out.items[n]) {
             inline else => |*x| x.layer = l,
@@ -459,12 +479,15 @@ fn takeItem(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) a
         const x = svg.attrNum(attrs, "x");
         const y = svg.attrNum(attrs, "y");
         top.m = (svg.Mat{ .e = x, .f = y }).then(st.m);
+        const part = if (e.symbol) e.inner else e.whole;
+        try c.budget.spend(part.len * use_steps);
         c.depth += 1;
         defer c.depth -= 1;
-        try svg.walkFragment(c.gpa, if (e.symbol) e.inner else e.whole, top, c, take);
+        try svg.walkFragment(c.gpa, part, top, c, take);
         return false;
     }
     if (eql(u8, name, "text")) {
+        try c.budget.spend(attrs.body.len * text_steps + st.font_family.len);
         const text = try textOf(c.gpa, attrs.body);
         errdefer c.gpa.free(text);
         if (text.len == 0) {

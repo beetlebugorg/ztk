@@ -204,6 +204,13 @@ pub const Widget = struct {
     painted: ?struct { x: i32, y: i32, frame: u32 } = null,
     /// For a toplevel: the count of its frames that painted.
     frames: u32 = 0,
+    /// For a toplevel: the images that its last frame left out, as the
+    /// image page had no room (`Atlas.images_dropped`).
+    images_dropped: u32 = 0,
+    /// A toplevel: `update geometry` painted it and showed no picture.
+    /// The next frame with a picture paints and shows it. A second
+    /// `update geometry` with no change between has nothing to do.
+    picture_owed: bool = false,
     state: State = .{},
     /// The states `user1` to `user6` of a `ttk` widget, `user6` in the low bit.
     ttk_user: u8 = 0,

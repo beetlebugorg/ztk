@@ -96,6 +96,8 @@ pub const Prim = extern struct {
     uy: Step = .{},
     vx: Step = .{},
     vy: Step = .{},
+
+    pub const texels = texelsOf;
 };
 
 /// The target of the primitives: RGBA bytes, rows of `width` pixels.
@@ -120,6 +122,32 @@ fn texel(p: *const Prim, dx: u32, dy: u32) [4]u8 {
     const tv: u32 = @intCast(std.math.clamp(v >> 16, 0, @as(i32, p.t_h) - 1));
     const q: *const [4]u8 = @ptrFromInt(@as(usize, @intCast(p.t_addr + tv * p.t_stride + tu * 4)));
     return q.*;
+}
+
+/// The texels that the primitive P of a texture reads: the first and the
+/// last column and row. A texture can be a page with many pictures, and
+/// only this part of it has to be in memory for the V3D.
+fn texelsOf(p: *const Prim) struct { x0: u32, y0: u32, x1: u32, y1: u32 } {
+    const w: u32 = p.x1 - p.x0 - 1;
+    const h: u32 = p.y1 - p.y0 - 1;
+    // The position is affine, so its ends are at the corners.
+    const u = ends(p.tu0, stepTimes(p.ux, w), stepTimes(p.uy, h));
+    const v = ends(p.tv0, stepTimes(p.vx, w), stepTimes(p.vy, h));
+    const more: i32 = @intFromBool(p.kind == .bilin);
+    const lx = @as(i32, p.t_w) - 1;
+    const ly = @as(i32, p.t_h) - 1;
+    // A bilinear read past the end starts 2 texels before it.
+    return .{
+        .x0 = @intCast(std.math.clamp(u[0], 0, @max(lx - more, 0))),
+        .y0 = @intCast(std.math.clamp(v[0], 0, @max(ly - more, 0))),
+        .x1 = @intCast(std.math.clamp(u[1] + more, 0, lx)),
+        .y1 = @intCast(std.math.clamp(v[1] + more, 0, ly)),
+    };
+}
+
+/// The first and the last texel from START with the steps A and B.
+fn ends(start: i32, a: i32, b: i32) [2]i32 {
+    return .{ (start + @min(a, 0) + @min(b, 0)) >> 16, (start + @max(a, 0) + @max(b, 0)) >> 16 };
 }
 
 /// The bilinear sample of the texture of P at the pixel DX, DY: the four
@@ -563,6 +591,34 @@ test "the primitives read their texels from the first pixel" {
     try std.testing.expectEqual([4]u8{ 9, 9, 7, 7 }, [4]u8{ px[(3 * 8) * 4], px[(3 * 8 + 1) * 4], px[(3 * 8 + 2) * 4], px[(3 * 8 + 3) * 4] });
 }
 
+// The image page has up to 4096 rows (`ImagePage.max_rows`, ztk#2573). The
+// Pi draws with these programs, and their products are of 24-bit factors.
+test "the primitives read each row of an image page of 4096 rows" {
+    const gpa = std.testing.allocator;
+    const tw = 1024;
+    const th = 4096;
+    const tex = try gpa.alignedAlloc(u8, .@"4", tw * th * 4);
+    defer gpa.free(tex);
+    for (std.mem.bytesAsSlice(u32, tex), 0..) |*c, i| c.* = @truncate((i *% 2654435761) >> 7);
+    const W = 48;
+    const H = 40;
+    var a: [W * H * 4]u8 = undefined;
+    var b: [W * H * 4]u8 = undefined;
+    var mask: [W * H]u8 = undefined;
+    for (&mask, 0..) |*m, i| m.* = @truncate((i *% 2654435761) >> 11);
+    const all: [4]i32 = .{ 0, 0, W, H };
+    // The top, each place where the page grew, and the last rows, at the
+    // size of the image, smaller, and past the end of the page.
+    for ([_]i32{ 0, 1000, 2040, 3060, 4040, 4090 }) |row| for ([_]u32{ 1 << 16, 90000, 23000 }) |step| for ([_]Kind{ .tex, .texmask, .bilin }) |kind| {
+        const p: Prim = .{ .x0 = 0, .y0 = 0, .x1 = W, .y1 = H, .kind = kind, .a = 255, .m_addr = if (kind == .texmask) @intFromPtr(&mask) else 0, .m_sx = 1, .m_sy = W, .t_addr = @intFromPtr(tex.ptr), .t_w = tw, .t_h = th, .t_stride = tw * 4, .tu0 = 960 << 16, .tv0 = row << 16, .ux = .{ .mag = step }, .vy = .{ .mag = step } };
+        @memset(&a, 90);
+        @memset(&b, 90);
+        run(false, &p, .{ .pixels = &a, .width = W, .height = H }, all);
+        refRun(false, &p, .{ .pixels = &b, .width = W, .height = H }, all);
+        try std.testing.expectEqualSlices(u8, &b, &a);
+    };
+}
+
 test "speed of the primitives: the code from the shaders and the reference" {
     if (@import("builtin").mode == .debug) return error.SkipZigTest;
     const W = 800;
@@ -595,4 +651,53 @@ test "speed of the primitives: the code from the shaders and the reference" {
         }
         std.debug.print("{s}: reference {d} us, shader code {d} us\n", .{ @tagName(p.kind), best[0] / 1000, best[1] / 1000 });
     }
+}
+
+test "texels: a texture outside of them changes no pixel, and one inside is read" {
+    const W = 24;
+    const H = 24;
+    const N = 40;
+    var prng = std.Random.DefaultPrng.init(2573);
+    const rnd = prng.random();
+    var tex: [N * N * 4]u8 = undefined;
+    var used: [N * N * 4]u8 = undefined;
+    var tight: usize = 0;
+    for (0..2000) |i| {
+        rnd.bytes(&tex);
+        const kind: Kind = if (i % 2 == 0) .tex else .bilin;
+        const p: Prim = .{
+            .x0 = 3,
+            .y0 = 2,
+            .x1 = 3 + rnd.intRangeAtMost(u16, 1, 20),
+            .y1 = 2 + rnd.intRangeAtMost(u16, 1, 20),
+            .kind = kind,
+            .a = 255,
+            .edge = rnd.int(u1),
+            .t_addr = @intFromPtr(&used),
+            .t_w = N,
+            .t_h = N,
+            .t_stride = N * 4,
+            .tu0 = rnd.intRangeAtMost(i32, -4 << 16, 42 << 16),
+            .tv0 = rnd.intRangeAtMost(i32, -4 << 16, 42 << 16),
+            .ux = .{ .mag = rnd.intRangeAtMost(u32, 0, 3 << 16), .neg = rnd.int(u1) },
+            .uy = .{ .mag = rnd.intRangeAtMost(u32, 0, 1 << 16), .neg = rnd.int(u1) },
+            .vx = .{ .mag = rnd.intRangeAtMost(u32, 0, 1 << 16), .neg = rnd.int(u1) },
+            .vy = .{ .mag = rnd.intRangeAtMost(u32, 0, 3 << 16), .neg = rnd.int(u1) },
+        };
+        const box = p.texels();
+        var out: [2][W * H * 4]u8 = undefined;
+        for (&out, 0..) |*o, k| {
+            used = tex;
+            // The second time, each texel outside of the box is another one.
+            if (k == 1) for (0..N) |y| for (0..N) |x| {
+                if (x >= box.x0 and x <= box.x1 and y >= box.y0 and y <= box.y1) continue;
+                for (used[(y * N + x) * 4 ..][0..4]) |*c| c.* ^= 0xff;
+            };
+            @memset(o, 0);
+            run(true, &p, .{ .pixels = o, .width = W, .height = H }, .{ 0, 0, W, H });
+        }
+        try std.testing.expectEqualSlices(u8, &out[0], &out[1]);
+        tight += @intFromBool((box.x1 - box.x0 + 1) * (box.y1 - box.y0 + 1) < N * N / 2);
+    }
+    try std.testing.expect(tight > 500);
 }

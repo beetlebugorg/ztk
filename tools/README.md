@@ -54,6 +54,7 @@ The first form runs in any Tcl. The second form needs the ztk that you built. A 
 | `tksuite-record.tcl` | Writes the nightly record of the suite. |
 | `tksuite-wish*.tsv` | The results of the real `wish`. The names have the Tk release (`91`) and the system (`aqua`, `win`). |
 | `tk-run.tcl` | Runs the test files of Tk on a real `wish`. |
+| `damaged.zig` | Reads damaged pictures and fonts, with one process for each file. |
 | `tk-fuzz.tcl` | Calls each command with fixed and random arguments in ztk and in `wish`. |
 | `tk-count.tcl`, `tk-introspect.tcl` | Count the size of Tk, from its source and from a running `wish`. |
 | `tkapi-check.tcl` | Builds the C examples of the Tk C API pages and runs them on Tk and on libztk. |
@@ -133,5 +134,5 @@ The first form runs in any Tcl. The second form needs the ztk that you built. A 
 
 ## Read more
 
-- [AGENTS.md](../AGENTS.md): the full command lines.
+- [AGENTS.md](../AGENTS.md) and [the page of the commands](../docs/dev/commands.md): the full command lines.
 - [Generated files](../docs/dev/generated.md), [the pictures of the docs](../docs/dev/pictures.md), [the site build](../docs/dev/fm-site.md), and [the release process](../docs/dev/release.md).

@@ -189,9 +189,9 @@ void main() {
     // with f_params.x 1, the one texel under the pixel (nearest).
     vec4 c;
     if (f_params.x > 0.5) {
-      c = texelFetch(u_images, ivec2(clamp(floor(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw)), 0.0, 1023.0)), 0);
+      c = texelFetch(u_images, ivec2(clamp(floor(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw)), vec2(0.0), vec2(textureSize(u_images, 0)) - 1.0)), 0);
     } else {
-      vec2 u = clamp(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw) - 0.5, 0.0, 1022.0);
+      vec2 u = clamp(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw) - 0.5, vec2(0.0), vec2(textureSize(u_images, 0)) - 2.0);
       vec2 f = u - floor(u);
       ivec2 i = ivec2(floor(u));
       c = mix(mix(texelFetch(u_images, i, 0), texelFetch(u_images, i + ivec2(1, 0), 0), f.x),
@@ -694,9 +694,27 @@ function webgl2(canvas, ex, alpha = false) {
   gl.uniform1i(gl.getUniformLocation(prog, "u_atlas"), 0);
   gl.uniform1i(gl.getUniformLocation(prog, "u_images"), 1);
   const uTarget = gl.getUniformLocation(prog, "u_target");
+  // The rows of `imgTex`: the image page grows (`ztk_image_rows`).
+  let imageRows = ATLAS;
   let atlasVersion = -1;
   // True when the next draw draws all.
   let full = true;
+  // Builds the quads and the meshes of the frame and uploads them, one time
+  // for all its boxes (ztk#2572). Each call of `ztk_quads` builds the quads
+  // of the whole scene, so the meshes share one call too (ztk#2562).
+  let runs = 0, r = null, quads = 0;
+  const prepare = (n) => {
+    runs = 0;
+    if (n === 0) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES), gl.STREAM_DRAW);
+    runs = ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
+    if (runs === 0) return;
+    r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_mesh_verts(), ex.ztk_mesh_vert_count() * MESH_BYTES), gl.STREAM_DRAW);
+    quads = ex.ztk_quads();
+  };
   // The quads of the scene, after the clear, in the scissor if set.
   const paint = (n, w, h, c) => {
     // A transparent canvas takes premultiplied alpha.
@@ -707,19 +725,13 @@ function webgl2(canvas, ex, alpha = false) {
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES), gl.STREAM_DRAW);
       gl.uniform2f(uTarget, w, h);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const runs = ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
       if (runs === 0) {
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       } else {
         // The quads in runs between the mesh quads, in paint order.
-        const r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
-        gl.bindVertexArray(meshVao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_mesh_verts(), ex.ztk_mesh_vert_count() * MESH_BYTES), gl.STREAM_DRAW);
         gl.useProgram(meshProg);
         gl.uniform2f(meshTarget, w, h);
         let start = 0;
@@ -731,9 +743,6 @@ function webgl2(canvas, ex, alpha = false) {
           quadAttrs(start);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - start);
         };
-        // Each call builds the quads of the whole scene again, so the frame
-        // makes one call for all its meshes (ztk#2562).
-        const quads = ex.ztk_quads();
         for (let i = 0; i < runs; i++) {
           quadRun(r[i * 3]);
           if (r[i * 3 + 2] > 0) {
@@ -776,7 +785,11 @@ function webgl2(canvas, ex, alpha = false) {
         if (ip) {
           gl.activeTexture(gl.TEXTURE1);
           gl.bindTexture(gl.TEXTURE_2D, imgTex);
-          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ATLAS, ATLAS, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(ex.memory.buffer, ip, ATLAS * ATLAS * 4));
+          const rows = ex.ztk_image_rows ? ex.ztk_image_rows() : ATLAS;
+          const px = new Uint8Array(ex.memory.buffer, ip, ATLAS * rows * 4);
+          if (rows !== imageRows) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, ATLAS, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ATLAS, rows, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          imageRows = rows;
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, tex);
         }
@@ -793,6 +806,7 @@ function webgl2(canvas, ex, alpha = false) {
       const nd = full ? -1 : d;
       full = false;
       if (nd === 0) return;
+      prepare(n);
       if (nd > 0) {
         const r = new Int32Array(ex.memory.buffer, ex.ztk_damage_rects(), nd * 4).slice();
         gl.enable(gl.SCISSOR_TEST);
@@ -1209,7 +1223,7 @@ export async function start(firstCanvas, options = {}) {
   // bring work, so it wakes the frame loop, which rests while the module
   // needs no frame (`ztk_next_ms`).
   const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
-    "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
+    "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image_rows", "ztk_image", "ztk_result_ptr",
     "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_bundle_images", "ztk_bundle_image_ptr", "ztk_bundle_image_len", "ztk_image_put", "ztk_bundle_images_done", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_announced", "ztk_announced_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
     "ztk_draws", "ztk_frames", "ztk_screen", "ztk_zoom", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale",
     "ztk_layers", "ztk_layer_rect", "ztk_layer_image", "ztk_webviews", "ztk_webview_places", "ztk_set_limits", "ztk_fs_changes", "ztk_fs_get", "ztk_fs_mtime"]);

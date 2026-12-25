@@ -422,7 +422,9 @@ pub const DeltaMap = struct {
         };
         const head: usize = if (format == 0) 4 else 6;
         const size: u8 = ((entry & 0x30) >> 4) + 1;
-        if (at + head + @as(usize, count) * size > t.len) return error.BadFont;
+        // With no product: it wraps where usize has 32 bits. The reads above
+        // show that `t` has the head.
+        if (count > (t.len - at - head) / size) return error.BadFont;
         return .{ .t = t, .at = at + head, .count = count, .size = size, .inner_bits = @intCast((entry & 0x0f) + 1) };
     }
 
@@ -723,4 +725,11 @@ test "vary: an item variation store, a delta set index map, and cut tables" {
     try std.testing.expectEqual([2]u16{ 1, 0 }, m.get(1));
     try std.testing.expectEqual([2]u16{ 1, 0 }, m.get(7));
     try std.testing.expectError(error.BadFont, DeltaMap.parse(map[0..5], 0));
+}
+
+test "vary: a delta set index map whose count wraps on 32 bits is an error" {
+    // 0x80000000 entries of two bytes: the product is 0 where usize has
+    // 32 bits, and the map then read past the end of the table.
+    try std.testing.expectError(error.BadFont, DeltaMap.parse("\x01\x1f\x80\x00\x00\x00", 0));
+    try std.testing.expectError(error.BadFont, DeltaMap.parse("\x01\x3f\x40\x00\x00\x00\x00\x00", 0));
 }

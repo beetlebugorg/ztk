@@ -344,6 +344,174 @@ test "gesture: a finger drag on a canvas moves the widgets of its window items" 
     try t.expect(scene1 != scene0);
 }
 
+/// The fields of #2584 as rows 0 to 4 of 40 pixels each. With `page`,
+/// they are in a canvas of 200x200 whose content is 800 pixels high.
+fn fields(h: *Harness, page: bool) !void {
+    try h.init();
+    _ = try h.eval(if (page)
+        \\wm geometry . 200x200
+        \\canvas .c -yscrollincrement 1 -highlightthickness 0
+        \\pack .c -fill both -expand 1
+        \\frame .c.f -width 200 -height 800
+        \\set p .c.f
+    else
+        \\wm geometry . 200x200
+        \\set p {}
+    );
+    _ = try h.eval(
+        \\entry $p.w0; ttk::entry $p.w1; spinbox $p.w2; ttk::spinbox $p.w3; ttk::combobox $p.w4 -values {a b}
+        \\for {set i 0} {$i < 5} {incr i} { place $p.w$i -x 10 -y [expr {$i * 40 + 5}] -width 180 -height 30 }
+        \\button $p.b -text Other; place $p.b -x 10 -y 205 -width 180 -height 30
+        \\if {$p ne ""} { .c create window 0 0 -window .c.f -anchor nw; update; .c configure -scrollregion {0 0 200 800} }
+        \\update
+    );
+}
+
+test "gesture: a finger drag from a field scrolls the page and gives no focus, and a tap gives it (ztk#2584)" {
+    var h: Harness = undefined;
+    try fields(&h, true);
+    defer h.deinit();
+    var buf: [64]u8 = undefined;
+    for (0..5) |i| {
+        _ = try h.eval(".c yview moveto 0; focus .; update");
+        const y: f32 = @floatFromInt(i * 40 + 20);
+        h.head.now_us += 1_000_000;
+        drag(&h, 1, 100, y, y - 15, 5);
+        h.head.now_us += 200_000;
+        h.head.touch(h.win, 1, .ended, 100, y - 15);
+        try h.update();
+        errdefer std.debug.print("field {d}\n", .{i});
+        try t.expect(try top(&h, ".c") > 0);
+        try t.expectEqualStrings(".", try h.eval("focus"));
+        // A tap on the same field gives it the focus.
+        _ = try h.eval(".c yview moveto 0; update");
+        h.head.now_us += 1_000_000;
+        h.head.touch(h.win, 2, .began, 60, y);
+        h.head.touch(h.win, 2, .ended, 60, y);
+        try h.update();
+        try t.expectEqualStrings(try std.fmt.bufPrint(&buf, ".c.f.w{d}", .{i}), try h.eval("focus"));
+        try t.expectEqual(@as(f64, 0), try top(&h, ".c"));
+    }
+}
+
+test "gesture: a finger drag from a field with no page to scroll gives no focus (ztk#2584)" {
+    var h: Harness = undefined;
+    try fields(&h, false);
+    defer h.deinit();
+    _ = try h.eval("text .t; place .t -x 10 -y 240 -width 180 -height 30; update");
+    var buf: [64]u8 = undefined;
+    for ([_]f32{ 20, 60, 100, 140, 180, 255 }, 0..) |y, i| {
+        _ = try h.eval("focus .; update");
+        h.head.now_us += 1_000_000;
+        drag(&h, 1, 100, y, y + 60, 5);
+        h.head.touch(h.win, 1, .ended, 100, y + 60);
+        try h.update();
+        errdefer std.debug.print("field {d}\n", .{i});
+        try t.expectEqualStrings(".", try h.eval("focus"));
+        h.head.now_us += 1_000_000;
+        h.head.touch(h.win, 2, .began, 60, y);
+        h.head.touch(h.win, 2, .ended, 60, y);
+        try h.update();
+        try t.expectEqualStrings(if (i == 5) ".t" else try std.fmt.bufPrint(&buf, ".w{d}", .{i}), try h.eval("focus"));
+    }
+    // With the magnifier off, the finger is a mouse on a field: the press
+    // at the start of the drag gives the focus, and the drag selects.
+    _ = try h.eval("set ::ztk::magnifier 0; focus .; .w0 insert end {some words here}; update");
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 1, .began, 20, 20);
+    h.head.now_us += 16_000;
+    h.head.touch(h.win, 1, .moved, 80, 20);
+    try h.update();
+    try t.expectEqualStrings(".w0", try h.eval("focus"));
+    h.head.touch(h.win, 1, .ended, 80, 20);
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval(".w0 selection present"));
+}
+
+test "gesture: a finger moves a long text of an entry across, and a drag down on it scrolls the page" {
+    var h: Harness = undefined;
+    try fields(&h, true);
+    defer h.deinit();
+    _ = try h.eval(".c.f.w0 insert end [string repeat {many words in a short field } 8]; .c.f.w0 xview moveto 0; focus .; update");
+    // Across: the text of the entry moves, the page stays, and no focus.
+    h.head.touch(h.win, 1, .began, 150, 20);
+    var i: u32 = 1;
+    while (i <= 5) : (i += 1) {
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 1, .moved, 150 - @as(f32, @floatFromInt(i)) * 16, 20);
+    }
+    h.head.now_us += 300_000;
+    h.head.touch(h.win, 1, .ended, 70, 20);
+    try h.update();
+    try t.expect(try std.fmt.parseFloat(f64, try h.eval("lindex [.c.f.w0 xview] 0")) > 0);
+    try t.expectEqual(@as(f64, 0), try top(&h, ".c"));
+    try t.expectEqualStrings(".", try h.eval("focus"));
+    // Down: the page moves, and the text of the entry stays.
+    const x0 = try h.eval("lindex [.c.f.w0 xview] 0");
+    var keep: [32]u8 = undefined;
+    const was = try std.fmt.bufPrint(&keep, "{s}", .{x0});
+    h.head.now_us += 1_000_000;
+    drag(&h, 2, 100, 30, 5, 5);
+    h.head.now_us += 300_000;
+    h.head.touch(h.win, 2, .ended, 100, 5);
+    try h.update();
+    try t.expect(try top(&h, ".c") > 0);
+    try t.expectEqualStrings(was, try h.eval("lindex [.c.f.w0 xview] 0"));
+    try t.expectEqualStrings(".", try h.eval("focus"));
+}
+
+test "gesture: a second finger ends no scroll, and two thumbs tap two buttons one after the other" {
+    var h: Harness = undefined;
+    try list(&h, false);
+    defer h.deinit();
+    // A second finger comes down in the middle of a scroll and stays.
+    drag(&h, 1, 100, 150, 100, 5);
+    try h.update();
+    const mid = try top(&h, ".lb");
+    try t.expect(mid > 0);
+    h.head.touch(h.win, 2, .began, 30, 180);
+    h.head.now_us += 16_000;
+    h.head.touch(h.win, 1, .moved, 100, 50);
+    h.head.now_us += 300_000;
+    h.head.touch(h.win, 2, .ended, 30, 180);
+    h.head.touch(h.win, 1, .ended, 100, 50);
+    try h.update();
+    try t.expect(try top(&h, ".lb") > mid);
+    try t.expectEqualStrings("", try h.eval(".lb curselection"));
+    // Two buttons: the second thumb is down before the first one is up.
+    _ = try h.eval(
+        \\destroy .lb
+        \\set log {}
+        \\button .a -text A -command {lappend log a}
+        \\button .b -text B -command {lappend log b}
+        \\place .a -x 10 -y 10 -width 80 -height 60
+        \\place .b -x 110 -y 10 -width 80 -height 60
+        \\update
+    );
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 3, .began, 50, 40);
+    h.head.now_us += 40_000;
+    h.head.touch(h.win, 4, .began, 150, 40);
+    try h.update();
+    try t.expectEqualStrings("a", try h.eval("set log"));
+    h.head.now_us += 40_000;
+    h.head.touch(h.win, 3, .ended, 50, 40);
+    h.head.now_us += 40_000;
+    h.head.touch(h.win, 4, .ended, 150, 40);
+    try h.update();
+    try t.expectEqualStrings("a b", try h.eval("set log"));
+    // Where a script waits for a pinch, the second finger is a part of
+    // the pinch: it taps nothing of its own.
+    _ = try h.eval("set log {}; bind .a <<PinchBegan>> {lappend log pinch}");
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 5, .began, 50, 40);
+    h.head.touch(h.win, 6, .began, 150, 40);
+    h.head.touch(h.win, 5, .ended, 50, 40);
+    h.head.touch(h.win, 6, .ended, 150, 40);
+    try h.update();
+    try t.expectEqualStrings("pinch a", try h.eval("set log"));
+}
+
 test "gesture: a finger on the track of a scale moves the slider to it, and a drag follows the finger" {
     var h: Harness = undefined;
     try h.init();
@@ -771,4 +939,43 @@ test "gesture: the magnifier of a handle drag shows the line of the text" {
     try t.expect(rows[0] < mid and rows[1] > mid);
     h.head.touch(h.win, 1, .ended, kx + 60, ky);
     try h.update();
+}
+
+test "gesture: a touch in the vwait of a release gets its own press and release (ztk#2560)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The label moves nothing (the finger is a mouse at once), and the
+    // listbox scrolls (the press waits for the lift).
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\label .l -text L; pack .l -fill x -ipady 30
+        \\listbox .lb; for {set i 0} {$i < 100} {incr i} {.lb insert end r$i}; pack .lb -fill both -expand 1
+        \\set log {}
+        \\foreach w {.l .lb} {
+        \\    bind $w <ButtonPress-1> {lappend log press}
+        \\    bind $w <ButtonRelease-1> {lappend log release; if {![info exists in]} {set in 1; after 300 {set woke 1}; vwait woke; unset in; lappend log woke}}
+        \\}
+        \\update
+    );
+    for ([_]f32{ 20, 120 }) |y| {
+        _ = try h.eval("set log {}");
+        h.head.touch(h.win, 0, .began, 50, y);
+        h.head.touch(h.win, 0, .ended, 50, y);
+        h.head.touch(h.win, 0, .began, 60, y);
+        h.head.touch(h.win, 0, .ended, 60, y);
+        try h.update();
+        try t.expectEqualStrings("press release press release woke", try h.eval("set log"));
+        // A finger that is still down when the wait ends stays down.
+        _ = try h.eval("set log {}");
+        h.head.touch(h.win, 0, .began, 50, y);
+        h.head.touch(h.win, 0, .ended, 50, y);
+        h.head.touch(h.win, 0, .began, 60, y);
+        try h.update();
+        _ = try h.eval("lappend log lift");
+        h.head.touch(h.win, 0, .ended, 60, y);
+        try h.update();
+        try t.expectEqualStrings(if (y < 100) "press release press woke lift release woke" else "press release woke lift press release woke", try h.eval("set log"));
+        try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+    }
 }

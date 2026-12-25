@@ -1,0 +1,1 @@
+- **`ztk::debug access ?PATHNAME?`** (#770): a script reads what a screen reader gets: the role, the name, the description, the state, the range, the box, and the parent of each widget and of each line of an open menu. A test of an app can check that each button has a name.
