@@ -509,6 +509,15 @@ proc land::runChecks {wt names wrap logs {stop {}}} {
             set ch [open $log w]; puts $ch "$n [expr {$code ? {failed (fake)} : {ok (fake)}}]"; close $ch
         } else {
             set code [catch {exec sh -c "cd [shq $wt] && $wrap sh -c [shq $command] > [shq $log] 2>&1"}]
+            # A cache with a manifest of an output that went fails each
+            # build until the manifest goes, whatever took the output. The
+            # lander empties the manifests once and runs the check again.
+            if {$code && [set fault [cacheFault $log]] ne ""} {
+                puts [format "cache %-12s %s: empty the manifests of the Zig cache, and run it again" $n [string range $fault 0 119]]
+                flush stdout
+                emptyManifests [localCache $wt]
+                set code [catch {exec sh -c "cd [shq $wt] && $wrap sh -c [shq $command] > [shq $log] 2>&1"}]
+            }
         }
         set secs [expr {[clock seconds] - $t0}]
         set state [expr {$code ? "fail" : "ok"}]
@@ -723,6 +732,13 @@ proc land::prune {cache limit} {
     if {[catch {exec du -sm $cache/} du] || [lindex $du 0] <= $limit * 1024} return
     set total [lindex $du 0]
     puts "land: the Zig cache has $total MB: prune it"
+    # A manifest of h/ names its output in o/, and a step whose output is
+    # gone fails ("unable to load options.zig: FileNotFound") in place of
+    # a new run, until its manifest goes. So the manifests go first: a
+    # prune that stops on the way leaves outputs that no manifest names,
+    # and never a manifest with no output. Each step checks its inputs
+    # again, once.
+    emptyManifests $cache
     set dirs [lsort -index 0 -integer [lmap d [glob -nocomplain -directory [file join $cache o] *] {
         list [file mtime $d] $d
     }]]
@@ -732,10 +748,56 @@ proc land::prune {cache limit} {
         if {![catch {exec du -sm $d} m]} {incr total -[lindex $m 0]}
         file delete -force $d
     }
-    # A manifest of h/ names its output in o/, and a step whose output is
-    # gone fails with "checking cache failed" in place of a new run. So the
-    # manifests go too: each step checks its inputs again, once.
-    file delete -force [file join $cache h]
+    # A build of an agent that shares the cache can write a manifest of an
+    # output that went while the prune ran.
+    emptyManifests $cache
+}
+
+# Deletes PATH.old-PID, which a rename of PATH left behind when its process
+# stopped before the delete: du of the cache never counts it, and nobody
+# else deletes it. The folder of a process that still runs stays.
+proc land::dropOld {path} {
+    foreach old [glob -nocomplain -directory [file dirname $path] -- "[file tail $path].old-*"] {
+        if {[regexp {\.old-(\d+)$} $old - pid] && ($pid == [pid] || ![alive $pid])} {
+            catch {file delete -force $old}
+        }
+    }
+}
+
+# The Zig cache of the builds in the worktree `wt`.
+proc land::localCache {wt} {
+    if {[info exists ::env(ZIG_LOCAL_CACHE_DIR)] && $::env(ZIG_LOCAL_CACHE_DIR) ne ""} {return $::env(ZIG_LOCAL_CACHE_DIR)}
+    file join $wt .zig-cache
+}
+
+# Empties h/ of the Zig cache `cache`. The rename is one step, so a build
+# sees all of the old manifests or none of them.
+proc land::emptyManifests {cache} {
+    set h [file join $cache h]
+    dropOld $h
+    if {![file isdirectory $h]} return
+    set old $h.old-[pid]
+    file rename $h $old
+    file mkdir $h
+    file delete -force $old
+}
+
+# Gives the line of the log `log` that says that the Zig cache names an
+# output that is gone, or "": an output of o/ went, and its manifest in
+# h/ stayed. A file that the code imports and that is missing gives the
+# first form too: then the check runs twice, and fails twice.
+proc land::cacheFault {log} {
+    if {[catch {open $log} ch]} {return ""}
+    set text [read $ch]
+    close $ch
+    foreach re {
+        {unable to load [^\n]*: FileNotFound[^\n]*}
+        {FileNotFound[^\n]*[/\\]o[/\\][0-9a-f]{32}[^\n]*}
+        {checking cache failed[^\n]*}
+    } {
+        if {[regexp $re $text line]} {return $line}
+    }
+    return ""
 }
 
 # The issues that the commits base..head name: number -> 1 when a commit
