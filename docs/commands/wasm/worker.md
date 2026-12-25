@@ -2,13 +2,17 @@
 
 Gives the script that makes a thread a host of WebAssembly modules with no window.
 
+A slow module in the main thread holds up the window. In a thread of its own it does not. One module can have both parts: a panel, which `app_init` starts in a window, and a part for the thread, which another export starts.
+
 ## Synopsis
 
 ```tcl
 ztk::wasm::worker
 ```
 
-A slow module in the main thread holds up the window. In a thread of its own it does not. One module can have both parts: a panel, which `app_init` starts in a window, and a part for the thread, which another export starts.
+## Arguments
+
+The command takes no argument.
 
 ## Return value
 
@@ -44,7 +48,17 @@ The program needs the capabilities `thread` and `channels`.
 ## Example
 
 ```tcl
-# ztk --allow file,channels,thread example.tcl
+set script [ztk::wasm::worker]
+puts [expr {[string first "proc ztk::wasm::run" $script] >= 0}]
+```
+
+```text
+1
+```
+
+A thread that runs a module, in a program with the capabilities `file`, `channels`, and `thread`. `$wit` is the WIT text of the interface, and `$module` has the bytes of the module:
+
+```tcl
 proc boat {what args} { return 7 }
 set worker [thread::create "[ztk::wasm::worker]
     proc boat args { thread::send [thread::id] \[list boat {*}\$args\] }

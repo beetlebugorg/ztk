@@ -50,7 +50,7 @@ set headings {Synopsis Arguments {Return value} Errors Platforms Example {See al
 set internal {ztk::ios::_view ztk::wasm::utf8 ztk::ios::Object ztk::ios::Container
     ztk::ios::Navigable ztk::ios::Alert ztk::ios::PhotoPicker ztk::ios::Cell ztk::ios::TextInput}
 # The steps of ztk::wasm::run in src/library/wasm/host.tcl.
-foreach n {Add App boot Call Claim Drop In color command device_event device_grant enum event f64s fail put_f64s put_str start str words} {
+foreach n {Add App boot Call Claim Drop In NoWindow Window bytes color command device_event device_grant enum event f64s fail put_bytes put_f64s put_str put_words start str words} {
     lappend internal ztk::wasm::$n
 }
 # The classes that the Android backend lacks: they give `bad kind`, and
@@ -66,7 +66,8 @@ set aliases {ztk::flex flex}
 # The commands whose page is an entry of docs/reference (the widget
 # reference), not a page of docs/commands.
 lappend internal ztk::badge ztk::toast ztk::webview
-set internalNs {ztk::priv:: ztk::dialog:: ztk::claude:: ztk::wasm::glue:: ztk::wasm::tk:: ztk::wasm::native::}
+# ztk::wasm::wit:: reads the WIT text of `ztk::wasm::run -interface`.
+set internalNs {ztk::priv:: ztk::dialog:: ztk::claude:: ztk::wasm::glue:: ztk::wasm::tk:: ztk::wasm::native:: ztk::wasm::wit::}
 
 # The files below DIR whose names match PATTERN.
 proc files {dir pattern} {
