@@ -77,7 +77,7 @@ ztk::wasm::run -in .b -compute 50000000 hello.wasm
 
 The apps of `-in` share the device APIs of the program (the families of `ztcl:device`): the readings go to the last app that imports a family.
 
-## An interface of your program
+### An interface of your program
 
 A program gives its plugins functions of its own with one line of WIT and one branch of a proc:
 
