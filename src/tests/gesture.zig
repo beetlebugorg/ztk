@@ -979,3 +979,240 @@ test "gesture: a touch in the vwait of a release gets its own press and release 
         try t.expectEqual(.none, h.app.dispatch.gesture.mode);
     }
 }
+
+test "gesture: two fingers move two scales, and each one gets its own press, drag, and release" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\scale .a -orient horizontal -from 0 -to 100 -length 260 -showvalue 0
+        \\scale .b -orient horizontal -from 0 -to 100 -length 260 -showvalue 0
+        \\place .a -x 10 -y 20
+        \\place .b -x 10 -y 160
+        \\update
+        \\lassign [.a coords] ax ay
+        \\lassign [.b coords] bx by
+        \\set ax [expr {$ax + 10}]; set ay [expr {$ay + 20}]
+        \\set bx [expr {$bx + 10}]; set by [expr {$by + 160}]
+    );
+    const ax: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("set ax"), 10));
+    const ay: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("set ay"), 10));
+    const bx: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("set bx"), 10));
+    const by: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("set by"), 10));
+    h.head.touch(h.win, 1, .began, ax, ay);
+    h.head.now_us += 16_000;
+    h.head.touch(h.win, 2, .began, bx, by);
+    // The two fingers move in turns, the first one right and the second
+    // one farther right.
+    for (1..9) |i| {
+        const f: f32 = @floatFromInt(i);
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 1, .moved, ax + f * 10, ay);
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 2, .moved, bx + f * 20, by);
+    }
+    try h.update();
+    const a = try std.fmt.parseFloat(f64, try h.eval(".a get"));
+    const b = try std.fmt.parseFloat(f64, try h.eval(".b get"));
+    try t.expect(a > 20 and a < 45);
+    try t.expect(b > 50 and b < 80);
+    // The first finger leaves, and the second one still moves its scale.
+    h.head.touch(h.win, 1, .ended, ax + 80, ay);
+    h.head.now_us += 16_000;
+    h.head.touch(h.win, 2, .moved, bx + 200, by);
+    h.head.touch(h.win, 2, .ended, bx + 200, by);
+    try h.update();
+    try t.expect(try std.fmt.parseFloat(f64, try h.eval(".b get")) > b);
+    try t.expectEqual(a, try std.fmt.parseFloat(f64, try h.eval(".a get")));
+    // No press stays behind: a finger alone moves the first scale again.
+    h.head.now_us += 1_000_000;
+    _ = try h.eval("lassign [.a coords] ax ay; set ax [expr {$ax + 10}]");
+    const nx: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("set ax"), 10));
+    h.head.touch(h.win, 7, .began, nx, ay);
+    h.head.touch(h.win, 7, .moved, nx + 40, ay);
+    h.head.touch(h.win, 7, .ended, nx + 40, ay);
+    try h.update();
+    try t.expect(try std.fmt.parseFloat(f64, try h.eval(".a get")) > a + 5);
+}
+
+test "gesture: two fingers hold two buttons at the same time, and a cancel ends a hold" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\set log {}
+        \\foreach n {a b c} x {10 110 210} {
+        \\    button .$n -text $n -command [list lappend log $n]
+        \\    place .$n -x $x -y 10 -width 80 -height 60
+        \\}
+        \\foreach n {a b} {
+        \\    bind .$n <ButtonPress-1> [list lappend log $n-down]
+        \\    bind .$n <ButtonRelease-1> [list lappend log $n-up]
+        \\}
+        \\update
+    );
+    h.head.touch(h.win, 1, .began, 50, 40);
+    h.head.now_us += 40_000;
+    h.head.touch(h.win, 2, .began, 150, 40);
+    h.head.now_us += 40_000;
+    // A third finger taps a plain button while the two are held.
+    h.head.touch(h.win, 3, .began, 250, 40);
+    try h.update();
+    try t.expectEqualStrings("a-down b-down", try h.eval("set log"));
+    h.head.now_us += 40_000;
+    h.head.touch(h.win, 3, .ended, 250, 40);
+    // A second finger on a button that is held does nothing.
+    h.head.touch(h.win, 4, .began, 160, 40);
+    h.head.touch(h.win, 4, .ended, 160, 40);
+    h.head.now_us += 400_000;
+    h.head.touch(h.win, 2, .ended, 150, 40);
+    h.head.now_us += 40_000;
+    h.head.touch(h.win, 1, .ended, 50, 40);
+    try h.update();
+    try t.expectEqualStrings("a-down b-down c b-up b a-up a", try h.eval("set log"));
+    // A hold that leaves its button and ends outside invokes nothing,
+    // and a cancel releases where the finger was.
+    _ = try h.eval("set log {}; bind .a <ButtonRelease-1> {lappend log a-up@%x,%y}");
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 1, .began, 50, 40);
+    h.head.touch(h.win, 2, .began, 150, 40);
+    h.head.touch(h.win, 5, .began, 250, 40);
+    h.head.touch(h.win, 5, .moved, 250, 200);
+    h.head.touch(h.win, 5, .ended, 250, 200);
+    h.head.touch(h.win, 2, .moved, 152, 44);
+    h.head.touch(h.win, 2, .cancelled, 0, 0);
+    h.head.touch(h.win, 1, .ended, 50, 40);
+    try h.update();
+    try t.expectEqualStrings("a-down b-down b-up b a-up@40,30 a", try h.eval("set log"));
+    // A held button that its own binding destroys ends its hold.
+    _ = try h.eval("set log {}; bind .b <ButtonPress-1> {destroy .b}");
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 1, .began, 50, 40);
+    h.head.touch(h.win, 2, .began, 150, 40);
+    h.head.touch(h.win, 2, .moved, 150, 50);
+    h.head.touch(h.win, 2, .ended, 150, 50);
+    h.head.touch(h.win, 1, .ended, 50, 40);
+    try h.update();
+    try t.expectEqualStrings("a-down a-up@40,30 a", try h.eval("set log"));
+}
+
+test "gesture: a finger number that comes back while the release of its hold still runs is a new finger" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\set log {}
+        \\foreach n {a b c} x {10 110 210} {
+        \\    button .$n -text $n -command [list lappend log $n]
+        \\    place .$n -x $x -y 10 -width 80 -height 60
+        \\    bind .$n <ButtonPress-1> [list lappend log $n-down]
+        \\    bind .$n <ButtonRelease-1> [list lappend log $n-up]
+        \\}
+        \\bind .b <ButtonRelease-1> {lappend log b-up; if {![info exists in]} {set in 1; after 300 {set woke 1}; vwait woke; unset in; lappend log woke}}
+        \\update
+    );
+    h.head.touch(h.win, 0, .began, 50, 40);
+    h.head.touch(h.win, 1, .began, 150, 40);
+    h.head.touch(h.win, 1, .ended, 150, 40);
+    h.head.touch(h.win, 1, .began, 250, 40);
+    h.head.touch(h.win, 1, .ended, 250, 40);
+    try h.update();
+    h.head.touch(h.win, 0, .ended, 50, 40);
+    try h.update();
+    try t.expectEqualStrings("a-down b-down b-up c-down c-up c woke b a-up a", try h.eval("set log"));
+}
+
+test "gesture: a finger that rests on a button of the view that scrolls presses nothing, and one beside the view does" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\set log {}
+        \\text .t -width 10 -height 10 -state disabled; place .t -x 0 -y 0 -width 300 -height 250
+        \\button .bar -text Mark -command {lappend log mark}; place .bar -x 10 -y 255 -width 100 -height 40
+        \\.t configure -state normal
+        \\for {set i 0} {$i < 60} {incr i} {.t insert end "row $i "; button .t.b$i -text "Delete $i" -command [list lappend log delete-$i]; .t window create end -window .t.b$i; .t insert end \n}
+        \\.t configure -state disabled
+        \\update
+    );
+    const x: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("expr {[winfo x .t.b3] + 20}"), 10));
+    const y: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("expr {[winfo y .t.b3] + 8}"), 10));
+    h.head.touch(h.win, 0, .began, 280, 200);
+    for (1..6) |i| {
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 0, .moved, 280, 200 - 8 * @as(f32, @floatFromInt(i)));
+    }
+    try h.update();
+    try t.expectEqual(.pan, h.app.dispatch.gesture.mode);
+    h.head.touch(h.win, 1, .began, x, y);
+    h.head.now_us += 100_000;
+    h.head.touch(h.win, 1, .ended, x, y);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval("set log"));
+    // The button below the view does not move: a finger can press it.
+    h.head.touch(h.win, 2, .began, 50, 270);
+    h.head.now_us += 100_000;
+    h.head.touch(h.win, 2, .ended, 50, 270);
+    h.head.touch(h.win, 0, .ended, 280, 160);
+    try h.update();
+    try t.expectEqualStrings("mark", try h.eval("set log"));
+}
+
+test "gesture: a button shown in a canvas that scrolls, and not its child, is not pressed by a hand at rest" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\set log {}
+        \\canvas .c -scrollregion {0 0 300 2000} -highlightthickness 0; place .c -x 0 -y 0 -width 300 -height 250
+        \\button .del -text Delete -command {lappend log delete}
+        \\.c create window 20 100 -window .del -anchor nw -width 100 -height 40
+        \\update
+    );
+    h.head.touch(h.win, 0, .began, 280, 200);
+    for (1..6) |i| {
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 0, .moved, 280, 200 - 8 * @as(f32, @floatFromInt(i)));
+    }
+    try h.update();
+    try t.expectEqual(.pan, h.app.dispatch.gesture.mode);
+    const y: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("expr {[winfo y .del] + 10}"), 10));
+    h.head.touch(h.win, 1, .began, 60, y);
+    h.head.now_us += 100_000;
+    h.head.touch(h.win, 1, .ended, 60, y);
+    h.head.touch(h.win, 0, .ended, 280, 160);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval("set log"));
+}
+
+test "gesture: a release that destroys its button and waits leaves the hold of the next finger whole" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\set log {}
+        \\foreach n {a b c} x {10 110 210} {
+        \\    button .$n -text $n -command [list lappend log $n]
+        \\    place .$n -x $x -y 10 -width 80 -height 60
+        \\    bind .$n <ButtonPress-1> [list lappend log $n-down]
+        \\    bind .$n <ButtonRelease-1> [list lappend log $n-up]
+        \\}
+        \\bind .b <ButtonRelease-1> {lappend log b-up; destroy .b; after 300 {set woke 1}; vwait woke; lappend log woke}
+        \\update
+    );
+    h.head.touch(h.win, 0, .began, 50, 40);
+    h.head.touch(h.win, 1, .began, 150, 40);
+    h.head.touch(h.win, 1, .ended, 150, 40);
+    h.head.touch(h.win, 1, .began, 250, 40);
+    try h.update();
+    h.head.touch(h.win, 1, .ended, 250, 40);
+    h.head.touch(h.win, 0, .ended, 50, 40);
+    try h.update();
+    try t.expectEqualStrings("a-down b-down b-up c-down woke c-up c a-up a", try h.eval("set log"));
+}

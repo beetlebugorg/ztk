@@ -45,8 +45,11 @@
 //! second finger on a widget with a binding for a pinch ends the wait or
 //! the pan with no click. On each other widget it ends nothing: a pan, a
 //! drag, the magnifier, and a held menu go on with the first finger. A
+//! finger that comes down then on a control holds it: the control has the
+//! press of button 1 of that finger until the finger ends, so two fingers
+//! move two scales, or hold two buttons with a binding for the press. A
 //! first finger that is still a tap on a widget with no binding for a
-//! drag ends as a tap at once, and the new
+//! drag, a press, or a release ends as a tap at once, and the new
 //! finger is the first one, so two thumbs can tap one key after the
 //! other with no lift between. A
 //! cancel (a gesture of the system, a call) ends a press with a release
@@ -175,7 +178,13 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
     const s = &app.dispatch.gesture;
     switch (t.phase) {
         .began => {
-            if (s.mode == .none or s.ending) return begin(app, s, t, top);
+            if (dispatch.holdOf(app, t.id) != null) return;
+            if (s.mode == .none or s.ending) {
+                // A control that another finger holds has its press.
+                const px = @import("base/num.zig").pxFloor;
+                if (dispatch.held(app, dispatch.widgetAt(top, px(t.x), px(t.y)))) return;
+                return begin(app, s, t, top);
+            }
             if (t.id == s.id) return;
             // A second finger. Where a script waits for a pinch, the two
             // fingers are the pinch: no tap and no pan.
@@ -184,11 +193,15 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
                 // The view goes on with the first finger, and so does a
                 // drag, the magnifier, and a held menu: a second finger
                 // that rests on the screen ends nothing.
+                // The new finger can hold a control of its own then, as
+                // a second scale or a button.
                 const still = std.math.hypot(s.last[0] - s.start[0], s.last[1] - s.start[1]) <= slop;
-                if (s.mode == .pan or s.mode == .lens or s.mode == .hold or (s.mode == .direct and !still)) return;
+                if (s.mode == .pan or s.mode == .lens or s.mode == .hold or (s.mode == .direct and !still)) return hold(app, s, t, top);
                 // A pressed widget that follows a drag, such as a page
-                // to draw on or a scale, keeps its finger too.
-                if (s.mode == .direct) if (s.under) |u| if (u.alive() and followsDrag(app, u)) return;
+                // to draw on or a scale, keeps its finger too. So does a
+                // widget with a binding of its own for the press or the
+                // release: its script wants to know how long it is held.
+                if (s.mode == .direct) if (s.under) |u| if (u.alive() and (followsDrag(app, u) or bindsPress(app, u))) return hold(app, s, t, top);
                 // The first finger is a tap that has not ended, as with
                 // two thumbs on the keys of a calculator: it ends now,
                 // and the new finger is the first one.
@@ -210,6 +223,7 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
             }
         },
         .moved => {
+            if (dispatch.holdOf(app, t.id) != null) return dispatch.holdMove(app, t.id, t.x, t.y, t.time_ms);
             if (s.mode == .none or s.ending) return;
             if (t.id == s.id) {
                 move(app, s, t);
@@ -219,6 +233,11 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
             if (s.second != null) pinch(app, s, "PinchMoved");
         },
         .ended, .cancelled => {
+            if (dispatch.holdOf(app, t.id)) |h| {
+                // A cancel ends the press where the finger was last.
+                const at: [2]f32 = if (t.phase == .ended) .{ t.x, t.y } else h.last;
+                return dispatch.holdEnd(app, t.id, at[0], at[1], t.time_ms);
+            }
             if (s.mode == .none or s.ending) return;
             const pinched = s.second != null and (t.id == s.id or s.second == t.id);
             if (s.second == t.id) s.second_pt = .{ t.x, t.y };
@@ -504,6 +523,53 @@ fn nearest(app: *App, w: *Widget, ox: i32, oy: i32, x: i32, y: i32, best: *?*Wid
         }
         nearest(app, c, cx, cy, x, y, best, best_d, bx, by);
     }
+}
+
+/// A finger after the first one comes down while the first one keeps its
+/// work. On a control it is the press of button 1 for that control until
+/// it ends, so two fingers move two scales or hold two buttons. It holds
+/// no text field, no control that a finger holds already, and nothing
+/// while a menu is posted. On each other place it does nothing.
+fn hold(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
+    if (app.menu_root != null or dispatch.holdOf(app, t.id) != null) return;
+    const num = @import("base/num.zig");
+    const w = @import("grab.zig").redirect(app, dispatch.widgetAt(top, num.pxFloor(t.x), num.pxFloor(t.y)));
+    if (!w.alive() or !isControl(app, w) or lens_mod.takes(w)) return;
+    if (w == s.under or w == s.target or w == s.lens or dispatch.held(app, w)) return;
+    // A hand that rests on the view that scrolls presses nothing in it:
+    // the control moves under the finger. A control beside the view, as
+    // a button of a toolbar, can be held.
+    // The control need not be a child of the view: a window item of a
+    // canvas or a text, and `-in` of a geometry manager, show it there.
+    // So the place decides too: a finger inside of the view holds nothing.
+    if (s.mode == .pan) if (s.target) |view| {
+        var x: ?*Widget = w;
+        while (x) |p| : (x = p.parent) if (p == view) return;
+        if (view.alive() and view.toplevel() == top) {
+            const o = dispatch.rootOrigin(view);
+            const fx = num.pxFloor(t.x) - o.x;
+            const fy = num.pxFloor(t.y) - o.y;
+            if (fx >= 0 and fy >= 0 and fx < view.geom.w and fy < view.geom.h) return;
+        }
+    };
+    _ = dispatch.holdBegin(app, t.id, w, top, t.x, t.y, t.time_ms);
+}
+
+/// True when a tag of the widget, less its class and `all`, has a binding
+/// for the press or the release of button 1.
+fn bindsPress(app: *App, w: *Widget) bool {
+    var buf: [4][]const u8 = undefined;
+    for (bind.tagsOf(w, &buf)) |tag| {
+        // The class has a press for each button, and `all` is for each widget.
+        if (std.mem.eql(u8, tag, "all") or std.mem.eql(u8, tag, w.tk_class)) continue;
+        // A press on the toplevel is for each widget in it too.
+        if (!std.mem.eql(u8, tag, w.path) and std.mem.eql(u8, tag, w.toplevel().path)) continue;
+        for ([_]bind.EventType{ .button_press, .button_release }) |kind| {
+            const ev: bind.WidgetEvent = .{ .type = kind, .widget = w, .button = 1 };
+            if (app.bindings.match(tag, &ev) != null) return true;
+        }
+    }
+    return false;
 }
 
 /// True when a tag of the widget has a binding for a drag of button 1.
