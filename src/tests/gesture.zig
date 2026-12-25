@@ -344,6 +344,90 @@ test "gesture: a finger drag on a canvas moves the widgets of its window items" 
     try t.expect(scene1 != scene0);
 }
 
+/// The fields of #2584 as rows 0 to 4 of 40 pixels each. With `page`,
+/// they are in a canvas of 200x200 whose content is 800 pixels high.
+fn fields(h: *Harness, page: bool) !void {
+    try h.init();
+    _ = try h.eval(if (page)
+        \\wm geometry . 200x200
+        \\canvas .c -yscrollincrement 1 -highlightthickness 0
+        \\pack .c -fill both -expand 1
+        \\frame .c.f -width 200 -height 800
+        \\set p .c.f
+    else
+        \\wm geometry . 200x200
+        \\set p {}
+    );
+    _ = try h.eval(
+        \\entry $p.w0; ttk::entry $p.w1; spinbox $p.w2; ttk::spinbox $p.w3; ttk::combobox $p.w4 -values {a b}
+        \\for {set i 0} {$i < 5} {incr i} { place $p.w$i -x 10 -y [expr {$i * 40 + 5}] -width 180 -height 30 }
+        \\button $p.b -text Other; place $p.b -x 10 -y 205 -width 180 -height 30
+        \\if {$p ne ""} { .c create window 0 0 -window .c.f -anchor nw; update; .c configure -scrollregion {0 0 200 800} }
+        \\update
+    );
+}
+
+test "gesture: a finger drag from a field scrolls the page and gives no focus, and a tap gives it (ztk#2584)" {
+    var h: Harness = undefined;
+    try fields(&h, true);
+    defer h.deinit();
+    var buf: [64]u8 = undefined;
+    for (0..5) |i| {
+        _ = try h.eval(".c yview moveto 0; focus .; update");
+        const y: f32 = @floatFromInt(i * 40 + 20);
+        h.head.now_us += 1_000_000;
+        drag(&h, 1, 100, y, y - 15, 5);
+        h.head.now_us += 200_000;
+        h.head.touch(h.win, 1, .ended, 100, y - 15);
+        try h.update();
+        errdefer std.debug.print("field {d}\n", .{i});
+        try t.expect(try top(&h, ".c") > 0);
+        try t.expectEqualStrings(".", try h.eval("focus"));
+        // A tap on the same field gives it the focus.
+        _ = try h.eval(".c yview moveto 0; update");
+        h.head.now_us += 1_000_000;
+        h.head.touch(h.win, 2, .began, 60, y);
+        h.head.touch(h.win, 2, .ended, 60, y);
+        try h.update();
+        try t.expectEqualStrings(try std.fmt.bufPrint(&buf, ".c.f.w{d}", .{i}), try h.eval("focus"));
+        try t.expectEqual(@as(f64, 0), try top(&h, ".c"));
+    }
+}
+
+test "gesture: a finger drag from a field with no page to scroll gives no focus (ztk#2584)" {
+    var h: Harness = undefined;
+    try fields(&h, false);
+    defer h.deinit();
+    _ = try h.eval("text .t; place .t -x 10 -y 240 -width 180 -height 30; update");
+    var buf: [64]u8 = undefined;
+    for ([_]f32{ 20, 60, 100, 140, 180, 255 }, 0..) |y, i| {
+        _ = try h.eval("focus .; update");
+        h.head.now_us += 1_000_000;
+        drag(&h, 1, 100, y, y + 60, 5);
+        h.head.touch(h.win, 1, .ended, 100, y + 60);
+        try h.update();
+        errdefer std.debug.print("field {d}\n", .{i});
+        try t.expectEqualStrings(".", try h.eval("focus"));
+        h.head.now_us += 1_000_000;
+        h.head.touch(h.win, 2, .began, 60, y);
+        h.head.touch(h.win, 2, .ended, 60, y);
+        try h.update();
+        try t.expectEqualStrings(if (i == 5) ".t" else try std.fmt.bufPrint(&buf, ".w{d}", .{i}), try h.eval("focus"));
+    }
+    // With the magnifier off, the finger is a mouse on a field: the press
+    // at the start of the drag gives the focus, and the drag selects.
+    _ = try h.eval("set ::ztk::magnifier 0; focus .; .w0 insert end {some words here}; update");
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 1, .began, 20, 20);
+    h.head.now_us += 16_000;
+    h.head.touch(h.win, 1, .moved, 80, 20);
+    try h.update();
+    try t.expectEqualStrings(".w0", try h.eval("focus"));
+    h.head.touch(h.win, 1, .ended, 80, 20);
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval(".w0 selection present"));
+}
+
 test "gesture: a finger on the track of a scale moves the slider to it, and a drag follows the finger" {
     var h: Harness = undefined;
     try h.init();

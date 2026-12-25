@@ -1077,7 +1077,10 @@ pub const Bridge = struct {
         if (std.mem.eql(u8, msg.path, cache_path)) {
             if (eq(msg.member, "GetItems")) {
                 const a = w.beginArray(8);
-                for (b.shown.items) |s| {
+                // By number, as `treeOf` asks the core, which owns the windows.
+                var at: usize = 0;
+                while (at < b.shown.items.len) : (at += 1) {
+                    const s = b.shown.items[at];
                     const tree = b.treeOf(s.win, nowUs()) orelse continue;
                     defer tree.release();
                     for (0..tree.nodes.len) |i| b.writeItem(&w, s, tree, @intCast(i));
