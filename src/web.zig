@@ -248,12 +248,33 @@ fn clockLocal(ctx: ?*anyopaque, a: std.mem.Allocator) ?[]const u8 {
     return clockZone(ctx, zone_name orelse return null, a);
 }
 
+/// The stack that nested scripts can use before they get the error "too many
+/// nested evaluations". The engine of the browser has a second stack, of about
+/// 1 MB in V8, which the module cannot measure: past its end the module stops
+/// and stays dead. Of the recursions in tests/web-recursion.mjs a button that
+/// presses itself needs the most of it: 1200 KiB here work and 1500 do not.
+/// The module had 1 MiB for all before, so no script gets less than it had.
+const native_stack = 1 << 20;
+
+/// What one script of the page takes of `native_stack` when it starts while
+/// another one runs: the frames of JavaScript between the two are only in the
+/// stack of the browser. 398 such levels ended the module.
+const native_entry = 8 << 10;
+
+/// The scripts of the page that run now, each one inside the one before.
+var entries: usize = 0;
+
+fn nativeRoom() void {
+    it.max_native = native_stack -| native_entry * (entries -| 1);
+}
+
 /// Makes the App with a window of `w` by `h` logical pixels at a scale.
 /// The page gives the regular font first (`ztk_font_set`).
 /// `touch`: the page has a touch screen or a coarse pointer, for `tk
 /// touchscreen`. A page of an older ztk.js gives no value, and the value is false.
 export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, touch: bool) bool {
     it.init(gpa) catch return false;
+    nativeRoom();
     // Tcl and Tk 9.1, as in the ztk program and the wasm builds of ztcl.
     it.setTclVersion(ztcl.interp.TclVersion.host_default) catch return false;
     it.output = .{ .ctx = null, .write = write };
@@ -345,6 +366,13 @@ export fn ztk_eval_main(ptr: [*]const u8, len: usize) i32 {
 
 fn evalText(text: []const u8, main: bool) i32 {
     if (!ready) return 1;
+    // A counter, as the scripts that wait can end in each order.
+    entries += 1;
+    nativeRoom();
+    defer {
+        entries -= 1;
+        nativeRoom();
+    }
     result_buf.clearRetainingCapacity();
     defer collectAfterEval();
     if (runText(text, main)) |v| {
