@@ -1804,8 +1804,6 @@ fn isElfLib(b: []const u8, abi: []const u8) bool {
     return machine == (if (std.mem.eql(u8, abi, "x86_64")) @as(u16, 62) else 183);
 }
 
-/// Adds the file `src`, or each file below the folder `src`, to `list`
-/// under the zip path `dest`.
 /// Keeps the first entry of each name. A file can come twice, as the main
 /// script and in a folder that holds it (`ztk bundle -o A.apk main.tcl .`),
 /// and Android refuses an APK with a name twice (#2591).
@@ -1836,6 +1834,8 @@ test "bundle: an APK has each file once, also the main script in a folder that i
     try std.testing.expectEqualStrings("assets/app/a.tcl", list.items[1].name);
 }
 
+/// Adds the file `src`, or each file below the folder `src`, to `list`
+/// under the zip path `dest`.
 fn addTree(io: Io, a: std.mem.Allocator, src: []const u8, dest: []const u8, list: *std.ArrayList(apk_zip.Entry)) !void {
     const cwd = Io.Dir.cwd();
     var dir = cwd.openDir(io, src, .{ .iterate = true }) catch |e| switch (e) {
