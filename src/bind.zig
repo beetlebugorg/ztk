@@ -104,7 +104,7 @@ pub const Pattern = struct {
     /// of keys and the order of the matches follow Tk 9.1.
     tcl9: bool = false,
 
-    fn eql(a: Pattern, b: Pattern) bool {
+    pub fn eql(a: Pattern, b: Pattern) bool {
         if (a.prefix.len != b.prefix.len) return false;
         for (a.prefix, b.prefix) |x, y| if (!x.eql(y)) return false;
         return a.type == b.type and @as(u16, @bitCast(a.mods)) == @as(u16, @bitCast(b.mods)) and
@@ -1049,7 +1049,7 @@ pub const Table = struct {
             // As in wish 8.6.16, a sequence of more than one event runs
             // no binding of its virtual event.
             if (d.pattern.prefix.len > 0) continue;
-            if (!std.mem.eql(u8, d.name, p.virtual) or !fits(d.pattern, ev)) continue;
+            if (!fits(d.pattern, ev) or !std.mem.eql(u8, d.name, p.virtual)) continue;
             const r = rank(d.pattern) & ~@as(u64, 1);
             if (best == null or r > best.?) best = r;
         }
@@ -1254,6 +1254,18 @@ fn field(gpa: std.mem.Allocator, out: *std.ArrayList(u8), raw: bool, v: []const 
 // ---- Delivery ----
 
 const Code = enum { ok, brk, cont, err };
+
+/// True for Control with b, f, n, or p, the keys of Emacs that move the
+/// insert cursor, when the app binds the key too: `bind . <Control-n>` for
+/// a new window then does not also move the cursor (ztk#2503).
+fn leftToApp(app: *App, tag: []const u8, e: *const Entry, ev: *const WidgetEvent) bool {
+    if (ev.type != .key_press or e.pattern.type != .virtual or !ev.mods.control or ev.mods.mod1) return false;
+    if (ev.keysym > 0x7f or std.mem.indexOfScalar(u8, "bfnp", @intCast(ev.keysym)) == null or !std.mem.eql(u8, tag, ev.widget.tk_class)) return false;
+    for ([_][]const u8{ "PrevChar", "NextChar", "PrevLine", "NextLine" }) |n| {
+        if (std.mem.eql(u8, n, e.pattern.virtual)) return appBindsKey(app, ev, &.{tag});
+    }
+    return false;
+}
 
 fn runEntry(app: *App, e: *Entry, ev: *const WidgetEvent) Code {
     app.hub.scripts +%= 1;
@@ -1471,6 +1483,7 @@ pub fn deliver(app: *App, ev: *const WidgetEvent) void {
         // Only the Destroy event reaches a widget that is not alive.
         if (!w.alive() and ev.type != .destroy) return;
         const e = app.bindings.matchEntry(tag, ev) orelse continue;
+        if (leftToApp(app, tag, e, ev)) continue;
         if (app.dbg.trace.mask != 0) debug.binding(app, w, tag, e.pattern, e.script);
         app.bind_matched = matched;
         matched += 1;
@@ -1507,12 +1520,122 @@ pub fn runTags(app: *App, table: *Table, tags: []const []const u8, ev: *const Wi
 // ---- The commands ----
 
 /// A sequence of a virtual event from `event add`.
-pub const VirtualDef = struct { name: []u8, pattern: Pattern, text: []u8 };
+pub const VirtualDef = struct { name: []u8, pattern: Pattern };
 
 pub fn freeVirtual(gpa: std.mem.Allocator, d: VirtualDef) void {
     gpa.free(d.name);
-    gpa.free(d.text);
     d.pattern.free(gpa);
+}
+
+/// The keys of the standard virtual events of Tk (ztk#2557). The classes
+/// bind the events, so `event delete` takes a key from each of them.
+const standard_events =
+    \\event add <<Cut>> <Control-Key-x> <Control-Lock-Key-X>
+    \\event add <<Copy>> <Control-Key-c> <Control-Lock-Key-C>
+    \\event add <<Paste>> <Control-Key-v> <Control-Lock-Key-V>
+    \\event add <<Undo>> <Control-Key-z> <Control-Lock-Key-Z>
+    \\event add <<Redo>> <Control-Key-Z> <Control-Lock-Key-z> <Control-Key-y> <Control-Lock-Key-Y>
+    \\event add <<SelectAll>> <Control-Key-slash>
+    \\event add <<SelectNone>> <Control-Key-backslash>
+    \\event add <<PrevChar>> <Key-Left>
+    \\event add <<NextChar>> <Key-Right>
+    \\event add <<SelectPrevChar>> <Shift-Key-Left>
+    \\event add <<SelectNextChar>> <Shift-Key-Right>
+    \\event add <<PrevWord>> <Control-Key-Left>
+    \\event add <<NextWord>> <Control-Key-Right>
+    \\event add <<SelectPrevWord>> <Control-Shift-Key-Left>
+    \\event add <<SelectNextWord>> <Control-Shift-Key-Right>
+    \\event add <<LineStart>> <Key-Home>
+    \\event add <<LineEnd>> <Key-End> <Control-Key-e> <Control-Lock-Key-E>
+    \\event add <<SelectLineStart>> <Shift-Key-Home>
+    \\event add <<SelectLineEnd>> <Shift-Key-End>
+    \\event add <<PrevLine>> <Key-Up>
+    \\event add <<NextLine>> <Key-Down>
+    \\event add <<SelectPrevLine>> <Shift-Key-Up>
+    \\event add <<SelectNextLine>> <Shift-Key-Down>
+    \\event add <<NextWindow>> <Key-Tab>
+    \\event add <<PrevWindow>> <Shift-Key-Tab> <Key-ISO_Left_Tab>
+    \\event add <<ContextMenu>> <Button-3>
+;
+
+/// Those of Linux and Windows.
+const pc_events =
+    \\event add <<Cut>> <Shift-Key-Delete>
+    \\event add <<Copy>> <Control-Key-Insert>
+    \\event add <<Paste>> <Shift-Key-Insert>
+    \\event add <<PrevPara>> <Control-Key-Up>
+    \\event add <<NextPara>> <Control-Key-Down>
+    \\event add <<SelectPrevPara>> <Control-Shift-Key-Up>
+    \\event add <<SelectNextPara>> <Control-Shift-Key-Down>
+    \\event add <<ToggleSelection>> <Control-Button-1>
+;
+
+/// Those of Tk on X11. The keys that ztk leaves out are Control-w and
+/// Meta-w, and Control-y, which is Redo.
+const linux_events =
+    \\event add <<Cut>> <Key-F20>
+    \\event add <<Copy>> <Key-F16>
+    \\event add <<Paste>> <Key-F18>
+    \\event add <<PasteSelection>> <ButtonRelease-2>
+    \\event add <<PrevChar>> <Control-Key-b> <Control-Lock-Key-B>
+    \\event add <<NextChar>> <Control-Key-f> <Control-Lock-Key-F>
+    \\event add <<SelectPrevChar>> <Control-Key-B> <Control-Lock-Key-b>
+    \\event add <<SelectNextChar>> <Control-Key-F> <Control-Lock-Key-f>
+    \\event add <<LineStart>> <Control-Key-a> <Control-Lock-Key-A>
+    \\event add <<SelectLineStart>> <Control-Key-A> <Control-Lock-Key-a>
+    \\event add <<SelectLineEnd>> <Control-Key-E> <Control-Lock-Key-e>
+    \\event add <<PrevLine>> <Control-Key-p> <Control-Lock-Key-P>
+    \\event add <<NextLine>> <Control-Key-n> <Control-Lock-Key-N>
+    \\event add <<SelectPrevLine>> <Control-Key-P> <Control-Lock-Key-p>
+    \\event add <<SelectNextLine>> <Control-Key-N> <Control-Lock-Key-n>
+;
+
+/// Control-a selects all in the Windows look.
+const win_events =
+    \\event add <<SelectAll>> <Control-Key-a> <Control-Lock-Key-A>
+;
+
+/// The keys of the text system of Cocoa: Command is Mod1 and Option Mod2.
+const mac_events =
+    \\event add <<Cut>> <Command-Key-x>
+    \\event add <<Copy>> <Command-Key-c>
+    \\event add <<Paste>> <Command-Key-v>
+    \\event add <<Undo>> <Command-Key-z>
+    \\event add <<Redo>> <Command-Key-Z>
+    \\event add <<SelectAll>> <Command-Key-a>
+    \\event add <<PrevChar>> <Control-Key-b>
+    \\event add <<NextChar>> <Control-Key-f>
+    \\event add <<PrevWord>> <Option-Key-Left>
+    \\event add <<NextWord>> <Option-Key-Right>
+    \\event add <<SelectPrevWord>> <Option-Shift-Key-Left>
+    \\event add <<SelectNextWord>> <Option-Shift-Key-Right>
+    \\event add <<LineStart>> <Command-Key-Left> <Control-Key-a>
+    \\event add <<LineEnd>> <Command-Key-Right>
+    \\event add <<SelectLineStart>> <Command-Shift-Key-Left>
+    \\event add <<SelectLineEnd>> <Command-Shift-Key-Right>
+    \\event add <<PrevLine>> <Control-Key-p> <Control-Key-Up>
+    \\event add <<NextLine>> <Control-Key-n> <Control-Key-Down>
+    \\event add <<SelectPrevLine>> <Control-Shift-Key-Up>
+    \\event add <<SelectNextLine>> <Control-Shift-Key-Down>
+    \\event add <<PrevPara>> <Option-Key-Up>
+    \\event add <<NextPara>> <Option-Key-Down>
+    \\event add <<SelectPrevPara>> <Option-Shift-Key-Up>
+    \\event add <<SelectNextPara>> <Option-Shift-Key-Down>
+    \\event add <<ToggleSelection>> <Command-Button-1>
+;
+
+/// Defines the standard virtual events with the keys of the look.
+pub fn registerEvents(app: *App) !void {
+    const look = app.platform.nativeLook() orelse "";
+    const lists: [3][]const u8 = if (std.mem.eql(u8, look, "windows"))
+        .{ standard_events, pc_events, win_events }
+    else if (std.mem.eql(u8, look, "macos") or app.host_mac)
+        .{ standard_events, mac_events, "" }
+    else
+        .{ standard_events, pc_events, linux_events };
+    for (lists) |l| if (l.len > 0) {
+        _ = try app.it.eval(l);
+    };
 }
 
 pub fn cmdBind(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {

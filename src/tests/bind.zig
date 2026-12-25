@@ -839,3 +839,32 @@ test "bind: a Double pattern inside a sequence takes two events at any time and 
         };
     }
 }
+
+test "event: the standard virtual events have their keys, and the classes follow them (ztk#2557)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The names of wish 8.6.14 on X11.
+    if (@import("builtin").os.tag == .linux) try t.expectEqualStrings("<<ContextMenu>> <<Copy>> <<Cut>> <<LineEnd>> <<LineStart>> <<NextChar>> <<NextLine>> <<NextPara>> <<NextWindow>> <<NextWord>> <<Paste>> <<PasteSelection>> <<PrevChar>> <<PrevLine>> <<PrevPara>> <<PrevWindow>> <<PrevWord>> <<Redo>> <<SelectAll>> <<SelectLineEnd>> <<SelectLineStart>> <<SelectNextChar>> <<SelectNextLine>> <<SelectNextPara>> <<SelectNextWord>> <<SelectNone>> <<SelectPrevChar>> <<SelectPrevLine>> <<SelectPrevPara>> <<SelectPrevWord>> <<ToggleSelection>> <<Undo>>", try h.eval("lsort [event info]"));
+    // The level of Tcl gives the name of the key, also after the start.
+    try t.expectEqualStrings("<Control-Key-slash>", try h.eval("event info <<SelectNone>>; event info <<SelectAll>>"));
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("<Control-Key-/>", try h.eval("event info <<SelectAll>>"));
+    _ = try h.eval("event delete <<SelectAll>> <Control-slash>; event add <<SelectAll>> <F5>");
+    try t.expectEqualStrings("<Key-F5>", try h.eval("event info <<SelectAll>>"));
+    // A deleted key does nothing in each class, and a new one works.
+    _ = try h.eval("pack [text .t] [entry .e] [ttk::entry .n]; foreach w {.t .e .n} {$w insert end abc}; update");
+    try t.expectEqualStrings("0 1 0 1", try h.eval("set r {}; foreach w {.e .n} {focus -force $w; event generate $w <Control-slash>; lappend r [$w selection present]; event generate $w <F5>; lappend r [$w selection present]}; set r"));
+    try t.expectEqualStrings("{} {1.0 2.0}", try h.eval("focus -force .t; event generate .t <Control-slash>; set a [.t tag ranges sel]; event generate .t <F5>; list $a [.t tag ranges sel]"));
+    // `bind all <Key-Tab> {}` does not stop the Tab key, as the class
+    // `all` has <<NextWindow>>.
+    try t.expectEqualStrings(".n", try h.eval("bind all <Key-Tab> {}; focus -force .e; event generate .e <Tab>; focus"));
+    try t.expectEqualStrings(".n", try h.eval("event delete <<NextWindow>> <Tab>; event generate .n <Tab>; focus"));
+    // Control-n moves down in a text on Linux, and only runs the command
+    // of an app that binds it.
+    if (@import("builtin").os.tag == .linux) {
+        _ = try h.eval(".t delete 1.0 end; .t insert end a\\nb; .t mark set insert 1.0; focus -force .t; event generate .t <Control-n>");
+        try t.expectEqualStrings("2.0", try h.eval(".t index insert"));
+        try t.expectEqualStrings("1.0 1", try h.eval("bind . <Control-n> {incr ::new}; .t mark set insert 1.0; event generate .t <Control-n>; list [.t index insert] $::new"));
+    }
+}

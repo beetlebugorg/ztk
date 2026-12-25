@@ -122,6 +122,7 @@ pub fn register(app: *App) !void {
     try it.register("bind", bind.cmdBind);
     try it.register("bindtags", bind.cmdBindtags);
     try it.register("event", dispatch.cmdEvent);
+    try bind.registerEvents(app);
     try focus.register(app);
     try @import("complete.zig").register(app);
     try button.register(app);

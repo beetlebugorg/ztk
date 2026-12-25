@@ -752,17 +752,17 @@ pub fn register(app: *App) !void {
         \\bind Scrollbar <Button-2> {::ztk::priv::scrollbar jump %W %x %y %X %Y}
         \\bind Scrollbar <MouseWheel> {::ztk::priv::scrollbar wheel %W %D v}
         \\bind Scrollbar <Shift-MouseWheel> {::ztk::priv::scrollbar wheel %W %D h}
-        \\bind Scrollbar <Key-Up> {::ztk::priv::scrollbar units %W -1 v}
-        \\bind Scrollbar <Key-Down> {::ztk::priv::scrollbar units %W 1 v}
-        \\bind Scrollbar <Key-Left> {::ztk::priv::scrollbar units %W -1 h}
-        \\bind Scrollbar <Key-Right> {::ztk::priv::scrollbar units %W 1 h}
-        \\bind Scrollbar <Control-Key-Up> {::ztk::priv::scrollbar pages %W -1 v}
-        \\bind Scrollbar <Control-Key-Down> {::ztk::priv::scrollbar pages %W 1 v}
-        \\bind Scrollbar <Control-Key-Left> {::ztk::priv::scrollbar pages %W -1 h}
-        \\bind Scrollbar <Control-Key-Right> {::ztk::priv::scrollbar pages %W 1 h}
+        \\bind Scrollbar <<PrevLine>> {::ztk::priv::scrollbar units %W -1 v}
+        \\bind Scrollbar <<NextLine>> {::ztk::priv::scrollbar units %W 1 v}
+        \\bind Scrollbar <<PrevChar>> {::ztk::priv::scrollbar units %W -1 h}
+        \\bind Scrollbar <<NextChar>> {::ztk::priv::scrollbar units %W 1 h}
+        \\bind Scrollbar <<PrevPara>> {::ztk::priv::scrollbar pages %W -1 v}
+        \\bind Scrollbar <<NextPara>> {::ztk::priv::scrollbar pages %W 1 v}
+        \\bind Scrollbar <<PrevWord>> {::ztk::priv::scrollbar pages %W -1 h}
+        \\bind Scrollbar <<NextWord>> {::ztk::priv::scrollbar pages %W 1 h}
         \\bind Scrollbar <Key-Prior> {::ztk::priv::scrollbar pages %W -1 hv}
         \\bind Scrollbar <Key-Next> {::ztk::priv::scrollbar pages %W 1 hv}
-        \\bind Scrollbar <Key-Home> {::ztk::priv::scrollbar home %W}
-        \\bind Scrollbar <Key-End> {::ztk::priv::scrollbar end %W}
+        \\bind Scrollbar <<LineStart>> {::ztk::priv::scrollbar home %W}
+        \\bind Scrollbar <<LineEnd>> {::ztk::priv::scrollbar end %W}
     );
 }

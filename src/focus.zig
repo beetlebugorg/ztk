@@ -616,5 +616,5 @@ pub fn register(app: *App) !void {
     // whether a traversal can stop at a widget.
     try it.register("ztk::priv::focus_ok", cmdFocusOk);
     try it.register("ztk::priv::focus_move", cmdMove);
-    _ = try it.eval("bind all <Key-Tab> {::ztk::priv::focus_move %W next}; bind all <Shift-Key-Tab> {::ztk::priv::focus_move %W prev}; bind all <Key-ISO_Left_Tab> {::ztk::priv::focus_move %W prev}");
+    _ = try it.eval("bind all <<NextWindow>> {::ztk::priv::focus_move %W next}; bind all <<PrevWindow>> {::ztk::priv::focus_move %W prev}");
 }

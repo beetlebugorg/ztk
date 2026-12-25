@@ -2115,7 +2115,7 @@ fn keepSel(w: *Widget) void {
 
 /// The keys of Emacs in the entries of Tk on X11: Control with a letter,
 /// and Meta (the Alt key) with a letter, BackSpace, or Delete.
-const Emacs = enum { b, f, d, h, k, t, @"M-b", @"M-f", @"M-d", @"M-BackSpace", @"M-Delete" };
+const Emacs = enum { d, h, k, t, @"M-b", @"M-f", @"M-d", @"M-BackSpace", @"M-Delete" };
 
 /// The tags of the class bindings of `bindClass`.
 const class_tags = [_][]const u8{ "Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox" };
@@ -2145,10 +2145,8 @@ fn emacs(w: *Widget, key: Emacs) ztcl.Error!void {
     const e = &d.edit;
     if (appHasKey(w, key)) return;
     switch (key) {
-        .b, .f, .@"M-b", .@"M-f" => {
+        .@"M-b", .@"M-f" => {
             e.moveTo(switch (key) {
-                .b => e.target(.prev_char),
-                .f => e.target(.next_char),
                 .@"M-b" => wordTarget(w, .prev_word, false),
                 else => wordTarget(w, .next_word, false),
             }, false);
@@ -2195,7 +2193,7 @@ fn emacs(w: *Widget, key: Emacs) ztcl.Error!void {
             record(w, false);
             deleteChars(w, wordTarget(w, .prev_word, false), at);
         },
-        .b, .f, .@"M-b", .@"M-f" => unreachable,
+        .@"M-b", .@"M-f" => unreachable,
     }
     if (w.life == .dead) return;
     try checkEdit(w);
@@ -2368,11 +2366,13 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .selectnone => e.clearSelection(),
         .move => {
             if (argv.len < 5) return it.wrongArgs("::ztk::priv::entry move window step extend");
-            // `left` and `right` are the arrow keys: they go in the order
-            // of the screen, so in a run from right to left Left goes on
-            // in the text and Right goes back (ztk#1036).
+            // The arrow keys go in the order of the screen, so in a run
+            // from right to left Left goes on in the text and Right goes
+            // back (ztk#1036). The other keys of <<PrevChar>> and
+            // <<NextChar>> go in the order of the text.
             const how = try it.str(argv[3]);
-            const arrow: ?bool = if (std.mem.eql(u8, how, "left")) false else if (std.mem.eql(u8, how, "right")) true else null;
+            const key = if (argv.len > 5) try it.str(argv[5]) else "";
+            const arrow: ?bool = if (std.mem.eql(u8, key, "Left")) false else if (std.mem.eql(u8, key, "Right")) true else null;
             const step: edit_mod.Edit.Step = if (arrow) |right|
                 (if (right != rtlAt(w, e.caret)) .next_char else .prev_char)
             else
@@ -2498,17 +2498,11 @@ const bindings =
     \\bind TAG <Double-Button-1> {::ztk::priv::entry word %W %x %y}
     \\bind TAG <Triple-Button-1> {::ztk::priv::entry all %W %x %y}
     \\bind TAG <Shift-Button-1> {::ztk::priv::entry extend %W %x %y}
-    \\bind TAG <Key-Left> {::ztk::priv::entry move %W left 0}
-    \\bind TAG <Key-Right> {::ztk::priv::entry move %W right 0}
-    \\bind TAG <Shift-Key-Left> {::ztk::priv::entry move %W left 1}
-    \\bind TAG <Shift-Key-Right> {::ztk::priv::entry move %W right 1}
-    \\bind TAG <Control-Key-Left> {::ztk::priv::entry move %W prev_word 0}
-    \\bind TAG <Control-Key-Right> {::ztk::priv::entry move %W next_word 0}
     \\bind TAG <<TraverseIn>> {%W selection range 0 end; %W icursor end}
-    \\bind TAG <<PrevChar>> {::ztk::priv::entry move %W prev_char 0}
-    \\bind TAG <<NextChar>> {::ztk::priv::entry move %W next_char 0}
-    \\bind TAG <<SelectPrevChar>> {::ztk::priv::entry move %W prev_char 1}
-    \\bind TAG <<SelectNextChar>> {::ztk::priv::entry move %W next_char 1}
+    \\bind TAG <<PrevChar>> {::ztk::priv::entry move %W prev_char 0 %K}
+    \\bind TAG <<NextChar>> {::ztk::priv::entry move %W next_char 0 %K}
+    \\bind TAG <<SelectPrevChar>> {::ztk::priv::entry move %W prev_char 1 %K}
+    \\bind TAG <<SelectNextChar>> {::ztk::priv::entry move %W next_char 1 %K}
     \\bind TAG <<PrevWord>> {::ztk::priv::entry move %W prev_word 0}
     \\bind TAG <<NextWord>> {::ztk::priv::entry move %W next_word 0}
     \\bind TAG <<SelectPrevWord>> {::ztk::priv::entry move %W prev_word 1}
@@ -2517,22 +2511,8 @@ const bindings =
     \\bind TAG <<LineEnd>> {::ztk::priv::entry move %W line_end 0}
     \\bind TAG <<SelectLineStart>> {::ztk::priv::entry move %W line_start 1}
     \\bind TAG <<SelectLineEnd>> {::ztk::priv::entry move %W line_end 1}
-    \\bind TAG <Key-Home> {::ztk::priv::entry move %W line_start 0}
-    \\bind TAG <Key-End> {::ztk::priv::entry move %W line_end 0}
-    \\bind TAG <Shift-Key-Home> {::ztk::priv::entry move %W line_start 1}
-    \\bind TAG <Shift-Key-End> {::ztk::priv::entry move %W line_end 1}
     \\bind TAG <Key-BackSpace> {::ztk::priv::entry backspace %W}
     \\bind TAG <Key-Delete> {::ztk::priv::entry delete %W}
-    \\bind TAG <Control-Key-a> {::ztk::priv::entry move %W line_start 0}
-    \\bind TAG <Control-Key-e> {::ztk::priv::entry move %W line_end 0}
-    \\bind TAG <Control-Key-x> {event generate %W <<Cut>>}
-    \\bind TAG <Control-Key-c> {event generate %W <<Copy>>}
-    \\bind TAG <Control-Key-v> {event generate %W <<Paste>>}
-    \\bind TAG <Control-Key-z> {event generate %W <<Undo>>}
-    \\bind TAG <Control-Key-Z> {event generate %W <<Redo>>}
-    \\bind TAG <Control-Key-y> {event generate %W <<Redo>>}
-    \\bind TAG <Control-Key-slash> {event generate %W <<SelectAll>>}
-    \\bind TAG <Control-Key-backslash> {event generate %W <<SelectNone>>}
     \\bind TAG <<Cut>> {::ztk::priv::entry cut %W}
     \\bind TAG <<Copy>> {::ztk::priv::entry copy %W}
     \\bind TAG <<Paste>> {::ztk::priv::entry paste %W}
@@ -2558,29 +2538,13 @@ const bindings =
 /// selects from the insert cursor to the word or the line start first,
 /// and a selection that is there goes alone.
 const mac_bindings =
-    \\bind TAG <Command-Key-x> {event generate %W <<Cut>>}
-    \\bind TAG <Command-Key-c> {event generate %W <<Copy>>}
-    \\bind TAG <Command-Key-v> {event generate %W <<Paste>>}
-    \\bind TAG <Command-Key-z> {event generate %W <<Undo>>}
-    \\bind TAG <Command-Key-Z> {event generate %W <<Redo>>}
-    \\bind TAG <Command-Key-a> {event generate %W <<SelectAll>>}
-    \\bind TAG <Command-Key-Left> {::ztk::priv::entry move %W line_start 0}
-    \\bind TAG <Command-Key-Right> {::ztk::priv::entry move %W line_end 0}
     \\bind TAG <Command-Key-Up> {::ztk::priv::entry move %W line_start 0}
     \\bind TAG <Command-Key-Down> {::ztk::priv::entry move %W line_end 0}
-    \\bind TAG <Command-Shift-Key-Left> {::ztk::priv::entry move %W line_start 1}
-    \\bind TAG <Command-Shift-Key-Right> {::ztk::priv::entry move %W line_end 1}
     \\bind TAG <Command-Shift-Key-Up> {::ztk::priv::entry move %W line_start 1}
     \\bind TAG <Command-Shift-Key-Down> {::ztk::priv::entry move %W line_end 1}
-    \\bind TAG <Option-Key-Left> {::ztk::priv::entry move %W prev_word 0}
-    \\bind TAG <Option-Key-Right> {::ztk::priv::entry move %W next_word 0}
-    \\bind TAG <Option-Shift-Key-Left> {::ztk::priv::entry move %W prev_word 1}
-    \\bind TAG <Option-Shift-Key-Right> {::ztk::priv::entry move %W next_word 1}
     \\bind TAG <Option-Key-BackSpace> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W prev_word 1}; ::ztk::priv::entry backspace %W}
     \\bind TAG <Command-Key-BackSpace> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W line_start 1}; ::ztk::priv::entry backspace %W}
     \\bind TAG <Option-Key-Delete> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W next_word 1}; ::ztk::priv::entry delete %W}
-    \\bind TAG <Control-Key-f> {::ztk::priv::entry move %W next_char 0}
-    \\bind TAG <Control-Key-b> {::ztk::priv::entry move %W prev_char 0}
     \\bind TAG <Control-Key-n> {::ztk::priv::entry move %W line_end 0}
     \\bind TAG <Control-Key-p> {::ztk::priv::entry move %W line_start 0}
     \\bind TAG <Control-Key-d> {::ztk::priv::entry delete %W}
@@ -2595,37 +2559,20 @@ const mac_bindings =
 /// from the insert cursor to the word first, and a selection that is
 /// there goes alone.
 const win_bindings =
-    \\bind TAG <Control-Key-a> {event generate %W <<SelectAll>>}
     \\bind TAG <Control-Key-Home> {::ztk::priv::entry move %W line_start 0}
     \\bind TAG <Control-Key-End> {::ztk::priv::entry move %W line_end 0}
     \\bind TAG <Control-Shift-Key-Home> {::ztk::priv::entry move %W line_start 1}
     \\bind TAG <Control-Shift-Key-End> {::ztk::priv::entry move %W line_end 1}
-    \\bind TAG <Control-Shift-Key-Left> {::ztk::priv::entry move %W prev_word 1}
-    \\bind TAG <Control-Shift-Key-Right> {::ztk::priv::entry move %W next_word 1}
     \\bind TAG <Control-Key-BackSpace> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W prev_word 1}; ::ztk::priv::entry backspace %W}
     \\bind TAG <Control-Key-Delete> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W next_word 1}; ::ztk::priv::entry delete %W}
-    \\bind TAG <Shift-Key-Delete> {event generate %W <<Cut>>}
-    \\bind TAG <Control-Key-Insert> {event generate %W <<Copy>>}
-    \\bind TAG <Shift-Key-Insert> {event generate %W <<Paste>>}
 ;
 
 /// The keys of Emacs that each entry of Tk has on X11 (ztk#2503), and those
 /// of the selection and the clipboard, for Linux. macOS has its own, and on Windows they mean other things.
 const linux_bindings =
-    \\bind TAG <Control-Key-b> {::ztk::priv::entry emacs %W b}
-    \\bind TAG <Control-Key-f> {::ztk::priv::entry emacs %W f}
     \\bind TAG <Control-Key-d> {::ztk::priv::entry emacs %W d}
     \\bind TAG <Control-Key-h> {::ztk::priv::entry emacs %W h}
     \\bind TAG <Control-Key-k> {::ztk::priv::entry emacs %W k}
-    \\bind TAG <Control-Shift-Key-Left> {::ztk::priv::entry move %W prev_word 1}
-    \\bind TAG <Control-Shift-Key-Right> {::ztk::priv::entry move %W next_word 1}
-    \\bind TAG <Control-Key-A> {::ztk::priv::entry move %W line_start 1}
-    \\bind TAG <Control-Key-E> {::ztk::priv::entry move %W line_end 1}
-    \\bind TAG <Control-Key-B> {::ztk::priv::entry move %W left 1}
-    \\bind TAG <Control-Key-F> {::ztk::priv::entry move %W right 1}
-    \\bind TAG <Shift-Key-Delete> {event generate %W <<Cut>>}
-    \\bind TAG <Control-Key-Insert> {event generate %W <<Copy>>}
-    \\bind TAG <Shift-Key-Insert> {event generate %W <<Paste>>}
 ;
 
 /// The other keys of Emacs, of the classic entry and spinbox only.

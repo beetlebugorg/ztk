@@ -1405,8 +1405,6 @@ pub fn register(app: *App) !void {
     try app.classes.put(app.gpa, "listbox", &class);
     try it.register("ztk::priv::listbox", cmdListbox);
     try it.register("ztk::priv::listboxvar", cmdListboxvar);
-    // ztk has no `event add`, so the keys of the virtual events of Tk
-    // send them with `event generate`.
     _ = try it.eval(
         \\bind Listbox <Button-1> {if {[winfo exists %W]} {::ztk::priv::listbox press %W %x %y}}
         \\bind Listbox <B1-Motion> {::ztk::priv::listbox motion %W %x %y}
@@ -1425,19 +1423,6 @@ pub fn register(app: *App) !void {
         \\bind Listbox <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
         \\bind Listbox <Shift-MouseWheel> {%W xview scroll [expr {-%D / 30.0}] units}
         \\bind Listbox <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
-        \\bind Listbox <Key-Up> {event generate %W <<PrevLine>>}
-        \\bind Listbox <Key-Down> {event generate %W <<NextLine>>}
-        \\bind Listbox <Shift-Key-Up> {event generate %W <<SelectPrevLine>>}
-        \\bind Listbox <Shift-Key-Down> {event generate %W <<SelectNextLine>>}
-        \\bind Listbox <Key-Left> {event generate %W <<PrevChar>>}
-        \\bind Listbox <Key-Right> {event generate %W <<NextChar>>}
-        \\bind Listbox <Control-Key-Left> {event generate %W <<PrevWord>>}
-        \\bind Listbox <Control-Key-Right> {event generate %W <<NextWord>>}
-        \\bind Listbox <Key-Home> {event generate %W <<LineStart>>}
-        \\bind Listbox <Key-End> {event generate %W <<LineEnd>>}
-        \\bind Listbox <Control-Key-slash> {event generate %W <<SelectAll>>}
-        \\bind Listbox <Control-Key-backslash> {event generate %W <<SelectNone>>}
-        \\bind Listbox <Control-Key-c> {event generate %W <<Copy>>}
         \\bind Listbox <<PrevLine>> {::ztk::priv::listbox updown %W -1}
         \\bind Listbox <<NextLine>> {::ztk::priv::listbox updown %W 1}
         \\bind Listbox <<SelectPrevLine>> {::ztk::priv::listbox extend %W -1}

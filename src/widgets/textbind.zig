@@ -569,30 +569,10 @@ const bindings =
     \\bind Text <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
     \\bind Text <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
     \\bind Text <Shift-MouseWheel> {%W xview scroll [expr {-%D / 30.0}] units}
-    \\bind Text <Key-Left> {::ztk::priv::text move %W left 0}
-    \\bind Text <Key-Right> {::ztk::priv::text move %W right 0}
-    \\bind Text <Key-Up> {::ztk::priv::text move %W up 0}
-    \\bind Text <Key-Down> {::ztk::priv::text move %W down 0}
-    \\bind Text <Shift-Key-Left> {::ztk::priv::text move %W left 1}
-    \\bind Text <Shift-Key-Right> {::ztk::priv::text move %W right 1}
-    \\bind Text <Shift-Key-Up> {::ztk::priv::text move %W up 1}
-    \\bind Text <Shift-Key-Down> {::ztk::priv::text move %W down 1}
-    \\bind Text <Control-Key-Left> {::ztk::priv::text move %W wordleft 0}
-    \\bind Text <Control-Key-Right> {::ztk::priv::text move %W wordright 0}
-    \\bind Text <Control-Shift-Key-Left> {::ztk::priv::text move %W wordleft 1}
-    \\bind Text <Control-Shift-Key-Right> {::ztk::priv::text move %W wordright 1}
-    \\bind Text <Key-Home> {::ztk::priv::text move %W home 0}
-    \\bind Text <Key-End> {::ztk::priv::text move %W end 0}
-    \\bind Text <Shift-Key-Home> {::ztk::priv::text move %W home 1}
-    \\bind Text <Shift-Key-End> {::ztk::priv::text move %W end 1}
     \\bind Text <Control-Key-Home> {::ztk::priv::text move %W docstart 0}
     \\bind Text <Control-Key-End> {::ztk::priv::text move %W docend 0}
     \\bind Text <Control-Shift-Key-Home> {::ztk::priv::text move %W docstart 1}
     \\bind Text <Control-Shift-Key-End> {::ztk::priv::text move %W docend 1}
-    \\bind Text <Control-Key-Up> {::ztk::priv::text moveto %W [::tk::TextPrevPara %W insert] 0}
-    \\bind Text <Control-Key-Down> {::ztk::priv::text moveto %W [::tk::TextNextPara %W insert] 0}
-    \\bind Text <Control-Shift-Key-Up> {::ztk::priv::text moveto %W [::tk::TextPrevPara %W insert] 1}
-    \\bind Text <Control-Shift-Key-Down> {::ztk::priv::text moveto %W [::tk::TextNextPara %W insert] 1}
     \\bind Text <Key-Prior> {::ztk::priv::text moveto %W [::tk::TextScrollPages %W -1] 0}
     \\bind Text <Key-Next> {::ztk::priv::text moveto %W [::tk::TextScrollPages %W 1] 0}
     \\bind Text <Shift-Key-Prior> {::ztk::priv::text moveto %W [::tk::TextScrollPages %W -1] 1}
@@ -605,16 +585,6 @@ const bindings =
     \\bind Text <Key-Tab> {::ztk::priv::text insert %W \t; break}
     \\bind Text <Control-Key-Tab> {focus [tk_focusNext %W]}
     \\bind Text <Control-Shift-Key-Tab> {focus [tk_focusPrev %W]}
-    \\bind Text <Control-Key-x> {event generate %W <<Cut>>}
-    \\bind Text <Control-Key-c> {event generate %W <<Copy>>}
-    \\bind Text <Control-Key-v> {event generate %W <<Paste>>}
-    \\bind Text <Control-Key-z> {event generate %W <<Undo>>}
-    \\bind Text <Control-Key-Z> {event generate %W <<Redo>>}
-    \\bind Text <Control-Key-y> {event generate %W <<Redo>>}
-    \\bind Text <Control-Key-a> {::ztk::priv::text move %W home 0}
-    \\bind Text <Control-Key-e> {::ztk::priv::text move %W end 0}
-    \\bind Text <Control-Key-slash> {event generate %W <<SelectAll>>}
-    \\bind Text <Control-Key-backslash> {event generate %W <<SelectNone>>}
     \\bind Text <<PrevChar>> {::ztk::priv::text move %W left 0}
     \\bind Text <<NextChar>> {::ztk::priv::text move %W right 0}
     \\bind Text <<SelectPrevChar>> {::ztk::priv::text move %W left 1}
@@ -671,62 +641,25 @@ const linux_bindings =
 /// first, and a selection that is there goes alone. Control-k deletes to the end of the line, or
 /// the newline at the end.
 const mac_bindings =
-    \\bind Text <Command-Key-x> {event generate %W <<Cut>>}
-    \\bind Text <Command-Key-c> {event generate %W <<Copy>>}
-    \\bind Text <Command-Key-v> {event generate %W <<Paste>>}
-    \\bind Text <Command-Key-z> {event generate %W <<Undo>>}
-    \\bind Text <Command-Key-Z> {event generate %W <<Redo>>}
-    \\bind Text <Command-Key-a> {event generate %W <<SelectAll>>}
-    \\bind Text <Command-Key-Left> {::ztk::priv::text move %W home 0}
-    \\bind Text <Command-Key-Right> {::ztk::priv::text move %W end 0}
     \\bind Text <Command-Key-Up> {::ztk::priv::text move %W docstart 0}
     \\bind Text <Command-Key-Down> {::ztk::priv::text move %W docend 0}
-    \\bind Text <Command-Shift-Key-Left> {::ztk::priv::text move %W home 1}
-    \\bind Text <Command-Shift-Key-Right> {::ztk::priv::text move %W end 1}
     \\bind Text <Command-Shift-Key-Up> {::ztk::priv::text move %W docstart 1}
     \\bind Text <Command-Shift-Key-Down> {::ztk::priv::text move %W docend 1}
-    \\bind Text <Option-Key-Left> {::ztk::priv::text move %W wordleft 0}
-    \\bind Text <Option-Key-Right> {::ztk::priv::text move %W wordright 0}
-    \\bind Text <Option-Shift-Key-Left> {::ztk::priv::text move %W wordleft 1}
-    \\bind Text <Option-Shift-Key-Right> {::ztk::priv::text move %W wordright 1}
-    \\bind Text <Option-Key-Up> {::ztk::priv::text moveto %W [::tk::TextPrevPara %W insert] 0}
-    \\bind Text <Option-Key-Down> {::ztk::priv::text moveto %W [::tk::TextNextPara %W insert] 0}
-    \\bind Text <Option-Shift-Key-Up> {::ztk::priv::text moveto %W [::tk::TextPrevPara %W insert] 1}
-    \\bind Text <Option-Shift-Key-Down> {::ztk::priv::text moveto %W [::tk::TextNextPara %W insert] 1}
-    \\bind Text <Control-Key-Up> {::ztk::priv::text move %W up 0}
-    \\bind Text <Control-Key-Down> {::ztk::priv::text move %W down 0}
-    \\bind Text <Control-Shift-Key-Up> {::ztk::priv::text move %W up 1}
-    \\bind Text <Control-Shift-Key-Down> {::ztk::priv::text move %W down 1}
     \\bind Text <Option-Key-BackSpace> {if {[%W tag ranges sel] eq ""} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W wordleft 1}; ::ztk::priv::text backspace %W}
     \\bind Text <Command-Key-BackSpace> {if {[%W tag ranges sel] eq ""} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W home 1}; ::ztk::priv::text backspace %W}
     \\bind Text <Option-Key-Delete> {if {[%W tag ranges sel] eq ""} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W wordright 1}; ::ztk::priv::text delete %W}
-    \\bind Text <Control-Key-f> {::ztk::priv::text move %W right 0}
-    \\bind Text <Control-Key-b> {::ztk::priv::text move %W left 0}
-    \\bind Text <Control-Key-n> {::ztk::priv::text move %W down 0}
-    \\bind Text <Control-Key-p> {::ztk::priv::text move %W up 0}
     \\bind Text <Control-Key-d> {::ztk::priv::text delete %W}
     \\bind Text <Control-Key-h> {::ztk::priv::text backspace %W}
     \\bind Text <Control-Key-k> {if {[%W tag ranges sel] eq "" && [%W compare insert != {insert lineend}]} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W end 1}; ::ztk::priv::text delete %W}
 ;
 
 /// The keys of a text box of Windows, for the Windows look (ztk#1080):
-/// Control-a selects all, Control-BackSpace and Control-Delete delete a
-/// word. A delete
+/// Control-BackSpace and Control-Delete delete a word. A delete
 /// of a word selects from the insert cursor to the word first, and a
 /// selection that is there goes alone.
 const win_bindings =
-    \\bind Text <Control-Key-a> {event generate %W <<SelectAll>>}
     \\bind Text <Control-Key-BackSpace> {if {[%W tag ranges sel] eq ""} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W wordleft 1}; ::ztk::priv::text backspace %W}
     \\bind Text <Control-Key-Delete> {if {[%W tag ranges sel] eq ""} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W wordright 1}; ::ztk::priv::text delete %W}
-;
-
-/// The keys of the clipboard with Insert and Delete, on Linux and Windows
-/// (`event add <<Cut>>` of tk.tcl). With no selection, Shift-Delete does
-/// nothing.
-const pc_bindings =
-    \\bind Text <Shift-Key-Delete> {event generate %W <<Cut>>}
-    \\bind Text <Control-Key-Insert> {event generate %W <<Copy>>}
-    \\bind Text <Shift-Key-Insert> {event generate %W <<Paste>>}
 ;
 
 pub fn register(app: *App) !void {
@@ -736,7 +669,6 @@ pub fn register(app: *App) !void {
     const mac = std.mem.eql(u8, look, "macos") or app.host_mac;
     const windows = std.mem.eql(u8, look, "windows");
     if (mac) _ = try app.it.eval(mac_bindings);
-    if (!mac or windows) _ = try app.it.eval(pc_bindings);
     if (windows) _ = try app.it.eval(win_bindings);
     if (comptime std.mem.eql(u8, @import("../wm.zig").osName(), "linux")) {
         if (!mac and !windows) _ = try app.it.eval(linux_bindings);
