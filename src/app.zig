@@ -2380,6 +2380,13 @@ pub const App = struct {
         // there when its frame changes size.
         if (on.wms.corner[0] or on.wms.corner[1]) wm_mod.placeWindow(app, top);
         on.wms.geom_asked = false;
+        // A script of this frame, as a layout in a binding of `<Configure>`,
+        // can have called `update geometry`: the toplevel is then clean and
+        // owes its picture, and this frame pays it.
+        if (!no_picture and top.picture_owed) {
+            top.picture_owed = false;
+            top.dirty.paint = true;
+        }
         if (on.wms.withdrawn or !top.dirty.paint) {
             top.dirty.measure = false;
             top.dirty.layout = false;
