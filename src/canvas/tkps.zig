@@ -558,6 +558,28 @@ const Pen = struct {
         try p.out.g(ay);
         try p.out.g(just);
         try p.out.put("false DrawText\n");
+        // The underline and the overstrike of the font, which DrawText of
+        // Tk does not draw (ztk#2490): a box for each line, as for a span.
+        const fl = @import("../fontcmd.zig").linesOf(w.app, a.font);
+        if (!fl[0] and !fl[1]) return;
+        const strike: f64 = spans.strikeAbove(@floatFromInt((try @import("extent.zig").textLayout(w, item, 1)).ascent));
+        for (lay.lines) |ln| {
+            if (ln.width <= 0) continue;
+            const at = @import("extent.zig").turn(ln.x, ln.baseline, c[0], c[1], a.angle);
+            try p.out.put("gsave ");
+            try p.pt(at[0], at[1]);
+            try p.out.put("translate ");
+            try p.out.g(a.angle);
+            try p.out.put("rotate");
+            for (fl, [_]f64{ 0, strike }) |on, up| {
+                if (!on) continue;
+                try p.out.put(" 0 ");
+                try p.out.g(up - 2);
+                try p.out.g(ln.width);
+                try p.out.put("1 rectfill");
+            }
+            try p.out.put(" grestore\n");
+        }
     }
 
     /// The spans of a text item (ztk#1259): each piece of a line at the
@@ -580,6 +602,12 @@ const Pen = struct {
             try p.out.put(" cstringshow");
             if (s.look.underline) {
                 try p.out.put(" 0 -2 ");
+                try p.out.g(s.width);
+                try p.out.put("1 rectfill");
+            }
+            if (s.look.overstrike) {
+                try p.out.put(" 0 ");
+                try p.out.g(s.look.strike - 2);
                 try p.out.g(s.width);
                 try p.out.put("1 rectfill");
             }
@@ -615,6 +643,12 @@ const Pen = struct {
             if (u.underline) {
                 try p.out.g(-u.half);
                 try p.out.g(-u.y - 2);
+                try p.out.g(2 * u.half);
+                try p.out.put("1 rectfill ");
+            }
+            if (u.overstrike) {
+                try p.out.g(-u.half);
+                try p.out.g(-u.y - 2 + u.strike);
                 try p.out.g(2 * u.half);
                 try p.out.put("1 rectfill ");
             }

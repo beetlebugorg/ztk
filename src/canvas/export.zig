@@ -241,11 +241,20 @@ fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, co
             const c1 = @import("painter.zig").spanColor(w, item, col, s.look) orelse continue;
             try pic.text(gpa, s.x, s.baseline, s.text, .{ .font = s.font, .color = rgba(c1) });
             if (s.look.underline) try pic.rect(gpa, .{ s.x, s.baseline + 1, s.width, 1 }, .{ .color = rgba(c1) });
+            if (s.look.overstrike) try pic.rect(gpa, .{ s.x, s.baseline + 1 - s.look.strike, s.width, 1 }, .{ .color = rgba(c1) });
         }
-    } else for (tc.lines, 0..) |line, li| {
-        const x = e[0] + @import("textedit.zig").lineShift(item, tc, li);
-        const y = e[1] + tc.top(li) + tc.rise(li);
-        try pic.text(gpa, x, y, line, .{ .font = a.font, .color = rgba(col.fill.?) });
+    } else {
+        // The underline and the overstrike of the font (ztk#2490).
+        const fl = @import("../fontcmd.zig").linesOf(w.app, a.font);
+        for (tc.lines, 0..) |line, li| {
+            const x = e[0] + @import("textedit.zig").lineShift(item, tc, li);
+            const y = e[1] + tc.top(li) + tc.rise(li);
+            try pic.text(gpa, x, y, line, .{ .font = a.font, .color = rgba(col.fill.?) });
+            const lw: f64 = @floatFromInt(tc.runs[li].width);
+            for (fl, [_]f64{ 0, spans.strikeAbove(tc.rise(li)) }) |on, up| {
+                if (on and lw > 0) try pic.rect(gpa, .{ x, y + 1 - up, lw, 1 }, .{ .color = rgba(col.fill.?) });
+            }
+        }
     }
     if (turned) try pic.pop(gpa);
 }

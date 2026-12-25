@@ -4937,3 +4937,42 @@ test "canvas: a text item draws the underline and the overstrike of its font (zt
     _ = try h.eval(".c itemconfigure a -font {Helvetica 24} -angle 20; update; set p2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 underline}; update; set u2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 overstrike}; update; set o2 [ztk::snapshot .c]");
     try t.expectEqualStrings("0 0 0", try h.eval("list [expr {$p2 eq $u2}] [expr {$p2 eq $o2}] [expr {$u2 eq $o2}]"));
 }
+
+test "canvas: the lines of a font show in spans, along a path, and in the exports (ztk#2490)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 300 -height 160 -background white -highlightthickness 0; pack .c; .c create text 10 30 -anchor nw -text {Over strike} -font {Helvetica 24} -fill black -tags a; update");
+    _ = try h.eval(
+        \\image create photo shot
+        \\proc rows {} {
+        \\    update; shot put [ztk::snapshot .c]
+        \\    lassign [.c bbox a] x0 y0 x1 y1
+        \\    set full {}
+        \\    for {set y 0} {$y < 160} {incr y} {
+        \\        set n 0
+        \\        for {set x [expr {$x0 + 3}]} {$x < $x1 - 3} {incr x} {if {[lindex [shot get $x $y] 0] < 128} {incr n}}
+        \\        if {$n == $x1 - $x0 - 6} {lappend full $y}
+        \\    }
+        \\    return $full
+        \\}
+        \\proc boxes {} {update; list [regexp -all rectfill [.c postscript]] [regexp -all rectfill [.c postscript -dialect tk]] [regexp -all {<rect} [.c svg]] [expr {[string length [.c pdf]] > 0}]}
+        \\proc more {a b} {set r {}; foreach x [lrange $a 0 2] y [lrange $b 0 2] {lappend r [expr {$y - $x}]}; return $r}
+    );
+    // A level text with no spans: one box for each line of the font, in each export.
+    _ = try h.eval("set p [boxes]; .c itemconfigure a -font {Helvetica 24 underline}; set u [boxes]; .c itemconfigure a -font {Helvetica 24 underline overstrike}; set b [boxes]");
+    try t.expectEqualStrings("{1 1 1} {2 2 2}", try h.eval("list [more $p $u] [more $p $b]"));
+    try t.expectEqualStrings("{4 4 4}", try h.eval(".c itemconfigure a -text \"Over\\nstrike\"; list [more $p [boxes]]"));
+    // A text with spans: the font of the item, the font of a span, and `underline 0` of a span.
+    _ = try h.eval(".c itemconfigure a -text {} -font {Helvetica 24} -spans {{{Over strike}}}; set plain [rows]; set p [boxes]");
+    _ = try h.eval(".c itemconfigure a -font {Helvetica 24 underline}; set under [rows]; set u [boxes]");
+    _ = try h.eval(".c itemconfigure a -spans {{{Over strike} underline 0}}; set off [rows]");
+    _ = try h.eval(".c itemconfigure a -font {Helvetica 24} -spans {{{Over strike} font {Helvetica 24 overstrike}}}; set over [rows]; set o [boxes]");
+    try t.expectEqualStrings("0 1 0 1 1", try h.eval("list [llength $plain] [llength $under] [llength $off] [llength $over] [expr {[lindex $over 0] < [lindex $under 0] - 4}]"));
+    try t.expectEqualStrings("{1 1 1} {1 1 1}", try h.eval("list [more $p $u] [more $p $o]"));
+    // A text along a path: the picture changes with each line, and each export gets boxes.
+    _ = try h.eval(".c itemconfigure a -spans {} -text {Over strike} -font {Helvetica 24} -along [.c create path {M 10 100 L 290 100}]; update; set s0 [ztk::snapshot .c]; set p [boxes]");
+    _ = try h.eval(".c itemconfigure a -font {Helvetica 24 underline}; update; set s1 [ztk::snapshot .c]; set u [boxes]; .c itemconfigure a -font {Helvetica 24 overstrike}; update; set s2 [ztk::snapshot .c]");
+    try t.expectEqualStrings("0 0 0", try h.eval("list [expr {$s0 eq $s1}] [expr {$s0 eq $s2}] [expr {$s1 eq $s2}]"));
+    try t.expectEqualStrings("1 1 1", try h.eval("lmap d [more $p $u] {expr {$d > 0}}"));
+}

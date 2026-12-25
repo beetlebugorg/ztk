@@ -45,10 +45,13 @@ const Shown = struct {
     own: xform.Mat,
     half: f64,
     y: f64,
-    /// Empty for white space with an underline.
+    /// Empty for white space with a line.
     str: []const u8,
     color: geom.Color,
     underline: bool,
+    /// The overstrike of the font, `strike` above the underline.
+    overstrike: bool,
+    strike: f64,
     /// The piece of a text with spans. Each cluster of it has the same
     /// pointer.
     piece: ?*const spans.Piece,
@@ -78,14 +81,17 @@ pub const Units = struct {
         us.bytes.deinit(gpa);
     }
 
-    /// The next cluster that shows a glyph or an underline.
+    /// The next cluster that shows a glyph or a line.
     pub fn next(us: *Units, gpa: std.mem.Allocator) !?Shown {
         while (us.wk.next()) |u| {
             while (us.line < u.line) : (us.line += 1) us.first += us.wk.tc.runs[us.line].parts.len;
             const piece: ?*const spans.Piece = if (u.part != null) &us.pieces[us.first + u.piece] else null;
             const color = (if (piece) |s| painter.spanColor(us.w, us.item, us.col, s.look) else us.col.fill) orelse continue;
-            const underline = if (piece) |s| s.look.underline else false;
-            const str = (try us.bytes.of(gpa, &us.wk, u)) orelse if (underline) "" else continue;
+            // The lines of the piece, or of the font of a text with no spans.
+            const plain: [2]bool = if (piece == null) @import("../fontcmd.zig").linesOf(us.w.app, us.item.style.attr.font) else .{ false, false };
+            const underline = if (piece) |s| s.look.underline else plain[0];
+            const overstrike = if (piece) |s| s.look.overstrike else plain[1];
+            const str = (try us.bytes.of(gpa, &us.wk, u)) orelse if (underline or overstrike) "" else continue;
             return .{
                 .m = xform.mul(us.base, u.m),
                 .own = u.m,
@@ -94,6 +100,8 @@ pub const Units = struct {
                 .str = str,
                 .color = color,
                 .underline = underline,
+                .overstrike = overstrike,
+                .strike = if (piece) |s| s.look.strike else spans.strikeAbove(us.wk.tc.rise(u.line)),
                 .piece = piece,
             };
         }
@@ -106,17 +114,20 @@ pub fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT
     const a = &item.style.attr;
     if (a.text.len == 0 or (col.fill == null and a.spans.len == 0)) return;
     const paths = form == .svg and a.along_align == .tangent and try textPaths(w, gpa, pic, item, col);
-    // The text paths have the glyphs, and the spans can have underlines.
-    if (paths and a.spans.len == 0) return;
+    // The text paths have the glyphs, and the spans and the font can have
+    // lines.
+    const plain = @import("../fontcmd.zig").linesOf(w.app, a.font);
+    if (paths and a.spans.len == 0 and !plain[0] and !plain[1]) return;
     var us = (try Units.init(w, item, col)) orelse return;
     defer us.deinit(gpa);
     while (try us.next(gpa)) |u| {
-        if (paths and !u.underline) continue;
+        if (paths and !u.underline and !u.overstrike) continue;
         const m = u.own;
         const color = exports.rgba(u.color);
         try pic.push(gpa, .{ .transform = .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] } });
         if (!paths and u.str.len > 0) try pic.text(gpa, -u.half, u.y, u.str, .{ .font = if (u.piece) |s| s.font else a.font, .color = color });
         if (u.underline) try pic.rect(gpa, .{ -u.half, u.y + 1, 2 * u.half, 1 }, .{ .color = color });
+        if (u.overstrike) try pic.rect(gpa, .{ -u.half, u.y + 1 - u.strike, 2 * u.half, 1 }, .{ .color = color });
         try pic.pop(gpa);
     }
 }

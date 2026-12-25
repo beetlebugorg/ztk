@@ -180,8 +180,20 @@ pub const Look = struct {
     /// The span has a `fill`: null is a span that draws no glyph.
     has_fill: bool = false,
     fill: ?geom.Color = null,
+    /// By `underline` of the span, else by the font of the span (ztk#2490).
     underline: bool = false,
+    /// By the font of the span.
+    overstrike: bool = false,
+    /// The overstrike line is this many logical pixels above the
+    /// underline, where a label draws it.
+    strike: f32 = 0,
 };
+
+/// How far the overstrike line of a font is above its underline, for an
+/// ascent in logical pixels.
+pub fn strikeAbove(ascent: f64) f32 {
+    return @floatCast(1 + @round(ascent * 0.3));
+}
 
 /// The place of a line of a text with spans, in logical pixels from the
 /// top of the item.
@@ -285,10 +297,15 @@ pub fn layout(w: *Widget, item: *ItemT, c: *TextCache, scale: f32) !void {
             .up = up,
         };
         pos = f.end;
+        // The lines of the font of the span, as a label draws them. An
+        // `underline` of the span decides alone about its underline.
+        const fl = @import("../fontcmd.zig").linesOf(w.app, s.font orelse at.font);
         l.* = .{
             .has_fill = s.fill != null,
             .fill = if (s.fill) |t| geom.Color.parseTkAlpha(t) else null,
-            .underline = if (s.underline) |t| options.parseBool(t) orelse false else false,
+            .underline = if (s.underline) |t| options.parseBool(t) orelse false else fl[0],
+            .overstrike = fl[1],
+            .strike = strikeAbove(@floatFromInt(m.ascent)),
         };
     }
     const tab_font = try w.app.fonts.get(base, scale);

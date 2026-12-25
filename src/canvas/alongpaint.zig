@@ -26,6 +26,7 @@ const shape = @import("../text/shape.zig");
 const xform = @import("xform.zig");
 const along = @import("along.zig");
 const canvas = @import("canvas.zig");
+const spans = @import("spans.zig");
 const painter = @import("painter.zig");
 const byteOf = @import("create.zig").byteOf;
 const Painter = painter.Painter;
@@ -95,26 +96,34 @@ pub fn text(p: *Painter, it: *ItemT, col: painter.Colors) !void {
     var rule: path.Shape = .{ .rule = .nonzero };
     defer rule.deinit(p.gpa);
     var ruled: ?*const shape.Run.Part = null;
+    var any_rule = false;
     const thick = @max(1, 1 / s);
+    // The lines of the font of a text with no spans (ztk#2490).
+    const plain: [2]bool = if (attr.spans.len == 0) @import("../fontcmd.zig").linesOf(app, attr.font) else .{ false, false };
     while (wk.next()) |u| {
         if (ub) |b| if (b < attr.text.len) {
             const start = wk.tc.starts[u.line];
             const in_line = b >= start + u.cluster and b < start + wk.tc.lines[u.line].len;
             if (in_line and (under == null or under.?.line != u.line or u.cluster > under.?.cluster)) under = u;
         };
-        if (ruled) |q| if (u.part != q) {
-            try flush(p, it, col, wk0.tc, q, &rule);
-            ruled = null;
-        };
+        if (any_rule and u.part != ruled) {
+            try flush(p, it, col, wk0.tc, ruled, &rule);
+            any_rule = false;
+        }
         const color = ink(p, it, col, wk.tc, u.part) orelse continue;
         const m = xform.mul(dev, u.m);
-        if (u.part) |q| if (wk.tc.looks[q.look].underline) {
-            const y = u.base() + 1;
+        // The underline and the overstrike of the piece, or of the font
+        // of a text with no spans.
+        const lines: [2]bool, const strike: f64 = if (u.part) |q| .{ .{ wk.tc.looks[q.look].underline, wk.tc.looks[q.look].overstrike }, wk.tc.looks[q.look].strike } else .{ plain, spans.strikeAbove(wk.tc.rise(u.line)) };
+        for (lines, [_]f64{ 0, strike }) |on, up| {
+            if (!on) continue;
+            const y = u.base() + 1 - up;
             if (onScreen(p, m, .{ -u.half, y, u.half, y + thick })) |c| {
                 try rule.contour(p.gpa, &c);
-                ruled = q;
+                ruled = u.part;
+                any_rule = true;
             }
-        };
+        }
         // A glyph can reach out of its advance and its line.
         const r = u.box(&wk);
         const more = wk.tc.height(u.line);
@@ -123,7 +132,7 @@ pub fn text(p: *Painter, it: *ItemT, col: painter.Colors) !void {
         for (run.glyphs[u.first..u.end]) |g| try glyph(p, u.font(&wk), g, m, g.x / s - u.mid, u.pen + g.y / s, rigid, color, mask);
     }
 
-    if (ruled) |q| try flush(p, it, col, wk0.tc, q, &rule);
+    if (any_rule) try flush(p, it, col, wk0.tc, ruled, &rule);
 
     // The character of `-underline` can be off the path: `under` is then
     // the last one before it that shows, and gets no line.
@@ -153,8 +162,8 @@ fn ink(p: *Painter, it: *const ItemT, col: painter.Colors, tc: *const canvas.Tex
     return painter.spanColor(p.w, it, col, tc.looks[q.look]);
 }
 
-/// Paints the underline of a piece and empties `rule`.
-fn flush(p: *Painter, it: *const ItemT, col: painter.Colors, tc: *const canvas.TextCache, part: *const shape.Run.Part, rule: *path.Shape) !void {
+/// Paints the lines of a piece, or of a text with no spans, and empties `rule`.
+fn flush(p: *Painter, it: *const ItemT, col: painter.Colors, tc: *const canvas.TextCache, part: ?*const shape.Run.Part, rule: *path.Shape) !void {
     if (ink(p, it, col, tc, part)) |c| try p.fillShape(rule, c, col.fill_mask);
     rule.deinit(p.gpa);
     rule.* = .{ .rule = .nonzero };

@@ -1684,13 +1684,14 @@ pub const Painter = struct {
                 const lw: f64 = @floatFromInt(run.width);
                 const th: f64 = @max(1, 1 / p.xf.s);
                 if (fl[0]) try p.turnedBox(t, lx, base + 1, lw, th, color, col.fill_mask);
-                if (fl[1]) try p.turnedBox(t, lx, base - @round(tc.rise(li) * 0.3), lw, th, color, col.fill_mask);
+                if (fl[1]) try p.turnedBox(t, lx, base + 1 - spans_mod.strikeAbove(tc.rise(li)), lw, th, color, col.fill_mask);
             }
             for (run.parts) |*part| {
                 const look = tc.looks[part.look];
                 const c = spanColor(w, it, col, look) orelse continue;
                 try p.turnedRun(t, &part.run, ox, oy, c, mask);
                 if (look.underline) try p.turnedBox(t, lx + part.x / scale, base + 1 - part.up, @max((part.run.end_x - part.x) / scale, 1), @max(1, 1 / p.xf.s), c, col.fill_mask);
+                if (look.overstrike) try p.turnedBox(t, lx + part.x / scale, base + 1 - part.up - look.strike, @max((part.run.end_x - part.x) / scale, 1), @max(1, 1 / p.xf.s), c, col.fill_mask);
             }
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
@@ -1960,9 +1961,10 @@ pub const Painter = struct {
             p.b.popClip();
             for (run.parts) |part| {
                 const look = tc.looks[part.look];
-                if (!look.underline) continue;
+                if (!look.underline and !look.overstrike) continue;
                 const c1 = spanColor(w, it, col, look) orelse continue;
-                try p.underline(lx + part.x / scale, lx + part.run.end_x / scale, base - part.up, c1, col.fill_mask);
+                if (look.underline) try p.underline(lx + part.x / scale, lx + part.run.end_x / scale, base - part.up, c1, col.fill_mask);
+                if (look.overstrike) try p.underline(lx + part.x / scale, lx + part.run.end_x / scale, base - part.up - look.strike, c1, col.fill_mask);
             }
             // The underline and the overstrike of the font of the item, as a
             // label draws them (ztk#2490). A span has its own `underline`.
@@ -1970,7 +1972,7 @@ pub const Painter = struct {
                 const fl = @import("../fontcmd.zig").linesOf(app, it.style.attr.font);
                 const x1 = lx + @as(f64, @floatFromInt(run.width));
                 if (fl[0]) try p.underline(lx, x1, base, color, col.fill_mask);
-                if (fl[1]) try p.underline(lx, x1, base - 1 - @round(tc.rise(li) * 0.3), color, col.fill_mask);
+                if (fl[1]) try p.underline(lx, x1, base - spans_mod.strikeAbove(tc.rise(li)), color, col.fill_mask);
             }
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));

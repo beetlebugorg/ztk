@@ -773,6 +773,11 @@ const Pen = struct {
                     try p.out.pt(2 * u.half, 1);
                     try p.out.put("rectfill ");
                 }
+                if (u.overstrike) {
+                    try p.out.pt(-u.half, u.y + 1 - u.strike);
+                    try p.out.pt(2 * u.half, 1);
+                    try p.out.put("rectfill ");
+                }
                 try p.out.put("grestore\n");
             }
             return;
@@ -807,13 +812,29 @@ const Pen = struct {
                     try p.out.pt(s.width, 1);
                     try p.out.put("rectfill\n");
                 }
+                if (s.look.overstrike) {
+                    try p.out.pt(s.x, s.baseline + 1 - s.look.strike);
+                    try p.out.pt(s.width, 1);
+                    try p.out.put("rectfill\n");
+                }
             }
-        } else for ((try canvas.textLines(w, item_)).lines) |ln| {
-            try p.out.str(ln.text);
-            try p.out.put(" ");
-            try p.out.pt(ln.x + ln.width * part, ln.baseline);
-            try p.out.n(part);
-            try p.out.put(" ztkShow\n");
+        } else {
+            // The underline and the overstrike of the font (ztk#2490).
+            const fl = @import("../fontcmd.zig").linesOf(w.app, a.font);
+            const strike: f64 = spans.strikeAbove(@floatFromInt((try @import("extent.zig").textLayout(w, item_, 1)).ascent));
+            for ((try canvas.textLines(w, item_)).lines) |ln| {
+                try p.out.str(ln.text);
+                try p.out.put(" ");
+                try p.out.pt(ln.x + ln.width * part, ln.baseline);
+                try p.out.n(part);
+                try p.out.put(" ztkShow\n");
+                for (fl, [_]f64{ 0, strike }) |on, up| {
+                    if (!on or ln.width <= 0) continue;
+                    try p.out.pt(ln.x, ln.baseline + 1 - up);
+                    try p.out.pt(ln.width, 1);
+                    try p.out.put("rectfill\n");
+                }
+            }
         }
         if (turned) try p.out.put("grestore\n");
     }
