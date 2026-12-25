@@ -131,7 +131,17 @@ pub const class: widget.Class = .{
     .subcommand = subcommand,
     .bad_option_list = subcommand_list,
     .drag_items = @import("../dragimage.zig").entry,
+    .pan = pan,
 };
+
+/// A view with nothing to scroll: an entry has one line.
+var no_view: scroll.View = .{};
+
+/// The hook `pan`: a finger moves a text that is longer than the entry.
+fn pan(w: *Widget, _: i32, _: i32) ?scroll.Pan {
+    if (!isEntry(w)) return null;
+    return .{ .x = &dataOf(w).view, .y = &no_view };
+}
 
 /// A snapshot of the text for undo.
 const Snap = struct { text: []u8, caret: usize };

@@ -101,6 +101,7 @@ pub const class: widget.Class = .{
     .traced_var = tracedVar,
     .measure = entry.measure,
     .paint = entry.class.paint,
+    .pan = entry.class.pan,
     .cursor = entry.buttonCursor,
     .subcommand = subcommand,
     .bad_option_list = "bbox, cget, configure, delete, get, icursor, identify, index, insert, invoke, scan, selection, set, validate, or xview",
