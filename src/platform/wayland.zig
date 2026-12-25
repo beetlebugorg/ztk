@@ -3602,6 +3602,22 @@ pub const Wayland = struct {
         w.flush();
     }
 
+    /// Drops the events of a window that goes. The end of a finger stays,
+    /// as a cancel in the main window: its gesture is still open.
+    fn dropEvents(w: *Wayland, list: *std.ArrayListUnmanaged(Event), win: *Window) void {
+        var i: usize = 0;
+        while (i < list.items.len) {
+            const ev = &list.items[i];
+            if (ev.window() != win) {
+                i += 1;
+            } else if (ev.* == .touch and (ev.touch.phase == .ended or ev.touch.phase == .cancelled) and w.window != null) {
+                ev.touch.window = w.window.?;
+                ev.touch.phase = .cancelled;
+                i += 1;
+            } else _ = list.orderedRemove(i);
+        }
+    }
+
     fn destroyPopup(w: *Wayland, p: *Pop) void {
         if (p.top) if (w.a11y) |b| b.closed(p.win);
         w.lock.lock();
@@ -3611,15 +3627,9 @@ pub const Wayland = struct {
         };
         if (w.ptr_win == p.win) w.ptr_win = null;
         if (w.key_win == p.win) w.key_win = null;
-        var j: usize = 0;
-        while (j < w.touch_frame.items.len) {
-            if (w.touch_frame.items[j].window() == p.win) _ = w.touch_frame.orderedRemove(j) else j += 1;
-        }
         // The queued events of the popup go away with it.
-        var i: usize = 0;
-        while (i < w.events.items.len) {
-            if (w.events.items[i].window() == p.win) _ = w.events.orderedRemove(i) else i += 1;
-        }
+        w.dropEvents(&w.touch_frame, p.win);
+        w.dropEvents(&w.events, p.win);
         // A finger on the popup gives no more events here. Its gesture ends
         // in the main window, or the next finger would do nothing.
         for (&w.fingers) |*f| if (f.id != null and f.win == p.win) {

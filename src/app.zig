@@ -2742,7 +2742,16 @@ pub const App = struct {
         // A window that is gone has no events. Compare the pointer only.
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
         if (@import("popover.zig").handleEvent(app, ev)) return;
-        const top = app.topOfWindow(ev.window() orelse return) orelse return;
+        const top = app.topOfWindow(ev.window() orelse return) orelse {
+            // The popup under a finger closed before the finger went up. The
+            // gesture must end, or the next finger does nothing.
+            if (ev == .touch and (ev.touch.phase == .ended or ev.touch.phase == .cancelled)) if (app.root) |r| {
+                var t = ev.touch;
+                t.phase = .cancelled;
+                app.finger(t, r);
+            };
+            return;
+        };
         // An input that changes nothing, as the release of a key, makes no
         // frame, so its time does not wait for the frame of a later blink
         // or timer (ztk#1344).
