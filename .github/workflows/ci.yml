@@ -885,7 +885,7 @@ jobs:
   report:
     name: Report the state of main
     if: ${{ !cancelled() && github.event_name == 'schedule' }}
-    needs: [changes, check, docs, test, test-ios, test-macos, cross-macos-window, test-windows, cross, wasm, bindings, famous-apps, tksuite]
+    needs: [changes, check, docs, test, test-arm, test-ios, test-macos, pixel-macos, cross-macos-window, cross-macos-run, test-windows, cross, wasm, bindings, famous-apps, tksuite]
     runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     permissions:
       actions: read
@@ -896,7 +896,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          # A job past its timeout-minutes ends as cancelled: that is a
+          # failure too.
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
           set -euo pipefail
           title="CI of main fails"
@@ -911,7 +913,7 @@ jobs:
             {
               echo "The nightly run $RUN of $GITHUB_SHA has failed jobs:"
               echo
-              awk -F'\t' '$2 == "failure" { printf "- [%s](%s)\n", $1, $3 }' jobs.tsv
+              awk -F'\t' '$2 == "failure" || $2 == "cancelled" { printf "- [%s](%s)\n", $1, $3 }' jobs.tsv
               echo
               echo "The job report of .github/workflows/ci.yml writes this issue, and closes it when a night passes each job of the list."
             } > body.md
