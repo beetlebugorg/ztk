@@ -153,11 +153,16 @@ pub const AccessNode = struct {
     live: Politeness = .off,
     /// The number of a scale, a progress bar, or a spinbox.
     range: ?AccessRange = null,
+    /// The kind of the text of a field, or null for a node with no text.
+    text: ?AccessField = null,
     /// Only for the window: a dialog, whose text a reader says at once.
     dialog: bool = false,
     /// Only for the window: withdrawn, so a reader does not see it.
     hidden: bool = false,
 };
+
+/// A field with a text: a person cannot change it, or it has a password.
+pub const AccessField = struct { read_only: bool = false, password: bool = false };
 
 /// The number of an accessible node, with its ends and its step.
 pub const AccessRange = struct { now: f64, min: f64, max: f64, step: f64 = 0 };

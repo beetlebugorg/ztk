@@ -627,3 +627,31 @@ test "a11y: a scale, a progress bar, and a spinbox have a number with its ends" 
         } else try t.expect(r == null);
     }
 }
+
+test "a11y: each field of a large form has the name that a scan of its neighbors gives" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Labels and entries at places with rows, columns, and equal gaps.
+    _ = try h.eval(
+        \\. configure -width 900 -height 900
+        \\for {set i 0} {$i < 200} {incr i} {
+        \\  set x [expr {($i * 37) % 23 * 30}]
+        \\  set y [expr {($i * 53) % 29 * 25}]
+        \\  if {$i % 3 == 0} { label .w$i -text "L$i" } else { entry .w$i }
+        \\  place .w$i -x $x -y $y -width [expr {20 + $i % 4 * 15}] -height 20
+        \\}
+        \\update
+    );
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    const root = h.app.root.?;
+    try a11y.collect(t.allocator, root, &nodes);
+    try t.expectEqual(@as(usize, 201), nodes.items.len);
+    var with_name: usize = 0;
+    for (nodes.items[1..]) |n| {
+        try t.expectEqualStrings(a11y.nameOf(a11y.find(root, n.id).?), n.name);
+        if (n.name.len > 0) with_name += 1;
+    }
+    try t.expect(with_name > 100);
+}
