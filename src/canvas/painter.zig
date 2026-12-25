@@ -1679,6 +1679,13 @@ pub const Painter = struct {
             // pens. A stipple, a font of the system, or a color glyph
             // keeps the pixels of the level glyphs, turned one by one.
             if (run.parts.len == 0) try p.turnedRun(t, run, ox, oy, color, mask);
+            if (run.parts.len == 0 and run.width > 0) {
+                const fl = @import("../fontcmd.zig").linesOf(app, it.style.attr.font);
+                const lw: f64 = @floatFromInt(run.width);
+                const th: f64 = @max(1, 1 / p.xf.s);
+                if (fl[0]) try p.turnedBox(t, lx, base + 1, lw, th, color, col.fill_mask);
+                if (fl[1]) try p.turnedBox(t, lx, base - @round(tc.rise(li) * 0.3), lw, th, color, col.fill_mask);
+            }
             for (run.parts) |*part| {
                 const look = tc.looks[part.look];
                 const c = spanColor(w, it, col, look) orelse continue;
@@ -1956,6 +1963,14 @@ pub const Painter = struct {
                 if (!look.underline) continue;
                 const c1 = spanColor(w, it, col, look) orelse continue;
                 try p.underline(lx + part.x / scale, lx + part.run.end_x / scale, base - part.up, c1, col.fill_mask);
+            }
+            // The underline and the overstrike of the font of the item, as a
+            // label draws them (ztk#2490). A span has its own `underline`.
+            if (run.parts.len == 0 and run.width > 0) {
+                const fl = @import("../fontcmd.zig").linesOf(app, it.style.attr.font);
+                const x1 = lx + @as(f64, @floatFromInt(run.width));
+                if (fl[0]) try p.underline(lx, x1, base, color, col.fill_mask);
+                if (fl[1]) try p.underline(lx, x1, base - 1 - @round(tc.rise(li) * 0.3), color, col.fill_mask);
             }
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
