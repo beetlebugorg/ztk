@@ -191,3 +191,15 @@ test "damaged pictures and fonts: right files with changes by chance" {
         try check(.{ .name = name, .kind = f.kind, .bytes = bytes, .want = .any });
     };
 }
+
+test "damaged pictures and fonts: CANVAS svg import with a font size out of the range of an integer" {
+    var h: @import("../testing.zig").Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c");
+    for ([_][]const u8{ "1e19", "1e30", "3e38in", "0.001" }) |size| {
+        const cmd = try std.fmt.allocPrint(std.testing.allocator, ".c svg import {{<svg><text font-size='{s}'>a</text></svg>}}", .{size});
+        defer std.testing.allocator.free(cmd);
+        try std.testing.expectEqualStrings("text", try h.eval(try std.fmt.allocPrint(h.it.alloc(), ".c type [{s}]", .{cmd})));
+    }
+}

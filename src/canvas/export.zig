@@ -37,6 +37,7 @@ const ztcl = @import("ztcl");
 const Widget = @import("../widget.zig").Widget;
 const Value = ztcl.Value;
 const geom = @import("../base/geom.zig");
+const numbers = @import("../base/num.zig");
 const draw = @import("../draw/draw.zig");
 const canvas = @import("canvas.zig");
 const items = @import("items.zig");
@@ -415,7 +416,7 @@ fn paintOf(w: *Widget, it: *ztcl.Interp, grads: []const svgread.Gradient, names:
 fn importText(w: *Widget, it: *ztcl.Interp, t: svgread.Text, tags: ?Value) ztcl.Error!Value {
     const a = it.alloc();
     var fw: std.ArrayListUnmanaged(Value) = .empty;
-    try fw.appendSlice(a, &.{ .{ .str = if (t.family.len > 0) t.family else "TkDefaultFont" }, .{ .int = -@as(i64, @intFromFloat(@max(1, @round(t.size)))) } });
+    try fw.appendSlice(a, &.{ .{ .str = if (t.family.len > 0) t.family else "TkDefaultFont" }, .{ .int = -@as(i64, @intFromFloat(std.math.clamp(@round(t.size), 1, numbers.max_font_size))) } });
     if (t.bold) try fw.append(a, .{ .str = "bold" });
     if (t.italic) try fw.append(a, .{ .str = "italic" });
     const font = try ztcl.value.newList(a, fw.items);
