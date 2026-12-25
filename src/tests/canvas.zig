@@ -3022,6 +3022,29 @@ test "canvas: pdf writes bold and italic text as the canvas shows it (ztk#2507)"
     try t.expectEqualStrings("1 1", try h.eval("list [fonts {} italic] [expr {[body {}] ne [body italic]}]"));
 }
 
+test "canvas: the box and find have the tip of a miter and the layers of -strokes (ztk#2486)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 200 -height 260; pack .c; proc tip {args} {.c delete all; set p [.c create path {M 90 250 L 100 170 L 110 250} -fill {} -outline black -width 12 {*}$args]; set l [.c create line 90 250 100 170 110 250 -width 12 -joinstyle miter {*}$args]; list [.c bbox $p] [expr {[.c bbox $p] eq [.c bbox $l]}] [llength [.c find overlapping 100 126 100 126]]}");
+    // The box of a path is that of a line with its points.
+    try t.expectEqualStrings("{77 121 123 263} 1 2", try h.eval("tip"));
+    try t.expectEqualStrings("{77 157 123 263} 1 0", try h.eval("tip -miterlimit 2"));
+    try t.expectEqualStrings("{77 121 123 263} 1 2", try h.eval("tip -miterlimit 40"));
+    // A layer needs no -outline, in each type.
+    try t.expectEqualStrings("1 1 1 1 1 1", try h.eval(
+        \\lmap {t c} {rectangle {20 20 60 60} oval {20 20 60 60} polygon {20 20 60 20 60 60} path {{M 20 20 L 60 20 L 60 60 Z}} arc {20 20 60 60} line {20 20 60 20}} {
+        \\    set i [.c create $t {*}$c -fill {}]
+        \\    catch {.c itemconfigure $i -outline {}}
+        \\    .c itemconfigure $i -strokes {{paint red width 10}}
+        \\    expr {$i in [.c find overlapping 38 16 42 17]}
+        \\}
+    ));
+    // Without the layer, the box is the old one. On Windows it has one more
+    // pixel on each side, as in Tk there.
+    try t.expectEqualStrings("{15 15 65 65} 1", try h.eval("set i [.c create rectangle 20 20 60 60 -fill red -outline {}]; set old [.c bbox $i]; .c itemconfigure $i -strokes {{paint red width 10}}; set b [.c bbox $i]; .c itemconfigure $i -strokes {}; list $b [expr {[.c bbox $i] eq $old}]"));
+}
+
 test "canvas: pdf writes a page of vectors in the area" {
     var h: Harness = undefined;
     try h.init();
