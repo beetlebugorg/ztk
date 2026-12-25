@@ -257,6 +257,7 @@ pub const dispatch = @import("dispatch.zig");
 pub const focus = @import("focus.zig");
 pub const testcmds = @import("testcmds.zig");
 pub const testing = @import("testing.zig");
+pub const damaged = @import("tests/damaged.zig");
 pub const App = app.App;
 
 // A run with -Dtest-filter=TEXT fails when no test has the text in its
@@ -397,6 +398,8 @@ test {
     _ = @import("tests/density.zig");
     _ = @import("tests/native_choice.zig");
     _ = @import("tests/svgphoto.zig");
+    _ = @import("tests/damaged.zig");
+    _ = @import("base/budget.zig");
     _ = @import("tests/wasmapp.zig");
     _ = @import("tests/native_views.zig");
     _ = @import("wasmapp.zig");

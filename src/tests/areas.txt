@@ -49,6 +49,7 @@ draw        src/library/scene.tcl src/library/pdfview.tcl
 image       src/image.zig src/imagefile.zig src/photo_ops.zig
 image       src/photo_list.zig src/photo_export.zig src/icon.zig
 image       src/tests/photo.zig src/tests/svgphoto.zig src/tests/icon.zig
+image       src/tests/damaged.zig src/tests/damaged_files.zig
 
 render      src/render/
 render      src/tests/vulkan.zig src/tests/metal.zig src/tests/d3d12.zig
