@@ -607,6 +607,7 @@ test {
     _ = @import("tests/toplevel.zig");
     _ = @import("tests/hub.zig");
     _ = @import("tests/childapp.zig");
+    _ = @import("tests/guest.zig");
     _ = @import("tests/xembed.zig");
     _ = @import("tests/testcmds.zig");
     _ = @import("tests/scale.zig");

@@ -9,6 +9,7 @@ const std = @import("std");
 const themes = @import("themes/themes.zig");
 const TkLook = @import("ttk/style.zig").Tk;
 const num = @import("base/num.zig");
+const childapp = @import("childapp.zig");
 const compact = @import("compact.zig");
 const flex_mod = @import("flex.zig");
 const scriptpaths = @import("scriptpaths.zig");
@@ -36,6 +37,7 @@ const font_mod = @import("text/font.zig");
 const atlas_mod = @import("text/atlas.zig");
 const event = @import("base/event.zig");
 const platform_mod = @import("platform/platform.zig");
+const guest_mod = @import("guest.zig");
 const Platform = platform_mod.Platform;
 const Hub = @import("hub.zig").Hub;
 const Widget = widget.Widget;
@@ -89,6 +91,9 @@ pub const Options = struct {
     /// program sets it with `--allow webview`.
     webview: bool = false,
     chromium: bool = false,
+    /// The container of a guest: the `.` of the app shows in it and gets
+    /// no window of the system (`guest.zig`).
+    guest_in: ?*widget.Widget = null,
     /// What the command `exit` calls. Null: the command gives an error.
     on_exit: ?*const fn (code: u8) noreturn = null,
 };
@@ -181,6 +186,10 @@ pub const App = struct {
     platform: Platform,
     /// The window of ".". Null after "." is deleted.
     window: ?*platform_mod.Window = null,
+    /// The window of an app that shows in a frame of another app.
+    guest: ?guest_mod.Window = null,
+    /// The guests of this app under the pointer and the fingers.
+    guests: guest_mod.Input = .{},
     loop: loop.Loop,
     err_output: ?ztcl.Output,
     /// A handler of a background error gave `break`: the other background
@@ -249,7 +258,10 @@ pub const App = struct {
     events: std.ArrayListUnmanaged(event.Event) = .empty,
     event_head: usize = 0,
     fonts: font_mod.Fonts,
-    atlas: atlas_mod.Atlas,
+    /// The page of glyphs and images: `own_atlas`, or the one of the host
+    /// of a guest.
+    atlas: *atlas_mod.Atlas,
+    own_atlas: atlas_mod.Atlas,
     /// The pixels of the layer images of `transform` (layers.zig).
     layer_cache: @import("layers.zig").Cache = .{},
     /// The render thread, or the inline draw. It owns the renderer and the present step.
@@ -630,7 +642,16 @@ pub const App = struct {
         errdefer hub.remove(app);
         // The last step that can fail, so this copy needs no cleanup.
         const root_dir: ?[]const u8 = if (opts.style_root) |r| try gpa.dupe(u8, r) else null;
-        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .chromium_allowed = opts.chromium, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa), .hub = hub, .hub_owned = opts.hub == null };
+        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .chromium_allowed = opts.chromium, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = undefined, .own_atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa), .hub = hub, .hub_owned = opts.hub == null };
+        app.atlas = &app.own_atlas;
+        if (opts.guest_in) |c| {
+            app.guest = guest_mod.window(app, c);
+            app.atlas = c.app.atlas;
+            // The host paints the menus and the lists of the guest too.
+            app.platform.native_menus = false;
+            app.platform.native_lists = false;
+            app.platform.popups = false;
+        }
         app.env.dark = opts.dark;
         app.host_mac = opts.host_mac;
         app.env.coarse = opts.platform.touch;
@@ -715,20 +736,25 @@ pub const App = struct {
         const a11y = @import("a11y.zig");
         const target = a11y.find(top, id) orelse {
             const line = a11y.findLine(top, id) orelse return false;
-            app.enter();
-            defer app.leave();
-            return @import("widgets/menudraw.zig").press(line.menu, top, line.index) catch |e| {
-                app.backgroundError(e);
+            const own = line.menu.app;
+            const call: childapp.Call = .begin(app, own);
+            defer call.end();
+            return @import("widgets/menudraw.zig").press(line.menu, if (own == app) top else own.root.?, line.index) catch |e| {
+                own.backgroundError(e);
                 return true;
             };
         };
+        // A widget of a guest does its action in its own app.
+        const own = target.app;
+        const call: childapp.Call = .begin(app, own);
+        defer call.end();
         if (target.state.disabled) return false;
         if (!a11y.pressable(target.class.role)) {
             if (!a11y.pressable(a11y.roleOf(target))) return false;
-            app.accessClick(target) catch |e| app.backgroundError(e);
+            own.accessClick(target) catch |e| own.backgroundError(e);
             return true;
         }
-        _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "invoke" } }) catch |e| app.backgroundError(e);
+        _ = own.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "invoke" } }) catch |e| own.backgroundError(e);
         return true;
     }
 
@@ -763,7 +789,7 @@ pub const App = struct {
     fn accessTextWidget(app: *App, w: *platform_mod.Window, id: u64) ?*Widget {
         const a11y = @import("a11y.zig");
         const top = app.topOfWindow(w) orelse return null;
-        if (app.focus.current) |f| if (f.mapped and a11y.idOf(f.path) == id and f.toplevel() == top) return f;
+        if (app.focus.current) |f| if (f.mapped and a11y.idFor(f) == id and f.toplevel() == top) return f;
         return a11y.find(top, id);
     }
 
@@ -785,8 +811,11 @@ pub const App = struct {
         const target = app.accessValueWidget(w, id) orelse return null;
         const read_only = target.state.disabled or target.state.readonly;
         if (@import("a11ytext.zig").isPassword(target)) return .{ .text = gpa.alloc(u8, 0) catch return null, .read_only = read_only, .password = true };
-        const got = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "get" } }) catch return null;
-        const text = app.it.str(got) catch return null;
+        const own = target.app;
+        const call: childapp.Call = .begin(app, own);
+        defer call.end();
+        const got = own.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "get" } }) catch return null;
+        const text = own.it.str(got) catch return null;
         return .{ .text = gpa.dupe(u8, text) catch return null, .read_only = read_only };
     }
 
@@ -797,13 +826,16 @@ pub const App = struct {
         const target = app.accessValueWidget(w, id) orelse return false;
         if (target.state.disabled or target.state.readonly) return false;
         // The path stays valid if a script of the widget deletes it.
-        const path = app.it.alloc().dupe(u8, target.path) catch return false;
-        _ = app.it.evalWords(&.{ .{ .str = path }, .{ .str = "delete" }, .{ .str = "0" }, .{ .str = "end" } }) catch |e| {
-            app.backgroundError(e);
+        const own = target.app;
+        const call: childapp.Call = .begin(app, own);
+        defer call.end();
+        const path = own.it.alloc().dupe(u8, target.path) catch return false;
+        _ = own.it.evalWords(&.{ .{ .str = path }, .{ .str = "delete" }, .{ .str = "0" }, .{ .str = "end" } }) catch |e| {
+            own.backgroundError(e);
             return false;
         };
-        _ = app.it.evalWords(&.{ .{ .str = path }, .{ .str = "insert" }, .{ .str = "0" }, .{ .str = text } }) catch |e| {
-            app.backgroundError(e);
+        _ = own.it.evalWords(&.{ .{ .str = path }, .{ .str = "insert" }, .{ .str = "0" }, .{ .str = text } }) catch |e| {
+            own.backgroundError(e);
             return false;
         };
         return true;
@@ -825,7 +857,7 @@ pub const App = struct {
         try cmds.register(app);
         try app.shareBindings();
         {
-            const mode: render_thread.Mode = if (app.platform.thread_safe_draw and opts.io != null) opts.render_mode else .inline_draw;
+            const mode: render_thread.Mode = if (app.guest == null and app.platform.thread_safe_draw and opts.io != null) opts.render_mode else .inline_draw;
             // Only the main app reports its draw times (ztk#2449).
             app.render = try render_thread.RenderThread.initWith(gpa, opts.io orelse undefined, mode, app.platform.target(app.window.?), app.it.parent == null);
             app.render_ready = true;
@@ -1060,7 +1092,7 @@ pub const App = struct {
         app.file_bitmaps.deinit(app.gpa);
         app.fonts.deinit();
         app.layer_cache.deinit(app.gpa);
-        app.atlas.deinit();
+        app.own_atlas.deinit();
         app.wm.deinit(app.gpa);
         var menus = app.menu_wm.valueIterator();
         while (menus.next()) |st| {
@@ -1579,7 +1611,7 @@ pub const App = struct {
     pub fn setTopSize(app: *App, top: *Widget, requested: geom.Size) void {
         const win = app.winOf(top) orelse return;
         const size: geom.Size = .{ .w = std.math.clamp(requested.w, 1, max_window), .h = std.math.clamp(requested.h, 1, max_window) };
-        app.platform.vtable.requestSize(app.platform.ptr, win, size);
+        app.platform.requestSize(win, size);
         if (win.size.w != top.geom.w or win.size.h != top.geom.h) {
             top.geom = .{ .x = 0, .y = 0, .w = win.size.w, .h = win.size.h };
             top.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
@@ -1625,6 +1657,7 @@ pub const App = struct {
         if (w.class.paint) |f| try app.paintOwn(w, b, f);
         // The image elements of a layout of the script on a ttk style.
         if (w.class.ttk) try @import("ttk/style.zig").paintElements(w, b);
+        if (guest_mod.in(w)) |g| try guest_mod.paint(g, w, b);
         b.pushClip(.{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
         defer b.popClip();
         // A child toplevel has its own window and its own scene.
@@ -1904,7 +1937,7 @@ pub const App = struct {
         if (pic.key) |k| if (k.eql(key)) {
             app.record_replays += 1;
             if (app.record == .check) return app.checkReplay(w, b, f, pic, key);
-            return pic.rec.replay(b, &app.atlas, &app.record_scratch);
+            return pic.rec.replay(b, app.atlas, &app.record_scratch);
         };
         return app.recordPaint(w, b, f, pic, key);
     }
@@ -1940,7 +1973,7 @@ pub const App = struct {
         const p0 = s.mesh_pts.items.len;
         const n0 = s.mesh_idx.items.len;
         const d0 = s.backdrops.items.len;
-        try pic.rec.replay(b, &app.atlas, &app.record_scratch);
+        try pic.rec.replay(b, app.atlas, &app.record_scratch);
         const quads = try app.gpa.dupe(scene_mod.Quad, s.quads.items[q0..]);
         defer app.gpa.free(quads);
         const pts = try app.gpa.dupe([6]f32, s.mesh_pts.items[p0..]);
@@ -2012,18 +2045,18 @@ pub const App = struct {
                 quads.shrinkRetainingCapacity(first);
                 return false;
             }
-            try fr.anim_quads.appendSlice(app.gpa, quads.items[first..]);
+            try fr.anim_quads.appendSlice(b.gpa, quads.items[first..]);
             if (k + 1 < sets) quads.shrinkRetainingCapacity(first);
         }
         const off_at = fr.anim_offsets.items.len;
-        try fr.anim_offsets.appendSlice(app.gpa, offsets);
+        try fr.anim_offsets.appendSlice(b.gpa, offsets);
         var a = tmpl;
         a.first = @intCast(first);
         a.count = @intCast(count.?);
         a.from = @intCast(mark);
         a.stops = @intCast(offsets.len);
         a.offsets = @intCast(off_at);
-        try fr.anims.append(app.gpa, a);
+        try fr.anims.append(b.gpa, a);
         return true;
     }
 
@@ -2040,8 +2073,8 @@ pub const App = struct {
         const quads = b.scene.quads.items;
         if (first >= quads.len) return;
         const at = fr.drag_rects.items.len;
-        for (quads[first..]) |q| try fr.drag_rects.append(app.gpa, q.rect);
-        try fr.drags.append(app.gpa, .{ .first = @intCast(first), .count = @intCast(quads.len - first), .rects = @intCast(at), .axis = axis, .stretch = stretch, .base = base, .lo = lo, .hi = hi, .scale = b.scale, .gain = gain });
+        for (quads[first..]) |q| try fr.drag_rects.append(b.gpa, q.rect);
+        try fr.drags.append(b.gpa, .{ .first = @intCast(first), .count = @intCast(quads.len - first), .rects = @intCast(at), .axis = axis, .stretch = stretch, .base = base, .lo = lo, .hi = hi, .scale = b.scale, .gain = gain });
     }
 
     /// Notes the move of a part in the paint of a widget, for `paintOwn`.
@@ -2310,6 +2343,7 @@ pub const App = struct {
     /// window that is not resizable keeps its size (`titlebar.frameLimits`)
     /// on a backend with `setMaxSize`.
     fn syncMinSize(app: *App, top: *widget.Widget, wms: anytype, win: *platform_mod.Window) void {
+        if (win.guest != null) return;
         const lim = wm_mod.sizeLimits(app, top);
         const want: geom.Size = if (wms.minsize_set) wms.minsize else if (layout.propagates(top)) .{
             .w = std.math.clamp(top.req.w, 1, lim[1].w),
@@ -2393,7 +2427,11 @@ pub const App = struct {
             top.picture_owed = false;
             top.dirty.paint = true;
         }
+        guest_mod.frames(app, top);
         var on = app.shownTop(top) orelse return false;
+        if (on.win.guest != null) if (on.win.onHost()) |h| {
+            on.win.scale = h.win.scale;
+        };
         const now = app.platform.nowUs();
         const opt_running = @import("animate.zig").tick(app, now);
         // The timed answers of the on-screen keyboard: key repeat and
@@ -2487,6 +2525,9 @@ pub const App = struct {
             top.picture_owed = false;
             top.dirty.paint = true;
         }
+        // The containers of the guests have their size now.
+        guest_mod.frames(app, top);
+        on = app.shownTop(top) orelse return false;
         app.platform.accessChanged(on.win);
         if (on.wms.withdrawn or !top.dirty.paint) {
             top.dirty.measure = false;
@@ -2494,6 +2535,7 @@ pub const App = struct {
             on.rend.dropInput();
             return false;
         }
+        if (guest_mod.laidOut(app, top, animating or anim.anyRunning(app), now)) return true;
         const scale = on.win.scale;
         const dw0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.w)) * scale), 0));
         const dh0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.h)) * scale), 0));
@@ -2521,7 +2563,7 @@ pub const App = struct {
             fr.scene.reset(@max(dw, 1), @max(dh, 1));
             fr.scene.clear = colorF(top.style.background);
             var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
-            b.materials = app.platform.vtable.setMaterials != null and
+            b.materials = on.win.guest == null and app.platform.vtable.setMaterials != null and
                 if (app.platform.vtable.hasMaterials) |f| f(app.platform.ptr, on.win) else true;
             app.anim_more = false;
             // The keyboard and the sheet of a combobox move the widgets up.
@@ -2563,8 +2605,8 @@ pub const App = struct {
         }
         // A renderer that cannot map quads gets the layers of `transform`
         // as external images (layers.zig).
-        if (!app.platform.target(on.win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
-        if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, on.win, fr.scene.backdrops.items);
+        if (!app.platform.target(on.win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, app.atlas, &app.layer_cache, @intFromPtr(top));
+        if (on.win.guest == null) if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, on.win, fr.scene.backdrops.items);
         const seen = if (app.topOf(top)) |d| &d.atlas_seen else &app.atlas_seen;
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);
         try app.atlas.ext.keepShown(app.gpa, &fr.patches, fr.scene.quads.items);
@@ -2641,7 +2683,7 @@ pub const App = struct {
             app.splash_art = .none;
             return;
         }
-        try s.paint(b, &app.atlas, t, alpha);
+        try s.paint(b, app.atlas, t, alpha);
         app.anim_more = true;
     }
 
@@ -2861,6 +2903,7 @@ pub const App = struct {
                 const e = @import("lift.zig").shift(app, top, ev);
                 // An in-app drag sees the event first (dnd.zig).
                 if (app.dnd.session != null) @import("dnd.zig").pointer(app, e, top);
+                if (guest_mod.input(app, top, e)) return;
                 app.input += 1;
                 defer app.input -= 1;
                 app.input_at_us = app.platform.nowUs();
@@ -2868,9 +2911,12 @@ pub const App = struct {
             },
             .touch => |tc| {
                 if (@import("osk/keyboard.zig").touch(app, top, tc.id, tc.phase, tc.x, tc.y)) return;
-                app.finger(@import("lift.zig").shift(app, top, ev).touch, top);
+                const e = @import("lift.zig").shift(app, top, ev);
+                if (guest_mod.input(app, top, e)) return;
+                app.finger(e.touch, top);
             },
             .pinch => {
+                if (guest_mod.input(app, top, @import("lift.zig").shift(app, top, ev))) return;
                 app.input += 1;
                 defer app.input -= 1;
                 @import("gesture.zig").trackpad(app, @import("lift.zig").shift(app, top, ev).pinch, top);
@@ -3224,7 +3270,6 @@ pub const App = struct {
     /// loop of the parent runs the pass of each child (ztk#2449).
     pub fn passCharged(app: *App) ztcl.Error!bool {
         if (app.hub.apps.items.len <= 1) return app.pass();
-        const childapp = @import("childapp.zig");
         const prev = childapp.chargeTo(app.it);
         defer childapp.restore(app.it, prev);
         return app.pass();

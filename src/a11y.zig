@@ -130,6 +130,17 @@ pub fn idOf(path: []const u8) u64 {
     return std.hash.Wyhash.hash(0, path);
 }
 
+/// The id of the widget `w` in its window. A guest shares the window of its
+/// host, and both have a widget `.`, so an id of a guest has its number too.
+pub fn idFor(w: *const Widget) u64 {
+    return idOf(w.path) ^ salt(w);
+}
+
+fn salt(w: *const Widget) u64 {
+    const g = &(w.app.guest orelse return 0);
+    return @as(u64, g.owner) *% 0x9e37_79b9_7f4a_7c15;
+}
+
 /// The name of a widget for a screen reader: the name of `tk accessible`,
 /// else the text (-text), else the label of a scale (-label), else the
 /// text of the label next to it (`nearLabel`). A group, such as a frame,
@@ -279,7 +290,21 @@ fn nameIn(gpa: std.mem.Allocator, w: *Widget, labels: *?Labels) ![]const u8 {
 pub fn collect(gpa: std.mem.Allocator, root: *Widget, out: *std.ArrayListUnmanaged(Node)) !void {
     try out.append(gpa, windowNode(root));
     try walkChildren(gpa, root, 0, 0, 0, out);
-    try menus(gpa, root, out);
+    try menus(gpa, root, 0, 0, 0, out);
+}
+
+/// Adds the nodes of the guest in the container `c`, whose corner is at
+/// `x`, `y` of the window.
+fn guestNodes(gpa: std.mem.Allocator, c: *Widget, x: i32, y: i32, me: u32, out: *std.ArrayListUnmanaged(Node)) !void {
+    const root = (@import("guest.zig").in(c) orelse return).root orelse return;
+    const first = out.items.len;
+    try walkChildren(gpa, root, x, y, me, out);
+    try menus(gpa, root, x, y, me, out);
+    // The focus is on the widget inside, not on the container too.
+    for (out.items[first..]) |n| if (n.focused) {
+        for (out.items[0..first]) |*w| w.focused = false;
+        break;
+    };
 }
 
 /// The node of the window of `root` alone.
@@ -305,20 +330,22 @@ fn isDialog(root: *Widget) bool {
 }
 
 /// Adds the drawn menu bar of the window of `root` and its posted menu.
-fn menus(gpa: std.mem.Allocator, root: *Widget, out: *std.ArrayListUnmanaged(Node)) !void {
+fn menus(gpa: std.mem.Allocator, root: *Widget, x: i32, y: i32, parent: u32, out: *std.ArrayListUnmanaged(Node)) !void {
     const widgets = out.items.len;
     var list: [2]*Widget = undefined;
     for (firstMenus(root, &list)) |m| {
         const me: u32 = @intCast(out.items.len);
         try out.append(gpa, .{
-            .id = idOf(m.path),
+            .id = idFor(m),
             .role = if (menu.data(m).is_bar) "menu bar" else "popup menu",
             .name = getText(m, .name),
             .description = getText(m, .description),
-            .rect = drawn.rect(m),
-            .parent = 0,
+            .rect = drawn.rect(m).translate(x, y),
+            .parent = parent,
         });
+        const from = out.items.len;
         try lines(gpa, m, me, 1, out);
+        for (out.items[from..]) |*n| n.rect = n.rect.translate(x, y);
     }
     for (out.items[widgets..]) |n| {
         if (!n.focused) continue;
@@ -377,14 +404,25 @@ fn lines(gpa: std.mem.Allocator, m: *Widget, parent: u32, depth: u32, out: *std.
 /// The id of an entry of a menu: a hash of the path of the menu with the
 /// key of the entry, which stays the same while the entry lives.
 pub fn lineId(m: *const Widget, en: *const menu.Entry) u64 {
-    return std.hash.Wyhash.hash(en.key, m.path);
+    return std.hash.Wyhash.hash(en.key, m.path) ^ salt(m);
 }
 
 /// The menu and the index of an entry that a reader sees.
 pub const Line = struct { menu: *Widget, index: i64 };
 
-/// The entry with the id `id` in the drawn menus of the window of `root`.
+/// The entry with the id `id` in the drawn menus of the window of `root`,
+/// and in those of its guests.
 pub fn findLine(root: *Widget, id: u64) ?Line {
+    if (lineIn(root, id)) |l| return l;
+    for (root.app.hub.apps.items) |a| {
+        const c = @import("guest.zig").containerOf(a) orelse continue;
+        if (c.toplevel() != root) continue;
+        if (findLine(a.root.?, id)) |l| return l;
+    }
+    return null;
+}
+
+fn lineIn(root: *Widget, id: u64) ?Line {
     var list: [2]*Widget = undefined;
     for (firstMenus(root, &list)) |first| {
         var m: ?*Widget = first;
@@ -414,7 +452,7 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, label
     if (w.class.role.len > 0) {
         me = @intCast(out.items.len);
         try out.append(gpa, .{
-            .id = idOf(w.path),
+            .id = idFor(w),
             .role = roleOf(w),
             .name = try nameIn(gpa, w, labels),
             .description = getText(w, .description),
@@ -429,6 +467,7 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, label
         });
     }
     try walkChildren(gpa, w, x, y, me, out);
+    try guestNodes(gpa, w, x, y, me, out);
 }
 
 /// The kind of the text of an entry, a combobox, a spinbox, or a text.
@@ -504,11 +543,12 @@ pub fn pathOf(root: *Widget, id: u64) []const u8 {
 
 /// The mapped widget with the id `id` in the window of `root`, or null.
 pub fn find(root: *Widget, id: u64) ?*Widget {
-    if (idOf(root.path) == id) return root;
+    if (idFor(root) == id) return root;
     for (root.children.items) |c| {
         if (!c.mapped or c.isToplevel()) continue;
         if (find(c, id)) |w| return w;
     }
+    if (@import("guest.zig").in(root)) |g| if (g.root) |r| return find(r, id);
     return null;
 }
 

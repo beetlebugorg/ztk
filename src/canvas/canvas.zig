@@ -1051,18 +1051,18 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
             const at_pt: u32 = @intCast(b.scene.mesh_pts.items.len);
             const at_idx: u32 = @intCast(b.scene.mesh_idx.items.len);
             if (k == 1) {
-                try b.scene.quads.appendSlice(app.gpa, ret.quads.items);
+                try b.scene.quads.appendSlice(b.gpa, ret.quads.items);
             } else {
                 // The items that keep their size paint below, at the zoom.
                 var from: u32 = 0;
                 for (ret.loose.items) |r| {
-                    try b.scene.quads.appendSlice(app.gpa, ret.quads.items[from..r[0]]);
+                    try b.scene.quads.appendSlice(b.gpa, ret.quads.items[from..r[0]]);
                     from = r[1];
                 }
-                try b.scene.quads.appendSlice(app.gpa, ret.quads.items[from..]);
+                try b.scene.quads.appendSlice(b.gpa, ret.quads.items[from..]);
             }
-            try b.scene.mesh_pts.appendSlice(app.gpa, ret.pts.items);
-            try b.scene.mesh_idx.ensureUnusedCapacity(app.gpa, ret.idx.items.len);
+            try b.scene.mesh_pts.appendSlice(b.gpa, ret.pts.items);
+            try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, ret.idx.items.len);
             for (b.scene.mesh_idx.addManyAsSliceAssumeCapacity(ret.idx.items.len), ret.idx.items) |*slot, x| slot.* = at_pt + x;
             for (b.scene.quads.items[at_q..]) |*q| {
                 if (q.kind == @backingInt(scene.Kind.mesh)) q.mesh[0] += at_idx;

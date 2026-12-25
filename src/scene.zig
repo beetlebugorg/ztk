@@ -557,6 +557,9 @@ pub const Builder = struct {
     /// and adds its quads as before. A call made inside another call
     /// (the commands of a picture) adds no command of its own.
     record: ?*Recording = null,
+    /// The memory of the recordings, which belong to the app of the widget:
+    /// a guest records with its own (`guest.zig`). Null: `gpa`.
+    record_gpa: ?std.mem.Allocator = null,
 
     /// The device point of the offset, the origin of the commands of a
     /// recording in device pixels.
@@ -564,10 +567,14 @@ pub const Builder = struct {
         return .{ @as(f32, @floatFromInt(b.off.x)) * b.scale, @as(f32, @floatFromInt(b.off.y)) * b.scale };
     }
 
+    pub fn recordGpa(b: *const Builder) std.mem.Allocator {
+        return b.record_gpa orelse b.gpa;
+    }
+
     /// Adds a command to the recording, if there is one. A recording with
     /// no memory for it is broken.
     fn note(b: *Builder, op: Recording.Op) void {
-        if (b.record) |r| r.add(b.gpa, op) catch {
+        if (b.record) |r| r.add(b.recordGpa(), op) catch {
             r.broken = true;
         };
     }
@@ -1239,7 +1246,7 @@ pub const Builder = struct {
     pub fn meshDevice(b: *Builder, mesh: *const draw.Mesh, color: [4]f32, opacity: f32, hw: f32, clip: [4]f32) !void {
         if (b.failed) return error.NestingTooDeep;
         if (b.record) |r| {
-            const spans = r.mesh(b.gpa, mesh) catch blk: {
+            const spans = r.mesh(b.recordGpa(), mesh) catch blk: {
                 r.broken = true;
                 break :blk null;
             };
@@ -1505,7 +1512,7 @@ pub const Builder = struct {
     pub fn textPlaced(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, x: i32, y: i32, dx: f32, lift: f32, color: geom.Color) !void {
         if (b.failed) return error.NestingTooDeep;
         if (b.record) |r| {
-            if (r.run(b.gpa, run)) |rr| b.note(.{ .text = .{ .run = rr, .x = x, .y = y, .dx = dx, .lift = lift, .color = color } }) else |_| r.broken = true;
+            if (r.run(b.recordGpa(), run)) |rr| b.note(.{ .text = .{ .run = rr, .x = x, .y = y, .dx = dx, .lift = lift, .color = color } }) else |_| r.broken = true;
         }
         const ox = (@as(f32, @floatFromInt(x + b.off.x)) + dx) * b.scale;
         const baseline = @round((@as(f32, @floatFromInt(y + b.off.y)) - lift) * b.scale);
@@ -1542,7 +1549,7 @@ pub const Builder = struct {
         const done = try b.turnedRun(atlas, run, ox, oy, turn, color);
         // A false call adds no quad, and the caller draws in its place.
         if (done) if (rec) |r| {
-            if (r.run(b.gpa, run)) |rr| r.add(b.gpa, .{ .text_turned = .{ .run = rr, .ox = ox, .oy = oy, .turn = turn, .color = color, .origin = b.origin() } }) catch {
+            if (r.run(b.recordGpa(), run)) |rr| r.add(b.recordGpa(), .{ .text_turned = .{ .run = rr, .ox = ox, .oy = oy, .turn = turn, .color = color, .origin = b.origin() } }) catch {
                 r.broken = true;
             } else |_| r.broken = true;
         };

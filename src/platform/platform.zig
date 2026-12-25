@@ -761,7 +761,24 @@ pub const Cursor = enum {
     }
 };
 
+/// The host of a window that has no window of the system: the window of
+/// the app of a child interpreter in a frame of another app (`guest.zig`).
+pub const Guest = struct {
+    ctx: *anyopaque,
+    /// The window that shows the guest, and the place of the guest in it.
+    /// Null when the frame is gone.
+    host: *const fn (ctx: *anyopaque) ?Host,
+    /// Asks for a frame.
+    frame: *const fn (ctx: *anyopaque) void,
+
+    pub const Host = struct { win: *Window, at: geom.Point };
+};
+
 pub const Window = struct {
+    /// Null: the backend made the window. Else no function of the backend
+    /// gets it: the functions of `Platform` take the window of the host, or
+    /// do nothing.
+    guest: ?Guest = null,
     /// Logical pixels.
     size: geom.Size,
     scale: f32 = 1,
@@ -794,6 +811,17 @@ pub const Window = struct {
     pub fn framePixels(w: *const Window, size: geom.Size, px: [2]u32) [2]u32 {
         const p = w.pixels orelse return px;
         return if (p.size.w == size.w and p.size.h == size.h) p.px else px;
+    }
+
+    /// The window of the backend that shows this one, and the place of
+    /// this one in it. Null when the host of a guest is gone.
+    pub fn onHost(w: *Window) ?Guest.Host {
+        var h: Guest.Host = .{ .win = w, .at = .{} };
+        while (h.win.guest) |g| {
+            const next = g.host(g.ctx) orelse return null;
+            h = .{ .win = next.win, .at = h.at.offset(next.at.x, next.at.y) };
+        }
+        return h;
     }
 
     /// Gives a pointer position to the render thread of the window.
@@ -1286,9 +1314,11 @@ pub const Platform = struct {
         if (p.vtable.menuDrop) |f| f(p.ptr, id);
     }
     pub fn setMenuBar(p: Platform, w: *Window, id: MenuId) void {
+        if (w.guest != null) return;
         if (p.vtable.setMenuBar) |f| f(p.ptr, w, id);
     }
     pub fn postMenu(p: Platform, w: *Window, id: MenuId, at: geom.Point, entry: i32) void {
+        if (w.guest != null) return;
         if (p.vtable.postMenu) |f| f(p.ptr, w, id, at, entry);
     }
     pub fn unpostMenu(p: Platform, id: MenuId) void {
@@ -1300,6 +1330,7 @@ pub const Platform = struct {
         return p.vtable.trayCreate != null and p.vtable.traySet != null and p.vtable.trayDrop != null;
     }
     pub fn trayCreate(p: Platform, w: *Window, icon: TrayIcon, template: bool, tooltip: []const u8) TrayId {
+        if (w.guest != null) return 0;
         const f = p.vtable.trayCreate orelse return 0;
         return f(p.ptr, w, icon, template, tooltip);
     }
@@ -1307,6 +1338,7 @@ pub const Platform = struct {
         if (p.vtable.traySet) |f| f(p.ptr, id, icon, template, tooltip, menu);
     }
     pub fn setIcon(p: Platform, w: *Window, icons: []const TrayIcon, default: bool) void {
+        if (w.guest != null) return;
         if (p.vtable.setIcon) |f| f(p.ptr, w, icons, default);
     }
     pub fn trayDrop(p: Platform, id: TrayId) void {
@@ -1317,10 +1349,12 @@ pub const Platform = struct {
         return p.vtable.taskbarSet != null and p.vtable.attention != null;
     }
     pub fn taskbarSet(p: Platform, w: *Window, state: Taskbar) void {
+        if (w.guest != null) return;
         if (p.vtable.taskbarSet) |f| f(p.ptr, w, state);
     }
     pub fn attention(p: Platform, w: *Window, critical: bool) void {
-        if (p.vtable.attention) |f| f(p.ptr, w, critical);
+        const h = w.onHost() orelse return;
+        if (p.vtable.attention) |f| f(p.ptr, h.win, critical);
     }
     pub fn hasHotkeys(p: Platform) bool {
         // A page gets no key of another app: no global shortcut in a browser.
@@ -1328,6 +1362,7 @@ pub const Platform = struct {
         return p.vtable.hotkeyAdd != null and p.vtable.hotkeyRemove != null;
     }
     pub fn hotkeyAdd(p: Platform, w: *Window, mods: event.Mods, keysym: u32) HotkeyId {
+        if (w.guest != null) return 0;
         const f = p.vtable.hotkeyAdd orelse return 0;
         return f(p.ptr, w, mods, keysym);
     }
@@ -1342,6 +1377,7 @@ pub const Platform = struct {
         return p.vtable.dropTypes != null;
     }
     pub fn dropTypes(p: Platform, w: *Window, types: DropTypes) void {
+        if (w.guest != null) return;
         if (p.vtable.dropTypes) |f| f(p.ptr, w, types);
     }
     pub fn setDropTest(p: Platform, hook: DropTest) void {
@@ -1351,13 +1387,16 @@ pub const Platform = struct {
         if (p.vtable.setAccessTree) |f| f(p.ptr, hook);
     }
     pub fn announce(p: Platform, w: *Window, text: []const u8, politeness: Politeness) void {
-        if (p.vtable.announce) |f| f(p.ptr, w, text, politeness);
+        const h = w.onHost() orelse return;
+        if (p.vtable.announce) |f| f(p.ptr, h.win, text, politeness);
     }
     pub fn accessChanged(p: Platform, w: *Window) void {
-        if (p.vtable.accessChanged) |f| f(p.ptr, w);
+        const h = w.onHost() orelse return;
+        if (p.vtable.accessChanged) |f| f(p.ptr, h.win);
     }
     pub fn accessFocus(p: Platform, w: *Window, id: u64) void {
-        if (p.vtable.accessFocus) |f| f(p.ptr, w, id);
+        const h = w.onHost() orelse return;
+        if (p.vtable.accessFocus) |f| f(p.ptr, h.win, id);
     }
     pub fn setLiveResize(p: Platform, hook: LiveResize) void {
         if (p.vtable.setLiveResize) |f| f(p.ptr, hook);
@@ -1385,32 +1424,38 @@ pub const Platform = struct {
         return f(p.ptr, opts);
     }
     pub fn setWindowDark(p: Platform, w: *Window, dark: bool) void {
+        if (w.guest != null) return;
         if (p.vtable.setWindowDark) |f| f(p.ptr, w, dark);
     }
     pub fn hasWindowState(p: Platform) bool {
         return p.vtable.setWindowState != null;
     }
     pub fn setWindowState(p: Platform, w: *Window, s: WindowState) void {
+        if (w.guest != null) return;
         if (p.vtable.setWindowState) |f| f(p.ptr, w, s);
     }
     /// True when the window is maximized now, or null on a backend that
     /// does not know. The user can change the state with the title bar.
     pub fn windowZoomed(p: Platform, w: *Window) ?bool {
+        if (w.guest != null) return null;
         const f = p.vtable.windowZoomed orelse return null;
         return f(p.ptr, w);
     }
     /// Minimizes a window, or puts it back. A backend with no
     /// `setIconic` gets `windowAction(.minimize)` to minimize.
     pub fn setVisible(p: Platform, w: *Window, on: bool) void {
+        if (w.guest != null) return;
         if (p.vtable.setVisible) |f| f(p.ptr, w, on);
     }
     pub fn setIconic(p: Platform, w: *Window, on: bool) void {
+        if (w.guest != null) return;
         if (p.vtable.setIconic) |f| return f(p.ptr, w, on);
         if (on) p.windowAction(w, .minimize);
     }
     /// True when the window is minimized now, or null on a backend that
     /// does not know. The user can put the window back with the taskbar.
     pub fn windowIconic(p: Platform, w: *Window) ?bool {
+        if (w.guest != null) return null;
         const f = p.vtable.windowIconic orelse return null;
         return f(p.ptr, w);
     }
@@ -1423,18 +1468,22 @@ pub const Platform = struct {
     /// The area that a popup at the point `at` of `w` can use, or null
     /// when the backend does not know it (`VTable.popupArea`).
     pub fn popupArea(p: Platform, w: *Window, at: geom.Point) ?geom.Rect {
+        if (w.guest != null) return null;
         const f = p.vtable.popupArea orelse return null;
         return f(p.ptr, w, at);
     }
     /// The place of the client area of a window on the screen, or null on
     /// a backend that does not know it.
     pub fn windowOrigin(p: Platform, w: *Window) ?WindowPlace {
+        const h = w.onHost() orelse return null;
         const f = p.vtable.windowOrigin orelse return null;
-        return f(p.ptr, w);
+        const o = f(p.ptr, h.win) orelse return null;
+        return .{ .frame = o.frame.offset(h.at.x, h.at.y), .client = o.client.offset(h.at.x, h.at.y) };
     }
     /// Moves the frame of a window to a place on the screen, on a backend
     /// that can.
     pub fn moveWindow(p: Platform, w: *Window, frame: geom.Point) void {
+        if (w.guest != null) return;
         if (p.vtable.moveWindow) |f| f(p.ptr, w, frame);
     }
     /// True when the backend has spell check.
@@ -1467,6 +1516,7 @@ pub const Platform = struct {
         return p.vtable.titlebarArea != null;
     }
     pub fn titlebarArea(p: Platform, w: *Window, area: TitlebarArea) TitlebarSlots {
+        if (w.guest != null) return .{};
         const f = p.vtable.titlebarArea orelse return .{};
         return f(p.ptr, w, area);
     }
@@ -1475,10 +1525,12 @@ pub const Platform = struct {
         return if (f(p.ptr)) |x| x.* else .{};
     }
     pub fn decorations(p: Platform, w: *Window) Decorations {
+        if (w.guest != null) return .{};
         const f = p.vtable.decorations orelse return .{};
         return f(p.ptr, w);
     }
     pub fn windowAction(p: Platform, w: *Window, a: WindowAction) void {
+        if (w.guest != null) return;
         if (p.vtable.windowAction) |f| f(p.ptr, w, a);
     }
     /// Null: the backend does not know the setting.
@@ -1531,39 +1583,46 @@ pub const Platform = struct {
     }
 
     pub fn setOrientation(p: Platform, w: *Window, o: Orientation) void {
+        if (w.guest != null) return;
         if (p.vtable.setOrientation) |f| f(p.ptr, w, o);
     }
     pub fn setZoom(p: Platform, w: *Window, factor: f32) void {
+        if (w.guest != null) return;
         if (p.vtable.setZoom) |f| f(p.ptr, w, factor);
     }
 
     pub fn ownKeyboard(p: Platform, w: *Window, on: bool) void {
-        if (p.vtable.ownKeyboard) |f| f(p.ptr, w, on);
+        const h = w.onHost() orelse return;
+        if (p.vtable.ownKeyboard) |f| f(p.ptr, h.win, on);
     }
 
     pub fn textInput(p: Platform, w: *Window, on: bool, rect: geom.Rect) void {
-        if (p.vtable.textInput) |f| f(p.ptr, w, on, rect);
+        const h = w.onHost() orelse return;
+        if (p.vtable.textInput) |f| f(p.ptr, h.win, on, rect.translate(h.at.x, h.at.y));
     }
 
     pub fn hasTextContext(p: Platform) bool {
         return p.vtable.textContext != null;
     }
     pub fn textContext(p: Platform, w: *Window, before: []const u8, after: []const u8) void {
-        if (p.vtable.textContext) |f| f(p.ptr, w, before, after);
+        const h = w.onHost() orelse return;
+        if (p.vtable.textContext) |f| f(p.ptr, h.win, before, after);
     }
 
     pub fn hasTextCaret(p: Platform) bool {
         return p.vtable.textCaret != null;
     }
     pub fn textCaret(p: Platform, w: *Window, rect: geom.Rect) void {
-        if (p.vtable.textCaret) |f| f(p.ptr, w, rect);
+        const h = w.onHost() orelse return;
+        if (p.vtable.textCaret) |f| f(p.ptr, h.win, rect.translate(h.at.x, h.at.y));
     }
 
     pub fn hasTextSelection(p: Platform) bool {
         return p.vtable.textSelection != null;
     }
     pub fn textSelection(p: Platform, w: *Window, text: []const u8, editable: bool) void {
-        if (p.vtable.textSelection) |f| f(p.ptr, w, text, editable);
+        const h = w.onHost() orelse return;
+        if (p.vtable.textSelection) |f| f(p.ptr, h.win, text, editable);
     }
 
     pub fn clipboardSet(p: Platform, typ: []const u8, data: []const u8) void {
@@ -1576,10 +1635,12 @@ pub const Platform = struct {
     }
 
     pub fn setCursor(p: Platform, w: *Window, shape: Cursor) void {
-        if (p.vtable.setCursor) |f| f(p.ptr, w, shape);
+        const h = w.onHost() orelse return;
+        if (p.vtable.setCursor) |f| f(p.ptr, h.win, shape);
     }
 
     pub fn target(p: Platform, w: *Window) Target {
+        if (w.guest != null) return @import("../app.zig").App.idle_target;
         return p.vtable.target(p.ptr, w);
     }
     /// The name of the backend (`VTable.name`).
@@ -1590,9 +1651,18 @@ pub const Platform = struct {
         return p.vtable.createWindow(p.ptr, opts);
     }
     pub fn destroyWindow(p: Platform, w: *Window) void {
+        if (w.guest != null) return;
         p.vtable.destroyWindow(p.ptr, w);
     }
+    pub fn setTitle(p: Platform, w: *Window, title: []const u8) void {
+        if (w.guest == null) p.vtable.setTitle(p.ptr, w, title);
+    }
+    /// The container of a guest decides its size.
+    pub fn requestSize(p: Platform, w: *Window, size: geom.Size) void {
+        if (w.guest != null) w.size = size else p.vtable.requestSize(p.ptr, w, size);
+    }
     pub fn requestFrame(p: Platform, w: *Window) void {
+        if (w.guest) |g| return g.frame(g.ctx);
         p.vtable.requestFrame(p.ptr, w);
     }
     pub fn nowUs(p: Platform) i64 {

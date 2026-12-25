@@ -314,7 +314,7 @@ pub fn cmdAppName(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     app.app_name = copy;
     const w = app.root orelse return Value.empty;
     if (app.wmOf(w).title_set) return Value.empty;
-    if (app.winOf(w)) |win| app.platform.vtable.setTitle(app.platform.ptr, win, copy);
+    if (app.winOf(w)) |win| app.platform.setTitle(win, copy);
     w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
     return Value.empty;
 }
@@ -361,7 +361,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         app.gpa.free(st.title);
         st.title = copy;
         st.title_set = true;
-        if (app.winOf(w)) |win| app.platform.vtable.setTitle(app.platform.ptr, win, copy);
+        if (app.winOf(w)) |win| app.platform.setTitle(win, copy);
         // A drawn title bar shows the title.
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
@@ -1259,6 +1259,7 @@ fn geometryPlace(app: *App, w: *Widget) geom.Point {
 pub fn placeWindow(app: *App, w: *Widget) void {
     const st = app.wmOf(w);
     const win = app.winOf(w) orelse return;
+    if (win.guest != null) return;
     if (!st.corner[0] and !st.corner[1]) {
         app.platform.moveWindow(win, st.pos);
         return;

@@ -60,6 +60,7 @@ pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8, use: ?i64) ztcl
         .chromium = parent.chromium_allowed,
         .animations = parent.animations,
         .record = parent.record,
+        .guest_in = if (use) |id| @import("widgets/frame.zig").containerOf(parent, id) else null,
         .dark = parent.env.dark,
     }) catch |e| return switch (e) {
         error.OutOfMemory => error.OutOfMemory,
@@ -99,7 +100,49 @@ pub fn pass(from: *App, a: *App) ztcl.Error!bool {
     const x = a.it;
     if (x.parent == null) return a.passCharged();
     x.active += 1;
-    const r = a.passCharged();
+    defer release(from, x);
+    return a.passCharged();
+}
+
+/// Gives an event to the app `a` for `from`, as `pass` runs a pass of it.
+pub fn deliver(from: *App, a: *App, ev: @import("base/event.zig").Event) void {
+    const x = a.it;
+    const prev = chargeTo(x);
+    x.active += 1;
+    a.handleEvent(ev);
+    restore(x, prev);
+    release(from, x);
+}
+
+/// A call into the app `to` from outside of its events, for example from a
+/// screen reader: for a guest, the compute counts for its interpreter, and
+/// the interpreter stays until the call is over.
+pub const Call = struct {
+    from: *App,
+    to: *App,
+    charge: Charge = undefined,
+
+    pub fn begin(from: *App, to: *App) Call {
+        var c: Call = .{ .from = from, .to = to };
+        if (from != to) {
+            c.charge = chargeTo(to.it);
+            to.it.active += 1;
+        }
+        to.enter();
+        return c;
+    }
+
+    pub fn end(c: Call) void {
+        c.to.leave();
+        if (c.from == c.to) return;
+        restore(c.to.it, c.charge);
+        release(c.from, c.to.it);
+    }
+};
+
+/// Ends a call into the interpreter `x`, and frees it when a script
+/// deleted it in the call.
+fn release(from: *App, x: *ztcl.Interp) void {
     x.active -= 1;
     if (x.active == 0 and deleted(x)) {
         // The end of a call into a deleted interpreter frees it, and an
@@ -108,7 +151,6 @@ pub fn pass(from: *App, a: *App) ztcl.Error!bool {
         _ = ztcl.event.runGlobal(from.it, x, "") catch {};
         from.it.result = saved;
     }
-    return r;
 }
 
 /// `interp delete` of the child: its app ends, with its windows.
@@ -123,6 +165,7 @@ fn childGone(it: *ztcl.Interp) void {
 /// Ends the app of a child and its place on the shared display.
 fn end(app: *App) void {
     const sh = app.shared_display;
+    @import("guest.zig").gone(app);
     app.deinit();
     if (sh) |d| if (d.vt.close) |close| close(d.ctx);
 }

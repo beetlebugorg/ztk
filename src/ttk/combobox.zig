@@ -446,7 +446,7 @@ fn post(w: *Widget) ztcl.Error!void {
 }
 
 /// Starts the close move of the open list.
-fn unpost(app: *App) void {
+pub fn unpost(app: *App) void {
     const pd = &app.popdown;
     const w = pd.widget orelse return;
     if (pd.closing) return;
@@ -677,13 +677,12 @@ fn paintBody(app: *App, w: *Widget, b: *scene.Builder) !void {
         app.anim_more = true;
         return;
     }
-    const gpa = app.gpa;
     const mark = fr.anim_quads.items.len;
-    try fr.anim_quads.appendSlice(gpa, quads.items[at + n .. at + 3 * n]);
+    try fr.anim_quads.appendSlice(b.gpa, quads.items[at + n .. at + 3 * n]);
     quads.shrinkRetainingCapacity(at + n);
     const off_at = fr.anim_offsets.items.len;
-    try fr.anim_offsets.appendSlice(gpa, &.{ 0, 1 });
-    try fr.anims.append(gpa, .{ .first = @intCast(at), .count = @intCast(n), .from = @intCast(mark), .stops = 2, .offsets = @intCast(off_at), .start_us = pd.move_us, .delay_us = 0, .len_us = move_dur_us, .timing = easing.Timing.ease_out, .direction = if (pd.closing) .reverse else .normal });
+    try fr.anim_offsets.appendSlice(b.gpa, &.{ 0, 1 });
+    try fr.anims.append(b.gpa, .{ .first = @intCast(at), .count = @intCast(n), .from = @intCast(mark), .stops = 2, .offsets = @intCast(off_at), .start_us = pd.move_us, .delay_us = 0, .len_us = move_dur_us, .timing = easing.Timing.ease_out, .direction = if (pd.closing) .reverse else .normal });
 }
 
 // ---- Input ----

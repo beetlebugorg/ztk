@@ -174,7 +174,7 @@ pub fn register(app: *App) !void {
     try toplevel.register(app);
     // The title of a window with no `wm title` is the name of the app, as
     // in wish.
-    const win = try app.platform.createWindow(.{ .dark = app.env.dark, .title = app.app_name });
+    const win = if (app.guest) |*g| &g.win else try app.platform.createWindow(.{ .dark = app.env.dark, .title = app.app_name });
     win.user = app.root;
     app.window = win;
     app.root.?.data = win;

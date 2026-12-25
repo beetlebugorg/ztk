@@ -238,7 +238,7 @@ pub fn tellFocus(w: *Widget) void {
     const win = app.winOf(shownTop(w)) orelse return;
     const d = menu.data(w);
     const on = d.active >= 0 and d.active < d.entries.items.len;
-    app.platform.accessFocus(win, if (on) a11y.lineId(w, &d.entries.items[@intCast(d.active)]) else a11y.idOf(w.path));
+    app.platform.accessFocus(win, if (on) a11y.lineId(w, &d.entries.items[@intCast(d.active)]) else a11y.idFor(w));
 }
 
 /// Opens the cascade of an entry, or closes the open cascade when the
@@ -397,7 +397,7 @@ pub fn unpostAll(app: *App) void {
     menupop.sync(app);
     // The keys go back to the widget with the focus.
     if (app.focus.window_focused) if (app.focus.current) |c| if (c.alive()) {
-        if (app.winOf(c.toplevel())) |win| app.platform.accessFocus(win, a11y.idOf(c.path));
+        if (app.winOf(c.toplevel())) |win| app.platform.accessFocus(win, a11y.idFor(c));
     };
 }
 
@@ -812,13 +812,12 @@ fn paintMove(app: *App, w: *Widget, b: *scene.Builder, r: geom.Rect, active_entr
         app.anim_more = true;
         return;
     }
-    const gpa = app.gpa;
     const mark = fr.anim_quads.items.len;
-    try fr.anim_quads.appendSlice(gpa, quads.items[at + n .. at + 3 * n]);
+    try fr.anim_quads.appendSlice(b.gpa, quads.items[at + n .. at + 3 * n]);
     quads.shrinkRetainingCapacity(at + n);
     const off_at = fr.anim_offsets.items.len;
-    try fr.anim_offsets.appendSlice(gpa, &.{ 0, 1 });
-    try fr.anims.append(gpa, .{ .first = @intCast(at), .count = @intCast(n), .from = @intCast(mark), .stops = 2, .offsets = @intCast(off_at), .start_us = start_us, .delay_us = 0, .len_us = move_dur_us, .timing = easing.Timing.ease_out, .direction = if (closing) .reverse else .normal });
+    try fr.anim_offsets.appendSlice(b.gpa, &.{ 0, 1 });
+    try fr.anims.append(b.gpa, .{ .first = @intCast(at), .count = @intCast(n), .from = @intCast(mark), .stops = 2, .offsets = @intCast(off_at), .start_us = start_us, .delay_us = 0, .len_us = move_dur_us, .timing = easing.Timing.ease_out, .direction = if (closing) .reverse else .normal });
 }
 
 // ---- Input ----

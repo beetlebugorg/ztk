@@ -303,7 +303,7 @@ pub fn embeddedTop(top: *Widget, focused: bool) void {
 /// binding of the change left the focus there.
 fn tellReader(app: *App, w: *Widget) void {
     if (!w.alive() or app.focus.current != w or !app.focus.window_focused) return;
-    if (app.winOf(w.toplevel())) |win| app.platform.accessFocus(win, @import("a11y.zig").idOf(w.path));
+    if (app.winOf(w.toplevel())) |win| app.platform.accessFocus(win, @import("a11y.zig").idFor(w));
 }
 
 /// The window of a toplevel gains or loses the keyboard.

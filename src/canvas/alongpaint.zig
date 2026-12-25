@@ -184,7 +184,7 @@ fn glyph(p: *Painter, face: @FieldType(shape.Run, "font"), g: shape.Glyph, m: xf
         const saved = p.b.clip;
         defer p.b.clip = saved;
         p.b.clip = p.xf.clip;
-        if (try p.b.textTurned(&app.atlas, &single, pen[0], pen[1], turn, color)) return;
+        if (try p.b.textTurned(app.atlas, &single, pen[0], pen[1], turn, color)) return;
     }
     var font = face;
     var k = g.face;

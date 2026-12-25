@@ -289,13 +289,13 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     // The sets go in the order of their progress.
     const here = quads.items[at..][0..n];
     const there = quads.items[at + n ..][0..n];
-    try fr.anim_quads.ensureUnusedCapacity(gpa, 2 * n);
+    try fr.anim_quads.ensureUnusedCapacity(p.b.gpa, 2 * n);
     fr.anim_quads.appendSliceAssumeCapacity(if (other == 0) there else here);
     fr.anim_quads.appendSliceAssumeCapacity(if (other == 0) here else there);
     quads.shrinkRetainingCapacity(at + n);
     const off_at = fr.anim_offsets.items.len;
-    try fr.anim_offsets.appendSlice(gpa, if (other == 0) &.{ 0, pr.p } else &.{ pr.p, 1 });
-    try fr.anims.append(gpa, .{
+    try fr.anim_offsets.appendSlice(p.b.gpa, if (other == 0) &.{ 0, pr.p } else &.{ pr.p, 1 });
+    try fr.anims.append(p.b.gpa, .{
         .first = @intCast(at),
         .count = @intCast(n),
         .from = @intCast(mark),

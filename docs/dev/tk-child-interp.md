@@ -27,7 +27,7 @@ Each piece of state is already in `App`, and no global holds a widget. A second 
    - `doOneEvent` waits for the earliest timer of all the apps.
    - With one app, everything is as now.
 2. **The app of a child.** `load {} Tk child` makes an `App` for the interpreter of the child, with the backend of the hub, and runs the Tk library in it.
-   - The child gets its own `.` with its own platform window.
+   - The child gets its own `.` with its own platform window. With `-use`, it is a guest and has none: see "A guest in the picture of its host".
    - Its name comes from `-name` in its `argv`, or the name of the interpreter, and goes into `winfo interps` and `send`.
    - The other options of its `argv` (`-use`, `-geometry`, `-visual`, `-colormap`) are read as `wish` reads them.
 3. **One event loop for all.** `vwait`, `update`, and `tkwait` in any interpreter run the loop of the hub, so a timer of the parent runs during a `vwait` of the child, as Tcl has one event loop for each thread.
@@ -53,8 +53,24 @@ Each step is one PR. Before each PR, the full Tk suite must lose no test that pa
 4. **Safe Tk.** Done: safe.test passes but safe-1.2, which needs the hidden commands of a safe interpreter of Tcl; a safe child of ztcl has no such commands at all. `safe::loadTk` and the hidden commands. Tests: `safe.test`.
 5. **Embedding between processes** Done (`src/xembed.zig`). on the shared headless display. Tests: the 13 tests of `unixEmbed.test` with `dobg`.
 
+## A guest in the picture of its host
+
+A child whose `argv` has `-use ID`, with a container of another app of the hub, is a **guest** (`src/guest.zig`). Its `.` has a `platform.Window` with `guest` set, and no window of the system.
+
+- **Paint.** `App.paintNode` of the host calls `guest.paint` at the container. The guest adds its quads to the scene of the host, inside the clip of the container. An error in the paint of a guest is a background error of the guest, and the host goes on.
+- **Frames.** `requestFrame` of a guest asks the host for a frame. Before the host paints, `guest.frames` runs the style and the layout of each guest that asked.
+- **Input.** `guest.input` gives the pointer, the wheel, the fingers, and the keys to the guest under the pointer or with the focus, in its own coordinates. A press that a guest took stays with it until the last button is up.
+- **Calls to the platform.** `Window.onHost` gives the window of the system and the place in it. The cursor, the box of the text input, and the screen readers use it. A guest cannot set the title or the size of the window of its host.
+- **Menus and lists.** A guest posts no window of the system. Its menus and the lists of its comboboxes show inside its container.
+- **The page of glyphs and images** is the one of the host, because one scene has one page. Each app has its own number in the keys (`Atlas.owner`), so an app never gets an image of another one.
+- **Memory.** The scene, the frame, and the page belong to the host, and a paint adds to them with `Builder.gpa`. The pictures of the widgets (`record.zig`) belong to the guest: `Builder.record_gpa`. A paint function that uses `app.gpa` for the scene takes the memory of the wrong app.
+- **Snapshots.** `ztk::snapshot` in a guest draws the guest alone, so it has no pixel of the host.
+- **Screen readers** see the widgets of a guest below its container. `a11y.idFor` puts the number of the guest in each id, because both apps have a `.`.
+
+A guest counts its compute and its memory for its own interpreter, but its glyphs and images are in the page of the host.
+
 ## Risks
 
-- **The render thread and the atlas are per app.** A second app doubles them. The plan shares the font faces of the hub. Each app keeps its own atlas until a profile shows the cost.
+- **The render thread and the atlas are per app**, except those of a guest. A second app with a window doubles them. The plan shares the font faces of the hub. Each app keeps its own atlas until a profile shows the cost.
 - **Callbacks of one app run while another app is in a call.** `App.enter` and `leave` stay per app. The hub runs the handlers of one app at a time.
 - **Embedders that make an `App` by hand** (libztk, the web build, the tests) keep working with a hub of one app, which `App.init` makes when none is given.

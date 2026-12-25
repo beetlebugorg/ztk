@@ -620,18 +620,17 @@ fn paintBar(w: *Widget, b: *scene.Builder, t: geom.Rect) anyerror!void {
         app.anim_more = true;
         return;
     }
-    const gpa = app.gpa;
     const mark = fr.anim_quads.items.len;
-    try fr.anim_quads.appendSlice(gpa, quads.items[at + n .. at + 3 * n]);
+    try fr.anim_quads.appendSlice(b.gpa, quads.items[at + n .. at + 3 * n]);
     quads.shrinkRetainingCapacity(at + n);
     const off_at = fr.anim_offsets.items.len;
-    try fr.anim_offsets.appendSlice(gpa, &.{ 0, 1 });
+    try fr.anim_offsets.appendSlice(b.gpa, &.{ 0, 1 });
     var a = loop_anim;
     a.first = @intCast(at);
     a.count = @intCast(n);
     a.from = @intCast(mark);
     a.offsets = @intCast(off_at);
-    try fr.anims.append(gpa, a);
+    try fr.anims.append(b.gpa, a);
 }
 
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
