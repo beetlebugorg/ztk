@@ -790,11 +790,12 @@ pub fn focus(app: *App, win: *plat.Window, on: bool, field: ?*Widget) void {
         if (!enabled(app)) return;
         const s = &app.osk;
         const kind = if (field) |w| fieldOf(app, w) else .text;
-        // A person can go from a position to the letters, but the next time
-        // that the keyboard opens, it has the page of the position again.
-        // The next field has it too.
+        // A person can go to another page, such as the signs. The next
+        // time that the keyboard opens it has the first page of the field
+        // again, and so has the next field: who ends a text with a sign does
+        // not begin the next one with the signs.
         const id = if (field) |w| std.hash.Wyhash.hash(0, w.path) else 0;
-        const again = kind == .position and (!s.visible or id != s.field_id);
+        const again = !s.visible or id != s.field_id;
         s.field_id = id;
         if (again or kind != s.field or (kind == .number) != (s.page == .digits)) {
             s.field = kind;

@@ -343,6 +343,30 @@ ztk::keyboard field .pos2 -inputtype position
 focus -force .pos2
 update
 ok position-next {[ztk::keyboard page] eq "position"}
+# The next text field begins with the letters, with the keyboard up and after
+# a hide (#2583).
+entry .t1
+entry .t2
+pack .t1 .t2 -side top
+foreach hide {0 1} {
+    focus -force .t1
+    update
+    if {[ztk::keyboard page] eq "letters"} { tapKind symbols; tapKind numbers }
+    ok next-field-setup-$hide {[ztk::keyboard page] eq "123"}
+    if {$hide} { focus .; update; ztk::keyboard hide; update }
+    focus -force .t2
+    update
+    ok next-field-letters-$hide {[ztk::keyboard page] eq "letters"}
+}
+# The same field keeps its page while the keyboard is up.
+tapKind symbols
+set kept [ztk::keyboard page]
+focus -force .t2
+update
+ok same-field-keeps-page {[ztk::keyboard page] eq $kept && $kept ne "letters"}
+destroy .t1 .t2
+focus -force .pos2
+update
 foreach size {390x844 844x390 800x480} {
     wm geometry . $size
     update
