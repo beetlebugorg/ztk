@@ -714,7 +714,11 @@ pub const Painter = struct {
         };
         const rule: path.Rule = if (it.type == .path) (if (a.fill_rule == .evenodd) .evenodd else .nonzero) else .@"union";
         const cap: items.Cap = if (it.type == .path) a.cap else .butt;
-        const join: items.Join = if (it.type == .path or it.type == .polygon) a.join else .miter;
+        const join: items.Join = switch (it.type) {
+            .path, .polygon => a.join,
+            .arc => .bevel,
+            else => .miter,
+        };
         var arena = std.heap.ArenaAllocator.init(p.gpa);
         defer arena.deinit();
         const ar = arena.allocator();
@@ -1388,7 +1392,9 @@ pub const Painter = struct {
                     try sh.contour(p.gpa, pts.items);
                     try p.fillShape(&sh, f, col.fill_mask);
                 };
-                try p.stroke(pts.items, col, .butt, .miter, it.style.attr.arc_style != .arc);
+                // A bevel at the ends of a chord and of a slice, as in wish: a
+                // miter would leave the box of Tk (ztk#2486).
+                try p.stroke(pts.items, col, .butt, .bevel, it.style.attr.arc_style != .arc);
             },
             .line, .polygon => {
                 if (c.len < 4) return;

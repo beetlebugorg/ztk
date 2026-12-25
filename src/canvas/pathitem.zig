@@ -53,25 +53,28 @@ pub fn inside(f: pathdata.Flat, rule: items.FillRule, x: f64, y: f64) bool {
 }
 
 /// The distance from (x, y) to the path: 0 inside a filled path, else
-/// the distance to its outline less the half of the width.
+/// the distance to its stroke, with its caps and its joints.
 pub fn dist(gpa: std.mem.Allocator, item: *ItemT, width: f64, x: f64, y: f64) f64 {
     var f = flat(gpa, item, tolerance) catch return std.math.inf(f64);
     defer f.deinit(gpa);
     const a = &item.style.attr;
     if (a.fill != null and inside(f, a.fill_rule, x, y)) return 0;
-    var best: f64 = std.math.inf(f64);
+    return @import("hitshape.zig").pathDist(item, f, width, x, y);
+}
+
+/// The box of the miters of the stroke of a path, `width` wide, with the
+/// pixel that the box of a line has around it. Null for no miter join.
+pub fn tipsOf(item: *const ItemT, f: pathdata.Flat, width: f64) ?items.Box {
+    const a = &item.style.attr;
+    if (!a.stroked() or a.join != .miter or f.all.len == 0) return null;
+    var b = items.boxOfPoints(&f.all[0]);
     for (f.subs) |s| {
-        const n = s.pts.len;
-        if (n == 1) best = @min(best, std.math.hypot(x - s.pts[0][0], y - s.pts[0][1]));
-        const sides = if (s.closed) n else n - 1;
-        for (0..sides) |i| {
-            const p = s.pts[i];
-            const q = s.pts[(i + 1) % n];
-            best = @min(best, items.segDist(x, y, p[0], p[1], q[0], q[1]));
-        }
+        var n = s.pts.len;
+        // The start of a closed subpath is one corner, not two.
+        if (s.closed) while (n > 1 and std.mem.eql(f64, &s.pts[0], &s.pts[n - 1])) : (n -= 1) {};
+        items.includeMiters(&b, @as([*]const f64, @ptrCast(s.pts.ptr))[0 .. 2 * n], width, s.closed, a.miter_limit);
     }
-    const h = if (a.outline != null) width / 2 else 0;
-    return @max(best - h, 0);
+    return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
 }
 
 /// True when `segsOf` gives segments for the item.
