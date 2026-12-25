@@ -1,4 +1,6 @@
 zig-out/
+# The files that `zig build damaged` keeps.
+/damaged-out/
 .zig-cache
 zig-cache
 dist/
