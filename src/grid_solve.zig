@@ -400,6 +400,9 @@ pub const Scratch = struct {
     /// The tracks of the columns, then of the rows, with the auto tracks.
     tracks: std.ArrayListUnmanaged(Track) = .empty,
     frozen: std.ArrayListUnmanaged(bool) = .empty,
+    /// The items with the sizes of their ratios, for a grid with
+    /// `aspect-ratio` on an item.
+    own: std.ArrayListUnmanaged(Item) = .empty,
     /// The count of columns of the last solve.
     ncol: usize = 0,
 
@@ -424,6 +427,7 @@ pub const Scratch = struct {
         s.sizes.deinit(gpa);
         s.tracks.deinit(gpa);
         s.frozen.deinit(gpa);
+        s.own.deinit(gpa);
     }
 };
 
@@ -517,8 +521,8 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
 
 /// Sizes the columns and the rows. The sizes are in `s.sizes`: the
 /// columns, then the rows.
-fn solve(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item, avail: ?[2]f64) !struct { cols: []f64, rows: []f64 } {
-    const counts = try place(gpa, s, c, items);
+fn solve(gpa: std.mem.Allocator, s: *Scratch, c: Container, given: []const Item, avail: [2]?f64) !struct { cols: []f64, rows: []f64 } {
+    const counts = try place(gpa, s, c, given);
     const ncol = counts[0];
     const nrow = counts[1];
     s.ncol = ncol;
@@ -527,17 +531,59 @@ fn solve(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item,
     try s.frozen.resize(gpa, ncol + nrow);
     for (s.tracks.items[0..ncol], 0..) |*t, k| t.* = trackOf(c.columns.slice(), c.auto_columns.slice(), k);
     for (s.tracks.items[ncol..], 0..) |*t, k| t.* = trackOf(c.rows.slice(), c.auto_rows.slice(), k);
+    const items = try widths(gpa, s, given);
     const cols = s.sizes.items[0..ncol];
     const rows = s.sizes.items[ncol..];
-    sizeTracks(s.tracks.items[0..ncol], cols, s.frozen.items[0..ncol], items, s.col.items, s.col_span.items, 0, if (avail) |a| a[0] else null, c.column_gap);
-    sizeTracks(s.tracks.items[ncol..], rows, s.frozen.items[ncol..], items, s.row.items, s.row_span.items, 1, if (avail) |a| a[1] else null, c.row_gap);
+    sizeTracks(s.tracks.items[0..ncol], cols, s.frozen.items[0..ncol], items, s.col.items, s.col_span.items, 0, avail[0], c.column_gap);
+    if (items.ptr != given.ptr) heights(s, c, cols);
+    sizeTracks(s.tracks.items[ncol..], rows, s.frozen.items[ncol..], items, s.row.items, s.row_span.items, 1, avail[1], c.row_gap);
     return .{ .cols = cols, .rows = rows };
+}
+
+/// The items for the sizes of the tracks. With no ratio they are the
+/// given ones. An item with a ratio and a height gets the width of them.
+fn widths(gpa: std.mem.Allocator, s: *Scratch, items: []const Item) ![]const Item {
+    for (items) |it| {
+        if (it.ratio > 0) break;
+    } else return items;
+    try s.own.resize(gpa, items.len);
+    @memcpy(s.own.items, items);
+    for (s.own.items) |*it| if (it.ratio > 0) if (it.size[1]) |h| {
+        it.content[0] = flex.transfer(it.*, 0, h);
+    };
+    return s.own.items;
+}
+
+/// The content height of each item with a ratio, from the width that it
+/// gets in the sized columns.
+fn heights(s: *Scratch, c: Container, cols: []const f64) void {
+    for (s.own.items, s.col.items, s.col_span.items) |*it, k, n| {
+        if (it.ratio > 0) it.content[1] = flex.transfer(it.*, 1, widthOf(c, it.*, total(cols[k .. k + n], c.column_gap)));
+    }
+}
+
+/// The width of an item in a cell of the width `cell`: its own, that of
+/// its height and its ratio, the cell for `stretch`, or its content.
+fn widthOf(c: Container, it: Item, cell: f64) f64 {
+    const jl = if (it.justify_self == .auto) c.justify_items else it.justify_self;
+    var w = it.size[0] orelse
+        if (it.ratio > 0 and it.size[1] != null) flex.transfer(it, 0, it.size[1].?) else if (jl == .stretch) cell - it.margin[1] - it.margin[3] else it.content[0];
+    if (it.max[0]) |m| w = @min(w, m);
+    return @max(w, it.min[0]);
+}
+
+/// The height of the content at the width `width`, for a grid with items
+/// that have a ratio.
+pub fn heightAt(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item, width: f64) !f64 {
+    if (items.len == 0 and c.rows.len == 0) return 0;
+    const r = try solve(gpa, s, c, items, .{ width, null });
+    return total(r.rows, c.row_gap);
 }
 
 /// The content size of the grid: the tracks and the gaps.
 pub fn measure(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item) ![2]f64 {
     if (items.len == 0 and c.columns.len == 0 and c.rows.len == 0) return .{ 0, 0 };
-    const r = try solve(gpa, s, c, items, null);
+    const r = try solve(gpa, s, c, items, .{ null, null });
     return .{ total(r.cols, c.column_gap), total(r.rows, c.row_gap) };
 }
 
@@ -550,7 +596,7 @@ fn px(v: f64) i32 {
 /// The rectangle of each item, in the content box.
 pub fn arrange(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item, avail: [2]f64, out: []Rect) !void {
     if (items.len == 0) return;
-    const r = try solve(gpa, s, c, items, avail);
+    const r = try solve(gpa, s, c, items, .{ avail[0], avail[1] });
     // The start of each track.
     for (items, out, 0..) |it, *o, i| {
         const ci = s.col.items[i];
@@ -563,9 +609,7 @@ pub fn arrange(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const
         const ch = total(r.rows[ri .. ri + s.row_span.items[i]], c.row_gap);
         const jl = if (it.justify_self == .auto) c.justify_items else it.justify_self;
         const wide = cw - it.margin[1] - it.margin[3];
-        var w = it.size[0] orelse if (jl == .stretch) wide else it.content[0];
-        if (it.max[0]) |m| w = @min(w, m);
-        w = @max(w, it.min[0]);
+        const w = widthOf(c, it, cw);
         const dx: f64 = switch (jl) {
             .center => (wide - w) / 2,
             .end => wide - w,
@@ -573,7 +617,9 @@ pub fn arrange(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const
         };
         const al = if (it.align_self == .auto) c.align_items else it.align_self;
         const full = ch - it.margin[0] - it.margin[2];
-        var h = it.size[1] orelse if (al == .stretch) full else it.content[1];
+        // An item with a ratio does not stretch to the height of its cell
+        // (CSS Grid Level 1, section 6.2, `normal`): the width gives it.
+        var h = it.size[1] orelse if (it.ratio > 0) flex.transfer(it, 1, w) else if (al == .stretch) full else it.content[1];
         if (it.max[1]) |m| h = @min(h, m);
         h = @max(h, it.min[1]);
         const dy: f64 = switch (al) {
@@ -813,4 +859,25 @@ test "grid solve: the items of one row go side by side, in more columns when the
     // The other items use the free cells of the new column too.
     try tt.expectEqual(Rect{ .x = 10, .y = 10, .w = 10, .h = 5 }, out[4]);
     try tt.expectEqual(Rect{ .x = 20, .y = 10, .w = 5, .h = 5 }, out[5]);
+}
+
+test "grid solve: aspect-ratio (#835)" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const c: Container = .{ .columns = trackList(&.{ .{ .kind = .fr, .v = 1 }, .{ .kind = .fr, .v = 1 } }), .column_gap = 10, .row_gap = 5 };
+    var items = [_]Item{
+        .{ .content = .{ 10, 10 }, .ratio = 1 },
+        .{ .content = .{ 10, 10 } },
+        .{ .content = .{ 10, 10 }, .ratio = 2, .size = .{ null, 20 } },
+        .{ .content = .{ 10, 10 }, .ratio = 2, .justify_self = .end },
+    };
+    var out: [4]Rect = undefined;
+    // Two columns of 100: the first item is a square, and gives the
+    // height of its row. The third has the width of its height.
+    try tt.expectEqual(@as(f64, 100 + 5 + 20), try heightAt(tt.allocator, &s, c, &items, 210));
+    try arrange(tt.allocator, &s, c, &items, .{ 210, 125 }, &out);
+    try tt.expectEqual(Rect{ .x = 0, .y = 0, .w = 100, .h = 100 }, out[0]);
+    try tt.expectEqual(Rect{ .x = 110, .y = 0, .w = 100, .h = 100 }, out[1]);
+    try tt.expectEqual(Rect{ .x = 0, .y = 105, .w = 40, .h = 20 }, out[2]);
+    try tt.expectEqual(Rect{ .x = 200, .y = 105, .w = 10, .h = 5 }, out[3]);
 }

@@ -1035,7 +1035,8 @@ pub const PartAnim = struct {
     /// The longest timing of the properties that move.
     spec: style_mod.TransSpec = .{},
     /// The computed style of the part, and the facts it came from: the
-    /// state bits, the style generation, and the style of the widget.
+    /// state bits, the style generation with the count of its changes of a
+    /// size, and the style of the widget.
     cache: ?struct { target: Style, state: u16, gen: u32, base: Style, classes: usize } = null,
 };
 
@@ -1044,8 +1045,8 @@ pub const PartAnim = struct {
 pub fn partTarget(w: *Widget, part: []const u8, slot: *PartAnim) Style {
     const app = w.app;
     const bits: u16 = @bitCast(w.state);
-    const hit = if (slot.cache) |c| c.state == bits and c.gen == app.styles.generation and c.classes == w.classes.items.len and c.base.eql(&w.style) else false;
-    if (!hit) slot.cache = .{ .target = app.styles.compute(w, part, &w.style, app.env), .state = bits, .gen = app.styles.generation, .base = w.style, .classes = w.classes.items.len };
+    const hit = if (slot.cache) |c| c.state == bits and c.gen == app.styles.generation +% app.styles.size_gen and c.classes == w.classes.items.len and c.base.eql(&w.style) else false;
+    if (!hit) slot.cache = .{ .target = app.styles.compute(w, part, &w.style, app.env), .state = bits, .gen = app.styles.generation +% app.styles.size_gen, .base = w.style, .classes = w.classes.items.len };
     return slot.cache.?.target;
 }
 

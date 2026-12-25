@@ -22,8 +22,12 @@ Each specification is a W3C document. https://www.w3.org/Style/CSS/
 | CSS Easing Functions Level 1 | `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `cubic-bezier()`, and `steps()` with its jump positions |
 | The damped harmonic oscillator of classical mechanics | The closed form of the motion of `spring()`, a ztk timing function that CSS does not have |
 | CSS Flexible Box Layout Module Level 1 | The `flex` geometry manager and the flex properties: the order, the lines, the flexible lengths of section 9.7 with the freeze loop, the cross sizes, and the alignment. `src/flex_solve.zig` is new code from the text of the specification |
+| CSS Box Sizing Module Level 4, sections 4.1 and 4.2 | `aspect-ratio`: the values, a ratio with a 0, and the size of one axis from the other. With CSS Flexible Box Layout Level 1, section 9.2 step 3B, and CSS Grid Layout Level 1, section 6.2. The automatic minimum size of section 4.3 is not in ztk |
+| CSS Conditional Rules Module Level 5, sections 5 and 6 | `@container` with a name and the size features, `container-type`, `container-name`, `container`, and the choice of the container |
+| CSS Containment Module Level 2, section 3.1, and Level 3, section 3.1 | The size containment and the inline-size containment of a container |
 | CSS Fonts Module Level 4 | `@font-face` with `font-family`, `src` with `url()` and `format()`, `font-weight`, and `font-style`; `font-style` in a rule; `font-variant-numeric` with `tabular-nums` and `proportional-nums` |
 | CSS Box Alignment Module Level 3 | `gap`, `row-gap`, `column-gap`, and the keywords `start` and `end` |
+| Media Queries Level 4, sections 4.1 and 4.2 | `min-width`, `max-width`, `min-height`, and `max-height` of the window |
 | Media Queries Level 5 | `prefers-color-scheme` |
 | WCAG 2 | The contrast ratio of the scene checks |
 

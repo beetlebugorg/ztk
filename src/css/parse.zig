@@ -151,6 +151,10 @@ pub const Prop = enum {
     grid_auto_flow,
     justify_items,
     justify_self,
+    aspect_ratio,
+    container_type,
+    container_name,
+    container,
     custom,
 };
 
@@ -179,6 +183,10 @@ pub const Media = struct {
     /// toplevel of the widget.
     min_width: ?f32 = null,
     max_width: ?f32 = null,
+    /// min-height and max-height, in logical pixels: the height of the
+    /// toplevel of the widget.
+    min_height: ?f32 = null,
+    max_height: ?f32 = null,
     /// pointer: coarse is true (a touch screen), fine is false.
     coarse: ?bool = null,
     /// -ztk-scrollbars: always is true (the scroll bars of the system
@@ -195,10 +203,30 @@ pub const Media = struct {
     starting: bool = false,
 };
 
+/// The condition of one `@container` rule (CSS Conditional Rules Level 5,
+/// section 5.4): the name of the container, and limits in logical pixels
+/// of its content box.
+pub const Container = struct {
+    name: ?[]const u8 = null,
+    min_width: ?f32 = null,
+    max_width: ?f32 = null,
+    min_height: ?f32 = null,
+    max_height: ?f32 = null,
+
+    pub fn eql(a: *const Container, b: *const Container) bool {
+        if ((a.name == null) != (b.name == null)) return false;
+        if (a.name) |n| if (!std.mem.eql(u8, n, b.name.?)) return false;
+        return std.meta.eql([4]?f32{ a.min_width, a.max_width, a.min_height, a.max_height }, [4]?f32{ b.min_width, b.max_width, b.min_height, b.max_height });
+    }
+};
+
 pub const Rule = struct {
     selectors: []const Selector,
     decls: []const Decl,
     media: Media = .{},
+    /// The conditions of the `@container` rules around the rule. Each one
+    /// picks its own container, and all must hold.
+    containers: []const Container = &.{},
     /// The position in the sheet.
     order: u32,
 };
@@ -331,8 +359,17 @@ const prop_names = [_]struct { []const u8, Prop }{
     .{ "height", .height },
     .{ "max-width", .max_width },
     .{ "max-height", .max_height },
+    .{ "aspect-ratio", .aspect_ratio },
+    .{ "container-type", .container_type },
+    .{ "container-name", .container_name },
+    .{ "container", .container },
 };
 
+/// False for the words that cannot be the name of a container.
+pub fn nameOk(name: []const u8) bool {
+    for ([_][]const u8{ "none", "and", "not", "or", "inherit", "initial" }) |w| if (std.ascii.eqlIgnoreCase(name, w)) return false;
+    return true;
+}
 const pseudo_names = [_]struct { []const u8, Pseudo }{
     .{ "hover", .hover },
     .{ "active", .active },
@@ -368,6 +405,8 @@ const Parser = struct {
     order: u32 = 0,
     /// The count of `@media` blocks around `pos`.
     media_depth: u32 = 0,
+    /// The conditions of the `@container` rules around the position.
+    containers: []const Container = &.{},
 
     fn diag(p: *Parser, line: u32, comptime fmt: []const u8, args: anytype) !void {
         const msg = try std.fmt.allocPrint(p.a, fmt, args);
@@ -456,13 +495,19 @@ const Parser = struct {
             p.pos = saved;
             return;
         }
-        if (!std.ascii.eqlIgnoreCase(name, "media")) {
+        const query = std.ascii.eqlIgnoreCase(name, "container");
+        if (!query and !std.ascii.eqlIgnoreCase(name, "media")) {
             return p.diag(line, "unsupported at-rule @{s}", .{name});
         }
-        if (!has_block) return p.diag(line, "@media has no block", .{});
+        if (!has_block) return p.diag(line, "@{s} has no block", .{if (query) "container" else "media"});
         if (p.media_depth == max_media_depth) return p.diag(line, "@media blocks are nested more than {d} levels deep", .{max_media_depth});
         var m = media;
-        if (!try p.mediaCondition(prelude, &m)) {
+        const around = p.containers;
+        defer p.containers = around;
+        if (query) {
+            const c = containerCondition(trimWs(prelude)) orelse return p.diag(line, "unsupported container condition", .{});
+            p.containers = try std.mem.concat(p.a, Container, &.{ around, &.{c} });
+        } else if (!try p.mediaCondition(prelude, &m)) {
             return p.diag(line, "unsupported media condition", .{});
         }
         // Parse the rules inside the block.
@@ -589,6 +634,67 @@ const Parser = struct {
         try p.keyframes.append(p.a, .{ .name = kname, .stops = stops.items });
     }
 
+    /// The limit of a size feature in `m`, or null for another feature.
+    fn sizeFeature(m: anytype, feature: []const u8) ?*?f32 {
+        const eq = std.ascii.eqlIgnoreCase;
+        if (eq(feature, "min-width")) return &m.min_width;
+        if (eq(feature, "max-width")) return &m.max_width;
+        if (eq(feature, "min-height")) return &m.min_height;
+        if (eq(feature, "max-height")) return &m.max_height;
+        return null;
+    }
+
+    /// The value of a size feature: a length in px, or 0 with no unit.
+    fn pxValue(value: Token) ?f32 {
+        const v: f32 = switch (value) {
+            .dimension => |d| if (std.ascii.eqlIgnoreCase(d.unit, "px")) d.value else return null,
+            .number => |n| if (n == 0) 0 else return null,
+            else => return null,
+        };
+        return if (std.math.isFinite(v) and v >= 0) v else null;
+    }
+
+    /// The feature `( name : value )` at `i`. Moves `i` past its ")".
+    fn featureAt(prelude: []const Token, i: *usize) ?struct { name: []const u8, value: Token } {
+        var part: [5]Token = undefined;
+        var n: usize = 0;
+        var j = i.*;
+        while (n < 5) : (j += 1) {
+            if (j >= prelude.len) return null;
+            if (prelude[j] == .whitespace) continue;
+            part[n] = prelude[j];
+            n += 1;
+        }
+        if (part[0] != .lparen or part[1] != .ident or part[2] != .colon or part[4] != .rparen) return null;
+        i.* = j;
+        return .{ .name = part[1].ident, .value = part[3] };
+    }
+
+    /// The condition of `@container`: a name, size features joined by
+    /// `and`, or both. Null for a condition outside this subset.
+    fn containerCondition(prelude: []const Token) ?Container {
+        var c: Container = .{};
+        var i: usize = 0;
+        if (prelude.len > 0 and prelude[0] == .ident) {
+            if (!nameOk(prelude[0].ident)) return null;
+            c.name = prelude[0].ident;
+            i = 1;
+        }
+        var any = false;
+        while (true) {
+            while (i < prelude.len and prelude[i] == .whitespace) i += 1;
+            if (i >= prelude.len) return if (any or c.name != null) c else null;
+            if (any) {
+                if (prelude[i] != .ident or !std.ascii.eqlIgnoreCase(prelude[i].ident, "and")) return null;
+                i += 1;
+            }
+            const f = featureAt(prelude, &i) orelse return null;
+            const slot = sizeFeature(&c, f.name) orelse return null;
+            slot.* = pxValue(f.value) orelse return null;
+            any = true;
+        }
+    }
+
     fn mediaCondition(p: *Parser, prelude: []const Token, m: *Media) !bool {
         _ = p;
         var i: usize = 0;
@@ -601,34 +707,11 @@ const Parser = struct {
                 i += 1;
                 while (i < prelude.len and prelude[i] == .whitespace) i += 1;
             }
-            // ( name : value )
-            var j = i;
-            if (j >= prelude.len or prelude[j] != .lparen) return false;
-            j += 1;
-            while (j < prelude.len and prelude[j] == .whitespace) j += 1;
-            if (j >= prelude.len or prelude[j] != .ident) return false;
-            const feature = prelude[j].ident;
-            j += 1;
-            while (j < prelude.len and prelude[j] == .whitespace) j += 1;
-            if (j >= prelude.len or prelude[j] != .colon) return false;
-            j += 1;
-            while (j < prelude.len and prelude[j] == .whitespace) j += 1;
-            if (j >= prelude.len) return false;
-            const value_tok = prelude[j];
-            j += 1;
-            while (j < prelude.len and prelude[j] == .whitespace) j += 1;
-            if (j >= prelude.len or prelude[j] != .rparen) return false;
-            i = j + 1;
-            const is_min = std.ascii.eqlIgnoreCase(feature, "min-width");
-            if (is_min or std.ascii.eqlIgnoreCase(feature, "max-width")) {
-                // A length in px, or 0 with no unit.
-                const v: f32 = switch (value_tok) {
-                    .dimension => |d| if (std.ascii.eqlIgnoreCase(d.unit, "px")) d.value else return false,
-                    .number => |n| if (n == 0) 0 else return false,
-                    else => return false,
-                };
-                if (!std.math.isFinite(v) or v < 0) return false;
-                if (is_min) m.min_width = v else m.max_width = v;
+            const f = featureAt(prelude, &i) orelse return false;
+            const feature = f.name;
+            const value_tok = f.value;
+            if (sizeFeature(m, feature)) |slot| {
+                slot.* = pxValue(value_tok) orelse return false;
                 any = true;
                 continue;
             }
@@ -673,7 +756,7 @@ const Parser = struct {
         const body_lines = p.lines[@min(open + 1, p.lines.len)..@min(inner_end, p.lines.len)];
         const sels = (try p.selectorList(prelude, line)) orelse return;
         const decls = try p.declarations(body, body_lines);
-        try p.rules.append(p.a, .{ .selectors = sels, .decls = decls, .media = media, .order = p.order });
+        try p.rules.append(p.a, .{ .selectors = sels, .decls = decls, .media = media, .containers = p.containers, .order = p.order });
         p.order += 1;
     }
 
