@@ -79,7 +79,17 @@ pub const State = struct {
     /// The first finger: the pointer, a tap, or a scroll (`gesture.zig`).
     gesture: @import("gesture.zig").State = .{},
 
+    /// The fingers after the first one that hold a control of their own
+    /// (`gesture.zig`, `holdBegin`).
+    holds: [9]Hold = @splat(.{}),
+
     pub const Finger = struct { id: u32 = 0, widget: ?*Widget = null };
+
+    /// A finger after the first one on a control: the control has the
+    /// press of button 1 of this finger until the finger ends, as the
+    /// widget of a press has the pointer of a mouse. `inside` is true
+    /// while the finger is over the control.
+    pub const Hold = struct { id: u32 = 0, widget: ?*Widget = null, top: ?*Widget = null, inside: bool = false, last: [2]f32 = .{ 0, 0 } };
 
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
@@ -92,6 +102,9 @@ pub const State = struct {
         };
         for (&s.fingers) |*f| if (f.widget == w) {
             f.widget = heir(w);
+        };
+        for (&s.holds) |*h| if (h.widget == w or h.top == w) {
+            h.* = .{};
         };
     }
 
@@ -234,6 +247,87 @@ fn pointerEvent(app: *App, kind: bind.EventType, w: *Widget, x: f32, y: f32, mod
         .time_ms = time_ms,
         .serial = nextSerial(app),
     };
+}
+
+/// Gives one pointer event of a finger after the first one to the control
+/// that it holds. The place of the pointer of the app stays the one of the
+/// first finger or the mouse.
+fn holdEvent(app: *App, kind: bind.EventType, h: *const State.Hold, x: f32, y: f32, mods: event.Mods, time_ms: u32) void {
+    const w = h.widget orelse return;
+    const top = h.top orelse return;
+    if (!w.alive() or !top.alive()) return;
+    const d = &app.dispatch;
+    const outer = d.input_top;
+    const was = d.pointer;
+    d.input_top = top;
+    var e = pointerEvent(app, kind, w, x, y, mods, time_ms);
+    if (kind == .button_press or kind == .button_release) e.button = 1;
+    d.pointer = was;
+    bind.deliver(app, &e);
+    d.input_top = if (outer) |t| (if (t.alive()) t else null) else null;
+}
+
+/// The hold with the finger `id`, or null.
+pub fn holdOf(app: *App, id: u32) ?*State.Hold {
+    for (&app.dispatch.holds) |*h| if (h.widget != null and h.id == id) return h;
+    return null;
+}
+
+/// True when a finger after the first one holds `w`.
+pub fn held(app: *App, w: *const Widget) bool {
+    for (&app.dispatch.holds) |*h| if (h.widget == w) return true;
+    return false;
+}
+
+/// A finger after the first one comes down on the control `w` of `top`:
+/// the control gets Enter and the press of button 1. False when ten
+/// fingers hold controls already.
+pub fn holdBegin(app: *App, id: u32, w: *Widget, top: *Widget, x: f32, y: f32, time_ms: u32) bool {
+    const slot = for (&app.dispatch.holds) |*h| {
+        if (h.widget == null) break h;
+    } else return false;
+    slot.* = .{ .id = id, .widget = w, .top = top, .inside = true, .last = .{ x, y } };
+    setHover(app, w, true);
+    holdEvent(app, .enter, slot, x, y, .{}, time_ms);
+    if (holdOf(app, id) == null) return true;
+    setPressed(w, true);
+    holdEvent(app, .button_press, slot, x, y, .{}, time_ms);
+    return true;
+}
+
+/// The finger of a hold moves: the control gets Leave and Enter as the
+/// finger leaves it and comes back, and the drag of button 1.
+pub fn holdMove(app: *App, id: u32, x: f32, y: f32, time_ms: u32) void {
+    const h = holdOf(app, id) orelse return;
+    const w = h.widget.?;
+    const top = h.top.?;
+    h.last = .{ x, y };
+    const mods: event.Mods = .{ .button1 = true };
+    const inside = top.alive() and widgetAt(top, num.pxFloor(x), num.pxFloor(y)) == w;
+    if (inside != h.inside) {
+        h.inside = inside;
+        setHover(app, w, inside);
+        setPressed(w, inside);
+        holdEvent(app, if (inside) .enter else .leave, h, x, y, mods, time_ms);
+        if (holdOf(app, id) == null) return;
+    }
+    holdEvent(app, .motion, h, x, y, mods, time_ms);
+}
+
+/// The finger of a hold ends: the control gets the release of button 1,
+/// and Leave when the finger was over it.
+pub fn holdEnd(app: *App, id: u32, x: f32, y: f32, time_ms: u32) void {
+    const h = holdOf(app, id) orelse return;
+    const w = h.widget.?;
+    const mods: event.Mods = .{ .button1 = true };
+    setPressed(w, false);
+    holdEvent(app, .button_release, h, x, y, mods, time_ms);
+    const now = holdOf(app, id) orelse return;
+    const was = now.*;
+    now.* = .{};
+    if (!w.alive()) return;
+    setHover(app, w, false);
+    if (was.inside) holdEvent(app, .leave, &was, x, y, .{}, time_ms);
 }
 
 /// A widget and a place in the coordinates of its toplevel.
