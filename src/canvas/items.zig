@@ -413,6 +413,10 @@ pub const Attr = struct {
     /// The texts of `-fills` and `-strokes` (`paintlist.zig`): empty for none.
     fills: []const u8 = "",
     strokes: []const u8 = "",
+    /// The widest layer of `-strokes` with a width of its own, and whether
+    /// a layer has the width of the item.
+    layer_width: f64 = 0,
+    layer_plain: bool = false,
     opacity: f64 = 1,
     fill_opacity: f64 = 1,
     stroke_opacity: f64 = 1,
@@ -431,6 +435,19 @@ pub const Attr = struct {
     along_percent: bool = false,
     along_align: AlongAlign = .tangent,
     along_normal: f64 = 0,
+
+    /// True when the item has an outline or a layer of `-strokes`, which
+    /// needs no `-outline`.
+    pub fn stroked(a: *const Attr) bool {
+        return a.outline != null or a.strokes.len > 0;
+    }
+
+    /// The width of the widest stroke of an item whose own width is
+    /// `width`: the layers of `-strokes` take the place of the outline.
+    pub fn reach(a: *const Attr, width: f64) f64 {
+        if (a.strokes.len == 0) return width;
+        return @max(a.layer_width, if (a.layer_plain) width else 0);
+    }
 };
 
 /// `-alongalign`: the glyphs stay upright, or turn to the path.
@@ -654,8 +671,17 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
             defer arena.deinit();
             var msg: []const u8 = "bad list";
-            _ = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
-            if (field == .fills) a.fills = text else a.strokes = text;
+            const layers = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
+            if (field == .fills) a.fills = text else {
+                a.strokes = text;
+                a.layer_width = 0;
+                a.layer_plain = false;
+                for (layers) |l| if (l.width) |x| {
+                    a.layer_width = @max(a.layer_width, x);
+                } else {
+                    a.layer_plain = true;
+                };
+            }
         },
         .spans => {
             var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
@@ -899,7 +925,7 @@ fn include(b: *Box, x: f64, y: f64) void {
     b[3] = @max(b[3], iy);
 }
 
-fn boxOfPoints(c: []const f64) Box {
+pub fn boxOfPoints(c: []const f64) Box {
     var b: Box = .{ fl(c[0]), fl(c[1]), fl(c[0]), fl(c[1]) };
     var i: usize = 2;
     while (i + 1 < c.len) : (i += 2) include(&b, c[i], c[i + 1]);
@@ -928,7 +954,7 @@ pub fn miterTip(p: [2]f64, u: [2]f64, v: [2]f64, h: f64, limit: f64) ?[2]f64 {
 }
 
 /// Adds the miter of each joint of a polyline to the box.
-fn includeMiters(b: *Box, c: []const f64, width: f64, closed: bool, limit: f64) void {
+pub fn includeMiters(b: *Box, c: []const f64, width: f64, closed: bool, limit: f64) void {
     const n = c.len / 2;
     if (n < 3 and !closed) return;
     for (if (closed) 0 else 1..if (closed) n else n - 1) |k| {
@@ -974,7 +1000,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
         .rectangle, .oval => {
             if (coords.len < 4) return null;
             const c = corners(coords);
-            const bloat: f64 = if (a.outline == null) 0 else @floor((width + 1) / 2);
+            const bloat: f64 = if (!a.stroked()) 0 else @floor((width + 1) / 2);
             if (a.transform == null) {
                 // Each edge at its nearest pixel. A box with no width or no
                 // height has one pixel, as in wish.
@@ -1006,7 +1032,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
                 if (@mod(if (a.extent < 0) -turn_to else turn_to, 360) < @abs(a.extent)) include(&b, p[0], p[1]);
             }
             // The half of the outline, of at least one pixel, and one more.
-            const wd: i32 = if (a.outline == null) 0 else penSide((@max(width, 1) + 1) / 2);
+            const wd: i32 = if (!a.stroked()) 0 else penSide((@max(width, 1) + 1) / 2);
             return .{ b[0] - wd - 1, b[1] - wd - 1, b[2] + wd + 1, b[3] + wd + 1 };
         },
         .line => {
@@ -1041,17 +1067,17 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             const n = coords.len;
             const open = if (n > 2 and coords[0] == coords[n - 2] and coords[1] == coords[n - 1]) coords[0 .. n - 2] else coords;
             var b = boxOfPoints(open);
-            if (a.outline != null and width > 0) {
+            if (a.stroked() and width > 0) {
                 const wd: i32 = @divTrunc(penSide(width + 0.5) + 1, 2);
                 b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             }
-            if (a.outline != null and a.join == .miter) includeMiters(&b, open, width, true, a.miter_limit);
+            if (a.stroked() and a.join == .miter) includeMiters(&b, open, width, true, a.miter_limit);
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         // A path: `extra` is the box of its flattened points (`pathitem.zig`).
         .path => {
             if (extra[2] < extra[0] or extra[3] < extra[1]) return null;
-            const wd: f64 = if (a.outline == null) 0 else @floor(width + 0.5);
+            const wd: f64 = if (!a.stroked()) 0 else @floor(width + 0.5);
             return .{ fl(extra[0] - wd) - 1, fl(extra[1] - wd) - 1, cl(extra[2] + wd) + 1, cl(extra[3] + wd) + 1 };
         },
         // The size of these items comes from the caller: the text, the image, or the window.

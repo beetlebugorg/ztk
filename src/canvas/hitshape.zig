@@ -213,6 +213,18 @@ pub fn dist(gpa: std.mem.Allocator, item: *const ItemT, width: f64, x: f64, y: f
     return pr.best;
 }
 
+/// The distance from a point in item space to the stroke of a path item
+/// with the subpaths of `f`.
+pub fn pathDist(item: *const ItemT, f: @import("../draw/pathdata.zig").Flat, width: f64, x: f64, y: f64) f64 {
+    const a = &item.style.attr;
+    var pr: Probe = .{ .goal = .{ .dist = .{ x, y } } };
+    for (f.subs) |s| {
+        pr.stroke(s.pts, outlineOf(item, width), a.cap, a.join, s.closed, a.miter_limit);
+        if (pr.done()) break;
+    }
+    return pr.best;
+}
+
 /// True when the shape of an item, with its transform, touches the area.
 pub fn overlaps(gpa: std.mem.Allocator, item: *const ItemT, width: f64, r: [4]f64) bool {
     var pr: Probe = .{ .goal = .{ .overlap = r }, .m = item.style.attr.transform, .corner = .{ r[0], r[1] } };
@@ -230,7 +242,7 @@ pub fn enclosed(gpa: std.mem.Allocator, item: *const ItemT, width: f64, r: [4]f6
 
 /// The width of the outline, 0 for none.
 fn outlineOf(item: *const ItemT, width: f64) f64 {
-    return if (item.style.attr.outline == null) 0 else width;
+    return if (item.style.attr.stroked()) width else 0;
 }
 
 /// True when the inside of a rectangle, an oval, or an arc is not a part

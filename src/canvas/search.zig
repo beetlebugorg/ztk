@@ -340,7 +340,7 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
                 if (k == 4) {
                     const in = if (item.style.attr.transform != null) boxIn(fb, r) else switch (item.type) {
                         .rectangle, .oval => rectOvalArea(w, item, r) == 1,
-                        .line, .polygon, .arc => hitshape.enclosed(w.app.gpa, item, shownWidth(w, item), r),
+                        .line, .polygon, .arc => hitshape.enclosed(w.app.gpa, item, reachWidth(w, item), r),
                         else => boxIn(fb, r),
                     };
                     if (in) try out.append(a, item);
@@ -442,7 +442,7 @@ fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
     }
     if (b[2] < r[0] or b[0] > r[2] or b[3] < r[1] or b[1] > r[3]) return false;
     switch (item.type) {
-        .line, .polygon, .arc, .rectangle, .oval => return hitshape.overlaps(w.app.gpa, item, shownWidth(w, item), r),
+        .line, .polygon, .arc, .rectangle, .oval => return hitshape.overlaps(w.app.gpa, item, reachWidth(w, item), r),
         // A circle around the area must be near the shape.
         .path, .text => {
             const cx = std.math.clamp((r[0] + r[2]) / 2, r[0], r[2]);
@@ -464,7 +464,7 @@ fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
 fn rectOvalArea(w: *const Widget, item: *const ItemT, r: [4]f64) i32 {
     const a = &item.style.attr;
     const k = items.corners(item.coords());
-    const h: f64 = if (a.outline != null) shownWidth(w, item) / 2 else 0;
+    const h: f64 = if (a.stroked()) reachWidth(w, item) / 2 else 0;
     const hollow = hitshape.hollow(item, 2 * h);
     if (item.type == .rectangle) {
         if (r[2] <= k[0] - h or r[0] >= k[2] + h or r[3] <= k[1] - h or r[1] >= k[3] + h) return -1;
@@ -534,6 +534,12 @@ pub fn shownWidth(w: *const Widget, item: *const ItemT) f64 {
     return v / dataOf(w).zoom;
 }
 
+/// The width of the widest stroke of an item, for its box and its hit
+/// test: the outline, or a layer of `-strokes`.
+pub fn reachWidth(w: *const Widget, item: *const ItemT) f64 {
+    return item.style.attr.reach(shownWidth(w, item));
+}
+
 /// The distance from a point to an item, 0 inside. With a transform, the
 /// point goes to item space through the inverse, and the distance comes
 /// back by the scale of the transform; a transform with no inverse gives
@@ -548,11 +554,11 @@ pub fn itemDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
 fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
     const c = item.coords();
     const a = &item.style.attr;
-    const wd = shownWidth(w, item);
+    const wd = reachWidth(w, item);
     switch (item.type) {
         .rectangle => {
             const k = items.corners(c);
-            const h = if (a.outline != null) wd / 2 else 0;
+            const h = if (a.stroked()) wd / 2 else 0;
             const outer = items.boxDist(.{ k[0] - h, k[1] - h, k[2] + h, k[3] + h }, x, y);
             if (outer > 0 or !hitshape.hollow(item, wd)) return outer;
             // An empty rectangle: the distance to the outline.

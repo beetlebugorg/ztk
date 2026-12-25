@@ -22,7 +22,7 @@ const changed = @import("canvas.zig").changed;
 const dataOf = @import("canvas.zig").dataOf;
 const effState = @import("search.zig").effState;
 const findBitmap = @import("create.zig").findBitmap;
-const shownWidth = @import("search.zig").shownWidth;
+const reachWidth = @import("search.zig").reachWidth;
 
 // ---- The extent of text, images, bitmaps, and windows ----
 
@@ -179,6 +179,8 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         .stale => {},
     }
     var extra: [4]f64 = .{ 0, 0, 0, 0 };
+    // The box of the miters of a path.
+    var tips: ?items.Box = null;
     const c = item.coords();
     switch (item.type) {
         .text => if (along.on(item)) {
@@ -197,7 +199,11 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
             var f = @import("pathitem.zig").flat(w.app.gpa, item, @import("pathitem.zig").tolerance) catch null;
             if (f) |*fl| {
                 defer fl.deinit(w.app.gpa);
-                if (@import("pathitem.zig").bounds(fl.*)) |bb| extra = bb;
+                const pathitem = @import("pathitem.zig");
+                if (pathitem.bounds(fl.*)) |bb| {
+                    extra = bb;
+                    tips = pathitem.tipsOf(item, fl.*, reachWidth(w, item));
+                }
             }
         },
         .picture => if (c.len >= 2) {
@@ -220,10 +226,13 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     };
     // A text at an angle: the box holds the four turned corners.
     const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2 and !along.on(item)) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
-    var b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer);
+    var b0 = items.bbox(item.type, &item.style.attr, c, reachWidth(w, item), outer);
+    if (tips) |t| if (b0) |*v| {
+        v.* = .{ @min(v[0], t[0]), @min(v[1], t[1]), @max(v[2], t[2]), @max(v[3], t[3]) };
+    };
     // Tk on Windows makes the box of a rectangle or an oval with no
     // outline 1 pixel larger at each side (canvRect-5.1).
-    if ((item.type == .rectangle or item.type == .oval) and item.style.attr.outline == null and
+    if ((item.type == .rectangle or item.type == .oval) and !item.style.attr.stroked() and
         std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32"))
     {
         if (b0) |*v| v.* = .{ v[0] - 1, v[1] - 1, v[2] + 1, v[3] + 1 };
