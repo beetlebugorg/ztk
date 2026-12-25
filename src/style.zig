@@ -3447,7 +3447,16 @@ const ClassEdit = enum { add, remove, set };
 fn classEdit(w: *Widget, sub: ClassEdit, names: []const []const u8) ztcl.Error!void {
     const gpa = w.app.gpa;
     const had_segmented = w.hasClass("segmented");
-    if (sub == .set) {
+    const segment_was = [2]bool{ w.segment_auto, w.segment_off };
+    // A `set` to the list that the widget has changes nothing.
+    var changed = false;
+    if (sub == .set) same: {
+        if (names.len == w.classes.items.len) {
+            for (names, w.classes.items) |n, cl| {
+                if (!std.mem.eql(u8, n, cl)) break;
+            } else break :same;
+        }
+        changed = true;
         for (w.classes.items) |cl| gpa.free(cl);
         w.classes.clearRetainingCapacity();
     }
@@ -3462,14 +3471,23 @@ fn classEdit(w: *Widget, sub: ClassEdit, names: []const []const u8) ztcl.Error!v
             w.segment_off = sub == .remove;
         }
         if (sub == .remove) {
-            if (idx) |i| gpa.free(w.classes.orderedRemove(i));
-        } else if (idx == null) try appendClass(w, name);
+            if (idx) |i| {
+                gpa.free(w.classes.orderedRemove(i));
+                changed = true;
+            }
+        } else if (idx == null) {
+            try appendClass(w, name);
+            changed = true;
+        }
     }
     // `set` with no class `segmented` turns the class off like `remove`.
     if (sub == .set and had_segmented and !w.hasClass("segmented")) {
         w.segment_auto = false;
         w.segment_off = true;
     }
+    // A class that the widget has, or one that it does not have, changes no
+    // style: no frame comes for it.
+    if (!changed and segment_was[0] == w.segment_auto and segment_was[1] == w.segment_off) return;
     w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
 }
 
