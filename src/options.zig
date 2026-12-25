@@ -1011,6 +1011,47 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
     return widgetDefault(w, sp, it);
 }
 
+/// Whether the script set option `name` to a value other than the one
+/// that `cget` gives with no value of the script: the default of the
+/// class, or the computed style. A widget draws a look of Tk, such as the
+/// ring of -highlightthickness, only for such a value, so that setting
+/// the default again changes no pixel (#744). Compares by value, with no
+/// allocation, so the paint can call it.
+pub fn differsFromDefault(w: *const Widget, name: []const u8) bool {
+    const i = for (w.class.specs, 0..) |sp, k| {
+        if (std.mem.eql(u8, sp.name, name)) break k;
+    } else return false;
+    const s = &w.opts[i];
+    if (!s.set) return false;
+    const sp = w.class.specs[i];
+    const it = w.app.it;
+    var text: ?[]const u8 = null;
+    if (sp.now9) |n| if (it.tcl9()) {
+        text = n;
+    };
+    if (text == null) if (classicOf(w, sp)) |d| {
+        text = if (!it.tcl9()) sp.classic_now8 orelse d else d;
+    };
+    switch (s.value) {
+        .pixels => |px| {
+            const d: i32 = if (text) |t| parsePixels(t, w.app.scaling) orelse return true else if (sp.from_style and sp.style_prop == .focus_ring) blk: {
+                // As `textOf`: the style of the widget with the focus.
+                var probe = w.*;
+                probe.state.focus = true;
+                probe.state.focus_visible = true;
+                const st = w.app.styles.compute(&probe, null, null, w.app.env);
+                break :blk @intFromFloat(@ceil(st.outline_width));
+            } else parsePixels(defaultOf(sp, it), w.app.scaling) orelse return true;
+            return px != d;
+        },
+        .color => |c| {
+            const d = geom.Color.parseTk(text orelse defaultOf(sp, it)) orelse return true;
+            return !std.meta.eql(c, d);
+        },
+        else => return !std.mem.eql(u8, s.text, text orelse defaultOf(sp, it)),
+    }
+}
+
 /// The background of a widget as a color of Tk, which has no alpha. The
 /// theme gives a label a clear background, so the answer is the color of
 /// the windows behind it, and a program can put it back.

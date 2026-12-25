@@ -439,7 +439,7 @@ fn measure(w: *Widget) geom.Size {
     const fixed = options.get(w, "-width").value == .int and options.get(w, "-width").value.int > 0;
     size.w = num.add(size.w, ind.w + if (has_text or shows_image or fixed) gap(w) else 0);
     const ins = paint.insets(&w.style);
-    size.h = @max(size.h, num.add(ind.h, ins.vertical()));
+    size.h = @max(size.h, num.add(ind.h, ins.vertical() + 2 * paint.highlightWidth(w)));
     return size;
 }
 
@@ -498,8 +498,10 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;
     var st = anim.shown(app, w).*;
     if (hasClass(w, "segmented")) st.radius = segmentRadii(w, &st);
-    try paint.box(w, b, &st);
-    var content = paint.contentRect(w, &st);
+    const inner = try paint.highlightRing(w, b, &st, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
+    try paint.boxIn(w, b, &st, inner);
+    const hl = paint.highlightWidth(w);
+    var content = paint.contentRect(w, &st).inset(.{ .top = hl, .right = hl, .bottom = hl, .left = hl });
     const an = options.get(w, "-anchor").value;
     const ju = options.get(w, "-justify").value;
     // A segment centers its content in its cell, as NSSegmentedControl
@@ -508,6 +510,8 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
     var anchor: options.Anchor = if (hasClass(w, "segmented")) .center else if (an == .anchor) an.anchor else .center;
     const justify: options.Justify = if (ju == .justify) ju.justify else .center;
     const photo = shownPhoto(w);
+    // The text with the line breaks of `-wraplength`, as the measure has it.
+    const txt = label.wrapped(w, &st).text;
     if (indicatorOn(w)) {
         const ind = indicatorSize(w);
         if (photo) |ph| {
@@ -532,8 +536,8 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
             };
             try label.paintContent(w, b, content, &st, anchor, justify, ph);
         } else {
-            const has_text = label.text(w).len > 0;
-            const text_w = paint.textSize(app, label.text(w), st.font).w;
+            const has_text = txt.len > 0;
+            const text_w = paint.textSize(app, txt, st.font).w;
             const total = ind.w + if (has_text) gap(w) + text_w else 0;
             // The indicator and the text are one block at the anchor.
             var x0 = content.x;
@@ -548,7 +552,7 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 const r = switchRect(w);
                 try paintIndicator(w, b, r);
                 content.w = @max(r.x - content.x, 0);
-                try paint.labelUnderline(w, b, content, label.text(w), &st, .w, justify, paint.underlineOf(w));
+                try paint.labelUnderline(w, b, content, txt, &st, .w, justify, paint.underlineOf(w));
                 return;
             }
             try paintIndicator(w, b, .{ .x = x0, .y = iy, .w = ind.w, .h = ind.h });
@@ -559,12 +563,12 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 .n, .center, .s, .ne, .e, .se => .w,
                 else => anchor,
             };
-            try paint.labelUnderline(w, b, content, label.text(w), &st, anchor, justify, paint.underlineOf(w));
+            try paint.labelUnderline(w, b, content, txt, &st, anchor, justify, paint.underlineOf(w));
         }
     } else if (photo) |ph| {
         try label.paintContent(w, b, content, &st, anchor, justify, ph);
     } else {
-        try paint.labelUnderline(w, b, content, label.text(w), &st, anchor, justify, paint.underlineOf(w));
+        try paint.labelUnderline(w, b, content, txt, &st, anchor, justify, paint.underlineOf(w));
     }
 }
 
@@ -581,10 +585,22 @@ fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
     const fy: f32 = @floatFromInt(r.y);
     const fw: f32 = @floatFromInt(r.w);
     const fh: f32 = @floatFromInt(r.h);
+    const sel = w.state.selected;
+    // A `-selectcolor` of the script fills a selected indicator, as in
+    // Tk. The mark is black or white, whichever contrasts with the fill,
+    // and a disabled widget dims the mark as the theme dims the widget.
+    if (sel and !hasClass(w, "switch") and options.differsFromDefault(w, "-selectcolor")) {
+        if (options.maybe(w, "-selectcolor")) |sc| if (sc.value == .color) {
+            const f = sc.value.color;
+            st.background = f;
+            st.background2 = null;
+            st.color = markOn(f);
+            if (w.state.disabled) st.color.a = 115;
+        };
+    }
     try paint.styledBox(b, r, &st);
     var shape: path.Shape = .{};
     defer shape.deinit(app.gpa);
-    const sel = w.state.selected;
     // The motion of the mark: the progress of the part when it moved to this state.
     const p: f32 = if (ps.t >= 1) 1 else ps.t;
     if (hasClass(w, "switch")) {
@@ -635,18 +651,33 @@ fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
     try paint.fillShape(b, &shape, st.color, st.opacity);
 }
 
+/// Black or white, whichever has more contrast with `fill`: the color
+/// of the mark on a `-selectcolor`. Uses the luminance of WCAG 2.
+fn markOn(fill: geom.Color) geom.Color {
+    const lin = struct {
+        fn f(c: u8) f32 {
+            const v = @as(f32, @floatFromInt(c)) / 255;
+            return if (v <= 0.04045) v / 12.92 else std.math.pow(f32, (v + 0.055) / 1.055, 2.4);
+        }
+    }.f;
+    const l = 0.2126 * lin(fill.r) + 0.7152 * lin(fill.g) + 0.0722 * lin(fill.b);
+    // The two contrasts are equal at a luminance of about 0.179.
+    return if (l > 0.179) .{ .r = 0, .g = 0, .b = 0, .a = 255 } else .{ .r = 255, .g = 255, .b = 255, .a = 255 };
+}
+
 /// The track of a toggleswitch in the widget: after the text and the
 /// gap, at the left of the content, centered across.
 pub fn switchRect(w: *Widget) geom.Rect {
     const st = anim.shown(w.app, w);
-    const content = paint.contentRect(w, st);
+    const hl = paint.highlightWidth(w);
+    const content = paint.contentRect(w, st).inset(.{ .top = hl, .right = hl, .bottom = hl, .left = hl });
     const ind = indicatorSize(w);
     const t = label.text(w);
     const wd = std.fmt.parseInt(i64, std.mem.trim(u8, options.get(w, "-width").text, " "), 10) catch 0;
     var x = content.x;
     if (t.len > 0 or wd != 0) {
         const tw = paint.textSize(w.app, t, st.font).w;
-        const fixed = label.measure(w).w - paint.insets(st).horizontal();
+        const fixed = label.measure(w).w - paint.insets(st).horizontal() - 2 * hl;
         x += @max(tw, fixed) + gap(w);
     }
     return .{ .x = x, .y = content.y + @divTrunc(content.h - ind.h, 2), .w = ind.w, .h = ind.h };

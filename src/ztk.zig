@@ -641,6 +641,7 @@ test {
     _ = @import("tests/align.zig");
     _ = @import("tests/underline.zig");
     _ = @import("tests/entry_look.zig");
+    _ = @import("tests/button_look.zig");
     _ = @import("tests/grapheme.zig");
     _ = @import("cluster.zig");
     _ = @import("tests/debug.zig");

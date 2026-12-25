@@ -188,6 +188,21 @@ test "check: the indicator moves with the transition of the part" {
     try t.expectEqual(done, h.head.frames_requested);
 }
 
+test "check: -wraplength draws the lines that a newline gives (ztk#744)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    inline for (.{ "", " -indicatoron 0", " -anchor w -justify left" }) |opts| {
+        inline for (.{ "checkbutton", "radiobutton" }) |cmd| {
+            _ = try h.eval("destroy .a .b .c; " ++ cmd ++ " .a -wraplength 50 -text {alpha gamma}" ++ opts ++ "; " ++
+                cmd ++ " .b -text \"alpha\\ngamma\"" ++ opts ++ "; " ++
+                cmd ++ " .c -text {alpha gamma}" ++ opts ++ "; pack .a .b .c; update");
+            try t.expectEqualStrings("1", try h.eval("expr {[winfo reqheight .a] == [winfo reqheight .b] && [winfo reqheight .a] > [winfo reqheight .c]}"));
+            try t.expectEqualStrings("1", try h.eval("expr {[ztk::snapshot .a] eq [ztk::snapshot .b]}"));
+        }
+    }
+}
+
 test "check: -image draws next to the indicator" {
     var h: Harness = undefined;
     try h.init();
