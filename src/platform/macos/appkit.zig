@@ -362,6 +362,9 @@ pub const AppKit = struct {
         .dragStart = vDragStart,
         .shareShow = vShareShow,
         .windowOrigin = vWindowOrigin,
+        .screenSize = vScreenSize,
+        .moveWindow = vMoveWindow,
+        .windowZoomed = vWindowZoomed,
     };
 
     // ---- The tray ----
@@ -1016,16 +1019,44 @@ pub const AppKit = struct {
     /// that the core reads.
     fn vWindowOrigin(_: *anyopaque, win: *Window) ?plat.Platform.WindowPlace {
         const w = winOf(win);
-        const screens = objc.call(fn (Id, Sel) callconv(.c) ?Id, objc.class("NSScreen").?, "screens", .{}) orelse return null;
-        if (objc.call(fn (Id, Sel) callconv(.c) usize, screens, "count", .{}) == 0) return null;
-        const main = objc.call(fn (Id, Sel, usize) callconv(.c) Id, screens, "objectAtIndex:", .{0});
-        const sh = objc.callStruct(NSRect, main, "frame").size.h;
+        const sh = (mainScreen() orelse return null).h;
         const frame = objc.callStruct(NSRect, w.ns_window, "frame");
         const c = objc.callStruct1(NSRect, NSRect, w.ns_window, "contentRectForFrameRect:", frame);
         return .{
             .frame = .{ .x = @intFromFloat(@round(frame.origin.x)), .y = @intFromFloat(@round(sh - (frame.origin.y + frame.size.h))) },
             .client = .{ .x = @intFromFloat(@round(c.origin.x)), .y = @intFromFloat(@round(sh - (c.origin.y + c.size.h))) },
         };
+    }
+
+    /// The size of the main screen in points: the one with the menu bar,
+    /// whose top left corner is the place 0 0 of `wm geometry`.
+    fn mainScreen() ?NSSize {
+        const screens = objc.call(fn (Id, Sel) callconv(.c) ?Id, objc.class("NSScreen").?, "screens", .{}) orelse return null;
+        if (objc.call(fn (Id, Sel) callconv(.c) usize, screens, "count", .{}) == 0) return null;
+        const main = objc.call(fn (Id, Sel, usize) callconv(.c) Id, screens, "objectAtIndex:", .{0});
+        return objc.callStruct(NSRect, main, "frame").size;
+    }
+
+    fn vScreenSize(_: *anyopaque) ?geom.Size {
+        const s = mainScreen() orelse return null;
+        return .{ .w = @intFromFloat(@round(s.w)), .h = @intFromFloat(@round(s.h)) };
+    }
+
+    /// `wm geometry +X+Y`: AppKit keeps the title bar of a window on a
+    /// screen, so a place far outside gives the nearest one that it allows.
+    fn vMoveWindow(_: *anyopaque, win: *Window, frame: geom.Point) void {
+        const w = winOf(win);
+        const s = mainScreen() orelse return;
+        w.auto_center = false;
+        objc.send(w.ns_window, "setFrameTopLeftPoint:", .{NSPoint{ .x = @floatFromInt(frame.x), .y = s.h - @as(f64, @floatFromInt(frame.y)) }});
+    }
+
+    fn vWindowZoomed(_: *anyopaque, win: *Window) bool {
+        return zoomed(winOf(win));
+    }
+
+    fn zoomed(w: *Win) bool {
+        return objc.call(fn (Id, Sel) callconv(.c) bool, w.ns_window, "isZoomed", .{});
     }
 
     fn vSetMinSize(_: *anyopaque, win: *Window, size: geom.Size) void {
@@ -1706,7 +1737,9 @@ pub const AppKit = struct {
         const full_mask: usize = 1 << 14; // NSWindowStyleMaskFullScreen
         const mask = objc.call(fn (Id, Sel) callconv(.c) usize, w.ns_window, "styleMask", .{});
         if ((mask & full_mask != 0) != st.fullscreen)
-            objc.call(fn (Id, Sel, ?Id) callconv(.c) void, w.ns_window, "toggleFullScreen:", .{null});
+            objc.call(fn (Id, Sel, ?Id) callconv(.c) void, w.ns_window, "toggleFullScreen:", .{null})
+        else if (!st.fullscreen and zoomed(w) != st.zoomed)
+            objc.call(fn (Id, Sel, ?Id) callconv(.c) void, w.ns_window, "zoom:", .{null});
         // NSFloatingWindowLevel 3, NSNormalWindowLevel 0.
         objc.call(fn (Id, Sel, isize) callconv(.c) void, w.ns_window, "setLevel:", .{@as(isize, if (st.topmost) 3 else 0)});
     }
