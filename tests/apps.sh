@@ -17,6 +17,12 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 ztk="$root/zig-out/bin/ztk"
 [ -x "$ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
 cap="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0 --"
+# Only Linux with a user session of systemd has systemd-run. Elsewhere,
+# and in a container, the apps run with no memory cap (ztk#681).
+if ! $cap true >/dev/null 2>&1; then
+    echo "note: systemd-run --user does not run here, so the apps run with no memory cap"
+    cap=
+fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 fail=0
