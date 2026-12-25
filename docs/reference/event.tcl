@@ -14,7 +14,7 @@ command event {
     }
     see {{event generate} {event add} bind bindtags}
     difference {Some errors of `event` still have the `-errorcode` `NONE`, except the errors of the count of arguments and of an integer. Tk 8.6.16 gives a code such as `TK EVENT KEYSYM`.}
-    difference {ztk defines no standard virtual events, such as `<<Copy>>` or `<<SelectAll>>`, so `event info` lists only the virtual events of the script. Tk 8.6.16 defines more than 30 of them.}
+    difference {`Control-y` is a key of `<<Redo>>`, as in most apps. In Tk 8.6.16 on X11 it is a key of `<<Paste>>`, and `Control-w` and `Meta-w` are keys of `<<Cut>>` and `<<Copy>>`.}
     difference {`-delta` of `event generate` accepts a fraction. Tk 8.6.16 needs an integer.}
     example {
         frame .f -width 20 -height 20

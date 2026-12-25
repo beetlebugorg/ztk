@@ -1132,7 +1132,13 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
             }
         } else {
             const name = try virtualName(it, try it.str(args[0]));
-            for (list.items) |d| if (std.mem.eql(u8, d.name, name)) try out.append(a, .{ .str = try a.dupe(u8, d.text) });
+            for (list.items) |d| if (std.mem.eql(u8, d.name, name)) {
+                // In the form of `bind`, as in wish: <1> is <Button-1>.
+                var buf: [128]u8 = undefined;
+                var p = d.pattern;
+                p.tcl9 = it.tcl9();
+                try out.append(a, .{ .str = try a.dupe(u8, bind.formatPattern(p, &buf)) });
+            };
         }
         return ztcl.value.wrapList(a, out.items);
     }
@@ -1148,11 +1154,9 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
             if (hit and args.len > 1) {
                 hit = false;
                 for (args[1..]) |v| {
-                    var buf: [128]u8 = undefined;
                     const pat = try bind.parsePattern(it, try it.str(v));
                     if (pat.type == .virtual) return it.fail("virtual event not allowed in definition of another virtual event", .{});
-                    const text = bind.formatPattern(pat, &buf);
-                    if (std.mem.eql(u8, text, d.text)) hit = true;
+                    if (pat.eql(d.pattern)) hit = true;
                 }
             }
             if (hit) {
@@ -1164,23 +1168,18 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
     }
     if (args.len < 2) return it.wrongArgs("event add virtual sequence ?sequence ...?");
     for (args[1..]) |v| {
-        // `event info` gives each sequence in the form of `bind`, as in wish: <1> is <Button-1>.
         const pat = try bind.parsePattern(it, try it.str(v));
-        var buf: [128]u8 = undefined;
-        const text = bind.formatPattern(pat, &buf);
         if (pat.type == .virtual) return it.fail("virtual event not allowed in definition of another virtual event", .{});
         var dup = false;
-        for (list.items) |d| if (std.mem.eql(u8, d.name, name) and std.mem.eql(u8, d.text, text)) {
+        for (list.items) |d| if (std.mem.eql(u8, d.name, name) and pat.eql(d.pattern)) {
             dup = true;
         };
         if (dup) continue;
         const n = try gpa.dupe(u8, name);
         errdefer gpa.free(n);
-        const t = try gpa.dupe(u8, text);
-        errdefer gpa.free(t);
         const p = try pat.dupe(gpa);
         errdefer p.free(gpa);
-        try list.append(gpa, .{ .name = n, .pattern = p, .text = t });
+        try list.append(gpa, .{ .name = n, .pattern = p });
     }
     return Value.empty;
 }

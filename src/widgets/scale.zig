@@ -1030,15 +1030,15 @@ pub fn register(app: *App) !void {
         \\bind Scale <ButtonRelease-1> {::ztk::priv::scale release %W}
         \\bind Scale <Control-Button-1> {::ztk::priv::scale jump %W %x %y}
         \\bind Scale <Button-2> {::ztk::priv::scale set %W %x %y}
-        \\bind Scale <Key-Left> {::ztk::priv::scale step %W -1}
-        \\bind Scale <Key-Up> {::ztk::priv::scale step %W -1}
-        \\bind Scale <Key-Right> {::ztk::priv::scale step %W 1}
-        \\bind Scale <Key-Down> {::ztk::priv::scale step %W 1}
-        \\bind Scale <Control-Key-Left> {::ztk::priv::scale big %W -1}
-        \\bind Scale <Control-Key-Up> {::ztk::priv::scale big %W -1}
-        \\bind Scale <Control-Key-Right> {::ztk::priv::scale big %W 1}
-        \\bind Scale <Control-Key-Down> {::ztk::priv::scale big %W 1}
-        \\bind Scale <Key-Home> {::ztk::priv::scale home %W}
-        \\bind Scale <Key-End> {::ztk::priv::scale end %W}
+        \\bind Scale <<PrevChar>> {::ztk::priv::scale step %W -1}
+        \\bind Scale <<PrevLine>> {::ztk::priv::scale step %W -1}
+        \\bind Scale <<NextChar>> {::ztk::priv::scale step %W 1}
+        \\bind Scale <<NextLine>> {::ztk::priv::scale step %W 1}
+        \\bind Scale <<PrevWord>> {::ztk::priv::scale big %W -1}
+        \\bind Scale <<PrevPara>> {::ztk::priv::scale big %W -1}
+        \\bind Scale <<NextWord>> {::ztk::priv::scale big %W 1}
+        \\bind Scale <<NextPara>> {::ztk::priv::scale big %W 1}
+        \\bind Scale <<LineStart>> {::ztk::priv::scale home %W}
+        \\bind Scale <<LineEnd>> {::ztk::priv::scale end %W}
     );
 }
