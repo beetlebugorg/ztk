@@ -145,6 +145,10 @@ namespace eval land {
             {build.zig build.zig.zon tools/package-paths.tcl}
             {package-paths}
         }
+        lander {
+            {tools/land.tcl tools/test/land-workflow.tcl .github/workflows/land.yml}
+            {lander}
+        }
         speed {
             {src/render/** src/scene.zig src/text/** src/image*.zig src/css/** src/widgets/label.zig
              src/platform/headless.zig tools/speed-guard.tcl tools/speed-floor.txt build.zig build.zig.zon}
@@ -172,6 +176,7 @@ namespace eval land {
         ztcl-package {{} {zig build --fetch && tclsh tools/ztcl-package.tcl}}
         theme-contrast {{} {tclsh tools/theme-contrast.tcl && tclsh tools/guide/written.tcl}}
         package-paths {{} {tclsh tools/package-paths.tcl}}
+        lander     {{} {tclsh tools/test/land-workflow.tcl}}
         speed      {{} {zig build -Doptimize=ReleaseFast -p .land-fast && .land-fast/bin/ztk --headless --allow file,channels tools/speed-guard.tcl check tools/speed-floor.txt; r=$?; rm -rf .land-fast; exit $r}}
         buckets    {{} {tclsh tools/tksuite-bucket.tcl --self-test && tclsh tools/tksuite-bucket.tcl -o .land-open.tsv > /dev/null && diff docs/dev/tksuite-open.tsv .land-open.tsv; r=$?; rm -f .land-open.tsv; exit $r}}
         site       {{} {zig build wasm && rm -rf .land-site && SITE_GUIDE=optional zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl .land-site && zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl .land-site; r=$?; rm -rf .land-site; exit $r}}
@@ -374,12 +379,11 @@ proc land::unsignedWords {list} {
 # for up to 60 minutes, and a fast land in that time moves main under it, so
 # the full run is thrown away (ztk#2568). In CI the order of the jobs of
 # land.yml gives the same promise, so CI does not call it. A test sets
-# ZTK_LAND_FULL. Off GitHub, or with no gh, it returns "", so a hand run
-# lands as before. An error returns "unknown", and the land waits (fail
+# ZTK_LAND_FULL. With no gh it returns "", so such a host lands as before. An error returns "unknown", and the land waits (fail
 # closed): a fast land is then only slower, never a lost run.
 proc land::fullInFlight {} {
     if {[info exists ::env(ZTK_LAND_FULL)]} {return [expr {$::env(ZTK_LAND_FULL) ne "0" ? "test" : ""}]}
-    if {![info exists ::env(GITHUB_ACTIONS)] || [auto_execok gh] eq ""} {return ""}
+    if {[info exists ::env(GITHUB_ACTIONS)] || [standIn] || [auto_execok gh] eq ""} {return ""}
     if {[catch {
         set runs [exec gh api "repos/{owner}/{repo}/actions/workflows/land.yml/runs?per_page=15" \
             --jq {.workflow_runs[] | select(.status != "completed") | .id}]
