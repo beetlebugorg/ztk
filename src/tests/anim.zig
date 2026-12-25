@@ -107,6 +107,42 @@ test "anim: a hover that ends goes back from the shown color" {
     try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".b"));
 }
 
+// ztk#836: a new widget has no old style, so its transition had no start.
+test "anim: a new widget goes from its @starting-style to its style" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Button { background-color: #ffffff; border: 0; transition: background-color 120ms linear } @starting-style { Button { background-color: #000000 } }}");
+    _ = try h.eval("button .b -text OK; grid .b -padx 20 -pady 20; update");
+    try t.expectEqual(@as(u24, 0x000000), try bg(&h, ".b"));
+    h.head.advance(60);
+    try h.update();
+    const mid = try bg(&h, ".b");
+    try t.expect(mid > 0x606060 and mid < 0xa0a0a0);
+    h.head.advance(60);
+    try h.update();
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".b"));
+    // The rule is for the first frame only: a hover and a new sheet do not bring it back.
+    _ = try h.eval(".b configure -state active; update");
+    h.head.advance(200);
+    try h.update();
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".b"));
+    // A second widget starts in the same way, and one with no transition does not.
+    _ = try h.eval("ztk::style add {Label { background-color: #ffffff } @starting-style { Label { background-color: #000000 } }}");
+    _ = try h.eval("label .l -text Hi; grid .l -padx 20 -pady 20; update");
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".l"));
+}
+
+test "anim: with less motion a new widget has its style at once" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("ztk::animate reduce 1");
+    _ = try h.eval("ztk::style add {Button { background-color: #ffffff; border: 0; transition: background-color 120ms linear } @starting-style { Button { background-color: #000000 } }}");
+    _ = try h.eval("button .b -text OK; grid .b -padx 20 -pady 20; update");
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".b"));
+}
+
 test "anim: no animation gives the end color at once" {
     var h: Harness = undefined;
     try h.init();
@@ -380,4 +416,23 @@ test "headless: on the real clock an update draws at once, and after MS waits MS
     const t0 = h.app.platform.nowUs();
     _ = try h.eval("after 50");
     try t.expect(h.app.platform.nowUs() - t0 >= 50_000);
+}
+
+test "anim: a variable of @starting-style does not stay for the widgets inside" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Frame { --c: #ffffff; transition: background-color 120ms linear; background-color: var(--c) } @starting-style { Frame { --c: #000000 } } Button { border: 0; background-color: var(--c) }}");
+    _ = try h.eval("frame .f; button .f.b -text OK; grid .f.b -padx 20 -pady 20; grid .f; update");
+    h.head.advance(200);
+    try h.update();
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".f.b"));
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".f"));
+}
+
+test "css: blocks of @starting-style in each other end at a limit" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = h.eval("ztk::style add [string repeat \"@starting-style \\{\" 100000]") catch {};
 }
