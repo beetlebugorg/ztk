@@ -436,3 +436,57 @@ test "css: blocks of @starting-style in each other end at a limit" {
     defer h.deinit();
     _ = h.eval("ztk::style add [string repeat \"@starting-style \\{\" 100000]") catch {};
 }
+
+test "anim: a widget that is hidden and shown again starts from its @starting-style again" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Button { background-color: #ffffff; border: 0; transition: background-color 120ms linear } @starting-style { Button { background-color: #000000 } }}");
+    _ = try h.eval("button .b -text OK; grid .b -padx 20 -pady 20; update");
+    h.head.advance(200);
+    try h.update();
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".b"));
+    _ = try h.eval("grid remove .b; update");
+    h.head.advance(200);
+    try h.update();
+    _ = try h.eval("grid .b; update");
+    try t.expectEqual(@as(u24, 0x000000), try bg(&h, ".b"));
+    h.head.advance(60);
+    try h.update();
+    const mid = try bg(&h, ".b");
+    try t.expect(mid > 0x606060 and mid < 0xa0a0a0);
+    h.head.advance(60);
+    try h.update();
+    try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".b"));
+    // A frame that shows again starts each widget in it again.
+    _ = try h.eval("frame .f; button .f.c -text In; grid .f.c -padx 20 -pady 20; grid .f; update");
+    h.head.advance(200);
+    try h.update();
+    try t.expect(anim.transitionOf(h.app, h.app.find(".f.c").?) == null);
+    _ = try h.eval("grid remove .f; update; grid .f; update");
+    try t.expect(anim.transitionOf(h.app, h.app.find(".f.c").?) != null);
+}
+
+test "anim: a scroll and an icon do not start a widget from its @starting-style again" {
+    const cases = [_][3][]const u8{
+        .{ "text .t -width 20 -height 5; pack .t; button .b -text OK; .t window create end -window .b; .t insert end [string repeat \\nline 100]", ".t yview moveto 1", ".t yview moveto 0" },
+        .{ "canvas .c -width 100 -height 100 -scrollregion {0 0 100 5000}; button .b -text OK; .c create window 20 20 -window .b; pack .c", ".c yview moveto 0.5", ".c yview moveto 0" },
+        .{ "button .b -text OK; pack .b", "wm iconify .", "wm deiconify ." },
+    };
+    for (cases) |case| {
+        var h: Harness = undefined;
+        try h.initAnimated();
+        defer h.deinit();
+        _ = try h.eval("ztk::style add {Button { background-color: #ffffff; border: 0; transition: background-color 120ms linear } @starting-style { Button { background-color: #000000 } }}");
+        for (case, 0..) |script, i| {
+            _ = try h.eval(script);
+            _ = try h.eval("update");
+            try t.expectEqualStrings(if (i == 1) "0" else "1", try h.eval("winfo ismapped .b"));
+            if (i < 2) {
+                h.head.advance(200);
+                try h.update();
+            }
+        }
+        try t.expectEqual(@as(u24, 0xffffff), try bg(&h, ".b"));
+    }
+}

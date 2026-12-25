@@ -717,7 +717,7 @@ pub const Wayland = struct {
         return @ptrCast(@alignCast(ptr));
     }
 
-    fn push(w: *Wayland, e: Event) void {
+    pub fn push(w: *Wayland, e: Event) void {
         w.lock.lock();
         w.events.append(w.gpa, e) catch {};
         w.lock.unlock();
@@ -2799,7 +2799,7 @@ pub const Wayland = struct {
                 return;
             }
         }
-        if (w.tray) |*t| w.onTray(bus, t);
+        if (w.tray) |*t| t.give(bus, w.window, w);
         // A screen reader that starts turns the bridge on.
         var j: usize = 0;
         while (j < bus.pending.items.len) {
@@ -2976,31 +2976,6 @@ pub const Wayland = struct {
         const w = self(ptr);
         const bus = w.bus orelse return;
         if (w.tray) |*t| t.drop(bus, id);
-    }
-
-    /// After a read of the bus: registers the icons with a new watcher,
-    /// and gives the actions of the host as `tray` events.
-    fn onTray(w: *Wayland, bus: *dbus.Conn, t: *sni.Tray) void {
-        var k: usize = 0;
-        while (k < bus.pending.items.len) {
-            const m = bus.pending.items[k];
-            if (!std.mem.eql(u8, m.member, "NameOwnerChanged")) {
-                k += 1;
-                continue;
-            }
-            _ = bus.pending.orderedRemove(k);
-            defer m.deinit(w.gpa);
-            if (sni.watcherCame(&m)) t.registerAll(bus);
-        }
-        const win = w.window orelse {
-            t.actions.clearRetainingCapacity();
-            t.menus.actions.clearRetainingCapacity();
-            return;
-        };
-        for (t.actions.items) |a| w.push(.{ .tray = .{ .window = win, .id = a.id, .action = a.action } });
-        t.actions.clearRetainingCapacity();
-        for (t.menus.actions.items) |a| w.push(.{ .menu = .{ .window = win, .menu = a.menu, .entry = a.entry, .action = a.action } });
-        t.menus.actions.clearRetainingCapacity();
     }
 
     /// The color scheme, the accent color, the contrast, and the size of

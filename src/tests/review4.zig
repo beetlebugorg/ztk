@@ -263,6 +263,23 @@ test "wm iconbadge with --windowingsystem x11 needs the photo of base_icon, as i
     _ = try h.eval("wm iconbadge . 3");
 }
 
+/// The last notification that a test showed, as `title|body`.
+const Shown = struct {
+    buf: [8192]u8 = undefined,
+    len: usize = 0,
+    ok: bool = true,
+
+    fn show(ctx: ?*anyopaque, note: *const ztcl.notify.Note) bool {
+        const s: *Shown = @ptrCast(@alignCast(ctx.?));
+        s.len = (std.fmt.bufPrint(&s.buf, "{s}|{s}", .{ note.title, note.body }) catch return false).len;
+        return s.ok;
+    }
+
+    fn text(s: *const Shown) []const u8 {
+        return s.buf[0..s.len];
+    }
+};
+
 test "tk systray, tk sysnotify, and wm iconbadge of Tk 9 (ztk#1065)" {
     var h: Harness = undefined;
     try h.init();
@@ -279,11 +296,21 @@ test "tk systray, tk sysnotify, and wm iconbadge of Tk 9 (ztk#1065)" {
     try t.expectEqualStrings("0", try h.eval("tk systray exists"));
     try t.expectEqualStrings("missing required option \"-image\"", try h.eval("catch {tk systray create -text x} e; set e"));
     try t.expectEqualStrings("unknown option \"-foo\": must be -image, -text, -button1 or -button3", try h.eval("catch {tk systray create -image book -foo 1} e; set e"));
-    _ = try h.eval("tk systray create -image book -text hi");
+    // The icon goes to the tray of the system, and a click runs its script.
+    _ = try h.eval("tk systray create -image book -text hi -button1 {lappend ::hits one} -button3 {lappend ::hits three}");
+    try t.expectEqualStrings("hi", h.head.tray(1).?.tooltip.items);
+    try t.expectEqual(@as(u32, 16), h.head.tray(1).?.width);
+    // `double` is the middle button of Linux, and a second click of macOS.
+    for ([_]@import("../base/event.zig").TrayAction{ .click, .double, .menu }) |act| h.head.trayAction(h.win, 1, act);
+    try h.update();
+    try t.expectEqualStrings("one three", try h.eval("set ::hits"));
+    _ = try h.eval("tk systray configure -button1 {} -button3 {}");
     try t.expectEqualStrings("1 hi", try h.eval("list [tk systray exists] [tk systray configure -text]"));
     try t.expectEqualStrings("-image book -text new -button1 {} -button3 {}", try h.eval("tk systray configure -text new; tk systray configure"));
+    try t.expectEqualStrings("new", h.head.tray(1).?.tooltip.items);
     try t.expectEqualStrings("only one system tray icon supported per interpeter", try h.eval("catch {tk systray create -image book} e; set e"));
     _ = try h.eval("tk systray destroy");
+    try t.expect(h.head.tray(1) == null);
     try t.expectEqualStrings("systray not created", try h.eval("catch {tk systray destroy} e; set e"));
     // On Windows a notification needs the tray icon, as in wish 9.1.
     _ = try h.eval("set ::ztk::priv::windowingsystem win32");
@@ -291,6 +318,19 @@ test "tk systray, tk sysnotify, and wm iconbadge of Tk 9 (ztk#1065)" {
     _ = try h.eval("tk systray create -image book; tk sysnotify Title Message; tk systray destroy");
     _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try t.expectEqualStrings("", try h.eval("tk sysnotify Title Message"));
+    // With the capability, the notification shows: a title is a must of
+    // the system, and a long message is cut. A refusal is no error.
+    var got: Shown = .{};
+    h.it.hosts.notify = .{ .ctx = &got, .show = Shown.show };
+    try h.it.allow(@backingInt(ztcl.interp.Capability.notify));
+    _ = try h.eval("tk sysnotify Done {The file is saved.}");
+    try t.expectEqualStrings("Done|The file is saved.", got.text());
+    _ = try h.eval("tk appname backup; tk sysnotify {} x");
+    try t.expectEqualStrings("backup|x", got.text());
+    _ = try h.eval("tk sysnotify Done [string repeat x 9000]");
+    try t.expectEqual(@as(usize, 5 + 1024), got.text().len);
+    got.ok = false;
+    try t.expectEqualStrings("", try h.eval("tk sysnotify Done x"));
     // A variable that is set asks for the base icon of `wm iconbadge`.
     _ = try h.eval("unset ::ztk::priv::windowingsystem");
     // The badge goes to the taskbar state of ztk::taskbar.

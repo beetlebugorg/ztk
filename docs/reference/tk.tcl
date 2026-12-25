@@ -284,10 +284,10 @@ command tk {
         description {
             With Tcl 9, as in Tk 9. `create` makes the one icon of the app, with a Tk image, a tooltip text, and the scripts of a click of button 1 and button 3. `configure` sets options, or with one OPTION gives its value, or with none gives each option and its value. `exists` gives 1 when the icon exists. `destroy` removes it.
 
-            The arguments and the errors are those of Tk 9.1, so a script for Tk 9 runs. The backends do not show the icon yet: ztk keeps the options.
+            The arguments and the errors are those of Tk 9.1. The icon is one of `ztk::tray`: in the menu bar of macOS, in the notification area of Windows, and in the panel of a Linux desktop that shows StatusNotifierItem icons, on Wayland and on X11. Where `ztk::has tray` gives 0, and with no session bus on Linux, no icon shows and ztk keeps the options.
         }
         returns {An empty string; `exists` gives 0 or 1, and `configure` with one option or none gives the values.}
-        difference {The icon does not show in the tray of the system. Tk 9.1 shows it on X11, Windows, and macOS. Tk 8.6.16 has no `tk systray`.}
+        difference {On X11, Tk 9.1 puts the icon in a tray of the XEmbed protocol, and ztk gives it to the panel through the session bus. Tk 8.6.16 has no `tk systray`.}
         example {
             image create photo dot -width 16 -height 16
             tk systray create -image dot -text Ready
@@ -320,10 +320,10 @@ command tk {
         synopsis {tk sysnotify TITLE MESSAGE}
         summary {Shows a notification of the system, as Tk 9 does.}
         description {
-            With Tcl 9, as in Tk 9. TITLE is the heading of the notification and MESSAGE its text. The backends do not show it yet: the command checks its arguments and does nothing.
+            With Tcl 9, as in Tk 9. TITLE is the heading of the notification and MESSAGE its text. ztk shows the first 64 characters of TITLE and the first 1024 of MESSAGE, and an empty TITLE gives the name of the app. The command needs the capability `notify`: with no capability or no service for notifications, nothing shows and the command gives no error.
         }
         returns {An empty string.}
-        difference {No notification shows. Tk 9.1 shows one on X11, Windows, and macOS. Tk 8.6.16 has no `tk sysnotify`.}
+        difference {Tk 9.1 needs no capability. Tk 8.6.16 has no `tk sysnotify`.}
         example {tk sysnotify Done {The file is saved.}} {}
         error {tk sysnotify Done} {wrong # args: should be "tk sysnotify title message"} {TCL WRONGARGS}
     }

@@ -299,6 +299,9 @@ pub const Widget = struct {
     /// The geometry and the mapped flag that the last Configure, Map, or Unmap event reported.
     cfg_geom: geom.Rect = .{},
     cfg_mapped: bool = false,
+    /// True after the program hid the widget or a container of it: its next
+    /// Map event starts from its `@starting-style` once more.
+    starts_again: bool = false,
     /// True after a scroll command of the widget failed: the next report
     /// of its view runs the command again with the same fractions, as
     /// `wish` does, so a scrollbar made after the error catches up.

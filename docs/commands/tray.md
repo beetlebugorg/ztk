@@ -34,7 +34,7 @@ ztk::tray names
 | Error | When |
 |---|---|
 | `this platform has no tray` | `create` on a backend with no tray. Test `ztk::has tray` first. |
-| `the system has no tray` | `create` on a desktop with no tray host, such as a Wayland session with no session bus. |
+| `the system has no tray` | `create` on a desktop with no tray host, such as a Linux session with no session bus. |
 | `tray "NAME" doesn't exist` | `configure` or `destroy` of an unknown name. |
 | `image "NAME" doesn't exist` | `-image` names no photo. |
 | `bad window path name "W"`, `"W" is not a menu` | `-menu` names no menu widget. |
@@ -48,8 +48,7 @@ ztk::tray names
 |---|---|
 | Windows | Yes: the notification area. |
 | macOS | Yes: the menu bar. |
-| Linux, Wayland | Yes: a StatusNotifierItem on the session bus. The panel shows `-menu` as a native menu (`com.canonical.dbusmenu`). |
-| Linux, X11 | No |
+| Linux, Wayland and X11 | Yes: a StatusNotifierItem on the session bus. The panel shows `-menu` as a native menu (`com.canonical.dbusmenu`). |
 | Web | No |
 | iOS, Android | No |
 | Headless | Yes: the backend keeps the icon, with no window of the system. |

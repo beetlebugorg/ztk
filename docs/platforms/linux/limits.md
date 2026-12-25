@@ -28,7 +28,7 @@ A drop from another app, also from another ztk app, is always a copy, on X11 and
 
 After the release of the button, a drag out of a window waits 10 seconds for a target that gives no answer, and 60 seconds in all. The app runs in that time.
 
-The X11 client has no menus outside the window, no input method, no tray, and no file dialog of the desktop. Use a Wayland session for these parts.
+The X11 client has no menus outside the window, no input method, and no file dialog of the desktop. Use a Wayland session for these parts.
 
 ## The direct backend
 
