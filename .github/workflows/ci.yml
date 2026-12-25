@@ -3,12 +3,12 @@ name: CI
 # A pull request and a push to main run two jobs: Quick check (a build
 # that runs one script, and the unit tests) and Repository check (the
 # checks of the repository and of the docs). Linux ok is the check of
-# those two. The full set runs each hour on main, when main has a new
+# those two. The full set runs each night on main, when main has a new
 # commit since the last scheduled run, and on a manual run.
 # The build jobs skip their steps until the repository has a build.zig.
 on:
-  # CI runs only on request: the release agent starts a full run of
-  # main each hour, and a person can start one at any time.
+  # A person can start a run at any time, and the schedule runs the
+  # full set on main each night.
   workflow_dispatch:
     inputs:
       full:
@@ -19,6 +19,10 @@ on:
         description: Run the famous apps (third-party code from the network; only on request)
         type: boolean
         default: false
+  # The full set, each night on main, on the machines of GitHub unless the
+  # variable CLOUD_CI is on. Twenty minutes after the night run of ztcl.
+  schedule:
+    - cron: "27 5 * * *"
 
 permissions:
   contents: read
@@ -38,9 +42,10 @@ env:
 # Spot instance for each job, with the label ztcl-cloud (x86_64, AMD Zen 4,
 # 4 vCPU, 16 GB) or ztcl-cloud-arm (arm64, Graviton3). The small jobs that
 # compile nothing run on ztcl-cloud-small (2 vCPU). A pull
-# request from a fork runs on GitHub. Set the repository variable CLOUD_CI
-# to off to move each job back to GitHub, and run the failed jobs again.
-# The dispatcher sets it to off when the spend of a day reaches its cap.
+# request from a fork runs on GitHub. The jobs run there only while the
+# repository variable CLOUD_CI is on: with any other value, or none, each
+# job runs on GitHub, so a cost needs a yes. The dispatcher sets it to off
+# when the spend of a day reaches its cap.
 jobs:
   # The jobs that the changed files select. tools/ci-paths.tcl maps each
   # changed file to the gates of the jobs: the import graph of the Zig
@@ -50,7 +55,7 @@ jobs:
   # The schedule and a run by hand with full=true run each job.
   changes:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     permissions:
       contents: read
       actions: read
@@ -85,7 +90,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           command -v tclsh > /dev/null || sudo apt-get install -y -qq tcl > /dev/null
-          # The hourly run: no job when the last scheduled run had the same
+          # The nightly run: no job when the last scheduled run had the same
           # commit of main.
           if [ "$EVENT" = schedule ]; then
             last=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -e schedule -L 5 --json databaseId,headSha \
@@ -119,7 +124,7 @@ jobs:
 
   check:
     name: Repository check
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Install tclsh
@@ -134,7 +139,7 @@ jobs:
   modmap:
     name: Module map
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     continue-on-error: true
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -158,7 +163,7 @@ jobs:
     name: Docs build
     needs: changes
     if: needs.changes.outputs.docs == 'true'
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -213,7 +218,7 @@ jobs:
     if: needs.changes.outputs.test == 'true'
     # The tests use Linux interfaces. The cross job builds the other systems.
     name: Test (Linux)
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     defaults:
       run:
         shell: bash
@@ -363,7 +368,7 @@ jobs:
     # The ELF loader on AArch64: a static (musl) build loads the TLS test
     # library, libz, libstdc++, the Vulkan loader, and lavapipe.
     name: Test (Linux AArch64)
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-arm' || 'ubuntu-24.04-arm' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-arm' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 40
     defaults:
       run:
@@ -506,7 +511,7 @@ jobs:
     name: Cross-build for macOS
     needs: changes
     if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && needs.changes.outputs.run == 'true'
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/setup-zig
@@ -630,7 +635,7 @@ jobs:
     name: Bundle (${{ matrix.target }})
     needs: changes
     if: needs.changes.outputs.cross == 'true'
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     # Builds the runtime of a target with `zig build runtimes`, bundles a
     # script for it with the Linux ztk, and checks that the bundle has the
     # full GUI backend of its platform (tests/bundle-backends.sh).
@@ -670,7 +675,7 @@ jobs:
     name: WebAssembly
     needs: changes
     if: needs.changes.outputs.wasm == 'true'
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Report a skip
@@ -761,7 +766,7 @@ jobs:
     # apps (the owner's rule).
     name: Famous apps
     if: github.event_name == 'workflow_dispatch' && inputs.apps
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/setup-zig
@@ -794,7 +799,7 @@ jobs:
     # of the run are an artifact of the job. Only the nightly record
     # (tools/tksuite-record.tcl) changes the records and the pages.
     name: Tk suite
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -834,7 +839,7 @@ jobs:
     # The Go and Rust bindings of the Zig API: api-gen writes them from
     # src/api/, and the tests of each binding pass on libztk (headless).
     name: Bindings (Go, Rust)
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     timeout-minutes: 40
     defaults:
       run:
@@ -880,7 +885,7 @@ jobs:
     name: Report a failure of the full run
     if: failure() && github.event_name == 'schedule'
     needs: [check, docs, test, test-ios, test-macos, cross-macos-window, test-windows, cross, wasm, bindings, famous-apps, tksuite]
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     permissions:
       issues: write
     steps:
@@ -897,7 +902,7 @@ jobs:
   quick:
     name: Quick check
     if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/setup-zig
@@ -920,7 +925,7 @@ jobs:
     name: Linux ok
     if: always()
     needs: [changes, quick, check, docs, test, test-arm, cross, wasm]
-    runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     steps:
       - name: Check the results of the jobs
         env:
