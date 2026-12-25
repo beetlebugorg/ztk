@@ -16,7 +16,21 @@ if {![regexp {\.paths\s*=\s*\.\{([^\}]*)\}} $zon -> body]} {
     exit 1
 }
 set tmp [file join [expr {[info exists env(TMPDIR)] ? $env(TMPDIR) : "/tmp"}] ztk-package-[pid]]
-file delete -force $tmp
+
+# Deletes the folder DIR. Zig fetches packages into zig-pkg of the copy.
+# On Windows some of their paths are longer than 260 characters, and some
+# are links: Tcl 8.6 leaves such a tree there, at times with no error. rd
+# of Windows deletes it.
+proc deleteFolder {dir} {
+    if {![file exists $dir]} return
+    if {$::tcl_platform(platform) eq "windows"} {
+        exec cmd /c rd /s /q [file nativename $dir]
+    } else {
+        file delete -force $dir
+    }
+}
+
+deleteFolder $tmp
 foreach p [regexp -all -inline {"[^"]*"} $body] {
     set p [string trim $p \"]
     file mkdir [file dirname $tmp/$p]
@@ -26,7 +40,7 @@ cd $tmp
 set cache [expr {[info exists env(ZIG_CACHE)] ? $env(ZIG_CACHE) : "$root/.zig-cache"}]
 set rc [catch {exec zig build --cache-dir $cache << "" 2>@1} out]
 cd $root
-file delete -force $tmp
+deleteFolder $tmp
 if {$rc} {
     puts "FAIL package-paths: a build with only the files of .paths fails"
     puts $out
