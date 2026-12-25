@@ -1208,6 +1208,7 @@ pub fn register(app: *App) !void {
         \\bind Canvas <Shift-MouseWheel> {if {[%W cget -scrollregion] ne ""} {%W xview scroll [expr {-%D / 60.0}] units}}
         \\bind Canvas <TouchpadScroll> {if {[%W cget -scrollregion] ne ""} {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}}
     );
+    _ = try it.eval(@import("viewcmd.zig").bindings);
 }
 
 /// The views that a finger drags (`gesture.zig`): none with no
