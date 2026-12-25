@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const a11y = @import("../a11y.zig");
+const a11ytext = @import("../a11ytext.zig");
 const plat = @import("../platform/platform.zig");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
@@ -626,6 +627,136 @@ test "a11y: a scale, a progress bar, and a spinbox have a number with its ends" 
         if (c[1]) |want| {
             try t.expectEqual(want, .{ r.?.now, r.?.min, r.?.max, r.?.step });
         } else try t.expect(r == null);
+    }
+}
+
+test "a11y: each field of a large form has the name that a scan of its neighbors gives" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Labels and entries at places with rows, columns, and equal gaps.
+    _ = try h.eval(
+        \\. configure -width 900 -height 900
+        \\for {set i 0} {$i < 200} {incr i} {
+        \\  set x [expr {($i * 37) % 23 * 30}]
+        \\  set y [expr {($i * 53) % 29 * 25}]
+        \\  if {$i % 3 == 0} { label .w$i -text "L$i" } else { entry .w$i }
+        \\  place .w$i -x $x -y $y -width [expr {20 + $i % 4 * 15}] -height 20
+        \\}
+        \\update
+    );
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    const root = h.app.root.?;
+    try a11y.collect(t.allocator, root, &nodes);
+    try t.expectEqual(@as(usize, 201), nodes.items.len);
+    var with_name: usize = 0;
+    for (nodes.items[1..]) |n| {
+        try t.expectEqualStrings(a11y.nameOf(a11y.find(root, n.id).?), n.name);
+        if (n.name.len > 0) with_name += 1;
+    }
+    try t.expect(with_name > 100);
+}
+
+test "a11y: an entry gives its caret, its selection, and the word at the caret, and a password nothing" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [entry .e] [entry .p -show *] [ttk::combobox .c]
+        \\.e insert 0 "caf\u00e9 au lait"
+        \\.e icursor 5
+        \\.e selection range 5 7
+        \\.p insert 0 secret
+        \\.c set "one two"
+        \\.c icursor 4
+        \\update
+    );
+    const e = a11ytext.editOf(h.app.find(".e").?).?;
+    try t.expectEqual(@as(u32, 12), e.chars);
+    try t.expectEqual(@as(u32, 5), e.caret);
+    try t.expectEqual([2]u32{ 5, 7 }, [2]u32{ e.first, e.last });
+    const word = a11ytext.spanOf(h.app.find(".e").?, .word, 5, 0, t.allocator).?;
+    defer t.allocator.free(word.text);
+    try t.expectEqualStrings("au ", word.text);
+    try t.expectEqual([2]u32{ 5, 8 }, [2]u32{ word.start, word.end });
+    try t.expectEqual(@as(u32, 4), a11ytext.editOf(h.app.find(".c").?).?.caret);
+    const p = a11ytext.editOf(h.app.find(".p").?).?;
+    try t.expect(p.password and p.chars == 0 and p.caret == 0);
+    const none = a11ytext.spanOf(h.app.find(".p").?, .range, 0, 99, t.allocator).?;
+    defer t.allocator.free(none.text);
+    try t.expectEqualStrings("", none.text);
+}
+
+test "a11y: a text gives its caret, its selection, its lines on the screen, and only the part that is asked for" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [text .t -width 20 -height 5 -wrap word]
+        \\.t insert end "first line\nseven words that go over the edge\nend"
+        \\.t mark set insert 2.6
+        \\.t tag add sel 2.0 2.5
+        \\update
+    );
+    const w = h.app.find(".t").?;
+    const e = a11ytext.editOf(w).?;
+    try t.expectEqual(@as(u32, 11 + 34 + 3), e.chars);
+    try t.expectEqual(@as(u32, 17), e.caret);
+    try t.expectEqual([2]u32{ 11, 16 }, [2]u32{ e.first, e.last });
+    try t.expect(!e.read_only);
+    const Want = struct { unit: a11ytext.Unit, at: u32, text: []const u8, start: u32 };
+    for ([_]Want{
+        .{ .unit = .char, .at = 17, .text = "w", .start = 17 },
+        .{ .unit = .char, .at = 10, .text = "\n", .start = 10 },
+        .{ .unit = .word, .at = 17, .text = "words ", .start = 17 },
+        .{ .unit = .word, .at = 10, .text = "line\n", .start = 6 },
+        .{ .unit = .line, .at = 3, .text = "first line\n", .start = 0 },
+        .{ .unit = .line, .at = 47, .text = "end", .start = 45 },
+        .{ .unit = .line, .at = 48, .text = "end", .start = 45 },
+        .{ .unit = .paragraph, .at = 40, .text = "seven words that go over the edge\n", .start = 11 },
+    }) |want| {
+        const s = a11ytext.spanOf(w, want.unit, want.at, 0, t.allocator).?;
+        defer t.allocator.free(s.text);
+        try t.expectEqualStrings(want.text, s.text);
+        try t.expectEqual(want.start, s.start);
+        try t.expectEqual(want.start + a11ytext.count(want.text), s.end);
+    }
+    // The lines on the screen of the second paragraph give it together.
+    var at: u32 = 11;
+    var lines: u32 = 0;
+    while (at < 45) : (lines += 1) {
+        const s = a11ytext.spanOf(w, .line, at, 0, t.allocator).?;
+        defer t.allocator.free(s.text);
+        try t.expectEqual(at, s.start);
+        at = s.end;
+    }
+    try t.expectEqual(@as(u32, 45), at);
+    try t.expect(lines >= 2);
+    const part = a11ytext.spanOf(w, .range, 6, 16, t.allocator).?;
+    defer t.allocator.free(part.text);
+    try t.expectEqualStrings("line\nseven", part.text);
+}
+
+test "a11y: the caret and a line of a log of 50,000 lines take a small part of a frame" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [text .t -width 40 -height 5]
+        \\.t insert end [string repeat "a line of the log\n" 50000]
+        \\.t mark set insert 49000.3
+        \\update
+    );
+    const w = h.app.find(".t").?;
+    var bytes: [256]u8 = undefined;
+    for (0..20) |_| {
+        const e = a11ytext.editOf(w).?;
+        try t.expectEqual(@as(u32, 48999 * 18 + 3), e.caret);
+        // The answer has the memory of a line, and never of the text.
+        var small = std.heap.FixedBufferAllocator.init(&bytes);
+        const s = a11ytext.spanOf(w, .line, e.caret, 0, small.allocator()).?;
+        try t.expectEqualStrings("a line of the log\n", s.text);
     }
 }
 

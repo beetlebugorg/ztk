@@ -185,11 +185,100 @@ fn nearLabel(w: *Widget) ?*Widget {
     return left orelse above;
 }
 
+/// The labels of one parent, for the names of all its children: with the
+/// scan of `nearLabel` for each child, a form with 2,000 fields compares
+/// each field with each widget. The labels are in two orders, so a search
+/// starts at the row of the widget. `near` gives the label of `nearLabel`.
+const Labels = struct {
+    const Label = struct { w: *Widget, order: u32, mid: i32, bottom: i32 };
+    rows: []Label = &.{},
+    bottoms: []Label = &.{},
+
+    fn init(gpa: std.mem.Allocator, p: *Widget) !Labels {
+        var list: std.ArrayListUnmanaged(Label) = .empty;
+        defer list.deinit(gpa);
+        for (p.children.items, 0..) |c, i| {
+            if (!c.mapped or !std.mem.eql(u8, c.class.role, "label") or ownName(c).len == 0) continue;
+            const r = c.geom;
+            try list.append(gpa, .{ .w = c, .order = @intCast(i), .mid = r.y + @divTrunc(r.h, 2), .bottom = r.y + r.h });
+        }
+        const rows = try gpa.dupe(Label, list.items);
+        errdefer gpa.free(rows);
+        const bottoms = try gpa.dupe(Label, list.items);
+        std.mem.sort(Label, rows, {}, struct {
+            fn less(_: void, a: Label, b: Label) bool {
+                return a.mid < b.mid;
+            }
+        }.less);
+        std.mem.sort(Label, bottoms, {}, struct {
+            fn less(_: void, a: Label, b: Label) bool {
+                return a.bottom < b.bottom;
+            }
+        }.less);
+        return .{ .rows = rows, .bottoms = bottoms };
+    }
+
+    fn deinit(l: Labels, gpa: std.mem.Allocator) void {
+        gpa.free(l.rows);
+        gpa.free(l.bottoms);
+    }
+
+    /// The first place in `list` whose `field` is `v` or more.
+    fn from(list: []const Label, comptime field: []const u8, v: i32) usize {
+        var a: usize = 0;
+        var z = list.len;
+        while (a < z) {
+            const m = a + (z - a) / 2;
+            if (@field(list[m], field) < v) a = m + 1 else z = m;
+        }
+        return a;
+    }
+
+    fn near(l: Labels, w: *Widget) ?*Widget {
+        const g = w.geom;
+        // The nearest one on the left in the row. Of two with the same
+        // gap, the first of the parent.
+        var best: ?Label = null;
+        var gap: i32 = 0;
+        for (l.rows[from(l.rows, "mid", g.y)..]) |c| {
+            if (c.mid >= g.y + g.h) break;
+            const d = g.x - (c.w.geom.x + c.w.geom.w);
+            if (c.w == w or d < 0) continue;
+            if (best == null or d < gap or (d == gap and c.order < best.?.order)) {
+                best = c;
+                gap = d;
+            }
+        }
+        if (best) |c| return c.w;
+        // The lowest one above it that overlaps it across.
+        var i = from(l.bottoms, "bottom", g.y +| 1);
+        while (i > 0) {
+            i -= 1;
+            const c = l.bottoms[i];
+            if (best) |x| if (c.bottom < x.bottom) break;
+            const r = c.w.geom;
+            if (c.w == w or r.x >= g.x + g.w or r.x + r.w <= g.x) continue;
+            if (best == null or c.order < best.?.order) best = c;
+        }
+        return if (best) |c| c.w else null;
+    }
+};
+
+/// The name of `w`, as `nameOf` gives it. `labels` has the labels of its
+/// parent after the first widget that needs one.
+fn nameIn(gpa: std.mem.Allocator, w: *Widget, labels: *?Labels) ![]const u8 {
+    const own = ownName(w);
+    if (own.len > 0 or std.mem.eql(u8, w.class.role, "label") or std.mem.eql(u8, w.class.role, "group")) return own;
+    const p = w.parent orelse return "";
+    if (labels.* == null) labels.* = try .init(gpa, p);
+    return if (labels.*.?.near(w)) |l| ownName(l) else "";
+}
+
 /// Adds the nodes of the window of `root` to `out`: `root` is "." or a
 /// toplevel.
 pub fn collect(gpa: std.mem.Allocator, root: *Widget, out: *std.ArrayListUnmanaged(Node)) !void {
     try out.append(gpa, windowNode(root));
-    for (root.children.items) |c| try walk(gpa, c, 0, 0, 0, out);
+    try walkChildren(gpa, root, 0, 0, 0, out);
     try menus(gpa, root, out);
 }
 
@@ -311,7 +400,13 @@ pub fn findLine(root: *Widget, id: u64) ?Line {
     return null;
 }
 
-fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: *std.ArrayListUnmanaged(Node)) !void {
+fn walkChildren(gpa: std.mem.Allocator, w: *Widget, x: i32, y: i32, me: u32, out: *std.ArrayListUnmanaged(Node)) error{OutOfMemory}!void {
+    var labels: ?Labels = null;
+    defer if (labels) |l| l.deinit(gpa);
+    for (w.children.items) |c| try walk(gpa, c, x, y, me, &labels, out);
+}
+
+fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, labels: *?Labels, out: *std.ArrayListUnmanaged(Node)) !void {
     if (!w.mapped or w.isToplevel()) return;
     const x = ox + w.geom.x;
     const y = oy + w.geom.y;
@@ -321,7 +416,7 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: 
         try out.append(gpa, .{
             .id = idOf(w.path),
             .role = roleOf(w),
-            .name = nameOf(w),
+            .name = try nameIn(gpa, w, labels),
             .description = getText(w, .description),
             .rect = .{ .x = x, .y = y, .w = w.geom.w, .h = w.geom.h },
             .parent = parent,
@@ -330,9 +425,17 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: 
             .focused = w.state.focus,
             .live = liveOf(w),
             .range = rangeOf(w),
+            .text = fieldOf(w),
         });
     }
-    for (w.children.items) |c| try walk(gpa, c, x, y, me, out);
+    try walkChildren(gpa, w, x, y, me, out);
+}
+
+/// The kind of the text of an entry, a combobox, a spinbox, or a text.
+fn fieldOf(w: *const Widget) ?plat.AccessField {
+    if (std.mem.eql(u8, w.class.role, "text area")) return .{ .read_only = @import("widgets/text.zig").disabled(w) };
+    if (!@import("widgets/entry.zig").isEntry(w)) return null;
+    return .{ .read_only = w.state.disabled or w.state.readonly, .password = @import("a11ytext.zig").isPassword(w) };
 }
 
 /// The number of a scale, of a progress bar in the determinate mode, or

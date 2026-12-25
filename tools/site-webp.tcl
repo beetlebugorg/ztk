@@ -18,12 +18,23 @@
 # A browser with no WebP takes the PNG. An img outside a <picture> keeps
 # its PNG, as a script or a style can work on it.
 #
-#   ztk --headless --allow file,channels,env tools/site-webp.tcl OUT
+#   ztk --headless --allow file,channels,env tools/site-webp.tcl OUT ?-jobs N?
+#
+# With -jobs N and the capability exec, N processes encode the pictures: the
+# tool starts itself N - 1 times with `-share K/N`, and share K has each
+# N-th picture. Only the first process changes the pages, after each share
+# ended well.
 #
 # It prints the count of pictures and the bytes of the PNG and the WebP.
 
-if {[llength $argv] != 1} {
-    puts stderr "usage: site-webp.tcl OUT"
+set jobs 1
+set share {}
+if {[llength $argv] == 3 && [lindex $argv 1] eq "-jobs"} {
+    set jobs [lindex $argv 2]
+} elseif {[llength $argv] == 3 && [lindex $argv 1] eq "-share"} {
+    set share [split [lindex $argv 2] /]
+} elseif {[llength $argv] != 1} {
+    puts stderr "usage: site-webp.tcl OUT ?-jobs N?"
     exit 2
 }
 set out [file normalize [lindex $argv 0]]
@@ -47,7 +58,14 @@ proc walk {dir pattern} {
 set npng 0
 set pngBytes 0
 set webpBytes 0
+set children {}
+for {set k 1} {$k < $jobs} {incr k} {
+    lappend children [open |[list [info nameofexecutable] --headless --allow file,channels,env [info script] $out -share $k/$jobs 2>@1] r]
+}
+lassign [expr {[llength $share] ? $share : [list 0 $jobs]}] mine of
+set at -1
 foreach png [walk $out *.png] {
+    if {[incr at] % $of != $mine} continue
     # An empty file is no picture: site-prepare.tcl writes one at each
     # path of the Ember guide on a host with no guide (SITE_GUIDE=optional,
     # the check of a land). In any other build it is a fault.
@@ -63,6 +81,21 @@ foreach png [walk $out *.png] {
     incr npng
     incr pngBytes [file size $png]
     incr webpBytes [file size $webp]
+}
+
+if {[llength $share]} {
+    puts "$npng $pngBytes $webpBytes"
+    exit
+}
+foreach ch $children {
+    set text [string trim [read $ch]]
+    if {[catch {close $ch} err] || ![regexp {(\d+) (\d+) (\d+)(?:\nframes: \d+)?$} $text -> n a b]} {
+        puts stderr "site-webp: a process of -jobs failed: $text"
+        exit 1
+    }
+    incr npng $n
+    incr pngBytes $a
+    incr webpBytes $b
 }
 
 # The file of the URL `url` in the page `page`, or "" for a URL that is

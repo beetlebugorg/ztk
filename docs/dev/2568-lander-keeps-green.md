@@ -47,6 +47,13 @@ The first step, green now in `tools/test/land-workflow.tcl`:
   the fast push left, which it lands by a fast-forward. A hand land from a
   host asks `land::fullInFlight` (fail closed) to wait, up to 40 minutes,
   while a full check of CI runs; in CI the order of the jobs gives this.
+- `check-full` runs the parts of a full run in jobs at the same time
+  (`-part NAME`, the table `parts` of `tools/land.tcl`). Each part writes
+  `NAME.PART.land`, and `land::results` puts them together: the branch lands
+  only when each part passed for the same tip, main, and tree, and when the
+  parts have a result for each check of the branch. A check that no part
+  names is in the part `main`. Each part builds in a new empty Zig cache,
+  because `zig build test` runs no test when a kept cache has its result.
 - A branch that only needs the newest main has not failed: the lander puts
   one comment on the tip commit, and writes nothing on the issue.
 - Two branches pushed together land one at a time. The lander moves main to
