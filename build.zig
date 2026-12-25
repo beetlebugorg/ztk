@@ -1100,6 +1100,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const filter = b.option([]const []const u8, "test-filter", "Run only the tests whose name has this text; more than one -Dtest-filter runs the tests of each");
+    const test_stacks = b.option(bool, "test-stacks", "On macOS: name the lines when a test fails. The tests are 4 times slower with it") orelse false;
     // `zig build test -Dtest-area=menu,entry` builds and runs only the
     // tests of the areas of src/tests/areas.txt (ztk#2506).
     const test_area = b.option([]const u8, "test-area", "Run only the unit tests of these areas of src/tests/areas.txt, separated by commas");
@@ -1453,7 +1454,14 @@ pub fn build(b: *std.Build) void {
     // other files do not compile. `-Dtest-fast` has a ztk module of its
     // own with no Vulkan: the program needs libc for Vulkan, and LLVM for
     // libc.
-    const test_ztk = if (test_fast) addZtk(b, target, optimize, .{ .backends = backends, .vulkan = false, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_filters = filter orelse &.{} }, shaders, false) else main_ztk;
+    const test_ztk = if (test_fast or (target.result.os.tag == .macos and !test_stacks)) addZtk(b, target, optimize, .{ .backends = backends, .vulkan = vulkan_on and !test_fast, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_filters = filter orelse &.{} }, shaders, false) else main_ztk;
+    // On macOS the allocator of the tests walks the call stack of each
+    // allocation with the DWARF data of the program, and that is most of the
+    // time: 12 minutes in place of 3. With no debug data it keeps no stack,
+    // so a test that fails names no line. `-Dtest-stacks` brings the lines.
+    // The module is one of its own, as the program keeps its debug data.
+    const no_stacks = target.result.os.tag == .macos and !test_stacks;
+    if (no_stacks) test_ztk.ztk.strip = true;
     const filters: []const []const u8 = filter orelse if (area_list) |l| areaFilters(b, l) else &.{};
     const tests = b.addTest(.{
         .use_llvm = test_ztk.use_llvm,
