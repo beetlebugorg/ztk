@@ -28,12 +28,13 @@ mark() {
 import re, sys
 data = open(sys.argv[1], "rb").read()
 marks = list(re.finditer(rb"ztk-build-mark:([^|\n\0]+)\|([^|\n\0]*)\|([^|\n\0]+)\n", data))
-if len(marks) != 1: sys.exit("the program has %d marks" % len(marks))
+# A linker can keep the mark two times, such as in the part for a debugger.
+if len({m.group(0) for m in marks}) != 1: sys.exit("the program has no mark, or marks that differ: %d" % len(marks))
 m = marks[0]
 if sys.argv[3] == "none": new = b"x" * len(m.group(0))
 elif sys.argv[3] == "ztcl": new = m.group(0)[:-2] + b"~\n"
 else: new = m.group(0).replace(m.group(1), b"0" * len(m.group(1)), 1)
-open(sys.argv[2], "wb").write(data[:m.start()] + new + data[m.end():])
+open(sys.argv[2], "wb").write(data.replace(m.group(0), new))
 PY
 }
 version=$("$ztk" version | cut -d' ' -f2)
@@ -59,5 +60,25 @@ grep -q 'the runtime' "$tmp/log" && bad "a message for the same build"
 mark "$ztk" "$tmp/chosen" version
 bundle --target "$arch-$os" --runner "$tmp/chosen" || bad "--runner"
 grep -q 'the runtime' "$tmp/log" && bad "a message for --runner"
+# The web build beside the program, in each folder where it can be. These are
+# no modules: one of this build comes to the check of the module.
+for dir in bin/web web share/ztk/web; do
+    mkdir -p "$tmp/$dir"
+    for what in version none same; do
+        case $what in same) cp "$ztk" "$tmp/web.in" ;; *) mark "$ztk" "$tmp/web.in" $what || exit 1 ;; esac
+        # The mark alone, as the module has a limit of size
+        { echo "no module"; python3 -I -c 'import re, sys
+m = re.search(rb"ztk-build-mark:[^\n\0]+\n", open(sys.argv[1], "rb").read())
+sys.stdout.buffer.write(m.group(0) if m else b"")' "$tmp/web.in"; } > "$tmp/$dir/ztk.wasm"
+        bundle --target web -o "$tmp/Page.zip" && bad "an app with a file that is no module ($dir, $what)"
+        if [ $what = same ]; then
+            grep -q "not a ztk.wasm module" "$tmp/log" || bad "the web build of this ztk is not used ($dir)"
+            grep -q 'the runtime' "$tmp/log" && bad "a message for the web build of this ztk ($dir)"
+        else
+            grep -q "web/ztk.wasm is .*It is not used" "$tmp/log" || bad "the message for the web build ($dir, $what)"
+        fi
+    done
+    rm -r "${tmp:?}/$dir"
+done
 [ "$fail" = 0 ] && echo "ok: bundle-runtime-version"
 exit $fail

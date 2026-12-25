@@ -2582,8 +2582,8 @@ pub fn webDirs(a: std.mem.Allocator, exe_dir: []const u8) ![3][]const u8 {
 }
 
 /// `ztk.wasm` of `runner`, of the first folder of `webDirs` that has
-/// one, or of the runtime `web`, with the app of `files` in its bundle
-/// slot. Null after an error.
+/// one of this build, or of the runtime `web`, with the app of `files` in
+/// its bundle slot. Null after an error.
 fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File) !?WasmModule {
     const wb = ztcl.wasmbundle;
     // The web build next to this program, then the runtime `web`
@@ -2592,7 +2592,8 @@ fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8
     const base_path = runner orelse blk: {
         for (try webDirs(a, try std.process.executableDirPathAlloc(io, a))) |d| {
             const p = try std.fs.path.join(a, &.{ d, "ztk.wasm" });
-            if (Io.Dir.cwd().access(io, p, .{})) |_| break :blk p else |_| {}
+            Io.Dir.cwd().access(io, p, .{}) catch continue;
+            if (try sameBuild(io, a, p, false)) break :blk p;
         }
         break :blk try runtimePath(io, a, "web", "ztk.wasm", null);
     };
