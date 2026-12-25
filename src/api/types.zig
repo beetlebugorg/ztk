@@ -1090,6 +1090,10 @@ pub const ItemTag = struct { item: []const u8, tagname: []const u8 };
 pub const ItemIndex = struct { item: []const u8, index: []const u8 };
 /// Text to put at an index of an item.
 pub const ItemInsert = struct { item: []const u8, index: []const u8, text: []const u8 };
+/// An item, and the largest distance of a line from its curve.
+pub const ItemTolerance = struct { item: []const u8, tolerance: f64 };
+/// An item, and a fraction of its length, from 0 to 1.
+pub const ItemFraction = struct { item: []const u8, fraction: f64 };
 /// An item and a point of the canvas.
 pub const ItemPoint = struct { item: []const u8, x: f64, y: f64 };
 /// An item, an index of its coordinates, and a new point there.

@@ -680,6 +680,47 @@ test "api: the ttk, button, field, scale, pane, and treeview calls of calls.zig"
     try t.expect((try ui.ttkStyleElementNames()).len > 0);
 }
 
+test "api: the path calls of a canvas give what Tcl gives (ztk#2487)" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const eq = t.expectEqualStrings;
+    const c = (try api.Canvas.create(&ui, ui.root(), .{})).widget;
+    const a = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "0 0 20 20" });
+    const b = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "10 0 30 20" });
+    const l = try c.canvasCreateItem(.{ .kind = "line", .coords = "0 50 10 50 10 60" });
+    try eq("M 0 50 L 10 50 L 10 60", try c.canvasPathFlatten(l, 0.5));
+    try eq("10.0 50.0 0.0", try c.canvasPathPoint(l, 0.5));
+    try c.canvasPathReverse(l);
+    try eq("M 10 60 L 10 50 L 0 50", try c.canvasPathData(l));
+    // The new items: a path of the stroke, and one of the letters.
+    try eq("path", try c.canvasType(try c.canvasPathOutline(l)));
+    const text = try c.canvasCreateItem(.{ .kind = "text", .coords = "50 50", .text = "a" });
+    try eq("path", try c.canvasType(try c.canvasPathFromtext(text)));
+    // An operation gives its new item, takes the items away, and can
+    // have an empty result.
+    const both = try std.fmt.allocPrint(t.allocator, "{s} {s}", .{ a, b });
+    defer t.allocator.free(both);
+    const mid = try c.canvasPathIntersect(both);
+    try eq("M 10 0 L 20 0 L 20 20 L 10 20 Z", try c.canvasPathData(mid));
+    try eq("", try c.canvasType(a));
+    try c.canvasAddtag("two", "withtag", mid);
+    const far = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "15 0 40 20", .tags = "two" });
+    try eq("M 10 0 L 40 0 L 40 20 L 10 20 Z", try c.canvasPathData(try c.canvasPathUnite("two")));
+    try eq("", try c.canvasType(far));
+    _ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "0 0 1 1", .tags = "apart" });
+    _ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "5 5 6 6", .tags = "apart" });
+    try eq("", try c.canvasPathIntersect("apart"));
+    _ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "0 0 20 20", .tags = "ab" });
+    _ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "10 0 30 20", .tags = "ab" });
+    const rest = try c.canvasPathSubtract("ab");
+    try eq("M 0 0 L 10 0 L 10 20 L 0 20 Z", try c.canvasPathData(rest));
+    try c.canvasAddtag("one", "withtag", rest);
+    _ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "0 0 10 20", .tags = "one" });
+    try eq("", try c.canvasPathExclude("one"));
+    try t.expectError(error.Refused, c.canvasPathFlatten(l, 0));
+}
+
 test "api: the canvas, text, listbox, and menu calls of calls.zig" {
     var ui: api.Ui = undefined;
     try start(&ui);
