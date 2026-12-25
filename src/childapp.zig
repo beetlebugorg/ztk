@@ -95,62 +95,29 @@ pub fn deleted(it: *const ztcl.Interp) bool {
 /// pass can delete the interpreter of `a`, for example a handler of
 /// `interp bgerror` that is an alias into the parent. The pass counts as
 /// a call into the interpreter, so ztcl keeps it, and the app, until the
-/// pass is over.
+/// pass is over. The limits of the interpreter (`interp limit`) hold in it.
 pub fn pass(from: *App, a: *App) ztcl.Error!bool {
-    const x = a.it;
-    if (x.parent == null) return a.passCharged();
-    x.active += 1;
-    defer release(from, x);
-    return a.passCharged();
+    if (a.it.parent == null) return a.passCharged();
+    return try ztcl.event.within(from.it, a.it, App.passCharged, .{a}) orelse true;
 }
 
 /// Gives an event to the app `a` for `from`, as `pass` runs a pass of it.
 pub fn deliver(from: *App, a: *App, ev: @import("base/event.zig").Event) void {
-    const x = a.it;
-    const prev = chargeTo(x);
-    x.active += 1;
-    a.handleEvent(ev);
-    restore(x, prev);
-    release(from, x);
+    call(from, a, {}, handle, .{ a, ev });
 }
 
-/// A call into the app `to` from outside of its events, for example from a
-/// screen reader: for a guest, the compute counts for its interpreter, and
-/// the interpreter stays until the call is over.
-pub const Call = struct {
-    from: *App,
-    to: *App,
-    charge: Charge = undefined,
+fn handle(a: *App, ev: @import("base/event.zig").Event) ztcl.Error!void {
+    a.handleEvent(ev);
+}
 
-    pub fn begin(from: *App, to: *App) Call {
-        var c: Call = .{ .from = from, .to = to };
-        if (from != to) {
-            c.charge = chargeTo(to.it);
-            to.it.active += 1;
-        }
-        to.enter();
-        return c;
-    }
-
-    pub fn end(c: Call) void {
-        c.to.leave();
-        if (c.from == c.to) return;
-        restore(c.to.it, c.charge);
-        release(c.from, c.to.it);
-    }
-};
-
-/// Ends a call into the interpreter `x`, and frees it when a script
-/// deleted it in the call.
-fn release(from: *App, x: *ztcl.Interp) void {
-    x.active -= 1;
-    if (x.active == 0 and deleted(x)) {
-        // The end of a call into a deleted interpreter frees it, and an
-        // empty script is such a call.
-        const saved = from.it.result;
-        _ = ztcl.event.runGlobal(from.it, x, "") catch {};
-        from.it.result = saved;
-    }
+/// Calls `f` for the app `to` from outside of its events, for example from a
+/// screen reader. For another app than `from`, it is a call into its
+/// interpreter: the limits and the memory count there, and the interpreter
+/// stays until the call is over. Gives `other` when a script deleted it, and
+/// after an error.
+pub fn call(from: *App, to: *App, other: anytype, comptime f: anytype, args: anytype) @TypeOf(other) {
+    if (from == to) return @call(.auto, f, args) catch other;
+    return (ztcl.event.within(from.it, to.it, f, args) catch null) orelse other;
 }
 
 /// `interp delete` of the child: its app ends, with its windows.

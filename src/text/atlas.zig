@@ -866,7 +866,7 @@ test "atlas: the image page grows when one paint fills it two times, and its cop
 /// test does not read.
 fn putSquare(a: *Atlas, glyph: u16, n: u32, bytes: []u8) !AtlasGlyph {
     const font: *const Font = @ptrFromInt(0x1000);
-    return a.put(.{ .font = font, .glyph = glyph, .sub = 0 }, .{ .width = n, .height = n, .left = 0, .top = 0, .pixels = bytes[0 .. n * n] });
+    return a.put(.{ .font = font, .glyph = glyph, .sub = 0, .owner = 0 }, .{ .width = n, .height = n, .left = 0, .top = 0, .pixels = bytes[0 .. n * n] });
 }
 
 test "atlas: a glyph taller or wider than the page has no place, also after a restart" {
@@ -884,7 +884,7 @@ test "atlas: a glyph taller or wider than the page has no place, also after a re
     for ([_][2]u32{ .{ 8, side }, .{ 8, side + 40 }, .{ side, 8 } }) |d| {
         a.beginPaint();
         const bm: raster.Bitmap = .{ .width = d[0], .height = d[1], .left = 0, .top = 0, .pixels = bytes[0 .. d[0] * d[1]] };
-        try std.testing.expectError(error.AtlasFull, a.put(.{ .font = font, .glyph = 99, .sub = 0 }, bm));
+        try std.testing.expectError(error.AtlasFull, a.put(.{ .font = font, .glyph = 99, .sub = 0, .owner = 0 }, bm));
     }
     // The page keeps its glyphs.
     try std.testing.expectEqual(restarts, a.restarts);
@@ -968,7 +968,7 @@ test "atlas: each new glyph and outline counts as one rasterization" {
 }
 
 fn squareKey(glyph: u16) Key {
-    return .{ .font = @ptrFromInt(0x1000), .glyph = glyph, .sub = 0 };
+    return .{ .font = @ptrFromInt(0x1000), .glyph = glyph, .sub = 0, .owner = 0 };
 }
 
 test "atlas: a full page drops the shelf used longest ago and keeps the glyphs of the paint (ztk#2385)" {

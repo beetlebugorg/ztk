@@ -289,6 +289,28 @@ test "guest: a screen reader finds the widgets of the guest and acts on them" {
     try t.expect(!App.accessAct(h.app, win, go.id));
 }
 
+test "guest: an endless loop of the guest stops at its limit, and the host goes on" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try start(&h);
+    _ = try h.eval(
+        \\set ::log {}
+        \\proc Over {} {lappend ::log over}
+        \\p eval {button .b -text Go -command {while 1 {}}; place .b -x 10 -y 20 -width 60 -height 30}
+        \\p eval {after 10 {while 1 {set x 1}}}
+        \\update
+        \\interp limit p commands -value [expr {[p eval {info cmdcount}] + 20000}] -command Over
+        \\ztk::inject . motion 120 80; ztk::inject . press 1 120 80; ztk::inject . release 1 120 80
+        \\update
+    );
+    try t.expect((try h.eval("set ::log")).len >= 4);
+    // More units, and the timer of the guest meets its end too.
+    _ = try h.eval("set ::log {}; interp limit p commands -value {}; interp limit p commands -value [expr {[p eval {info cmdcount}] + 20000}]; after 30; update");
+    try t.expect((try h.eval("set ::log")).len >= 4);
+    try t.expectEqualStrings("2", try h.eval("expr {1 + 1}"));
+}
+
 test "guest: a guest in a guest" {
     var h: Harness = undefined;
     try h.init();

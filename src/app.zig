@@ -737,24 +737,30 @@ pub const App = struct {
         const target = a11y.find(top, id) orelse {
             const line = a11y.findLine(top, id) orelse return false;
             const own = line.menu.app;
-            const call: childapp.Call = .begin(app, own);
-            defer call.end();
-            return @import("widgets/menudraw.zig").press(line.menu, if (own == app) top else own.root.?, line.index) catch |e| {
-                own.backgroundError(e);
-                return true;
-            };
+            return childapp.call(app, own, true, accessLine, .{ own, line, if (own == app) top else own.root.? });
         };
         // A widget of a guest does its action in its own app.
-        const own = target.app;
-        const call: childapp.Call = .begin(app, own);
-        defer call.end();
+        return childapp.call(app, target.app, true, accessPress, .{ target.app, target });
+    }
+
+    fn accessLine(app: *App, line: @import("a11y.zig").Line, top: *Widget) ztcl.Error!bool {
+        app.enter();
+        defer app.leave();
+        return @import("widgets/menudraw.zig").press(line.menu, top, line.index) catch |e| {
+            app.backgroundError(e);
+            return true;
+        };
+    }
+
+    fn accessPress(app: *App, target: *Widget) ztcl.Error!bool {
+        const a11y = @import("a11y.zig");
         if (target.state.disabled) return false;
         if (!a11y.pressable(target.class.role)) {
             if (!a11y.pressable(a11y.roleOf(target))) return false;
-            own.accessClick(target) catch |e| own.backgroundError(e);
+            app.accessClick(target) catch |e| app.backgroundError(e);
             return true;
         }
-        _ = own.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "invoke" } }) catch |e| own.backgroundError(e);
+        _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "invoke" } }) catch |e| app.backgroundError(e);
         return true;
     }
 
@@ -811,12 +817,14 @@ pub const App = struct {
         const target = app.accessValueWidget(w, id) orelse return null;
         const read_only = target.state.disabled or target.state.readonly;
         if (@import("a11ytext.zig").isPassword(target)) return .{ .text = gpa.alloc(u8, 0) catch return null, .read_only = read_only, .password = true };
-        const own = target.app;
-        const call: childapp.Call = .begin(app, own);
-        defer call.end();
-        const got = own.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "get" } }) catch return null;
-        const text = own.it.str(got) catch return null;
-        return .{ .text = gpa.dupe(u8, text) catch return null, .read_only = read_only };
+        const none: ?[]u8 = null;
+        const text = childapp.call(app, target.app, none, accessGet, .{ target.app, target, gpa }) orelse return null;
+        return .{ .text = text, .read_only = read_only };
+    }
+
+    fn accessGet(app: *App, target: *Widget, gpa: std.mem.Allocator) ztcl.Error!?[]u8 {
+        const got = try app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "get" } });
+        return try gpa.dupe(u8, try app.it.str(got));
     }
 
     /// The function `set_value` of `setAccessTree`: replaces the text
@@ -825,17 +833,18 @@ pub const App = struct {
         const app: *App = @ptrCast(@alignCast(ctx));
         const target = app.accessValueWidget(w, id) orelse return false;
         if (target.state.disabled or target.state.readonly) return false;
+        return childapp.call(app, target.app, false, accessWrite, .{ target.app, target, text });
+    }
+
+    fn accessWrite(app: *App, target: *Widget, text: []const u8) ztcl.Error!bool {
         // The path stays valid if a script of the widget deletes it.
-        const own = target.app;
-        const call: childapp.Call = .begin(app, own);
-        defer call.end();
-        const path = own.it.alloc().dupe(u8, target.path) catch return false;
-        _ = own.it.evalWords(&.{ .{ .str = path }, .{ .str = "delete" }, .{ .str = "0" }, .{ .str = "end" } }) catch |e| {
-            own.backgroundError(e);
+        const path = try app.it.alloc().dupe(u8, target.path);
+        _ = app.it.evalWords(&.{ .{ .str = path }, .{ .str = "delete" }, .{ .str = "0" }, .{ .str = "end" } }) catch |e| {
+            app.backgroundError(e);
             return false;
         };
-        _ = own.it.evalWords(&.{ .{ .str = path }, .{ .str = "insert" }, .{ .str = "0" }, .{ .str = text } }) catch |e| {
-            own.backgroundError(e);
+        _ = app.it.evalWords(&.{ .{ .str = path }, .{ .str = "insert" }, .{ .str = "0" }, .{ .str = text } }) catch |e| {
+            app.backgroundError(e);
             return false;
         };
         return true;
