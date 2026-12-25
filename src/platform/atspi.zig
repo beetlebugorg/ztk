@@ -60,6 +60,10 @@
 //! only the part that changed, `TextCaretMoved` the new place of the
 //! caret, and `TextSelectionChanged` tells of another selection.
 //!
+//! A widget that comes into an open window or goes gives `ChildrenChanged`
+//! of its parent. Only the top one of a new or a gone part is told, as a
+//! reader asks for the children below it.
+//!
 //! A reader speaks a new name or value only of the widget with the focus,
 //! and the new title only of the active window. There a clock would talk
 //! each second, so `Track` keeps a pace. The first two changes go out at
@@ -142,6 +146,9 @@ pub fn roleNumber(role: []const u8, password: bool) u32 {
         .{ "separator", 50 },
         .{ "status", 54 }, // status bar
         .{ "alert", 2 },
+        // The number of a switch is new in at-spi2-core, and older readers
+        // do not know it.
+        .{ "switch", 62 }, // toggle button
     };
     if (password and std.mem.eql(u8, role, "text field")) return 40;
     for (map) |m| if (std.mem.eql(u8, m[0], role)) return m[1];
@@ -155,6 +162,7 @@ fn roleName(n: u32) []const u8 {
         role_dialog => "dialog",
         54 => "status bar",
         2 => "alert",
+        62 => "toggle button",
         43 => "push button",
         7 => "check box",
         11 => "combo box",
@@ -194,6 +202,7 @@ const State = struct {
     const enabled = 8;
     const focusable = 11;
     const focused = 12;
+    const pressed = 20;
     const selectable = 22;
     const selected = 23;
     const sensitive = 24;
@@ -205,7 +214,7 @@ const State = struct {
 
 /// The states whose change sends an event of its own. The focus and the
 /// active window have theirs in `focus` and `activate`.
-const told_states: u64 = 1 << State.enabled | 1 << State.sensitive | 1 << State.checked | 1 << State.selected;
+const told_states: u64 = 1 << State.enabled | 1 << State.sensitive | 1 << State.checked | 1 << State.selected | 1 << State.pressed;
 
 fn focusableRole(role: []const u8) bool {
     const no = [_][]const u8{ "window", "label", "group", "separator", "progress bar", "scroll bar", "canvas", "menu bar" };
@@ -247,6 +256,8 @@ pub fn stateBits(node: plat.AccessNode, active: bool, editable: ?bool) [2]u32 {
         set(&bits, State.selectable);
         set(&bits, State.selected);
     }
+    // A reader says the state of a toggle button from `pressed`.
+    if (node.selected and std.mem.eql(u8, role, "switch")) set(&bits, State.pressed);
     if (editable) |e| {
         if (e) set(&bits, State.editable);
         if (std.mem.eql(u8, role, "text area")) set(&bits, State.multi_line) else set(&bits, State.single_line);
@@ -299,6 +310,11 @@ const unheard_us = std.time.us_per_s;
 const look_us = 100 * std.time.us_per_ms;
 /// The most children of a window with no panel between.
 const max_direct = 64;
+/// The children of one look that are told one by one. After these, only
+/// the first one of each parent is told: Orca needs 2 ms for each event, so
+/// a page of 2,000 widgets kept it silent for 4 seconds. The cache of the
+/// reader still gets each node.
+const max_told = 16;
 /// The wait for the next question of a reader after an answer.
 const linger_ms = 1;
 /// The time in which a change counts as the work of the person.
@@ -412,6 +428,8 @@ const Item = struct {
     /// The count of its children, and its parent.
     kids: u32,
     parent: u64,
+    /// The place among the children of its parent.
+    place: u32,
     /// The look that had the node last.
     look: u32,
 };
@@ -720,6 +738,10 @@ pub const Bridge = struct {
         s.changed = false;
         s.due_us = null;
         var person = now - b.touched_us < touch_us;
+        var fresh: std.AutoHashMapUnmanaged(u64, void) = .empty;
+        defer fresh.deinit(b.gpa);
+        var told: u32 = 0;
+        var last: u64 = 0;
         for (tree.nodes, 0..) |n, k| {
             const root = k == 0;
             const name = if (root and n.name.len == 0) b.windows.title(b.windows.ctx, win) else n.name;
@@ -730,12 +752,21 @@ pub const Bridge = struct {
             const parent = if (n.parent) |at| tree.nodes[at].id else 0;
             const e = s.items.getOrPut(b.gpa, n.id) catch return;
             if (!e.found_existing) {
-                e.value_ptr.* = .{ .name = .init(values[0], now), .description = .init(values[1], now), .value = .init(values[2], now), .states = states, .kids = kids, .parent = parent, .look = s.looks };
+                e.value_ptr.* = .{ .name = .init(values[0], now), .description = .init(values[1], now), .value = .init(values[2], now), .states = states, .kids = kids, .parent = parent, .place = tree.place[k], .look = s.looks };
                 b.tellItem(s.*, tree, @intCast(k));
+                // The parent stands before the node in the list. A new
+                // parent was told, so its children need no signal.
+                if (!first and !root and !fresh.contains(parent) and (told < max_told or parent != last)) {
+                    b.tellChild(s.number, parent, "add", tree.place[k], n.id);
+                    told += 1;
+                    last = parent;
+                }
+                fresh.put(b.gpa, n.id, {}) catch return;
                 continue;
             }
             const it = e.value_ptr;
             it.look = s.looks;
+            it.place = tree.place[k];
             if (it.kids != kids or it.parent != parent) b.tellItem(s.*, tree, @intCast(k));
             it.kids = kids;
             it.parent = parent;
@@ -757,7 +788,7 @@ pub const Bridge = struct {
                     }
                 },
             };
-            inline for (.{ .{ State.enabled, "enabled" }, .{ State.sensitive, "sensitive" }, .{ State.checked, "checked" }, .{ State.selected, "selected" } }) |st| {
+            inline for (.{ .{ State.enabled, "enabled" }, .{ State.sensitive, "sensitive" }, .{ State.checked, "checked" }, .{ State.selected, "selected" }, .{ State.pressed, "pressed" } }) |st| {
                 const bit = @as(u64, 1) << st[0];
                 if ((it.states ^ states) & bit != 0) b.signal(path, object_events, "StateChanged", st[1], @intFromBool(states & bit != 0), 0, .{ .int = 0 });
             }
@@ -771,6 +802,14 @@ pub const Bridge = struct {
         defer gone.deinit(b.gpa);
         var it = s.items.iterator();
         while (it.next()) |e| if (e.value_ptr.look != s.looks) gone.append(b.gpa, e.key_ptr.*) catch break;
+        var away: u32 = 0;
+        for (gone.items) |id| {
+            const it2 = s.items.get(id).?;
+            if (!tree.ids.contains(it2.parent) or (away >= max_told and it2.parent == last)) continue;
+            b.tellChild(s.number, it2.parent, "remove", it2.place, id);
+            away += 1;
+            last = it2.parent;
+        }
         for (gone.items) |id| {
             _ = s.items.remove(id);
             b.tellGone(s.number, id);
@@ -826,6 +865,12 @@ pub const Bridge = struct {
         if (hasAction(node.role)) w.string("org.a11y.atspi.Action");
         if (text) w.string("org.a11y.atspi.Text");
         if (node.range != null) w.string("org.a11y.atspi.Value");
+    }
+
+    /// The node `child` came below the node `parent` or went from there.
+    fn tellChild(b: *Bridge, number: u32, parent: u64, what: []const u8, place: u32, child: u64) void {
+        var buf: [2][96]u8 = undefined;
+        b.signal(writePath(&buf[0], number, parent), object_events, "ChildrenChanged", what, @intCast(place), 0, .{ .object = writePath(&buf[1], number, child) });
     }
 
     /// Sends what changed in the text of the widget with the focus: the
@@ -2200,11 +2245,12 @@ test "atspi: a new name, description, value, state, title, and text give their e
     // A node that went and comes back is new.
     core.gone = true;
     b.look(&core.win, 1007 * s);
+    try t.expect(std.mem.indexOf(u8, try x.heard(&buf), "0_1 ChildrenChanged remove ") != null);
     try t.expectEqual(@as(u32, 3), b.shown.items[0].items.count());
     core.gone = false;
     core.volume = 50;
     b.look(&core.win, 1008 * s);
-    try t.expectEqualStrings("", try x.heard(&buf));
+    try t.expect(std.mem.indexOf(u8, try x.heard(&buf), "0_1 ChildrenChanged add ") != null);
 
     // The scale has the interface of a value.
     var w: dbus.Writer = .{ .gpa = t.allocator };
@@ -2457,4 +2503,67 @@ test "atspi: a move of the caret and a selection are told at once, and the lette
         try t.expectEqual(want[3], try r.uint());
         try t.expectEqual(want[4], try r.uint());
     }
+}
+
+/// A core that gets a frame with a switch in it while its window is open.
+const Growing = struct {
+    win: Window = .{ .size = .{ .w = 200, .h = 100 } },
+    more: bool = false,
+    on: bool = false,
+    rows: u32 = 0,
+
+    fn of(ctx: *anyopaque) *Growing {
+        return @ptrCast(@alignCast(ctx));
+    }
+    fn nodes(ctx: *anyopaque, _: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(plat.AccessNode)) void {
+        const c = of(ctx);
+        out.append(gpa, .{ .id = 1, .role = "window", .name = "", .rect = .{}, .parent = null }) catch {};
+        out.append(gpa, .{ .id = 2, .role = "button", .name = "More", .rect = .{}, .parent = 0 }) catch {};
+        for (0..c.rows) |i| out.append(gpa, .{ .id = 0x100 + i, .role = "label", .name = "Row", .rect = .{}, .parent = 0 }) catch {};
+        if (!c.more) return;
+        out.append(gpa, .{ .id = 3, .role = "group", .name = "", .rect = .{}, .parent = 0 }) catch {};
+        out.append(gpa, .{ .id = 4, .role = "switch", .name = "Night", .rect = .{}, .parent = 2 + c.rows, .selected = c.on }) catch {};
+    }
+    fn list(ctx: *anyopaque, out: *std.ArrayListUnmanaged(*Window), gpa: std.mem.Allocator) void {
+        out.append(gpa, &of(ctx).win) catch {};
+    }
+    fn title(_: *anyopaque, _: *Window) []const u8 {
+        return "Growing";
+    }
+    fn none(_: *anyopaque) ?*Window {
+        return null;
+    }
+};
+
+test "atspi: a widget that comes into an open window or goes is told one time, and a switch is a toggle button" {
+    var core: Growing = .{};
+    var x: Wire = .{};
+    try x.init(.{ .ctx = &core, .call = Growing.nodes }, .{ .ctx = &core, .list = Growing.list, .title = Growing.title, .active = Growing.none });
+    defer x.deinit();
+    const b = &x.bridge;
+    var buf: [2048]u8 = undefined;
+    const s = std.time.us_per_s;
+    b.update();
+    b.look(&core.win, 1000 * s);
+    try t.expectEqualStrings("", try x.heard(&buf));
+    core.more = true;
+    b.look(&core.win, 1001 * s);
+    try t.expectEqualStrings("0_1 ChildrenChanged add 1 0_3\n", try x.heard(&buf));
+
+    try t.expectEqual(@as(u32, 62), roleNumber("switch", false));
+    core.on = true;
+    b.look(&core.win, 1002 * s);
+    const told = try x.heard(&buf);
+    try t.expect(std.mem.indexOf(u8, told, "0_4 StateChanged pressed 1 0\n") != null);
+
+    // Of many widgets at once, only the first ones are told.
+    core.rows = 40;
+    b.look(&core.win, 1003 * s);
+    try t.expectEqual(@as(usize, max_told), std.mem.count(u8, try x.heard(&buf), "ChildrenChanged add"));
+    core.rows = 0;
+    b.look(&core.win, 1004 * s);
+    try t.expectEqual(@as(usize, max_told), std.mem.count(u8, try x.heard(&buf), "ChildrenChanged remove"));
+    core.more = false;
+    b.look(&core.win, 1005 * s);
+    try t.expectEqualStrings("0_1 ChildrenChanged remove 1 0_3\n", try x.heard(&buf));
 }
