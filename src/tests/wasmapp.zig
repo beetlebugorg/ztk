@@ -18,7 +18,7 @@ test "wasm app: the hello module makes its widgets and answers a click" {
     // The module is a file: the test reads it from the folder of the repository.
     try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     try ztcl.fsroot.setRoot(&h.it, ".");
-    try t.expectEqualStrings("wrong # args: should be \"ztk::wasm::run ?-in frame? ?-compute units? file\"", try h.evalError("ztk::wasm::run"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::wasm::run ?-in frame? ?-compute units? ?-interface {wit prefix}? ?-sandbox boolean? file|-data bytes\"", try h.evalError("ztk::wasm::run"));
     _ = try h.eval("ztk::wasm::run tests/wasm/hello.wasm; update");
     // The module made a label, an entry, and a button, with the names of set-id.
     try t.expectEqualStrings("Label Entry Button", try h.eval("list [winfo class [ztk::wasm::widget msg]] [winfo class [ztk::wasm::widget name]] [winfo class [ztk::wasm::widget greet]]"));
@@ -50,7 +50,7 @@ test "wasm app: two apps in one window, each in its frame (ztk#759)" {
     try t.expectEqualStrings("\".a\" has a WebAssembly app", try h.evalError("ztk::wasm::run -in .a tests/wasm/hello.wasm"));
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::wasm::run -in .nope tests/wasm/hello.wasm"));
     try t.expectEqualStrings("no WebAssembly app in \".nope\"", try h.evalError("ztk::wasm::widget -in .nope msg"));
-    try t.expectEqualStrings("bad option \"-x\": must be -in or -compute", try h.evalError("ztk::wasm::run -x 1 tests/wasm/hello.wasm"));
+    try t.expectEqualStrings("bad option \"-x\": must be -in, -compute, -data, -interface, or -sandbox", try h.evalError("ztk::wasm::run -x 1 tests/wasm/hello.wasm"));
     try t.expectEqualStrings("expected a positive count of compute units but got \"0\"", try h.evalError("ztk::wasm::run -in .b -compute 0 tests/wasm/hello.wasm"));
     // A frame that goes away frees its path for a new app.
     _ = try h.eval("destroy .b; update; frame .b; pack .b; ztk::wasm::run -in .b tests/wasm/hello.wasm; update");
@@ -290,4 +290,84 @@ test "wasm app: the log of a module prints no control character" {
     defer wasmapp.remote = null;
     _ = try h.eval("ztk::wasm::run -remote; update");
     try t.expectEqualStrings("a\\x1b]52;c;eA==\\x07b\tc\\x9b", try h.eval("ztk::wasm::tk::visible \"a\\x1b\\]52;c;eA==\\x07b\\tc\\u009b\""));
+}
+
+/// The interface that the host of the test gives, and the program around it.
+const boat =
+    \\set wit {
+    \\    package test:boat;
+    \\    // A comment with "x: func" in it is no function.
+    \\    interface boat {
+    \\        type callback = s32;
+    \\        enum health { good, old, none }
+    \\        value: func(path: string) -> f64;
+    \\        health-of: func(path: string) -> health;
+    \\        ships: func() -> list<f64>;
+    \\        ship-name: func(mmsi: f64) -> string;
+    \\        watch: func(paths: list<string>, c: callback) -> s32;
+    \\        send: func(data: list<u8>) -> bool;
+    \\        last-error: func() -> string;
+    \\    }
+    \\}
+    \\proc Boat {plugin what args} {
+    \\    lappend ::asked $what $args
+    \\    switch -- $what {
+    \\        value     { if {$args ne "speed"} { error "no value \"$args\"" }; return 7 }
+    \\        health-of { return old }
+    \\        ships     { return {11 22} }
+    \\        ship-name { return "Mir\u00f3 [expr {int($args)}]" }
+    \\        watch     { set ::watching [lindex $args 1]; return 1 }
+    \\        send      { return [string equal $args \xff\x00] }
+    \\    }
+    \\}
+    \\set asked {}
+    \\frame .f -container 1 -width 200 -height 200; pack .f; update
+    \\interp create p
+    \\p eval [list set argv [list -use [winfo id .f]]]
+    \\load {} Tk p
+    \\interp alias p boat {} Boat first
+    \\p eval [list ztk::wasm::run -sandbox 1 -compute 1000000 -interface [list $wit boat] -data $module]
+    \\update
+;
+
+test "wasm app: a plugin in the sandbox of a guest, with an interface of the host" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const bytes = try std.Io.Dir.cwd().readFileAlloc(t.io, "tests/wasm/plugin.wasm", t.allocator, .limited(1 << 20));
+    defer t.allocator.free(bytes);
+    _ = try h.it.callWords(&.{ .{ .str = "set" }, .{ .str = "module" }, .{ .str = try ztcl.more.fromBytes(&h.it, bytes) } });
+    _ = try h.eval(boat);
+    try t.expectEqualStrings("watch {speed 1}", try h.eval("set asked"));
+    // An event of the host: the plugin reads a number and a case of an enum.
+    _ = try h.eval("p eval [list ztk::wasm::event $watching]; update");
+    try t.expectEqualStrings("7!", try h.eval("p eval {[ztk::wasm::widget show] cget -text}"));
+    // A list of numbers and a text, by a press of its button.
+    _ = try h.eval("p eval {[ztk::wasm::widget ship] invoke}; update");
+    try t.expectEqualStrings("Mir\u{f3} 22", try h.eval("p eval {[ztk::wasm::widget show] cget -text}"));
+    try t.expectEqualStrings("", h.err.items);
+    // A function that fails gives NaN, and last-error gives the reason.
+    _ = try h.eval("set asked {}; p eval {[ztk::wasm::widget wrong] invoke}; update");
+    try t.expectEqualStrings("no value \"nothing\"", try h.eval("p eval {[ztk::wasm::widget show] cget -text}"));
+    try t.expectEqualStrings("1", try h.eval("string equal [lindex $asked 1] \\xff\\x00"));
+    // A loop with no end stops at the limit of one call, and the plugin goes on.
+    _ = try h.eval("catch {p eval {[ztk::wasm::widget spin] invoke}}; p eval {[ztk::wasm::widget ship] invoke}; update");
+    try t.expectEqualStrings("Mir\u{f3} 22", try h.eval("p eval {[ztk::wasm::widget show] cget -text}"));
+    // The plugin has its window and the interface, and nothing else of the program.
+    try t.expectEqualStrings("", try h.eval("p eval {concat [info commands interp] [info commands open] [info commands exec] [info commands ztcl::fs]}"));
+    try t.expectEqualStrings("1", try h.eval("winfo exists .f"));
+}
+
+test "wasm app: the errors of -interface, -data, and -sandbox" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("expected the text of a WIT file and a command prefix for -interface", try h.evalError("ztk::wasm::run -interface x -data y"));
+    try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.evalError("ztk::wasm::run -sandbox maybe -data y"));
+    try t.expect(std.mem.startsWith(u8, try h.evalError("frame .f; ztk::wasm::run -in .f -sandbox 1 -data y"), "-sandbox is for the whole interpreter"));
+    // The first call read the host scripts, so the parser is there.
+    _ = try h.eval("catch {ztk::wasm::run -data y}");
+    try t.expectEqualStrings("the WIT text has no interface", try h.evalError("ztk::wasm::wit::define {package a:b;} x"));
+    try t.expectEqualStrings("ztk has no type \"u64\" for an interface", try h.evalError("ztk::wasm::wit::define {interface a { b: func(c: u64); }} x"));
+    try t.expectEqualStrings("a function of the interface a has a form that ztk does not read", try h.evalError("ztk::wasm::wit::define {interface a { b: func(c: list<list<f64>>) -> tuple<f64, f64>; }} x"));
 }

@@ -1,0 +1,3 @@
+<!-- area: Rust, Go, C, and JavaScript -->
+- **A program can give functions of its own to a WebAssembly app**: `ztk::wasm::run -interface {WIT PREFIX}` reads a WIT file and calls your proc for each of its functions, with no generated code. With `-sandbox 1` in a child interpreter, code of a stranger has its panel in your window and these functions, and nothing else ([run](docs/commands/wasm/run.md#an-interface-of-your-program)). `-data BYTES` runs a module that is not a file.
+- A window that goes away while a text field has the focus takes its text input with it. ztk used the window one more time after `destroy .`.

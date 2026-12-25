@@ -39,6 +39,7 @@ const scripts = [_][]const u8{
     @embedFile("library/wasm/tk.tcl"),
     @embedFile("library/wasm/native-glue.tcl"),
     @embedFile("library/wasm/native.tcl"),
+    @embedFile("library/wasm/wit.tcl"),
 };
 
 /// The script of `ztk FILE.wasm`: `argv0` is the file.
@@ -182,14 +183,18 @@ pub fn cmdUtf8(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     return .{ .str = try std.fmt.allocPrint(it.alloc(), "{f}", .{std.unicode.fmtUtf8(bytes)}) };
 }
 
-/// `ztk::wasm::run ?-in FRAME? ?-compute UNITS? FILE`, and
+/// `ztk::wasm::run ?-in FRAME? ?-compute UNITS? ?-interface {WIT PREFIX}?
+/// ?-sandbox BOOL? FILE`, the same with `-data BYTES` in place of the file, and
 /// `ztk::wasm::run -remote` for the module of `remote`, which runs in the
 /// sandbox.
 pub fn cmdRun(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    const usage = "ztk::wasm::run ?-in frame? ?-compute units? file";
+    const usage = "ztk::wasm::run ?-in frame? ?-compute units? ?-interface {{wit prefix}}? ?-sandbox boolean? file|-data bytes";
     var frame: ?[]const u8 = null;
     var compute: ?Value = null;
     var file: ?Value = null;
+    var data: ?Value = null;
+    var interfaces: std.ArrayListUnmanaged(Value) = .empty;
+    var is_sandbox = false;
     // The options come before or after the file, as the Zig API gives them.
     var i: usize = 1;
     while (i < argv.len) : (i += 1) {
@@ -208,9 +213,21 @@ pub fn cmdRun(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
             const n = try it.int(argv[i]);
             if (n <= 0) return it.fail("expected a positive count of compute units but got \"{s}\"", .{try it.str(argv[i])});
             compute = argv[i];
-        } else return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -in or -compute", .{o});
+        } else if (std.mem.eql(u8, o, "-data")) {
+            data = argv[i];
+        } else if (std.mem.eql(u8, o, "-sandbox")) {
+            const on = try it.str(argv[i]);
+            is_sandbox = options.parseBool(on) orelse return it.fail("expected boolean value but got \"{s}\"", .{on});
+        } else if (std.mem.eql(u8, o, "-interface")) {
+            const pair = try it.list(argv[i]);
+            if (pair.len != 2) return it.fail("expected the text of a WIT file and a command prefix for -interface", .{});
+            try interfaces.appendSlice(it.alloc(), pair);
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -in, -compute, -data, -interface, or -sandbox", .{o});
     }
-    const path = file orelse return it.wrongArgs(usage);
+    if ((file == null) == (data == null)) return it.wrongArgs(usage);
+    // The sandbox is the interpreter, so an app in a frame of a program has none.
+    if (is_sandbox and frame != null) return it.fail("-sandbox is for the whole interpreter: run the module in an interpreter of its own, and not with -in", .{});
+    const path = file orelse Value{ .str = "" };
     if (it.findCommand("ztk::wasm::start") == null) {
         for (scripts) |text| _ = try it.eval(text);
     }
@@ -222,6 +239,12 @@ pub fn cmdRun(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     }
     const ns = if (frame == null or std.mem.eql(u8, frame.?, ".")) "ztk::wasm" else try addApp(it, frame.?);
     if (compute) |c| _ = try it.callWords(&.{ .{ .str = "set" }, .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}::compute", .{ns}) }, c });
+    if (interfaces.items.len > 0) {
+        try interfaces.insertSlice(it.alloc(), 0, &.{ .{ .str = "lappend" }, .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}::interfaces", .{ns}) } });
+        _ = try it.callWords(interfaces.items);
+    }
+    if (is_sandbox) try sandbox(it);
+    if (data) |d| return it.callWords(&.{ .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}::boot", .{ns}) }, d });
     return it.callWords(&.{ .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}::start", .{ns}) }, path });
 }
 
