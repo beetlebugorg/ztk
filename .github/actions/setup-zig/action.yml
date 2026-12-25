@@ -9,6 +9,11 @@ inputs:
   use-cache:
     description: Keep the Zig cache between runs
     default: "true"
+  cache-scope:
+    description: >-
+      A name for a Zig cache of its own, for a job that builds code that
+      is not on main yet, such as the checks of the lander (ztk#2531)
+    default: ""
 runs:
   using: composite
   steps:
@@ -35,7 +40,7 @@ runs:
     - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
       with:
         version: ${{ inputs.version }}
-        use-cache: ${{ inputs.use-cache }}
+        use-cache: ${{ inputs.use-cache == 'true' && inputs.cache-scope == '' }}
         cache-key: ${{ steps.cpu.outputs.key }}
     # The global cache of zig gets its own folder. Zig 0.17.0 stops with a
     # general protection fault (a segfault on Windows) when the global and
@@ -51,12 +56,20 @@ runs:
         echo "ZIG_GLOBAL_CACHE_DIR=$GITHUB_WORKSPACE/.zig-global-cache" >> "$GITHUB_ENV"
     # With use-cache "false" no cache is restored or saved: the release
     # builds from the source alone.
+    #
+    # A job of a workflow on main saves its cache for each branch, and
+    # other jobs on main restore it. A job with a cache-scope builds code
+    # that is not on main yet, so it saves under zg-SCOPE-, a key that no
+    # job without that scope restores, and the cache of mlugg/setup-zig
+    # stays off for it. It still may read the cache of main.
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       if: inputs.use-cache == 'true'
       with:
         path: .zig-global-cache
-        key: zg-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ steps.cpu.outputs.key }}-${{ hashFiles('build.zig.zon') }}
-        restore-keys: zg-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ steps.cpu.outputs.key }}-
+        key: zg-${{ inputs.cache-scope != '' && format('{0}-', inputs.cache-scope) || '' }}${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ steps.cpu.outputs.key }}-${{ hashFiles('build.zig.zon') }}
+        restore-keys: |
+          zg-${{ inputs.cache-scope != '' && format('{0}-', inputs.cache-scope) || '' }}${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ steps.cpu.outputs.key }}-
+          zg-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ steps.cpu.outputs.key }}-
     # Fetch each package of build.zig.zon before the first build. Zig 0.17.0
     # stops with a general protection fault (a segfault on Windows) when its
     # build runner fetches a package in the middle of a build: it reads the

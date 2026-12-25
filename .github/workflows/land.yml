@@ -96,6 +96,8 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          # It builds the code of the branches: a cache of its own (ztk#2531).
+          cache-scope: land
       - name: Install tclsh and glslc
         run: |
           grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update -qq
@@ -212,6 +214,8 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
+          # It builds the code of the branches: a cache of its own (ztk#2531).
+          cache-scope: land
       - name: Install tclsh and glslc
         run: |
           grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update -qq
