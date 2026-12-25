@@ -151,7 +151,7 @@ desk        src/tests/tray.zig
 desk        src/dragimage.zig src/dropline.zig src/library/dialogs.tcl
 desk        src/library/xmfbox.tcl
 
-a11y        src/a11y.zig src/tests/a11y.zig
+a11y        src/a11y.zig src/a11ytext.zig src/tests/a11y.zig
 
 mobile      src/native/ src/osk/ src/platform/android/ src/platform/ios/
 mobile      src/platform/apple/ src/platform/android.zig
