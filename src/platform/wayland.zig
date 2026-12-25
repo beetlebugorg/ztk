@@ -238,6 +238,8 @@ const Pop = struct {
     frame_cb: u32 = 0,
     bufs: [3]?*Buf = .{ null, null, null },
     atlas: Atlas,
+    /// The title of a toplevel, for the screen readers.
+    title: atspi.Title = .{},
 };
 
 /// An offer of data from another client: its MIME type of text, if any.
@@ -369,8 +371,7 @@ pub const Wayland = struct {
     access_hook: ?plat.AccessTree = null,
     a11y_watch: bool = false,
     /// The title of the main window, for the screen readers.
-    title: [255]u8 = undefined,
-    title_len: usize = 0,
+    title: atspi.Title = .{},
     /// True while a surface of the app has the keyboard.
     has_keyboard: bool = false,
     /// The tray icons (StatusNotifierItem), after the first `trayCreate`.
@@ -675,6 +676,7 @@ pub const Wayland = struct {
         .attention = vAttention,
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
+        .accessChanged = vAccessChanged,
         .announce = vAnnounce,
         .hotkeyAdd = vHotkeyAdd,
         .hotkeyRemove = vHotkeyRemove,
@@ -776,7 +778,7 @@ pub const Wayland = struct {
             .{ .fd = w.conn.fd, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = w.wake_ui[0], .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = -1, .events = linux.POLL.IN, .revents = 0 },
-            .{ .fd = if (w.a11y) |b| b.conn.fd else -1, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (w.a11y) |b| b.pollFd() else -1, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = -1, .events = linux.POLL.IN, .revents = 0 },
         };
         // The session bus, when the backend reads its SettingChanged signals.
@@ -796,7 +798,8 @@ pub const Wayland = struct {
         if (pfd[3].fd >= 0 and pfd[3].revents != 0) if (w.a11y) |b| {
             // The press of a screen reader has no serial of an input. A menu
             // that it posts asks for no grab: with the serial of an old key,
-            // the compositor closes the menu at once.
+            // the compositor closes the menu at once. So a click into another
+            // program does not close the menu, and that is on purpose.
             const serial = @atomicRmw(u32, &w.press_serial, .Xchg, 0, .acq_rel);
             defer _ = @cmpxchgStrong(u32, &w.press_serial, 0, serial, .acq_rel, .acquire);
             b.onReadable();
@@ -1269,6 +1272,7 @@ pub const Wayland = struct {
     fn vDestroyWindow(ptr: *anyopaque, win: *Window) void {
         const w = self(ptr);
         if (popOf(win)) |p| return w.destroyPopup(p);
+        if (w.a11y) |b| b.closed(win);
         w.lock.lock();
         if (w.window == win) w.window = null;
         w.lock.unlock();
@@ -1313,10 +1317,8 @@ pub const Wayland = struct {
         while (end > 0 and end < title.len and title[end] & 0xc0 == 0x80) end -= 1;
         const top = if (popOf(win)) |p| (if (p.top) p.popup else return) else w.toplevel;
         w.req(top, 2, .{wire.Str{ .s = title[0..end] }});
-        if (top == w.toplevel) {
-            @memcpy(w.title[0..end], title[0..end]);
-            w.title_len = end;
-        }
+        (if (popOf(win)) |p| &p.title else &w.title).set(title[0..end]);
+        if (w.a11y) |b| b.changed(win);
         w.flush();
     }
 
@@ -1549,6 +1551,9 @@ pub const Wayland = struct {
             const left = @max(w.repeat_at_us - nowUs(), 0);
             limit = if (limit) |l| @min(l, left) else left;
         }
+        if (w.a11y) |b| if (b.leftUs()) |left| {
+            limit = if (limit) |l| @min(l, left) else left;
+        };
         w.flush();
         const ms: i32 = if (limit) |l| @intCast(@min(@divFloor(l +| 999, 1000), std.math.maxInt(i32))) else -1;
         _ = w.readWait(ms) catch w.lost();
@@ -1569,9 +1574,11 @@ pub const Wayland = struct {
         // A read that does not block gets events that wait on the socket.
         _ = w.readWait(0) catch w.lost();
         w.dispatchMain();
+        if (w.a11y) |b| b.update();
         w.runRepeat();
         w.lock.lock();
         defer w.lock.unlock();
+        if (w.a11y) |b| b.sawEvents(w.events.items);
         try out.appendSlice(gpa, w.events.items);
         w.events.clearRetainingCapacity();
     }
@@ -1967,7 +1974,7 @@ pub const Wayland = struct {
                 const win = w.topOfSurface(a.uint()) orelse return;
                 w.key_win = if (win == w.window) null else win;
                 w.push(.{ .focus = .{ .window = win, .focused = true } });
-                if (win == w.window) if (w.a11y) |b| b.activate(win, true);
+                if (w.a11y) |b| b.activate(win, true);
             },
             2 => {
                 w.repeat_key = null;
@@ -1978,7 +1985,7 @@ pub const Wayland = struct {
                 _ = a.uint();
                 const win = w.topOfSurface(a.uint()) orelse return;
                 w.push(.{ .focus = .{ .window = win, .focused = false } });
-                if (win == w.window) if (w.a11y) |b| b.activate(win, false);
+                if (w.a11y) |b| b.activate(win, false);
             },
             3 => {
                 const serial = a.uint();
@@ -2878,6 +2885,10 @@ pub const Wayland = struct {
         if (w.a11y) |b| b.focus(win, id);
     }
 
+    fn vAccessChanged(ptr: *anyopaque, win: *Window) void {
+        if (self(ptr).a11y) |b| b.changed(win);
+    }
+
     fn vAnnounce(ptr: *anyopaque, win: *Window, text: []const u8, politeness: plat.Politeness) void {
         const w = self(ptr);
         if (w.a11y) |b| b.announce(win, text, politeness);
@@ -2904,19 +2915,21 @@ pub const Wayland = struct {
         };
     }
 
-    fn a11yTitle(ctx: *anyopaque, _: *Window) []const u8 {
+    fn a11yTitle(ctx: *anyopaque, win: *Window) []const u8 {
         const w: *Wayland = @ptrCast(@alignCast(ctx));
-        return w.title[0..w.title_len];
+        return (if (popOf(win)) |p| &p.title else &w.title).text();
     }
 
     fn a11yActive(ctx: *anyopaque) ?*Window {
         const w: *Wayland = @ptrCast(@alignCast(ctx));
-        return if (w.has_keyboard) w.window else null;
+        return if (w.has_keyboard) w.key_win orelse w.window else null;
     }
 
     fn a11yWindows(ctx: *anyopaque, out: *std.ArrayListUnmanaged(*Window), gpa: std.mem.Allocator) void {
         const w: *Wayland = @ptrCast(@alignCast(ctx));
         if (w.window) |win| out.append(gpa, win) catch {};
+        // A popup is a part of its toplevel, whose tree has the menu.
+        for (w.pops.items) |p| if (p.top) out.append(gpa, p.win) catch {};
     }
 
     // ---- Tray icons ----
@@ -3555,6 +3568,7 @@ pub const Wayland = struct {
         p.* = .{ .owner = w, .win = win, .surface = surface, .xdg_surface = xs, .popup = xt, .top = true, .margin = .{}, .parent_margin = .{}, .atlas = Atlas.init(w.gpa) };
         win.impl = p;
         w.req(xt, 2, .{wire.Str{ .s = if (opts.title.len > 0) opts.title else "ztk" }});
+        p.title.set(if (opts.title.len > 0) opts.title else "ztk");
         p.csd.deco = try w.askDecorations(xt);
         if (w.viewporter != 0) {
             p.viewport = try w.new(I.viewport, .main, 0);
@@ -3589,6 +3603,7 @@ pub const Wayland = struct {
     }
 
     fn destroyPopup(w: *Wayland, p: *Pop) void {
+        if (p.top) if (w.a11y) |b| b.closed(p.win);
         w.lock.lock();
         for (w.pops.items, 0..) |x, i| if (x == p) {
             _ = w.pops.orderedRemove(i);

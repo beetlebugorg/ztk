@@ -120,6 +120,11 @@ fn data(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
 }
 
+/// The value for a screen reader (`a11y.rangeOf`).
+pub fn valueOf(w: *const Widget) f64 {
+    return data(w).value;
+}
+
 fn tracedVar(w: *const Widget) []const u8 {
     return data(w).var_name;
 }

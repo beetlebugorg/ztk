@@ -544,6 +544,23 @@ test "a11y: the lines of a drawn menu are nodes with a role, a state, and a pres
     try h.update();
     try t.expectEqualStrings("open", try h.eval("set ::ran"));
     try t.expect(!App.accessAct(h.app, win, open.id));
+    // A second press on the open entry of the bar closes its menu.
+    try t.expect(App.accessAct(h.app, win, file.id));
+    try t.expect(h.app.menu_root != null);
+    try t.expect(App.accessAct(h.app, win, file.id));
+    try t.expect(h.app.menu_root == null);
+    // An entry of the bar with no menu runs its command, also while the
+    // menu of another entry is open.
+    _ = try h.eval("set ::ran {}; .bar add command -label Help -command {lappend ::ran help}; update");
+    nodes.clearRetainingCapacity();
+    try a11y.collect(t.allocator, root, &nodes);
+    const help = try named(nodes.items, "Help");
+    try t.expectEqualStrings("menu item", help.role);
+    try t.expect(App.accessAct(h.app, win, help.id));
+    try t.expect(App.accessAct(h.app, win, file.id));
+    try t.expect(App.accessAct(h.app, win, help.id));
+    try t.expect(h.app.menu_root == null);
+    try t.expectEqualStrings("help help", try h.eval("set ::ran"));
     // A posted menu is a popup menu of the window.
     _ = try h.eval("tk_popup .bar.file 20 60; update");
     nodes.clearRetainingCapacity();
@@ -551,4 +568,62 @@ test "a11y: the lines of a drawn menu are nodes with a role, a state, and a pres
     const line = try named(nodes.items, "Open");
     try t.expectEqualStrings("popup menu", nodes.items[line.parent.?].role);
     _ = try h.eval(".bar.file unpost; update");
+}
+
+test "a11y: a toplevel of the class Dialog or with a master is a dialog, and a withdrawn one is hidden" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\toplevel .plain
+        \\toplevel .class -class Dialog
+        \\toplevel .master
+        \\wm transient .master .
+        \\toplevel .gone
+        \\wm withdraw .gone
+        \\update
+    );
+    const cases = [_]struct { []const u8, bool, bool }{
+        .{ ".", false, false },      .{ ".plain", false, false }, .{ ".class", true, false },
+        .{ ".master", true, false }, .{ ".gone", false, true },
+    };
+    for (cases) |c| {
+        const n = a11y.windowNode(h.app.find(c[0]).?);
+        try t.expectEqualStrings("window", n.role);
+        try t.expectEqual(c[1], n.dialog);
+        try t.expectEqual(c[2], n.hidden);
+    }
+}
+
+test "a11y: a scale, a progress bar, and a spinbox have a number with its ends" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\scale .s -from 0 -to 50 -resolution 5
+        \\.s set 20
+        \\ttk::scale .ts -from 10 -to 0 -value 4
+        \\ttk::progressbar .p -maximum 200 -value 30
+        \\ttk::progressbar .busy -mode indeterminate
+        \\spinbox .n -from 1 -to 9 -increment 2
+        \\.n set 3
+        \\ttk::spinbox .w -values {red green blue}
+        \\.w set green
+        \\spinbox .bad -from 1 -to 9
+        \\.bad delete 0 end
+        \\button .b
+        \\update
+    );
+    const cases = [_]struct { []const u8, ?[4]f64 }{
+        .{ ".s", .{ 20, 0, 50, 5 } }, .{ ".ts", .{ 4, 0, 10, 0 } }, .{ ".p", .{ 30, 0, 200, 0 } },
+        .{ ".busy", null },           .{ ".n", .{ 3, 1, 9, 2 } },   .{ ".w", .{ 1, 0, 2, 1 } },
+        .{ ".bad", null },            .{ ".b", null },
+    };
+    for (cases) |c| {
+        errdefer std.debug.print("the widget {s}\n", .{c[0]});
+        const r = a11y.rangeOf(h.app.find(c[0]).?);
+        if (c[1]) |want| {
+            try t.expectEqual(want, .{ r.?.now, r.?.min, r.?.max, r.?.step });
+        } else try t.expect(r == null);
+    }
 }

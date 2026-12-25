@@ -267,8 +267,7 @@ pub fn set(app: *App, w: ?*Widget) void {
     if (o_live != null or n_live != null) transition(app, o_live, false, n_live, true);
     if (w) |n| {
         if (n.alive() and f.current == n) {
-            // The screen readers of the system follow the focus.
-            if (n.alive()) if (app.winOf(n.toplevel())) |win| app.platform.accessFocus(win, @import("a11y.zig").idOf(n.path));
+            tellReader(app, n);
         }
     }
 }
@@ -294,6 +293,13 @@ pub fn embeddedTop(top: *Widget, focused: bool) void {
         f.current = target;
     };
     windowFocus(top.app, top, focused);
+}
+
+/// The screen readers of the system follow the focus: to `w`, when a
+/// binding of the change left the focus there.
+fn tellReader(app: *App, w: *Widget) void {
+    if (!w.alive() or app.focus.current != w or !app.focus.window_focused) return;
+    if (app.winOf(w.toplevel())) |win| app.platform.accessFocus(win, @import("a11y.zig").idOf(w.path));
 }
 
 /// The window of a toplevel gains or loses the keyboard.
@@ -326,6 +332,7 @@ pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void 
         markStyle(top);
         mark(target, true);
         transition(app, if (was) c else null, false, target, queued);
+        tellReader(app, target);
         return;
     };
     // The loss of a window after the gain of another one changes nothing.
@@ -341,6 +348,7 @@ pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void 
             mark(c, true);
         }
         transition(app, null, false, target, queued);
+        tellReader(app, target);
     } else {
         if (f.current) |c| {
             mark(c, false);

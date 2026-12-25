@@ -36,6 +36,6 @@ The X11 client has no menus outside the window, no input method, no tray, and no
 
 ## Accessibility
 
-On Wayland a screen reader such as Orca reads the widgets of each window ([Screen readers](features.md#screen-readers)). It cannot edit the text of an entry or move a scale, and the place of a widget is in the coordinates of its window, because Wayland gives no place of a window on the screen. On X11 a screen reader does not see the widgets.
+A screen reader such as Orca reads the widgets of each window ([Screen readers](features.md#screen-readers)). It cannot edit the text of an entry or move a scale, and the place of a widget is in the coordinates of its window, because Wayland gives no place of a window on the screen. The place is the same on X11.
 
 The [macOS](../macos/README.md) section has the native backend of the Mac, and the [Windows](../windows/README.md) section has the backend of Windows.
