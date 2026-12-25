@@ -1804,6 +1804,36 @@ fn isElfLib(b: []const u8, abi: []const u8) bool {
     return machine == (if (std.mem.eql(u8, abi, "x86_64")) @as(u16, 62) else 183);
 }
 
+/// Keeps the first entry of each name. A file can come twice, as the main
+/// script and in a folder that holds it (`ztk bundle -o A.apk main.tcl .`),
+/// and Android refuses an APK with a name twice (#2591).
+fn dropTwice(a: std.mem.Allocator, list: *std.ArrayList(apk_zip.Entry)) !void {
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
+    defer seen.deinit(a);
+    var kept: usize = 0;
+    for (list.items) |e| {
+        if ((try seen.getOrPut(a, e.name)).found_existing) continue;
+        list.items[kept] = e;
+        kept += 1;
+    }
+    list.shrinkRetainingCapacity(kept);
+}
+
+test "bundle: an APK has each file once, also the main script in a folder that is given (#2591)" {
+    const a = std.testing.allocator;
+    var list: std.ArrayList(apk_zip.Entry) = .empty;
+    defer list.deinit(a);
+    try list.appendSlice(a, &.{
+        .{ .name = "assets/app/main.tcl", .data = "first" },
+        .{ .name = "assets/app/a.tcl", .data = "a" },
+        .{ .name = "assets/app/main.tcl", .data = "second" },
+    });
+    try dropTwice(a, &list);
+    try std.testing.expectEqual(2, list.items.len);
+    try std.testing.expectEqualStrings("first", list.items[0].data);
+    try std.testing.expectEqualStrings("assets/app/a.tcl", list.items[1].name);
+}
+
 /// Adds the file `src`, or each file below the folder `src`, to `list`
 /// under the zip path `dest`.
 fn addTree(io: Io, a: std.mem.Allocator, src: []const u8, dest: []const u8, list: *std.ArrayList(apk_zip.Entry)) !void {
@@ -1922,6 +1952,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
         const dest = if (n.len == 0) "assets/app" else try std.fmt.allocPrint(a, "assets/app/{s}", .{n});
         try addTree(io, a, f, dest, &entries);
     }
+    try dropTwice(a, &entries);
     const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}", .{ names[0], o.allow, o.tcl.version(), o.limits, if (o.background_audio) "background=audio\n" else "", if (ext_files.len > 0) "ext=1\n" else "" });
     // The list of the files of assets/app, one path on each line: the
     // asset manager of Android lists no subfolder, so the runtime copies
