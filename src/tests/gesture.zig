@@ -1097,3 +1097,67 @@ test "gesture: two fingers hold two buttons at the same time, and a cancel ends 
     try h.update();
     try t.expectEqualStrings("a-down a-up@40,30 a", try h.eval("set log"));
 }
+
+test "gesture: a finger number that comes back while the release of its hold still runs is a new finger" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\set log {}
+        \\foreach n {a b c} x {10 110 210} {
+        \\    button .$n -text $n -command [list lappend log $n]
+        \\    place .$n -x $x -y 10 -width 80 -height 60
+        \\    bind .$n <ButtonPress-1> [list lappend log $n-down]
+        \\    bind .$n <ButtonRelease-1> [list lappend log $n-up]
+        \\}
+        \\bind .b <ButtonRelease-1> {lappend log b-up; if {![info exists in]} {set in 1; after 300 {set woke 1}; vwait woke; unset in; lappend log woke}}
+        \\update
+    );
+    h.head.touch(h.win, 0, .began, 50, 40);
+    h.head.touch(h.win, 1, .began, 150, 40);
+    h.head.touch(h.win, 1, .ended, 150, 40);
+    h.head.touch(h.win, 1, .began, 250, 40);
+    h.head.touch(h.win, 1, .ended, 250, 40);
+    try h.update();
+    h.head.touch(h.win, 0, .ended, 50, 40);
+    try h.update();
+    try t.expectEqualStrings("a-down b-down b-up c-down c-up c woke b a-up a", try h.eval("set log"));
+}
+
+test "gesture: a finger that rests on a button of the view that scrolls presses nothing, and one beside the view does" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\set log {}
+        \\text .t -width 10 -height 10 -state disabled; place .t -x 0 -y 0 -width 300 -height 250
+        \\button .bar -text Mark -command {lappend log mark}; place .bar -x 10 -y 255 -width 100 -height 40
+        \\.t configure -state normal
+        \\for {set i 0} {$i < 60} {incr i} {.t insert end "row $i "; button .t.b$i -text "Delete $i" -command [list lappend log delete-$i]; .t window create end -window .t.b$i; .t insert end \n}
+        \\.t configure -state disabled
+        \\update
+    );
+    const x: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("expr {[winfo x .t.b3] + 20}"), 10));
+    const y: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("expr {[winfo y .t.b3] + 8}"), 10));
+    h.head.touch(h.win, 0, .began, 280, 200);
+    for (1..6) |i| {
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 0, .moved, 280, 200 - 8 * @as(f32, @floatFromInt(i)));
+    }
+    try h.update();
+    try t.expectEqual(.pan, h.app.dispatch.gesture.mode);
+    h.head.touch(h.win, 1, .began, x, y);
+    h.head.now_us += 100_000;
+    h.head.touch(h.win, 1, .ended, x, y);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval("set log"));
+    // The button below the view does not move: a finger can press it.
+    h.head.touch(h.win, 2, .began, 50, 270);
+    h.head.now_us += 100_000;
+    h.head.touch(h.win, 2, .ended, 50, 270);
+    h.head.touch(h.win, 0, .ended, 280, 160);
+    try h.update();
+    try t.expectEqualStrings("mark", try h.eval("set log"));
+}

@@ -536,15 +536,29 @@ fn hold(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
     const w = @import("grab.zig").redirect(app, dispatch.widgetAt(top, num.pxFloor(t.x), num.pxFloor(t.y)));
     if (!w.alive() or !isControl(app, w) or lens_mod.takes(w)) return;
     if (w == s.under or w == s.target or w == s.lens or dispatch.held(app, w)) return;
+    // A hand that rests on the view that scrolls presses nothing in it:
+    // the control moves under the finger. A control beside the view, as
+    // a button of a toolbar, can be held.
+    if (s.mode == .pan) if (s.target) |view| {
+        var x: ?*Widget = w;
+        while (x) |p| : (x = p.parent) if (p == view) return;
+    };
     _ = dispatch.holdBegin(app, t.id, w, top, t.x, t.y, t.time_ms);
 }
 
-/// True when the widget has a binding of its own for the press or the
-/// release of button 1.
+/// True when a tag of the widget, less its class and `all`, has a binding
+/// for the press or the release of button 1.
 fn bindsPress(app: *App, w: *Widget) bool {
-    for ([_]bind.EventType{ .button_press, .button_release }) |kind| {
-        const ev: bind.WidgetEvent = .{ .type = kind, .widget = w, .button = 1 };
-        if (app.bindings.match(w.path, &ev) != null) return true;
+    var buf: [4][]const u8 = undefined;
+    for (bind.tagsOf(w, &buf)) |tag| {
+        // The class has a press for each button, and `all` is for each widget.
+        if (std.mem.eql(u8, tag, "all") or std.mem.eql(u8, tag, w.tk_class)) continue;
+        // A press on the toplevel is for each widget in it too.
+        if (!std.mem.eql(u8, tag, w.path) and std.mem.eql(u8, tag, w.toplevel().path)) continue;
+        for ([_]bind.EventType{ .button_press, .button_release }) |kind| {
+            const ev: bind.WidgetEvent = .{ .type = kind, .widget = w, .button = 1 };
+            if (app.bindings.match(tag, &ev) != null) return true;
+        }
     }
     return false;
 }

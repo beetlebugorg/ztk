@@ -88,8 +88,10 @@ pub const State = struct {
     /// A finger after the first one on a control: the control has the
     /// press of button 1 of this finger until the finger ends, as the
     /// widget of a press has the pointer of a mouse. `inside` is true
-    /// while the finger is over the control.
-    pub const Hold = struct { id: u32 = 0, widget: ?*Widget = null, top: ?*Widget = null, inside: bool = false, last: [2]f32 = .{ 0, 0 } };
+    /// while the finger is over the control. `ending` is true while the
+    /// release of the finger runs: the script of the release can wait, and
+    /// a new finger with the same number is then not this hold.
+    pub const Hold = struct { id: u32 = 0, widget: ?*Widget = null, top: ?*Widget = null, inside: bool = false, ending: bool = false, last: [2]f32 = .{ 0, 0 } };
 
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
@@ -269,7 +271,7 @@ fn holdEvent(app: *App, kind: bind.EventType, h: *const State.Hold, x: f32, y: f
 
 /// The hold with the finger `id`, or null.
 pub fn holdOf(app: *App, id: u32) ?*State.Hold {
-    for (&app.dispatch.holds) |*h| if (h.widget != null and h.id == id) return h;
+    for (&app.dispatch.holds) |*h| if (h.widget != null and !h.ending and h.id == id) return h;
     return null;
 }
 
@@ -280,8 +282,8 @@ pub fn held(app: *App, w: *const Widget) bool {
 }
 
 /// A finger after the first one comes down on the control `w` of `top`:
-/// the control gets Enter and the press of button 1. False when ten
-/// fingers hold controls already.
+/// the control gets Enter and the press of button 1. False when nine
+/// such fingers hold controls already.
 pub fn holdBegin(app: *App, id: u32, w: *Widget, top: *Widget, x: f32, y: f32, time_ms: u32) bool {
     const slot = for (&app.dispatch.holds) |*h| {
         if (h.widget == null) break h;
@@ -321,11 +323,13 @@ pub fn holdEnd(app: *App, id: u32, x: f32, y: f32, time_ms: u32) void {
     const w = h.widget.?;
     const mods: event.Mods = .{ .button1 = true };
     setPressed(w, false);
+    // The slot stays taken while the release runs, so `forget` still
+    // finds it, and no finger with the same number is this hold.
+    h.ending = true;
     holdEvent(app, .button_release, h, x, y, mods, time_ms);
-    const now = holdOf(app, id) orelse return;
-    const was = now.*;
-    now.* = .{};
-    if (!w.alive()) return;
+    const was = h.*;
+    h.* = .{};
+    if (was.widget != w or !w.alive()) return;
     setHover(app, w, false);
     if (was.inside) holdEvent(app, .leave, &was, x, y, .{}, time_ms);
 }
