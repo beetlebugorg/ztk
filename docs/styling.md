@@ -28,10 +28,11 @@ ztk::class .go add big
 | `:hover`, `:active`, `:focus`, `:disabled`, `:checked`, `:read-only`, `:invalid`, `:indeterminate`, `:placeholder-shown`, `:scrolling` | The states of the widget. |
 | `:focus-visible` | The widget has the focus and shows it: the last input before the focus was a key, or the widget takes typed text. See [The focus ring](#the-focus-ring). |
 | `:default` | A button with `-default active`, of Tk or of ttk: the default button of a dialog. The themes draw it as `Button.primary`. |
+| `:scheme(dark)`, `:scheme(light)` | The color scheme that the window of the widget shows. `:root:scheme(dark) { --bg: #101418; }` sets a variable for the dark scheme with no `@media` block. |
 | `:state(user1)`, `:state(!hover)` | Any state flag of Tk, and its negation. |
 | `::indicator`, `::thumb`, `::trough`, `::slider`, `::tooltip`, `::placeholder` | A part of a widget. Each widget page names its parts. |
 | `--name` and `var(--name)` | Variables. They inherit down the tree. The variables of one declaration can have up to 65,536 tokens in all: a longer value is not valid, and gives a line in `ztk::style diagnostics`. |
-| `@media (prefers-color-scheme: dark)` | The dark scheme. |
+| `@media (prefers-color-scheme: dark)` | The dark scheme. It is the scheme of the window of the widget ([`ztk::style scheme PATH`](commands/style.md#a-window-with-a-scheme-of-its-own)). |
 | `@media (max-width: 600px)`, `(min-width: 601px)` | The width of the toplevel of the widget, in logical pixels. A resize of the window applies the rules again. Only `px` is a unit. |
 | `@media (pointer: coarse)`, `(pointer: fine)` | A touch screen (`tk touchscreen`), or a mouse. |
 | `@media … { @media … { } }` | Both conditions. Blocks can be 32 levels deep. A deeper block is left out, with a line in `ztk::style diagnostics`. |
@@ -88,6 +89,8 @@ The border, the corners (`border-radius`), and the children of the widget draw o
 
 The modern theme sets the variables `--bg`, `--fg`, `--muted`, `--accent`, `--accent-fg`, `--accent-hover`, `--border`, `--field-bg`, `--radius`, and `--shadow`. Set them on `:root` to change the colors of each widget at once.
 
+[`ztk::style get`](commands/style.md#the-value-of-a-property) gives a script the value of a property or a variable for a widget, so a canvas can draw with the colors of the stylesheet: `ztk::style get .chart --accent`.
+
 ## The order of the rules
 
 From the lowest to the highest:
@@ -135,6 +138,7 @@ ttk::style theme use classic  ;# the same for the ttk names
 ztk::style themes             ;# ember modern classic pixel mono phosphor blueprint deck
 ztk::style scheme             ;# light or dark
 ztk::style scheme dark        ;# set it; system follows the system again
+ztk::style scheme . light     ;# the scheme of one window and the windows below it
 ztk::style system             ;# scheme light contrast more transparency no-preference ...
 ```
 
