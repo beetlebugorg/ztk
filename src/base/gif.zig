@@ -438,7 +438,7 @@ pub fn decodePpm(gpa: std.mem.Allocator, bytes: []const u8) PpmError!Image {
     const avail = bytes.len - pos;
     // The size of the samples, checked before the limit, as Tk reads the
     // file before it fails for memory.
-    const need = std.math.mul(usize, @intCast(hd.width), @intCast(hd.height)) catch std.math.maxInt(usize);
+    const need = std.math.mul(u64, @intCast(hd.width), @intCast(hd.height)) catch std.math.maxInt(u64);
     if (need > avail / (chans * per)) return error.PpmShort;
     if (hd.width > 16384 or hd.height > 16384) return error.PpmLarge;
     const w: u32 = @intCast(hd.width);

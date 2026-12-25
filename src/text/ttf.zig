@@ -65,6 +65,14 @@ fn be32(d: []const u8, o: usize) Err!u32 {
     return std.mem.readInt(u32, d[o..][0..4], .big);
 }
 
+/// The offset `base + more` in the table `d`. A sum past the end of the
+/// table is an error here, so it cannot wrap where usize has 32 bits, and
+/// a small number added to the result cannot wrap either.
+fn within(d: []const u8, base: usize, more: u64) Err!usize {
+    if (base > d.len or more > d.len - base) return error.BadFont;
+    return base + @as(usize, @intCast(more));
+}
+
 fn u8at(d: []const u8, o: usize) Err!u8 {
     if (o >= d.len) return error.BadFont;
     return d[o];
@@ -372,7 +380,7 @@ pub const Face = struct {
         var dir: usize = 0;
         if (version == 0x74746366) { // ttcf
             if (index >= try be32(data, 8)) return error.BadFont;
-            dir = try be32(data, 12 + @as(usize, index) * 4);
+            dir = try within(data, 0, try be32(data, try within(data, 12, @as(u64, index) * 4)));
             version = try be32(data, dir);
         } else if (index != 0) return error.BadFont;
         if (version == 0x4f54544f) return error.Unsupported; // OTTO
@@ -524,7 +532,7 @@ pub const Face = struct {
     fn lookupGlyph(f: *const Face, cp: u21) Err!u32 {
         const c = f.cmap;
         if (f.cmap_format == 12) {
-            const groups = try be32(c, 12);
+            const groups = @min(try be32(c, 12), c.len / 12);
             var lo: usize = 0;
             var hi: usize = groups;
             while (lo < hi) {
@@ -579,7 +587,7 @@ pub const Face = struct {
                 var t = ltype;
                 if (t == 7) {
                     t = try be16(g, sub + 2);
-                    sub += try be32(g, sub + 4);
+                    sub = try within(g, sub, try be32(g, sub + 4));
                 }
                 if (t != 4 or try be16(g, sub) != 1) continue;
                 if (f.lig_count == max_ligs) return;
@@ -697,17 +705,17 @@ pub const Face = struct {
             }
         }
         const rec = best orelse return null;
-        const array: usize = try be32(c, rec);
+        const array = try within(c, 0, try be32(c, rec));
         const subs = @min(try be32(c, rec + 8), 4096);
         var k: usize = 0;
         while (k < subs) : (k += 1) {
             const e = array + k * 8;
             const first = try be16(c, e);
             if (glyph < first or glyph > try be16(c, e + 2)) continue;
-            const sub: usize = array + try be32(c, e + 4);
+            const sub = try within(c, array, try be32(c, e + 4));
             const index_format = try be16(c, sub);
             const image_format = try be16(c, sub + 2);
-            const images: usize = try be32(c, sub + 4);
+            const images = try within(f.cbdt, 0, try be32(c, sub + 4));
             const n: usize = glyph - first;
             var at: usize = undefined;
             var big: ?usize = null;
@@ -715,16 +723,16 @@ pub const Face = struct {
                 1 => {
                     const a: usize = try be32(c, sub + 8 + n * 4);
                     if (a == try be32(c, sub + 12 + n * 4)) return null;
-                    at = images + a;
+                    at = try within(f.cbdt, images, a);
                 },
                 2 => {
-                    at = images + n * @as(usize, try be32(c, sub + 8));
+                    at = try within(f.cbdt, images, n * @as(u64, try be32(c, sub + 8)));
                     big = sub + 12;
                 },
                 3 => {
                     const a: usize = try be16(c, sub + 8 + n * 2);
                     if (a == try be16(c, sub + 10 + n * 2)) return null;
-                    at = images + a;
+                    at = try within(f.cbdt, images, a);
                 },
                 else => return null,
             }
@@ -741,7 +749,7 @@ pub const Face = struct {
             const x: i8 = @bitCast(try u8at(metrics.table, metrics.at + 2));
             const y: i8 = @bitCast(try u8at(metrics.table, metrics.at + 3));
             const len: usize = try be32(d, len_at);
-            if (len_at + 4 + len > d.len) return error.BadFont;
+            if (len > d.len - len_at - 4) return error.BadFont;
             return .{ .png = d[len_at + 4 ..][0..len], .ppem = ppem, .x = x, .y = @as(i16, y) - height };
         }
         return null;
@@ -761,7 +769,7 @@ pub const Face = struct {
         var ppem: u16 = 0;
         var i: usize = 0;
         while (i < count) : (i += 1) {
-            const off: usize = try be32(s, 8 + i * 4);
+            const off = try within(s, 0, try be32(s, 8 + i * 4));
             const p = try be16(s, off);
             const better = if (ppem == 0) true else if (ppem < want) p > ppem else p >= want and p < ppem;
             if (better) {
@@ -776,7 +784,7 @@ pub const Face = struct {
             if (g >= f.glyph_count) return null;
             const a: usize = try be32(s, strike + 4 + g * 4);
             const b: usize = try be32(s, strike + 8 + g * 4);
-            if (b < a or strike + b > s.len) return error.BadFont;
+            if (b < a or b > s.len - strike) return error.BadFont;
             if (b - a <= 8) return null;
             const rec = s[strike + a .. strike + b];
             const tag = rec[4..8];
@@ -821,7 +829,7 @@ pub const Face = struct {
                 var t = ltype;
                 if (t == 9) {
                     t = try be16(g, sub + 2);
-                    sub += try be32(g, sub + 4);
+                    sub = try within(g, sub, try be32(g, sub + 4));
                 }
                 if (t != 4 and t != 6) continue;
                 if (try be16(g, sub) != 1) continue;
@@ -852,7 +860,7 @@ pub const Face = struct {
         const class: usize = try be16(g, mark_array + 2 + mi * 4);
         if (class >= classes) return error.BadFont;
         const mark_anchor = try anchorAt(g, mark_array + try be16(g, mark_array + 4 + mi * 4));
-        const base_off: usize = try be16(g, base_array + 2 + (bi * classes + class) * 2);
+        const base_off: usize = try be16(g, try within(g, base_array + 2, (@as(u64, bi) * classes + class) * 2));
         // A base with no anchor for this class.
         if (base_off == 0) return null;
         const base_anchor = try anchorAt(g, base_array + base_off);
@@ -936,7 +944,7 @@ pub const Face = struct {
                 var t = ltype;
                 if (t == 9) {
                     t = try be16(g, sub + 2);
-                    sub += try be32(g, sub + 4);
+                    sub = try within(g, sub, try be32(g, sub + 4));
                 }
                 if (t != 2) continue;
                 if (f.kern_count == max_kern) return;
@@ -1058,7 +1066,7 @@ pub const Face = struct {
             const c1 = try classOf(g, cd1, left);
             const c2 = try classOf(g, cd2, right);
             if (c1 >= n1 or c2 >= n2) return error.BadFont;
-            const rec = sub + 16 + (@as(usize, c1) * n2 + c2) * (s1 + s2);
+            const rec = try within(g, sub + 16, (@as(u64, c1) * n2 + c2) * (s1 + s2));
             return .{ rec, fmt1 };
         }
         return error.BadFont;

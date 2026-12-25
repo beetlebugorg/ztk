@@ -153,6 +153,8 @@ fn pngs(s: *Set) !void {
     try s.add(.picture, .any, "png-no-palette", try pngOf(a, &ihdr(4, 1, 8, 3, 0), null, "\x01\x02\x03\x04\x05", "\x00\x00\x01\x02\xff"));
     try s.add(.picture, .any, "png-odd-palette", try pngOf(a, &ihdr(4, 1, 8, 3, 0), "\x01\x02\x03\x04", null, "\x00\x00\x01\x02\xff"));
     try s.add(.picture, .bad, "png-bad-crc", try s.patched(good, 29, "\x00\x00\x00\x00"));
+    try s.add(.picture, .bad, "png-chunk-4G", try s.patched(good, 33, "\xff\xff\xff\xff"));
+    try s.add(.picture, .bad, "png-chunk-2G", try s.patched(good, 33, "\x7f\xff\xff\xff"));
     {
         // Two headers: the second one is larger than the data.
         var out: List = .empty;
@@ -211,8 +213,9 @@ fn ppms(s: *Set) !void {
     try s.add(.picture, .ok, "ppm-right", "P6\n2 1\n255\nabcdef");
     try s.add(.picture, .ok, "ppm-gray-16", "P5\n1 1\n65535\nab");
     const bad = [_][]const u8{
-        "P6\n2 2\n255\nabcdef", "P6\n-2 2\n255\nabcdef",  "P6\n0 2\n255\n",
-        "P6\n2 1\n0\nabcdef",   "P6\n2 1\n70000\nabcdef", "P5\n100000 100000\n255\n",
+        "P6\n2 2\n255\nabcdef",       "P6\n-2 2\n255\nabcdef",                           "P6\n0 2\n255\n",
+        "P6\n2 1\n0\nabcdef",         "P6\n2 1\n70000\nabcdef",                          "P6\n999999999999999999 999999999999999999\n255\n",
+        "P6\n4294967297 1\n255\nabc", "P6\n99999999999999999999999999 1\n255\nabcdefgh", "P5\n100000 100000\n255\n",
     };
     for (bad, 0..) |b, i| try s.add(.picture, .bad, try std.fmt.allocPrint(a, "ppm-bad-{d}", .{i}), b);
     try s.add(.picture, .bad, "ppm-comment", try std.mem.concat(a, u8, &.{ "P6\n#", try repeat(a, "x", 100000) }));
@@ -463,6 +466,9 @@ fn fonts(s: *Set) !void {
     var c = right;
     c.cmap = try cmap4(a, &.{ .{ 0, 0xffff, 0, 0xfffe }, .{ 0xffff, 0xffff, 1, 0 } });
     try s.add(.font, .any, "font-cmap-range-out", try c.file(a));
+    // One group of format 12 over each code, and a count that lies.
+    c.cmap = "\x00\x00\x00\x01\x00\x03\x00\x0a\x00\x00\x00\x0c" ++ "\x00\x0c\x00\x00\x00\x00\x00\x1c\x00\x00\x00\x00\xff\xff\xff\xff" ++ "\x00\x00\x00\x00\xff\xff\xff\xff\xff\xff\xff\xf0";
+    try s.add(.font, .any, "font-cmap-12", try c.file(a));
     // A collection whose fonts are the collection.
     try s.add(.font, .bad, "font-ttc-self", try std.mem.concat(a, u8, &.{ "ttcf\x00\x01\x00\x00\xff\xff\xff\xff", try repeat(a, "\x00", 64) }));
     try s.add(.font, .bad, "font-ttc-out", "ttcf\x00\x01\x00\x00\x00\x00\x00\x02\xff\xff\xff\xff\xff\xff\xff\xff");
@@ -488,6 +494,22 @@ fn fonts(s: *Set) !void {
     @memset(&px, 200);
     const fine = try png.encode(a, .{ .width = 100, .height = 100, .pixels = &px });
     try sbix(s, right, "font-sbix-right", fine, null);
+    // On 32 bits, the offset of the strike and the end of the glyph wrap.
+    try sbix(s, right, "font-sbix-end-wraps", fine, 0xfffffffc);
+    // The same for the length of a PNG in CBDT: the sum with its place is
+    // small again.
+    var cblc: List = .empty;
+    try cblc.appendSlice(a, "\x00\x03\x00\x00\x00\x00\x00\x01" ++ "\x00\x00\x00\x38" ++ "\x00\x00\x00\x00" ++ "\x00\x00\x00\x01");
+    try cblc.appendSlice(a, &@as([28]u8, @splat(0)));
+    try cblc.appendSlice(a, "\x00\x01\x00\x01\x64\x64\x20\x01"); // glyph 1, 100 pixels
+    try cblc.appendSlice(a, "\x00\x01\x00\x01\x00\x00\x00\x08"); // the array: one subtable
+    try cblc.appendSlice(a, "\x00\x01\x00\x11" ++ "\x00\x00\x00\x04" ++ "\x00\x00\x00\x00" ++ "\x00\x00\x00\x09");
+    for ([_]struct { []const u8, u32 }{ .{ "font-cbdt-right", @intCast(fine.len) }, .{ "font-cbdt-length-wraps", 0xfffffff8 } }) |x| {
+        var f = right;
+        const cbdt = try std.mem.concat(a, u8, &.{ "\x00\x03\x00\x00" ++ "\x64\x64\x00\x64\x64", &be32(x[1]), fine });
+        f.more = try a.dupe(Table, &.{ .{ "CBLC", cblc.items }, .{ "CBDT", cbdt } });
+        try s.add(.font, .any, x[0], try f.file(a));
+    }
 }
 
 /// The font with an `sbix` table whose glyph 1 has the file `pic`. `end`

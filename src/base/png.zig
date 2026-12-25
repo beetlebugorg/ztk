@@ -127,7 +127,7 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
     while (pos + 12 <= bytes.len) {
         const len = std.mem.readInt(u32, bytes[pos..][0..4], .big);
         const kind = bytes[pos + 4 ..][0..4];
-        if (pos + 12 + @as(usize, len) > bytes.len) return error.Truncated;
+        if (len > bytes.len - pos - 12) return error.Truncated;
         const data = bytes[pos + 8 ..][0..len];
         var crc = std.hash.Crc32.init();
         crc.update(kind);
