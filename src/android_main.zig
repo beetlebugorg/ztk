@@ -20,6 +20,9 @@
 const std = @import("std");
 const ztk = @import("ztk");
 const ztcl = @import("ztcl");
+/// The native commands of a program (`androidRuntime` of build.zig), or
+/// none (src/web_ext_none.zig).
+const android_extensions = @import("android_extensions");
 const a = ztk.android_sys;
 const Android = ztk.android.Android;
 
@@ -278,6 +281,8 @@ fn run(s: *Android) !void {
     try it.setVar("argv", .{ .str = "" });
     try it.setVar("argc", .{ .int = 0 });
     try it.setVar("argv0", .{ .str = script_path });
+    // The commands of the program, before its first script, as on the web.
+    android_extensions.register(&it) catch |e| return report(&it, e);
     app.runScript(script_text) catch |e| return report(&it, e);
     app.run() catch |e| return report(&it, e);
 }

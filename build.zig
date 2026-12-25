@@ -1011,6 +1011,81 @@ pub const WasmOptions = struct {
     extensions: ?*std.Build.Module = null,
 };
 
+/// The base of an Android build: the target, the optimize mode, and the
+/// modules ztk and ztcl of a dependency on ztk made for an Android target.
+/// A package makes the module of its native commands with this `ztcl`, so
+/// that the commands take the same `*ztcl.Interp` as ztk
+/// (docs/platforms/android/develop.md, "Native commands of a Zig package").
+pub const Android = struct {
+    /// The builder of ztk: its own in this file, `dep.builder` in a
+    /// package that depends on ztk.
+    zb: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    ztk: *std.Build.Module,
+    ztcl: *std.Build.Module,
+};
+
+/// The base of an Android build, from `b.dependency("ztk", .{ .target =
+/// T, .optimize = O })` with T aarch64-linux-android or
+/// x86_64-linux-android.
+pub fn androidBase(dep: *std.Build.Dependency) Android {
+    const ztk = dep.module("ztk");
+    return .{
+        .zb = dep.builder,
+        .target = ztk.resolved_target.?,
+        .optimize = ztk.optimize.?,
+        .ztk = ztk,
+        .ztcl = ztk.import_table.get("ztcl").?,
+    };
+}
+
+pub const AndroidOptions = struct {
+    /// The module of the native commands of a package. Its root has
+    /// `pub fn register(it: *ztcl.Interp) !void`, which
+    /// src/android_main.zig calls after the App starts and before the
+    /// first script. Null: the runtime of `zig build android`.
+    extensions: ?*std.Build.Module = null,
+};
+
+/// libztk.so, the runtime of an Android app: src/android_main.zig with
+/// the native commands of `opts.extensions`. It needs the NDK in
+/// ANDROID_NDK_HOME.
+pub fn androidRuntime(b: *std.Build, android: Android, opts: AndroidOptions) *std.Build.Step.Compile {
+    const zb = android.zb;
+    const lib = b.addLibrary(.{
+        .name = "ztk",
+        .linkage = .dynamic,
+        .use_llvm = true,
+        .use_lld = true,
+        .root_module = b.createModule(.{
+            .root_source_file = zb.path("src/android_main.zig"),
+            .target = android.target,
+            .optimize = android.optimize,
+            // No debug info in a release: the DWARF of a build has the
+            // absolute paths of the sources on the host, so the bytes of the
+            // runtime and of each APK differed between hosts. A Debug build
+            // keeps it.
+            .strip = android.optimize != .debug,
+            .link_libc = true,
+            .imports = &.{
+                .{ .name = "ztcl", .module = android.ztcl },
+                .{ .name = "ztk", .module = android.ztk },
+                .{ .name = "android_extensions", .module = opts.extensions orelse b.createModule(.{ .root_source_file = zb.path("src/web_ext_none.zig") }) },
+            },
+        }),
+    });
+    androidLink(b, lib);
+    return lib;
+}
+
+/// Installs the runtime `lib` as lib/ztk/runtime/TRIPLE/libztk.so, where
+/// `ztk bundle --target TRIPLE` finds it, and where `--runner` can name it.
+pub fn installAndroid(b: *std.Build, android: Android, lib: *std.Build.Step.Compile) *std.Build.Step {
+    const triple = b.fmt("{s}-linux-android", .{@tagName(android.target.result.cpu.arch)});
+    return &b.addInstallArtifact(lib, .{ .dest_dir = .{ .override = .{ .custom = b.fmt("lib/ztk/runtime/{s}", .{triple}) } } }).step;
+}
+
 /// `ztk.wasm`: the core, the headless backend, and src/web.zig, with the
 /// native commands of `opts.extensions`.
 pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compile {
@@ -1149,30 +1224,8 @@ pub fn build(b: *std.Build) void {
     // (ztk#305). It needs the NDK in ANDROID_NDK_HOME.
     const android_step = b.step("android", "Build lib/ztk/runtime/TARGET/libztk.so, the runtime of an Android app (-Dtarget=aarch64-linux-android or x86_64-linux-android, with ANDROID_NDK_HOME)");
     if (target.result.abi.isAndroid()) {
-        const lib = b.addLibrary(.{
-            .name = "ztk",
-            .linkage = .dynamic,
-            .use_llvm = true,
-            .use_lld = true,
-            .root_module = b.createModule(.{
-                .root_source_file = b.path("src/android_main.zig"),
-                .target = target,
-                .optimize = optimize,
-                // No debug info in a release: the DWARF of a build has the
-                // absolute paths of the sources on the host, so the bytes of the
-                // runtime and of each APK differed between hosts. A Debug build
-                // keeps it.
-                .strip = optimize != .debug,
-                .link_libc = true,
-                .imports = &.{
-                    .{ .name = "ztcl", .module = main_ztk.ztcl },
-                    .{ .name = "ztk", .module = ztk },
-                },
-            }),
-        });
-        androidLink(b, lib);
-        const triple = b.fmt("{s}-linux-android", .{@tagName(target.result.cpu.arch)});
-        android_step.dependOn(&b.addInstallArtifact(lib, .{ .dest_dir = .{ .override = .{ .custom = b.fmt("lib/ztk/runtime/{s}", .{triple}) } } }).step);
+        const android: Android = .{ .zb = b, .target = target, .optimize = optimize, .ztk = ztk, .ztcl = main_ztk.ztcl };
+        android_step.dependOn(installAndroid(b, android, androidRuntime(b, android, .{})));
     } else {
         android_step.dependOn(&b.addFail("zig build android needs -Dtarget=aarch64-linux-android or -Dtarget=x86_64-linux-android").step);
     }
