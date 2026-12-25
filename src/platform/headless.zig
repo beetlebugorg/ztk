@@ -94,6 +94,9 @@ pub const Headless = struct {
     set_us: ?i64 = null,
     /// True: the clock is the clock of the system, and `wait` sleeps.
     real_clock: bool = false,
+    /// A test says here that the clock runs, while it still sets the time:
+    /// so two frames get the same microsecond (ztk#2588).
+    clock_runs: ?bool = null,
     /// The time between two frames of a window with `real_clock`: 60 Hz.
     frame_us: i64 = 16_667,
     /// The window fills a screen of one size, as in the direct backend:
@@ -421,6 +424,7 @@ pub const Headless = struct {
         .target = vTarget,
         .external_images = true,
         .setTimeUs = vSetTime,
+        .clockRuns = vClockRuns,
         .timerUs = vTimerUs,
         .setCursor = vSetCursor,
         .clipboardSet = vClipboardSet,
@@ -960,6 +964,11 @@ pub const Headless = struct {
     fn vSetTime(ptr: *anyopaque, us: i64) void {
         const h = self(ptr);
         h.set_us = us;
+    }
+
+    fn vClockRuns(ptr: *anyopaque) bool {
+        const h = self(ptr);
+        return h.clock_runs orelse (h.real_clock and h.set_us == null);
     }
 
     fn vTimerUs(ptr: *anyopaque) i64 {

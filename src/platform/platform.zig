@@ -900,6 +900,9 @@ pub const Platform = struct {
         target: *const fn (ptr: *anyopaque, w: *Window) Target,
         /// Sets the clock. Only a backend with a manual clock has it.
         setTimeUs: ?*const fn (ptr: *anyopaque, us: i64) void = null,
+        /// False when the clock stands until a script or a test moves it.
+        /// Null: the clock runs by itself.
+        clockRuns: ?*const fn (ptr: *anyopaque) bool = null,
         /// The clock of the timers of the loop, when it differs from
         /// `nowUs` after `setTimeUs` (ztk#2360). Null: the timers use
         /// `nowUs`.
@@ -1592,6 +1595,12 @@ pub const Platform = struct {
     }
     pub fn nowUs(p: Platform) i64 {
         return p.vtable.nowUs(p.ptr);
+    }
+    /// True when the clock runs by itself. With such a clock two frames
+    /// can still read the same microsecond.
+    pub fn clockRuns(p: Platform) bool {
+        const f = p.vtable.clockRuns orelse return true;
+        return f(p.ptr);
     }
     pub fn wait(p: Platform, timeout_us: ?i64) void {
         p.vtable.wait(p.ptr, timeout_us);

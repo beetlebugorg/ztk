@@ -2329,6 +2329,15 @@ pub const App = struct {
     /// bindings (`frame`).
     const max_relayouts = 4;
 
+    /// True when a frame at `now` comes after the one at `last`. A clock
+    /// that a test sets stands between two frames, and a frame at the
+    /// same time then asks for no next one, so it does not loop. A clock
+    /// that runs can give two frames the same microsecond, and the
+    /// second one is still a later frame (ztk#2588).
+    fn timeMoved(app: *App, now: i64, last: i64) bool {
+        return now != last or app.platform.clockRuns();
+    }
+
     pub fn frame(app: *App, top: *widget.Widget) !bool {
         app.enter();
         defer app.leave();
@@ -2355,7 +2364,7 @@ pub const App = struct {
             animating = true;
         }
         // A part that moved in the last frame paints again when the time moved on.
-        if (app.anim_more and now != app.anim_more_us) top.dirty.paint = true;
+        if (app.anim_more and app.timeMoved(now, app.anim_more_us)) top.dirty.paint = true;
         @import("titlebar.zig").sync(app, top);
         @import("lens.zig").sync(app, top);
         if (app.segments_pending) @import("segments.zig").sync(app);
@@ -2373,7 +2382,7 @@ pub const App = struct {
             // An animation in its delay draws nothing yet, but it still
             // asks for the next frame, so it starts when its delay ends
             // (ztk#2451).
-            if (animating and now != app.anim_requested_us) {
+            if (animating and app.timeMoved(now, app.anim_requested_us)) {
                 app.anim_requested_us = now;
                 app.requestFrame();
             }
@@ -2548,7 +2557,7 @@ pub const App = struct {
         // can start a transition after the tick above (ztk#938).
         if (anim.anyRunning(app)) animating = true;
         // The time must move on, so a frame at the same time (a manual clock) does not loop.
-        if ((animating or app.anim_more) and now != app.anim_requested_us) {
+        if ((animating or app.anim_more) and app.timeMoved(now, app.anim_requested_us)) {
             app.anim_requested_us = now;
             app.requestFrame();
         }
