@@ -106,6 +106,9 @@ namespace eval land {
     variable handoff ""
     variable events {}
     variable stop 0
+    # 1 when the last attempt was refused before its first check
+    # (land::landable): such a refusal does not end a pass.
+    variable early 0
     # The end of a full run with -limit, in clock seconds, or 0.
     variable deadline 0
     variable root [file dirname [file dirname [file normalize [info script]]]]
@@ -1048,7 +1051,10 @@ proc land::attemptRuns {items o mode} {
     # (ztk#2568).
     git fetch -q origin +refs/heads/main:refs/remotes/origin/main
     set why [landable $items [git rev-parse origin/main]]
-    if {$why ne ""} {return [dict replace $out result refuse index 0 message $why kind rebase]}
+    if {$why ne ""} {
+        set ::land::early 1
+        return [dict replace $out result refuse index 0 message $why kind rebase]
+    }
     for {set try 1} {$try <= $tries} {incr try} {
         if {[catch {prepare $wt $items} base opts]} {
             set ec [dict get $opts -errorcode]
@@ -1485,13 +1491,26 @@ proc land::publish {hdir} {
 }
 
 # The branches of the full run of a pass. -only fast runs none. The job
-# of a workflow (-handoff) takes one branch, never a stack: a stack with
+# of a workflow (-handoff) checks one branch, never a stack: a stack with
 # one bad branch ran for an hour, and was cut in halves that ran again.
-# The next pass takes the next branch.
+# The next pass checks the next branch. A branch that is refused before
+# its first check (land::landable) costs a second, so the job goes on to
+# the one after it: else such a refusal ended the pass, and no pass came
+# after it until a land or the schedule, an hour at times (2026-12-25).
 proc land::pickFull {full o} {
     if {[dict get $o only] eq "fast"} {return {}}
-    if {$::land::handoff ne ""} {return [lrange $full 0 0]}
     return $full
+}
+
+# Lands each branch of the full run, alone. A job of a workflow stops
+# after the first branch that had a check.
+proc land::fullRun {full o} {
+    foreach item [pickFull $full $o] {
+        set ::land::early 0
+        stack [list $item] $o
+        if {$::land::stop} return
+        if {$::land::handoff ne "" && !$::land::early} return
+    }
 }
 
 # Lands the refs: the branches of the fast path as one stack after a
@@ -1520,7 +1539,7 @@ proc land::many {refs o} {
         # stack does not land as one any more (ztk#2568). The fast lane
         # first, then the full branches.
         foreach item $quick {stack [list $item] $o build}
-        foreach item [pickFull $full $o] {stack [list $item] $o}
+        fullRun $full $o
     } finally {
         file delete -force $lock
     }
