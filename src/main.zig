@@ -681,6 +681,9 @@ fn mainHost(init: std.process.Init) !void {
     var thread_limits: ztcl.thread.Limits = .{};
     var allow_bits: u64 = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels) | @backingInt(ztcl.interp.Capability.clock);
     var root_dir: ?[]const u8 = null;
+    // The variables of a program of exec, from the key exec_env of the
+    // project of the app, or null for each variable (ztk#2477).
+    var exec_env: ?[]const u8 = null;
     // The DNS-SD types of a bundled app, for `Interp.hosts.services_allow`.
     var services_allow: []const []const u8 = &.{};
     _ = &services_allow;
@@ -904,6 +907,7 @@ fn mainHost(init: std.process.Init) !void {
         allow_bits = b.allow;
         webview = b.webview;
         hotkeys = b.hotkey;
+        exec_env = b.exec_env;
         rest = args[1..];
         // ztk.conf checked the line (`bundle.parseConf`).
         ztcl.limitflags.parseText(&thread_limits, b.limits) catch {};
@@ -1225,6 +1229,7 @@ fn mainHost(init: std.process.Init) !void {
         script = app.main;
         app_before = app.before;
         allow_bits = app.allow;
+        exec_env = app.exec_env;
         root_dir = app.root;
     }
     // The extensions of an app folder: its zip, mounted read only as the
@@ -1260,6 +1265,7 @@ fn mainHost(init: std.process.Init) !void {
         script = app.main;
         app_before = app.before;
         allow_bits = app.allow;
+        exec_env = app.exec_env;
         if (app.root) |r| root_dir = r;
     }
     if (mcp and !mcp_window) headless = true;
@@ -1378,6 +1384,11 @@ fn mainHost(init: std.process.Init) !void {
     // env, and the environment and the PATH of each program of exec.
     // The capability exec includes env (ztcl#1179).
     it.hosts.env = try envPairs(arena, init.environ_map);
+    // It goes in before `exec` does, as in a program of `ztcl build`.
+    if (comptime @hasField(@TypeOf(it.hosts.exec), "env_given")) if (exec_env) |names| {
+        it.hosts.exec.env = try ztcl.buildnative.listedEnv(arena, it.hosts.env, names);
+        it.hosts.exec.env_given = true;
+    };
     // `ztk run`: the capabilities of the project turn on after the
     // consent below; before it, only those of --allow.
     const granted = if (run_payload != null) allow_bits & run_given_allow else allow_bits;
