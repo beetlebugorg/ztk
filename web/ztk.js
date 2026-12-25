@@ -2258,6 +2258,30 @@ export async function start(firstCanvas, options = {}) {
     ex.ztk_screen(Math.round(-r.left / q), Math.round(-r.top / q), Math.round(innerWidth / q), Math.round(innerHeight / q));
   };
 
+  // The keyboard of a phone covers the foot of the page, and the page keeps
+  // its size: only the visual viewport gets lower. The part of the window
+  // below it is the keyboard of `tk insets` (ztk#2589). A page that a
+  // person zoomed in has a smaller visual viewport too, and no keyboard.
+  const view = window.visualViewport;
+  let covered = -1;
+  const keyboard = () => {
+    if (!view || !ex.ztk_keyboard_inset) return;
+    const r = canvas.getBoundingClientRect();
+    const q = shownK(r);
+    const zoomed = Math.abs((view.scale || 1) - 1) > 0.01;
+    const below = zoomed ? 0 : Math.min(r.height, r.bottom - (view.offsetTop + view.height));
+    const now = Math.max(0, Math.round(below / q));
+    if (now === covered) return;
+    covered = now;
+    ex.ztk_keyboard_inset(now);
+    wake();
+  };
+  if (view) {
+    view.addEventListener("resize", keyboard, { passive: true, signal });
+    view.addEventListener("scroll", keyboard, { passive: true, signal });
+    addEventListener("resize", keyboard, { passive: true, signal });
+  }
+
   let raf = 0;
   // A frame that can suspend, for a dialog in a binding. It gives -1 at
   // once while a call of the module waits: the wait draws the frames.

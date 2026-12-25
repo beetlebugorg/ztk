@@ -699,6 +699,15 @@ export fn ztk_resize(w: i32, h: i32, scale: f32) void {
     sizeWindow(win);
 }
 
+/// The height of the part of the window that the keyboard of a phone
+/// covers, in logical pixels, or 0: the `keyboard` of `tk insets`, with
+/// an `<<Insets>>` event when it changes (ztk#2589). The page takes it
+/// from its visual viewport (`web/ztk.js`).
+export fn ztk_keyboard_inset(height: i32) void {
+    const win = app.window orelse return;
+    head.insets(win, .{}, @max(height, 0));
+}
+
 /// A new scale of the page (devicePixelRatio) for the window, with its
 /// size kept.
 export fn ztk_scale(scale: f32) void {
