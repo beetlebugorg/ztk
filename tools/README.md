@@ -133,5 +133,5 @@ The first form runs in any Tcl. The second form needs the ztk that you built. A 
 
 ## Read more
 
-- [AGENTS.md](../AGENTS.md): the full command lines.
+- [AGENTS.md](../AGENTS.md) and [the page of the commands](../docs/dev/commands.md): the full command lines.
 - [Generated files](../docs/dev/generated.md), [the pictures of the docs](../docs/dev/pictures.md), [the site build](../docs/dev/fm-site.md), and [the release process](../docs/dev/release.md).
