@@ -178,6 +178,7 @@ fn deinitRoot(w: *widget.Widget) void {
         app.render.retarget(app_mod.App.idle_target);
     }
     if (app.window == win) app.window = null;
+    app.text_input.forgetWindow(win);
     app.platform.destroyWindow(win);
     w.data = null;
 }

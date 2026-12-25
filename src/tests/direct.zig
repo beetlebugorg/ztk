@@ -523,7 +523,10 @@ fn drawExternalIf(be: *direct.Direct, ui: *atlas_mod.Atlas, seen: *u32, shows: b
     var b = scene_mod.Builder.init(t.allocator, &frame.scene, 1);
     if (shows) try b.external(.{ .x = 0, .y = 0, .w = 480, .h = 800 }, 4, 480, 800, 1);
     try ui.takePatchesFor(t.allocator, &frame.patches, seen);
-    const target = be.platform().target(undefined);
+    // The fake backend reads only `guest` of the window.
+    var none: @import("../platform/platform.zig").Window = undefined;
+    none.guest = null;
+    const target = be.platform().target(&none);
     try target.draw(target.ctx, &frame);
 }
 

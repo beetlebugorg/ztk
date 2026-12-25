@@ -455,7 +455,7 @@ pub const Painter = struct {
 
     fn add(p: *Painter, q: scene.Quad) !void {
         if (!visibleClip(q.rect, p.xf.clip)) return;
-        try p.b.scene.quads.append(p.gpa, q);
+        try p.b.scene.quads.append(p.b.gpa, q);
     }
 
     /// A mask with its origin moved from canvas units, or from the
@@ -492,7 +492,7 @@ pub const Painter = struct {
         h.update(std.mem.asBytes(&m.w));
         h.update(std.mem.asBytes(&m.h));
         const key = h.final();
-        const atlas = &p.w.app.atlas;
+        const atlas = p.w.app.atlas;
         const place = atlas.imageAt(key) orelse blk: {
             const px = try p.gpa.alloc(u8, @as(usize, m.w) * m.h * 4);
             defer p.gpa.free(px);
@@ -568,7 +568,7 @@ pub const Painter = struct {
         h.update(std.mem.asBytes(&ph.width));
         h.update(std.mem.asBytes(&ph.height));
         const key = h.final();
-        const atlas = &p.w.app.atlas;
+        const atlas = p.w.app.atlas;
         const place = atlas.imageAt(key) orelse
             ((try atlas.image(key, ph.width, ph.height, ph.pixels[0 .. @as(usize, ph.width) * ph.height * 4])) orelse return false);
         // A tile is -size in the space of the paint, or the photo in
@@ -1106,7 +1106,7 @@ pub const Painter = struct {
             h.update(std.mem.sliceAsBytes(&s.color));
         }
         const key = h.final();
-        const atlas = &p.w.app.atlas;
+        const atlas = p.w.app.atlas;
         if (atlas.imageAt(key)) |uv| return uv;
         var px: [ramp_texels * 4]u8 = undefined;
         for (0..ramp_texels) |i| {
@@ -1540,7 +1540,7 @@ pub const Painter = struct {
     /// The pixels go in the page once for each key. False when the page
     /// cannot hold the image: the caller draws the runs of boxes.
     fn pixImage(p: *Painter, key: u64, wd: u32, ht: u32, density: u8, src: PixSrc, o: [2]f64) !bool {
-        const atlas = &p.w.app.atlas;
+        const atlas = p.w.app.atlas;
         if (wd == 0 or ht == 0) return true;
         const s: f32 = @as(f32, @floatCast(p.xf.s)) / @as(f32, @floatFromInt(density));
         const rect = [4]f32{ @round(p.xf.x(o[0])), @round(p.xf.y(o[1])), @as(f32, @floatFromInt(wd)) * s, @as(f32, @floatFromInt(ht)) * s };
@@ -1729,7 +1729,7 @@ pub const Painter = struct {
             const saved = p.b.clip;
             defer p.b.clip = saved;
             p.b.clip = p.xf.clip;
-            break :blk try p.b.textTurned(&p.w.app.atlas, run, o.x, o.y, scene.Builder.turnOf(t.cs, -t.sn), color);
+            break :blk try p.b.textTurned(p.w.app.atlas, run, o.x, o.y, scene.Builder.turnOf(t.cs, -t.sn), color);
         };
         if (!turned) for (run.glyphs) |g| {
             var font = run.font;
@@ -1955,11 +1955,11 @@ pub const Painter = struct {
                 const one = if (run.parts.len > 0) &run.parts[k].run else run;
                 const c1 = if (run.parts.len > 0) spanColor(w, it, col, tc.looks[run.parts[k].look]) orelse continue else color;
                 if (scale == p.b.scale) {
-                    try p.b.text(&app.atlas, one, bx, by, c1);
+                    try p.b.text(app.atlas, one, bx, by, c1);
                 } else {
                     // At a zoom the run is laid out at the device size, and
                     // it goes on whole device pixels.
-                    try p.b.textDevice(&app.atlas, one, @round(p.xf.x(lx)), @round(p.xf.y(pen)), c1);
+                    try p.b.textDevice(app.atlas, one, @round(p.xf.x(lx)), @round(p.xf.y(pen)), c1);
                 }
             }
             if (col.fill_mask) |m| try p.stippleGlyphs(glyphs_at, p.deviceMask(m));

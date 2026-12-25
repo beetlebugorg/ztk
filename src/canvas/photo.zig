@@ -113,7 +113,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     }
     var full: @import("../render/renderer.zig").Image = .{ .width = wd, .height = ht, .pixels = try gpa.alloc(u8, @as(usize, wd) * ht * 4) };
     defer gpa.free(full.pixels);
-    @import("../render/cpu.zig").render(&sc, &app.atlas, &full);
+    @import("../render/cpu.zig").render(&sc, app.atlas, &full);
     // The subsample and the zoom.
     // As in Tk 9.1, the size is the whole part of the size times the
     // zoom over the subsample, and an empty size leaves the photo as is.

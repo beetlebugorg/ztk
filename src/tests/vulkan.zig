@@ -534,7 +534,7 @@ test "vulkan: the demo scene equals the CPU renderer" {
     defer h.deinit();
     try h.loadFile("examples/demo.tcl");
     try h.update();
-    try compare(v, "demo-start", h.app.lastScene(), &h.app.atlas);
+    try compare(v, "demo-start", h.app.lastScene(), h.app.atlas);
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
@@ -1099,14 +1099,14 @@ test "vulkan: each side and corner of a border is drawn at the scales 1 to 2, on
         const s = h.app.lastScene();
         var cpu_img = try newImage(s.width, s.height);
         defer t.allocator.free(cpu_img.pixels);
-        cpu.render(s, &h.app.atlas, &cpu_img);
+        cpu.render(s, h.app.atlas, &cpu_img);
         var gpu_img: ?r.Image = null;
         defer if (gpu_img) |g| t.allocator.free(g.pixels);
         if (v) |vv| {
             const target = try vv.createOffscreen(s.width, s.height);
             defer vv.destroyTarget(target);
             vv.setTarget(target);
-            try vv.draw(s, &h.app.atlas);
+            try vv.draw(s, h.app.atlas);
             gpu_img = try newImage(s.width, s.height);
             try vv.readPixels(target, &gpu_img.?);
         }
@@ -1149,7 +1149,7 @@ test "vulkan: hovers that draw only the damage keep each border" {
         v.setTarget(target);
         var part = try newImage(w, ht);
         defer t.allocator.free(part.pixels);
-        try v.draw(s, &h.app.atlas);
+        try v.draw(s, h.app.atlas);
         try v.readPixels(target, &part);
         // The pointer goes over each widget, then away.
         for (border_widgets ++ border_widgets ++ [_][]const u8{""}) |wn| {
@@ -1161,13 +1161,13 @@ test "vulkan: hovers that draw only the damage keep each border" {
             _ = try h.eval(script);
             try h.update();
             s = h.app.lastScene();
-            try v.draw(s, &h.app.atlas);
+            try v.draw(s, h.app.atlas);
             if (v.damage != null) try v.readDamage(target, &part) else try v.readPixels(target, &part);
         }
         target.history.forget();
         var full = try newImage(w, ht);
         defer t.allocator.free(full.pixels);
-        try v.draw(s, &h.app.atlas);
+        try v.draw(s, h.app.atlas);
         try v.readPixels(target, &full);
         var differ: usize = 0;
         var i: usize = 0;

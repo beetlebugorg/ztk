@@ -1,0 +1,3 @@
+<!-- area: Platforms -->
+- **A child app with `-use` draws on the canvas of its host**: a program that a host loads into one of its frames, for example with `safe::loadTk p -use [winfo id .f]`, has no window of the system anymore. ztk paints it as a group in the picture of the host, clipped to the frame, with its own focus, menus, and animations. It works on systems with one window for each app, such as a phone or the web, and screen readers find its widgets.
+- **The limits of `interp limit` hold in the events of a child app**: a loop with no end in a binding, a button, or a timer of the child stopped the whole program. Now the child gets the error of its limit, and the host goes on.

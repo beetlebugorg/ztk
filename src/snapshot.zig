@@ -135,6 +135,7 @@ fn snapshotBase64(it: *ztcl.Interp, path: []const u8, format: Format) ztcl.Error
     const app = App.of(it);
     if (app.lookup(path) == null) return @import("options.zig").badWindow(it, path);
     try app.flush();
+    @import("guest.zig").ownPicture(app);
     // The render thread can still have the frame of the flush: wait for
     // it, so the last frame is complete.
     app.flushRender();
@@ -214,13 +215,13 @@ fn drawFrame(app: *App, frame: *const scene_mod.Frame, out: *Image) ztcl.Error!v
     // The pixels of the textures that the program draws itself.
     try app.atlas.ext.readTextures(app.gpa);
     defer app.atlas.ext.freeRead(app.gpa);
-    if (frame.anims.items.len == 0) return cpu.render(&frame.scene, &app.atlas, out);
+    if (frame.anims.items.len == 0) return cpu.render(&frame.scene, app.atlas, out);
     const quads = try app.gpa.dupe(scene_mod.Quad, frame.scene.quads.items);
     defer app.gpa.free(quads);
     _ = scene_mod.animsInto(frame, quads, app.platform.nowUs());
     var copy = frame.scene;
     copy.quads = .fromOwnedSlice(quads);
-    cpu.render(&copy, &app.atlas, out);
+    cpu.render(&copy, app.atlas, out);
 }
 
 /// Draws the last frame of each live popup of the menus of `top` over
@@ -242,6 +243,8 @@ fn drawEmbedded(it: *ztcl.Interp, app: *App, top: *widget.Widget, img: Image, sc
             if (c.toplevel() != top) continue;
             const inner = embed.topIn(c) orelse continue;
             if (!inner.mapped) continue;
+            // The scene of the host has a guest already.
+            if (inner.app.guest != null and inner == inner.app.root) continue;
             const ia = inner.app;
             if (ia != app) {
                 try ia.flush();

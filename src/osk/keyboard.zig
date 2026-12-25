@@ -786,10 +786,18 @@ fn hideNow(app: *App) void {
 /// A text widget of `win` got the focus (`on`) or no widget has it:
 /// from `textinput.sync`.
 pub fn focus(app: *App, win: *plat.Window, on: bool, field: ?*Widget) void {
+    focusFor(app, win, on, field, if (field) |w| fieldOf(app, w) else .text);
+}
+
+fn focusFor(app: *App, win: *plat.Window, on: bool, field: ?*Widget, kind: Field) void {
+    // The host shows the keyboard of a guest, over the whole window.
+    if (@import("../guest.zig").containerOf(app)) |c| {
+        const host = c.app.winOf(c.toplevel()) orelse return;
+        return focusFor(c.app, host, on, c, kind);
+    }
     if (on) {
         if (!enabled(app)) return;
         const s = &app.osk;
-        const kind = if (field) |w| fieldOf(app, w) else .text;
         // A person can go to another page, such as the signs. The next
         // time that the keyboard opens it has the first page of the field
         // again, and so has the next field: who ends a text with a sign does

@@ -138,8 +138,8 @@ pub const Recording = struct {
             .mesh => |x| {
                 const d = delta(x.origin, b.origin());
                 scratch.clear();
-                try scratch.verts.appendSlice(b.gpa, r.verts.items[x.verts.first..][0..x.verts.len]);
-                try scratch.indices.appendSlice(b.gpa, r.indices.items[x.indices.first..][0..x.indices.len]);
+                try scratch.verts.appendSlice(b.recordGpa(), r.verts.items[x.verts.first..][0..x.verts.len]);
+                try scratch.indices.appendSlice(b.recordGpa(), r.indices.items[x.indices.first..][0..x.indices.len]);
                 if (d[0] != 0 or d[1] != 0) for (scratch.verts.items) |*v| {
                     v.x += @floatCast(d[0]);
                     v.y += @floatCast(d[1]);

@@ -7,7 +7,14 @@
 
 const std = @import("std");
 
-pub const Point = struct { x: i32 = 0, y: i32 = 0 };
+pub const Point = struct {
+    x: i32 = 0,
+    y: i32 = 0,
+
+    pub fn offset(p: Point, dx: i32, dy: i32) Point {
+        return .{ .x = p.x +| dx, .y = p.y +| dy };
+    }
+};
 
 pub const Size = struct { w: i32 = 0, h: i32 = 0 };
 

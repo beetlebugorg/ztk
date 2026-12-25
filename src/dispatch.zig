@@ -698,6 +698,21 @@ fn countEvent(app: *App, ev: *WidgetEvent) void {
     c.* = .{ .win = ev.widget.serial, .detail = detail, .x = ev.root_x, .y = ev.root_y, .time_ms = ev.time_ms, .count = ev.count, .any = any };
 }
 
+/// True when a button is down after the release of `button`: the mods of
+/// the release have the buttons before it.
+pub fn buttonsLeft(m: event.Mods, button: u8) bool {
+    var rest = m;
+    switch (button) {
+        1 => rest.button1 = false,
+        2 => rest.button2 = false,
+        3 => rest.button3 = false,
+        4 => rest.button4 = false,
+        5 => rest.button5 = false,
+        else => {},
+    }
+    return buttonsDown(rest);
+}
+
 fn buttonsDown(m: event.Mods) bool {
     return m.button1 or m.button2 or m.button3 or m.button4 or m.button5;
 }

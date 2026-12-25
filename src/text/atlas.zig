@@ -69,11 +69,11 @@ pub const AtlasGlyph = struct {
 
 /// A glyph image: its font, its glyph, its offset in quarter pixels in x
 /// and y, and its turn in 1/4096 of a full turn (0 for a level glyph).
-const Key = struct { font: *const Font, glyph: u16, sub: u2, sub_y: u2 = 0, turn: u16 = 0 };
+const Key = struct { owner: u32, font: *const Font, glyph: u16, sub: u2, sub_y: u2 = 0, turn: u16 = 0 };
 
 /// The image of an outline of a picture (`draw.Picture.addGlyph`): its
 /// id, its size in quarter pixels, and its offset in quarter pixels in x.
-const OutlineKey = struct { id: u64, size: u32, sub: u2 };
+const OutlineKey = struct { owner: u32, id: u64, size: u32, sub: u2 };
 
 /// Zeroes the rows of PIXELS (ROW bytes each) from `zeroed.*` up to
 /// TO, at most to the end of the page.
@@ -142,11 +142,19 @@ pub const Atlas = struct {
     /// largest image page was full. The frame writes a line about them.
     images_dropped: u32 = 0,
     images: ImagePage = .{},
+    /// The app that paints, in each key of the page: 0, or the number of a
+    /// guest (`guest.zig`). Two apps can give one key to two images.
+    owner: u32 = 0,
     ext: Externals = .{},
     /// The options of the rasterizer for the glyphs of the page.
     glyphs: fontrender.Glyphs = .{},
 
     const Shelf = struct { y: u32, h: u32, x: u32, used: u32 };
+
+    fn ownKey(a: *const Atlas, key: u64) u64 {
+        if (a.owner == 0) return key;
+        return std.hash.Wyhash.hash(a.owner, std.mem.asBytes(&key));
+    }
 
     pub fn init(gpa: std.mem.Allocator) Atlas {
         return .{ .gpa = gpa };
@@ -170,7 +178,7 @@ pub const Atlas = struct {
     /// keeps the place of an image that is gone.
     pub fn image(a: *Atlas, key: u64, width: u32, height: u32, rgba: []const u8) !?[4]f32 {
         const before = a.images.restarts;
-        const uv = try a.images.putPart(a.gpa, key, width, height, rgba, .{ 0, 0, width, height }, !a.image_restarted);
+        const uv = try a.images.putPart(a.gpa, a.ownKey(key), width, height, rgba, .{ 0, 0, width, height }, !a.image_restarted);
         if (a.images.restarts != before) {
             a.restarted = true;
             a.image_restarted = true;
@@ -184,7 +192,7 @@ pub const Atlas = struct {
     /// sample at the edge of a tile reads the next tile.
     pub fn imagePart(a: *Atlas, key: u64, width: u32, height: u32, rgba: []const u8, part: [4]u32) !?[4]f32 {
         const before = a.images.restarts;
-        const uv = try a.images.putPart(a.gpa, key, width, height, rgba, part, !a.image_restarted);
+        const uv = try a.images.putPart(a.gpa, a.ownKey(key), width, height, rgba, part, !a.image_restarted);
         if (a.images.restarts != before) {
             a.restarted = true;
             a.image_restarted = true;
@@ -195,14 +203,14 @@ pub const Atlas = struct {
     /// The place of the image `key` in the image page, or null when the
     /// page does not have it.
     pub fn imageAt(a: *const Atlas, key: u64) ?[4]f32 {
-        return a.images.map.get(key);
+        return a.images.map.get(a.ownKey(key));
     }
 
     /// Keeps `key` as an image with no texels, for an image that cannot be
     /// decoded: `imageAt` then gives a width of 0, and the next frame does
     /// not decode it again. It goes when the image page starts again.
     pub fn noImage(a: *Atlas, key: u64) error{OutOfMemory}!void {
-        try a.images.map.put(a.gpa, key, .{ 0, 0, 0, 0 });
+        try a.images.map.put(a.gpa, a.ownKey(key), .{ 0, 0, 0, 0 });
     }
 
     /// Rows of 1024 texels of RGBA, 4 bytes each, or empty with no image.
@@ -285,7 +293,7 @@ pub const Atlas = struct {
 
     /// The image of a glyph. `sub` is the quarter-pixel x offset, 0..3.
     pub fn get(a: *Atlas, font: *Font, glyph: u16, sub: u2) !AtlasGlyph {
-        const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub };
+        const key: Key = .{ .owner = a.owner, .font = font.base orelse font, .glyph = glyph, .sub = sub };
         if (a.map.get(key)) |g| return a.touch(g);
         const sub_x = @as(f32, @floatFromInt(sub)) * 0.25;
         const bm = try glyphBitmapWith(a.gpa, font, glyph, sub_x, a.glyphs);
@@ -302,7 +310,7 @@ pub const Atlas = struct {
     /// goes along the direction (cos, -sin) of the turn. A font of the
     /// system has no outline to turn: error.NoOutline.
     pub fn getTurned(a: *Atlas, font: *Font, glyph: u16, sub_x: u2, sub_y: u2, turn: u16) !AtlasGlyph {
-        const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub_x, .sub_y = sub_y, .turn = turn % turn_steps };
+        const key: Key = .{ .owner = a.owner, .font = font.base orelse font, .glyph = glyph, .sub = sub_x, .sub_y = sub_y, .turn = turn % turn_steps };
         if (a.map.get(key)) |g| return a.touch(g);
         if (font.system != null) return error.NoOutline;
         const o = try glyphOutline(a.gpa, font, glyph);
@@ -336,7 +344,7 @@ pub const Atlas = struct {
     /// contour) at `size4` quarter pixels, moved right by `sub` quarter
     /// pixels. `id` names the outline for each size.
     pub fn getOutline(a: *Atlas, id: u64, size4: u32, sub: u2, pts: []const f32, ends: []const u16) !AtlasGlyph {
-        const key: OutlineKey = .{ .id = id, .size = size4, .sub = sub };
+        const key: OutlineKey = .{ .owner = a.owner, .id = id, .size = size4, .sub = sub };
         if (a.outlines.get(key)) |g| return a.touch(g);
         const n = pts.len / 2;
         const points = try a.gpa.alloc(ttf.Point, n);
@@ -858,7 +866,7 @@ test "atlas: the image page grows when one paint fills it two times, and its cop
 /// test does not read.
 fn putSquare(a: *Atlas, glyph: u16, n: u32, bytes: []u8) !AtlasGlyph {
     const font: *const Font = @ptrFromInt(0x1000);
-    return a.put(.{ .font = font, .glyph = glyph, .sub = 0 }, .{ .width = n, .height = n, .left = 0, .top = 0, .pixels = bytes[0 .. n * n] });
+    return a.put(.{ .font = font, .glyph = glyph, .sub = 0, .owner = 0 }, .{ .width = n, .height = n, .left = 0, .top = 0, .pixels = bytes[0 .. n * n] });
 }
 
 test "atlas: a glyph taller or wider than the page has no place, also after a restart" {
@@ -876,7 +884,7 @@ test "atlas: a glyph taller or wider than the page has no place, also after a re
     for ([_][2]u32{ .{ 8, side }, .{ 8, side + 40 }, .{ side, 8 } }) |d| {
         a.beginPaint();
         const bm: raster.Bitmap = .{ .width = d[0], .height = d[1], .left = 0, .top = 0, .pixels = bytes[0 .. d[0] * d[1]] };
-        try std.testing.expectError(error.AtlasFull, a.put(.{ .font = font, .glyph = 99, .sub = 0 }, bm));
+        try std.testing.expectError(error.AtlasFull, a.put(.{ .font = font, .glyph = 99, .sub = 0, .owner = 0 }, bm));
     }
     // The page keeps its glyphs.
     try std.testing.expectEqual(restarts, a.restarts);
@@ -960,7 +968,7 @@ test "atlas: each new glyph and outline counts as one rasterization" {
 }
 
 fn squareKey(glyph: u16) Key {
-    return .{ .font = @ptrFromInt(0x1000), .glyph = glyph, .sub = 0 };
+    return .{ .font = @ptrFromInt(0x1000), .glyph = glyph, .sub = 0, .owner = 0 };
 }
 
 test "atlas: a full page drops the shelf used longest ago and keeps the glyphs of the paint (ztk#2385)" {

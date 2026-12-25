@@ -1577,7 +1577,7 @@ const Painter = struct {
             while (x < dst.x + dst.w) : (x += src.w) {
                 p.b.pushClip(.{ .x = x, .y = y, .w = src.w, .h = src.h });
                 defer p.b.popClip();
-                try label.drawImage(p.b, &app.atlas, ph, x - src.x, y - src.y, st.opacity, st.color);
+                try label.drawImage(p.b, app.atlas, ph, x - src.x, y - src.y, st.opacity, st.color);
             }
         }
     }

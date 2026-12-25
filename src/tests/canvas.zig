@@ -3569,7 +3569,7 @@ test "canvas: a shelf of the glyph page that no paint uses goes for a new glyph,
     defer h.deinit();
     // The glyphs of a label fill a shelf; the label goes, and the canvas
     // then needs a new glyph in a full page.
-    const a = &h.app.atlas;
+    const a = h.app.atlas;
     _ = try h.eval("label .l -text Hello -font {Helvetica 18}; pack .l; update");
     // The glyphs of the canvas go in a shelf of their own.
     a.shelf_y += a.shelf_h + 1;

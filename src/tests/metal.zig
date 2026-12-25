@@ -262,7 +262,7 @@ test "metal: the demo scene equals the CPU renderer" {
     defer h.deinit();
     try h.loadFile("examples/demo.tcl");
     try h.update();
-    try compare(v, "demo-start", h.app.lastScene(), &h.app.atlas);
+    try compare(v, "demo-start", h.app.lastScene(), h.app.atlas);
 }
 
 test "metal: image quads equal the CPU renderer" {
