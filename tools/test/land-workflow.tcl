@@ -165,7 +165,7 @@ check "full: the branch stays, in the file failed" [list [heads] [failedList]] [
 reset
 branch land/d-deep [list build.zig "// build\n"]
 lassign [land -full -watch -once] rc out
-check "deep: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths speed buckets site}]]]
+check "deep: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths lander speed buckets site}]]]
 check "deep: it lands" [onMain build.zig] 1
 # A quiet file selects no area: the checks that always run.
 branch land/e-quiet [list docs/dev/note.md "# note\n"]
@@ -175,7 +175,7 @@ check "quiet: it lands" [onMain docs/dev/note.md] 1
 # A deep file runs the full checks even with no -full, then fast-forwards.
 branch land/f-deepfast [list build.zig "// deepfast\n"]
 lassign [land -watch -once] rc out
-check "deep, no -full: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths speed buckets site}]]]
+check "deep, no -full: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths lander speed buckets site}]]]
 check "deep, no -full: it lands" [onMain build.zig] 1
 
 # 3. A failed check. In a full run, unit passes on main, so its failure
@@ -376,6 +376,22 @@ branch land/w-fast [list src/wf.zig "// wf\n"]
 lassign [land -watch -once] rc out
 check "hold: with no full in flight, the fast land lands" [onMain src/wf.zig] 1
 unset env(ZTK_LAND_FULL)
+
+# A host asks GitHub if a full check runs, and CI does not, as the order of
+# its jobs says it. ZTK_LAND_FULL above hides that question, so here a gh
+# answers it, with no fakes of the lander.
+proc inFlight {ci job} {
+    wfile $::tmp/gh2/gh "#!/bin/sh\ncase \"\$*\" in\n*'runs?per_page'*) echo 77;;\n*runs/77/jobs*) $job;;\nesac\n"
+    file attributes $::tmp/gh2/gh -permissions 0755
+    wfile $::tmp/ask.tcl "set argv0 ask\nsource [list $::wc/tools/land.tcl]\nputs \"<\[land::fullInFlight\]>\"\n"
+    set env [list PATH=$::tmp/gh2:$::env(PATH)]
+    if {$ci} {lappend env GITHUB_ACTIONS=true}
+    lindex [split [exec env -u GITHUB_ACTIONS -u ZTK_LAND_FAKE {*}$env [info nameofexecutable] $::tmp/ask.tcl] \n] end
+}
+check "in flight: a host sees the full check of CI" [inFlight 0 "echo 'Check the branches land/* (a full run)'"] <77>
+check "in flight: a publish job is no full check" [inFlight 0 "echo 'Push and comment (a full run)'"] <>
+check "in flight: with no answer the host waits" [inFlight 0 "exit 1"] <unknown>
+check "in flight: a job of CI does not ask" [inFlight 1 "echo 'Check the branches land/* (a full run)'"] <>
 
 # 9. A branch that merges main into itself: the lander asks for a rebase in
 # place of the merge, before any check (ztk#2568).

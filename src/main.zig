@@ -1515,6 +1515,7 @@ fn mainHost(init: std.process.Init) !void {
             .cursor_path = init.environ_map.get("XCURSOR_PATH"),
             .home = init.environ_map.get("HOME"),
             .bus_address = init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"),
+            .accessibility = if (init.environ_map.get("ZTK_ACCESSIBILITY")) |v| std.mem.eql(u8, v, "1") else false,
         }) catch |e| fail(err, "ztk: cannot use the X display: {s}\n", .{@errorName(e)});
         platform = xc.?.platform();
     } else if (ztk.wayland_enabled) {

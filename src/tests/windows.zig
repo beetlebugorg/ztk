@@ -1213,7 +1213,7 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
         fn tree(ctx: *anyopaque, _: *plat_.Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(plat_.AccessNode)) void {
             const f: *@This() = @ptrCast(@alignCast(ctx));
             out.append(gpa, .{ .id = 1, .role = "window", .name = "", .rect = .{ .w = 200, .h = 100 }, .parent = null }) catch return;
-            if (!f.short) out.append(gpa, .{ .id = 0x1_0000_0002, .role = "button", .name = "OK", .rect = .{ .x = 10, .y = 20, .w = 30, .h = 40 }, .parent = 0 }) catch return;
+            if (!f.short) out.append(gpa, .{ .id = 0x1_0000_0002, .role = "button", .name = "OK", .description = "Not connected", .rect = .{ .x = 10, .y = 20, .w = 30, .h = 40 }, .parent = 0 }) catch return;
             out.append(gpa, .{ .id = 3, .role = "check box", .name = "Wrap", .rect = .{ .x = 50, .y = 20, .w = 60, .h = 40 }, .parent = 0, .disabled = true, .selected = true, .focused = true }) catch return;
             out.append(gpa, .{ .id = 4, .role = "text field", .name = "", .rect = .{ .x = 10, .y = 70, .w = 100, .h = 20 }, .parent = 0 }) catch return;
         }
@@ -1269,6 +1269,17 @@ test "windows: the UI Automation provider gives the nodes of a window, their typ
     const button_name = try Fake.name(&button.simple);
     defer t.allocator.free(button_name);
     try t.expectEqualStrings("OK", button_name);
+    // The description is the full description, and a node with none gives no text.
+    var full: uia.VARIANT = .{};
+    try t.expectEqual(@as(i32, 0), button.simple.vtbl.GetPropertyValue(&button.simple, uia.prop.full_description, &full));
+    try t.expectEqual(@as(u16, 8), full.vt);
+    defer Ole.SysFreeString(full.val.bstr);
+    const full_text = try std.unicode.utf16LeToUtf8Alloc(t.allocator, std.mem.sliceTo(full.val.bstr.?, 0));
+    defer t.allocator.free(full_text);
+    try t.expectEqualStrings("Not connected", full_text);
+    var no_text: uia.VARIANT = .{};
+    try t.expectEqual(@as(i32, 0), root.simple.vtbl.GetPropertyValue(&root.simple, uia.prop.full_description, &no_text));
+    try t.expectEqual(@as(u16, 0), no_text.vt);
     try t.expectEqual(@as(i32, 50000), try Fake.int(&button.simple, uia.prop.control_type));
     try t.expectEqual(@as(i32, -1), try Fake.int(&button.simple, uia.prop.is_enabled));
     try t.expectEqual(@as(i32, 0), try Fake.int(&button.simple, uia.prop.has_keyboard_focus));

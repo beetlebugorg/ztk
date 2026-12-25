@@ -645,7 +645,7 @@ pub const App = struct {
         // The callbacks of the backend go through the hub to the app of the window.
         if (app.hub_owned) {
             app.platform.setLiveResize(.{ .ctx = app.hub, .call = Hub.liveResize, .tick = Hub.liveTick });
-            app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .act = Hub.accessAct, .value = Hub.accessValue, .set_value = Hub.accessSetValue });
+            app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .root = Hub.accessRoot, .act = Hub.accessAct, .value = Hub.accessValue, .set_value = Hub.accessSetValue });
             app.platform.setDropTest(.{ .ctx = app.hub, .call = Hub.dropTest });
         }
         return app;
@@ -688,6 +688,13 @@ pub const App = struct {
         @import("a11y.zig").collect(gpa, top, out) catch out.clearRetainingCapacity();
     }
 
+    /// The function `root` of `setAccessTree`: the node of the window `w`.
+    pub fn accessRoot(ctx: *anyopaque, w: *platform_mod.Window) ?platform_mod.AccessNode {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        const top = app.topOfWindow(w) orelse return null;
+        return @import("a11y.zig").windowNode(top);
+    }
+
     /// The function of `setDropTest`: the types of the drop target at a
     /// point of the window `w`.
     pub fn dropTest(ctx: *anyopaque, w: *platform_mod.Window, x: f32, y: f32, offer: platform_mod.DropTypes) platform_mod.DropTypes {
@@ -698,18 +705,45 @@ pub const App = struct {
 
     /// The function `act` of `setAccessTree`: runs `PATH invoke` for the
     /// button, the check box, or the radio button with the id `id` in the
-    /// window `w`, as a click does. An error of the script is a
-    /// background error.
+    /// window `w`, as a click does. Another widget with one of these roles
+    /// from `ztk::accessible`, such as a frame, has no `invoke`: it gets
+    /// the click itself. A line of a drawn menu does what a click on it
+    /// does. An error of the script is a background error.
     pub fn accessAct(ctx: *anyopaque, w: *platform_mod.Window, id: u64) bool {
         const app: *App = @ptrCast(@alignCast(ctx));
         const top = app.topOfWindow(w) orelse return false;
-        const target = @import("a11y.zig").find(top, id) orelse return false;
-        const role = target.class.role;
-        const eql = std.mem.eql;
-        if (!eql(u8, role, "button") and !eql(u8, role, "check box") and !eql(u8, role, "radio button")) return false;
+        const a11y = @import("a11y.zig");
+        const target = a11y.find(top, id) orelse {
+            const line = a11y.findLine(top, id) orelse return false;
+            app.enter();
+            defer app.leave();
+            return @import("widgets/menudraw.zig").press(line.menu, top, line.index) catch |e| {
+                app.backgroundError(e);
+                return true;
+            };
+        };
         if (target.state.disabled) return false;
+        if (!a11y.pressable(target.class.role)) {
+            if (!a11y.pressable(a11y.roleOf(target))) return false;
+            app.accessClick(target) catch |e| app.backgroundError(e);
+            return true;
+        }
         _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "invoke" } }) catch |e| app.backgroundError(e);
         return true;
+    }
+
+    /// A click of the first button in the middle of a widget, sent to the
+    /// widget itself: another widget over it, or a scroll, does not matter.
+    fn accessClick(app: *App, target: *Widget) ztcl.Error!void {
+        // The path stays valid if a script of the widget deletes it.
+        const path = try app.it.alloc().dupe(u8, target.path);
+        const x: ztcl.Value = .{ .int = @divTrunc(target.geom.w, 2) };
+        const y: ztcl.Value = .{ .int = @divTrunc(target.geom.h, 2) };
+        // With no <Leave>, a widget that lights up below the pointer stays lit.
+        for ([_][]const u8{ "<Enter>", "<ButtonPress-1>", "<ButtonRelease-1>", "<Leave>" }) |ev| {
+            if (app.find(path) == null) return;
+            _ = try app.it.evalWords(&.{ .{ .str = "event" }, .{ .str = "generate" }, .{ .str = path }, .{ .str = ev }, .{ .str = "-x" }, x, .{ .str = "-y" }, y });
+        }
     }
 
     /// The widget with a text value for the id `id` in the window `w`:
@@ -2387,6 +2421,7 @@ pub const App = struct {
             top.picture_owed = false;
             top.dirty.paint = true;
         }
+        app.platform.accessChanged(on.win);
         if (on.wms.withdrawn or !top.dirty.paint) {
             top.dirty.measure = false;
             top.dirty.layout = false;
@@ -2741,7 +2776,7 @@ pub const App = struct {
             },
             .focus => |f| {
                 if (app.game) |g| g.focus(app, top, f.focused);
-                if (top.alive()) focus_mod.windowFocus(app, top, f.focused);
+                if (top.alive()) focus_mod.windowFocusAt(app, top, f.focused, .{ .grab = f.grab });
             },
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
             .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => {

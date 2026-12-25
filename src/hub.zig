@@ -121,6 +121,10 @@ pub const Hub = struct {
         App.accessTree(@ptrCast(appFor(ctx, w)), w, gpa, out);
     }
 
+    pub fn accessRoot(ctx: *anyopaque, w: *Window) ?platform_mod.AccessNode {
+        return App.accessRoot(@ptrCast(appFor(ctx, w)), w);
+    }
+
     pub fn dropTest(ctx: *anyopaque, w: *Window, x: f32, y: f32, offer: platform_mod.DropTypes) platform_mod.DropTypes {
         return App.dropTest(@ptrCast(appFor(ctx, w)), w, x, y, offer);
     }

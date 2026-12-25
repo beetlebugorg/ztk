@@ -15,7 +15,7 @@
 //! three interfaces, each with its own table:
 //!
 //! - `IRawElementProviderSimple`: the control type, the name, the
-//!   automation id (the hash of the widget path as text), and the states
+//!   description (`FullDescription`), the automation id (the hash of the widget path as text), and the states
 //!   enabled and focused. The provider of the window names the host
 //!   provider of the handle, which has the title and the frame.
 //! - `IRawElementProviderFragment`: the parent, the siblings, and the
@@ -103,6 +103,8 @@ pub const prop = struct {
     pub const value: i32 = 30045;
     pub const value_is_read_only: i32 = 30046;
     pub const live_setting: i32 = 30135;
+    /// `UIA_FullDescriptionPropertyId`, Windows 10 1703 and later.
+    pub const full_description: i32 = 30159;
 };
 
 const VT_EMPTY: u16 = 0;
@@ -462,6 +464,9 @@ fn propertyValue(s: *Simple, id: i32, out: *VARIANT) callconv(.winapi) HRESULT {
         // The host provider of the window has its title.
         prop.name => if (!p.is_root) {
             out.* = .{ .vt = VT_BSTR, .val = .{ .bstr = bstr(p.gpa, n.name) orelse return E_OUTOFMEMORY } };
+        },
+        prop.full_description => if (n.description.len > 0) {
+            out.* = .{ .vt = VT_BSTR, .val = .{ .bstr = bstr(p.gpa, n.description) orelse return E_OUTOFMEMORY } };
         },
         prop.automation_id => if (!p.is_root) {
             var buf: [20]u8 = undefined;

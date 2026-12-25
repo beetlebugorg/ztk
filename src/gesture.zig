@@ -7,8 +7,8 @@
 //! finger up to the toplevel, the first one whose class has the hook
 //! `pan` and whose content is larger than its window (a text, a listbox,
 //! a treeview, a canvas with `-scrollregion`). The walk stops at a widget
-//! whose drag has a meaning of its own: a scrollbar, a scale, an entry, a
-//! spinbox, a combobox, a menubutton, a paned window, a widget with a
+//! whose drag has a meaning of its own: a scrollbar, a scale, a
+//! menubutton, a paned window, a widget with a
 //! binding of its own for `<B1-Motion>`, `<<TouchBegan>>`, or
 //! `<<TouchMoved>>`, and an item of a canvas with a binding for a press
 //! or a drag of button 1.
@@ -24,7 +24,10 @@
 //!   follows the finger, with no press, and the lift gives the view the
 //!   speed of the last 100 ms of the finger. The view glides on
 //!   (`fling_tau`) from a speed of `fling_min` pixels in each second. With
-//!   no view, the move makes the finger a mouse from its start.
+//!   no view, the move makes the finger a mouse from its start. On an
+//!   entry, a spinbox, a combobox, or a text with no view, the move ends
+//!   the finger with no press: the field takes the focus at a tap, and
+//!   not at the start of a drag (ztk#2584).
 //! - A lift before that is a tap: the press and the release of button 1
 //!   at that time, so a tap selects a row or sets the insert cursor.
 //! - A finger that stays for `hold_us` is a long press. With a binding of
@@ -299,6 +302,14 @@ fn move(app: *App, s: *State, t: TouchEvent) void {
         .wait => {
             if (std.math.hypot(t.x - s.start[0], t.y - s.start[1]) <= slop) return;
             cancelTimer(app, s);
+            if (s.target == null and s.lens != null) {
+                // A drag from a text field with no view to scroll: no
+                // press, so the field takes no focus and no keyboard
+                // opens (ztk#2584). A tap gives the focus, and a long
+                // press moves the cursor.
+                s.mode = .dead;
+                return;
+            }
             if (s.target == null) {
                 // No view: the drag of a mouse from the start of the finger.
                 s.mode = .direct;
@@ -598,12 +609,18 @@ fn scroller(app: *App, under: *Widget, x: i32, y: i32) ?Found {
 }
 
 /// The classes whose drag has a meaning of its own.
-const drag_classes = [_][]const u8{ "Scrollbar", "TScrollbar", "Scale", "TScale", "Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox", "Menubutton", "TMenubutton", "Panedwindow", "TPanedwindow" };
+const drag_classes = [_][]const u8{ "Scrollbar", "TScrollbar", "Scale", "TScale", "Menubutton", "TMenubutton", "Panedwindow", "TPanedwindow" };
+/// The text fields of one line. A drag of a mouse selects in them. A
+/// finger selects with a long press and the handles (lens.zig), so its
+/// drag scrolls the page around the field (ztk#2584). With the magnifier
+/// off (`::ztk::magnifier`), the finger is a mouse on them, as before.
+const field_classes = [_][]const u8{ "Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox" };
 
 /// True when a drag on the widget has a meaning of its own: its class, or
 /// a binding of the widget itself for a drag of button 1 or a finger.
 fn ownsDrag(app: *App, w: *Widget) bool {
     for (drag_classes) |c| if (std.mem.eql(u8, w.tk_class, c)) return true;
+    if (!lens_mod.enabled(app)) for (field_classes) |c| if (std.mem.eql(u8, w.tk_class, c)) return true;
     return bindsDrag(&app.bindings, w.path, w);
 }
 

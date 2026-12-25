@@ -140,6 +140,8 @@ pub const AccessNode = struct {
     /// The role of the widget class, such as `button` or `check box`.
     role: []const u8,
     name: []const u8,
+    /// More words about the widget (`ztk::accessible -description`).
+    description: []const u8 = "",
     /// The rectangle in logical pixels of the window.
     rect: geom.Rect,
     /// The index of the parent in the list, or null for the window.
@@ -149,7 +151,16 @@ pub const AccessNode = struct {
     focused: bool = false,
     /// A live region: a change of its name is spoken (`a11y.liveOf`).
     live: Politeness = .off,
+    /// The number of a scale, a progress bar, or a spinbox.
+    range: ?AccessRange = null,
+    /// Only for the window: a dialog, whose text a reader says at once.
+    dialog: bool = false,
+    /// Only for the window: withdrawn, so a reader does not see it.
+    hidden: bool = false,
 };
+
+/// The number of an accessible node, with its ends and its step.
+pub const AccessRange = struct { now: f64, min: f64, max: f64, step: f64 = 0 };
 
 /// The text value of an accessible node. The text of a password field
 /// (an entry with `-show`) is empty, so a screen reader does not read it.
@@ -164,8 +175,11 @@ pub const AccessValue = struct {
 pub const AccessTree = struct {
     ctx: *anyopaque,
     call: *const fn (ctx: *anyopaque, w: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(AccessNode)) void,
+    /// The node of the window `w` alone, with no walk of its widgets.
+    /// Null for a window that has no toplevel yet, or no more.
+    root: ?*const fn (ctx: *anyopaque, w: *Window) ?AccessNode = null,
     /// Does the main action of the node `id` of `w`: the press of a
-    /// button, a check box, or a radio button. False when the window has
+    /// button, a check box, a radio button, or a line of a menu. False when the window has
     /// no such node or the node has no action.
     act: ?*const fn (ctx: *anyopaque, w: *Window, id: u64) bool = null,
     /// The text value of the node `id` of `w`, in memory of `gpa`: the
@@ -1074,6 +1088,10 @@ pub const Platform = struct {
         /// The keyboard focus moved to the node `id` of a window. A backend
         /// tells the screen readers, which follow the focus.
         accessFocus: ?*const fn (ptr: *anyopaque, w: *Window, id: u64) void = null,
+        /// The nodes of a window can have changed: a frame laid out or
+        /// painted something, or a script set a text of a node. It comes
+        /// often, so a backend only takes a note of it.
+        accessChanged: ?*const fn (ptr: *anyopaque, w: *Window) void = null,
         /// Gives the screen readers a text to speak, from a live region
         /// of `w` or from `ztk::announce`, with the focus where it is.
         /// Polite waits for what the reader says now; assertive speaks
@@ -1297,6 +1315,9 @@ pub const Platform = struct {
     }
     pub fn announce(p: Platform, w: *Window, text: []const u8, politeness: Politeness) void {
         if (p.vtable.announce) |f| f(p.ptr, w, text, politeness);
+    }
+    pub fn accessChanged(p: Platform, w: *Window) void {
+        if (p.vtable.accessChanged) |f| f(p.ptr, w);
     }
     pub fn accessFocus(p: Platform, w: *Window, id: u64) void {
         if (p.vtable.accessFocus) |f| f(p.ptr, w, id);

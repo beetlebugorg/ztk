@@ -691,7 +691,7 @@ pub fn metrics(w: *Widget) Metrics {
     return .{ .pad = box.top, .row = paint.lineHeight(app, item.font) + ins.vertical(), .sep = 9, .tear = 8 };
 }
 
-fn rowHeight(m: Metrics, k: Kind) i32 {
+pub fn rowHeight(m: Metrics, k: Kind) i32 {
     return switch (k) {
         .separator => m.sep,
         .tearoff => m.tear,
@@ -950,7 +950,9 @@ pub fn selected(w: *Widget, en: *const Entry) bool {
 pub fn activate(w: *Widget, index: i64) void {
     const d = data(w);
     const en = entryAt(w, index);
+    const before = d.active;
     d.active = if (en != null and en.?.usable()) index else -1;
+    if (d.posted and d.active >= 0 and d.active != before) drawn.tellFocus(w);
     if (d.posted and w.alive()) w.toplevel().invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
 }
 

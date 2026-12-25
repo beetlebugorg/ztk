@@ -150,6 +150,8 @@ fn element(view: Id, key: u64, id: u64, gpa: std.mem.Allocator) ?Id {
 fn update(view: Id, e: Id, c: Ctx, n: plat.AccessNode) void {
     setString(e, "setAccessibilityRole:", std.mem.span(role(n.role)));
     setString(e, "setAccessibilityLabel:", n.name);
+    // The help text (`AXHelp`), which VoiceOver says after the name.
+    setString(e, "setAccessibilityHelp:", n.description);
     objc.call(fn (Id, Sel, bool) callconv(.c) void, e, "setAccessibilityEnabled:", .{!n.disabled});
     if (eql(n.role, "check box") or eql(n.role, "radio button")) {
         const num = objc.call(fn (Class, Sel, isize) callconv(.c) Id, objc.class("NSNumber").?, "numberWithInteger:", .{@as(isize, @intFromBool(n.selected))});
@@ -227,6 +229,7 @@ pub fn afterFrame(view: Id) void {
     for (nodes.items) |n| {
         h.update(std.mem.asBytes(&n.id));
         h.update(n.name);
+        h.update(n.description);
         h.update(std.mem.asBytes(&n.rect));
         h.update(&.{ @intFromBool(n.selected), @intFromBool(n.disabled) });
     }
