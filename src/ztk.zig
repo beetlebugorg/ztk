@@ -687,6 +687,7 @@ test {
     _ = @import("tests/review.zig");
     _ = @import("tests/lifetime.zig");
     _ = @import("tests/callback.zig");
+    _ = @import("tests/badglyph.zig");
     _ = @import("tests/ttf.zig");
     _ = @import("tests/stress.zig");
     _ = @import("tests/review3.zig");

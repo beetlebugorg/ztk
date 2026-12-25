@@ -198,6 +198,13 @@ pub const Atlas = struct {
         return a.images.map.get(key);
     }
 
+    /// Keeps `key` as an image with no texels, for an image that cannot be
+    /// decoded: `imageAt` then gives a width of 0, and the next frame does
+    /// not decode it again. It goes when the image page starts again.
+    pub fn noImage(a: *Atlas, key: u64) error{OutOfMemory}!void {
+        try a.images.map.put(a.gpa, key, .{ 0, 0, 0, 0 });
+    }
+
     /// Rows of 1024 texels of RGBA, 4 bytes each, or empty with no image.
     /// The page has 1024 rows, and more when a paint needs them
     /// (`ImagePage.grow`).
@@ -212,10 +219,20 @@ pub const Atlas = struct {
         return glyphBitmapWith(gpa, font, glyph, sub_x, .{});
     }
 
+    /// The outline of a glyph. One with bad data in the font has no
+    /// contours, so it draws nothing and the rest of the frame draws
+    /// (ztk#2485).
+    fn glyphOutline(gpa: std.mem.Allocator, font: *const Font, glyph: u16) error{OutOfMemory}!ttf.Outline {
+        return font.face.outlineAt(gpa, glyph, font.axisCoords()) catch |e| switch (e) {
+            error.OutOfMemory => error.OutOfMemory,
+            else => .{ .points = &.{}, .contour_ends = &.{} },
+        };
+    }
+
     /// `glyphBitmap` with the options `g` of the rasterizer.
     pub fn glyphBitmapWith(gpa: std.mem.Allocator, font: *Font, glyph: u16, sub_x: f32, g: fontrender.Glyphs) !raster.Bitmap {
         const bm = if (font.system) |s| try s.raster(gpa, font.sys_face, glyph, font.size * font.scale, sub_x) else bm: {
-            const o = try font.face.outlineAt(gpa, glyph, font.axisCoords());
+            const o = try glyphOutline(gpa, font, glyph);
             defer o.deinit(gpa);
             const us = font.unitScale();
             const shear: f32 = if (font.slant) font_mod.slant_shear else 0;
@@ -288,7 +305,7 @@ pub const Atlas = struct {
         const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub_x, .sub_y = sub_y, .turn = turn % turn_steps };
         if (a.map.get(key)) |g| return a.touch(g);
         if (font.system != null) return error.NoOutline;
-        const o = try font.face.outlineAt(a.gpa, glyph, font.axisCoords());
+        const o = try glyphOutline(a.gpa, font, glyph);
         defer o.deinit(a.gpa);
         const r = @as(f32, @floatFromInt(key.turn)) * (2 * std.math.pi / @as(f32, turn_steps));
         const s = font.unitScale();

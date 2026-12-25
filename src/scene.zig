@@ -1350,7 +1350,7 @@ pub const Builder = struct {
         const uv = atlas.imageAt(p.key) orelse blk: {
             const img = color_mod.render(b.gpa, p) catch |e| switch (e) {
                 error.OutOfMemory => return e,
-                else => return,
+                else => return atlas.noImage(p.key),
             };
             defer b.gpa.free(img.pixels);
             break :blk (try atlas.image(p.key, img.width, img.height, img.pixels)) orelse {
@@ -1358,6 +1358,7 @@ pub const Builder = struct {
                 return;
             };
         };
+        if (uv[2] == 0) return;
         const rect = [4]f32{ @round(ox + g.x + p.x), @round(baseline + g.y + p.y), @round(p.w), @round(p.h) };
         const vis = intersect(rect, b.clip);
         if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
