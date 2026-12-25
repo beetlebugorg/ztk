@@ -256,16 +256,17 @@ foreach cmd [lsort -unique [regexp -all -inline {"command": "[^"]+"} [readFile b
 }
 
 # The page Download names the release of the docs build: the version of
-# docs/download.md is ZTK_VERSION of .github/workflows/docs.yml, so its
-# links go to the files of the release that the site shows.
+# docs/download.md is ZTK_VERSION of docs/release.txt, which the Docs
+# workflow reads, so its links go to the files of the release that the
+# site shows.
 set dl [readFile docs/download.md]
-set wf [readFile .github/workflows/docs.yml]
+set rel [readFile docs/release.txt]
 if {![regexp {The current release is \*\*([^*]+)\*\*} $dl - dlv]} {
     lappend bad "docs/download.md: no line \"The current release is **VERSION**\""
-} elseif {![regexp {ZTK_VERSION: (\S+)} $wf - wfv]} {
-    lappend bad ".github/workflows/docs.yml: no ZTK_VERSION"
+} elseif {![regexp -line {^ZTK_VERSION=(\S+)$} $rel - wfv]} {
+    lappend bad "docs/release.txt: no line ZTK_VERSION=VERSION"
 } elseif {$dlv ne $wfv || [regsub -all {\d+\.\d+\.\d+-[a-z]+\.\d+} $dl $wfv] ne $dl} {
-    lappend bad "docs/download.md: each version must be $wfv, the ZTK_VERSION of .github/workflows/docs.yml"
+    lappend bad "docs/download.md: each version must be $wfv, the ZTK_VERSION of docs/release.txt"
 }
 
 if {[llength $bad]} {
