@@ -8,6 +8,7 @@
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
+const xform = @import("xform.zig");
 const std = @import("std");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
@@ -123,7 +124,10 @@ fn plainNumber(text: []const u8) ?f64 {
 /// The character of a text item nearest to a canvas point.
 fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
     if (along.on(item)) return charLen(item.style.attr.text[0..along.byteAt(w, item, x_in, y_in)]);
-    const q = textFrame(item, x_in, y_in);
+    // The point in the frame of the item before its -transform, as the
+    // hit test has it (`search.itemDist`), and then before its -angle.
+    const p0: [2]f64 = if (item.style.attr.transform) |m| xform.apply(xform.invert(m) orelse return 0, x_in, y_in) else .{ x_in, y_in };
+    const q = textFrame(item, p0[0], p0[1]);
     const x = q[0];
     const y = q[1];
     const tc = textLayout(w, item, 1) catch return 0;
