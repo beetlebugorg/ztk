@@ -327,9 +327,12 @@ pub fn holdEnd(app: *App, id: u32, x: f32, y: f32, time_ms: u32) void {
     // finds it, and no finger with the same number is this hold.
     h.ending = true;
     holdEvent(app, .button_release, h, x, y, mods, time_ms);
+    // The script of the release can destroy the control and wait: `forget`
+    // then freed the slot, and a new finger can have it by now.
+    if (h.widget != w or !h.ending) return;
     const was = h.*;
     h.* = .{};
-    if (was.widget != w or !w.alive()) return;
+    if (!w.alive()) return;
     setHover(app, w, false);
     if (was.inside) holdEvent(app, .leave, &was, x, y, .{}, time_ms);
 }

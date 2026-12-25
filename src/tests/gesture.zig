@@ -1161,3 +1161,58 @@ test "gesture: a finger that rests on a button of the view that scrolls presses 
     try h.update();
     try t.expectEqualStrings("mark", try h.eval("set log"));
 }
+
+test "gesture: a button shown in a canvas that scrolls, and not its child, is not pressed by a hand at rest" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\set log {}
+        \\canvas .c -scrollregion {0 0 300 2000} -highlightthickness 0; place .c -x 0 -y 0 -width 300 -height 250
+        \\button .del -text Delete -command {lappend log delete}
+        \\.c create window 20 100 -window .del -anchor nw -width 100 -height 40
+        \\update
+    );
+    h.head.touch(h.win, 0, .began, 280, 200);
+    for (1..6) |i| {
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 0, .moved, 280, 200 - 8 * @as(f32, @floatFromInt(i)));
+    }
+    try h.update();
+    try t.expectEqual(.pan, h.app.dispatch.gesture.mode);
+    const y: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("expr {[winfo y .del] + 10}"), 10));
+    h.head.touch(h.win, 1, .began, 60, y);
+    h.head.now_us += 100_000;
+    h.head.touch(h.win, 1, .ended, 60, y);
+    h.head.touch(h.win, 0, .ended, 280, 160);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval("set log"));
+}
+
+test "gesture: a release that destroys its button and waits leaves the hold of the next finger whole" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\set log {}
+        \\foreach n {a b c} x {10 110 210} {
+        \\    button .$n -text $n -command [list lappend log $n]
+        \\    place .$n -x $x -y 10 -width 80 -height 60
+        \\    bind .$n <ButtonPress-1> [list lappend log $n-down]
+        \\    bind .$n <ButtonRelease-1> [list lappend log $n-up]
+        \\}
+        \\bind .b <ButtonRelease-1> {lappend log b-up; destroy .b; after 300 {set woke 1}; vwait woke; lappend log woke}
+        \\update
+    );
+    h.head.touch(h.win, 0, .began, 50, 40);
+    h.head.touch(h.win, 1, .began, 150, 40);
+    h.head.touch(h.win, 1, .ended, 150, 40);
+    h.head.touch(h.win, 1, .began, 250, 40);
+    try h.update();
+    h.head.touch(h.win, 1, .ended, 250, 40);
+    h.head.touch(h.win, 0, .ended, 50, 40);
+    try h.update();
+    try t.expectEqualStrings("a-down b-down b-up c-down woke c-up c a-up a", try h.eval("set log"));
+}

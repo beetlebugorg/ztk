@@ -539,9 +539,18 @@ fn hold(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
     // A hand that rests on the view that scrolls presses nothing in it:
     // the control moves under the finger. A control beside the view, as
     // a button of a toolbar, can be held.
+    // The control need not be a child of the view: a window item of a
+    // canvas or a text, and `-in` of a geometry manager, show it there.
+    // So the place decides too: a finger inside of the view holds nothing.
     if (s.mode == .pan) if (s.target) |view| {
         var x: ?*Widget = w;
         while (x) |p| : (x = p.parent) if (p == view) return;
+        if (view.alive() and view.toplevel() == top) {
+            const o = dispatch.rootOrigin(view);
+            const fx = num.pxFloor(t.x) - o.x;
+            const fy = num.pxFloor(t.y) - o.y;
+            if (fx >= 0 and fy >= 0 and fx < view.geom.w and fy < view.geom.h) return;
+        }
     };
     _ = dispatch.holdBegin(app, t.id, w, top, t.x, t.y, t.time_ms);
 }
