@@ -59,7 +59,13 @@
 //! `<<PinchEnded>>` to the widget under the first one, with `%x` and `%y`
 //! the point between the fingers in that widget and `%d` the distance of
 //! the fingers over their distance at the start (1.0 at the start). A
-//! third finger has no part in it.
+//! third finger has no part in it. When one of the two lifts, the finger
+//! that is left moves the view again, with no click.
+//!
+//! While the first finger is on the content of a view, a finger on the
+//! content of another view moves that view (`Sides`), so two hands scroll
+//! two lists. A finger on the view of the first finger rests, and moves
+//! the view when the first finger is up (`adopt`).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -145,6 +151,14 @@ pub const State = struct {
     second: ?u32 = null,
     second_pt: [2]f32 = .{ 0, 0 },
     pinch_d0: f32 = 1,
+    /// The pinch took the view from the first finger, which was on its way
+    /// or still waited. The finger that is left after the pinch has it again.
+    pinch_took: bool = false,
+    /// A finger that came down on the view of the first finger while that
+    /// one waited or moved it, and its point. It moves nothing. When the
+    /// first finger lifts, this one moves the view (`adopt`).
+    rest: ?u32 = null,
+    rest_pt: [2]f32 = .{ 0, 0 },
     /// The widget of a pinch of a trackpad, from its start (`trackpad`).
     pad: ?*Widget = null,
     /// The finger is up, and the scripts of its end run. A script can wait
@@ -164,6 +178,7 @@ pub const State = struct {
         if (s.target == w) {
             s.target = null;
             s.views = .{ null, null };
+            s.pinch_took = false;
         }
         if (s.top == w) {
             s.top = null;
@@ -173,9 +188,93 @@ pub const State = struct {
     }
 };
 
+/// The fingers beside the first one that move a view of their own, so two
+/// hands scroll two lists. Such a finger is no pointer: it gives no press
+/// and no tap, only the pan and the glide of its view.
+pub const Sides = [2]State;
+
+fn sideOf(app: *App, id: u32) ?*State {
+    for (&app.dispatch.sides) |*sd| if (sd.mode != .none and sd.id == id) return sd;
+    return null;
+}
+
+/// True when a finger beside the first one moves the view `w`.
+fn sideHas(app: *App, w: *const Widget) bool {
+    for (&app.dispatch.sides) |*sd| if (sd.mode != .none and sd.target == w) return true;
+    return false;
+}
+
+/// Starts a side finger on the view `p`. False with no free place.
+fn sideBegin(app: *App, t: TouchEvent, top: *Widget, p: Found) bool {
+    for (&app.dispatch.sides) |*sd| if (sd.mode == .none) {
+        sd.* = .{ .mode = .wait, .id = t.id, .window = t.window, .top = top, .start = .{ t.x, t.y }, .aim = .{ t.x, t.y }, .last = .{ t.x, t.y }, .start_ms = t.time_ms };
+        sd.samples[0] = .{ .ms = t.time_ms, .x = t.x, .y = t.y };
+        sd.n = 1;
+        aimAt(sd, p);
+        return true;
+    };
+    return false;
+}
+
+fn sideFeed(app: *App, sd: *State, t: TouchEvent) void {
+    switch (t.phase) {
+        .began => {},
+        .moved => {
+            sd.last = .{ t.x, t.y };
+            addSample(sd, t);
+            if (sd.mode == .wait) {
+                if (std.math.hypot(t.x - sd.start[0], t.y - sd.start[1]) <= slop) return;
+                sd.mode = .pan;
+                retarget(app, sd, t);
+                for (sd.views, 0..) |v, a| sd.base[a] = if (v) |view| view.pos else 0;
+            }
+            if (sd.mode == .pan) pan(sd);
+        },
+        .ended, .cancelled => {
+            if (sd.mode == .pan and t.phase == .ended) {
+                sd.last = .{ t.x, t.y };
+                addSample(sd, t);
+                fling(sd);
+            }
+            sd.* = .{};
+        },
+    }
+}
+
+/// The finger `id` at `pt`, which was down beside the first one, is the
+/// first finger from now on and moves the view under it from where the
+/// view is. It gives no press, so its lift is no tap.
+fn adopt(app: *App, s: *State, id: u32, pt: [2]f32, window: *Window, top: *Widget, ms: u32) void {
+    if (!top.alive()) return;
+    const num = @import("base/num.zig");
+    const px = num.pxFloor(pt[0]);
+    const py = num.pxFloor(pt[1]);
+    const under = dispatch.widgetAt(top, px, py);
+    const found = scroller(app, under, px, py, null) orelse return;
+    if (sideHas(app, found.w)) return;
+    s.* = .{ .mode = .pan, .seq = s.seq +% 1, .id = id, .window = window, .top = top, .start = pt, .aim = pt, .last = pt, .start_ms = ms, .under = under };
+    s.samples[0] = .{ .ms = ms, .x = pt[0], .y = pt[1] };
+    s.n = 1;
+    aimAt(s, found);
+    for (s.views, 0..) |v, a| s.base[a] = if (v) |view| view.pos else 0;
+}
+
+/// True when the first finger is on the content of its view, and on no
+/// control inside of it: a second finger on a view then scrolls with it or
+/// beside it. A key in a page that scrolls is a control, and two thumbs
+/// tap two keys.
+fn onView(app: *App, s: *const State) bool {
+    if (s.target == null) return false;
+    if (s.mode == .pan) return true;
+    if (s.mode != .wait) return false;
+    const u = s.under orelse return false;
+    return u == s.target.? or !isControl(app, u);
+}
+
 /// Gives one `touch` event of the backend to the gestures of the first finger.
 pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
     const s = &app.dispatch.gesture;
+    if (sideOf(app, t.id)) |sd| return sideFeed(app, sd, t);
     switch (t.phase) {
         .began => {
             if (dispatch.holdOf(app, t.id) != null) return;
@@ -189,6 +288,24 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
             // A second finger. Where a script waits for a pinch, the two
             // fingers are the pinch: no tap and no pan.
             const pinches = if (s.under) |u| u.alive() and bindsPinch(app, u) else false;
+            if (!pinches and s.rest == null and onView(app, s)) {
+                // A second finger on the content of a view. On the view of
+                // the first finger it rests, and that view goes on with
+                // the first finger. On another view it moves that one.
+                const num = @import("base/num.zig");
+                const px = num.pxFloor(t.x);
+                const py = num.pxFloor(t.y);
+                const under2 = @import("grab.zig").redirect(app, dispatch.widgetAt(top, px, py));
+                if (app.menu_root == null and under2.alive()) if (scroller(app, under2, px, py, null)) |p| if (under2 == p.w or !isControl(app, under2)) {
+                    if (p.w == s.target.?) {
+                        s.rest = t.id;
+                        s.rest_pt = .{ t.x, t.y };
+                        return;
+                    }
+                    _ = stopGlides(under2);
+                    if (sideBegin(app, t, top, p)) return;
+                };
+            }
             if (!pinches) {
                 // The view goes on with the first finger, and so does a
                 // drag, the magnifier, and a held menu: a second finger
@@ -213,6 +330,7 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
             }
             if (s.mode == .wait or s.mode == .pan) {
                 cancelTimer(app, s);
+                s.pinch_took = s.target != null;
                 s.mode = .dead;
             }
             if (s.second == null) {
@@ -225,6 +343,10 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
         .moved => {
             if (dispatch.holdOf(app, t.id) != null) return dispatch.holdMove(app, t.id, t.x, t.y, t.time_ms);
             if (s.mode == .none or s.ending) return;
+            if (s.rest == t.id) {
+                s.rest_pt = .{ t.x, t.y };
+                return;
+            }
             if (t.id == s.id) {
                 move(app, s, t);
             } else if (s.second == t.id) {
@@ -239,11 +361,39 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
                 return dispatch.holdEnd(app, t.id, at[0], at[1], t.time_ms);
             }
             if (s.mode == .none or s.ending) return;
+            if (s.rest == t.id) {
+                s.rest = null;
+                return;
+            }
             const pinched = s.second != null and (t.id == s.id or s.second == t.id);
+            // The finger that stays down after this one.
+            const other: ?u32 = if (t.id == s.id) (if (pinched) s.second else s.rest) else null;
+            const other_pt = if (pinched) s.second_pt else s.rest_pt;
             if (s.second == t.id) s.second_pt = .{ t.x, t.y };
             if (pinched) s.second = null;
-            if (t.id == s.id) return end(app, s, t, pinched);
-            if (pinched) pinch(app, s, "PinchEnded");
+            if (t.id == s.id) {
+                const took = s.pinch_took or s.mode == .pan or (s.mode == .wait and s.target != null);
+                const win = s.window;
+                const seq = s.seq;
+                end(app, s, t, pinched);
+                // The view goes on with the finger that is left, when the
+                // scripts of the end began no other touch.
+                if (t.phase == .ended and took and s.mode == .none and s.seq == seq) if (other) |id| if (win) |w| adopt(app, s, id, other_pt, w, top, t.time_ms);
+                return;
+            }
+            if (pinched) {
+                pinch(app, s, "PinchEnded");
+                // The first finger is left: it moves its view again, from
+                // where the finger and the view are now.
+                if (s.pinch_took and s.mode == .dead and s.target != null) {
+                    s.pinch_took = false;
+                    s.mode = .pan;
+                    s.start = s.last;
+                    s.samples[0] = .{ .ms = t.time_ms, .x = s.last[0], .y = s.last[1] };
+                    s.n = 1;
+                    for (s.views, 0..) |v, a| s.base[a] = if (v) |view| view.pos else 0;
+                }
+            }
         },
     }
 }

@@ -150,9 +150,11 @@ bind .c <<PinchMoved>> {
 }
 ```
 
-On a widget with a binding for one of these events, a second finger ends the scroll of a view and the wait of a tap: the first finger gives no more click.
+On a widget with a binding for one of these events, a second finger ends the scroll of a view and the wait of a tap: the first finger gives no more click. When one of the two fingers lifts, the pinch ends, and the finger that is left scrolls the view again from where the view is. It gives no click.
 
 On each other widget a second finger ends nothing. A scroll, a drag, the magnifier, and a held menu go on with the first finger, so a thumb that rests on the screen is no trouble. When the first finger is still a tap, on a widget with no binding for a drag, a press, or a release, the tap ends at once and the new finger is the first one. So two thumbs tap two buttons one after the other with no lift between, as on a calculator, and each button acts in the order of the presses. The on-screen keyboard types the same way: the key of the first thumb is typed when the second thumb comes down.
+
+**Each finger can scroll a view of its own.** While the first finger is on the content of a view, a finger that comes down on the content of another view scrolls that view, and the lift glides it on. Such a finger gives no press and no tap, so a second finger that only touches the other view selects nothing there. A finger that comes down on the view of the first finger rests: the view follows the first finger alone, and does not jump. When the first finger lifts, the finger that rests scrolls the view on from where it is.
 
 **Each finger can hold a control of its own.** While the first finger goes on with its work, a finger that comes down on another control is the press of button 1 for that control, until the finger ends. The control gets `<Enter>`, `<ButtonPress-1>`, `<B1-Motion>`, `<ButtonRelease-1>`, and `<Leave>` of that finger, with its place in `%x` and `%y`, so two fingers move two scales, or hold two buttons that have a binding for the press. Up to nine such fingers hold nine controls. `winfo pointerxy` stays the place of the first finger. Such a finger holds no text field, no control that a finger has already, and nothing while a menu is posted, and it scrolls no view. While the first finger scrolls a view, a finger on a control in that view presses nothing, as the control moves under it: a hand can rest there. A control beside the view can be held.
 
