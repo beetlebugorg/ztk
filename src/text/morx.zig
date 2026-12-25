@@ -48,6 +48,13 @@ fn be32(d: []const u8, o: usize) Err!u32 {
     return std.mem.readInt(u32, d[o..][0..4], .big);
 }
 
+/// The offset `base + more` in `d`, checked with no wrap where usize has
+/// 32 bits.
+fn within(d: []const u8, base: usize, more: u64) Err!usize {
+    if (base > d.len or more > d.len - base) return error.BadFont;
+    return base + @as(usize, @intCast(more));
+}
+
 pub const Morx = struct {
     t: []const u8 = &.{},
     /// The offset of the body of each ligature subtable, after its
@@ -67,15 +74,15 @@ pub const Morx = struct {
             const chain_len = try be32(t, at + 4);
             const features = try be32(t, at + 8);
             const subtables = try be32(t, at + 12);
-            const chain_end = at + @as(usize, chain_len);
-            if (chain_len < 16 or chain_end > t.len) return error.BadFont;
-            var s: usize = at + 16 + @as(usize, features) * 12;
+            const chain_end = try within(t, at, chain_len);
+            if (chain_len < 16) return error.BadFont;
+            var s = try within(t, at + 16, @as(u64, features) * 12);
             var k: u32 = 0;
             while (k < subtables) : (k += 1) {
                 const len = try be32(t, s);
                 const coverage = try be32(t, s + 4);
                 const sub_flags = try be32(t, s + 8);
-                if (len < 12 or s + len > chain_end) return error.BadFont;
+                if (len < 12 or s > chain_end or len > chain_end - s) return error.BadFont;
                 // A subtable for vertical text only does not apply.
                 const vertical_only = coverage & 0x8000_0000 != 0 and coverage & 0x2000_0000 == 0;
                 if (coverage & 0xff == 2 and sub_flags & default_flags != 0 and !vertical_only and m.count < max_subs) {
@@ -166,12 +173,12 @@ fn classOf(t: []const u8, at: usize, glyph: u16) Err!u16 {
 /// Runs the ligature subtable whose body starts at `b` over `seq`.
 fn run(t: []const u8, b: usize, seq: []const u16) Err!?Ligature {
     const classes = try be32(t, b);
-    const class_at = b + try be32(t, b + 4);
-    const state_at = b + try be32(t, b + 8);
-    const entry_at = b + try be32(t, b + 12);
-    const action_at = b + try be32(t, b + 16);
-    const comp_at = b + try be32(t, b + 20);
-    const lig_at = b + try be32(t, b + 24);
+    const class_at = try within(t, b, try be32(t, b + 4));
+    const state_at = try within(t, b, try be32(t, b + 8));
+    const entry_at = try within(t, b, try be32(t, b + 12));
+    const action_at = try within(t, b, try be32(t, b + 16));
+    const comp_at = try within(t, b, try be32(t, b + 20));
+    const lig_at = try within(t, b, try be32(t, b + 24));
     if (classes < 4) return error.BadFont;
 
     var glyphs: [64]u16 = undefined;
@@ -188,7 +195,7 @@ fn run(t: []const u8, b: usize, seq: []const u16) Err!?Ligature {
         if (steps > max_steps) return null;
         const class: u32 = if (i == seq.len) 0 else try classOf(t, class_at, glyphs[i]);
         const cls = if (class >= classes) 1 else class;
-        const entry_index = try be16(t, state_at + (@as(usize, state) * classes + cls) * 2);
+        const entry_index = try be16(t, try within(t, state_at, (@as(u64, state) * classes + cls) * 2));
         const e = entry_at + @as(usize, entry_index) * 6;
         const new_state = try be16(t, e);
         const flags = try be16(t, e + 2);
@@ -216,9 +223,9 @@ fn run(t: []const u8, b: usize, seq: []const u16) Err!?Ligature {
                 const offset: i32 = @as(i32, @bitCast(action << 2)) >> 2;
                 const ci = @as(i64, glyphs[pos]) + offset;
                 if (ci < 0) return error.BadFont;
-                sum +%= try be16(t, comp_at + @as(usize, @intCast(ci)) * 2);
+                sum +%= try be16(t, try within(t, comp_at, @as(u64, @intCast(ci)) * 2));
                 if (action & (action_last | action_store) != 0) {
-                    made = try be16(t, lig_at + @as(usize, sum) * 2);
+                    made = try be16(t, try within(t, lig_at, @as(u64, sum) * 2));
                     glyphs[pos] = made.?;
                     sum = 0;
                 }
