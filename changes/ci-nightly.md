@@ -1,0 +1,1 @@
+- **Changed:** the full set of CI runs on main each night, and a failed night opens an issue. A person can still start a run at any time. The jobs run on our cloud runners only while the repository variable `CLOUD_CI` is on, and on the machines of GitHub otherwise.
