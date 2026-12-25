@@ -293,3 +293,110 @@ test "button: -width and -height beside an image are pixels, as in wish (ztk#255
     // Without a size, both parts give it.
     try std.testing.expectEqualStrings("1", try h.eval("S label left; set a [winfo reqwidth .z]; .z configure -width 0; update; expr {$a == 92 && [winfo reqwidth .z] > 40 && [winfo reqwidth .z] < 92}"));
 }
+
+/// The lines of text that the last paint of the widget PATH drew: its
+/// recording has one run for each.
+fn linesPainted(h: *Harness, path: []const u8) !usize {
+    const pic = h.app.find(path).?.picture orelse return error.NoPicture;
+    var lines: usize = 0;
+    for (pic.rec.ops.items) |op| {
+        if (op == .text) lines += 1;
+    }
+    return lines;
+}
+
+test "label: a paint draws only the lines of a long text near the clip" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.record = .on;
+    _ = try h.eval(
+        \\set text {}; for {set i 0} {$i < 500} {incr i} { append text "line $i of the text\n" }
+        \\frame .v -width 200 -height 100; place .v -x 0 -y 0
+        \\label .v.l -text $text -justify left; place .v.l -x 0 -y 0
+        \\update
+    );
+    // The view has less than 10 lines, and there is room for ink that
+    // leaves its line.
+    const top = try linesPainted(&h, ".v.l");
+    try t.expect(top >= 5 and top <= 20);
+    // The same in the middle, for text that `-wraplength` breaks and for
+    // text beside an image, at each step of a scroll.
+    _ = try h.eval("image create photo pic -width 20 -height 20");
+    for ([_][]const u8{ "", "-wraplength 60", "-image pic -compound left", "-justify right -underline 3000" }) |o| {
+        var buf: [96]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".v.l configure {s}", .{o}));
+        for ([_]u32{ 1000, 1007, 1050, 2000 }) |y| {
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "place .v.l -y -{d}; update", .{y}));
+            const lines = try linesPainted(&h, ".v.l");
+            try t.expect(lines >= 5 and lines <= 30);
+        }
+    }
+}
+
+test "label: a line above the clip is painted when its stack of marks can reach the clip" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.record = .on;
+    // One line of text far below the clip, and nothing else. A view 20 high shows the empty lines.
+    _ = try h.eval(
+        \\frame .v -width 200 -height 20; place .v -x 0 -y 0
+        \\label .v.l -bd 0 -pady 0 -text "[string repeat \n 9]plain"; place .v.l -x 0 -y 0; update
+    );
+    try t.expectEqual(@as(usize, 0), try linesPainted(&h, ".v.l"));
+    _ = try h.eval(".v.l configure -text \"[string repeat \\n 9]a[string repeat \\u0301 20]\"; update");
+    try t.expectEqual(@as(usize, 1), try linesPainted(&h, ".v.l"));
+}
+
+test "label: a change of what the line breaks depend on leaves nothing old" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // After each change, the label has the picture and the size of a new
+    // label with the same options.
+    _ = try h.eval(
+        \\font create F -size 11
+        \\set o [dict create -text [string repeat {some words of a text } 12] -wraplength 120 -font F]
+        \\proc same {} {
+        \\    update; set a [list [winfo reqwidth .l] [winfo reqheight .l] [ztk::snapshot .]]
+        \\    destroy .l; pack [label .l {*}$::o]; update
+        \\    expr {$a eq [list [winfo reqwidth .l] [winfo reqheight .l] [ztk::snapshot .]]}
+        \\}
+        \\proc set1 {k v} { dict set ::o $k $v; .l configure $k $v; same }
+        \\pack [label .l {*}$o]; update; set first [ztk::snapshot .]
+    );
+    for ([_][]const u8{
+        "set1 -text [string repeat {other words of a text } 12]",
+        "set1 -wraplength 90",
+        "font configure F -size 17; same",
+        "set1 -font TkFixedFont",
+        "ztk::style theme classic; same",
+        "ztk::style add {Label { letter-spacing: 2px; }}; same",
+        "set1 -wraplength 0",
+    }) |step| {
+        t.expectEqualStrings("1", try h.eval(step)) catch |e| {
+            std.debug.print("{s}\n", .{step});
+            return e;
+        };
+        try t.expectEqualStrings("1", try h.eval("set now [ztk::snapshot .]; set d [expr {$now ne $first}]; set first $now; set d"));
+    }
+}
+
+test "label: a scroll keeps the line breaks of -wraplength" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .v -width 200 -height 100; place .v -x 0 -y 0
+        \\label .v.l -wraplength 150 -text [string repeat {some words of a text } 200]; place .v.l -x 0 -y 0
+        \\update
+    );
+    const d = @import("../widgets/label.zig").dataOf(h.app.find(".v.l").?);
+    const kept = d.laid.?.text;
+    // A new layout gets its memory before the old one goes, so it has another place.
+    _ = try h.eval("place .v.l -y -300; update; place .v.l -y -340; update");
+    try t.expectEqual(kept.ptr, d.laid.?.text.ptr);
+    _ = try h.eval(".v.l configure -wraplength 140; update");
+    try t.expect(kept.ptr != d.laid.?.text.ptr);
+}
