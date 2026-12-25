@@ -154,6 +154,14 @@ fn pngs(s: *Set) !void {
     try s.add(.picture, .any, "png-odd-palette", try pngOf(a, &ihdr(4, 1, 8, 3, 0), "\x01\x02\x03\x04", null, "\x00\x00\x01\x02\xff"));
     try s.add(.picture, .bad, "png-bad-crc", try s.patched(good, 29, "\x00\x00\x00\x00"));
     {
+        // Two headers: the second one is larger than the data.
+        var out: List = .empty;
+        try out.appendSlice(a, png_sig);
+        try chunk(a, &out, "IHDR", &ihdr(1, 1, 8, 6, 0));
+        try chunk(a, &out, "IHDR", &ihdr(4096, 4096, 8, 6, 0));
+        try chunk(a, &out, "IDAT", try deflate.zlib(a, row1, 5, 4));
+        try chunk(a, &out, "IEND", "");
+        try s.add(.picture, .bad, "png-two-headers", out.items);
         var none: List = .empty;
         try none.appendSlice(a, png_sig);
         try chunk(a, &none, "IHDR", &ihdr(1, 1, 8, 6, 0));
@@ -465,6 +473,17 @@ fn fonts(s: *Set) !void {
     try s.add(.font, .any, "font-lookups-loop", try l.file(a));
     l.more = &.{ .{ "GPOS", try repeat(a, "\x00\x04", 4096) }, .{ "GSUB", try repeat(a, "\x00\x04", 4096) }, .{ "morx", try repeat(a, "\x00\x02", 4096) } };
     try s.add(.font, .any, "font-lookups-4", try l.file(a));
+    // Color bitmaps: the first header of the PNG says 100 by 100, and the
+    // second one is much larger.
+    var pic: List = .empty;
+    try pic.appendSlice(a, png_sig);
+    try chunk(a, &pic, "IHDR", &ihdr(100, 100, 8, 0, 0));
+    try chunk(a, &pic, "IHDR", &ihdr(8192, 8192, 1, 0, 0));
+    const rows = try a.alloc(u8, 1025 * 8192);
+    @memset(rows, 0);
+    try chunk(a, &pic, "IDAT", try deflate.zlib(a, rows, 1025, 1));
+    try chunk(a, &pic, "IEND", "");
+    try sbix(s, right, "font-sbix-two-headers", pic.items, null);
     var px: [100 * 100 * 4]u8 = undefined;
     @memset(&px, 200);
     const fine = try png.encode(a, .{ .width = 100, .height = 100, .pixels = &px });

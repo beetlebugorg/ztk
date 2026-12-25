@@ -135,7 +135,9 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
         if (crc.final() != std.mem.readInt(u32, bytes[pos + 8 + len ..][0..4], .big)) return error.BadCrc;
         pos += 12 + len;
         if (std.mem.eql(u8, kind, "IHDR")) {
-            if (len != 13) return error.BadHeader;
+            // One header only: the size that a caller read from the first
+            // one (`text/color.zig`) is the size of the image.
+            if (len != 13 or have_header) return error.BadHeader;
             width = std.mem.readInt(u32, data[0..4], .big);
             height = std.mem.readInt(u32, data[4..8], .big);
             depth = data[8];
