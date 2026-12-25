@@ -1718,24 +1718,23 @@ fn cmdLinux(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
     if (std.mem.eql(u8, sub, "result") and argv.len == 2) {
         const r = linux_run orelse return i.fail("no program runs", .{});
         if (!r.job.done()) return .{ .str = "" };
-        defer linuxFree();
         const a = i.alloc();
         const j = &r.job;
         const said = try ztcl.value.newBytes(a, try a.dupe(u8, j.said.items));
         const out = try ztcl.value.newBytes(a, try a.dupe(u8, j.out.items));
-        return ztcl.value.newList(a, &.{
+        const list = try ztcl.value.newList(a, &.{
             .{ .str = "code" }, .{ .int = j.code },
             .{ .str = "out" },  out,
             .{ .str = "said" }, said,
             .{ .str = "most" }, .{ .int = @intCast(j.most) },
             .{ .str = "us" },   .{ .int = j.us },
         });
+        // Not before: with no memory for the list, the script can ask again.
+        linuxFree();
+        return list;
     }
     // The running program reads the files.
-    if (linux_run) |r| {
-        if (!r.job.done()) return i.fail("a program runs", .{});
-        linuxFree();
-    }
+    if (linux_run) |r| if (!r.job.done()) return i.fail("a program runs", .{});
     if (std.mem.eql(u8, sub, "file") and (argv.len == 3 or argv.len == 4)) {
         const name = try i.str(argv[2]);
         if (linux_files.fetchSwapRemove(name)) |old| {
@@ -1752,6 +1751,7 @@ fn cmdLinux(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
     }
     if (std.mem.eql(u8, sub, "start") and argv.len >= 4) {
         const program = linux_files.get(try i.str(argv[3])) orelse return i.fail("no file \"{s}\"", .{try i.str(argv[3])});
+        linuxFree(); // a result that nobody asked for
         const r = try gpa.create(LinuxRun);
         r.* = .{ .job = .{ .elf = program, .args = &.{} }, .arena = .init(gpa) };
         linux_run = r;
