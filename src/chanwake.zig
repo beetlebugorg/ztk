@@ -125,8 +125,9 @@ pub const ChanWake = struct {
                 n += 1;
             };
             cw.lock.unlock();
+            // ppoll and never poll: x86_64 Android refuses poll (#2592).
             const r: isize = if (is_linux)
-                @bitCast(std.os.linux.poll(&fds, n, -1))
+                @bitCast(std.os.linux.ppoll(&fds, n, null, null))
             else
                 std.c.poll(&fds, @intCast(n), -1);
             if (r <= 0) continue;

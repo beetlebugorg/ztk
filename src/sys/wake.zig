@@ -123,7 +123,10 @@ pub const Wake = struct {
         if (comptime !supported) return false;
         if (is_linux) {
             var pfd = [1]linux.pollfd{.{ .fd = w.read_fd, .events = linux.POLL.IN, .revents = 0 }};
-            const r = linux.poll(&pfd, 1, timeout_ms);
+            // ppoll and never poll: x86_64 Android refuses poll (#2592).
+            // A negative time waits with no end.
+            var ts: linux.timespec = .{ .sec = @divTrunc(timeout_ms, 1000), .nsec = @rem(timeout_ms, 1000) * 1_000_000 };
+            const r = linux.ppoll(&pfd, 1, if (timeout_ms < 0) null else &ts, null);
             if (@as(isize, @bitCast(r)) <= 0) return false;
         } else {
             var pfd = [1]std.c.pollfd{.{ .fd = w.read_fd, .events = std.c.POLL.IN, .revents = 0 }};
