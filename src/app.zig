@@ -645,7 +645,7 @@ pub const App = struct {
         // The callbacks of the backend go through the hub to the app of the window.
         if (app.hub_owned) {
             app.platform.setLiveResize(.{ .ctx = app.hub, .call = Hub.liveResize, .tick = Hub.liveTick });
-            app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .root = Hub.accessRoot, .act = Hub.accessAct, .value = Hub.accessValue, .set_value = Hub.accessSetValue });
+            app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .root = Hub.accessRoot, .act = Hub.accessAct, .value = Hub.accessValue, .edit = Hub.accessEdit, .span = Hub.accessSpan, .set_value = Hub.accessSetValue });
             app.platform.setDropTest(.{ .ctx = app.hub, .call = Hub.dropTest });
         }
         return app;
@@ -757,12 +757,26 @@ pub const App = struct {
         return null;
     }
 
-    /// True for an entry with `-show`: a password field.
-    fn accessPassword(target: *Widget) bool {
-        for (target.class.specs, target.opts) |sp, slot| {
-            if (std.mem.eql(u8, sp.name, "-show")) return slot.set and slot.text.len > 0;
-        }
-        return false;
+    /// The widget with a text for the id `id` in the window `w`. The one
+    /// with the focus comes first: a reader asks for its text at each key,
+    /// and a search of a large window takes longer than the answer.
+    fn accessTextWidget(app: *App, w: *platform_mod.Window, id: u64) ?*Widget {
+        const a11y = @import("a11y.zig");
+        const top = app.topOfWindow(w) orelse return null;
+        if (app.focus.current) |f| if (f.mapped and a11y.idOf(f.path) == id and f.toplevel() == top) return f;
+        return a11y.find(top, id);
+    }
+
+    /// The function `edit` of `setAccessTree`.
+    pub fn accessEdit(ctx: *anyopaque, w: *platform_mod.Window, id: u64) ?platform_mod.AccessEdit {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        return @import("a11ytext.zig").editOf(app.accessTextWidget(w, id) orelse return null);
+    }
+
+    /// The function `span` of `setAccessTree`.
+    pub fn accessSpan(ctx: *anyopaque, w: *platform_mod.Window, id: u64, unit: platform_mod.AccessUnit, at: u32, end: u32, gpa: std.mem.Allocator) ?platform_mod.AccessSpan {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        return @import("a11ytext.zig").spanOf(app.accessTextWidget(w, id) orelse return null, unit, at, end, gpa);
     }
 
     /// The function `value` of `setAccessTree`: the result of `PATH get`.
@@ -770,7 +784,7 @@ pub const App = struct {
         const app: *App = @ptrCast(@alignCast(ctx));
         const target = app.accessValueWidget(w, id) orelse return null;
         const read_only = target.state.disabled or target.state.readonly;
-        if (accessPassword(target)) return .{ .text = gpa.alloc(u8, 0) catch return null, .read_only = read_only, .password = true };
+        if (@import("a11ytext.zig").isPassword(target)) return .{ .text = gpa.alloc(u8, 0) catch return null, .read_only = read_only, .password = true };
         const got = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "get" } }) catch return null;
         const text = app.it.str(got) catch return null;
         return .{ .text = gpa.dupe(u8, text) catch return null, .read_only = read_only };

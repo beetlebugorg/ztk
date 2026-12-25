@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const a11y = @import("../a11y.zig");
+const a11ytext = @import("../a11ytext.zig");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
 
@@ -654,4 +655,34 @@ test "a11y: each field of a large form has the name that a scan of its neighbors
         if (n.name.len > 0) with_name += 1;
     }
     try t.expect(with_name > 100);
+}
+
+test "a11y: an entry gives its caret, its selection, and the word at the caret, and a password nothing" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [entry .e] [entry .p -show *] [ttk::combobox .c]
+        \\.e insert 0 "caf\u00e9 au lait"
+        \\.e icursor 5
+        \\.e selection range 5 7
+        \\.p insert 0 secret
+        \\.c set "one two"
+        \\.c icursor 4
+        \\update
+    );
+    const e = a11ytext.editOf(h.app.find(".e").?).?;
+    try t.expectEqual(@as(u32, 12), e.chars);
+    try t.expectEqual(@as(u32, 5), e.caret);
+    try t.expectEqual([2]u32{ 5, 7 }, [2]u32{ e.first, e.last });
+    const word = a11ytext.spanOf(h.app.find(".e").?, .word, 5, 0, t.allocator).?;
+    defer t.allocator.free(word.text);
+    try t.expectEqualStrings("au ", word.text);
+    try t.expectEqual([2]u32{ 5, 8 }, [2]u32{ word.start, word.end });
+    try t.expectEqual(@as(u32, 4), a11ytext.editOf(h.app.find(".c").?).?.caret);
+    const p = a11ytext.editOf(h.app.find(".p").?).?;
+    try t.expect(p.password and p.chars == 0 and p.caret == 0);
+    const none = a11ytext.spanOf(h.app.find(".p").?, .range, 0, 99, t.allocator).?;
+    defer t.allocator.free(none.text);
+    try t.expectEqualStrings("", none.text);
 }

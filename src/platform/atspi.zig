@@ -44,8 +44,8 @@
 //!
 //! Each node has the interfaces `Accessible` and `Component`. A node with
 //! a main action (a button, a check box, a radio button) has `Action`,
-//! and a node with a text value (an entry, a combobox, a spinbox) has
-//! `Text` for reading. A change of the keyboard focus sends the signals
+//! and a node with a text has `Text` for reading, with its caret and its
+//! selection (`textAt`). A reader gets only the part that it asks for. A change of the keyboard focus sends the signals
 //! `Focus` and `StateChanged` (`focused`), and a change of the window
 //! with the keyboard sends `Activate` or `Deactivate` of the window.
 //! Wayland gives no place of a window on the screen, so the extents of a
@@ -54,8 +54,11 @@
 //! A change of a name, a description, a value, or a state sends its
 //! event too. The core tells `changed` after each frame, and `tell`
 //! compares the nodes with the last ones that the reader knows, at most
-//! ten times in a second for a window. A changed text of the widget with
-//! the focus gives `TextChanged` with only the part that changed.
+//! ten times in a second for a window. The text of the widget with the
+//! focus does not wait for this. The bridge keeps the paragraph of its
+//! caret, and `tellText` compares it with the new one: `TextChanged` has
+//! only the part that changed, `TextCaretMoved` the new place of the
+//! caret, and `TextSelectionChanged` tells of another selection.
 //!
 //! A reader speaks a new name or value only of the widget with the focus,
 //! and the new title only of the active window. There a clock would talk
@@ -78,6 +81,7 @@ const dbus = @import("dbus.zig");
 const plat = @import("platform.zig");
 const Window = plat.Window;
 const Event = @import("../base/event.zig").Event;
+const a11ytext = @import("../a11ytext.zig");
 
 pub const root_path = "/org/a11y/atspi/accessible/root";
 const node_prefix = "/org/a11y/atspi/accessible/";
@@ -448,8 +452,16 @@ const Shown = struct {
     }
 };
 
-/// The text of the widget with the focus, as the reader knows it.
-const Text = struct { win: *Window, id: u64, text: []u8, password: bool };
+/// The text of the widget with the focus, as the reader knows it: the
+/// caret, the selection, and the paragraph of the caret.
+const Text = struct {
+    win: *Window,
+    id: u64,
+    edit: plat.AccessEdit,
+    part: plat.AccessSpan,
+    /// The core changed something since the last look at it.
+    changed: bool = false,
+};
 
 pub const Bridge = struct {
     gpa: std.mem.Allocator,
@@ -536,7 +548,7 @@ pub const Bridge = struct {
     }
 
     fn dropText(b: *Bridge) void {
-        if (b.text) |x| b.gpa.free(x.text);
+        if (b.text) |x| b.gpa.free(x.part.text);
         b.text = null;
     }
 
@@ -592,6 +604,9 @@ pub const Bridge = struct {
         const s = &b.shown.items[b.positionOf(win) orelse return];
         s.changed = true;
         s.old = true;
+        if (b.text) |*x| if (x.win == win) {
+            x.changed = true;
+        };
     }
 
     /// The next call of a reader sees the widgets of now.
@@ -650,6 +665,7 @@ pub const Bridge = struct {
     /// The time until `update` has something to tell, or null.
     pub fn leftUs(b: *const Bridge) ?i64 {
         if (b.dead or b.telling) return null;
+        if (b.text) |x| if (x.changed) return 0;
         var next: ?i64 = null;
         for (b.shown.items) |*s| if (s.nextUs()) |t_us| {
             next = if (next) |n| @min(n, t_us) else t_us;
@@ -662,6 +678,7 @@ pub const Bridge = struct {
         if (b.telling or b.dead) return;
         b.telling = true;
         defer b.telling = false;
+        if (b.text) |x| if (x.changed) b.tellText(x.win);
         var i: usize = 0;
         while (i < b.shown.items.len) : (i += 1) {
             const next = b.shown.items[i].nextUs() orelse continue;
@@ -688,6 +705,9 @@ pub const Bridge = struct {
 
     /// Compares the nodes of `win` with the last look, and sends the events.
     fn look(b: *Bridge, win: *Window, now: i64) void {
+        // A widget can have the focus before it is on the screen, as the
+        // first field of a program, and has no text until then.
+        if (b.text == null) if (b.focused) |f| if (f.win == win) b.followText(win, f.id);
         // First the text, as its read can run a script that changes a node.
         b.tellText(win);
         const tree = b.copyTree(win, now) orelse return;
@@ -808,35 +828,54 @@ pub const Bridge = struct {
         if (node.range != null) w.string("org.a11y.atspi.Value");
     }
 
-    /// Sends the part of the text that changed in the widget with the
-    /// focus. The text of a password field is empty here, so nothing of
-    /// it goes out.
+    /// Sends what changed in the text of the widget with the focus: the
+    /// part of the text, the caret, and the selection. A password field
+    /// has no text here, so nothing of it goes out.
     fn tellText(b: *Bridge, win: *Window) void {
         const id = if (b.text) |x| (if (x.win == win) x.id else return) else return;
-        const v = b.valueOf(win, id) orelse return b.dropText();
-        const old = b.text orelse return b.gpa.free(v.text);
-        if (old.id != id or old.win != win) return b.gpa.free(v.text);
-        b.text.?.text = v.text;
-        b.text.?.password = v.password;
-        defer b.gpa.free(old.text);
+        const e = b.editOf(win, id) orelse return b.dropText();
+        const part = b.spanOf(win, id, .paragraph, e.caret, 0) orelse return b.dropText();
+        // A script of the hook can have moved the focus.
+        const old = b.text orelse return b.gpa.free(part.text);
+        if (old.id != id or old.win != win) return b.gpa.free(part.text);
+        b.text = .{ .win = win, .id = id, .edit = e, .part = part };
+        defer b.gpa.free(old.part.text);
         // A button that shows or hides a password changes no text.
-        if (old.password or v.password) return;
-        const d = changedPart(old.text, v.text) orelse return;
+        if (old.edit.password or e.password) return;
         const at = b.positionOf(win) orelse return;
         var buf: [96]u8 = undefined;
         const path = writePath(&buf, b.shown.items[at].number, id);
-        const offset = codepoints(v.text[0..d.start]);
-        for ([2][]const u8{ old.text[d.start..d.old_end], v.text[d.start..d.new_end] }, [2][]const u8{ "delete", "insert" }) |part, what| {
-            if (part.len > 0) b.signal(path, object_events, "TextChanged", what, offset, codepoints(part), .{ .text = part });
+        const grown = @as(i64, e.chars) - old.edit.chars;
+        const moved = @as(i64, e.caret) - old.edit.caret;
+        if (part.start == old.part.start and grown == @as(i64, part.end) - old.part.end) {
+            // The change is in the paragraph of the caret.
+            if (changedPart(old.part.text, part.text)) |d| {
+                const offset = @as(i32, @intCast(part.start)) + codepoints(part.text[0..d.start]);
+                for ([2][]const u8{ old.part.text[d.start..d.old_end], part.text[d.start..d.new_end] }, [2][]const u8{ "delete", "insert" }) |piece, what| {
+                    if (piece.len > 0) b.signal(path, object_events, "TextChanged", what, offset, codepoints(piece), .{ .text = piece });
+                }
+            }
+        } else if (grown > 0 and moved == grown) {
+            // New lines at the caret, from the Return key or a paste.
+            if (b.spanOf(win, id, .range, old.edit.caret, e.caret)) |new| {
+                defer b.gpa.free(new.text);
+                b.signal(path, object_events, "TextChanged", "insert", @intCast(old.edit.caret), @intCast(grown), .{ .text = new.text });
+            }
+        } else if (grown < 0 and (moved == grown or moved == 0)) {
+            // Lines that went at the caret. Only the end of a line is known.
+            b.signal(path, object_events, "TextChanged", "delete", @intCast(e.caret), @intCast(-grown), .{ .text = if (grown == -1) "\n" else "" });
         }
+        if (moved != 0) b.signal(path, object_events, "TextCaretMoved", "", @intCast(e.caret), 0, .{ .int = 0 });
+        if (e.first != old.edit.first or e.last != old.edit.last) b.signal(path, object_events, "TextSelectionChanged", "", 0, 0, .{ .int = 0 });
     }
 
     /// The reader follows the text of the node `id` from now on.
     fn followText(b: *Bridge, win: *Window, id: u64) void {
         b.dropText();
-        const v = b.valueOf(win, id) orelse return;
+        const e = b.editOf(win, id) orelse return;
+        const part = b.spanOf(win, id, .paragraph, e.caret, 0) orelse return;
         b.dropText();
-        b.text = .{ .win = win, .id = id, .text = v.text, .password = v.password };
+        b.text = .{ .win = win, .id = id, .edit = e, .part = part };
     }
 
     /// The backend closes `win`: its memory is gone after the call.
@@ -893,6 +932,23 @@ pub const Bridge = struct {
     fn valueOf(b: *Bridge, win: *Window, id: u64) ?plat.AccessValue {
         const f = b.hook.value orelse return null;
         return f(b.hook.ctx, win, id, b.gpa);
+    }
+
+    /// The caret and the selection of the text of a node, or null. A core
+    /// that gives only a text value has its caret at 0.
+    fn editOf(b: *Bridge, win: *Window, id: u64) ?plat.AccessEdit {
+        if (b.hook.edit) |f| return f(b.hook.ctx, win, id);
+        const v = b.valueOf(win, id) orelse return null;
+        defer b.gpa.free(v.text);
+        return .{ .chars = @intCast(codepoints(v.text)), .read_only = v.read_only, .password = v.password };
+    }
+
+    /// The part `unit` at `at` of the text of a node, in memory of `gpa`.
+    fn spanOf(b: *Bridge, win: *Window, id: u64, unit: plat.AccessUnit, at: u32, end: u32) ?plat.AccessSpan {
+        if (b.hook.span) |f| return f(b.hook.ctx, win, id, unit, at, end, b.gpa);
+        const v = b.valueOf(win, id) orelse return null;
+        defer b.gpa.free(v.text);
+        return a11ytext.spanIn(v.text, unit, at, end, b.gpa);
     }
 
     fn ref(w: *dbus.Writer, name: []const u8, path: []const u8) void {
@@ -1155,8 +1211,7 @@ pub const Bridge = struct {
         const tree = copy.?;
         const nodes = tree.nodes;
         const node = nodes[i];
-        const value = if (hasText(node.role)) b.valueOf(x, node.id) else null;
-        defer if (value) |v| b.gpa.free(v.text);
+        const value = if (hasText(node.role)) b.editOf(x, node.id) else null;
         if (eq(iface, "org.freedesktop.DBus.Properties")) {
             var r = msg.reader();
             const pi = r.string() catch "";
@@ -1342,46 +1397,46 @@ pub const Bridge = struct {
         }
         // Text, for reading.
         if (value) |v| {
-            const chars: i32 = @intCast(std.unicode.utf8CountCodepoints(v.text) catch v.text.len);
+            const chars: i32 = @intCast(v.chars);
             if (eq(m, "GetText")) {
                 var r = msg.reader();
-                const s: i32 = @bitCast(r.uint() catch 0);
+                const s = placeOf(&r, v.chars);
                 const e: i32 = @bitCast(r.uint() catch 0);
-                w.string(codepointSlice(v.text, s, if (e < 0) chars else e));
-                return reply(c, msg, w, "s");
+                return b.replySpan(c, msg, w, x, node.id, .range, s, if (e < 0) v.chars else @min(v.chars, @as(u32, @intCast(e))), .text);
             }
             if (eq(m, "GetStringAtOffset") or eq(m, "GetTextAtOffset") or eq(m, "GetTextBeforeOffset") or eq(m, "GetTextAfterOffset")) {
-                // The whole value is one line.
-                w.string(v.text);
-                w.int(0);
-                w.int(chars);
-                const sig: []const u8 = if (eq(m, "GetStringAtOffset")) "(sii)" else "sii";
-                if (sig[0] == '(') {
-                    var w2: dbus.Writer = .{ .gpa = b.gpa };
-                    defer w2.deinit();
-                    w2.beginStruct();
-                    w2.string(v.text);
-                    w2.int(0);
-                    w2.int(chars);
-                    return reply(c, msg, &w2, sig);
+                var r = msg.reader();
+                var at = placeOf(&r, v.chars);
+                const kind = r.uint() catch 0;
+                const unit = if (eq(m, "GetStringAtOffset")) granularity(kind) else boundary(kind);
+                if (eq(m, "GetTextBeforeOffset") or eq(m, "GetTextAfterOffset")) {
+                    const here = b.spanOf(x, node.id, unit, at, 0) orelse return c.sendError(msg, "org.freedesktop.DBus.Error.Failed");
+                    defer b.gpa.free(here.text);
+                    const before = eq(m, "GetTextBeforeOffset");
+                    // No part is before the first one or after the last one.
+                    if (if (before) here.start == 0 else here.end >= v.chars) {
+                        w.string("");
+                        for (0..2) |_| w.int(if (before) 0 else chars);
+                        return reply(c, msg, w, "sii");
+                    }
+                    at = if (before) here.start - 1 else here.end;
                 }
-                return reply(c, msg, w, sig);
+                return b.replySpan(c, msg, w, x, node.id, unit, at, 0, .place);
             }
             if (eq(m, "GetCharacterAtOffset")) {
                 var r = msg.reader();
-                const off: i32 = @bitCast(r.uint() catch 0);
-                const s = codepointSlice(v.text, off, off + 1);
-                const cp: i32 = if (s.len > 0) @intCast(std.unicode.utf8Decode(s) catch 0) else 0;
-                w.int(cp);
-                return reply(c, msg, w, "i");
+                const at = placeOf(&r, v.chars);
+                return b.replySpan(c, msg, w, x, node.id, .range, at, at + 1, .char);
             }
             if (eq(m, "GetNSelections")) {
-                w.int(0);
+                w.int(@intFromBool(v.last > v.first));
                 return reply(c, msg, w, "i");
             }
             if (eq(m, "GetSelection")) {
-                w.int(0);
-                w.int(0);
+                var r = msg.reader();
+                const first = (r.uint() catch 0) == 0;
+                w.int(if (first) @intCast(v.first) else 0);
+                w.int(if (first) @intCast(v.last) else 0);
                 return reply(c, msg, w, "ii");
             }
             if (eq(m, "GetAttributeRun") or eq(m, "GetDefaultAttributeSet") or eq(m, "GetAttributes")) {
@@ -1398,6 +1453,57 @@ pub const Bridge = struct {
         c.sendError(msg, "org.freedesktop.DBus.Error.UnknownMethod");
     }
 
+    /// The next number of a call as a place in a text of `chars`.
+    fn placeOf(r: *dbus.Reader, chars: u32) u32 {
+        const v: i32 = @bitCast(r.uint() catch 0);
+        return @min(chars, @as(u32, @intCast(@max(v, 0))));
+    }
+
+    /// Answers with a part of a text: the text, the text with its place, or
+    /// the number of its first character.
+    fn replySpan(b: *Bridge, c: *dbus.Conn, msg: *const dbus.Message, w: *dbus.Writer, win: *Window, id: u64, unit: plat.AccessUnit, at: u32, end: u32, what: enum { text, place, char }) void {
+        const p = b.spanOf(win, id, unit, at, end) orelse return c.sendError(msg, "org.freedesktop.DBus.Error.Failed");
+        defer b.gpa.free(p.text);
+        switch (what) {
+            .text => {
+                w.string(p.text);
+                return reply(c, msg, w, "s");
+            },
+            .place => {
+                w.string(p.text);
+                w.int(@intCast(p.start));
+                w.int(@intCast(p.end));
+                return reply(c, msg, w, "sii");
+            },
+            .char => {
+                w.int(if (p.text.len > 0) @intCast(std.unicode.utf8Decode(p.text) catch 0) else 0);
+                return reply(c, msg, w, "i");
+            },
+        }
+    }
+
+    /// The part for a number of `AtspiTextGranularity`: the character, the
+    /// word, the sentence, the line, and the paragraph.
+    fn granularity(n: u32) plat.AccessUnit {
+        return switch (n) {
+            0 => .char,
+            1 => .word,
+            2, 4 => .paragraph,
+            else => .line,
+        };
+    }
+
+    /// The part for a number of `AtspiTextBoundaryType`: the character, the
+    /// start and the end of a word, of a sentence, and of a line.
+    fn boundary(n: u32) plat.AccessUnit {
+        return switch (n) {
+            0 => .char,
+            1, 2 => .word,
+            3, 4 => .paragraph,
+            else => .line,
+        };
+    }
+
     fn frameTitle(b: *Bridge, k: u32) []const u8 {
         for (b.shown.items) |s| if (s.number == k) return b.windows.title(b.windows.ctx, s.win);
         return "";
@@ -1407,7 +1513,7 @@ pub const Bridge = struct {
         return eq(role, "text field") or eq(role, "combo box") or eq(role, "spin button") or eq(role, "text area");
     }
 
-    fn nodeProp(b: *Bridge, w: *dbus.Writer, c: *dbus.Conn, k: u32, tree: *const Tree, i: u32, value: ?plat.AccessValue, prop: []const u8) bool {
+    fn nodeProp(b: *Bridge, w: *dbus.Writer, c: *dbus.Conn, k: u32, tree: *const Tree, i: u32, value: ?plat.AccessEdit, prop: []const u8) bool {
         const node = tree.nodes[i];
         var buf: [96]u8 = undefined;
         if (eq(prop, "Name")) {
@@ -1438,11 +1544,11 @@ pub const Bridge = struct {
         } else if (eq(prop, "CharacterCount")) {
             const v = value orelse return false;
             w.variant("i");
-            w.int(@intCast(std.unicode.utf8CountCodepoints(v.text) catch v.text.len));
+            w.int(@intCast(v.chars));
         } else if (eq(prop, "CaretOffset")) {
-            if (value == null) return false;
+            const v = value orelse return false;
             w.variant("i");
-            w.int(0);
+            w.int(@intCast(v.caret));
         } else return false;
         return true;
     }
@@ -1528,26 +1634,6 @@ fn changedPart(old: []const u8, new: []const u8) ?struct { start: usize, old_end
     return .{ .start = start, .old_end = old.len - tail, .new_end = new.len - tail };
 }
 
-/// The bytes of the code points from `s` to `e` of a UTF-8 text.
-fn codepointSlice(text: []const u8, s: i32, e: i32) []const u8 {
-    if (e <= s or s < 0) return "";
-    var it = std.unicode.Utf8View.initUnchecked(text).iterator();
-    var n: i32 = 0;
-    var start: usize = text.len;
-    var end: usize = text.len;
-    while (true) {
-        if (n == s) start = it.i;
-        if (n == e) {
-            end = it.i;
-            break;
-        }
-        if (it.nextCodepointSlice() == null) break;
-        n += 1;
-    }
-    if (start > end) return "";
-    return text[start..end];
-}
-
 /// The address of the accessibility bus from the session bus, or null.
 pub fn busAddress(gpa: std.mem.Allocator, session: *dbus.Conn) ?[]u8 {
     const ans = session.call(.{ .destination = "org.a11y.Bus", .path = "/org/a11y/bus", .interface = "org.a11y.Bus", .member = "GetAddress" }, 2000) catch return null;
@@ -1629,12 +1715,6 @@ test "atspi: a node path gives its window and its id back" {
     try t.expectEqual(@as(u64, 0xdeadbeef01), got.id);
     try t.expect(parsePath(root_path) == null);
     try t.expect(parsePath("/org/a11y/atspi/accessible/x_1") == null);
-}
-
-test "atspi: the code points of a text" {
-    try t.expectEqualStrings("é€", codepointSlice("aé€b", 1, 3));
-    try t.expectEqualStrings("", codepointSlice("ab", 2, 1));
-    try t.expectEqualStrings("ab", codepointSlice("ab", 0, 2));
 }
 
 test "atspi: a status change turns accessibility on" {
@@ -2282,4 +2362,99 @@ test "atspi: the cache of a reader gets each node of a window in one answer, and
         while (r.pos < states) _ = try r.uint();
     }
     try t.expectEqual(end, r.pos);
+}
+
+/// A core with one entry whose text and caret the test sets.
+const Typing = struct {
+    win: Window = .{ .size = .{ .w = 200, .h = 100 } },
+    text: []const u8 = "red green",
+    caret: u32 = 0,
+    first: u32 = 0,
+    last: u32 = 0,
+    mapped: bool = true,
+
+    fn of(ctx: *anyopaque) *Typing {
+        return @ptrCast(@alignCast(ctx));
+    }
+    fn nodes(_: *anyopaque, _: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(plat.AccessNode)) void {
+        out.append(gpa, .{ .id = 1, .role = "window", .name = "", .rect = .{}, .parent = null }) catch {};
+        out.append(gpa, .{ .id = 2, .role = "text field", .name = "Color", .rect = .{}, .parent = 0, .focused = true }) catch {};
+    }
+    fn edit(ctx: *anyopaque, _: *Window, id: u64) ?plat.AccessEdit {
+        const c = of(ctx);
+        return if (id == 2 and c.mapped) .{ .chars = a11ytext.count(c.text), .caret = c.caret, .first = c.first, .last = c.last } else null;
+    }
+    fn span(ctx: *anyopaque, _: *Window, id: u64, unit: plat.AccessUnit, at: u32, end: u32, gpa: std.mem.Allocator) ?plat.AccessSpan {
+        return if (id == 2) a11ytext.spanIn(of(ctx).text, unit, at, end, gpa) else null;
+    }
+    fn list(ctx: *anyopaque, out: *std.ArrayListUnmanaged(*Window), gpa: std.mem.Allocator) void {
+        out.append(gpa, &of(ctx).win) catch {};
+    }
+    fn title(_: *anyopaque, _: *Window) []const u8 {
+        return "Typing";
+    }
+    fn active(ctx: *anyopaque) ?*Window {
+        return &of(ctx).win;
+    }
+};
+
+test "atspi: a move of the caret and a selection are told at once, and the letter and the word at the caret are given" {
+    var core: Typing = .{};
+    var x: Wire = .{};
+    try x.init(.{ .ctx = &core, .call = Typing.nodes, .edit = Typing.edit, .span = Typing.span }, .{ .ctx = &core, .list = Typing.list, .title = Typing.title, .active = Typing.active });
+    defer x.deinit();
+    const b = &x.bridge;
+    b.active = &core.win;
+    var buf: [2048]u8 = undefined;
+    b.update();
+    b.focus(&core.win, 2);
+    _ = try x.heard(&buf);
+
+    // Each move goes out with no wait for the next look at the window.
+    for ([_]u32{ 1, 4 }) |to| {
+        core.caret = to;
+        b.changed(&core.win);
+        try t.expectEqual(@as(?i64, 0), b.leftUs());
+        b.update();
+        var line: [64]u8 = undefined;
+        try t.expectEqualStrings(try std.fmt.bufPrint(&line, "0_2 TextCaretMoved  {d} 0\n", .{to}), try x.heard(&buf));
+    }
+    core.first = 4;
+    core.last = 9;
+    b.changed(&core.win);
+    b.update();
+    try t.expectEqualStrings("0_2 TextSelectionChanged  0 0\n", try x.heard(&buf));
+
+    // A letter that is typed: the text, and then the caret.
+    core = .{ .win = core.win, .text = "red dgreen", .caret = 5 };
+    b.changed(&core.win);
+    b.update();
+    try t.expectEqualStrings("0_2 TextChanged insert 4 d\n0_2 TextCaretMoved  5 0\n0_2 TextSelectionChanged  0 0\n", try x.heard(&buf));
+
+    // A field that has the focus before it is on the screen.
+    core = .{ .win = core.win, .mapped = false };
+    b.focus(&core.win, 2);
+    core.mapped = true;
+    b.look(&core.win, nowUs());
+    core.caret = 1;
+    b.changed(&core.win);
+    _ = try x.heard(&buf);
+    b.update();
+    try t.expectEqualStrings("0_2 TextCaretMoved  1 0\n", try x.heard(&buf));
+
+    // The letter (0), the word (1), and the line (3) at a place.
+    core.text = "red green";
+    for ([_]struct { u32, u32, []const u8, u32, u32 }{ .{ 4, 0, "g", 4, 5 }, .{ 5, 1, "green", 4, 9 }, .{ 1, 1, "red ", 0, 4 }, .{ 9, 0, "", 9, 9 }, .{ 2, 3, "red green", 0, 9 } }) |want| {
+        var w: dbus.Writer = .{ .gpa = t.allocator };
+        defer w.deinit();
+        w.uint(want[0]);
+        w.uint(want[1]);
+        const m = try ask(&x.client, &x.server, node_prefix ++ "0_2", "org.a11y.atspi.Text", "GetStringAtOffset", "iu", try w.bytes());
+        defer m.deinit(t.allocator);
+        try t.expectEqualStrings("sii", m.signature);
+        var r = m.reader();
+        try t.expectEqualStrings(want[2], try r.string());
+        try t.expectEqual(want[3], try r.uint());
+        try t.expectEqual(want[4], try r.uint());
+    }
 }

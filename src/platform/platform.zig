@@ -175,6 +175,27 @@ pub const AccessValue = struct {
     password: bool = false,
 };
 
+/// The caret and the selection of an accessible text. Each place is a
+/// count of characters (code points) from the start. Of a password field,
+/// all the numbers are 0.
+pub const AccessEdit = struct {
+    chars: u32 = 0,
+    caret: u32 = 0,
+    /// The selection is [first, last). Two equal numbers: none.
+    first: u32 = 0,
+    last: u32 = 0,
+    read_only: bool = false,
+    password: bool = false,
+};
+
+/// The part of a text that a reader asks for: the characters from a place
+/// to another one, or the character, the word, the line, or the paragraph
+/// at a place.
+pub const AccessUnit = enum { range, char, word, line, paragraph };
+
+/// A part of an accessible text, and its place in characters.
+pub const AccessSpan = struct { text: []u8, start: u32, end: u32 };
+
 /// The function of `setAccessTree`: adds the nodes of `w` to `out`, the
 /// window first. The list is in memory of `gpa`.
 pub const AccessTree = struct {
@@ -191,6 +212,12 @@ pub const AccessTree = struct {
     /// text of an entry, a combobox, or a spinbox. Null when the window
     /// has no such node or the node has no value.
     value: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, gpa: std.mem.Allocator) ?AccessValue = null,
+    /// The caret and the selection of the text of the node, or null for a
+    /// node with no text. It runs no script and copies no text.
+    edit: ?*const fn (ctx: *anyopaque, w: *Window, id: u64) ?AccessEdit = null,
+    /// The part `unit` at `at` of the text of the node, in memory of `gpa`.
+    /// Only `range` uses `end`.
+    span: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, unit: AccessUnit, at: u32, end: u32, gpa: std.mem.Allocator) ?AccessSpan = null,
     /// Sets the text value of the node. False for a node with no value
     /// and for a node that does not take a change.
     set_value: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, text: []const u8) bool = null,

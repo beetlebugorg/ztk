@@ -434,11 +434,7 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, label
 /// The kind of the text of an entry, a combobox, or a spinbox.
 fn fieldOf(w: *const Widget) ?plat.AccessField {
     if (!@import("widgets/entry.zig").isEntry(w)) return null;
-    var password = false;
-    for (w.class.specs, w.opts) |sp, slot| {
-        if (std.mem.eql(u8, sp.name, "-show")) password = slot.set and slot.text.len > 0;
-    }
-    return .{ .read_only = w.state.disabled or w.state.readonly, .password = password };
+    return .{ .read_only = w.state.disabled or w.state.readonly, .password = @import("a11ytext.zig").isPassword(w) };
 }
 
 /// The number of a scale, of a progress bar in the determinate mode, or
