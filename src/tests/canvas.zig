@@ -4850,3 +4850,20 @@ test "canvas: new spans of a text drop its shaped lines (#1259)" {
         };
     }
 }
+
+test "canvas: a move that fails leaves no step, and the undo of a delete gives the old order (ztk#2481)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c; .c history on; foreach n {a b c} x {10 40 70} {.c create rectangle $x 10 [expr {$x + 20}] 30 -tags $n}; update");
+    _ = try h.eval("proc state {} {set s [.c find all]; foreach i [.c find all] {lappend s [.c coords $i]}; return $s}; set s0 [state]");
+    // A move with a bad amount fails. It is no step: undo and redo find the drawing as it was.
+    _ = try h.eval("set i [.c find withtag b]; set r [catch {.c move $i x y}]; set s1 [state]");
+    _ = try h.eval("catch {.c history undo}; catch {.c history redo}; set s2 [state]");
+    try t.expectEqualStrings("1 1 1", try h.eval("list $r [expr {$s0 eq $s1}] [expr {$s1 eq $s2}]"));
+    // A delete of two items, and its undo.
+    _ = try h.eval(".c history clear; set s0 [state]; .c delete a b; .c history undo; set s3 [state]");
+    try t.expectEqualStrings("1", try h.eval("expr {$s0 eq $s3}"));
+    _ = try h.eval(".c history redo; .c history undo; set s4 [state]");
+    try t.expectEqualStrings("1", try h.eval("expr {$s0 eq $s4}"));
+}
