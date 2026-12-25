@@ -2252,10 +2252,15 @@ export async function start(firstCanvas, options = {}) {
   const follow = () => { if (pops.length > 0 || tops.length > 0) { popPlace = ""; wake(); } };
   addEventListener("scroll", follow, { capture: true, passive: true, signal });
   addEventListener("resize", follow, { passive: true, signal });
+  // Set below: the part of the window that the keyboard of a phone covers.
+  let keyboard = null;
   const setScreen = () => {
     const r = canvas.getBoundingClientRect();
     const q = shownK(r);
     ex.ztk_screen(Math.round(-r.left / q), Math.round(-r.top / q), Math.round(innerWidth / q), Math.round(innerHeight / q));
+    // The canvas can move or change its size with no event of the
+    // viewport, as when its host does: each frame measures again.
+    keyboard?.(r);
   };
 
   // The keyboard of a phone covers the foot of the page, and the page keeps
@@ -2264,9 +2269,9 @@ export async function start(firstCanvas, options = {}) {
   // person zoomed in has a smaller visual viewport too, and no keyboard.
   const view = window.visualViewport;
   let covered = -1;
-  const keyboard = () => {
+  const measure = (at) => {
     if (!view || !ex.ztk_keyboard_inset) return;
-    const r = canvas.getBoundingClientRect();
+    const r = at || canvas.getBoundingClientRect();
     const q = shownK(r);
     const zoomed = Math.abs((view.scale || 1) - 1) > 0.01;
     const below = zoomed ? 0 : Math.min(r.height, r.bottom - (view.offsetTop + view.height));
@@ -2277,9 +2282,13 @@ export async function start(firstCanvas, options = {}) {
     wake();
   };
   if (view) {
-    view.addEventListener("resize", keyboard, { passive: true, signal });
-    view.addEventListener("scroll", keyboard, { passive: true, signal });
-    addEventListener("resize", keyboard, { passive: true, signal });
+    const changed = () => measure();
+    view.addEventListener("resize", changed, { passive: true, signal });
+    view.addEventListener("scroll", changed, { passive: true, signal });
+    addEventListener("resize", changed, { passive: true, signal });
+    // A page that opens with the keyboard up has no event of the
+    // viewport: the first frame measures.
+    keyboard = measure;
   }
 
   let raf = 0;

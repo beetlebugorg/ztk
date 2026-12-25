@@ -59,13 +59,16 @@ for (let i = 0; i < 300 && !ready; i++) {
 }
 if (!ready?.ok) {
   expect("the page starts", false, ready);
+} else if (url.includes("early")) {
+  expect("a page that opens under the keyboard knows it at once", ready.got.start === 260, ready.got);
 } else {
   const g = ready.got;
   expect("no keyboard at the start", g.start === 0, g);
   expect("the keyboard covers 260 pixels of the window", g.up === 260, g);
   expect("it goes away again", g.down === 0, g);
   expect("a page that is zoomed in has no keyboard", g.zoomed === 0, g);
-  expect("one <<Insets>> event as it comes and one as it goes", JSON.stringify(g.events) === "[260,0]", g);
+  expect("a canvas that gets shorter has less under the keyboard, with no event of the viewport", g.host100 === 160 && g.host260 === 0 && g.host0 === 260, g);
+  expect("one <<Insets>> event for each change", JSON.stringify(g.events) === "[260,0,260,160,0,260,0]", g);
 }
 clearTimeout(timer);
 child.kill();

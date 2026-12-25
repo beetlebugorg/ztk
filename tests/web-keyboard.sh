@@ -28,5 +28,10 @@ for i in $(seq 50); do
     python3 -I -c "import socket; socket.create_connection(('127.0.0.1',$port),1)" 2>/dev/null && break
     sleep 0.1
 done
-timeout 150 node "$root/tests/web-keyboard.mjs" "$browser" "$work/profile" "http://127.0.0.1:$port/web-keyboard.html" \
-    --enable-unsafe-swiftshader --use-angle=swiftshader
+status=0
+for page in web-keyboard.html "web-keyboard.html?early"; do
+    rm -rf "$work/profile"
+    timeout 150 node "$root/tests/web-keyboard.mjs" "$browser" "$work/profile" "http://127.0.0.1:$port/$page" \
+        --enable-unsafe-swiftshader --use-angle=swiftshader || status=1
+done
+exit $status

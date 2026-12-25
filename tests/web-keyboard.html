@@ -11,7 +11,8 @@
 <div id="app" style="position:fixed;inset:0"></div>
 <script type="module">
 import * as ztk from "./ztk.js";
-const view = Object.assign(new EventTarget(), { height: innerHeight, width: innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 });
+const early = new URLSearchParams(location.search).has("early");
+const view = Object.assign(new EventTarget(), { height: innerHeight - (early ? 260 : 0), width: innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 });
 Object.defineProperty(window, "visualViewport", { value: view });
 try {
   const events = [];
@@ -33,6 +34,15 @@ try {
   got.up = await step(() => { view.height = innerHeight - 260; });
   got.same = await step(() => {});
   got.down = await step(() => { view.height = innerHeight; });
+  // The host of the canvas gets shorter with no event of the viewport:
+  // less of the window is below the viewport, then none of it.
+  const host = document.getElementById("app");
+  const shrink = async (px) => { host.style.bottom = px + "px"; await wait(600); return keyboard(); };
+  view.height = innerHeight - 260; view.dispatchEvent(new Event("resize")); await wait(300);
+  got.host100 = await shrink(100);
+  got.host260 = await shrink(260);
+  got.host0 = await shrink(0);
+  view.height = innerHeight; view.dispatchEvent(new Event("resize")); await wait(300);
   got.zoomed = await step(() => { view.height = innerHeight / 2; view.scale = 2; });
   got.events = events;
   window.ready = { ok: true, got };
