@@ -12,7 +12,9 @@
 # - a branch that does not merge with main is a conflict;
 # - the branches that wait land as one stack;
 # - main that moves during the checks gives the result moved;
-# - a commit with no valid signature does not land.
+# - a commit with no valid signature does not land;
+# - in a check job, a branch refused before its first check does not end
+#   the pass.
 #
 #   tclsh tools/test/land-workflow.tcl
 
@@ -437,6 +439,45 @@ lassign [land -watch -once] rc out
 check "train: both branches land" [list [onMain src/tr-one.zig] [onMain src/tr-two.zig]] {1 1}
 g fetch -q origin
 check "train: the commits stay as they are" [lmap t $tips {catch {g merge-base --is-ancestor $t [mainSha]}}] {0 0}
+
+# 9c. In a check job (-handoff), a branch that is refused before its first
+# check does not end the pass: the job goes on to the next branch, and the
+# pass stops after the first branch with a check. Else an old branch that
+# merges main took the pass, and no pass came after it for an hour.
+reset
+set old [mainSha]
+toMain "Main moved for the pass test" [list src/ps.zig "// ps\n"]
+set main [mainSha]
+g fetch -q origin
+g checkout -q -B work $old
+wfile $wc/build.zig "// pass-merge\n"
+g add -A
+g commit -q -m "Change passmerge"
+g merge -q --no-ff -m "Merge main into passmerge" $main
+g push -q -f origin work:refs/heads/land/p-merge
+after 1100
+set good [branch land/q-good [list build.zig "// pass-good\n"]]
+after 1100
+set later [branch land/r-later [list build.zig "// pass-later\n" src/later.zig "// later\n"]]
+set h [file join $tmp h-pass]
+lassign [land -watch -once -handoff $h -only full] rc out
+set ev [events $h]
+check "pass: the check job ends well" $rc 0
+check "pass: the refusal, then the branch with checks" [lmap e $ev {list [lindex $e 0] [expr {[lindex $e 0] eq "refused" ? [dict get [lindex $e 1] ref] : [dict get [lindex [lindex $e 1] 0] ref]}]}] {{refused land/p-merge} {landed land/q-good}}
+check "pass: no check of the branch after it" [has $out "land/r-later"] 0
+lassign [land -publish $h] rc out
+check "pass: the good one lands, the merge stays in the file failed" [list [mainSha] [lsort [heads]] [llength [failedList]]] [list $good {p-merge r-later} 1]
+# A failed check still ends the pass.
+reset
+greenOnMain {unit}
+branch land/s-bad [list build.zig "// s-bad\n"]
+after 1100
+branch land/t-next [list src/t-next.zig "// t\n" build.zig "// t-next\n"]
+set env(ZTK_LAND_FAKE_FAIL) unit
+set h [file join $tmp h-pass2]
+lassign [land -watch -once -handoff $h -only full] rc out
+unset env(ZTK_LAND_FAKE_FAIL)
+check "pass: a failed check ends the pass" [lmap e [events $h] {list [lindex $e 0] [dict get [lindex $e 1] ref]}] {{refused land/s-bad}}
 
 # 10. land.yml runs one at a time, and its jobs run in a row: the whole
 # workflow has one concurrency group, no job has its own, and check-full
