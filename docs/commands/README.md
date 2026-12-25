@@ -44,6 +44,7 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::wasm::run`](wasm/run.md): runs a WebAssembly module that uses the interface `tk` as a ztk app.
 - [`ztk::wasm::widget`](wasm/widget.md): gives the path of the widget that a WebAssembly app named with its `id` option.
 - [`ztk::wasm::item`](wasm/item.md): gives the id of the canvas item that a WebAssembly app named with `item-set-id`.
+- [`ztk::wasm::worker`](wasm/worker.md): gives the script that makes a thread a host of WebAssembly modules with no window.
 - [`ztk::wasm::view`](wasm/view.md): gives the object of the native view that a WebAssembly app named with `set-id` of the interface `native`.
 
 ## Share

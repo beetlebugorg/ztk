@@ -50,6 +50,13 @@ export fn app_init() void {
     _ = watch(&list, list.len, 1);
 }
 
+/// The part with no window, for `ztk::wasm::worker`. Its event is 5.
+export fn work_init() void {
+    if (root() != 0) return;
+    const list = [_]u8{ speed.len, 0, 0, 0 } ++ speed.*;
+    _ = watch(&list, list.len, 5);
+}
+
 export fn app_event(cb: i32) void {
     switch (cb) {
         1 => {
@@ -66,6 +73,7 @@ export fn app_event(cb: i32) void {
             const n = ships(&list, list.len);
             say(buf[0..@intCast(ship_name(list[@intCast(n - 1)], &buf, buf.len))]);
         },
+        5 => _ = ship_name(value(speed, speed.len) + 1, &buf, buf.len),
         else => {
             // Two bytes that are no text, and the reason of the error.
             _ = send(&.{ 0xff, 0 }, 2);

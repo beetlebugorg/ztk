@@ -185,6 +185,7 @@ docs/commands/wasm/run.md commands/wasm/run/ ztk::wasm::run
 docs/commands/wasm/widget.md commands/wasm/widget/ ztk::wasm::widget
 docs/commands/wasm/item.md commands/wasm/item/ ztk::wasm::item
 docs/commands/wasm/view.md commands/wasm/view/ ztk::wasm::view
+docs/commands/wasm/worker.md commands/wasm/worker/ ztk::wasm::worker
 group Commands/Share
 docs/commands/share/sheet.md commands/share/sheet/ ztk::share::sheet
 group Commands/Desktop

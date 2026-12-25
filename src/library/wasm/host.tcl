@@ -36,6 +36,7 @@ namespace eval ztk::wasm {
     variable compute ""    ;# the compute limit of each call of the module, or none
     variable frames {}     ;# the frame of each app of `run -in` -> its namespace
     variable instances 0   ;# the count of the apps of `run -in`
+    variable first app_init ;# the export that starts the module
     variable interfaces {} ;# WIT PREFIX ... of `run -interface` (wit.tcl)
 }
 
@@ -291,12 +292,11 @@ proc ztk::wasm::start {file} {
     return [boot $bytes]
 }
 
-# Runs the module of these bytes: gives it the imports and calls app_init.
+# Runs the module of these bytes: gives it the imports and calls its first export.
 proc ztk::wasm::boot {bytes} {
-    variable inst; variable imports; variable native_imports
+    variable inst; variable interfaces; variable first
     set m [ztcl::wasm new $bytes]
-    variable interfaces
-    set all [list tk $imports native $native_imports]
+    set all [Window $m]
     foreach {text prefix} $interfaces { lappend all {*}[ztk::wasm::wit::define $text $prefix] }
     set opts [list -imports $all]
     # A module from a WASI toolchain gets the WASI imports. They have no
@@ -321,5 +321,11 @@ proc ztk::wasm::boot {bytes} {
             if {$name eq "_initialize"} { Call _initialize }
         }
     }
-    Call app_init
+    Call $first
+}
+
+# The imports with a window. worker.tcl has others in their place.
+proc ztk::wasm::Window {m} {
+    variable imports; variable native_imports
+    return [list tk $imports native $native_imports]
 }

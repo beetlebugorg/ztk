@@ -358,6 +358,34 @@ test "wasm app: a plugin in the sandbox of a guest, with an interface of the hos
     try t.expectEqualStrings("1", try h.eval("winfo exists .f"));
 }
 
+test "wasm app: a module in a thread, with an interface of the host and no window" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.thread) | @backingInt(ztcl.interp.Capability.channels));
+    const bytes = try std.Io.Dir.cwd().readFileAlloc(t.io, "tests/wasm/plugin.wasm", t.allocator, .limited(1 << 20));
+    defer t.allocator.free(bytes);
+    _ = try h.it.callWords(&.{ .{ .str = "set" }, .{ .str = "module" }, .{ .str = try ztcl.more.fromBytes(&h.it, bytes) } });
+    _ = try h.eval(boat);
+    _ = try h.eval(
+        \\set asked {}
+        \\set worker [thread::create "[ztk::wasm::worker]
+        \\    proc Boat args { thread::send [list [thread::id]] \[list Boat second {*}\$args\] }
+        \\    thread::wait"]
+        \\thread::send $worker [list ztk::wasm::run -start work_init -compute 1000000 -interface [list $wit Boat] -data $module]
+    );
+    // `root` of the module `tk` failed, so the part went on.
+    try t.expectEqualStrings("watch {speed 5}", try h.eval("set asked"));
+    _ = try h.eval("set asked {}; thread::send $worker [list ztk::wasm::event $watching]");
+    try t.expectEqualStrings("value speed ship-name 8.0", try h.eval("set asked"));
+    // A loop with no end stops at the limit, and the part goes on.
+    try t.expectEqualStrings("wasm trap: compute limit reached", try h.evalError("thread::send $worker {ztk::wasm::event 2}"));
+    _ = try h.eval("set asked {}; thread::send $worker {ztk::wasm::event 5}");
+    try t.expectEqualStrings("value speed ship-name 8.0", try h.eval("set asked"));
+    try t.expectEqualStrings("bad option \"-in\": must be -compute, -data, -interface, or -start", try h.evalError("thread::send $worker {ztk::wasm::run -in .f}"));
+    _ = try h.eval("thread::release -wait $worker");
+}
+
 test "wasm app: the errors of -interface, -data, and -sandbox" {
     var h: Harness = undefined;
     try h.init();

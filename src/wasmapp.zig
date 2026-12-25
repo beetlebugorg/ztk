@@ -42,6 +42,14 @@ const scripts = [_][]const u8{
     @embedFile("library/wasm/wit.tcl"),
 };
 
+/// `ztk::wasm::worker`: the script that makes a thread a host of modules with no
+/// window.
+pub fn cmdWorker(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 1) return it.wrongArgs("ztk::wasm::worker");
+    return .{ .str = worker };
+}
+const worker = @embedFile("library/wasm/host.tcl") ++ @embedFile("library/wasm/wit.tcl") ++ @embedFile("library/wasm/worker.tcl");
+
 /// The script of `ztk FILE.wasm`: `argv0` is the file.
 pub const launch_script = "ztk::wasm::run $argv0\n";
 
