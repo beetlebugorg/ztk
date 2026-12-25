@@ -269,6 +269,33 @@ fn spansOf(w: *Widget, it: *ztcl.Interp, item: *const ItemT) ztcl.Error!?[]spans
     return spans.parse(it.alloc(), try it.alloc().dupe(u8, text), w.app.scaling, &msg, &buf) catch return it.fail("{s}", .{msg});
 }
 
+/// `rchars` of a path: the points of the list `sv` in the place of the
+/// points from the index `f` to the index `l`, both in it. A list that Tk
+/// ignores (see `insertPoints`) only deletes.
+pub fn replacePoints(w: *Widget, it: *ztcl.Interp, item: *ItemT, f: isize, l: isize, sv: Value) ztcl.Error!void {
+    const count = item.coords().len;
+    var pts: []pathdata.P = &.{};
+    words: {
+        const words = it.list(sv) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => break :words,
+        };
+        if (words.len % 2 == 1) break :words;
+        const got = try it.alloc().alloc(pathdata.P, words.len / 2);
+        for (got, 0..) |*p, k| {
+            const x = plainNumber(try it.str(words[2 * k])) orelse break :words;
+            const y = plainNumber(try it.str(words[2 * k + 1])) orelse break :words;
+            if (!std.math.isFinite(x) or !std.math.isFinite(y)) break :words;
+            p.* = .{ x, y };
+        }
+        pts = got;
+    }
+    const from: usize = @intCast(std.math.clamp(f, 0, @as(isize, @intCast(count))));
+    const to: usize = @max(from, @min(@as(usize, @intCast(@max(l, -2) + 2)), count));
+    const segs = pathedit.replaced(item.ex().gpa, item.pathSegs(), from / 2, to / 2, pts) catch return error.OutOfMemory;
+    return setSegs(w, item, segs);
+}
+
 /// Gives a path its new segments, which it owns. They are of the
 /// allocator of the item (`Extra.gpa`).
 fn setSegs(w: *Widget, item: *ItemT, segs: []pathdata.Seg) ztcl.Error!void {

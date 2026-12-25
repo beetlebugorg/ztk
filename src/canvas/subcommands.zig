@@ -26,6 +26,7 @@ const createItem = @import("create.zig").createItem;
 const dataOf = @import("canvas.zig").dataOf;
 const setCoords = @import("create.zig").setCoords;
 const setTags = @import("create.zig").setTags;
+const coordIndex = @import("textedit.zig").coordIndex;
 const deleteChars = @import("textedit.zig").deleteChars;
 const defaultText = @import("create.zig").defaultText;
 const deleteItem = @import("create.zig").deleteItem;
@@ -41,6 +42,7 @@ const insertInto = @import("textedit.zig").insertInto;
 const insertPoints = @import("textedit.zig").insertPoints;
 const itemIndex = @import("textedit.zig").itemIndex;
 const movePoint = @import("textedit.zig").movePoint;
+const replacePoints = @import("textedit.zig").replacePoints;
 const itemBox = @import("extent.zig").itemBox;
 const itemOptText = @import("create.zig").itemOptText;
 const matching = @import("search.zig").matching;
@@ -411,6 +413,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         for (try matching(w, it, args[0])) |item| {
             if (!editable(item)) continue;
             const f = try itemIndex(w, it, item, args[1]);
+            if (item.type == .path) {
+                // One step: after a delete, the index can name the start of
+                // the next subpath, and the new points would go there.
+                try replacePoints(w, it, item, f, try coordIndex(it, item, args[2]), args[3]);
+                continue;
+            }
             try deleteChars(w, it, item, args[1], args[2]);
             if (item.type == .text) try insertInto(w, it, item, .{ .int = f }, args[3]) else try insertPoints(w, it, item, f, args[3]);
         }

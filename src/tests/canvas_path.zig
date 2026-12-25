@@ -105,6 +105,23 @@ test "canvas path: the history brings back a path with no point" {
     try t.expectEqualStrings("bad path data \"\": no point", try h.evalError(".c itemconfigure $p -d {}"));
 }
 
+test "canvas path: rchars of the last point of a shape stays in that shape" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Drew found this one: two shapes in one path. A delete and then an
+    // insert at the same index put the new point into the second shape.
+    try expectAll(&h, &.{
+        .{ "canvas .c; set p [.c create path {M 0 0 L 10 0 L 10 10 Z M 50 50 L 60 50 L 60 60 Z}]; .c rchars $p 4 5 {11 11}; .c itemcget $p -d", "M 0 0 L 10 0 L 11 11 Z M 50 50 L 60 50 L 60 60 Z" },
+        // An open first shape, and two new points for one.
+        .{ "set q [.c create path {M 0 0 L 10 0 L 10 10 M 50 50 L 60 50}]; .c rchars $q 4 5 {11 11 12 12}; .c itemcget $q -d", "M 0 0 L 10 0 L 11 11 L 12 12 M 50 50 L 60 50" },
+        // The start of the second shape: the new point is its start.
+        .{ ".c rchars $p 6 7 {51 51}; .c itemcget $p -d", "M 0 0 L 10 0 L 11 11 Z M 51 51 L 60 50 L 60 60 Z" },
+        // The last point of all, and the same count of coordinates as before.
+        .{ ".c rchars $p 10 11 {61 61}; list [.c itemcget $p -d] [llength [.c coords $p]]", "{M 0 0 L 10 0 L 11 11 Z M 51 51 L 60 50 L 61 61 Z} 12" },
+    });
+}
+
 test "canvas path: a bad list of rchars only deletes, as for a line" {
     var h: Harness = undefined;
     try h.init();

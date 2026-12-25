@@ -19,6 +19,9 @@
 //! one control point becomes a quadratic, and a curve that loses each
 //! control point becomes a line. A subpath that loses its start begins at
 //! the end of its next segment, and a subpath with no point goes away.
+//!
+//! `replaced` is `rchars`: the new points stand where the first deleted
+//! point stood, in the same subpath.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -167,6 +170,48 @@ pub fn deleted(gpa: std.mem.Allocator, segs: []const Seg, from: usize, to: usize
     return out.toOwnedSlice(gpa);
 }
 
+/// The segments with the points of `new` in the place of the points from
+/// `from` up to `to`: `rchars`. The new points stand where the first
+/// deleted point stood, in its subpath, as lines. When that point was the
+/// start of the subpath, the first new point is the start. A delete and
+/// then an insert at the same index do not give this: after the delete of
+/// the last point of a subpath, the index names the start of the next one.
+pub fn replaced(gpa: std.mem.Allocator, segs: []const Seg, from: usize, to: usize, new: []const P) ![]Seg {
+    if (new.len == 0 or to <= from) {
+        const less = try deleted(gpa, segs, from, to);
+        defer gpa.free(less);
+        return inserted(gpa, less, from, new);
+    }
+    if (from >= pathdata.pointCount(segs)) return inserted(gpa, segs, from, new);
+    // The segments before the one with the first deleted point stay. From
+    // there on, the rest loses its points, with the start of its subpath
+    // before it so that `deleted` sees whether the start goes.
+    var k: usize = 0;
+    var before: usize = 0;
+    while (k < segs.len) : (k += 1) {
+        const n = segPoints(segs[k]);
+        if (from < before + n) break;
+        before += n;
+    }
+    var out: std.ArrayListUnmanaged(Seg) = .empty;
+    errdefer out.deinit(gpa);
+    try out.appendSlice(gpa, segs[0..k]);
+    const start = segs[k] == .move;
+    for (new, 0..) |p, i| try out.append(gpa, if (start and i == 0) .{ .move = p } else .{ .line = p });
+    // The rest, with a start that stays: the last new point. `deleted` then
+    // keeps the first segment that survives as it is. An old start is
+    // left out here, as the first new point took its place.
+    var rest: std.ArrayListUnmanaged(Seg) = .empty;
+    defer rest.deinit(gpa);
+    try rest.append(gpa, .{ .move = new[new.len - 1] });
+    try rest.appendSlice(gpa, segs[if (start) k + 1 else k..]);
+    const gone_start: usize = if (start) 1 else 0;
+    const tail = try deleted(gpa, rest.items, from - before + 1, to - before + 1 - gone_start);
+    defer gpa.free(tail);
+    try out.appendSlice(gpa, tail[1..]);
+    return out.toOwnedSlice(gpa);
+}
+
 const testing = std.testing;
 
 fn expectText(want: []const u8, segs: []Seg) !void {
@@ -201,6 +246,38 @@ test "pathedit: delete points of lines, curves, and starts" {
     try expectText("M 3 3 Q 4 4 5 5 Z M 50 50 L 60 60 Z", try deleted(gpa, s, 0, 2));
     try expectText("M 50 50 L 60 60 Z", try deleted(gpa, s, 0, 7));
     try expectText("", try deleted(gpa, s, 0, 9));
+}
+
+test "pathedit: replace the last point of a subpath, a start, and a curve" {
+    const gpa = testing.allocator;
+    const s = try pathdata.parse(gpa, "M 0 0 L 10 0 L 10 10 Z M 50 50 L 60 50 L 60 60 Z");
+    defer gpa.free(s);
+    // The last point of the first shape stays in the first shape.
+    try expectText("M 0 0 L 10 0 L 11 11 Z M 50 50 L 60 50 L 60 60 Z", try replaced(gpa, s, 2, 3, &.{.{ 11, 11 }}));
+    try expectText("M 0 0 L 10 0 L 11 11 L 12 12 Z M 50 50 L 60 50 L 60 60 Z", try replaced(gpa, s, 2, 3, &.{ .{ 11, 11 }, .{ 12, 12 } }));
+    // An open first shape too.
+    const open = try pathdata.parse(gpa, "M 0 0 L 10 0 L 10 10 M 50 50 L 60 50");
+    defer gpa.free(open);
+    try expectText("M 0 0 L 10 0 L 11 11 M 50 50 L 60 50", try replaced(gpa, open, 2, 3, &.{.{ 11, 11 }}));
+    // A start: the new point is the start, and the rest of the shape stays.
+    try expectText("M 7 7 L 10 0 L 10 10 Z M 50 50 L 60 50 L 60 60 Z", try replaced(gpa, s, 0, 1, &.{.{ 7, 7 }}));
+    try expectText("M 0 0 L 10 0 L 10 10 Z M 7 7 L 8 8 L 60 50 L 60 60 Z", try replaced(gpa, s, 3, 4, &.{ .{ 7, 7 }, .{ 8, 8 } }));
+    // A range over the end of one shape and the start of the next: the
+    // new points end the first shape, and the next one begins at its next
+    // point.
+    try expectText("M 0 0 L 10 0 L 11 11 Z M 60 50 L 60 60 Z", try replaced(gpa, s, 2, 4, &.{.{ 11, 11 }}));
+    // A middle point, the last point of all, and a place past the end.
+    try expectText("M 0 0 L 9 9 L 10 10 Z M 50 50 L 60 50 L 60 60 Z", try replaced(gpa, s, 1, 2, &.{.{ 9, 9 }}));
+    try expectText("M 0 0 L 10 0 L 10 10 Z M 50 50 L 60 50 L 9 9 Z", try replaced(gpa, s, 5, 6, &.{.{ 9, 9 }}));
+    try expectText("M 0 0 L 10 0 L 10 10 Z M 50 50 L 60 50 L 60 60 L 9 9 Z", try replaced(gpa, s, 6, 9, &.{.{ 9, 9 }}));
+    // A control point of a curve: the new points come before the curve.
+    const c = try pathdata.parse(gpa, "M 0 0 C 1 1 2 2 3 3 Z M 50 50 L 60 60");
+    defer gpa.free(c);
+    try expectText("M 0 0 L 9 9 Q 2 2 3 3 Z M 50 50 L 60 60", try replaced(gpa, c, 1, 2, &.{.{ 9, 9 }}));
+    try expectText("M 0 0 L 9 9 Z M 50 50 L 60 60", try replaced(gpa, c, 3, 4, &.{.{ 9, 9 }}));
+    // No new point is a delete, and no range is an insert.
+    try expectText("M 0 0 L 10 0 Z M 50 50 L 60 50 L 60 60 Z", try replaced(gpa, s, 2, 3, &.{}));
+    try expectText("M 0 0 L 10 0 L 9 9 L 10 10 Z M 50 50 L 60 50 L 60 60 Z", try replaced(gpa, s, 2, 2, &.{.{ 9, 9 }}));
 }
 
 test "pathedit: a scale keeps or splits an arc" {
