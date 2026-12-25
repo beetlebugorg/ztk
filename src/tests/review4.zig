@@ -303,7 +303,8 @@ test "tk systray, tk sysnotify, and wm iconbadge of Tk 9 (ztk#1065)" {
     // `double` is the middle button of Linux, and a second click of macOS.
     for ([_]@import("../base/event.zig").TrayAction{ .click, .double, .menu }) |act| h.head.trayAction(h.win, 1, act);
     try h.update();
-    try t.expectEqualStrings("one three", try h.eval("set ::hits"));
+    const hits = if (@import("builtin").os.tag.isDarwin()) "one one three" else "one three";
+    try t.expectEqualStrings(hits, try h.eval("set ::hits"));
     _ = try h.eval("tk systray configure -button1 {} -button3 {}");
     try t.expectEqualStrings("1 hi", try h.eval("list [tk systray exists] [tk systray configure -text]"));
     try t.expectEqualStrings("-image book -text new -button1 {} -button3 {}", try h.eval("tk systray configure -text new; tk systray configure"));
