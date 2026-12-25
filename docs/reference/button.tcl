@@ -629,7 +629,7 @@ command button {
         dbclass WrapLength
         summary {The longest line of the text before it breaks into a new line.}
         description {
-            A text longer than this distance breaks at a space into more lines. 0 breaks no line, so the text is one line long unless it has newlines.
+            A text longer than this distance breaks at a space into more lines. A word that is wider than the distance breaks after a hyphen of it, or at a zero-width space (U+200B), and else at a letter. 0 breaks no line, so the text is one line long unless it has newlines.
         }
         example {
             button .wr -text "one two three four five six"
