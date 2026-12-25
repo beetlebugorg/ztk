@@ -99,7 +99,8 @@ pub const slide_us: i64 = 120_000;
 /// new widget, a resize of the window by the user, `ZTK_NO_ANIMATION=1`,
 /// the setting of the system for less motion, and `layout-animation:
 /// none` in the style of the widget move it at once. The size changes at
-/// once.
+/// once, and a widget that changes its size and its place in one layout
+/// is at the new place at once too.
 fn startSlide(w: *Widget, r: geom.Rect) void {
     const app = w.app;
     // The place where the last frame of the window painted the widget. A
@@ -108,6 +109,14 @@ fn startSlide(w: *Widget, r: geom.Rect) void {
     const p = w.painted orelse return;
     if (p.frame != w.toplevel().frames) return;
     if (p.x == r.x and p.y == r.y) return;
+    // A widget that also gets another size goes to its place at once
+    // (ztk#2549): the new size counts at once, so on the way the box
+    // would lie outside of its parent, which cuts it, or over the widget
+    // beside it. A label that gets its picture is such a widget.
+    if (w.geom.w != r.w or w.geom.h != r.h) {
+        w.slide = null;
+        return;
+    }
     if (!app.animations or app.reduce_motion or app.no_slide or w.class.is_toplevel or !w.style.layout_animation) {
         w.slide = null;
         return;

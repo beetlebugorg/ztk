@@ -343,6 +343,26 @@ test "anim: a widget that pack moves goes to its new place over 120 ms (ztk#1938
     try t.expectEqual(x0 + 40, try redX(&h));
 }
 
+test "anim: a widget that grows and moves in one layout is at its new place at once (ztk#2549)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.animations = true;
+    // .g stands in the middle below .c: when it gets wider, its left edge
+    // goes to the left.
+    _ = try h.eval("frame .c -width 100 -height 10; frame .g -width 20 -height 10 -background #ff0000; pack .c .g; update");
+    try h.update();
+    const x0 = try redX(&h);
+    _ = try h.eval(".g configure -width 60");
+    try h.update();
+    try t.expectEqualStrings("60", try h.eval("winfo width .g"));
+    // The paint is at the new place in the first frame, with no move.
+    try t.expectEqual(x0 - 20, try redX(&h));
+    h.head.advance(200);
+    try h.update();
+    try t.expectEqual(x0 - 20, try redX(&h));
+}
+
 test "headless: a held finger on an entry draws a few frames on the real clock, at most one each 16.7 ms (ztk#2441)" {
     var h: Harness = undefined;
     try h.init();
