@@ -116,6 +116,13 @@ test "loop: update geometry gives the sizes and no picture, and update idletasks
     try t.expectEqual(shown, h.app.frames);
     _ = try h.eval("update");
     try t.expectEqual(shown + 1, h.app.frames);
+    // Otis found this one: a binding of an `update idletasks` calls
+    // `update geometry`. The `update idletasks` still shows its picture.
+    _ = try h.eval("update; bind .f <Configure> {update geometry}");
+    const outer = h.app.frames;
+    _ = try h.eval(".f configure -width 97; update idletasks");
+    try t.expectEqual(outer + 1, h.app.frames);
+    _ = try h.eval("bind .f <Configure> {}; update");
     // A script that runs inside `update geometry` has its picture: an
     // idle entry that says "Working ..." and then blocks is seen.
     _ = try h.eval("update");
