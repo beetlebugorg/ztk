@@ -1189,6 +1189,8 @@ proc ::ztk::dialog::FilePlaces {} {
         }
     }
     foreach v [Fs volumes] {
+        # The files in the program itself are no place of the person.
+        if {[string match //zipfs:* $v]} continue
         lappend out [expr {$v eq "/" ? [Mc Computer] : $v}] $v
     }
     return $out
