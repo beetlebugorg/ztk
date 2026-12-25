@@ -26,6 +26,7 @@ const createItem = @import("create.zig").createItem;
 const dataOf = @import("canvas.zig").dataOf;
 const setCoords = @import("create.zig").setCoords;
 const setTags = @import("create.zig").setTags;
+const coordIndex = @import("textedit.zig").coordIndex;
 const deleteChars = @import("textedit.zig").deleteChars;
 const defaultText = @import("create.zig").defaultText;
 const deleteItem = @import("create.zig").deleteItem;
@@ -41,6 +42,7 @@ const insertInto = @import("textedit.zig").insertInto;
 const insertPoints = @import("textedit.zig").insertPoints;
 const itemIndex = @import("textedit.zig").itemIndex;
 const movePoint = @import("textedit.zig").movePoint;
+const replacePoints = @import("textedit.zig").replacePoints;
 const itemBox = @import("extent.zig").itemBox;
 const itemOptText = @import("create.zig").itemOptText;
 const matching = @import("search.zig").matching;
@@ -185,6 +187,18 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 try tcmd.pre(w, it, item, xform.about(xform.scale(sx, sy), ox, oy));
                 continue;
             }
+            // Each arc of a path scales too (ztk#1249).
+            if (item.type == .path) {
+                const pathedit = @import("pathedit.zig");
+                const gpa = item.ex().gpa;
+                const segs = pathedit.scaled(gpa, item.pathSegs(), ox, oy, sx, sy) catch return error.OutOfMemory;
+                pathedit.replace(w, item, segs) catch {
+                    gpa.free(segs);
+                    return error.OutOfMemory;
+                };
+                touch(w, item);
+                continue;
+            }
             const c = item.coords();
             var i: usize = 0;
             // A text, image, bitmap, or window item moves its point only.
@@ -193,12 +207,6 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 c[i + 1] = oy + (c[i + 1] - oy) * sy;
             }
             @import("create.zig").orderCorners(item);
-            // The radii of each arc of a path scale with it.
-            if (item.type == .path) for (item.pathSegs()) |*sg| if (sg.* == .arc) {
-                sg.arc.rx *= @abs(sx);
-                sg.arc.ry *= @abs(sy);
-                if (sx * sy < 0) sg.arc.sweep = !sg.arc.sweep;
-            };
             touch(w, item);
         }
         return Value.empty;
@@ -405,6 +413,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         for (try matching(w, it, args[0])) |item| {
             if (!editable(item)) continue;
             const f = try itemIndex(w, it, item, args[1]);
+            if (item.type == .path) {
+                // One step: after a delete, the index can name the start of
+                // the next subpath, and the new points would go there.
+                try replacePoints(w, it, item, f, try coordIndex(it, item, args[2]), args[3]);
+                continue;
+            }
             try deleteChars(w, it, item, args[1], args[2]);
             if (item.type == .text) try insertInto(w, it, item, .{ .int = f }, args[3]) else try insertPoints(w, it, item, f, args[3]);
         }
@@ -415,7 +429,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const x = try dist(w, it, args[2]);
         const y = try dist(w, it, args[3]);
         for (try matching(w, it, args[0])) |item| {
-            if (item.type != .line and item.type != .polygon) continue;
+            if (item.type != .line and item.type != .polygon and item.type != .path) continue;
             try movePoint(w, it, item, args[1], x, y);
         }
         return Value.empty;
