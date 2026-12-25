@@ -4850,3 +4850,45 @@ test "canvas: new spans of a text drop its shaped lines (#1259)" {
         };
     }
 }
+
+test "canvas: index @x,y of a text item follows its -transform (ztk#2483)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 300 -height 100; pack .c; .c create text 20 20 -anchor nw -text {Hello wide world} -tags a; update");
+    // The same point of the text before and after a move by the transform.
+    _ = try h.eval("set plain {}; foreach x {22 50 90 140} {lappend plain [.c index a @$x,28]}");
+    _ = try h.eval(".c itemconfigure a -transform {1 0 0 1 30 0}; update; set moved {}; foreach x {52 80 120 170} {lappend moved [.c index a @$x,28]}");
+    try t.expectEqualStrings("1", try h.eval("expr {$plain eq $moved && [lindex $plain 0] == 0 && [lindex $plain 3] > 4}"));
+    try t.expectEqualStrings("0", try h.eval(".c index a @50,28"));
+    // A transform that grows the text two times: the point is two times as far.
+    _ = try h.eval(".c itemconfigure a -transform {2 0 0 2 0 0}; update; set big {}; foreach x {22 50 90 140} {lappend big [.c index a @[expr {2 * $x}],56]}");
+    try t.expectEqualStrings("1", try h.eval("expr {$plain eq $big}"));
+}
+
+test "canvas: a text item takes the new size of its named font at once (ztk#2484)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("font create F -family Helvetica -size -20; canvas .c; pack .c; .c create text 10 10 -anchor nw -font F -text Hello; update; set small [.c bbox 1]");
+    _ = try h.eval("font configure F -size -40; update; set big [.c bbox 1]; .c itemconfigure 1 -font F; update");
+    try t.expectEqualStrings("1 1", try h.eval("list [expr {$big eq [.c bbox 1]}] [expr {[lindex $big 3] - [lindex $big 1] > 1.6 * ([lindex $small 3] - [lindex $small 1])}]"));
+}
+
+test "canvas: a tab of a text item has the glyph of a space, and not the box of a missing one (ztk#2492)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const shape = @import("../text/shape.zig");
+    const font = try h.app.fonts.get(.{ .family = "Helvetica", .size = 18 }, 1);
+    var blank = try shape.shape(t.allocator, font, " ");
+    defer blank.deinit(t.allocator);
+    var run = try shape.shapeTabbed(t.allocator, font, "a\tb\tc");
+    defer run.deinit(t.allocator);
+    try t.expectEqual(5, run.glyphs.len);
+    try t.expectEqual(blank.glyphs[0].id, run.glyphs[1].id);
+    try t.expectEqual(blank.glyphs[0].id, run.glyphs[3].id);
+    try t.expect(run.glyphs[0].id != blank.glyphs[0].id);
+    // The places stay: the b is at a tab stop, far right of the a.
+    try t.expect(run.glyphs[2].x - run.glyphs[0].x > 40);
+}
