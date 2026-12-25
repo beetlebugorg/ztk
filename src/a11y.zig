@@ -431,8 +431,9 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, label
     try walkChildren(gpa, w, x, y, me, out);
 }
 
-/// The kind of the text of an entry, a combobox, or a spinbox.
+/// The kind of the text of an entry, a combobox, a spinbox, or a text.
 fn fieldOf(w: *const Widget) ?plat.AccessField {
+    if (std.mem.eql(u8, w.class.role, "text area")) return .{ .read_only = @import("widgets/text.zig").disabled(w) };
     if (!@import("widgets/entry.zig").isEntry(w)) return null;
     return .{ .read_only = w.state.disabled or w.state.readonly, .password = @import("a11ytext.zig").isPassword(w) };
 }

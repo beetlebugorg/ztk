@@ -8,6 +8,13 @@
 //! next word, so each place of a text is in a word and a move by words
 //! gives each part one time. The text before the first word is a part too.
 //!
+//! The text widget has many lines, so nothing here copies its whole text
+//! unless the reader asks for the whole text. A place is the count of the
+//! characters before it, with one for each newline: the sum of the counts
+//! that the buffer has for each line. A line for the reader is a line on
+//! the screen, so a long paragraph that wraps is read in the parts that the
+//! arrows Up and Down go through.
+//!
 //! No function here runs a script, so a call of a reader changes nothing.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -17,10 +24,17 @@ const seg = @import("ztcl").text;
 const plat = @import("platform/platform.zig");
 const Widget = @import("widget.zig").Widget;
 const entry = @import("widgets/entry.zig");
+const text = @import("widgets/text.zig");
+const textview = @import("widgets/textview.zig");
+const Buffer = @import("text_widget/buffer.zig").Buffer;
+const Pos = @import("text_widget/buffer.zig").Pos;
+
+pub const Unit = plat.AccessUnit;
 
 /// The caret and the selection of the text of `w`, or null for a widget
 /// with no text.
 pub fn editOf(w: *Widget) ?plat.AccessEdit {
+    if (isText(w)) return editOfText(w);
     if (!entry.isEntry(w)) return null;
     const read_only = w.state.disabled or w.state.readonly;
     if (isPassword(w)) return .{ .read_only = read_only, .password = true };
@@ -36,8 +50,67 @@ pub fn editOf(w: *Widget) ?plat.AccessEdit {
 
 /// The part `unit` at the character `at` of the text of `w`.
 pub fn spanOf(w: *Widget, unit: plat.AccessUnit, at: u32, end: u32, gpa: std.mem.Allocator) ?plat.AccessSpan {
+    if (isText(w)) return spanOfText(w, unit, at, end, gpa);
     if (!entry.isEntry(w)) return null;
     return spanIn(if (isPassword(w)) "" else entry.dataOf(w).edit.text(), unit, at, end, gpa);
+}
+
+fn isText(w: *const Widget) bool {
+    return std.mem.eql(u8, w.class.role, "text area");
+}
+
+fn editOfText(w: *Widget) plat.AccessEdit {
+    const buf = text.data(w).buf;
+    var e: plat.AccessEdit = .{ .chars = placeOf(buf, buf.last()), .read_only = text.disabled(w) };
+    if (buf.getMark("insert")) |m| e.caret = placeOf(buf, m.pos);
+    // A reader knows one selection: from the first range to the last one.
+    const sel = buf.tags.find("sel") orelse return e;
+    const ranges = sel.ranges.items;
+    if (ranges.len == 0) return e;
+    e.first = placeOf(buf, ranges[0].a);
+    e.last = placeOf(buf, ranges[ranges.len - 1].z);
+    return e;
+}
+
+/// The count of characters before `p`. The last newline, which the text
+/// widget adds to each text, has no place.
+fn placeOf(buf: *const Buffer, p: Pos) u32 {
+    const at = if (buf.last().lt(p)) buf.last() else p;
+    if (at.lt(buf.start())) return 0;
+    return @intCast(@min(buf.charsBetween(buf.start(), at), std.math.maxInt(i32)));
+}
+
+fn spanOfText(w: *Widget, unit: plat.AccessUnit, at: u32, end: u32, gpa: std.mem.Allocator) ?plat.AccessSpan {
+    const buf = text.data(w).buf;
+    const last = buf.last();
+    var p = buf.forward(buf.start(), at);
+    if (last.lt(p)) p = last;
+    const next: Pos = .{ .line = p.line + 1 };
+    const r: [2]Pos = switch (unit) {
+        .range => .{ p, buf.forward(p, end -| at) },
+        .char => .{ p, buf.nextCluster(p) },
+        .word => word: {
+            const s = buf.lineText(p.line);
+            const b = wordAt(s, buf.byteAt(p));
+            const z: Pos = if (b[1] == s.len) next else .{ .line = p.line, .ch = count(s[0..b[1]]) };
+            break :word .{ .{ .line = p.line, .ch = count(s[0..b[0]]) }, z };
+        },
+        .line => line: {
+            const a = textview.displayEdge(w, p, false);
+            // `z` is before the last character of a wrapped line, or at the
+            // newline.
+            const z = textview.displayEdge(w, p, true);
+            break :line .{ a, if (z.lt(p)) buf.forward(p, 1) else buf.forward(z, 1) };
+        },
+        .paragraph => .{ .{ .line = p.line }, next },
+    };
+    const z = if (last.lt(r[1])) last else r[1];
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    buf.get(r[0], z, &out, gpa) catch return null;
+    const start = placeOf(buf, r[0]);
+    const chars: u32 = @intCast(if (r[0].lt(z)) buf.charsBetween(r[0], z) else 0);
+    return .{ .text = out.toOwnedSlice(gpa) catch return null, .start = start, .end = start + chars };
 }
 
 /// True for an entry with `-show`: a password field.
