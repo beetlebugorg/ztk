@@ -45,8 +45,15 @@ pub fn s(comptime name: []const u8, comptime db: []const u8, comptime cls: []con
     return .{ .name = name, .db_name = db, .db_class = cls, .type = ty, .default = def, .allow_empty = true };
 }
 
+/// `sp` with an error for the empty text, as each number of Tk has.
+pub fn noEmpty(comptime sp: Spec) Spec {
+    var x = sp;
+    x.allow_empty = false;
+    return x;
+}
+
 /// The default of -underline is -1, and "" in Tk 9.1 (TK_OPTION_INDEX).
-pub const underline: Spec = .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1", .default9 = "", .allow_empty = true };
+pub const underline: Spec = .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1", .default9 = "", .allow_empty9 = true };
 
 pub const takefocus = s("-takefocus", "takeFocus", "TakeFocus", .string, "ttk::takefocus");
 pub const takefocus_none = s("-takefocus", "takeFocus", "TakeFocus", .string, "");
@@ -125,8 +132,8 @@ const frame_common = [_]Spec{
     s("-borderwidth", "borderWidth", "BorderWidth", .pixels, ""),
     s("-padding", "padding", "Pad", .string, ""),
     s("-relief", "relief", "Relief", .relief, ""),
-    s("-width", "width", "Width", .pixels, "0"),
-    s("-height", "height", "Height", .pixels, "0"),
+    noEmpty(s("-width", "width", "Width", .pixels, "0")),
+    noEmpty(s("-height", "height", "Height", .pixels, "0")),
     takefocus_none,
 } ++ tail;
 
@@ -389,7 +396,7 @@ fn stateCmd(w: *Widget, it: *ztcl.Interp, argv: []const Value, instate: bool) zt
     var out: std.ArrayListUnmanaged(Value) = .empty;
     if (argv.len == 2) {
         for (ttk_style.state_names, 0..) |n, i| if (now & (@as(u16, 1) << @intCast(i)) != 0) try out.append(a, .{ .str = n });
-        return ztcl.value.newList(a, out.items);
+        return stateText(a, out.items);
     }
     const sp = try ttk_style.parseSpec(it, argv[2]);
     var next = (now | sp.on) & ~sp.off;
@@ -404,7 +411,13 @@ fn stateCmd(w: *Widget, it: *ztcl.Interp, argv: []const Value, instate: bool) zt
     }
     setBits(w, next);
     w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
-    return ztcl.value.newList(a, out.items);
+    return stateText(a, out.items);
+}
+
+/// The names of states as one text. Tk has an object of the type StateSpec
+/// here, which is no list, and tkinter reads its text (ztk#2515).
+fn stateText(a: std.mem.Allocator, names: []const Value) ztcl.Error!Value {
+    return .{ .str = try ztcl.value.listToString(a, names) };
 }
 
 /// `path identify ?element? x y`: the element at a point, from the box of the widget.

@@ -277,7 +277,8 @@ fn info(it: *ztcl.Interp, e: *const Entry) ztcl.Error!Value {
         .{ .str = "-anchor" },     .{ .str = anchor_words[@backingInt(e.anchor)] },
         .{ .str = "-bordermode" }, .{ .str = mode_words[@backingInt(e.border_mode)] },
     };
-    return ztcl.value.newList(a, &items);
+    // Tk gives one text here (ztk#2515).
+    return .{ .str = try ztcl.value.listToString(a, &items) };
 }
 
 /// The configuration list of `place configure window ?option?`.

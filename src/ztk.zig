@@ -178,6 +178,7 @@ pub const A11y = api.A11y;
 pub const Side = api.Side;
 pub const Stretch = api.Stretch;
 pub const DocumentChangeKind = api.DocumentChangeKind;
+pub const SnapshotFormat = api.SnapshotFormat;
 pub const binding_enums = api.binding_enums;
 pub const Fill = api.Fill;
 pub const Anchor = api.Anchor;
@@ -458,6 +459,7 @@ test {
     _ = @import("tests/pesign.zig");
     _ = @import("tests/tree.zig");
     _ = @import("tests/options.zig");
+    _ = @import("tests/optnorm.zig");
     _ = @import("tests/palette.zig");
     _ = @import("base/appclass.zig");
     _ = @import("tests/tkwords.zig");
@@ -696,6 +698,7 @@ test {
     _ = @import("tests/stress.zig");
     _ = @import("tests/review3.zig");
     _ = @import("tests/review4.zig");
+    _ = @import("tests/jscall.zig");
     _ = @import("tests/api2.zig");
 }
 

@@ -3,12 +3,18 @@
 //! dockyard).
 //!
 //! `ztk::snapshot pathName` gives a PNG image of the widget as base64
-//! text, or a lossless WebP image with `-format webp` (base/webp.zig). It
+//! text, a lossless WebP image with `-format webp` (base/webp.zig), or a
+//! PDF file with `-format pdf` (draw/pdf.zig). It
 //! runs the pending frames (as `update` does), then draws the
 //! last scene of the toplevel of the widget with the CPU renderer and the
 //! atlas of the App, and crops the image to the rectangle of the widget
 //! in device pixels. So the image is the same on each backend, and no
 //! backend has to read pixels back from its GPU.
+//!
+//! The PDF has one page with the pixels of the PNG as one image. The page
+//! has the size of the widget at 0.75 point for each logical pixel, as
+//! the pages of `ztk::draw pdf` and `CANVAS pdf`, so at the scale 2 the
+//! image has two pixels for each unit of the page.
 //!
 //! On iOS and Android, the system draws the views of `ztk::ios` and
 //! `ztk::android`, so the scene does not have them. When a native screen
@@ -38,6 +44,8 @@ const widget = @import("widget.zig");
 const cpu = @import("render/cpu.zig");
 const png = @import("base/png.zig");
 const webp = @import("base/webp.zig");
+const draw = @import("draw/draw.zig");
+const pdf = @import("draw/pdf.zig");
 const Image = @import("render/renderer.zig").Image;
 const menupop = @import("widgets/menupop.zig");
 const embed = @import("embed.zig");
@@ -62,23 +70,23 @@ pub fn posInTop(w: *const widget.Widget) [2]i32 {
     return p;
 }
 
-pub const Format = enum { png, webp };
+pub const Format = enum { png, webp, pdf };
 
 pub fn cmdSnapshot(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    const usage = "ztk::snapshot pathName ?-format png|webp?";
+    const usage = "ztk::snapshot pathName ?-format png|webp|pdf?";
     if (argv.len != 2 and argv.len != 4) return it.wrongArgs(usage);
     var format: Format = .png;
     if (argv.len == 4) {
         const opt = try it.str(argv[2]);
         if (!std.mem.eql(u8, opt, "-format")) return it.fail("bad option \"{s}\": must be -format", .{opt});
         const name = try it.str(argv[3]);
-        format = std.meta.stringToEnum(Format, name) orelse return it.fail("bad format \"{s}\": must be png or webp", .{name});
+        format = std.meta.stringToEnum(Format, name) orelse return it.fail("bad format \"{s}\": must be png, webp, or pdf", .{name});
     }
     return .{ .str = try snapshotBase64(it, try it.str(argv[1]), format) };
 }
 
-/// The base64 WebP of the base64 PNG `text`.
-fn toWebp(it: *ztcl.Interp, text: []const u8) ztcl.Error![]const u8 {
+/// The base64 PNG `text` of a window at `scale` in another format.
+fn convert(it: *ztcl.Interp, text: []const u8, format: Format, scale: f64) ztcl.Error![]const u8 {
     const gpa = App.of(it).gpa;
     const dec = std.base64.standard.Decoder;
     const n = dec.calcSizeForSlice(text) catch return it.fail("bad PNG of the snapshot", .{});
@@ -87,11 +95,54 @@ fn toWebp(it: *ztcl.Interp, text: []const u8) ztcl.Error![]const u8 {
     dec.decode(bytes, text) catch return it.fail("bad PNG of the snapshot", .{});
     const img = png.decode(gpa, bytes) catch return it.fail("bad PNG of the snapshot", .{});
     defer gpa.free(img.pixels);
-    const out = webp.encode(gpa, img) catch return error.OutOfMemory;
-    defer gpa.free(out);
+    return encode(it, img, format, scale);
+}
+
+/// The file of `img` in `format` as base64 text, in the memory of the
+/// interpreter. `scale` is the pixels for each logical pixel.
+fn encode(it: *ztcl.Interp, img: Image, format: Format, scale: f64) ztcl.Error![]const u8 {
+    const gpa = App.of(it).gpa;
+    const bytes = switch (format) {
+        .png => png.encode(gpa, img) catch return error.OutOfMemory,
+        .webp => webp.encode(gpa, img) catch return error.OutOfMemory,
+        .pdf => try pdfFile(it, img, scale),
+    };
+    defer gpa.free(bytes);
     const enc = std.base64.standard.Encoder;
-    const b64 = try it.alloc().alloc(u8, enc.calcSize(out.len));
-    return enc.encode(b64, out);
+    const out = try it.alloc().alloc(u8, enc.calcSize(bytes.len));
+    return enc.encode(out, bytes);
+}
+
+/// A PDF file of one page with `img` over the whole page, from the App
+/// allocator.
+fn pdfFile(it: *ztcl.Interp, img: Image, scale: f64) ztcl.Error![]u8 {
+    const gpa = App.of(it).gpa;
+    // The image reader of the PDF writer has this limit, and the picture
+    // leaves out an image that it does not read.
+    const max = 1 << 15;
+    if (img.width > max or img.height > max) return it.fail("the image is too large for a PDF: at most {d} pixels on a side", .{max});
+    const file = png.encode(gpa, img) catch return error.OutOfMemory;
+    defer gpa.free(file);
+    // The picture has one image and no text or picture by name.
+    const R = struct {
+        fn picture(_: *anyopaque, _: []const u8) ?*draw.Picture {
+            return null;
+        }
+        fn font(_: *anyopaque, _: []const u8) ?pdf.FontFile {
+            return null;
+        }
+        fn image(ctx: *anyopaque, a: std.mem.Allocator, _: []const u8) ?[]u8 {
+            const b: *const []const u8 = @ptrCast(@alignCast(ctx));
+            return a.dupe(u8, b.*) catch null;
+        }
+    };
+    var bytes: []const u8 = file;
+    const w = @as(f64, @floatFromInt(img.width)) / scale;
+    const h = @as(f64, @floatFromInt(img.height)) / scale;
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    try pic.image(gpa, "snapshot", .{ 0, 0, w, h }, .{});
+    return pdf.write(gpa, &pic, w, h, .{ .ctx = @ptrCast(&bytes), .picture = R.picture, .png = R.image, .font = R.font }) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the PDF could not be written: {s}", .{@errorName(e)});
 }
 
 /// The interpreter of the app, for `screenshot`. main.zig sets it on iOS.
@@ -129,8 +180,8 @@ pub fn screenshot(_: ?*anyopaque, job: ShotJob, req: ShotRequest) bool {
     return true;
 }
 
-/// The PNG or WebP of the widget `path` as base64 text, in the memory of the
-/// interpreter.
+/// The file of the widget `path` in `format` as base64 text, in the memory
+/// of the interpreter.
 fn snapshotBase64(it: *ztcl.Interp, path: []const u8, format: Format) ztcl.Error![]const u8 {
     const app = App.of(it);
     if (app.lookup(path) == null) return @import("options.zig").badWindow(it, path);
@@ -148,7 +199,11 @@ fn snapshotBase64(it: *ztcl.Interp, path: []const u8, format: Format) ztcl.Error
         var out: std.ArrayListUnmanaged(u8) = .empty;
         defer out.deinit(gpa);
         if (!f(app.platform.ptr, gpa, &.{"snapshot"}, &out)) return it.fail("{s}", .{out.items});
-        if (out.items.len > 0) return if (format == .webp) toWebp(it, out.items) else try it.alloc().dupe(u8, out.items);
+        if (out.items.len > 0) {
+            if (format == .png) return try it.alloc().dupe(u8, out.items);
+            const scale = if (app.winOf(w.toplevel())) |win| win.scale else 1;
+            return convert(it, out.items, format, scale);
+        }
     };
     // A posted menu is a box over the picture of its toplevel.
     const pop_top = menupop.topOf(app, w);
@@ -182,14 +237,7 @@ fn snapshotBase64(it: *ztcl.Interp, path: []const u8, format: Format) ztcl.Error
         const from = (@as(usize, y0 + row) * full.width + x0) * 4;
         @memcpy(crop.pixels[@as(usize, row) * cw * 4 ..][0 .. cw * 4], full.pixels[from..][0 .. cw * 4]);
     }
-    const bytes = (switch (format) {
-        .png => png.encode(gpa, crop),
-        .webp => webp.encode(gpa, crop),
-    }) catch return error.OutOfMemory;
-    defer gpa.free(bytes);
-    const enc = std.base64.standard.Encoder;
-    const out = try it.alloc().alloc(u8, enc.calcSize(bytes.len));
-    return enc.encode(out, bytes);
+    return encode(it, crop, format, win_scale);
 }
 
 /// The image of the last frame of the toplevel of `w`, from the CPU

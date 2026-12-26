@@ -83,6 +83,8 @@ const changes_mod = @import("changes.zig");
 /// The subcommands, with `CANVAS changes` recording what they change. The
 /// work for the texts along a path counts against the compute limit.
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!?ztcl.Value {
+    // A subcommand can change which item a -clip names (ztk#1257).
+    if (w.alive() and w.data != null) dataOf(w).clip_dirty = true;
     const r = try changes_mod.around(w, it, argv, @import("subcommands.zig").subcommand);
     if (w.alive() and w.data != null) try along_mod.charge(w, it);
     return r;
@@ -498,6 +500,17 @@ pub const Data = struct {
     /// Counts up at each change of a paint, so the cached paint of a shape
     /// with paint layers is made again.
     paint_epoch: u32 = 0,
+    /// The items that a -clip of another item names (ztk#1257): they do
+    /// not draw. `clip_dirty` asks the next paint to find them again.
+    clip_targets: std.AutoHashMapUnmanaged(*ItemT, void) = .empty,
+    clip_dirty: bool = true,
+    /// True when an item had a -clip at the last paint: then a change of
+    /// tags can change the picture.
+    clip_named: bool = false,
+    /// The cut of each item with a -clip, from the last paint, and the
+    /// clock of the paints, which tells the cut used longest ago.
+    kept_cuts: std.AutoHashMapUnmanaged(*ItemT, @import("clipcut.zig").Kept) = .empty,
+    cut_clock: u64 = 0,
     next_id: u32 = 1,
     bindings: bind.Table,
     /// The tag expressions that `bind` has a binding for, in the order of
@@ -683,6 +696,10 @@ pub fn deinit(w: *Widget) void {
         it.free(gpa);
     }
     d.order.deinit(gpa);
+    d.clip_targets.deinit(gpa);
+    var kc = d.kept_cuts.valueIterator();
+    while (kc.next()) |k| k.deinit(gpa);
+    d.kept_cuts.deinit(gpa);
     d.store.deinit(gpa);
     d.coords.deinit(gpa);
     d.artboards.deinit(gpa);

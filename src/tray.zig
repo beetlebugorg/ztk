@@ -191,14 +191,36 @@ pub fn cmdTray(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     return it.fail("bad option \"{s}\": must be configure, create, destroy, or names", .{sub});
 }
 
-/// Runs a held `-command` with the action in place of its word %a.
+/// Runs a held `-command` with the action in place of `%a` in each word.
 fn runHeld(app: *App, hv: Value, action: []const u8) void {
     const it = app.it;
     if (hv != .list) return app.callbackWith(hv, "");
     const items = hv.list.items();
     const out = it.alloc().alloc(Value, items.len) catch return;
-    for (items, out, 0..) |x, *o, k| o.* = if (k > 0 and x == .str and std.mem.eql(u8, x.str, "%a")) .{ .str = action } else x;
+    for (items, out, 0..) |x, *o, k| {
+        o.* = x;
+        if (k == 0 or x != .str or std.mem.indexOfScalar(u8, x.str, '%') == null) continue;
+        var word: std.ArrayListUnmanaged(u8) = .empty;
+        expandAction(it.alloc(), &word, x.str, action) catch return;
+        o.* = .{ .str = word.items };
+    }
     app.callbackWith(ztcl.value.newList(it.alloc(), out) catch return, "");
+}
+
+/// Adds `text` to `out` with the action in place of `%a`, and `%` in place
+/// of `%%`.
+fn expandAction(a: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8), text: []const u8, action: []const u8) !void {
+    var i: usize = 0;
+    while (i < text.len) : (i += 1) {
+        if (text[i] == '%' and i + 1 < text.len) {
+            i += 1;
+            switch (text[i]) {
+                'a' => try out.appendSlice(a, action),
+                '%' => try out.append(a, '%'),
+                else => try out.appendSlice(a, text[i - 1 .. i + 1]),
+            }
+        } else try out.append(a, text[i]);
+    }
 }
 
 /// Runs the command of a tray for an action of the backend.
@@ -208,17 +230,7 @@ pub fn handleEvent(app: *App, id: plat.TrayId, action: event.TrayAction) void {
         if (t.held) |hv| return runHeld(app, hv, @tagName(action));
         var out: std.ArrayListUnmanaged(u8) = .empty;
         defer out.deinit(app.gpa);
-        var i: usize = 0;
-        while (i < t.command.len) : (i += 1) {
-            if (t.command[i] == '%' and i + 1 < t.command.len) {
-                i += 1;
-                switch (t.command[i]) {
-                    'a' => out.appendSlice(app.gpa, @tagName(action)) catch return,
-                    '%' => out.append(app.gpa, '%') catch return,
-                    else => out.appendSlice(app.gpa, t.command[i - 1 .. i + 1]) catch return,
-                }
-            } else out.append(app.gpa, t.command[i]) catch return;
-        }
+        expandAction(app.gpa, &out, t.command, @tagName(action)) catch return;
         app.callback(out.items);
         return;
     };

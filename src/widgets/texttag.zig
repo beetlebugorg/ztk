@@ -151,13 +151,23 @@ fn findOpt(it: *ztcl.Interp, name: []const u8) ztcl.Error!usize {
     return options.find(it, &specs, name);
 }
 
-fn optItem(a: std.mem.Allocator, tag: *const Tag, i: usize) !Value {
+/// The value of an option of a tag as Tk gives it: `-tabs` is a list, and
+/// a number is a number in Tk 9.1 and text in Tk 8.6 (ztk#2515).
+fn optValue(it: *ztcl.Interp, tag: *const Tag, i: usize) ztcl.Error!Value {
+    const t = try it.alloc().dupe(u8, tag.text[i]);
+    if (std.mem.eql(u8, specs[i].name, "-tabs")) return options.numberList(it, .pixels, t);
+    if (!it.tcl9()) return .{ .str = t };
+    return try options.typed(it, specs[i].type, t) orelse .{ .str = t };
+}
+
+fn optItem(it: *ztcl.Interp, tag: *const Tag, i: usize) ztcl.Error!Value {
+    const a = it.alloc();
     const vals = try a.alloc(Value, 5);
     vals[0] = .{ .str = specs[i].name };
     vals[1] = Value.empty;
     vals[2] = Value.empty;
     vals[3] = Value.empty;
-    vals[4] = .{ .str = try a.dupe(u8, tag.text[i]) };
+    vals[4] = try optValue(it, tag, i);
     return try ztcl.value.wrapList(a, vals);
 }
 
@@ -271,17 +281,17 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag cget tagName option\"", .{path});
             const tag = try tagOrFail(w, it, args[0]);
             const i = try findOpt(it, try it.str(args[1]));
-            return .{ .str = try a.dupe(u8, tag.text[i]) };
+            return optValue(it, tag, i);
         },
         3 => {
             if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag configure tagName {s}\"", .{ path, if (it.tcl9()) "?-option value ...?" else "?-option? ?value? ?-option value ...?" });
             const tag = try d.buf.tags.ensure(gpa, try it.str(args[0]));
             if (args.len == 1) {
                 var vals: std.ArrayListUnmanaged(Value) = .empty;
-                for (specs, 0..) |s, i| if (!options.hiddenIn(s, it)) try vals.append(a, try optItem(a, tag, i));
+                for (specs, 0..) |s, i| if (!options.hiddenIn(s, it)) try vals.append(a, try optItem(it, tag, i));
                 return try ztcl.value.wrapList(a, vals.items);
             }
-            if (args.len == 2) return try optItem(a, tag, try findOpt(it, try it.str(args[1])));
+            if (args.len == 2) return try optItem(it, tag, try findOpt(it, try it.str(args[1])));
             var k: usize = 1;
             var layout = false;
             while (k < args.len) : (k += 2) {

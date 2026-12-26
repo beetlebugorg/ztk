@@ -34,6 +34,7 @@ const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
+const kinds = @import("../kinds.zig");
 const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
@@ -58,13 +59,7 @@ const Widget = widget.Widget;
 const Value = ztcl.Value;
 
 const s = ttk_widgets.s;
-
-/// An integer option of Tk 9.1 that takes no empty value.
-fn noEmpty(comptime sp: options.Spec) options.Spec {
-    var x = sp;
-    x.allow_empty = false;
-    return x;
-}
+const noEmpty = ttk_widgets.noEmpty;
 
 /// The options of `ttk::treeview`, in the order of `wish`, then the
 /// options of Tk 9 (ttk_treeview.n of Tk 9.1, with the names of the
@@ -74,7 +69,7 @@ const specs = [_]Spec{
     s("-displaycolumns", "displayColumns", "DisplayColumns", .string, "#all"),
     s("-show", "show", "Show", .string, "tree headings"),
     .{ .name = "-selectmode", .db_name = "selectMode", .db_class = "SelectMode", .type = .string, .default = "extended" },
-    s("-height", "height", "Height", .pixels, "10"),
+    noEmpty(s("-height", "height", "Height", .pixels, "10")),
     s("-padding", "padding", "Pad", .string, ""),
     s("-xscrollcommand", "xScrollCommand", "ScrollCommand", .string, ""),
     s("-yscrollcommand", "yScrollCommand", "ScrollCommand", .string, ""),
@@ -86,7 +81,7 @@ const specs = [_]Spec{
     listed9(noEmpty(s("-headingheight", "headingHeight", "Height", .int, "0"))),
     listed9(noEmpty(s("-rowheight", "rowHeight", "Height", .int, "0"))),
     .{ .name = "-selecttype", .db_name = "selectType", .db_class = "SelectType", .type = .word, .default = "item", .words = &select_types, .allow_empty = false, .extra = true, .listed9 = true },
-    listed9(s("-striped", "striped", "Striped", .boolean, "0")),
+    listed9(noEmpty(s("-striped", "striped", "Striped", .boolean, "0"))),
     listed9(noEmpty(s("-titlecolumns", "titlecolumns", "Titlecolumns", .int, "0"))),
     listed9(noEmpty(s("-titleitems", "titleitems", "Titleitems", .int, "0"))),
     // An addition of ztk: wish lacks it, so `configure` does not list it.
@@ -166,6 +161,8 @@ pub const Item = struct {
     /// The text of `-values` and of `-tags`. Owned.
     values: []u8 = &.{},
     tags: []u8 = &.{},
+    /// The kinds of `-values` (`kinds.zig`). Owned.
+    values_kinds: []u8 = &.{},
     open: bool = false,
     sel: bool = false,
     detached: bool = false,
@@ -201,6 +198,8 @@ const Column = struct {
     minwidth_given: ?i32 = null,
     /// The heading.
     h_text: []u8 = &.{},
+    /// The kinds of `h_command` (`kinds.zig`). Owned.
+    h_command_kinds: []u8 = &.{},
     h_image: []u8 = &.{},
     h_anchor: options.Anchor = .center,
     h_command: []u8 = &.{},
@@ -335,6 +334,7 @@ fn freeItem(gpa: std.mem.Allocator, it: *Item) void {
     gpa.free(it.image);
     gpa.free(it.values);
     gpa.free(it.tags);
+    gpa.free(it.values_kinds);
     gpa.free(it.imageanchor);
     it.children.deinit(gpa);
     gpa.destroy(it);
@@ -345,6 +345,7 @@ fn freeColumn(gpa: std.mem.Allocator, c: *Column) void {
     gpa.free(c.h_text);
     gpa.free(c.h_image);
     gpa.free(c.h_command);
+    gpa.free(c.h_command_kinds);
     gpa.free(c.h_state);
     gpa.destroy(c);
 }
@@ -377,6 +378,21 @@ pub fn setOwned(gpa: std.mem.Allocator, slot: *[]u8, text: []const u8) !void {
     const copy = try gpa.dupe(u8, text);
     gpa.free(slot.*);
     slot.* = copy;
+}
+
+/// Keeps the text and the kinds of a value, or of a list.
+pub fn setKept(gpa: std.mem.Allocator, it: *ztcl.Interp, text: *[]u8, word: *[]u8, v: Value, comptime list: bool) !void {
+    const k = if (list) try kinds.ofList(gpa, v) else try kinds.of(gpa, v);
+    errdefer gpa.free(k);
+    try setOwned(gpa, text, try it.str(v));
+    gpa.free(word.*);
+    word.* = k;
+}
+
+/// The values of an item, each with its type. The id and the text of an
+/// item stay text: a program of tkinter compares them with its own strings.
+pub fn itemValues(it: *ztcl.Interp, item: *const Item) ztcl.Error![]const Value {
+    return it.list(try kinds.restoreList(it, item.values, item.values_kinds));
 }
 
 pub fn repaint(w: *Widget) void {
@@ -422,9 +438,13 @@ fn hasWord(list: []const u8, word: []const u8) bool {
 /// more items (extended and multiple).
 pub fn selectMode(w: *const Widget) u8 {
     const t = optText(w, "-selectmode");
-    if (std.mem.eql(u8, t, "none")) return 0;
-    if (std.mem.eql(u8, t, "browse") or std.mem.eql(u8, t, "single")) return 1;
-    return 2;
+    if (t.len == 0) return 2;
+    // The words differ in the first letter, and Tk 8.6 can keep `b`.
+    return switch (t[0]) {
+        'n' => 0,
+        'b', 's' => 1,
+        else => 2,
+    };
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
@@ -453,7 +473,10 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             const t = optText(w, "-selectmode");
             const n: usize = if (it.tcl9()) 5 else 3;
             for (select_words[0..n]) |x| {
-                if (std.mem.eql(u8, x, t)) break;
+                if (t.len == 0 or !std.mem.startsWith(u8, x, t)) continue;
+                // Tk 9.1 keeps the full word, and 8.6 the text of the script.
+                if (it.tcl9() and x.len != t.len) options.store(w, i, x, .{ .text = x }) catch return error.OutOfMemory;
+                break;
             } else {
                 // An empty name is a prefix of each word (Tcl_GetIndexFromObj).
                 const bad = if (t.len == 0) "ambiguous" else "bad";
@@ -1098,13 +1121,13 @@ fn itemValue(w: *Widget, it: *ztcl.Interp, item: *const Item, name: []const u8) 
     _ = w;
     const eq = std.mem.eql;
     if (eq(u8, name, "-text")) return .{ .str = item.text };
-    if (eq(u8, name, "-image")) return .{ .str = item.image };
-    if (eq(u8, name, "-values")) return .{ .str = item.values };
+    if (eq(u8, name, "-image")) return kinds.restoreList(it, item.image, "");
+    if (eq(u8, name, "-values")) return kinds.restoreList(it, item.values, item.values_kinds);
     if (eq(u8, name, "-open")) return .{ .int = @intFromBool(item.open) };
-    if (eq(u8, name, "-tags")) return .{ .str = item.tags };
+    if (eq(u8, name, "-tags")) return kinds.restoreList(it, item.tags, "");
     if (eq(u8, name, "-height")) return .{ .int = item.height };
     if (eq(u8, name, "-hidden")) return .{ .int = @intFromBool(item.hidden) };
-    if (eq(u8, name, "-id")) return .{ .str = item.id };
+    if (eq(u8, name, "-id")) return Value{ .str = item.id };
     if (eq(u8, name, "-imageanchor")) return .{ .str = item.imageanchor };
     var out: std.ArrayListUnmanaged(Value) = .empty;
     for (ttk_style.state_names, 0..) |n, k| if (item.state & (@as(u16, 1) << @intCast(k)) != 0) try out.append(it.alloc(), .{ .str = n });
@@ -1157,7 +1180,7 @@ fn applyItem(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value) ztc
         } else if (eq(u8, n, "-image")) {
             setOwned(gpa, &item.image, v) catch return error.OutOfMemory;
         } else if (eq(u8, n, "-values")) {
-            setOwned(gpa, &item.values, v) catch return error.OutOfMemory;
+            setKept(gpa, it, &item.values, &item.values_kinds, args[i + 1], true) catch return error.OutOfMemory;
         } else if (eq(u8, n, "-open")) {
             const on = options.parseBool(v).?;
             // A value that a script gives always goes to the root item.
@@ -1426,9 +1449,9 @@ pub fn clearSel(w: *Widget) void {
     while (iter.next()) |v| setSel(w, v.*, false);
 }
 
-pub fn selection(w: *Widget, out: *std.ArrayList(Value), item: *Item, a: std.mem.Allocator) !void {
+pub fn selection(w: *Widget, out: *std.ArrayList(Value), item: *Item, a: std.mem.Allocator) ztcl.Error!void {
     for (item.children.items) |c| {
-        if (c.sel) try out.append(a, .{ .str = c.id });
+        if (c.sel) try out.append(a, Value{ .str = c.id });
         try selection(w, out, c, a);
     }
 }
@@ -1469,7 +1492,7 @@ pub fn insertItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     try d.items.put(gpa, item.id, item);
     try link(gpa, item, parent, at);
     rowsChanged(w);
-    return .{ .str = item.id };
+    return Value{ .str = item.id };
 }
 
 // ---- The subcommands ----
@@ -1499,7 +1522,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const item = try find(w, it, argv[2]);
         if (argv.len == 3) {
             const out = try a.alloc(Value, item.children.items.len);
-            for (item.children.items, out) |c, *o| o.* = .{ .str = c.id };
+            for (item.children.items, out) |c, *o| o.* = Value{ .str = c.id };
             return try ztcl.value.newList(a, out);
         }
         const full = try findList(w, it, argv[3]);
@@ -1532,7 +1555,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const p = item.parent orelse return if (name[0] == 'i') Value{ .int = 0 } else Value.empty;
         const k = std.mem.indexOfScalar(*Item, p.children.items, item).?;
         switch (name[0]) {
-            'p' => if (name[1] == 'a') return .{ .str = p.id } else return if (k > 0) Value{ .str = p.children.items[k - 1].id } else Value.empty,
+            'p' => if (name[1] == 'a') return Value{ .str = p.id } else return if (k > 0) Value{ .str = p.children.items[k - 1].id } else Value.empty,
             'n' => return if (k + 1 < p.children.items.len) Value{ .str = p.children.items[k + 1].id } else Value.empty,
             else => return .{ .int = @intCast(k) },
         }
@@ -1597,7 +1620,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "set")) {
         if (argv.len < 3 or argv.len > 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set item ?column ?value??\"", .{w.path});
         const item = try find(w, it, argv[2]);
-        const vals = try it.list(.{ .str = item.values });
+        const vals = try itemValues(it, item);
         if (argv.len == 3) {
             var out: std.ArrayList(Value) = .empty;
             for (d.cols.items[1..], 0..) |c, k| if (k < vals.len) try out.appendSlice(a, &.{ .{ .str = c.id }, vals[k] });
@@ -1610,7 +1633,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         try next.appendSlice(a, vals);
         while (next.items.len < k) try next.append(a, Value.empty);
         next.items[k - 1] = argv[4];
-        setOwned(gpa, &item.values, try it.str(try ztcl.value.newList(a, next.items))) catch return error.OutOfMemory;
+        setKept(gpa, it, &item.values, &item.values_kinds, try ztcl.value.newList(a, next.items), true) catch return error.OutOfMemory;
         repaint(w);
         return Value.empty;
     }
@@ -1711,15 +1734,15 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
     }
     const names: []const []const u8 = if (heading) &.{ "-text", "-image", "-anchor", "-command", "state" } else if (it.tcl9()) &.{ "-width", "-minwidth", "-stretch", "-anchor", "-id", "-separator" } else &.{ "-width", "-minwidth", "-stretch", "-anchor", "-id" };
     const valueOf = struct {
-        fn f(al: std.mem.Allocator, col: *const Column, h: bool, i: usize) !Value {
+        fn f(ip: *ztcl.Interp, col: *const Column, h: bool, i: usize) ztcl.Error!Value {
             if (h) return switch (i) {
                 0 => .{ .str = col.h_text },
-                1 => .{ .str = col.h_image },
+                // Tk 9.1 gives a list, also for no image.
+                1 => if (ip.tcl9() and col.h_image.len == 0) ztcl.value.newList(ip.alloc(), &.{}) else kinds.restoreList(ip, col.h_image, ""),
                 2 => .{ .str = @tagName(col.h_anchor) },
-                3 => .{ .str = col.h_command },
+                3 => kinds.restore(ip, col.h_command, col.h_command_kinds),
                 else => .{ .str = col.h_state },
             };
-            _ = al;
             return switch (i) {
                 0 => .{ .int = col.width_given orelse col.width },
                 1 => .{ .int = col.minwidth_given orelse col.minwidth },
@@ -1732,10 +1755,10 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
     }.f;
     if (argv.len == 3) {
         var out: std.ArrayList(Value) = .empty;
-        for (names, 0..) |n, i| try out.appendSlice(a, &.{ .{ .str = n }, try valueOf(a, cv, heading, i) });
+        for (names, 0..) |n, i| try out.appendSlice(a, &.{ .{ .str = n }, try valueOf(it, cv, heading, i) });
         return try ztcl.value.newList(a, out.items);
     }
-    if (argv.len == 4) return try valueOf(a, cv, heading, try optIndex(it, names, try it.str(argv[3])));
+    if (argv.len == 4) return try valueOf(it, cv, heading, try optIndex(it, names, try it.str(argv[3])));
     // Check each value, then apply.
     var pass: u8 = 0;
     while (pass < 2) : (pass += 1) {
@@ -1757,7 +1780,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
                     const an = try parseAnchor(it, v);
                     if (apply) c.h_anchor = an;
                 },
-                3 => if (apply) setOwned(w.app.gpa, &c.h_command, v) catch return error.OutOfMemory,
+                3 => if (apply) setKept(w.app.gpa, it, &c.h_command, &c.h_command_kinds, argv[i + 1], false) catch return error.OutOfMemory,
                 else => {
                     // Tk 9.1 checks each name of the state.
                     if (it.tcl9()) for (try it.list(.{ .str = v })) |x| {
@@ -2050,7 +2073,7 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
             const item = h.item orelse return Value.empty;
             if (h.col == null) return Value.empty;
             const col = try std.fmt.allocPrint(a, "#{d}", .{shownNumber(w, h)});
-            return try ztcl.value.newList(a, &.{ .{ .str = item.id }, .{ .str = col } });
+            return try ztcl.value.newList(a, &.{ Value{ .str = item.id }, .{ .str = col } });
         },
         0 => return .{ .str = @tagName(h.region) },
         1, 3 => return if (h.item) |x| Value{ .str = x.id } else Value.empty,
@@ -2290,7 +2313,7 @@ fn tagConfigure9(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
 
 fn tagged(it: *ztcl.Interp, item: *Item, tn: []const u8, out: *std.ArrayList(Value), a: std.mem.Allocator) !void {
     for (item.children.items) |c| {
-        if (hasTag(it, c, tn)) try out.append(a, .{ .str = c.id });
+        if (hasTag(it, c, tn)) try out.append(a, Value{ .str = c.id });
         try tagged(it, c, tn, out, a);
     }
 }

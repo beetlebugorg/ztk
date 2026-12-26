@@ -748,7 +748,14 @@ fn own(it: *ztcl.Interp, v: ztcl.Value) ztcl.Error!ztcl.Value {
             const src = l.items();
             const out = try a.alloc(ztcl.Value, src.len);
             for (src, out) |x, *o| o.* = try own(it, x);
-            return try ztcl.value.newList(a, out);
+            const copy = try ztcl.value.newList(a, out);
+            // A list with a text of its own, such as `#all`, keeps it
+            // (`kinds.withText`).
+            if (l.obj.str_for == l.len and l.obj.own_stamp == 0) {
+                copy.list.obj.str = try a.dupe(u8, l.obj.str);
+                copy.list.obj.str_for = l.len;
+            }
+            return copy;
         },
         else => return v,
     }
@@ -1056,6 +1063,7 @@ fn finish(w: *Widget) void {
     app.bindings.removeTag(w.path);
     @import("grab.zig").dropTooltip(app, w.path);
     @import("attribtable.zig").forget(app, w.path);
+    if (app.widget_gone) |f| f(app, w);
     _ = app.widgets.remove(w.path);
     app.styles.forget(w);
     if (w.parent) |p| {
