@@ -1024,6 +1024,79 @@ export function browserText(memory) {
   };
 }
 
+/// The error of `call`, `callAsync`, and `tcl` of an app: `message` is the
+/// error message, `code` the value of `-errorcode`, and `info` the value
+/// of `-errorinfo`.
+export class TclError extends Error {
+  constructor(message, code = "NONE", info = "") {
+    super(message);
+    this.name = "TclError";
+    this.code = code;
+    this.info = info;
+  }
+}
+
+// The items of src/jscall.zig for `values`: a string, a number, a bigint,
+// or a boolean is text, an array is a list, and a function is the id that
+// `take` gives. The module quotes the words, so this code quotes nothing.
+function encodeItems(values, take = null) {
+  const enc = new TextEncoder();
+  const parts = [];
+  let size = 0;
+  const head = (kind, n) => {
+    const b = new Uint8Array(8);
+    const v = new DataView(b.buffer);
+    v.setUint32(0, kind, true);
+    v.setUint32(4, n, true);
+    parts.push(b);
+    size += 8;
+  };
+  const add = (v) => {
+    if (typeof v === "string" || typeof v === "number" || typeof v === "bigint" || typeof v === "boolean") {
+      const b = enc.encode(String(v));
+      head(0, b.length);
+      parts.push(b);
+      size += b.length;
+    } else if (typeof v === "function" && take) {
+      head(1, take(v));
+    } else if (Array.isArray(v)) {
+      const items = Array.from(v);
+      head(2, items.length);
+      for (const one of items) add(one);
+    } else {
+      throw new TypeError(`call: an argument must be a string, a number, a boolean, a function, or an array, not ${v === null ? "null" : typeof v}`);
+    }
+  };
+  for (const v of values) add(v);
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const b of parts) { out.set(b, at); at += b.length; }
+  return out;
+}
+
+// The texts of the records of src/jscall.zig: a u32 count of bytes, and
+// the bytes.
+function records(bytes) {
+  const dec = new TextDecoder("utf-8", { ignoreBOM: true });
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  const out = [];
+  for (let at = 0; at + 4 <= bytes.length;) {
+    const n = v.getUint32(at, true);
+    out.push(dec.decode(bytes.subarray(at + 4, at + 4 + n)));
+    at += 4 + n;
+  }
+  return out;
+}
+
+// The commands of an app as methods: `p.NAME(...args)` runs `NAME ...args`,
+// and `p.NAME.SUB(...args)` runs `NAME SUB ...args`. `run` gets the words.
+// `then` is no property, so `await` of a proxy ends.
+function commandProxy(run, prefix = []) {
+  return new Proxy((...args) => run([...prefix, ...args]), {
+    get: (_, prop) => (typeof prop !== "string" || prop === "then" ? undefined : commandProxy(run, [...prefix, prop])),
+  });
+}
+
 /// Starts ztk.wasm on a canvas. `mount` is the API for a page. Options:
 /// module or wasm (the module, or the URL of ztk.wasm), renderer ("auto",
 /// "webgpu", "webgl2", or "cpu"), colorSpace ("srgb" or "display-p3" for
@@ -1053,7 +1126,27 @@ export async function start(firstCanvas, options = {}) {
   const jspi = typeof WebAssembly.Suspending === "function" && typeof WebAssembly.promising === "function";
   // The count of calls of the module that wait for a frame (suspended) or run.
   let busy = 0;
+  // True after the call that runs began to wait for an event (waitFrame).
+  let waits = false;
+  // The functions that hear of a new value of `busy` or of `waits`.
+  let hears = [];
+  const tell = () => { const all = hears; hears = []; for (const f of all) f(); };
+  const ended = () => { busy--; waits = false; tell(); };
+  // The count of functions of the page that the module calls now, such as
+  // a callback or `log`. Their calls count down from the rest of the
+  // limit of the call around them.
+  let inside = 0;
+  // Waits until no call of the module runs, or until one waits for an
+  // event. The module has one stack, so a call that can suspend starts
+  // after each frame of the module left it: also after a synchronous
+  // call, which `busy` does not count.
+  const idle = async () => {
+    if (inside > 0) await null;
+    while (busy > 0 && !waits) await new Promise((res) => hears.push(res));
+  };
   const waitFrame = async (n) => {
+    waits = true;
+    tell();
     // After destroy() the stack of the module stays suspended.
     const never = () => new Promise(() => {});
     if (signal.aborted) await never();
@@ -1198,9 +1291,11 @@ export async function start(firstCanvas, options = {}) {
       ztk_font_wait: jspi ? new WebAssembly.Suspending(giveFont) : () => {},
       ztk_pick: jspi ? new WebAssembly.Suspending(pickFiles) : () => 0,
       ztk_share: share,
+      ztk_js_call: (id, p, n) => callFunction(id, new Uint8Array(ex.memory.buffer, p, n)),
+      ztk_js_drop: (id) => forgetFunction(id),
       ...browserText(() => ex.memory),
       ztk_now_ms: () => performance.now(),
-      ztk_print: (p, n) => log(dec.decode(new Uint8Array(ex.memory.buffer, p, n))),
+      ztk_print: (p, n) => { inside++; try { log(dec.decode(new Uint8Array(ex.memory.buffer, p, n))); } finally { inside--; } },
       ztk_wait: jspi ? new WebAssembly.Suspending(waitFrame) : () => performance.now(),
       ztk_image_decode: jspi && typeof createImageBitmap === "function" ? new WebAssembly.Suspending(decodeImage) : () => 3,
       ztk_image_pixels: (p) => {
@@ -1218,11 +1313,11 @@ export async function start(firstCanvas, options = {}) {
   const instance = await WebAssembly.instantiate(module, imports);
   // The calls that give the module no input: the frames, the reads of
   // the scene and of the layers, the limits, the reads of the changed
-  // files, the memory, and the two exports of WebAssembly.promising,
+  // files, the memory, and the exports of WebAssembly.promising,
   // which need the function of the module itself. Each other call can
   // bring work, so it wakes the frame loop, which rests while the module
   // needs no frame (`ztk_next_ms`).
-  const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
+  const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_call_async", "ztk_js_reply", "ztk_js_has", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
     "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image_rows", "ztk_image", "ztk_result_ptr",
     "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_bundle_images", "ztk_bundle_image_ptr", "ztk_bundle_image_len", "ztk_image_put", "ztk_bundle_images_done", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_announced", "ztk_announced_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
     "ztk_draws", "ztk_frames", "ztk_screen", "ztk_zoom", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale",
@@ -1472,7 +1567,7 @@ export async function start(firstCanvas, options = {}) {
   // (options.computeLimit and options.memLimit): each eval and each
   // frame counts down from them.
   const limited = options.computeLimit != null || options.memLimit != null;
-  const limits = () => { if (limited) ex.ztk_set_limits?.(bigLimit(options.computeLimit), bigLimit(options.memLimit)); };
+  const limits = () => { if (limited && inside === 0) ex.ztk_set_limits?.(bigLimit(options.computeLimit), bigLimit(options.memLimit)); };
   // With main true, the debug state keeps the place of the text, for the
   // line in the script of a command in a proc (ztk_eval_main).
   const evalScript = (text, main = false) => {
@@ -1487,6 +1582,10 @@ export async function start(firstCanvas, options = {}) {
   // for its answer, and the promise resolves after the script ends.
   const evalAsyncExport = jspi ? WebAssembly.promising(ex.ztk_eval_async) : null;
   const evalAsync = async (text, main = false) => {
+    if (evalAsyncExport && inside > 0) {
+      await idle();
+      if (signal.aborted) return { ok: false, result: "the app was destroyed" };
+    }
     if (!evalAsyncExport || busy > 0) return evalScript(text, main);
     const b = enc.encode(text);
     const p = ex.ztk_alloc(Math.max(b.length, 1));
@@ -1494,7 +1593,7 @@ export async function start(firstCanvas, options = {}) {
     busy++;
     limits();
     let code;
-    try { code = await Promise.race([evalAsyncExport(p, b.length, main), destroyed]); } finally { busy--; }
+    try { code = await Promise.race([evalAsyncExport(p, b.length, main), destroyed]); } finally { ended(); }
     if (signal.aborted) return { ok: false, result: "the app was destroyed" };
     wake();
     ex.ztk_free(p, Math.max(b.length, 1));
@@ -1502,6 +1601,120 @@ export async function start(firstCanvas, options = {}) {
     saveFiles();
     if (code !== 0) log("error: " + r);
     return { ok: code === 0, result: r };
+  };
+
+  // The commands of Tcl as calls (ztk#1138). The page gives the words of
+  // one command as items (encodeItems), and the module makes the list of
+  // words, so no script text exists.
+  // A function has one id while the module has a command for it.
+  const functions = new Map();
+  const functionIds = new Map();
+  let nextFunction = 1;
+  const forgetFunction = (id) => { functionIds.delete(functions.get(id)); functions.delete(id); };
+  // The items of `words`, and `settle`, which drops each new function that
+  // the module made no command for.
+  const takeWords = (words) => {
+    const fresh = [];
+    const settle = () => { for (const id of fresh) if (!ex.ztk_js_has(id)) forgetFunction(id); };
+    try {
+      const bytes = encodeItems(words, (f) => {
+        let id = functionIds.get(f);
+        if (id === undefined) {
+          id = nextFunction++;
+          functions.set(id, f);
+          functionIds.set(f, id);
+          fresh.push(id);
+        }
+        return id;
+      });
+      return { bytes, settle };
+    } catch (e) {
+      settle();
+      throw e;
+    }
+  };
+  const checkCall = (words) => {
+    if (signal.aborted) throw new Error("the app was destroyed");
+    if (!ex.ztk_call) throw new Error("call: this ztk.wasm has no ztk_call (an older build)");
+    if (words.length === 0) throw new TypeError("call: no command name");
+  };
+  // The value of a call that ended with `code`, or its error.
+  const answer = (code) => {
+    // The files of saveFiles come through the same memory, so this is a copy.
+    const bytes = new Uint8Array(ex.memory.buffer, ex.ztk_result_ptr(), ex.ztk_result_len()).slice();
+    saveFiles();
+    if (code === 0) return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+    const [message, errorCode, info] = records(bytes);
+    throw new TclError(message, errorCode, info);
+  };
+  const callExport = jspi && ex.ztk_call_async ? WebAssembly.promising(ex.ztk_call_async) : null;
+  const callAsync = async (...given) => {
+    checkCall(given);
+    const name = given[0];
+    if (!callExport) throw new Error(`${name}: this browser has no JavaScript Promise Integration (JSPI), so a call cannot wait`);
+    // The page can change an array before the call starts.
+    const copy = (v) => (Array.isArray(v) ? Array.from(v, copy) : v);
+    const words = given.map(copy);
+    if (inside > 0 || busy > 0) {
+      await idle();
+      checkCall(words);
+      // Another call can start before this one goes on.
+      while (busy > 0 && !waits) await idle();
+      if (busy > 0) throw new Error(`${name}: another call of the app waits, so this call cannot wait`);
+      checkCall(words);
+    }
+    const { bytes, settle } = takeWords(words);
+    const n = bytes.length;
+    const p = ex.ztk_alloc(n);
+    if (!p) { settle(); throw new Error("ztk_alloc: out of memory"); }
+    new Uint8Array(ex.memory.buffer, p, n).set(bytes);
+    busy++;
+    limits();
+    let code;
+    try { code = await Promise.race([callExport(p, n), destroyed]); } finally { ended(); }
+    checkCall(words);
+    wake();
+    ex.ztk_free(p, n);
+    settle();
+    return answer(code);
+  };
+  const call = (...words) => {
+    checkCall(words);
+    const { bytes, settle } = takeWords(words);
+    let code;
+    try {
+      limits();
+      code = withBytes(bytes, (p, n) => ex.ztk_call(p, n));
+    } finally {
+      settle();
+    }
+    return code === 2 ? callAsync(...words) : answer(code);
+  };
+  const tcl = commandProxy((words) => call(...words));
+  // The import ztk_js_call: runs a function with its arguments as
+  // strings. An error of the function is the error of its command. No
+  // error goes through the frames of the module.
+  const callFunction = (id, args) => {
+    const texts = records(args);
+    let code = 0;
+    let item;
+    inside++;
+    try {
+      if (inside > 100) throw new Error("too many nested calls of JavaScript functions");
+      const f = functions.get(id);
+      const v = f(...texts);
+      // An object, such as the promise of an async function, has no text.
+      item = encodeItems([v == null || typeof v === "function" || (typeof v === "object" && !Array.isArray(v)) ? "" : v]);
+    } catch (e) {
+      code = 1;
+      let message = "error in a JavaScript function";
+      try { message = String(e?.message ?? e); } catch { /* the value has no text */ }
+      item = encodeItems([message]);
+    } finally {
+      inside--;
+    }
+    try { withBytes(item, (p, n) => ex.ztk_js_reply(p, n)); } catch { return 1; }
+    return code;
   };
 
   // The renderer. "auto" selects the first one that the browser has. A
@@ -2269,7 +2482,7 @@ export async function start(firstCanvas, options = {}) {
     busy++;
     limits();
     let n;
-    try { n = await Promise.race([frameAsyncExport(t), destroyed]); } finally { busy--; }
+    try { n = await Promise.race([frameAsyncExport(t), destroyed]); } finally { ended(); }
     if (signal.aborted) return -1;
     if (n >= 0) draw(n);
     drawPops();
@@ -2308,6 +2521,8 @@ export async function start(firstCanvas, options = {}) {
     setScreen();
     limits();
     const n = ex.ztk_frame(t);
+    // A function of the page can destroy the app in the frame.
+    if (signal.aborted) return -1;
     if (n >= 0) draw(n);
     if (document.activeElement === input) placeInput();
     drawPops();
@@ -2376,7 +2591,7 @@ export async function start(firstCanvas, options = {}) {
     if (!ex.ztk_thread_allow) throw new Error("thread: this ztk.wasm has no threads (an older build)");
     if (ex.ztk_thread_allow() !== 0) throw new Error("ztk_thread_allow: out of memory");
   };
-  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, putFile, allowWebview, allowThreads, allowWeb, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal, zoom };
+  return { wakes: true, eval: evalScript, evalAsync, call, callAsync, tcl, bundle, prepareImages, allowFiles, putFile, allowWebview, allowThreads, allowWeb, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal, zoom };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that
@@ -2414,6 +2629,8 @@ export async function start(firstCanvas, options = {}) {
 ///             under --virtual-time-budget) starts the app with no saved
 ///             files and no save.
 ///   module, wasm, log, computeLimit, memLimit  As for start().
+/// The app has call(...words), callAsync(...words), and tcl, which run one
+/// command of Tcl with each argument as one word (docs/web.md).
 /// A script error destroys the app and rejects with the error text.
 export async function mount(el, options = {}) {
   if (!el || typeof el.appendChild !== "function") throw new Error("ztk.mount: el must be an element");

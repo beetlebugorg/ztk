@@ -693,6 +693,7 @@ test {
     _ = @import("tests/stress.zig");
     _ = @import("tests/review3.zig");
     _ = @import("tests/review4.zig");
+    _ = @import("tests/jscall.zig");
     _ = @import("tests/api2.zig");
 }
 

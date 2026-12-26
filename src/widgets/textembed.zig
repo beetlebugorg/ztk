@@ -72,6 +72,8 @@ pub const Embed = struct {
     stretch: bool = false,
     /// The texts of `-create`, `-image`, and `-name`. Owned.
     create: []u8 = &.{},
+    /// The value of `-create` when it has a command value of ztcl.
+    create_held: ?Value = null,
     image: []u8 = &.{},
     name: []u8 = &.{},
     /// The window of the embed in each peer that has one, or that ran
@@ -79,7 +81,9 @@ pub const Embed = struct {
     /// in each peer.
     clients: std.ArrayListUnmanaged(Client) = .empty,
 
-    fn free(e: *Embed, gpa: std.mem.Allocator) void {
+    fn free(e: *Embed, app: *@import("../app.zig").App) void {
+        const gpa = app.gpa;
+        if (e.create_held) |v| app.it.release(v);
         e.clients.deinit(gpa);
         gpa.free(e.id);
         gpa.free(e.create);
@@ -219,7 +223,7 @@ pub fn deleteIn(w: *Widget, a: Pos, z: Pos, gone: *std.ArrayList(*Widget)) void 
                 unmanage(c);
                 gone.append(w.app.gpa, c) catch {};
             };
-            e.free(w.app.gpa);
+            e.free(w.app);
             continue;
         }
         i += 1;
@@ -238,7 +242,7 @@ pub fn deinit(w: *Widget, last: bool) void {
     for (d.embeds.items) |e| {
         if (last) {
             for (e.clients.items) |cl| if (cl.win) |c| unmanage(c);
-            e.free(w.app.gpa);
+            e.free(w.app);
         } else if (clientOf(e, w)) |cl| {
             if (cl.win) |c| unmanage(c);
             _ = e.clients.swapRemove(cl - e.clients.items.ptr);
@@ -385,6 +389,7 @@ const Pending = struct {
     window: ?[]const u8 = null,
     image: ?[]const u8 = null,
     name: ?[]const u8 = null,
+    create_held: ?Value = null,
 };
 
 fn parse(w: *Widget, it: *ztcl.Interp, kind: Kind, pairs: []const Value) ztcl.Error!Pending {
@@ -402,7 +407,10 @@ fn parse(w: *Widget, it: *ztcl.Interp, kind: Kind, pairs: []const Value) ztcl.Er
                 if (o == .padx) p.padx = px else p.pady = px;
             },
             .stretch => p.stretch = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v}),
-            .create => p.create = v,
+            .create => {
+                p.create = v;
+                p.create_held = if (it.holdsCommandValue(pairs[i + 1])) pairs[i + 1] else null;
+            },
             .window => {
                 if (v.len > 0) {
                     const c = w.app.find(v) orelse return options.badWindow(it, v);
@@ -455,6 +463,9 @@ fn store(w: *Widget, e: *Embed, p: Pending) ztcl.Error!void {
     if (p.stretch) |v| e.stretch = v;
     if (p.create) |v| {
         setText(gpa, &e.create, v) catch return error.OutOfMemory;
+        if (p.create_held) |x| try w.app.it.hold(x);
+        if (e.create_held) |x| w.app.it.release(x);
+        e.create_held = p.create_held;
         for (e.clients.items) |*cl| {
             cl.created = false;
             cl.retried = false;
@@ -496,11 +507,11 @@ fn create(w: *Widget, it: *ztcl.Interp, iv: Value, pairs: []const Value, kind: K
     }
     // The character goes into the buffer first, so the embed has its place.
     _ = text.insertRaw(w, p, char) catch {
-        e.free(gpa);
+        e.free(w.app);
         return error.OutOfMemory;
     };
     d.embeds.append(gpa, e) catch {
-        e.free(gpa);
+        e.free(w.app);
         return error.OutOfMemory;
     };
     try store(w, e, pend);
@@ -572,6 +583,48 @@ fn evalGlobal(app: *@import("../app.zig").App, script: []const u8) ztcl.Error!Va
     return it.eval(script);
 }
 
+/// Adds `text` to `out` with the path of the peer in place of `%W`, and `%`
+/// in place of `%%`.
+fn expandPath(a: std.mem.Allocator, out: *std.ArrayList(u8), script: []const u8, path: []const u8) !void {
+    var i: usize = 0;
+    while (i < script.len) : (i += 1) {
+        if (script[i] == '%' and i + 1 < script.len and (script[i + 1] == 'W' or script[i + 1] == '%')) {
+            try out.appendSlice(a, if (script[i + 1] == 'W') path else "%");
+            i += 1;
+        } else try out.append(a, script[i]);
+    }
+}
+
+/// Runs `-create` for the peer `w`, at the global level as Tk does. The
+/// words of a list with a command value of ztcl get the path as values.
+fn evalCreate(w: *Widget, e: *const Embed) ztcl.Error!Value {
+    const app = w.app;
+    const it = app.it;
+    const a = it.alloc();
+    const held = e.create_held orelse {
+        var out: std.ArrayList(u8) = .empty;
+        try expandPath(a, &out, e.create, w.path);
+        return evalGlobal(app, out.items);
+    };
+    const frame = it.frame;
+    const ns = it.ns;
+    it.frame = &it.global;
+    it.ns = "";
+    defer {
+        it.frame = frame;
+        it.ns = ns;
+    }
+    if (held != .list) return it.evalTop(try it.heldScript(held));
+    const items = held.list.items();
+    const words = try a.dupe(Value, items);
+    for (words[1..]) |*x| if (x.* == .str) {
+        var out: std.ArrayList(u8) = .empty;
+        try expandPath(a, &out, x.str, w.path);
+        x.* = .{ .str = out.items };
+    };
+    return it.evalTop(try it.heldScript(try ztcl.value.newList(a, words)));
+}
+
 fn runCreate(ctx: ?*anyopaque) void {
     const w: *Widget = @ptrCast(@alignCast(ctx.?));
     const d = text.data(w);
@@ -584,23 +637,8 @@ fn runCreate(ctx: ?*anyopaque) void {
         const cl = clientFor(e, w) catch return;
         if (cl.win != null or cl.created) continue;
         cl.created = true;
-        // `%W` is the path of the peer, and `%%` is one `%`.
-        var script: std.ArrayList(u8) = .empty;
-        defer script.deinit(app.gpa);
-        var i: usize = 0;
-        const s = e.create;
-        const ok = blk: {
-            while (i < s.len) : (i += 1) {
-                if (s[i] == '%' and i + 1 < s.len and (s[i + 1] == 'W' or s[i + 1] == '%')) {
-                    script.appendSlice(app.gpa, if (s[i + 1] == 'W') w.path else "%") catch break :blk false;
-                    i += 1;
-                } else script.append(app.gpa, s[i]) catch break :blk false;
-            }
-            break :blk true;
-        };
-        if (!ok) return;
         const before = app.widgets.count();
-        const r = evalGlobal(app, script.items) catch |err| {
+        const r = evalCreate(w, e) catch |err| {
             app.backgroundError(err);
             if (!w.alive()) return;
             retryCreate(w, e, before);

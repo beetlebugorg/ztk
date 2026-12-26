@@ -408,6 +408,8 @@ PY
 timeout 260 node "$root/tests/web-dialogs.mjs" "$browser" "$work/profile-dialogs" "http://127.0.0.1:$port"
 rc=$?
 [ "$rc" -eq 0 ] || [ "$rc" -eq 77 ] || fail=1
+# The commands of Tk as methods of JavaScript (tests/web-call.mjs).
+timeout 90 node "$root/tests/web-call.mjs" "$browser" "$work/profile-call" "http://127.0.0.1:$port" || fail=1
 # A window larger than its place: a screenshot of the canvas equals
 # its backing store at the ratios 1 to 2 (tests/web-pixels.mjs, ztk#2349).
 for r in webgl2 cpu; do

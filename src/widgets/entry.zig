@@ -1130,6 +1130,12 @@ fn appendQuoted(a: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8) !v
 /// The `%` fields of `-validatecommand`, `-invalidcommand`, and the
 /// `-command` of a spinbox, as `ExpandPercents` of Tk.
 pub fn expand(w: *Widget, a: std.mem.Allocator, script: []const u8, change: []const u8, new: []const u8, index: i64, r: Reason) std.mem.Allocator.Error![]u8 {
+    return expandAs(w, a, script, change, new, index, r, false);
+}
+
+/// `expand`; with `raw`, a field is its value with no quotes, for a word
+/// of a list.
+fn expandAs(w: *Widget, a: std.mem.Allocator, script: []const u8, change: []const u8, new: []const u8, index: i64, r: Reason, raw: bool) std.mem.Allocator.Error![]u8 {
     var out: std.ArrayList(u8) = .empty;
     var i: usize = 0;
     var nb: [24]u8 = undefined;
@@ -1148,7 +1154,7 @@ pub fn expand(w: *Widget, a: std.mem.Allocator, script: []const u8, change: []co
             i += ch.len;
         }
         const s = field(w, ch, change, new, index, r, &nb);
-        try appendQuoted(a, &out, s);
+        if (raw) try out.appendSlice(a, s) else try appendQuoted(a, &out, s);
     }
     return out.items;
 }
@@ -1192,19 +1198,18 @@ fn evalValue(it: *ztcl.Interp, script: Value) ztcl.Error!Value {
 }
 
 /// The script of a validation option: its text after `expand`, or, for a
-/// command value of ztcl (ztk#2247), the list of the value with each
-/// field word `%X` replaced by the value of the field, so the command
-/// gets its fields as words, and no script text is parsed.
+/// command value of ztcl (ztk#2247), the list of the value with the fields
+/// of each word replaced by their values, so the command gets its fields
+/// in words, and no script text is parsed.
 pub fn scriptOf(w: *Widget, a: std.mem.Allocator, sl: *const options.Slot, change: []const u8, new: []const u8, index: i64, r: Reason) std.mem.Allocator.Error!Value {
     const held = options.commandOf(sl) orelse return .{ .str = try expand(w, a, sl.text, change, new, index, r) };
     if (held != .list) return held;
     const items = held.list.items();
     const out = try a.alloc(Value, items.len);
-    var nb: [24]u8 = undefined;
     for (items, out, 0..) |x, *o, k| {
         o.* = x;
-        if (k == 0 or x != .str or x.str.len != 2 or x.str[0] != '%') continue;
-        o.* = .{ .str = try a.dupe(u8, field(w, x.str[1..], change, new, index, r, &nb)) };
+        if (k == 0 or x != .str or std.mem.indexOfScalar(u8, x.str, '%') == null) continue;
+        o.* = .{ .str = try expandAs(w, a, x.str, change, new, index, r, true) };
     }
     return ztcl.value.newList(a, out);
 }
