@@ -466,6 +466,27 @@ fn tabScript(app: *App, tag: []const u8, back: bool) ?[]const u8 {
     return null;
 }
 
+/// True for a script that moves the focus in the direction of the key and
+/// does nothing else: the default binding, or the common ones of a script,
+/// with or without `break`. The space between the words does not count.
+fn onlyMoves(script: []const u8, back: bool) bool {
+    const next_forms = [_][]const u8{ "::ztk::priv::focus_move %W next", "focus [tk_focusNext %W]", "tk::TabToWindow [tk_focusNext %W]", "::tk::TabToWindow [tk_focusNext %W]" };
+    const prev_forms = [_][]const u8{ "::ztk::priv::focus_move %W prev", "focus [tk_focusPrev %W]", "tk::TabToWindow [tk_focusPrev %W]", "::tk::TabToWindow [tk_focusPrev %W]" };
+    const forms: []const []const u8 = if (back) &prev_forms else &next_forms;
+    const blank = " \t\r\n;";
+    for (forms) |form| {
+        var a = std.mem.tokenizeAny(u8, script, blank);
+        var b = std.mem.tokenizeScalar(u8, form, ' ');
+        const same = while (b.next()) |x| {
+            if (!std.mem.eql(u8, a.next() orelse break false, x)) break false;
+        } else true;
+        if (!same) continue;
+        const rest = a.next() orelse return true;
+        if (std.mem.eql(u8, rest, "break") and a.next() == null) return true;
+    }
+    return false;
+}
+
 /// True when Tab (Shift-Tab with `back`) has no next widget in the main
 /// window, so a page that shows the app moves its own focus on (WCAG
 /// 2.1.2, ztk#1224). False in another toplevel, with a grab or a posted
@@ -482,15 +503,17 @@ pub fn leaves(app: *App, back: bool) bool {
     for (bind.tagsOf(w, &buf)) |tag| {
         if (std.mem.eql(u8, tag, "all")) {
             const s = tabScript(app, tag, back) orelse continue;
-            moves = std.mem.indexOf(u8, s, "focus_move") != null;
+            moves = onlyMoves(s, back);
+            if (!moves) return false;
             continue;
         }
         // A disabled text types no tab: the key moves the focus.
         if (w.state.disabled and std.mem.eql(u8, tag, "Text")) continue;
-        // A script that gives the focus to the next widget does the work of
-        // the tag `all`: `bind .t <Tab> {focus [tk_focusNext %W]; break}`.
+        // A script that only gives the focus to the next widget does the
+        // work of the tag `all`: `{focus [tk_focusNext %W]; break}`. Each
+        // other script runs, as it can do more or move another way.
         const s = tabScript(app, tag, back) orelse continue;
-        if (std.mem.indexOf(u8, s, "tk_focusNext") == null and std.mem.indexOf(u8, s, "tk_focusPrev") == null) return false;
+        if (!onlyMoves(s, back)) return false;
         moves = true;
         break;
     }

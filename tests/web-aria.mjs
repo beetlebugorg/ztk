@@ -417,6 +417,8 @@ if (ready?.ok) {
   // The common binding for a text without tabs leaves the app too.
   await start("entry .e; text .t -width 20 -height 2; bind .t <Tab> {focus [tk_focusNext %W]; break}; bind .t <Shift-Tab> {focus [tk_focusPrev %W]; break}; pack .e .t", ".e");
   same("Tab leaves a last text with tk_focusNext", [await tab(), await tab(), await tab(true), await tab(true)], [".t", "link", ".t", ".e"]);
+  await start("entry .a; entry .z; bind .z <Tab> {if {[%W get] eq {}} {incr ::ran; break}; focus [tk_focusNext %W]; break}; pack .a .z; set ran 0", ".z");
+  same("Tab runs a script that does more than a move", [await tab(), await tcl("set ran")], [".z", "1"]);
 
   // A replacement is one change.
   await start("entry .v -validate key -validatecommand {expr {![string match *hello* %P]}}; .v insert 0 {say helo}; text .t -width 20 -height 3 -undo 1; .t insert end {one two}; .t edit reset; pack .v .t", ".v");

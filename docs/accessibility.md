@@ -49,7 +49,7 @@ ztk::accessible .status -role status
 ## Keep the keyboard complete
 
 - Tab goes through the widgets in the order of their creation. Create them in the order that a person reads them, or change the order with `raise` and `lower`.
-- In a browser, Tab leaves the app at the last widget of the main window, and Shift-Tab at the first one, so a person with the keyboard reaches the rest of the page ([On the web](web.md#screen-readers)). A binding of your script for `<Tab>` keeps the key, unless it gives the focus with `tk_focusNext` or `tk_focusPrev`.
+- In a browser, Tab leaves the app at the last widget of the main window, and Shift-Tab at the first one, so a person with the keyboard reaches the rest of the page ([On the web](web.md#screen-readers)). A binding of your script for `<Tab>` keeps the key, unless it only gives the focus to the next widget, as the two bindings below do.
 - `-takefocus 0` takes a widget out of the order. Use it only when the keyboard has another way to its action.
 - In a text widget, Tab types a tab, and Control-Tab goes to the next widget, as in Tk. A browser has its own action for Control-Tab. For a short text field, and for an app in a browser, let Tab move the focus with the two bindings below. In the last text of the main window, Tab then goes to the next element of the page.
 

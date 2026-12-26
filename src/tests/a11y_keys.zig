@@ -291,7 +291,24 @@ test "a11y keys: Tab leaves the main window at its ends, for the page of an app 
     // The common binding for a text without tabs.
     _ = try h.eval(".t configure -state normal; bind .t <Tab> {focus [tk_focusNext %W]; break}; update; focus -force .t");
     try t.expect(focus.leaves(h.app, false));
-    _ = try h.eval("bind .t <Tab> {}");
+    // A script that does more, or moves the other way, keeps the key.
+    for ([_][]const u8{
+        "if {[%W get 1.0 1.1] eq {}} {incr ::ran; break}; focus [tk_focusNext %W]; break",
+        "incr ::ran; focus [tk_focusPrev %W]; break",
+        "focus [tk_focusPrev %W]; break",
+        "focus [tk_focusNext %W]; incr ::ran; break",
+        "# tk_focusNext\nset x 1",
+    }) |script| {
+        _ = try h.it.setVar("own", .{ .str = script });
+        _ = try h.eval("bind .t <Tab> $own");
+        try t.expect(!focus.leaves(h.app, false));
+    }
+    _ = try h.eval("bind .t <Tab> \"\\n  focus \\[tk_focusNext %W\\]\\n  break\\n\"");
+    try t.expect(focus.leaves(h.app, false));
+    // The same for the binding of each widget.
+    _ = try h.eval("bind .t <Tab> {}; .t configure -state disabled; set old [bind all <<NextWindow>>]; bind all <<NextWindow>> {+incr ::ran}; update");
+    try t.expect(!focus.leaves(h.app, false));
+    _ = try h.eval("bind all <<NextWindow>> $old; .t configure -state normal; update");
     try t.expect(!focus.leaves(h.app, false));
     // Another toplevel, a grab, and a binding of the script keep the key.
     _ = try h.eval("focus -force .d.x");
