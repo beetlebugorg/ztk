@@ -1327,3 +1327,51 @@ test "api: a call of a native command of the C ABI looks up no command" {
     const exp = @import("../abi_export.zig");
     try t.expectEqualStrings(".f Frame . all", try exp.CallOf(api.call_decls.bindtags_get).run(&c, .{f}));
 }
+
+test "api: the series of a chart from Zig and from Tcl" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const c = try api.Chart.create(&ui, ui.root(), .{});
+    try c.addSeries(.{ .name = "open", .values = "3 5 {} 6" });
+    try c.addSeries(.{ .name = "avg", .kind = .line, .values = "2 3.5", .label = "Average", .dash = 1 });
+    try t.expectEqual(@as(usize, 2), try c.seriesCount());
+    try t.expectEqualStrings("avg", try c.seriesName(1));
+    var buf: [128]u8 = undefined;
+    const ev = struct {
+        fn f(u: *api.Ui, b: []u8, comptime fmt: []const u8, path: []const u8) ![]const u8 {
+            return u.it.str(try u.it.eval(try std.fmt.bufPrint(b, fmt, .{path})));
+        }
+    }.f;
+    const p = c.widget.path;
+    try t.expectEqualStrings("3 5 {} 6", try ev(&ui, &buf, "{s} series cget open -values", p));
+    try t.expectEqualStrings("line", try ev(&ui, &buf, "{s} series cget avg -kind", p));
+    try t.expectEqualStrings("1", try ev(&ui, &buf, "{s} series cget avg -dash", p));
+    try c.setSeries(.{ .name = "open", .values = "1 2", .color = "#102030" });
+    try t.expectEqualStrings("1 2", try ev(&ui, &buf, "{s} series cget open -values", p));
+    try t.expectEqualStrings("#102030", try ev(&ui, &buf, "{s} series cget open -color", p));
+    // Tcl adds a series, and Zig sees it.
+    _ = try ev(&ui, &buf, "{s} series add done -values {{4 4}}", p);
+    try t.expectEqualStrings("open avg done", try ev(&ui, &buf, "{s} series names", p));
+    // A value comes back with all of its digits, and very large and very
+    // small values draw.
+    try c.setSeries(.{ .name = "open", .values = "0.123456789 1e100 -1e308 1e308 1e-9 1e15" });
+    try t.expectEqualStrings("0.123456789 1e+100 -1e+308 1e+308 1e-9 1000000000000000.0", try ev(&ui, &buf, "{s} series cget open -values", p));
+    try ui.update();
+    _ = try ev(&ui, &buf, "{s} configure -ymin 10", p);
+    try c.setSeries(.{ .name = "open", .values = "1 2" });
+    try ui.update();
+    _ = try ev(&ui, &buf, "{s} configure -ymin 5 -ymax 1", p);
+    try ui.update();
+    _ = try ev(&ui, &buf, "{s} configure -ymin {{}} -ymax {{}}", p);
+    try t.expectError(error.BadValue, c.setSeries(.{ .name = "open", .values = "1 inf" }));
+    try t.expectError(error.BadValue, c.setSeries(.{ .name = "open", .values = "nan" }));
+    try c.setSeries(.{ .name = "open", .values = "1 2" });
+    try c.deleteSeries("avg");
+    try t.expectEqual(@as(usize, 2), try c.seriesCount());
+    try t.expectError(error.NoSeries, c.deleteSeries("avg"));
+    try t.expectError(error.SeriesExists, c.addSeries(.{ .name = "open" }));
+    try t.expectError(error.BadValue, c.addSeries(.{ .name = "bad", .values = "1 x" }));
+    try t.expectError(error.NoSeries, c.seriesName(5));
+    try ui.update();
+}

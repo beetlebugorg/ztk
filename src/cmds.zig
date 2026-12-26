@@ -131,6 +131,7 @@ pub fn register(app: *App) !void {
     try @import("widgets/labelframe.zig").register(app);
     try @import("widgets/message.zig").register(app);
     try @import("widgets/badge.zig").register(app);
+    try @import("widgets/chart/chart.zig").register(app);
     try @import("widgets/scale.zig").register(app);
     try @import("widgets/scrollbar.zig").register(app);
     try @import("widgets/listbox.zig").register(app);

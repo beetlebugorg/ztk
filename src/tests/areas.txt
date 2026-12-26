@@ -89,6 +89,7 @@ button      src/tests/button.zig src/tests/check.zig src/tests/badge.zig
 
 scale       src/widgets/scale.zig src/widgets/scrollbar.zig
 scale       src/widgets/paned.zig
+chart       src/widgets/chart/scale.zig
 scale       src/tests/scale.zig src/tests/scrollbar.zig src/tests/paned.zig
 
 entry       src/widgets/entry.zig src/widgets/spinbox.zig src/complete.zig
