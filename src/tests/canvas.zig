@@ -4966,6 +4966,269 @@ test "canvas: a text item draws the underline and the overstrike of its font (zt
     _ = try h.eval(".c itemconfigure a -font {Helvetica 24} -angle 20; update; set p2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 underline}; update; set u2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 overstrike}; update; set o2 [ztk::snapshot .c]");
     try t.expectEqualStrings("0 0 0", try h.eval("list [expr {$p2 eq $u2}] [expr {$p2 eq $o2}] [expr {$u2 eq $o2}]"));
 }
+
+// ---- The level of detail (ztk#1269) ----
+
+test "canvas: a tiny item with a clip shows only the part inside the clip" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\for {set i 0} {$i < 400} {incr i} {
+        \\    set x [expr {20 + ($i % 20) * 640}]; set y [expr {20 + ($i / 20) * 640}]
+        \\    .c create rectangle $x $y [expr {$x+20}] [expr {$y+40}] -fill #000000 -outline {} -tags cut$i
+        \\    .c create rectangle $x $y [expr {$x+40}] [expr {$y+40}] -fill #cc0000 -outline {} -tags all -clip cut$i
+        \\}
+        \\.c view zoom 0.015625; .c view center 6400 6400; update
+    );
+    const half = 255 - meanColor(&h)[1];
+    _ = try h.eval(".c delete all; for {set i 0} {$i < 400} {incr i} {set x [expr {20 + ($i % 20) * 640}]; set y [expr {20 + ($i / 20) * 640}]; .c create rectangle $x $y [expr {$x+20}] [expr {$y+40}] -fill #cc0000 -outline {}}; update");
+    const want = 255 - meanColor(&h)[1];
+    // 400 areas of 800 units at 1/64 are 78 of the 40,000 pixels.
+    try t.expectApproxEqAbs(0.498, want, 0.05);
+    try t.expectApproxEqAbs(want, half, 0.35 * want);
+}
+
+/// The mean color of the canvas .c in the last frame.
+fn meanColor(h: *Harness) [3]f64 {
+    const img = h.head.image(h.win).?;
+    const g = h.app.find(".c").?.geom;
+    var sum: [3]f64 = .{ 0, 0, 0 };
+    for (@intCast(g.y)..@intCast(g.y + g.h)) |y| for (@intCast(g.x)..@intCast(g.x + g.w)) |x| {
+        for (&sum, img.pixels[(y * img.width + x) * 4 ..][0..3]) |*v, b| v.* += @floatFromInt(b);
+    };
+    for (&sum) |*v| v.* /= @floatFromInt(g.w * g.h);
+    return sum;
+}
+
+test "canvas: 10,000 items under one device pixel paint one box quad each and no mesh" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The least zoom of a view is 1/64: 12 units are 0.19 of a pixel.
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {n make} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < $n} {incr i} {
+        \\        set x [expr {20 + ($i % 100) * 125}]; set y [expr {20 + ($i / 100) * 125}]
+        \\        eval $make
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    const kinds = [_][]const u8{
+        ".c create rectangle $x $y [expr {$x+12}] [expr {$y+12}] -fill #cc0000 -outline {}",
+        ".c create polygon $x $y [expr {$x+12}] $y [expr {$x+6}] [expr {$y+12}] -fill #cc0000 -outline {}",
+        ".c create oval $x $y [expr {$x+12}] [expr {$y+8}] -fill #cc0000 -outline {}",
+        ".c create path \"M $x $y h 12 v 12 z\" -fill #cc0000 -outline {}",
+        ".c create line $x $y [expr {$x+12}] [expr {$y+12}] -fill #cc0000",
+        ".c create text $x $y -text a -fill #cc0000",
+    };
+    for (kinds) |k| {
+        var buf: [300]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill 10000 {{{s}}}", .{k}));
+        const sc = h.app.lastScene();
+        var n: usize = 0;
+        for (sc.quads.items) |q| {
+            try t.expectEqual(@backingInt(scene.Kind.box), q.kind);
+            if (q.fill[0] == 0.8 and q.fill[1] == 0) {
+                n += 1;
+                try t.expect(q.fill[3] > 0 and q.fill[3] < 1);
+                try t.expectEqual([2]f32{ 1, 1 }, q.rect[2..4].*);
+            }
+        }
+        try t.expectEqual(@as(usize, 10000), n);
+        try t.expectEqual(@as(usize, 0), sc.mesh_idx.items.len);
+    }
+    // The box, the search, and the pick are the ones of the item.
+    _ = try h.eval("fill 100 {" ++ kinds[0] ++ "}");
+    try expectAll(&h, &.{
+        // On Windows, the box of a rectangle with no outline is a pixel
+        // larger on each side, as in Tk (canvRect-5.1).
+        .{ "proc system name { set ::ztk::priv::windowingsystem $name; fill 100 {" ++ kinds[0] ++ "}; .c bbox all }; system win32", "19 19 12408 33" },
+        .{ "system x11", "20 20 12407 32" },
+        .{ "llength [.c find overlapping 0 0 1000 1000]", "8" },
+        .{ "set a [.c find withtag all]; expr {[.c pick 26 26 -halo 0] == [lindex $a 0] && [.c pick 40 40 -halo 0] eq {}}", "1" },
+        .{ "expr {[.c find closest 150 25] == [lindex $a 1]}", "1" },
+    });
+}
+
+test "canvas: a tiny shape with a white fill and a black outline does not vanish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {make fill} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < 400} {incr i} {
+        \\        set x [expr {20 + ($i % 20) * 640}]; set y [expr {20 + ($i / 20) * 640}]
+        \\        {*}[subst $make] -fill $fill -outline black
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    for ([_][]const u8{
+        ".c create rectangle $x $y [expr {$x+40}] [expr {$y+40}]",
+        ".c create oval $x $y [expr {$x+40}] [expr {$y+40}]",
+        ".c create polygon $x $y [expr {$x+40}] $y [expr {$x+20}] [expr {$y+40}]",
+        ".c create arc $x $y [expr {$x+40}] [expr {$y+40}] -extent 200 -style chord",
+        ".c create arc $x $y [expr {$x+40}] [expr {$y+40}] -extent 200 -style pieslice",
+        ".c create path {M $x $y h 40 v 40 z}",
+    }) |k| {
+        errdefer std.debug.print("shape: {s}\n", .{k});
+        var buf: [200]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}} {{}}", .{k}));
+        const hollow = 255 - meanColor(&h)[0];
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}} white", .{k}));
+        const white = 255 - meanColor(&h)[0];
+        try t.expect(hollow > 0);
+        // Eight or nine steps of 255 in a pixel: one step is rounding.
+        try t.expect(white > 0.8 * hollow);
+    }
+    // The outline of these is thin here, so a red shape stays red.
+    for ([_][]const u8{
+        ".c create polygon $x $y [expr {$x+56}] $y [expr {$x+56}] [expr {$y+56}] $x [expr {$y+56}]",
+        ".c create arc $x $y [expr {$x+56}] [expr {$y+56}] -extent 200 -style pieslice",
+        ".c create path {M $x $y h 56 v 56 h -56 z}",
+    }) |k| {
+        errdefer std.debug.print("shape: {s}\n", .{k});
+        var buf: [200]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}} red", .{k}));
+        const red = meanColor(&h);
+        try t.expect(255 - red[1] > 0.5);
+        try t.expect(255 - red[0] < 0.25 * (255 - red[1]));
+    }
+}
+
+test "canvas: a tiny shape whose heights differ in the last digits paints and ends" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200; pack .c; .c view zoom 0.05
+        \\.c create polygon 0 100 10 100.00000000000001 4 100 8 100.00000000000001 2 100 -fill red -outline {}
+        \\.c create path {M 0 100 L 10 100.00000000000001 L 4 100 L 8 100.00000000000001 L 2 100 z} -fill red -outline {}
+        \\update
+    );
+}
+
+test "canvas: the mean color of items under one device pixel is the color of their area" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {make} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < 10000} {incr i} {
+        \\        set x [expr {8 + ($i % 100) * 128}]; set y [expr {8 + ($i / 100) * 128}]
+        \\        eval $make
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    // Each item has its own 2 by 2 pixels. The mean of the paint is the
+    // background with the area of the item over 4 pixels of its color.
+    const px = 1.0 / 4096.0;
+    const kinds = [_]struct { []const u8, f64 }{
+        .{ ".c create rectangle $x $y [expr {$x+56}] [expr {$y+56}] -fill #cc0000 -outline {}", 56 * 56 * px },
+        .{ ".c create polygon $x $y [expr {$x+56}] $y [expr {$x+28}] [expr {$y+56}] -fill #cc0000 -outline {}", 28 * 56 * px },
+        .{ ".c create oval $x $y [expr {$x+56}] [expr {$y+40}] -fill #cc0000 -outline {}", std.math.pi * 28 * 20 * px },
+        .{ ".c create arc $x $y [expr {$x+56}] [expr {$y+56}] -extent 90 -fill #cc0000 -outline {}", std.math.pi / 4.0 * 28 * 28 * px },
+        .{ ".c create path \"M $x $y h 56 v 56 z m 0 0\" -fill #cc0000 -outline {}", 28 * 56 * px },
+        .{ ".c create line $x $y [expr {$x+48}] $y -width 4 -fill #cc0000", 48 * 4 * px },
+        .{ ".c create polygon $x $y [expr {$x+50}] $y [expr {$x+50}] [expr {$y+50}] $x [expr {$y+50}] -fill {} -outline #cc0000 -width 4", 200 * 4 * px },
+    };
+    for (kinds) |k| {
+        var buf: [400]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}}", .{k[0]}));
+        try t.expectEqual(@as(usize, 0), h.app.lastScene().mesh_idx.items.len);
+        const m = meanColor(&h);
+        try t.expectApproxEqAbs(255 - k[1] / 4 * 51, m[0], 2);
+        try t.expectApproxEqAbs(255 - k[1] / 4 * 255, m[1], 2);
+    }
+}
+
+test "canvas: a small shape of parts that turn against each other does not vanish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {make} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < 10000} {incr i} {
+        \\        set x [expr {8 + ($i % 100) * 128}]; set y [expr {8 + ($i / 100) * 128}]
+        \\        eval $make
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    // Each item has its own 2 by 2 pixels, and the area of its ink. The
+    // second paint of each kind of parts turns one part the other way.
+    const kinds = [_]struct { []const u8, f64 }{
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 v16 h16 v-16 Z\" -fill #cc0000 -outline {}", 512 },
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 h16 v16 h-16 Z\" -fill #cc0000 -outline {}", 512 },
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 v16 h16 v-16 Z\" -fill #cc0000 -outline {} -fillrule evenodd", 512 },
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 h16 v16 h-16 Z\" -fill #cc0000 -outline {} -fillrule evenodd", 512 },
+        .{ "path \"M$x $y h40 v40 h-40 Z m10 10 h20 v20 h-20 Z\" -fill #cc0000 -outline {} -fillrule evenodd", 1200 },
+        .{ "path \"M$x $y h40 v40 h-40 Z m10 10 h20 v20 h-20 Z\" -fill #cc0000 -outline {}", 1600 },
+        .{ "path \"M$x $y h40 v40 h-40 Z m10 10 v20 h20 v-20 Z\" -fill #cc0000 -outline {}", 1200 },
+        .{ "polygon $x $y [expr {$x+40}] [expr {$y+40}] [expr {$x+40}] $y $x [expr {$y+40}] -fill #cc0000 -outline {}", 800 },
+        .{ "polygon $x $y [expr {$x+40}] [expr {$y+40}] [expr {$x+40}] [expr {$y+40}] [expr {$x+40}] $y [expr {$x+40}] $y $x [expr {$y+40}] -fill #cc0000 -outline {}", 800 },
+        .{ "path \"M$x $y h40 v4 h-40 Z m0 40 h40 v-4 h-40 Z\" -fill #cc0000 -outline {}", 320 },
+        // A shape with no area shows its outline.
+        .{ "polygon $x $y [expr {$x+40}] $y [expr {$x+20}] $y -fill #cc0000 -outline #cc0000 -width 8", 320 },
+    };
+    for (kinds, 0..) |k, n| {
+        var buf: [400]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{.c create {s}}}", .{k[0]}));
+        try t.expectEqual(@as(usize, 0), h.app.lastScene().mesh_idx.items.len);
+        const m = meanColor(&h);
+        errdefer std.debug.print("kind {d}: {any}\n", .{ n, m });
+        try t.expectApproxEqAbs(255 - k[1] / 4096 / 4 * 255, m[1], 0.6);
+    }
+}
+
+test "canvas: an item under one device pixel paints in full after a zoom in, and a stipple paints in full at each zoom" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\.c create polygon 0 0 12 0 6 12 -fill #cc0000 -outline {} -tags p
+        \\.c view center 0 0; update
+    );
+    const first = try sceneBytes(&h);
+    defer t.allocator.free(first);
+    try t.expect(h.app.lastScene().mesh_idx.items.len > 0);
+    _ = try h.eval(".c view zoom 0.05; .c view center 0 0; update");
+    try t.expectEqual(@as(usize, 0), h.app.lastScene().mesh_idx.items.len);
+    // A new color of the small item, then the first zoom again.
+    _ = try h.eval(".c itemconfigure p -fill #00cc00; update; .c itemconfigure p -fill #cc0000; .c view zoom 20; .c view center 0 0; update");
+    const back = try sceneBytes(&h);
+    defer t.allocator.free(back);
+    try t.expectEqualSlices(u8, first, back);
+    _ = try h.eval(".c itemconfigure p -stipple gray50; .c view zoom 0.05; .c view center 0 0; update");
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.fill[0] == 0.8 and q.fill[1] == 0 and q.fill[3] < 1 and q.fill[3] > 0 and q.kind == @backingInt(scene.Kind.box)) return error.TestUnexpectedResult;
+    }
+}
+
 test "canvas: artboard sizes, at, and the paint under the items (#1267)" {
     var h: Harness = undefined;
     try h.init();
