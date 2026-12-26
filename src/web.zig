@@ -1444,6 +1444,18 @@ export fn ztk_bundle_mount() i32 {
     // The web build has no file commands (`bundle/webapp.zig`).
     webapp.register(&it, m.main, .missing) catch return 1;
     bundle_mounted = true;
+    // The loader of the extensions of the project (ztcl#2379), and each
+    // script that the manifest puts before the main script. The path goes
+    // into the command as a list element, so a space in it is safe.
+    for (m.before) |path| {
+        const cmd = ztcl.value.newList(a, &.{ .{ .str = "source" }, .{ .str = path } }) catch return 1;
+        _ = it.eval(it.str(cmd) catch return 1) catch {
+            // The stack names the file and the line, which the message does not.
+            const info = it.getVarPlain("::errorInfo") catch it.result;
+            result_buf.appendSlice(gpa, it.str(info) catch "error in the loader") catch {};
+            return 1;
+        };
+    }
     result_buf.appendSlice(gpa, m.main) catch return 1;
     return 0;
 }
