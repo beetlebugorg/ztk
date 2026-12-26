@@ -1512,3 +1512,68 @@ test "gesture: a touch on a view that another finger drags selects nothing" {
     try t.expectEqual(.none, h.app.dispatch.gesture.mode);
     for (&h.app.dispatch.sides) |*sd| try t.expectEqual(.none, sd.mode);
 }
+
+test "gesture: a third finger on a view that a second finger moves gets nothing" {
+    var h: Harness = undefined;
+    try twoLists(&h);
+    defer h.deinit();
+    // Finger 1 on .a, fingers 2 and 3 on .b. Finger 3 moves twice as far.
+    h.head.touch(h.win, 1, .began, 100, 180);
+    h.head.touch(h.win, 2, .began, 260, 180);
+    h.head.touch(h.win, 3, .began, 340, 180);
+    for (1..11) |i| {
+        h.head.now_us += 16_000;
+        const d = @as(f32, @floatFromInt(i));
+        h.head.touch(h.win, 1, .moved, 100, 180 - 4 * d);
+        h.head.touch(h.win, 2, .moved, 260, 180 - 4 * d);
+        try h.update();
+        const after2 = try top(&h, ".b");
+        h.head.touch(h.win, 3, .moved, 340, 180 - 12 * d);
+        try h.update();
+        try t.expectEqual(after2, try top(&h, ".b"));
+    }
+    try t.expectEqual(try top(&h, ".a"), try top(&h, ".b"));
+    h.head.now_us += 600_000;
+    for ([_]u32{ 3, 2, 1 }) |id| h.head.touch(h.win, id, .ended, 100, 100);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval(".b curselection"));
+    try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+    for (&h.app.dispatch.sides) |*sd| try t.expectEqual(.none, sd.mode);
+}
+
+test "gesture: a finger on a view inside of a view that another finger moves does not move that one too" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // A page that scrolls down, and in it a text that scrolls only across.
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\canvas .c -scrollregion {0 0 300 3000} -highlightthickness 0 -yscrollincrement 1
+        \\place .c -x 0 -y 0 -width 300 -height 300
+        \\text .c.t -wrap none -height 2 -width 10
+        \\.c.t insert end [string repeat {a wide row of a table } 20]
+        \\.c create window 20 150 -window .c.t -anchor nw -width 200 -height 60
+        \\update
+    );
+    h.head.touch(h.win, 1, .began, 280, 280);
+    h.head.touch(h.win, 2, .began, 100, 190);
+    for (1..11) |i| {
+        h.head.now_us += 16_000;
+        const d = @as(f32, @floatFromInt(i));
+        h.head.touch(h.win, 1, .moved, 280, 280 - 10 * d);
+        try h.update();
+        const after1 = try h.eval("expr {int([.c canvasy 0])}");
+        var buf: [16]u8 = undefined;
+        const want = try std.fmt.bufPrint(&buf, "{s}", .{after1});
+        h.head.touch(h.win, 2, .moved, 100, 190 - 4 * d);
+        try h.update();
+        try t.expectEqualStrings(want, try h.eval("expr {int([.c canvasy 0])}"));
+    }
+    try t.expectEqualStrings("100", try h.eval("expr {int([.c canvasy 0])}"));
+    h.head.now_us += 600_000;
+    h.head.touch(h.win, 2, .ended, 100, 150);
+    h.head.touch(h.win, 1, .ended, 280, 180);
+    try h.update();
+    try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+    for (&h.app.dispatch.sides) |*sd| try t.expectEqual(.none, sd.mode);
+}

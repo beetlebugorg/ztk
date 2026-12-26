@@ -205,6 +205,16 @@ fn sideHas(app: *App, w: *const Widget) bool {
     return false;
 }
 
+/// True when another finger moves the view of `self` already. A view has
+/// one finger: the one that comes second gives up.
+fn taken(app: *App, self: *const State) bool {
+    const w = self.target orelse return false;
+    const main = &app.dispatch.gesture;
+    if (main != self and main.mode == .pan and main.target == w) return true;
+    for (&app.dispatch.sides) |*sd| if (sd != self and sd.mode == .pan and sd.target == w) return true;
+    return false;
+}
+
 /// Starts a side finger on the view `p`. False with no free place.
 fn sideBegin(app: *App, t: TouchEvent, top: *Widget, p: Found) bool {
     for (&app.dispatch.sides) |*sd| if (sd.mode == .none) {
@@ -227,6 +237,12 @@ fn sideFeed(app: *App, sd: *State, t: TouchEvent) void {
                 if (std.math.hypot(t.x - sd.start[0], t.y - sd.start[1]) <= slop) return;
                 sd.mode = .pan;
                 retarget(app, sd, t);
+                // The view that scrolls the way of the finger can be one
+                // that another finger moves, as the page around a table.
+                if (taken(app, sd)) {
+                    sd.* = .{};
+                    return;
+                }
                 for (sd.views, 0..) |v, a| sd.base[a] = if (v) |view| view.pos else 0;
             }
             if (sd.mode == .pan) pan(sd);
@@ -319,6 +335,9 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
                         s.rest_start = s.rest_pt;
                         return;
                     }
+                    // A finger beside the first one has this view: the
+                    // new finger gets nothing.
+                    if (sideHas(app, p.w)) return;
                     _ = stopGlides(under2);
                     if (sideBegin(app, t, top, p)) return;
                 };
@@ -581,6 +600,10 @@ fn move(app: *App, s: *State, t: TouchEvent) void {
             }
             s.mode = .pan;
             retarget(app, s, t);
+            if (taken(app, s)) {
+                s.mode = .dead;
+                return;
+            }
             for (s.views, 0..) |v, a| s.base[a] = if (v) |view| view.pos else 0;
             pan(s);
         },
