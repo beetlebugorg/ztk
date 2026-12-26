@@ -2161,3 +2161,50 @@ test "shape: a sign with the emoji selector is no empty box when no face has its
         try t.expectEqual(@as(u8, 1), run.glyphs[0].face);
     }
 }
+
+test "shape: a sign with the emoji selector takes the color image when a face has one (ztk#630)" {
+    if (!font_mod.Fonts.embedded) return error.SkipZigTest;
+    const gpa = t.allocator;
+    // A color face with U+2699 and U+2714 as the glyphs 1 and 2.
+    var cmap: Bytes = .{ .gpa = gpa };
+    defer cmap.list.deinit(gpa);
+    for ([_]u16{ 0, 1, 3, 10, 0, 12, 12, 0 }) |v| try cmap.int(u16, v);
+    for ([_]u32{ 40, 0, 2, 0x2699, 0x2699, 1, 0x2714, 0x2714, 2 }) |v| try cmap.int(u32, v);
+    var px: [4]u8 = .{ 1, 2, 3, 255 };
+    const file = try @import("../base/png.zig").encode(gpa, .{ .width = 1, .height = 1, .pixels = &px });
+    defer gpa.free(file);
+    const tabs = try cbdtTables(gpa, file);
+    defer gpa.free(tabs.cblc);
+    defer gpa.free(tabs.cbdt);
+    var head: [54]u8 = @splat(0);
+    head[19] = 16;
+    var hhea: [36]u8 = @splat(0);
+    hhea[35] = 1;
+    const data = try fontFile(gpa, &.{
+        .{ .tag = "head", .data = &head },
+        .{ .tag = "hhea", .data = &hhea },
+        .{ .tag = "maxp", .data = &.{ 0, 1, 0, 0, 0, 4 } },
+        .{ .tag = "hmtx", .data = &.{ 0, 16, 0, 0 } },
+        .{ .tag = "cmap", .data = cmap.list.items },
+        .{ .tag = "CBLC", .data = tabs.cblc },
+        .{ .tag = "CBDT", .data = tabs.cbdt },
+    });
+    defer gpa.free(data);
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    try fonts.addFallback(data, 0);
+    const font = try fonts.get(.{ .family = "Inter", .size = 13 }, 1);
+    // With the selector the color image, and without it the outline.
+    for ([_]struct { []const u8, u8 }{
+        .{ "\u{2699}\u{FE0F}", 2 },
+        .{ "\u{2714}\u{FE0F}", 2 },
+        .{ "\u{2699}", 1 },
+        .{ "\u{2699}\u{FE0E}", 1 },
+    }) |c| {
+        var run = try shape_mod.shape(gpa, font, c[0]);
+        defer run.deinit(gpa);
+        try t.expectEqual(@as(usize, 1), run.glyphs.len);
+        try t.expect(run.glyphs[0].id != 0);
+        try t.expectEqual(c[1], run.glyphs[0].face);
+    }
+}
