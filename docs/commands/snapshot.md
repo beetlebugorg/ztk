@@ -17,7 +17,7 @@ ztk::snapshot PATHNAME ?-format png|webp|pdf?
 
 The command first runs the pending frames, as `update` does. The image is the same on each backend.
 
-The page of a PDF has the size of the widget at 0.75 point for each logical pixel, as the page of `CANVAS pdf` and `ztk::draw pdf`: a widget of 200 by 120 gives a page of 150 by 90 points. The page has one image with the device pixels of the widget, so the text of the widget is pixels, and a reader can not select it. For a page of vectors with text, use `CANVAS pdf` or `ztk::draw pdf`. An image of more than 32,768 pixels on a side gives an error.
+The page of a PDF has the size of the widget at 0.75 point for each logical pixel, as the page of `CANVAS pdf` and `ztk::draw pdf`: a widget of 200 by 120 gives a page of 150 by 90 points. The page has one image with the device pixels of the widget, so the text of the widget is pixels, and a reader can not select it. For a page of vectors with text, use `CANVAS pdf` or `ztk::draw pdf`. An image of more than 32,768 pixels on a side gives an error. At a scale such as 1.5 the size of the page follows the whole device pixels, so a widget of 31 by 23 gives a page of 23 by 17.5 points. The image in the file has the exact pixels, but some readers smooth it when they draw the page.
 
 The image of a toplevel has its posted menus over it, as the screen shows them: a menu draws in a popup window of its own. The image of a posted menu is its box. An animation of the frame, such as the fade of a menu, is at the time of the clock.
 
