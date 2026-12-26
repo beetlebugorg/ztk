@@ -130,6 +130,9 @@ const Laid = struct {
     /// `Fonts.face_serial` before the measures.
     faces: u64,
     limit: i32,
+    /// For a message that took `limit` from its `-aspect`: that aspect.
+    /// Else 0.
+    aspect: i32 = 0,
     text: []u8,
     /// The size of `text`.
     size: geom.Size,
@@ -637,6 +640,40 @@ fn laidOut(w: *const Widget, t: []const u8, st: *const style_mod.Style, limit: i
     if (d.laid) |*l| l.free(gpa);
     d.laid = .{ .src = src, .font = font, .faces = faces, .limit = limit, .text = out, .size = paint.textSize(app, out, st.font) };
     return &d.laid.?;
+}
+
+/// The kept lines of a message at most `limit` wide, joined with newlines,
+/// and their size. A message measures and paints with the same lines, so
+/// it breaks a long text one time for both. Null with no font.
+/// `aspect` is the `-aspect` that gave `limit`, or 0 for a `-width`.
+pub fn laidLines(w: *const Widget, t: []const u8, st: *const style_mod.Style, limit: i32, aspect: i32) !?*const Laid {
+    const app = w.app;
+    const gpa = app.gpa;
+    const d = dataOf(w);
+    const font = paint.measureFont(app, st.font) orelse return null;
+    // The number from before the measures, as in `laidOut`.
+    const faces = app.fonts.face_serial;
+    if (d.laid) |*l| if (l.font == font and l.faces == faces and l.limit == limit and l.aspect == aspect and std.mem.eql(u8, l.src, t)) return l;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const lines = try paint.wrapLines(app, arena.allocator(), t, st.font, limit);
+    const size = paint.linesSize(app, lines, st.font);
+    const src = try gpa.dupe(u8, t);
+    errdefer gpa.free(src);
+    const out = try std.mem.join(gpa, "\n", lines);
+    if (d.laid) |*l| l.free(gpa);
+    d.laid = .{ .src = src, .font = font, .faces = faces, .limit = limit, .aspect = aspect, .text = out, .size = size };
+    return &d.laid.?;
+}
+
+/// The line width that the kept lines of a message got from `aspect`, when
+/// the text and the font are still the same. A message looks for that width
+/// with up to 24 wraps of its text, so it asks here first.
+pub fn laidLimit(w: *const Widget, t: []const u8, st: *const style_mod.Style, aspect: i32) ?i32 {
+    const l = &(dataOf(w).laid orelse return null);
+    const font = paint.measureFont(w.app, st.font) orelse return null;
+    if (aspect == 0 or l.aspect != aspect or l.font != font or l.faces != w.app.fonts.face_serial) return null;
+    return if (std.mem.eql(u8, l.src, t)) l.limit else null;
 }
 
 /// A rectangle of a size at an anchor in a rectangle.

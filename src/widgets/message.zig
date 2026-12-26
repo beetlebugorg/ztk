@@ -63,6 +63,14 @@ pub const class: widget.Class = .{
     .paint = paintMessage,
 };
 
+/// The `-aspect` of a message with no `-width`, and 0 with one.
+fn aspectOf(w: *Widget) i32 {
+    const wd = options.get(w, "-width").value;
+    if (wd == .pixels and wd.pixels > 0) return 0;
+    const asp = options.get(w, "-aspect").value;
+    return @intCast(std.math.clamp(if (asp == .int) asp.int else 150, 1, std.math.maxInt(i32)));
+}
+
 /// The line width of the text.
 fn lineWidth(w: *Widget) i32 {
     const app = w.app;
@@ -71,15 +79,16 @@ fn lineWidth(w: *Widget) i32 {
     if (wd == .pixels and wd.pixels > 0) return wd.pixels;
     const asp = options.get(w, "-aspect").value;
     const aspect: f64 = @floatFromInt(@max(if (asp == .int) asp.int else 150, 1));
-    const a = app.it.alloc();
+    if (label.laidLimit(w, label.text(w), st, aspectOf(w))) |kept| return kept;
     const full = paint.textSize(app, label.text(w), st.font);
     if (full.w <= 0) return 0;
-    // Try 24 widths from narrow to the full width.
+    // Try 24 widths from narrow to the full width. The lines of the width
+    // that it takes stay with the message, for its size and its paint.
     var k: i32 = 1;
     while (k <= 24) : (k += 1) {
         const tw = @max(@divTrunc(full.w * k, 24), 1);
-        const lines = paint.wrapLines(app, a, label.text(w), st.font, tw) catch return full.w;
-        const s = paint.linesSize(app, lines, st.font);
+        const laid = (label.laidLines(w, label.text(w), st, tw, aspectOf(w)) catch return full.w) orelse return full.w;
+        const s = laid.size;
         if (s.h > 0 and @as(f64, @floatFromInt(s.w)) * 100 >= aspect * @as(f64, @floatFromInt(s.h))) return tw;
     }
     return full.w;
@@ -89,8 +98,7 @@ fn measure(w: *Widget) geom.Size {
     const app = w.app;
     app.ensureStyle(w);
     const st = &w.style;
-    const lines = paint.wrapLines(app, app.it.alloc(), label.text(w), st.font, lineWidth(w)) catch &.{};
-    var size = paint.linesSize(app, lines, st.font);
+    var size: geom.Size = if (label.laidLines(w, label.text(w), st, lineWidth(w), aspectOf(w)) catch null) |l| l.size else .{};
     const wd = options.get(w, "-width").value;
     if (wd == .pixels and wd.pixels > 0) size.w = wd.pixels;
     const ins = paint.insets(st);
@@ -101,8 +109,7 @@ fn paintMessage(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;
     const st = anim.shown(app, w);
     try paint.box(w, b, st);
-    const lines = try paint.wrapLines(app, app.it.alloc(), label.text(w), st.font, lineWidth(w));
-    const joined = try std.mem.join(app.it.alloc(), "\n", lines);
+    const joined: []const u8 = if (try label.laidLines(w, label.text(w), st, lineWidth(w), aspectOf(w))) |l| l.text else "";
     const an = options.get(w, "-anchor").value;
     const ju = options.get(w, "-justify").value;
     try paint.label(w, b, paint.contentRect(w, st), joined, st, if (an == .anchor) an.anchor else .center, if (ju == .justify) ju.justify else .left);

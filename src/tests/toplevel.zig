@@ -115,6 +115,47 @@ test "toplevel: message breaks its text by -width and by -aspect" {
     try t.expectEqualStrings("left", try h.eval(".m cget -justify"));
 }
 
+test "toplevel: a message keeps its lines, and makes them again for a new text, aspect, width, or font" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const Size = struct {
+        w: i32,
+        h: i32,
+        fn of(hh: *Harness, script: []const u8) !@This() {
+            _ = try hh.eval(script);
+            _ = try hh.eval("update");
+            return .{
+                .w = try std.fmt.parseInt(i32, try hh.eval("winfo reqwidth .m"), 10),
+                .h = try std.fmt.parseInt(i32, try hh.eval("winfo reqheight .m"), 10),
+            };
+        }
+    };
+    const long = "The quick brown fox jumps over the lazy dog and keeps going for a while, and then for a while more.";
+    const first = try Size.of(&h, "message .m -text {" ++ long ++ "}; pack .m");
+    // The same text another time: the same size, from the kept lines.
+    const again = try Size.of(&h, ".m configure -text {" ++ long ++ "}");
+    try t.expectEqual(first, again);
+    // A shorter text is smaller.
+    const short = try Size.of(&h, ".m configure -text {The quick brown fox jumps over the lazy dog.}");
+    try t.expect(short.w < first.w);
+    // The long text again, and a wider aspect: wider and lower.
+    const back = try Size.of(&h, ".m configure -text {" ++ long ++ "}");
+    try t.expectEqual(first, back);
+    const flat = try Size.of(&h, ".m configure -aspect 2000");
+    try t.expect(flat.w > first.w);
+    try t.expect(flat.h < first.h);
+    try t.expectEqual(first, try Size.of(&h, ".m configure -aspect 150"));
+    // A width in place of the aspect, and the aspect again.
+    const narrow = try Size.of(&h, ".m configure -width 60");
+    try t.expectEqual(@as(i32, 60), narrow.w);
+    try t.expect(narrow.h > first.h);
+    try t.expectEqual(first, try Size.of(&h, ".m configure -width 0"));
+    // A larger font: larger lines.
+    const large = try Size.of(&h, ".m configure -font {Helvetica 30}");
+    try t.expect(large.h > first.h);
+}
+
 test "toplevel: a tooltip shows after 600 ms and hides on a leave" {
     var h: Harness = undefined;
     try h.init();
