@@ -4960,3 +4960,119 @@ test "canvas: a text item draws the underline and the overstrike of its font (zt
     _ = try h.eval(".c itemconfigure a -font {Helvetica 24} -angle 20; update; set p2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 underline}; update; set u2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 overstrike}; update; set o2 [ztk::snapshot .c]");
     try t.expectEqualStrings("0 0 0", try h.eval("list [expr {$p2 eq $u2}] [expr {$p2 eq $o2}] [expr {$u2 eq $o2}]"));
 }
+
+test "canvas: -clip cuts an item to the shape of another, which does not draw" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 20 100 100 -fill black -outline {} -tags c1
+        \\.c create polygon 110 10 190 10 150 110 -fill black -tags c2
+        \\.c create rectangle 10 10 190 110 -fill red -outline {} -clip c1 -tags r
+        \\update
+    );
+    try t.expectEqualStrings("c1", try h.eval(".c itemcget r -clip"));
+    // Inside the circle: the red of the rectangle.
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 60, 60));
+    // A corner of the box of the circle, outside it: no red, and no black
+    // of the clip item.
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 24, 24));
+    // Outside the clip: white. The polygon is no clip and draws.
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 105, 60));
+    try t.expectEqual([3]u8{ 0, 0, 0 }, canvasPixel(&h, 150, 30));
+    // A clip by a polygon (a mesh), then no clip: the rectangle is whole.
+    _ = try h.eval(".c itemconfigure r -clip c2; update");
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 150, 30));
+    // The circle is no clip now, and draws again.
+    try t.expectEqual([3]u8{ 0, 0, 0 }, canvasPixel(&h, 60, 60));
+    _ = try h.eval(".c delete c2; update");
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 15, 100));
+}
+
+fn keptCut(h: *Harness, tag: []const u8) ?*@import("../canvas/clipcut.zig").Kept {
+    const w = h.app.find(".c").?;
+    const d = @import("../canvas/canvas.zig").dataOf(w);
+    var it = d.kept_cuts.iterator();
+    while (it.next()) |e| {
+        for (e.key_ptr.*.tagNames()) |tg| if (std.mem.eql(u8, tg, tag)) return e.value_ptr;
+    }
+    return null;
+}
+
+test "canvas: a -clip keeps its cut, recolors it at a -fill change, and cuts again at a move" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 20 100 100 -fill black -outline {} -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -clip c1 -tags r
+        \\update
+    );
+    const k1 = keptCut(&h, "r") orelse return error.TestUnexpectedResult;
+    const key1 = k1.key.ptr;
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 60, 60));
+    // A new fill: the same kept cut, with the new color.
+    _ = try h.eval(".c itemconfigure r -fill blue; update");
+    try t.expectEqual([3]u8{ 0, 0, 255 }, canvasPixel(&h, 60, 60));
+    try t.expectEqual(key1, keptCut(&h, "r").?.key.ptr);
+    // A move of the clip: a new cut, at the new place.
+    _ = try h.eval(".c move c1 80 0; update");
+    try t.expect(keptCut(&h, "r").?.key.ptr != key1);
+    try t.expectEqual([3]u8{ 0, 0, 255 }, canvasPixel(&h, 140, 60));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 40, 60));
+    // A delete drops the kept cut.
+    _ = try h.eval(".c delete r; update");
+    try t.expect(keptCut(&h, "r") == null);
+}
+
+test "canvas: the pixels of a kept cut equal those of a new cut, with a gradient fill" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c paint create g -type linear -from {0 0} -to {1 0} -stops {0 #ff9966 1 #6a3093}
+        \\.c create polygon 100 5 190 60 100 115 10 60 -fill black -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -width 3 -clip c1 -tags r
+        \\.c create rectangle 20 20 180 100 -fills {{paint g}} -outline {} -clip c1 -tags gr
+        \\update
+    );
+    const img = h.head.image(h.win).?;
+    const first = try t.allocator.dupe(u8, img.pixels);
+    defer t.allocator.free(first);
+    // Two new fills, then the first again: each from the kept cut.
+    _ = try h.eval(".c itemconfigure r -fill blue; update; .c itemconfigure r -fill red; update");
+    try t.expect(keptCut(&h, "r") != null);
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+    // The gradient is under the clip, and changes from left to right.
+    const left = canvasPixel(&h, 60, 60);
+    const right = canvasPixel(&h, 140, 60);
+    try t.expect(!std.mem.eql(u8, &left, &right));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 15, 15));
+}
+
+test "canvas: a kept cut drawn in a part of the canvas, then in all of it, has the pixels of a new cut" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 10 180 110 -fill black -outline {} -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -width 3 -clip c1 -tags r
+        \\update
+    );
+    const first = try t.allocator.dupe(u8, h.head.image(h.win).?.pixels);
+    defer t.allocator.free(first);
+    // A small item over the clipped one, then its delete: each frame
+    // paints only the box of the small item, with the kept cut.
+    _ = try h.eval(".c create rectangle 90 50 110 70 -fill green -tags s; update");
+    try t.expectEqual([3]u8{ 0, 128, 0 }, canvasPixel(&h, 100, 60));
+    _ = try h.eval(".c delete s; update");
+    try t.expect(keptCut(&h, "r") != null);
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+    // A paint of the whole canvas from the kept cut.
+    _ = try h.eval(".c configure -bg #fefefe; update; .c configure -bg white; update");
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+}

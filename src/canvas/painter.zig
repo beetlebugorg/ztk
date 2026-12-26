@@ -33,6 +33,22 @@ const bitmaps = @import("bitmaps.zig");
 const Widget = widget.Widget;
 const ItemT = @import("canvas.zig").ItemT;
 const TextCache = @import("canvas.zig").TextCache;
+const clipcut = @import("clipcut.zig");
+
+/// Finds again the items that a -clip names (ztk#1257).
+fn findClipTargets(w: *Widget) !void {
+    const d = @import("canvas.zig").dataOf(w);
+    d.clip_targets.clearRetainingCapacity();
+    d.clip_dirty = false;
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    var oi = d.order.iterator();
+    while (oi.next()) |item| {
+        if (item.style.attr.clip.len == 0) continue;
+        const t = try @import("search.zig").firstIn(w, arena.allocator(), item.style.attr.clip) orelse continue;
+        if (t != item) try d.clip_targets.put(w.app.gpa, t, {});
+    }
+}
 const canvas = @import("canvas.zig");
 const bitmapName = @import("extent.zig").bitmapName;
 const byteOf = @import("create.zig").byteOf;
@@ -855,7 +871,61 @@ pub const Painter = struct {
         while (i + 1 < c.len) : (i += 2) try out.append(p.gpa, .{ .x = p.xf.x(c[i] + off), .y = p.xf.y(c[i + 1] + off) });
     }
 
+    /// Paints an item with its -clip (ztk#1257, `clipcut.zig`). An item
+    /// that a -clip names does not draw.
     pub fn item(p: *Painter, it: *ItemT) !void {
+        const d = @import("canvas.zig").dataOf(p.w);
+        if (d.clip_dirty) try findClipTargets(p.w);
+        if (d.clip_targets.count() == 0) return p.itemOwn(it);
+        if (d.clip_targets.contains(it)) return;
+        const name = it.style.attr.clip;
+        if (name.len == 0) return p.itemOwn(it);
+        var arena = std.heap.ArenaAllocator.init(p.gpa);
+        defer arena.deinit();
+        const target = try @import("search.zig").firstIn(p.w, arena.allocator(), name) orelse return p.itemOwn(it);
+        if (target == it) return p.itemOwn(it);
+        // A widget recording does not see the cut.
+        if (p.b.record) |r| r.broken = true;
+        const sc = p.b.scene;
+        const q0 = sc.quads.items.len;
+        const p0 = sc.mesh_pts.items.len;
+        const ix0 = sc.mesh_idx.items.len;
+        // The paint of both, with no color, is the key of the kept cut: a
+        // change of the colors of the item recolors the kept cut, and a
+        // change of a shape, a move, or a zoom cuts again.
+        try p.itemOwn(target);
+        var key: std.ArrayListUnmanaged(u8) = .empty;
+        defer key.deinit(p.gpa);
+        try clipcut.shapeBytes(p.gpa, sc, q0, p0, ix0, &key);
+        const q1 = sc.quads.items.len;
+        const p1 = sc.mesh_pts.items.len;
+        const ix1 = sc.mesh_idx.items.len;
+        try p.itemOwn(it);
+        try clipcut.shapeBytes(p.gpa, sc, q1, p1, ix1, &key);
+        const now = colorWords(colorsOf(p.w, it, p.fg));
+        if (d.kept_cuts.getPtr(it)) |k| {
+            if (k.same(key.items) and recolorQuads(k.quads, k.colors, now)) {
+                k.colors = now;
+                d.cut_clock +%= 1;
+                k.used = d.cut_clock;
+                const frame = if (sc.quads.items.len > q1) sc.quads.items[q1].clip else [4]f32{ 0, 0, 0, 0 };
+                return clipcut.put(p.gpa, sc, q0, p0, ix0, k, frame);
+            }
+        }
+        sc.quads.shrinkRetainingCapacity(q0);
+        sc.mesh_pts.shrinkRetainingCapacity(p0);
+        sc.mesh_idx.shrinkRetainingCapacity(ix0);
+        try p.itemOwn(target);
+        var clip = (try clipcut.take(p.gpa, sc, q0, p0, ix0)) orelse return;
+        defer clip.deinit(p.gpa);
+        const q2 = sc.quads.items.len;
+        try p.itemOwn(it);
+        try clipcut.cut(p.gpa, sc, q2, &clip);
+        d.cut_clock +%= 1;
+        try clipcut.keep(p.gpa, &d.kept_cuts, it, key.items, now, d.cut_clock, clip.box, sc, q0, p0, ix0);
+    }
+
+    pub fn itemOwn(p: *Painter, it: *ItemT) !void {
         switch (it.type) {
             .rectangle, .oval, .polygon, .line, .arc, .path => {},
             else => return p.itemPaint(it),
@@ -1009,7 +1079,14 @@ pub const Painter = struct {
     /// (an opacity, a tint, a gradient), or an old fill equal to the old
     /// outline with new colors that differ: the item paints again.
     fn recolor(it: *ItemT, now: [2]u64) bool {
-        const was = it.shapeColors();
+        if (!recolorQuads(it.shapeQuads(), it.shapeColors(), now)) return false;
+        it.setShapeColors(now);
+        return true;
+    }
+
+    /// `recolor` on the quads QS, painted with the color words WAS: false,
+    /// with QS kept, when a quad has a color that is neither.
+    fn recolorQuads(qs: []scene.Quad, was: [2]u64, now: [2]u64) bool {
         if (was[0] == now[0] and was[1] == now[1]) return true;
         // The key has whether each color is there, so both words are not 0.
         if (was[0] == was[1] and now[0] != now[1]) return false;
@@ -1023,7 +1100,6 @@ pub const Painter = struct {
         };
         const box_kind = @backingInt(scene.Kind.box);
         const mesh_kind = @backingInt(scene.Kind.mesh);
-        const qs = it.shapeQuads();
         for (qs) |q| {
             if (q.kind != box_kind and q.kind != mesh_kind) return false;
             if (Pick.of(q.fill, old) == null) return false;
@@ -1041,7 +1117,6 @@ pub const Painter = struct {
                 if (Pick.of(q.border_color, old)) |b| q.border_color = new[b];
             }
         }
-        it.setShapeColors(now);
         return true;
     }
 
