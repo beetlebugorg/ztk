@@ -913,7 +913,7 @@ jobs:
             {
               echo "The nightly run $RUN of $GITHUB_SHA has failed jobs:"
               echo
-              awk -F'\t' '$2 == "failure" || $2 == "cancelled" { printf "- [%s](%s)\n", $1, $3 }' jobs.tsv
+              awk -F'\t' '$2 == "failure" || $2 == "cancelled" || $2 == "timed_out" { printf "- [%s](%s)\n", $1, $3 }' jobs.tsv
               echo
               echo "The job report of .github/workflows/ci.yml writes this issue, and closes it when a night passes each job of the list."
             } > body.md
@@ -924,6 +924,8 @@ jobs:
             fi
           elif [ -n "$issue" ]; then
             gh issue view "$issue" -R "$REPO" --json body --jq .body | sed -n 's/^- \[\(.*\)\](.*$/\1/p' > listed.txt
+            # An issue that names no job stays open for a person to close.
+            [ -s listed.txt ] || exit 0
             while IFS= read -r name; do
               awk -F'\t' -v n="$name" '$1 == n && $2 == "success" { ok = 1 } END { exit !ok }' jobs.tsv || exit 0
             done < listed.txt
