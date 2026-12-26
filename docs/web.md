@@ -369,6 +369,8 @@ Measured on 2026-12-26 with Zig 0.17.0 on Linux x86_64.
 - With JSPI, a command that needs the part waits for it. A synchronous `eval` of the page cannot wait: before the part is there, `ztk::terminal` and `package require ztcl::vt` give an error of Tcl. Use `evalAsync`.
 - With no JSPI, and with `loop: false`, the page fetches each part before the start. An `Interp` takes the parts with `await interp.loadParts()`.
 - When the file does not come, the command gives an error of Tcl, and the next use tries again.
+- The hash in the name of a part keeps an old file of a cache away from a new module. It is no proof of the content, and the page does not check it. When you check the SHA-256 of `ztk.wasm`, check the files of `parts/` too: their code runs with the same rights.
+- The page looks for `parts/` next to the module of the option `wasm`. A page that gives only the option `module` looks next to `ztk.js`, so give both options when the module is in another place.
 
 `tests/web-split.sh` compares the two forms in Chromium and Firefox. It was not run in Safari.
 
