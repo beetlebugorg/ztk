@@ -126,7 +126,6 @@ pub fn take(gpa: std.mem.Allocator, sc: *scene.Scene, q0: usize, p0: usize, ix0:
     return c;
 }
 
-
 /// The points of each round corner of a box outline.
 const corner_steps = 8;
 const max_ring = 4 * (corner_steps + 1);

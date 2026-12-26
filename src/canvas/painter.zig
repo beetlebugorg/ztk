@@ -40,11 +40,13 @@ fn findClipTargets(w: *Widget) !void {
     const d = @import("canvas.zig").dataOf(w);
     d.clip_targets.clearRetainingCapacity();
     d.clip_dirty = false;
+    d.clip_named = false;
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     var oi = d.order.iterator();
     while (oi.next()) |item| {
         if (item.style.attr.clip.len == 0) continue;
+        d.clip_named = true;
         const t = try @import("search.zig").firstIn(w, arena.allocator(), item.style.attr.clip) orelse continue;
         if (t != item) try d.clip_targets.put(w.app.gpa, t, {});
     }

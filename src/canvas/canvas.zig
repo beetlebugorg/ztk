@@ -502,6 +502,9 @@ pub const Data = struct {
     /// not draw. `clip_dirty` asks the next paint to find them again.
     clip_targets: std.AutoHashMapUnmanaged(*ItemT, void) = .empty,
     clip_dirty: bool = true,
+    /// True when an item had a -clip at the last paint: then a change of
+    /// tags can change the picture.
+    clip_named: bool = false,
     /// The cut of each item with a -clip, from the last paint, and the
     /// clock of the paints, which tells the cut used longest ago.
     kept_cuts: std.AutoHashMapUnmanaged(*ItemT, @import("clipcut.zig").Kept) = .empty,

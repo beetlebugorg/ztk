@@ -4990,6 +4990,24 @@ test "canvas: -clip cuts an item to the shape of another, which does not draw" {
     try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 15, 100));
 }
 
+test "canvas: a change of tags alone changes the picture of a -clip" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -background white -highlightthickness 0; pack .c
+        \\.c create rectangle 60 30 140 90 -fill blue -outline {} -tags {a hole}
+        \\.c create rectangle 10 10 190 110 -fill red -outline {} -clip hole
+        \\proc px {} {image create photo s -data [ztk::snapshot .c]; list [s get 20 20] [s get 100 60]}
+        \\update
+    );
+    const cut = "{255 255 255} {255 0 0}";
+    try t.expectEqualStrings(cut, try h.eval("px"));
+    // No item has the tag: the rectangle is whole. Then one has it again.
+    try t.expectEqualStrings("{255 0 0} {255 0 0}", try h.eval(".c dtag a hole; update; px"));
+    try t.expectEqualStrings(cut, try h.eval(".c addtag hole withtag a; update; px"));
+}
+
 fn keptCut(h: *Harness, tag: []const u8) ?*@import("../canvas/clipcut.zig").Kept {
     const w = h.app.find(".c").?;
     const d = @import("../canvas/canvas.zig").dataOf(w);

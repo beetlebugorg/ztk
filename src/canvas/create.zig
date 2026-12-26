@@ -512,6 +512,7 @@ pub fn setTags(w: *Widget, item: *ItemT, names: []const []const u8) !void {
     try d.tag_index.change(gpa, item, item.tagNames(), names);
     d.tagsets.release(gpa, item.tags);
     item.tags = new;
+    if (d.clip_named) @import("canvas.zig").changed(w);
     along.retagged(w, item);
 }
 
