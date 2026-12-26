@@ -504,21 +504,26 @@ foreach {label script file} {
     "the lander" {wfile $::wc/tools/land.tcl "[readFile $::wc/tools/land.tcl]# more\n"} tools/land.tcl
     "a deleted workflow" {g rm -q .github/workflows/old.yml} .github/workflows/old.yml
     "a workflow with a new name" {g mv .github/workflows/two.yml .github/workflows/three.yml} .github/workflows/three.yml
+    "a workflow with a letter outside of ASCII" {wfile $::wc/.github/workflows/\u00e9.yml "name: e\n"} .github/workflows/\u00e9.yml
+    "a workflow with a quote in its name" {wfile $::wc/.github/workflows/a\"b.yml "name: q\n"} .github/workflows/a\"b.yml
 } {
     incr i
     reset
     set base [mainSha]
     set tip [changed land/lock-$i $script]
     set h [file join $tmp h-lock-$i]
-    lassign [land -watch -once -handoff $h -only full] rc out
+    # Both ways: git quotes a name with a letter outside of ASCII, and the
+    # choice of the way then takes the fast path.
+    lassign [land -watch -once -handoff $h] rc out
     check "lock, $label: the checks pass" [lindex [events $h] 0 0] landed
     lassign [land -publish $h] rc out
     check "lock, $label: main stays" [mainSha] $base
     check "lock, $label: the reason" [string match "*it changes*`$file`*lands only by hand*" $out] 1
     check "lock, $label: in the file failed" [failedList] $tip
+    if {$file eq ".github/workflows/three.yml"} {set renamed $out}
     g checkout -q main
 }
-check "lock: a new name counts both files" [has $out "`.github/workflows/two.yml`"] 1
+check "lock: a new name counts both files" [has $renamed "`.github/workflows/two.yml`"] 1
 reset
 set ok [branch land/lock-ok [list build.zig "// lock-ok\n"]]
 set h [file join $tmp h-lock-ok]
