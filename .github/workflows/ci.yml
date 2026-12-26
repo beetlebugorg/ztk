@@ -833,8 +833,6 @@ jobs:
           path: ${{ runner.temp }}/tksuite*.tsv
           if-no-files-found: ignore
 
-  # A failure of the scheduled full run opens an issue, so it is fixed
-  # in the next batch of work.
   bindings:
     needs: changes
     if: needs.changes.outputs.bindings == 'true'
@@ -883,21 +881,58 @@ jobs:
       - name: Check the snippets of the tab groups of the docs in Zig, Go, and Rust
         run: zig-out/bin/ztk --headless --allow file,channels,exec,env,webview tools/doc-snippets.tcl -strict
 
+  # The state of main after each night: one issue, "CI of main fails",
+  # with the failed jobs. A later red night writes the same issue again,
+  # and the first night that passes each of its jobs closes it.
   report:
-    name: Report a failure of the full run
-    if: failure() && github.event_name == 'schedule'
-    needs: [check, docs, test, test-ios, test-macos, cross-macos-window, test-windows, cross, wasm, bindings, famous-apps, tksuite]
+    name: Report the state of main
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    needs: [changes, check, docs, test, test-arm, test-ios, test-macos, pixel-macos, cross-macos-window, cross-macos-run, test-windows, cross, wasm, bindings, famous-apps, tksuite]
     runs-on: ${{ vars.CLOUD_CI == 'on' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     permissions:
+      actions: read
       issues: write
     steps:
-      - name: Open an issue
+      - name: Open, update, or close the issue
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # A job past its timeout-minutes ends as cancelled: that is a
+          # failure too.
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
-          gh issue create -R "${{ github.repository }}" \
-            --title "The full CI run failed on $(date -u +%Y-%m-%d)" \
-            --body "The scheduled full run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          set -euo pipefail
+          title="CI of main fails"
+          # The jobs of this run: the name, the result, and the page.
+          gh api --paginate "repos/$REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name != "Report the state of main") | [.name, (.conclusion // "none"), .html_url] | @tsv' > jobs.tsv
+          # Only an issue of this job counts: a stranger can open one with
+          # the same title.
+          issue=$(gh issue list -R "$REPO" --state open --author "app/github-actions" --search "in:title \"$title\"" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ "$FAILED" = true ]; then
+            {
+              echo "The nightly run $RUN of $GITHUB_SHA has failed jobs:"
+              echo
+              awk -F'\t' '$2 == "failure" || $2 == "cancelled" || $2 == "timed_out" { printf "- [%s](%s)\n", $1, $3 }' jobs.tsv
+              echo
+              echo "The job report of .github/workflows/ci.yml writes this issue, and closes it when a night passes each job of the list."
+            } > body.md
+            if [ -n "$issue" ]; then
+              gh issue edit "$issue" -R "$REPO" --body-file body.md
+            else
+              gh issue create -R "$REPO" --title "$title" --body-file body.md
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue view "$issue" -R "$REPO" --json body --jq .body | sed -n 's/^- \[\(.*\)\](.*$/\1/p' > listed.txt
+            # An issue that names no job stays open for a person to close.
+            [ -s listed.txt ] || exit 0
+            while IFS= read -r name; do
+              awk -F'\t' -v n="$name" '$1 == n && $2 == "success" { ok = 1 } END { exit !ok }' jobs.tsv || exit 0
+            done < listed.txt
+            gh issue close "$issue" -R "$REPO" --comment "The run $RUN passes each job of this issue."
+          fi
 
   # The build of a pull request and of a push to main: a build that runs
   # one script, and the unit tests. Test (Linux) runs in the full set.
