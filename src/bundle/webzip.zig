@@ -2,6 +2,8 @@
 //! (ztk#1025): a folder `Name/` that a web server serves as it is.
 //!
 //!     Name/Name.wasm     ztk.wasm with the app inside (--target wasm)
+//!     Name/parts/        the parts of the module that the page loads at
+//!                        their first use, when the web build has them
 //!     Name/index.html    the launch page (`launch.html`), and the element
 //!                        #app that fills the window
 //!     Name/main.js       the start: downloads Name.wasm with the progress
@@ -22,6 +24,61 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+
+/// The files of the parts of a module (ztk#845), from its custom section
+/// `ztk.parts`: one name on each line. A name with other characters than
+/// those of `validName` is not from tools/wasm-split.zig, and gives none.
+pub fn partNames(a: std.mem.Allocator, module: []const u8) std.mem.Allocator.Error![]const []const u8 {
+    var pos: usize = 8;
+    while (pos < module.len) {
+        const id = module[pos];
+        pos += 1;
+        const len = uleb(module, &pos) orelse return &.{};
+        if (len > module.len - pos) return &.{};
+        const body = module[pos..][0..len];
+        pos += len;
+        if (id != 0) continue;
+        const mark = "\x09ztk.parts";
+        if (!std.mem.startsWith(u8, body, mark)) continue;
+        var list: std.ArrayList([]const u8) = .empty;
+        var lines = std.mem.tokenizeScalar(u8, body[mark.len..], '\n');
+        while (lines.next()) |name| {
+            if (!validName(name)) return &.{};
+            try list.append(a, name);
+        }
+        return list.items;
+    }
+    return &.{};
+}
+
+fn uleb(b: []const u8, pos: *usize) ?usize {
+    var v: u64 = 0;
+    for (0..5) |i| {
+        if (pos.* >= b.len) return null;
+        const x = b[pos.*];
+        pos.* += 1;
+        v |= @as(u64, x & 0x7f) << @intCast(7 * i);
+        if (x & 0x80 == 0) return std.math.cast(usize, v);
+    }
+    return null;
+}
+
+test "the names of the parts of a module" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const head = "\x00asm\x01\x00\x00\x00";
+    const other = "\x00\x03\x02ab";
+    const got = try partNames(a, head ++ other ++ "\x00\x15\x09ztk.partsa-1.wasm\nb\n");
+    try std.testing.expectEqual(2, got.len);
+    try std.testing.expectEqualStrings("a-1.wasm", got[0]);
+    try std.testing.expectEqualStrings("b", got[1]);
+    try std.testing.expectEqual(0, (try partNames(a, head ++ other)).len);
+    // A path, a section that is cut, and no module.
+    try std.testing.expectEqual(0, (try partNames(a, head ++ "\x00\x0e\x09ztk.parts../b")).len);
+    try std.testing.expectEqual(0, (try partNames(a, head ++ "\x00\x7f\x09ztk.partsa")).len);
+    try std.testing.expectEqual(0, (try partNames(a, "")).len);
+}
 
 /// True when `name` can be the name of the folder and of the module.
 pub fn validName(name: []const u8) bool {

@@ -1089,6 +1089,22 @@ pub fn installAndroid(b: *std.Build, android: Android, lib: *std.Build.Step.Comp
 /// `ztk.wasm`: the core, the headless backend, and src/web.zig, with the
 /// native commands of `opts.extensions`.
 pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compile {
+    const m = webModule(web, opts);
+    m.root.linkLibrary(m.raster);
+    const wasm = b.addExecutable(.{ .name = "ztk", .root_module = m.root });
+    wasm.entry = .disabled;
+    wasm.rdynamic = true;
+    // Twice the stack that the interpreter can use (`native_stack` in
+    // src/web.zig). The linker gives 1 MiB, and a deep recursion wrote past
+    // it and ended the module (ztk#2479).
+    wasm.stack_size = 2 << 20;
+    if (web.lto) wasm.lto = .full;
+    return wasm;
+}
+
+const WebModule = struct { root: *std.Build.Module, raster: *std.Build.Step.Compile };
+
+fn webModule(web: Web, opts: WasmOptions) WebModule {
     const zb = web.zb;
     const wasm_opts = zb.addOptions();
     wasm_opts.addOption([]const u8, "repo_root", ".");
@@ -1126,7 +1142,6 @@ pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compi
         .strip = true,
     }) });
     raster_lib.root_module.addImport("prim_lanes", primLanesModule(zb, web.target, .fast));
-    wasm_mod.linkLibrary(raster_lib);
     // The web build has no embedded font (fonts_external). The names
     // stay for the files that name them in a test.
     wasm_mod.addAnonymousImport("inter_regular", .{ .root_source_file = zb.path("assets/fonts/Inter-Regular.ttf") });
@@ -1135,15 +1150,41 @@ pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compi
     wasm_mod.addAnonymousImport("pixel_font", .{ .root_source_file = zb.path("assets/fonts/PressStart2P-Regular.ttf") });
     wasm_mod.addAnonymousImport("mono_variable", .{ .root_source_file = zb.path("assets/fonts/JetBrainsMonoVariable.ttf") });
     wasm_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(zb) });
-    const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
-    wasm.entry = .disabled;
-    wasm.rdynamic = true;
-    // Twice the stack that the interpreter can use (`native_stack` in
-    // src/web.zig). The linker gives 1 MiB, and a deep recursion wrote past
-    // it and ended the module (ztk#2479).
-    wasm.stack_size = 2 << 20;
-    if (web.lto) wasm.lto = .full;
-    return wasm;
+    return .{ .root = wasm_mod, .raster = raster_lib };
+}
+
+/// The folder of the web build in parts (ztk#845): `ztk.wasm`, and
+/// `parts/` with the files that the page loads at their first use
+/// (tools/wasm-split.zig, tools/wasm-parts.txt). The page downloads less
+/// at its start. The split needs the relocations of the link, and Zig
+/// does not pass `--emit-relocs` to the linker of wasm, so this step runs
+/// the linker of Zig itself. The options of the link are those that Zig
+/// gives for `webWasm`.
+pub fn webSplit(b: *std.Build, web: Web, opts: WasmOptions) std.Build.LazyPath {
+    const m = webModule(web, opts);
+    const lib = b.addLibrary(.{ .name = "ztk-web", .linkage = .static, .root_module = m.root });
+    lib.bundle_compiler_rt = true;
+    if (web.lto) lib.lto = .full;
+    const link = b.addSystemCommand(&.{ b.graph.zig_exe, "wasm-ld", "--error-limit=0", "-O2", "--export-memory", "--stack-first", "--export-dynamic", "--no-entry", "-z", "stack-size=2097152", "--build-id=none", "--emit-relocs", "-o" });
+    const linked = link.addOutputFileArg("ztk.wasm");
+    link.addArtifactArg(m.raster);
+    // Nothing names the members of the archive, so the link takes all.
+    link.addArg("--whole-archive");
+    link.addArtifactArg(lib);
+    const split = b.addRunArtifact(wasmSplit(b, web.zb));
+    split.addFileArg(web.zb.path("tools/wasm-parts.txt"));
+    split.addArg("ztk_part_wait");
+    split.addFileArg(linked);
+    return split.addOutputDirectoryArg("web");
+}
+
+fn wasmSplit(b: *std.Build, zb: *std.Build) *std.Build.Step.Compile {
+    return b.addExecutable(.{ .name = "wasm-split", .root_module = wasmSplitModule(b, zb) });
+}
+
+fn wasmSplitModule(b: *std.Build, zb: *std.Build) *std.Build.Module {
+    const pack = b.createModule(.{ .root_source_file = zb.dependency("ztcl", .{}).path("tools/wasm/wasm-pack.zig"), .target = b.graph.host, .optimize = .safe });
+    return b.createModule(.{ .root_source_file = zb.path("tools/wasm-split.zig"), .target = b.graph.host, .optimize = .safe, .imports = &.{.{ .name = "wasm-pack", .module = pack }} });
 }
 
 /// `wasm` packed: the linker writes most numbers of the code in five
@@ -1385,6 +1426,13 @@ pub fn build(b: *std.Build) void {
         const wasm = webWasm(b, web, .{ .drop = drop.ztk });
         const wasm_step = b.step("wasm", "Build ztk for the browser into zig-out/web");
         const wasm_file = webPack(b, web, wasm);
+        // The web build in parts: a link of its own, so only the release
+        // and its tests build it.
+        const split_dir = webSplit(b, web, .{ .drop = drop.ztk });
+        const tool_step = b.step("wasm-split-tool", "Build bin/wasm-split, the tool of tests/wasm-split.sh");
+        tool_step.dependOn(&b.addInstallArtifact(wasmSplit(b, b), .{}).step);
+        const split_step = b.step("wasm-split", "Build ztk for the browser in parts into zig-out/web-split: ztk.wasm and parts/");
+        split_step.dependOn(&b.addInstallDirectory(.{ .source_dir = split_dir, .install_dir = .{ .custom = "web-split" }, .install_subdir = "" }).step);
         wasm_step.dependOn(&b.addInstallFileWithDir(wasm_file, .{ .custom = "web" }, "ztk.wasm").step);
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("web"), .install_dir = .{ .custom = "web" }, .install_subdir = "" }).step);
         for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMonoVariable.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
@@ -1433,6 +1481,7 @@ pub fn build(b: *std.Build) void {
         if (rt_only) |list| if (std.mem.indexOf(u8, b.fmt(",{s},", .{list}), ",web,") != null) {
             const dir: std.Build.InstallDir = .{ .custom = "lib/ztk/runtime/web" };
             runtimes.dependOn(&b.addInstallFileWithDir(wasm_file, dir, "ztk.wasm").step);
+            runtimes.dependOn(&b.addInstallDirectory(.{ .source_dir = split_dir, .install_dir = dir, .install_subdir = "split" }).step);
             for ([_][]const u8{ "ztk.js", "webgpu.js" }) |js| {
                 runtimes.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("web/{s}", .{js})), dir, js).step);
             }

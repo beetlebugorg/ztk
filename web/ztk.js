@@ -607,6 +607,33 @@ export function compileModule(url) {
   return compiled.get(u);
 }
 
+// The parts of a module (ztk#845): the files parts/NAME-HASH.wasm next to
+// it, which put their functions and their data into the instance with the
+// exports RAW. The module has their names in its section ztk.parts. A
+// module in one file has no such section, and each part is in it.
+// `give(id)` loads one part and gives 1, or 0 when it did not come: the
+// next use then tries again. `all()` loads each part.
+function moduleParts(module, raw, wasm, log) {
+  const section = raw.ztk_part_set ? WebAssembly.Module.customSections(module, "ztk.parts")[0] : null;
+  if (!section) {
+    if (raw.ztk_part_set) for (let id = 0; id < 32; id++) raw.ztk_part_set(id);
+    return { give: async () => 1, all: async () => {} };
+  }
+  const files = new TextDecoder().decode(section).trim().split("\n");
+  const base = new URL(String(wasm || wasmURL()), globalThis.location?.href);
+  const loads = [];
+  const give = (id) => (loads[id] ??= (async () => {
+    await WebAssembly.instantiate(await compileModule(new URL("parts/" + files[id], base)), { c: raw });
+    raw.ztk_part_set(id);
+    return 1;
+  })().catch((e) => {
+    loads[id] = null;
+    log(`ztk: ${files[id]}: ${e}`);
+    return 0;
+  }));
+  return { give, all: () => Promise.all(files.map((_, id) => give(id))) };
+}
+
 let logged = false;
 
 /// The renderers that this file has, in the order of "auto".
@@ -1115,6 +1142,8 @@ export async function start(firstCanvas, options = {}) {
   const enc = new TextEncoder();
   const dec = new TextDecoder();
   let ex = null;
+  // The exports of the instance itself.
+  let raw = null;
   const log = options.log || ((t) => console.log(t));
   // A vwait or a tkwait of a script (a dialog) suspends the module with
   // the JavaScript Promise Integration (JSPI): ztk_frame_async and
@@ -1179,6 +1208,8 @@ export async function start(firstCanvas, options = {}) {
     if (!ex.ztk_font_set(slot, p, b.length)) ex.ztk_free(p, b.length);
     given[slot] = true;
   };
+  // The parts of the module that load at their first use (ztk#845).
+  let givePart = async () => 0;
   // The decode of JPEG, WebP, AVIF, and HEIF by the browser (ztk#851):
   // the module waits in ztk_image_decode, so image create gives its
   // image at once. The pixels wait here for ztk_image_pixels.
@@ -1289,6 +1320,7 @@ export async function start(firstCanvas, options = {}) {
         webviewOp(op, id, dec.decode(m.subarray(a, a + an)), dec.decode(m.subarray(b, b + bn)));
       },
       ztk_font_wait: jspi ? new WebAssembly.Suspending(giveFont) : () => {},
+      ztk_part_wait: jspi ? new WebAssembly.Suspending((id) => givePart(id)) : () => 0,
       ztk_pick: jspi ? new WebAssembly.Suspending(pickFiles) : () => 0,
       ztk_share: share,
       ztk_js_call: (id, p, n) => callFunction(id, new Uint8Array(ex.memory.buffer, p, n)),
@@ -1326,7 +1358,7 @@ export async function start(firstCanvas, options = {}) {
   // While the loop rests, the clock of the module stays at the last
   // frame: a call first sets it to now. A page that calls frame() itself
   // (loop false) keeps its own times.
-  const raw = instance.exports;
+  raw = instance.exports;
   const clock = options.loop === false || !raw.ztk_clock ? () => {} : () => raw.ztk_clock(performance.now());
   // The exports object of the instance is frozen, so the page gets a
   // plain object with the same names.
@@ -1386,6 +1418,10 @@ export async function start(firstCanvas, options = {}) {
     const now = jspi && options.loop !== false ? [0] : FONT_FILES.map((_, slot) => slot);
     await Promise.all(now.map(giveFont));
   }
+  const parts = moduleParts(module, raw, options.wasm, log);
+  givePart = parts.give;
+  // A page whose calls cannot wait takes each part before the start.
+  if (!jspi || options.loop === false) await parts.all();
   // `tk touchscreen`: a phone or a tablet, or a screen with touch points.
   const touch = options.touch ?? (navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches);
   // `clock` has the time and the time zone of the page (ztk#1057). A
@@ -2767,6 +2803,7 @@ export class Interp {
     self._fontBase = options.fonts || options.wasm || (module instanceof WebAssembly.Module ? null : module)
       ? new URL(options.fonts || "fonts/", new URL(String(options.wasm || module || wasmURL()), globalThis.location?.href))
       : null;
+    self._parts = moduleParts(mod, self.x, options.wasm || (module instanceof WebAssembly.Module ? null : module), (t) => console.error(t));
     // The App of ztk_init needs the regular font. The monospace font
     // comes with loadFonts().
     await self._font(0);
@@ -2800,6 +2837,13 @@ export class Interp {
   /// Gives the module the built-in fonts. Resolves after the last one.
   async loadFonts() {
     await Promise.all(FONT_FILES.map((_, slot) => this._font(slot)));
+  }
+
+  /// Loads the parts of a module in parts, for `ztk::terminal` and
+  /// `ztcl::vt`: a call of the Interp cannot wait for them. With a module
+  /// in one file, it does nothing.
+  async loadParts() {
+    await this._parts.all();
   }
 
   // Gives the module the font of `slot` one time.

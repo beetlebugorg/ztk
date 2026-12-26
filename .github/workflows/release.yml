@@ -406,6 +406,29 @@ jobs:
           set -o pipefail
           tclsh tools/runtimes-check.tcl rt | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # A dry run builds the web module in parts (ztk#845) and compares it
+  # with the one file, in the Chrome and the Firefox of the runner.
+  web-split:
+    name: Check the web build in parts
+    if: ${{ inputs.dry_run }}
+    needs: tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: ./.github/actions/setup-zig
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - name: Build
+        run: |
+          zig build -Dbackends=headless -Dvulkan=false
+          zig build wasm wasm-split
+      - name: Check
+        run: |
+          sh tests/wasm-split.sh
+          sh tests/web-split.sh
+
   # A run by hand from a branch never publishes, so a test of this file
   # on a branch cannot change a release.
   draft:

@@ -77,7 +77,7 @@ switch -- $cmd {
                 file delete -force $d/web.zip
                 set old [pwd]
                 cd $d
-                run zip -qr ../.web.zip ztk.wasm ztk.js webgpu.js {*}[lmap f {ztcl-thread-worker.mjs ztcl-async.wasm ztcl.mjs ztcl-web.mjs webidl-table.mjs} {expr {[file isfile $f] ? $f : [continue]}}] fonts
+                run zip -qr ../.web.zip ztk.wasm ztk.js webgpu.js {*}[lmap f {ztcl-thread-worker.mjs ztcl-async.wasm ztcl.mjs ztcl-web.mjs webidl-table.mjs} {expr {[file isfile $f] ? $f : [continue]}}] {*}[glob -nocomplain split] fonts
                 cd $old
                 file rename -force $rt/.web.zip $d/web.zip
             }
