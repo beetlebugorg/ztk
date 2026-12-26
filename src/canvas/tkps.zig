@@ -24,6 +24,7 @@ const spans = @import("spans.zig");
 const painter = @import("painter.zig");
 const font_mod = @import("../text/font.zig");
 const ps = @import("postscript.zig");
+const psitem = @import("psitem.zig");
 
 const Widget = widget.Widget;
 const ItemT = canvas.ItemT;
@@ -52,6 +53,8 @@ const Out = struct {
     gpa: std.mem.Allocator,
     buf: std.ArrayListUnmanaged(u8) = .empty,
     fonts: std.ArrayListUnmanaged([]const u8) = .empty,
+    /// An item has an operator of the level 3 of PostScript.
+    level3: bool = false,
 
     pub fn put(o: *Out, s: []const u8) !void {
         try o.buf.appendSlice(o.gpa, s);
@@ -129,6 +132,7 @@ pub fn write(w: *Widget, it: *ztcl.Interp, o: ps.Opts, page: ps.Page) ![]const u
     try doc.put(date.items);
     try doc.print("%%BoundingBox: {d} {d} {d} {d}\n", .{ page.box[0], page.box[1], page.box[2], page.box[3] });
     try doc.put("%%Pages: 1\n%%DocumentData: Clean7Bit\n");
+    if (body.level3) try doc.put("%%LanguageLevel: 3\n");
     try doc.print("%%Orientation: {s}\n", .{if (o.rotate) "Landscape" else "Portrait"});
     // wish lists the fonts from the last one that an item used.
     const fonts = body.fonts.items;
@@ -199,8 +203,21 @@ const Pen = struct {
             const bb = canvas.itemBox(p.w, item) orelse continue;
             const bx: [4]f64 = .{ @floatFromInt(bb[0]), @floatFromInt(bb[1]), @floatFromInt(bb[2]), @floatFromInt(bb[3]) };
             if (bx[2] < area[0] or bx[0] > area[2] or bx[3] < area[1] or bx[1] > area[3]) continue;
-            if (item.type == .window or item.type == .picture) continue;
+            if (item.type == .window or psitem.flat(item)) continue;
+            if (psitem.needed(p.w, item)) {
+                if (try psitem.write(p.w, p.it, p.o, item, area, p.top, &out.buf)) out.level3 = true;
+                continue;
+            }
             try out.put("gsave\n");
+            // An item with -transform draws under it (ztk#1282). The page
+            // flips y about p.top, so the matrix goes in flipped the same
+            // way: F T F with F = [1 0 0 -1 0 top].
+            if (item.style.attr.transform) |t| {
+                const m = [6]f64{ t[0], -t[1], -t[2], t[3], t[2] * p.top + t[4], p.top - t[3] * p.top - t[5] };
+                try out.put("[");
+                for (m) |v| try out.g(v);
+                try out.put("] concat\n");
+            }
             try p.draw(item);
             try out.put("grestore\n");
         }
@@ -676,8 +693,12 @@ const Pen = struct {
         const ph = w.app.images.find(canvas.imageNameOf(w, item)) orelse return;
         const c = item.coords();
         if (c.len < 2 or ph.width == 0 or ph.height == 0) return;
-        const lw: f64 = @floatFromInt(ph.logicalWidth());
-        const lh: f64 = @floatFromInt(ph.logicalHeight());
+        // Only the part of -crop (ztk#1264), at its size.
+        const cb = items.cropBox(a.crop, ph.width, ph.height);
+        if (cb[2] == 0 or cb[3] == 0) return;
+        const den = @max(ph.density, 1);
+        const lw: f64 = @floatFromInt((cb[2] + den - 1) / den);
+        const lh: f64 = @floatFromInt((cb[3] + den - 1) / den);
         const o = items.anchorPixel(a.anchor, c[0], c[1], lw, lh);
         try p.pt(o[0], o[1]);
         try p.out.put("translate\n0 ");
@@ -685,15 +706,17 @@ const Pen = struct {
         try p.out.put("translate\n");
         try p.out.g(lw);
         try p.out.g(lh);
-        try p.out.print("scale\n{d} {d} 8 [{d} 0 0 -{d} 0 {d}]\n{{<\n", .{ ph.width, ph.height, ph.width, ph.height, ph.height });
-        var i: usize = 0;
-        while (i + 3 < ph.pixels.len) : (i += 4) {
+        try p.out.print("scale\n{d} {d} 8 [{d} 0 0 -{d} 0 {d}]\n{{<\n", .{ cb[2], cb[3], cb[2], cb[3], cb[3] });
+        var n: usize = 0;
+        for (cb[1]..cb[1] + cb[3]) |y| for (cb[0]..cb[0] + cb[2]) |x| {
+            const i = (y * ph.width + x) * 4;
             const q = ph.pixels[i..][0..4];
             // A clear pixel is white, as on paper.
             const k: u16 = q[3];
             for (q[0..3]) |ch| try p.out.print("{x:0>2}", .{@as(u8, @intCast((@as(u16, ch) * k + 255 * (255 - k)) / 255))});
-            if ((i / 4 + 1) % 16 == 0) try p.out.put("\n");
-        }
+            n += 1;
+            if (n % 16 == 0) try p.out.put("\n");
+        };
         try p.out.put("\n>}\nfalse 3 colorimage\n");
     }
 };

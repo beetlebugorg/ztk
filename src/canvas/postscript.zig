@@ -22,11 +22,12 @@ const canvas = @import("canvas.zig");
 const spans = @import("spans.zig");
 const painter = @import("painter.zig");
 const font_mod = @import("../text/font.zig");
+const psitem = @import("psitem.zig");
 
 const Widget = widget.Widget;
 const ItemT = canvas.ItemT;
 
-const Mode = enum { color, gray, mono };
+const Mode = @import("../draw/ps.zig").Mode;
 
 pub const Opts = struct {
     channel: ?[]const u8 = null,
@@ -214,6 +215,8 @@ const Out = struct {
     gpa: std.mem.Allocator,
     buf: std.ArrayListUnmanaged(u8) = .empty,
     fonts: std.ArrayListUnmanaged([]const u8) = .empty,
+    /// An item has an operator of the level 3 of PostScript.
+    level3: bool = false,
 
     fn print(o: *Out, comptime fmt: []const u8, args: anytype) !void {
         try o.buf.print(o.gpa, fmt, args);
@@ -331,6 +334,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     try dateLine(&doc, std.fmt.parseInt(i64, try it.str(now), 10) catch 0);
     try doc.print("%%BoundingBox: {d} {d} {d} {d}\n", .{ page.box[0], page.box[1], page.box[2], page.box[3] });
     try doc.put("%%Pages: 1\n%%DocumentData: Clean7Bit\n");
+    if (body.level3) try doc.put("%%LanguageLevel: 3\n");
     try doc.print("%%Orientation: {s}\n", .{if (o.rotate) "Landscape" else "Portrait"});
     for (body.fonts.items, 0..) |f, i| try doc.print("{s} font {s}\n", .{ if (i == 0) "%%DocumentNeededResources:" else "%%+", f });
     try doc.put("%%EndComments\n");
@@ -416,8 +420,21 @@ fn drawPage(w: *Widget, it: *ztcl.Interp, o: Opts, page: Page, out: *Out) !void 
         const b = canvas.itemBox(w, item) orelse continue;
         const bx: [4]f64 = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
         if (bx[2] < area[0] or bx[0] > area[2] or bx[3] < area[1] or bx[1] > area[3]) continue;
+        if (psitem.flat(item)) continue;
         try out.print("% item {d}\n", .{item.id});
+        if (psitem.needed(w, item)) {
+            if (try psitem.write(w, it, o, item, area, null, &out.buf)) out.level3 = true;
+            continue;
+        }
+        // An item with -transform draws under it (ztk#1282): the page is
+        // in canvas units here, so the matrix goes in as it is.
+        if (item.style.attr.transform) |t| {
+            try out.put("gsave [");
+            for (t, 0..) |v, i| try out.print("{s}{d}", .{ if (i > 0) " " else "", v });
+            try out.put("] concat\n");
+        }
         try pen.draw(item);
+        if (item.style.attr.transform != null) try out.put("grestore\n");
     }
 }
 
@@ -651,11 +668,14 @@ const Pen = struct {
             .image => {
                 const ph = w.app.images.find(canvas.imageNameOf(w, item_)) orelse return;
                 if (c.len < 2 or ph.width == 0 or ph.height == 0) return;
-                const lw: f64 = @floatFromInt(ph.logicalWidth());
-                const lh: f64 = @floatFromInt(ph.logicalHeight());
+                // Only the part of -crop (ztk#1264), at its size.
+                const cb = items.cropBox(a.crop, ph.width, ph.height);
+                const den = @max(ph.density, 1);
+                const lw: f64 = @floatFromInt((cb[2] + den - 1) / den);
+                const lh: f64 = @floatFromInt((cb[3] + den - 1) / den);
                 const o = items.anchorPixel(a.anchor, c[0], c[1], lw, lh);
-                const px = 1 / @as(f64, @floatFromInt(@max(ph.density, 1)));
-                try p.pixels(o, px, ph.width, ph.height, .{ .photo = ph });
+                const px = 1 / @as(f64, @floatFromInt(den));
+                try p.pixels(o, px, cb[2], cb[3], .{ .photo = .{ .ph = ph, .x = cb[0], .y = cb[1] } });
             },
             .bitmap => {
                 const bm = canvas.bitmapOf(w, item_) orelse return;
@@ -687,14 +707,14 @@ const Pen = struct {
     }
 
     const Src = union(enum) {
-        photo: *const image_mod.Photo,
+        photo: struct { ph: *const image_mod.Photo, x: u32, y: u32 },
         bits: struct { bits: []const u8, w: u32, fg: geom.Color, bg: ?geom.Color },
 
         fn at(src: Src, x: u32, y: u32) ?geom.Color {
             switch (src) {
-                .photo => |ph| {
-                    const i = (@as(usize, y) * ph.width + x) * 4;
-                    const q = ph.pixels[i..][0..4];
+                .photo => |k| {
+                    const i = (@as(usize, y + k.y) * k.ph.width + x + k.x) * 4;
+                    const q = k.ph.pixels[i..][0..4];
                     if (q[3] < 128) return null;
                     return .{ .r = q[0], .g = q[1], .b = q[2], .a = 255 };
                 },
