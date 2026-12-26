@@ -142,7 +142,7 @@ proc chatMsg {c who msg tm {slide 1}} {
     lassign [$c bbox $id] x0 y0 x1 y1
     set w [expr {$x1 - $x0}]; set h [expr {$y1 - $y0}]
     set bx [expr {$me ? 1240 - $w - 32 : 456}]
-    set b [rrect $c $bx $y [expr {$bx + $w + 32}] [expr {$y + $h + 20}] 16 -fill [expr {$me ? "#6366f1" : "#f1f2f6"}] -outline "" -tags $tg]
+    rrect $c $bx $y [expr {$bx + $w + 32}] [expr {$y + $h + 20}] 16 -fill [expr {$me ? "#6366f1" : "#f1f2f6"}] -outline "" -tags $tg]
     # A flat corner where the bubble meets its side.
     if {$me} { $c create rectangle [expr {$bx+$w+16}] [expr {$y+$h+6}] [expr {$bx+$w+32}] [expr {$y+$h+20}] -fill #6366f1 -outline "" -tags $tg } else { $c create rectangle $bx [expr {$y+$h+6}] [expr {$bx+16}] [expr {$y+$h+20}] -fill #f1f2f6 -outline "" -tags $tg }
     $c coords $id [expr {$bx + 16}] [expr {$y + 10}]

@@ -561,7 +561,6 @@ proc finish {} {
 }
 
 proc ending {} {
-    set c .nb.s$::g(scene)
     say "The town is lit" "Thank you for the light. [expr {$::toy(touch) ? "Tap" : "A"}]: title"
     set ::toy(music) title
 }
@@ -977,10 +976,10 @@ proc genPiece {} {
     set p [expr {$n == 1 ? 0.0 : [rnd] * (0.35 + 0.65 * $d)}]
     for {set try 0} {1} {incr try} {
         set lead [expr {50 + int([rnd] * 40)}]
-        set lamp {}; set water {}; set new $top; set need 1
+        set lamp {}; set water {}; set new $top
         switch $kind {
             gate {
-                set len 260; set need 0
+                set len 260
                 set segs [list [list $x $top [expr {$x + $len}] solid]]
                 set gate [expr {$x + 120}]
             }
@@ -990,7 +989,6 @@ proc genPiece {} {
                 if {$n == 0} { set len 320 }
                 set segs [list [list $x $top [expr {$x + $len}] solid]]
                 if {$kind eq "lamp" || ([rnd] < 0.5 && !($run(limit) && $n > $run(limit)))} { set lamp [list [expr {$x + $len / 2}] [expr {$top - 30}]] }
-                set need 0
             }
             high {
                 set len 200
@@ -1014,7 +1012,6 @@ proc genPiece {} {
                 set new [expr {min(196, $top + 16 + int($p * 24))}]
                 set a [expr {$x + $lead}]; set len [expr {$lead + 110}]
                 set segs [list [list $x $top $a solid] [list $a $new [expr {$x + $len}] solid]]
-                set need 0
             }
             board {
                 # The board must be crossed in less than 40 frames.
@@ -1023,7 +1020,6 @@ proc genPiece {} {
                 set id [incr run(crid)]
                 set segs [list [list $x $top $a solid] [list $a $top $b crumble $id] [list $b $top [expr {$x + $len}] solid]]
                 set water [list $a $b]
-                set need 0
             }
         }
         set x1 [expr {$x + $len}]

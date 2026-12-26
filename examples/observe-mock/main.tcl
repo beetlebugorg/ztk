@@ -666,7 +666,6 @@ proc rebuild_view {} {
         }
         network {
             set ids {}
-            set open [visible_conns $s]
             foreach c $model::connorder {
                 set r $M.network.list.r$c
                 if {$::mode ne "empty" && [matches network "$c [cinfo $c host] [cinfo $c peer] [cinfo $c rule]"]} {
@@ -1188,7 +1187,6 @@ proc render_side {s} {
             set P $SIDE.proc
             set node [pinfo $id node]
             lassign [node_of $s $node] st cu mem line
-            set cus [expr {$cu * [pinfo $id share]}]
             $P.stats.share.v configure -text "[expr {int([pinfo $id share] * 100)}]%"
             $P.stats.calls.v configure -text [fmt::grp [expr {9120 + [dict get $s tick] * 7}]]
             $P.stats.last.v configure -text "[format %.1f [expr {0.1 + ($line % 3) * 0.1}]] ms"

@@ -200,7 +200,6 @@ proc sceneVideo {} {
                 }
                 if {$trim} { set ::video_trimy $y; set ::video_trimx $x }
             } elseif {$ti >= 3} {
-                set pts {}
                 for {set k [expr {$x+3}]} {$k < $x1 - 2} {incr k 3} {
                     set a [expr {(3 + 13 * abs(sin($k * 0.11)) * abs(cos($k * 0.023 + $ti))) * ($th / 40.0)}]
                     $c create line $k [expr {$y+$th/2+3-$a}] $k [expr {$y+$th/2+3+$a}] -fill [mix $col #ffffff 0.35]

@@ -209,7 +209,6 @@ proc dashCurve {f} {
 proc dashAnim {c t0} {
     set t [expr {[clock milliseconds] - $t0}]
     # The KPI numbers count up and their sparklines draw in.
-    set e [ease [seg $t 0 1200]]
     foreach i {0 1 2 3} {goal kind pts} $::dashKpi {
         set v [expr {$goal * (1 - pow(1 - [seg $t 0 1200], 3))}]
         switch $kind {
@@ -230,7 +229,6 @@ proc dashAnim {c t0} {
         $c coords dline $top
         lassign [lrange $top end-1 end] hx hy
         $c coords dhead [expr {$hx-5}] [expr {$hy-5}] [expr {$hx+5}] [expr {$hy+5}]
-        set x0 [lindex $top 0]
         for {set b 0} {$b < 7} {incr b} {
             set a {}; set z {}
             foreach {x y} $top {
