@@ -64,7 +64,7 @@
 #    keeps the signature of its author.
 # 3. Find the areas of the changed files (the table areas below), and
 #    run the checks of each area, in the order of the table checks. The
-#    build, the unit tests, and check-repo run always. The .zig-cache of
+#    build, the unit tests, check-repo, and bloat run always. The .zig-cache of
 #    the worktree is a link to the shared cache of the repo,
 #    ~/Projects/.cache/ztk-zig ($ZTK_ZIG_CACHE). The lander prunes it when
 #    it has more than 30 GB.
@@ -180,6 +180,7 @@ namespace eval land {
         build      {{} {zig build}}
         unit       {{} {e=$(mktemp); zig build test 2>"$e"; r=$?; cat "$e" >&2; if [ $r = 0 ] && grep -q "^failed command: " "$e"; then echo "land: the tests passed, and a test wrote on stderr"; r=1; fi; rm -f "$e"; exit $r}}
         repo       {{} {tclsh tools/check-repo.tcl && tclsh tools/changelog.tcl --self-test && tclsh tests/land-fails.tcl}}
+        bloat      {{} {tclsh tests/bloat.tcl && tclsh tools/bloat.tcl deps && tclsh tools/bloat.tcl libs zig-out/bin/ztk && tclsh tools/bloat.tcl start debug zig-out/bin/ztk}}
         cli        {{} {sh tests/cli.sh && zig-out/bin/ztk --headless --allow exec,file,channels tests/cli-table.tcl}}
         cli-doc    {{} {sh tools/cli-doc.sh zig-out/bin/ztk > /dev/null}}
         refcheck   {{} {sh tools/ref-check.sh}}
@@ -192,12 +193,12 @@ namespace eval land {
         theme-contrast {{} {tclsh tools/theme-contrast.tcl && tclsh tools/guide/written.tcl}}
         package-paths {{} {tclsh tools/package-paths.tcl}}
         lander     {{} {tclsh tools/test/land-workflow.tcl}}
-        speed      {{} {zig build -Doptimize=ReleaseFast -p .land-fast && .land-fast/bin/ztk --headless --allow file,channels tools/speed-guard.tcl check tools/speed-floor.txt; r=$?; rm -rf .land-fast; exit $r}}
+        speed      {{} {zig build -Doptimize=ReleaseFast -p .land-fast && .land-fast/bin/ztk --headless --allow file,channels tools/speed-guard.tcl check tools/speed-floor.txt && tclsh tools/bloat.tcl start release .land-fast/bin/ztk; r=$?; rm -rf .land-fast; exit $r}}
         buckets    {{} {tclsh tools/tksuite-bucket.tcl --self-test && tclsh tools/tksuite-bucket.tcl -o .land-open.tsv > /dev/null && diff docs/dev/tksuite-open.tsv .land-open.tsv; r=$?; rm -f .land-open.tsv; exit $r}}
         site       {{} {zig build wasm && rm -rf .land-site && SITE_GUIDE=optional zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl .land-site && zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl .land-site; r=$?; rm -rf .land-site; exit $r}}
         tksuite    {{} {[ -d .tk-src/core-8-6-16 ] || tclsh tools/fetch-tk.tcl; tclsh tools/tksuite.tcl -j 8 -o .land-files.tsv > /dev/null && tclsh tools/land.tcl -counts docs/dev/tksuite-files.tsv .land-files.tsv; r=$?; rm -f .land-files.tsv; exit $r}}
     }
-    variable always {build unit repo}
+    variable always {build unit repo bloat}
     # part -> its checks, for the jobs of a full run (-part). A check that
     # no part names is in the part main, so a new check runs before somebody
     # gives it a part. The publish job waits for each part by these names,
