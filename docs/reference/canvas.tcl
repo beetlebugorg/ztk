@@ -1127,11 +1127,11 @@ command canvas {
     }
 
     subcommand svg {
-        synopsis {PATHNAME svg ?-x X? ?-y Y? ?-width W? ?-height H?}
+        synopsis {PATHNAME svg ?-artboard NAME? ?-x X? ?-y Y? ?-width W? ?-height H?}
         synopsis {PATHNAME svg import DATA ?-tags TAGS?}
         summary {Gives the items as an SVG document of vectors, or reads an SVG document into items.}
         description {
-            Gives an SVG document of the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw svg` writes it.
+            Gives an SVG document of the items in the area that starts at X Y, W by H canvas units. The area is the box of the artboard NAME with `-artboard` (see `artboard`), else the scroll region, or the box of all items when the canvas has no scroll region; `-x`, `-y`, `-width`, and `-height` replace a part of it. The artboards draw under the items. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw svg` writes it.
 
             A shape is a path with its fill and its outline: the width, the dashes, the caps, the joins, and the arrows of a line. A text is one `<text>` for each line, with its font and `-angle`. With `-along` each line, or each span of a line, is a `<textPath>`, or a `<text>` for each glyph with `-alongalign none` and for a line longer than its closed path. An image is its photo as PNG. A picture item is its picture. The `-transform` of an item is a group. Each layer of `-fills` and `-strokes` is a path of its own. A linear or radial paint of `canvas paint` is a `linearGradient` or a `radialGradient`; a conic paint and a pattern use a color. A path keeps its `-fillrule`. A hidden item, a window item, and a bitmap item are left out. An item with the default color is black, as `itemcget` gives it, and not the color of the theme.
 
@@ -1151,7 +1151,13 @@ command canvas {
         } {{1 2} #ff0000 #0000ff {4 4 16 16}}
         error {canvas .sv2; .sv2 svg} {the area is empty} {NONE}
         error {canvas .sv4; .sv4 svg import {<p>no</p>}} {the data is not an SVG document} {NONE}
-        error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
+        error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -artboard, -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
+        option -artboard {
+            since 1.0.0-beta.28
+            type {name}
+            value NAME
+            summary {Takes the box of the artboard NAME as the area, as the export of a page.}
+        }
         option -x {
             type {number}
             summary {Sets the left edge of the area in canvas units.}
@@ -1466,10 +1472,10 @@ command canvas {
 
     subcommand pdf {
         since 1.0.0-beta.17
-        synopsis {PATHNAME pdf ?-file FILE? ?-x X? ?-y Y? ?-width W? ?-height H?}
+        synopsis {PATHNAME pdf ?-artboard NAME? ?-file FILE? ?-x X? ?-y Y? ?-width W? ?-height H?}
         summary {Gives the items as a PDF file of one page of vectors.}
         description {
-            Gives a PDF file of one page with the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. A canvas unit is 0.75 point on the page, as in `postscript`. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw pdf` writes it.
+            Gives a PDF file of one page with the items in the area that starts at X Y, W by H canvas units. The area is the box of the artboard NAME with `-artboard` (see `artboard`), else the scroll region, or the box of all items when the canvas has no scroll region; `-x`, `-y`, `-width`, and `-height` replace a part of it. The artboards draw under the items. A canvas unit is 0.75 point on the page, as in `postscript`. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw pdf` writes it.
 
             The shapes are vectors with their fills and outlines, and with each layer of `-fills` and `-strokes`. A fill with a linear or radial paint of `canvas paint` is a shading of the PDF; a conic paint, a pattern, and a stroke with a paint use a color. A path keeps its `-fillrule`. A text is text with an embedded subset of its TrueType font, so a reader can copy and search it. A text in a variable font, such as the built-in font, uses the default instance of the font. An image is its photo. A hidden item, a window item, and a bitmap item are left out.
 
@@ -1483,10 +1489,16 @@ command canvas {
             string range [.pf pdf] 0 4
         } {%PDF-}
         error {canvas .pf2; .pf2 pdf} {the area is empty} {NONE}
-        error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -file, -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
+        error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -artboard, -file, -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
         option -file {
             type {string}
             summary {Writes the PDF to this file.}
+        }
+        option -artboard {
+            since 1.0.0-beta.28
+            type {name}
+            value NAME
+            summary {Takes the box of the artboard NAME as the area, as the export of a page.}
         }
         option -x {
             type {number}
@@ -1636,6 +1648,48 @@ command canvas {
         }
     }
 
+    subcommand artboard {
+        since 1.0.0-beta.28
+        synopsis {PATHNAME artboard create NAME ?OPTION VALUE ...?}
+        synopsis {PATHNAME artboard configure NAME ?OPTION? ?VALUE OPTION VALUE ...?}
+        synopsis {PATHNAME artboard cget NAME OPTION}
+        synopsis {PATHNAME artboard names}
+        synopsis {PATHNAME artboard delete ?NAME ...?}
+        synopsis {PATHNAME artboard at X Y}
+        summary {Makes named boxes, such as the pages of a document, that draw under the items.}
+        description {
+            An artboard is a named box in canvas units, such as a page. It is no item: it has no id and no tags, and `find` never gives it. The artboards draw under the items, in the order of their creation, with their `-fill`.
+
+            - `create` makes an artboard. `-box` gives its corners. `-size` gives a paper size: `A3`, `A4`, `A5`, `Letter`, `Legal`, or a list of a width and a height in canvas units. A canvas unit is a pixel of 96 to the inch, 0.75 point on a page of `pdf`, so A4 is 793.7 by 1122.5 units and Letter 816 by 1056, and the export of the artboard is a page of the paper size. The box of a size starts at `-origin`, by default `{0 0}`; `-orientation portrait` puts the short side across, and `landscape` the long side. With no `-orientation`, or an empty one, a paper stands upright and a list of a width and a height stays as given. A later `-box` replaces the size, and a later `-size`, `-origin`, or `-orientation` makes the box of the size again. A box needs a finite width and height above 0. An artboard with no `-box` and no `-size` has the box `0 0 0 0`: it draws nothing, `at` never gives it, and an export of it gives `the area is empty`.
+            - `-fill` is the color of the box, white by default; an empty value draws nothing. `-visible 0` hides the artboard and keeps it from `at`. An item belongs to no artboard, so the screen never cuts the items at an artboard; `svg -artboard NAME` and `pdf -artboard NAME` export the box of the artboard, with the parts of the items in it.
+            - `configure` gives the options as a list of pairs, gives one option, or sets options. `cget` gives one option; `-box` gives the box after a size.
+            - `names` gives the artboards in the order of their creation. `delete` deletes each artboard of the names, and a name with no artboard is no error. `at` gives the name of the last visible artboard whose box holds the point, or an empty string.
+
+            `history` and `changes` do not record the changes of the artboards, and `postscript` does not draw them. `image` draws them.
+        }
+        returns {The name for `create`; a list for `names` and `configure` with no option; a value for `cget`; a name or an empty string for `at`; else an empty result.}
+        see {{canvas layer} {canvas pdf} {canvas svg}}
+        example {
+            canvas .ab
+            .ab artboard create page -size A4 -orientation landscape -origin {10 10}
+            .ab artboard cget page -box
+        } {10 10 1132.51968503937 803.7007874015748}
+        example {
+            canvas .ab7
+            .ab7 artboard create slide -size {800 600}
+            .ab7 artboard cget slide -box
+        } {0 0 800 600}
+        example {
+            canvas .ab2
+            .ab2 artboard create a -box {0 0 100 100}
+            .ab2 artboard create b -box {50 50 150 150}
+            list [.ab2 artboard at 75 75] [.ab2 artboard at 10 10] [.ab2 artboard at 200 200]
+        } {b a {}}
+        error {canvas .ab3; .ab3 artboard create p -size B5} {bad size "B5": must be A3, A4, A5, Letter, Legal, or a list of a width and a height} {NONE}
+        error {canvas .ab6; .ab6 artboard create p -box {5 5 5 9}} {the box of an artboard needs a finite width and height above 0} {NONE}
+        error {canvas .ab4; .ab4 artboard cget p -box} {artboard "p" does not exist} {TK LOOKUP ARTBOARD p}
+        error {canvas .ab5; .ab5 artboard create p -fill nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+    }
     subcommand layer {
         since 1.0.0-beta.17
         synopsis {PATHNAME layer create NAME ?-above LAYER? ?-below LAYER? ?-visible BOOLEAN? ?-locked BOOLEAN? ?-space canvas|screen?}

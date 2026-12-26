@@ -493,6 +493,8 @@ pub const Data = struct {
     /// The named paints of `CANVAS paint` (`paints.zig`), by name. The
     /// map owns each name and each paint.
     paints: std.StringArrayHashMapUnmanaged(*paints_mod.Paint) = .empty,
+    /// The artboards, which draw under the items (`artboard.zig`).
+    artboards: @import("artboard.zig").Set = .{},
     /// Counts up at each change of a paint, so the cached paint of a shape
     /// with paint layers is made again.
     paint_epoch: u32 = 0,
@@ -683,6 +685,7 @@ pub fn deinit(w: *Widget) void {
     d.order.deinit(gpa);
     d.store.deinit(gpa);
     d.coords.deinit(gpa);
+    d.artboards.deinit(gpa);
     d.arc_chords.deinit(gpa);
     d.styles.deinit(gpa);
     d.tagsets.deinit(gpa);
@@ -1104,6 +1107,9 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     ret.loose.clearRetainingCapacity();
     const old_clips = b.setClip(item_clip);
     var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa };
+    for (d.artboards.map.values()) |ab| {
+        if (ab.visible and ab.hasBox()) if (ab.fill) |c| try pt.solidBox(ab.box, c);
+    }
     const fr = app.anim_frame;
     const now = if (fr) |f| f.time_us else 0;
     const can_anim = fr != null and app.paint_override == null and !app.part_end and app.part_move != .blocked and !anim.reduced(app);
