@@ -355,7 +355,7 @@ const fs = require("fs");
 const [wasmPath, tclPath, cssPath] = process.argv.slice(2);
 let ex;
 const dec = new TextDecoder(), enc = new TextEncoder();
-const imports = { ztcl_host: { dom: () => -1, web: () => -1 }, env: { ztk_now_ms: () => performance.now(), ztk_wait: () => performance.now(), ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: () => {}, ztk_font_wait: () => {} } };
+const imports = { ztcl_host: { dom: () => -1, web: () => -1 }, env: { ztk_now_ms: () => performance.now(), ztk_wait: () => performance.now(), ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: () => {}, ztk_font_wait: () => {}, ztk_part_wait: () => 0 } };
 // Each other import of the module, such as the threads of ztcl, does nothing here.
 const mod = new WebAssembly.Module(fs.readFileSync(wasmPath));
 for (const i of WebAssembly.Module.imports(mod)) if (i.kind === "function") (imports[i.module] ??= {})[i.name] ??= () => 0;
