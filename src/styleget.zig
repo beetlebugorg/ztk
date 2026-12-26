@@ -310,6 +310,20 @@ const Text = struct {
             .height => try t.lengthOr(f.height, f.pct.height, "auto"),
             .max_width => try t.lengthOr(f.max_width, f.pct.max_width, "none"),
             .max_height => try t.lengthOr(f.max_height, f.pct.max_height, "none"),
+            .aspect_ratio => if (f.ratio[0] == 0) try t.put("auto") else {
+                try t.num(f.ratio[0]);
+                try t.put(" / ");
+                try t.num(f.ratio[1]);
+            },
+            .container_type => try t.word(f.container),
+            .container_name => try t.put(if (f.container_name.len > 0) f.container_name else "none"),
+            .container => {
+                try t.put(if (f.container_name.len > 0) f.container_name else "none");
+                if (f.container != .normal) {
+                    try t.put(" / ");
+                    try t.word(f.container);
+                }
+            },
             .display => try t.put(if (f.none) "none" else if (f.display) "flex" else if (f.grid) "grid" else "block"),
             .flex_direction => try t.word(f.direction),
             .flex_wrap => try t.word(f.wrap),

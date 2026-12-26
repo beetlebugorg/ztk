@@ -239,6 +239,32 @@ test "style: a width media query that changes the width of the window comes to a
     try t.expectEqualStrings("1 1", try h.eval("list [winfo ismapped .a] [expr {[winfo width .] in {100 400}}]"));
 }
 
+test "style: a height media query follows a resize of the window (#835)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  @media (max-height: 200px) { Frame { background-color: #111111 } }
+        \\  @media (min-height: 201px) { Frame { background-color: #222222 } }
+        \\  @media (min-height: 201px) and (max-width: 300px) { Frame { background-color: #333333 } }
+        \\}
+        \\frame .f; pack .f
+        \\toplevel .t; frame .t.f; pack .t.f
+        \\wm geometry . 400x200; wm geometry .t 400x300; update
+    );
+    try expectBg(&h, ".f", "#111111");
+    try expectBg(&h, ".t.f", "#222222");
+    // The width stays, and only the height crosses the limit.
+    _ = try h.eval("wm geometry . 400x201; update");
+    try expectBg(&h, ".f", "#222222");
+    _ = try h.eval("wm geometry . 300x201; update");
+    try expectBg(&h, ".f", "#333333");
+    _ = try h.eval("wm geometry . 300x150; update");
+    try expectBg(&h, ".f", "#111111");
+    try expectBg(&h, ".t.f", "#222222");
+}
+
 test "style: pointer coarse follows the touch screen of the backend" {
     var h: Harness = undefined;
     try h.init();
@@ -840,6 +866,7 @@ test "style: ztk::style get gives a variable and a computed property (#624)" {
         \\    :root { --ink: #112233; --line: rgba(255, 0, 0, 0.5); --gap: 8px; --copy: var(--ink); --bad: var(--none); }
         \\    Frame.side { --ink: #445566; }
         \\    Frame.side Label { color: var(--ink); font-size: 20px; }
+        \\    Frame.side { container: side / inline-size; aspect-ratio: 16 / 9; }
         \\    Label { font-size: 10px; border: 2px dashed var(--line); padding: 1px 2px 3px; border-radius: 50%; }
         \\    @media (prefers-color-scheme: dark) { :root { --ink: #aabbcc; } }
         \\}
@@ -865,6 +892,11 @@ test "style: ztk::style get gives a variable and a computed property (#624)" {
         .{ ".m border-radius", "50% 50% 50% 50%" },
         .{ ".m display", "block" },
         .{ ".m transition", "none" },
+        .{ ".f aspect-ratio", "16 / 9" },
+        .{ ".f container", "side / inline-size" },
+        .{ ".f container-type", "inline-size" },
+        .{ ".m container-name", "none" },
+        .{ ".m aspect-ratio", "auto" },
     };
     // The widgets have no geometry manager, and no `update` ran.
     for (cases) |c| {

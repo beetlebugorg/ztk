@@ -69,6 +69,11 @@ pub const Item = struct {
     /// row. `auto` is the `justify-items` of the grid.
     justify_self: Align = .auto,
     order: i32 = 0,
+    /// `aspect-ratio`: the width for a height of 1, or 0 for `auto`.
+    ratio: f64 = 0,
+    /// The axis on which the item has the automatic minimum size of a
+    /// container that scrolls: an item with a ratio keeps the size of it.
+    auto_min: ?u1 = null,
     /// The place of a grid item on the columns and on the rows
     /// (`grid-column`, `grid-row`). The flex layout does not read it.
     place: [2]Place = .{ .{}, .{} },
@@ -89,6 +94,12 @@ pub const Place = struct {
     end: Edge = .{},
 };
 
+/// The size on `axis` that the ratio of the item gives for the size `v`
+/// on the other axis (CSS Sizing Level 4, section 4.2).
+pub fn transfer(it: Item, axis: usize, v: f64) f64 {
+    return if (axis == 0) v * it.ratio else v / it.ratio;
+}
+
 pub const Rect = struct { x: i32, y: i32, w: i32, h: i32 };
 
 /// The state of one item during a solve.
@@ -99,6 +110,8 @@ const Work = struct {
     target: f64 = 0,
     frozen: bool = false,
     violation: f64 = 0,
+    /// The minimum on the main axis.
+    min: f64 = 0,
     /// The margins of the main axis and of the cross axis: start, end.
     mm: [2]f64 = .{ 0, 0 },
     mc: [2]f64 = .{ 0, 0 },
@@ -126,7 +139,13 @@ fn gaps(c: Container) [2]f64 {
     return if (mainAxis(c.direction) == 0) .{ c.column_gap, c.row_gap } else .{ c.row_gap, c.column_gap };
 }
 
-fn setup(c: Container, it: Item, idx: usize) Work {
+/// The first sizes of an item. `avail_cross` is the cross size of the
+/// content box when it is known. An item with a ratio and no main size
+/// gets its base size from its cross size when that is definite: its own
+/// `width` or `height`, or the stretched size in a container of one line
+/// (CSS Flexbox Level 1, sections 9.2 step 3B and 9.8). Its cross size
+/// follows its main size.
+fn setup(c: Container, it: Item, idx: usize, avail_cross: ?f64) Work {
     const m = mainAxis(c.direction);
     const x = 1 - m;
     var w: Work = .{ .idx = idx, .axis_main = m };
@@ -137,10 +156,34 @@ fn setup(c: Container, it: Item, idx: usize) Work {
     w.mc = if (m == 0) col_m else row_m;
     if (c.direction == .row_reverse or c.direction == .column_reverse) std.mem.swap(f64, &w.mm[0], &w.mm[1]);
     if (c.wrap == .wrap_reverse) std.mem.swap(f64, &w.mc[0], &w.mc[1]);
+    w.min = it.min[m];
     w.base = @max(it.basis orelse (it.size[m] orelse it.content[m]), 0);
-    w.hyp = clampSize(w.base, it.min[m], it.max[m]);
-    w.cross = clampSize(it.size[x] orelse it.content[x], it.min[x], it.max[x]);
+    if (it.ratio > 0 and it.size[m] == null and it.basis == null) {
+        const al = if (it.align_self == .auto) c.align_items else it.align_self;
+        var definite = it.size[x];
+        if (definite == null and al == .stretch and c.wrap == .nowrap) if (avail_cross) |av| {
+            definite = @max(av - w.mc[0] - w.mc[1], 0);
+        };
+        if (definite) |d| {
+            w.base = transfer(it, m, clampSize(d, it.min[x], it.max[x]));
+        } else {
+            // The limits of the cross axis hold through the ratio.
+            w.base = clampSize(w.base, transfer(it, m, it.min[x]), if (it.max[x]) |mx| transfer(it, m, mx) else null);
+        }
+        if (it.auto_min) |a| if (a == m) {
+            w.min = @max(w.min, w.base);
+        };
+    }
+    w.hyp = clampSize(w.base, w.min, it.max[m]);
+    w.cross = crossOf(it, m, w.hyp);
     return w;
+}
+
+/// The cross size of an item with the main size `main`, before a stretch.
+fn crossOf(it: Item, m: usize, main: f64) f64 {
+    const x = 1 - m;
+    const auto = if (it.ratio > 0) transfer(it, x, main) else it.content[x];
+    return clampSize(it.size[x] orelse auto, it.min[x], it.max[x]);
 }
 
 fn outerMain(w: *const Work, size: f64) f64 {
@@ -154,7 +197,7 @@ pub fn measure(c: Container, items: []const Item) [2]f64 {
     var main: f64 = 0;
     var cross: f64 = 0;
     for (items, 0..) |it, i| {
-        const w = setup(c, it, i);
+        const w = setup(c, it, i, null);
         main += outerMain(&w, w.hyp);
         cross = @max(cross, w.cross + w.mc[0] + w.mc[1]);
     }
@@ -217,7 +260,7 @@ fn resolve(items: []const Item, ws: []Work, avail: f64, grow_dir: ?bool) void {
                     w.target = w.base + remaining * (it.shrink * w.base) / sum_scaled;
                 } else w.target = w.base;
             } else w.target = w.base;
-            const clamped = clampSize(w.target, it.min[w.axis_main], it.max[w.axis_main]);
+            const clamped = clampSize(w.target, w.min, it.max[w.axis_main]);
             w.violation = clamped - w.target;
             total += w.violation;
             w.target = clamped;
@@ -264,12 +307,12 @@ pub const Scratch = struct {
 
 /// Sets up the work of each item in the order of `order`, and puts the
 /// items into lines at the main size `avail_main` (section 9.3).
-fn collect(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: []const Item, avail_main: f64) std.mem.Allocator.Error!void {
+fn collect(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: []const Item, avail_main: f64, avail_cross: ?f64) std.mem.Allocator.Error!void {
     const g = gaps(c);
     try scratch.works.resize(gpa, items.len);
     const ws = scratch.works.items;
     for (ws, items, 0..) |*w, it, i| {
-        w.* = setup(c, it, i);
+        w.* = setup(c, it, i, avail_cross);
     }
     std.sort.insertion(Work, ws, items, orderLess);
     const lines = &scratch.lines;
@@ -294,7 +337,7 @@ fn collect(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: []con
 /// knows its main size, so that its height follows its lines.
 pub fn crossAt(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: []const Item, avail_main: f64) std.mem.Allocator.Error!f64 {
     if (items.len == 0) return 0;
-    try collect(gpa, scratch, c, items, avail_main);
+    try collect(gpa, scratch, c, items, avail_main, null);
     const ws = scratch.works.items;
     const lines = scratch.lines.items;
     var sum = gaps(c)[1] * @as(f64, @floatFromInt(lines.len - 1));
@@ -306,6 +349,41 @@ pub fn crossAt(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: [
     return sum;
 }
 
+/// Gives each item with a ratio the cross size of its used main size
+/// (CSS Flexbox Level 1, section 9.4 step 7).
+fn ratios(items: []const Item, ws: []Work, m: usize) void {
+    for (ws) |*w| {
+        const it = items[w.idx];
+        if (it.ratio > 0) w.cross = crossOf(it, m, w.target);
+    }
+}
+
+/// The height of the content box at the width `width`, for a container
+/// with items that have a ratio: their heights follow the used widths.
+/// Null for a column that wraps, whose width follows its height.
+pub fn heightAt(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: []const Item, width: f64) std.mem.Allocator.Error!?f64 {
+    if (items.len == 0) return 0;
+    const g = gaps(c);
+    var sum: f64 = 0;
+    if (mainAxis(c.direction) == 1) {
+        if (c.wrap != .nowrap) return null;
+        try collect(gpa, scratch, c, items, 0, width);
+        for (scratch.works.items) |*w| sum += outerMain(w, w.hyp);
+        return sum + g[0] * @as(f64, @floatFromInt(items.len - 1));
+    }
+    try collect(gpa, scratch, c, items, width, null);
+    const lines = scratch.lines.items;
+    for (lines) |ln| {
+        const row = scratch.works.items[ln.start..ln.end];
+        resolve(items, row, width - g[0] * @as(f64, @floatFromInt(row.len - 1)), null);
+        ratios(items, row, 0);
+        var cross: f64 = 0;
+        for (row) |*w| cross = @max(cross, w.cross + w.mc[0] + w.mc[1]);
+        sum += cross;
+    }
+    return sum + g[1] * @as(f64, @floatFromInt(lines.len - 1));
+}
+
 /// Lays out the items in a content box of `avail` (the width and the
 /// height). `out` has one rectangle for each item, in the order of
 /// `items`.
@@ -315,7 +393,7 @@ pub fn arrange(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: [
     const m = mainAxis(c.direction);
     const x = 1 - m;
     const g = gaps(c);
-    try collect(gpa, scratch, c, items, avail[m]);
+    try collect(gpa, scratch, c, items, avail[m], avail[x]);
     const ws = scratch.works.items;
     const lines = &scratch.lines;
 
@@ -323,6 +401,7 @@ pub fn arrange(gpa: std.mem.Allocator, scratch: *Scratch, c: Container, items: [
         const row = ws[ln.start..ln.end];
         const gap_sum = g[0] * @as(f64, @floatFromInt(row.len - 1));
         resolve(items, row, avail[m] - gap_sum, null);
+        ratios(items, row, m);
         for (row) |*w| ln.cross = @max(ln.cross, w.cross + w.mc[0] + w.mc[1]);
     }
 
@@ -531,4 +610,47 @@ test "flex_solve: large and odd numbers stay in range" {
     var sc: Scratch = .{};
     defer sc.deinit(t.allocator);
     try arrange(t.allocator, &sc, .{ .wrap = .wrap, .justify = .space_evenly }, &items, .{ 100, 100 }, &out);
+}
+
+test "flex solve: aspect-ratio (#835)" {
+    const gpa = std.testing.allocator;
+    var s: Scratch = .{};
+    defer s.deinit(gpa);
+    const Row = struct { c: Container = .{}, it: Item, w: i32, h: i32, height: f64 };
+    const ct = [2]f64{ 40, 10 };
+    // A box of 300 by 100. `height` is the height that the container asks
+    // for at the width 300.
+    const rows = [_]Row{
+        // The stretched height is definite: the width follows it.
+        .{ .it = .{ .content = ct, .ratio = 2 }, .w = 200, .h = 100, .height = 20 },
+        // No stretch: the content width, and the height follows.
+        .{ .c = .{ .align_items = .start }, .it = .{ .content = ct, .ratio = 2 }, .w = 40, .h = 20, .height = 20 },
+        // A width, a height, and both: with both, the ratio has no effect.
+        .{ .c = .{ .align_items = .start }, .it = .{ .content = ct, .ratio = 2, .size = .{ 120, null } }, .w = 120, .h = 60, .height = 60 },
+        .{ .it = .{ .content = ct, .ratio = 2, .size = .{ null, 30 } }, .w = 60, .h = 30, .height = 30 },
+        .{ .it = .{ .content = ct, .ratio = 2, .size = .{ 50, 50 } }, .w = 50, .h = 50, .height = 50 },
+        // An item that grows: the height follows the used width.
+        .{ .c = .{ .align_items = .start }, .it = .{ .content = ct, .ratio = 4, .grow = 1 }, .w = 300, .h = 75, .height = 75 },
+        // The limits of the height hold through the ratio, and a limit of
+        // one axis alone wins over the ratio.
+        .{ .c = .{ .align_items = .start }, .it = .{ .content = ct, .ratio = 2, .min = .{ 0, 50 } }, .w = 100, .h = 50, .height = 50 },
+        .{ .c = .{ .align_items = .start }, .it = .{ .content = ct, .ratio = 2, .size = .{ 200, null }, .max = .{ null, 25 } }, .w = 200, .h = 25, .height = 25 },
+        // A column: the stretched width is definite, and the height follows.
+        .{ .c = .{ .direction = .column }, .it = .{ .content = ct, .ratio = 3 }, .w = 300, .h = 100, .height = 100 },
+        .{ .c = .{ .direction = .column }, .it = .{ .content = ct, .ratio = 6 }, .w = 300, .h = 50, .height = 50 },
+        // A column too low shrinks the item, and in a container that
+        // scrolls the item keeps the size of its ratio.
+        .{ .c = .{ .direction = .column }, .it = .{ .content = ct, .ratio = 1 }, .w = 300, .h = 100, .height = 300 },
+        .{ .c = .{ .direction = .column }, .it = .{ .content = ct, .ratio = 1, .auto_min = 1 }, .w = 300, .h = 300, .height = 300 },
+        // No ratio.
+        .{ .it = .{ .content = ct }, .w = 40, .h = 100, .height = 10 },
+    };
+    for (rows, 0..) |k, i| {
+        var out: [1]Rect = undefined;
+        try arrange(gpa, &s, k.c, &.{k.it}, .{ 300, 100 }, &out);
+        errdefer std.debug.print("case {d}: {any}\n", .{ i, out[0] });
+        try std.testing.expectEqual(k.w, out[0].w);
+        try std.testing.expectEqual(k.h, out[0].h);
+        try std.testing.expectEqual(@as(?f64, k.height), try heightAt(gpa, &s, k.c, &.{k.it}, 300));
+    }
 }

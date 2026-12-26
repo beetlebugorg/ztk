@@ -17,6 +17,7 @@ const num = @import("base/num.zig");
 const geom = @import("base/geom.zig");
 const widget = @import("widget.zig");
 const paint = @import("paint.zig");
+const options = @import("options.zig");
 const grid = @import("grid.zig");
 const pack = @import("pack.zig");
 const place = @import("place.zig");
@@ -291,6 +292,7 @@ fn measureNode(w: *Widget) void {
     w.own_due = false;
     if (w.container_manager) |m| m.measure(w) else holdWidth(w, old.w, old_lw);
     if (w.shared_manager) |m| m.measure(w);
+    if (w.style.flex.container != .normal) contain(w);
     if (w.class.req_floor) |f| {
         const fl = f(w);
         setReq(w, .{ .w = @max(w.req.w, fl.w), .h = @max(w.req.h, fl.h) });
@@ -312,6 +314,35 @@ fn measureNode(w: *Widget) void {
             }
         };
     }
+}
+
+/// The containment of a container of `@container` (CSS Containment Level
+/// 2, section 3.1, and Level 3, section 3.1): the content does not give
+/// it a width, and with `container-type: size` no height. The requested
+/// size is then the size with no content: `-width` and `-height`, or the
+/// border and the padding. So the answer of a query does not change the
+/// size that it asks about.
+fn contain(w: *Widget) void {
+    // The items of `display: flex` are no content for `propagates`, so
+    // this reads the setting of each manager. With `propagate 0` the
+    // content gives no size already.
+    var managed = false;
+    for ([_]?*const Manager{ w.container_manager, w.shared_manager }) |mm| if (mm) |m| {
+        if (!propagatesOf(w, m)) return;
+        managed = true;
+    };
+    if (!managed) return;
+    const i = insets(w);
+    var req = w.req;
+    req.w = ownPixels(w, "-width") orelse i.horizontal();
+    if (w.style.flex.container == .size) req.h = ownPixels(w, "-height") orelse i.vertical();
+    setReq(w, req);
+}
+
+/// The value of a size option above 0, or null.
+fn ownPixels(w: *const Widget, name: []const u8) ?i32 {
+    const v = (options.maybe(w, name) orelse return null).value;
+    return if (v == .pixels and v.pixels > 0) v.pixels else null;
 }
 
 /// True when a manager of the container `w` (place, or pack or grid
