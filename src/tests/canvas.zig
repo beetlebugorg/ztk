@@ -5056,6 +5056,54 @@ test "canvas: 10,000 items under one device pixel paint one box quad each and no
     });
 }
 
+test "canvas: a tiny shape with a white fill and a black outline does not vanish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {make fill} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < 400} {incr i} {
+        \\        set x [expr {20 + ($i % 20) * 640}]; set y [expr {20 + ($i / 20) * 640}]
+        \\        {*}[subst $make] -fill $fill -outline black
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    for ([_][]const u8{
+        ".c create rectangle $x $y [expr {$x+40}] [expr {$y+40}]",
+        ".c create oval $x $y [expr {$x+40}] [expr {$y+40}]",
+        ".c create polygon $x $y [expr {$x+40}] $y [expr {$x+20}] [expr {$y+40}]",
+        ".c create arc $x $y [expr {$x+40}] [expr {$y+40}] -extent 200 -style chord",
+        ".c create arc $x $y [expr {$x+40}] [expr {$y+40}] -extent 200 -style pieslice",
+        ".c create path {M $x $y h 40 v 40 z}",
+    }) |k| {
+        errdefer std.debug.print("shape: {s}\n", .{k});
+        var buf: [200]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}} {{}}", .{k}));
+        const hollow = 255 - meanColor(&h)[0];
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}} white", .{k}));
+        const white = 255 - meanColor(&h)[0];
+        try t.expect(hollow > 0);
+        try t.expect(white > 0.95 * hollow);
+    }
+}
+
+test "canvas: a tiny shape whose heights differ in the last digits paints and ends" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200; pack .c; .c view zoom 0.05
+        \\.c create polygon 0 100 10 100.00000000000001 4 100 8 100.00000000000001 2 100 -fill red -outline {}
+        \\.c create path {M 0 100 L 10 100.00000000000001 L 4 100 L 8 100.00000000000001 L 2 100 z} -fill red -outline {}
+        \\update
+    );
+}
+
 test "canvas: the mean color of items under one device pixel is the color of their area" {
     var h: Harness = undefined;
     try h.init();

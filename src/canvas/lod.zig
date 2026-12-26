@@ -3,12 +3,13 @@
 //!
 //! The painter (`Painter.speck`) draws an item whose box is under one
 //! device pixel on both sides as one box quad on the pixel at the center
-//! of the box, with no mesh. Its color is the fill, or the outline when
-//! the item has no fill, with the alpha times the area that `ink` gives:
+//! of the box, with no mesh. Its color is the outline, or the fill when the
+//! item has no outline, with the alpha times the area that `ink` gives. The
+//! paint of an outline is at least one device pixel wide, so it covers the
+//! fill of a shape this small:
 //!
 //! - A rectangle and an oval: the area of the shape with its outline. With
-//!   no fill it is the same area, because the paint of an outline is at
-//!   least one device pixel wide and covers a shape this small.
+//!   no fill it is the same area.
 //! - A polygon, an arc, and a path: the area inside the points, and the
 //!   outer half of the outline. A line, and a shape with no fill: the
 //!   length of the outline times its width.
@@ -60,7 +61,7 @@ pub fn ink(gpa: std.mem.Allocator, item: *ItemT, col: Colors) !?Ink {
             const r = items.corners(c);
             const grow = if (outlined) width else 0;
             const area = (r[2] - r[0] + grow) * (r[3] - r[1] + grow);
-            return .{ .color = col.fill orelse line, .area = area * k * @as(f64, if (item.type == .oval) std.math.pi / 4.0 else 1) };
+            return .{ .color = line orelse col.fill, .area = area * k * @as(f64, if (item.type == .oval) std.math.pi / 4.0 else 1) };
         },
         .arc => {
             if (c.len < 4) return null;
@@ -68,14 +69,15 @@ pub fn ink(gpa: std.mem.Allocator, item: *ItemT, col: Colors) !?Ink {
             const rx = (r[2] - r[0]) / 2;
             const ry = (r[3] - r[1]) / 2;
             const t = @min(@abs(std.math.degreesToRadians(a.extent)), 2 * std.math.pi);
-            if (a.arc_style != .arc) if (col.fill) |f| {
-                const chord = if (a.arc_style == .chord) @sin(t) else 0;
-                return .{ .color = f, .area = rx * ry / 2 * (t - chord) * k };
-            };
             // The curve at the mean radius, and the sides of the slice.
             var len = (rx + ry) / 2 * t;
             if (a.arc_style == .pieslice) len += rx + ry;
             if (a.arc_style == .chord) len += (rx + ry) * @abs(@sin(t / 2));
+            if (a.arc_style != .arc) if (col.fill) |f| {
+                const chord = if (a.arc_style == .chord) @sin(t) else 0;
+                const edge = if (outlined) len * width / 2 else 0;
+                return .{ .color = line orelse f, .area = (rx * ry / 2 * (t - chord) + edge) * k };
+            };
             return .{ .color = line, .area = len * width * k * dashShare(col.dash) };
         },
         .line => {
@@ -90,7 +92,7 @@ pub fn ink(gpa: std.mem.Allocator, item: *ItemT, col: Colors) !?Ink {
             if (c.len < 4) return null;
             if (col.fill) |f| {
                 const edge = if (outlined) lengthOf(c, true) * width / 2 else 0;
-                return .{ .color = f, .area = ((insideArea(&.{c}, .nonzero) orelse return null) + edge) * k };
+                return .{ .color = line orelse f, .area = ((insideArea(&.{c}, .nonzero) orelse return null) + edge) * k };
             }
             return .{ .color = line, .area = lengthOf(c, true) * width * k * dashShare(col.dash) };
         },
@@ -111,7 +113,7 @@ pub fn ink(gpa: std.mem.Allocator, item: *ItemT, col: Colors) !?Ink {
                 if (s.pts.len > 2) try parts.append(gpa, flat);
             }
             if (col.fill != null) area += insideArea(parts.items, a.fill_rule) orelse return null;
-            return .{ .color = col.fill orelse line, .area = area * k };
+            return .{ .color = line orelse col.fill, .area = area * k };
         },
         .text => {
             const e = item.ex().extent;
@@ -169,6 +171,12 @@ fn insideArea(parts: []const []const f64, rule: items.FillRule) ?f64 {
         const cuts = @max(@ceil(left / most), 1);
         const high = left / cuts;
         const y = top + high / 2;
+        // Two heights that differ in the last digits: a cut does not move.
+        if (!(top + high > top)) {
+            strip += 1;
+            top = ys[strip];
+            continue;
+        }
         defer top = if (cuts == 1) ys[strip + 1] else top + high;
         var buf: [64]Cross = undefined;
         var n: usize = 0;

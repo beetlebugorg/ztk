@@ -487,7 +487,7 @@ The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview
 **Level of detail.** At a zoom below 1, an item whose box (`bbox`) is under one device pixel on both sides paints one box quad, with no mesh and no shaped text (ztk#1269, `Painter.speck` and `src/canvas/lod.zig`):
 
 1. The quad is the whole device pixel at the center of the box. A quad of the size of the item does not work: the renderers give a box under one pixel more coverage than its area (13 times for a side of 1/8 of a pixel).
-2. The color is the fill, or the outline when the item has no fill. The alpha is the alpha of the color times the area that the item covers, at most the area of the box. The box alone gives a thin diagonal line far too much color.
+2. The color is the outline, or the fill when the item has no outline: the paint of an outline is at least one device pixel wide, so it covers the fill. The alpha is the alpha of the color times the area that the item covers, at most the area of the box. The box alone gives a thin diagonal line far too much color.
 3. The area of a rectangle and an oval is the shape with its outline, also with no fill, because the paint of their outline is at least one device pixel wide. A polygon, an arc, and a path have the area inside their points. A line, and another shape with no fill, has its length times its width.
 4. A text has a sixth of its box, the share that glyphs cover.
 5. An image, a bitmap, a picture, a window, and an item with a stipple, `-fills`, or `-strokes` paint as at any size.
