@@ -679,6 +679,7 @@ test {
     _ = @import("draw/pdfpage.zig");
     _ = @import("draw/snap.zig");
     _ = @import("draw/smartguide.zig");
+    _ = @import("draw/lineguide.zig");
     _ = @import("canvas/rulers.zig");
     _ = @import("draw/draw.zig");
     _ = @import("render/meshgpu.zig");

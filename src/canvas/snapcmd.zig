@@ -22,7 +22,19 @@
 //! grid at any distance: it ranks after the targets of the items and the
 //! smart guides, and before `nearest`, so a drawing on a grid snaps to
 //! the shapes first. A smart guide on one axis takes the grid on the
-//! other. Guides and artboards come with ticket F4.
+//! other.
+//!
+//! The guides of `CANVAS guide` and the visible artboards are targets too
+//! (ztk#1274, ticket F4). The corners, the middles of the edges, and the
+//! center of an artboard count as the points of an item. A guide and an
+//! edge of an artboard are lines (`draw/lineguide.zig`): they rank after
+//! the points and before the smart guides, and a line along one axis
+//! leaves the other axis to the nearest line on that axis, then to a smart
+//! guide, then to the grid, each within the end of an edge. For an edge,
+//! `guides` has its line, as a smart guide gives it; a guide is a line of
+//! its own and gives none. `-smart edge` and `-smart center` line up with
+//! the artboards as well. The result has an empty `item`, and the name in
+//! `name`. `-exclude`, `-tags`, and `-unlocked` count only for items.
 //!
 //! `-smart LIST` (ztk#1273) turns on the smart guides of
 //! `draw/smartguide.zig`: `edge`, `center`, `gap`, `size`, and `angle`,
@@ -49,34 +61,64 @@ const options = @import("../options.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const snap = @import("../draw/snap.zig");
 const smartguide = @import("../draw/smartguide.zig");
+const lineguide = @import("../draw/lineguide.zig");
+const guide = @import("guide.zig");
 const Value = ztcl.Value;
 const ItemT = canvas.ItemT;
 const P = pathdata.P;
 
-const kind_names = "point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, or grid";
+const kind_names = "point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, grid, guide, or artboard";
 const smart_names = "edge, center, gap, size, or angle";
 
-/// The dictionary of a smart guide: the snapped point, the target, the
-/// kind, the distance, the guides, and the move of a box.
-fn smartDict(it: *ztcl.Interp, q: P, r: smartguide.Result, ids: []const u32, with_d: bool) ztcl.Error!Value {
+/// The dictionary of a snap: the point, the item (empty for none), the
+/// kind, the distance, the guides, with `d` the move of a box, and with
+/// `name` the name of a guide or of an artboard.
+fn dictOf(it: *ztcl.Interp, p: P, item: Value, kind: []const u8, dist: f64, guides: Value, d: ?P, name: ?[]const u8) ztcl.Error!Value {
     const a = it.alloc();
-    const lines = try a.alloc(Value, r.guides.len);
-    for (r.guides, lines) |g, *o| {
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    try words.appendSlice(a, &.{
+        .{ .str = "x" },        .{ .str = try options.formatDouble(a, p[0]) },
+        .{ .str = "y" },        .{ .str = try options.formatDouble(a, p[1]) },
+        .{ .str = "item" },     item,
+        .{ .str = "kind" },     .{ .str = kind },
+        .{ .str = "distance" }, .{ .str = try options.formatDouble(a, dist) },
+        .{ .str = "guides" },   guides,
+    });
+    if (d) |dd| try words.appendSlice(a, &.{ .{ .str = "dx" }, .{ .str = try options.formatDouble(a, dd[0]) }, .{ .str = "dy" }, .{ .str = try options.formatDouble(a, dd[1]) } });
+    if (name) |n| try words.appendSlice(a, &.{ .{ .str = "name" }, .{ .str = n } });
+    return ztcl.value.wrapList(a, words.items);
+}
+
+/// The lines of the feedback as a list of lists of x0 y0 x1 y1.
+fn guideLines(it: *ztcl.Interp, guides: []const smartguide.Guide) ztcl.Error!Value {
+    const a = it.alloc();
+    const lines = try a.alloc(Value, guides.len);
+    for (guides, lines) |g, *o| {
         var four: [4]Value = undefined;
         for (g, &four) |x, *f| f.* = .{ .str = try options.formatDouble(a, x) };
         o.* = try ztcl.value.wrapList(a, try a.dupe(Value, &four));
     }
-    var words: std.ArrayListUnmanaged(Value) = .empty;
-    try words.appendSlice(a, &.{
-        .{ .str = "x" },        .{ .str = try options.formatDouble(a, q[0] + r.d[0]) },
-        .{ .str = "y" },        .{ .str = try options.formatDouble(a, q[1] + r.d[1]) },
-        .{ .str = "item" },     if (r.target) |ti| Value{ .int = ids[ti] } else Value{ .str = "" },
-        .{ .str = "kind" },     .{ .str = @tagName(r.kind) },
-        .{ .str = "distance" }, .{ .str = try options.formatDouble(a, r.dist) },
-        .{ .str = "guides" },   try ztcl.value.wrapList(a, lines),
-    });
-    if (with_d) try words.appendSlice(a, &.{ .{ .str = "dx" }, .{ .str = try options.formatDouble(a, r.d[0]) }, .{ .str = "dy" }, .{ .str = try options.formatDouble(a, r.d[1]) } });
-    return ztcl.value.wrapList(a, words.items);
+    return ztcl.value.wrapList(a, lines);
+}
+
+/// The dictionary of a smart guide.
+fn smartDict(it: *ztcl.Interp, q: P, r: smartguide.Result, who: Owners, with_d: bool) ztcl.Error!Value {
+    var item: Value = .{ .str = "" };
+    var name: ?[]const u8 = null;
+    if (r.target) |ti| {
+        const items = who.ids.len - who.pages;
+        if (ti < items) item = .{ .int = who.ids[ti] } else name = try boardName(it, who.w, who.ids[ti]);
+    }
+    return dictOf(it, .{ q[0] + r.d[0], q[1] + r.d[1] }, item, @tagName(r.kind), r.dist, try guideLines(it, r.guides), if (with_d) r.d else null, name);
+}
+
+/// The owners of the boxes of the smart guides: the ids of the items, and
+/// at the end the indexes of the artboards.
+const Owners = struct { w: *Widget, ids: []const u32, pages: usize };
+
+/// A copy of the name of an artboard, as a script can keep the result.
+fn boardName(it: *ztcl.Interp, w: *Widget, index: u32) ztcl.Error![]const u8 {
+    return try it.alloc().dupe(u8, canvas.dataOf(w).artboards.names()[index]);
 }
 
 fn mapPt(m: ?xform.Mat, p: P) P {
@@ -187,19 +229,11 @@ fn contains(list: []const *ItemT, item: *ItemT) bool {
     return std.mem.indexOfScalar(*ItemT, list, item) != null;
 }
 
-fn candDict(it: *ztcl.Interp, c: snap.Cand, id: u32, d: ?P) ztcl.Error!Value {
-    const a = it.alloc();
-    var words: std.ArrayListUnmanaged(Value) = .empty;
-    try words.appendSlice(a, &.{
-        .{ .str = "x" },        .{ .str = try options.formatDouble(a, c.p[0]) },
-        .{ .str = "y" },        .{ .str = try options.formatDouble(a, c.p[1]) },
-        .{ .str = "item" },     .{ .int = id },
-        .{ .str = "kind" },     .{ .str = @tagName(c.kind) },
-        .{ .str = "distance" }, .{ .str = try options.formatDouble(a, c.dist) },
-        .{ .str = "guides" },   .{ .str = "" },
-    });
-    if (d) |dd| try words.appendSlice(a, &.{ .{ .str = "dx" }, .{ .str = try options.formatDouble(a, dd[0]) }, .{ .str = "dy" }, .{ .str = try options.formatDouble(a, dd[1]) } });
-    return ztcl.value.wrapList(a, words.items);
+/// The dictionary of a point of an item or of an artboard.
+fn candDict(it: *ztcl.Interp, w: *Widget, h: Hit, ids: []const u32, with_d: bool) ztcl.Error!Value {
+    const d: ?P = if (with_d) h.d else null;
+    if (h.c.kind == .artboard) return dictOf(it, h.c.p, .{ .str = "" }, "artboard", h.c.dist, .{ .str = "" }, d, try boardName(it, w, h.c.shape));
+    return dictOf(it, h.c.p, .{ .int = ids[h.c.shape] }, @tagName(h.c.kind), h.c.dist, .{ .str = "" }, d, null);
 }
 
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
@@ -273,9 +307,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     // The points that look for a target: q, or the nine points of a box.
     var sources: std.ArrayListUnmanaged(P) = .empty;
     if (box) |b| {
-        const mx = (b[0] + b[2]) / 2;
-        const my = (b[1] + b[3]) / 2;
-        try sources.appendSlice(a, &.{ .{ b[0], b[1] }, .{ mx, b[1] }, .{ b[2], b[1] }, .{ b[0], my }, .{ mx, my }, .{ b[2], my }, .{ b[0], b[3] }, .{ mx, b[3] }, .{ b[2], b[3] } });
+        try sources.appendSlice(a, &boxPoints(b));
     } else try sources.append(a, q);
     var area: [4]f64 = .{ std.math.inf(f64), std.math.inf(f64), -std.math.inf(f64), -std.math.inf(f64) };
     for (sources.items) |p| area = .{ @min(area[0], p[0] - r), @min(area[1], p[1] - r), @max(area[2], p[0] + r), @max(area[3], p[1] + r) };
@@ -325,6 +357,19 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             try box_ids.append(a, item.id);
         };
     }
+    // The artboards near: their points and their edges, and at the end of
+    // the boxes their boxes for the smart guides.
+    var pages: usize = 0;
+    var boards: std.ArrayListUnmanaged(u32) = .empty;
+    if (targets.contains(.artboard)) for (d.artboards.map.values(), 0..) |*ab, i| {
+        if ((visible and !ab.visible) or !ab.hasBox()) continue;
+        if (touches(ab.box, area)) try boards.append(a, @intCast(i));
+        if (use_smart and touches(ab.box, smart_area)) {
+            try boxes.append(a, ab.box);
+            try box_ids.append(a, @intCast(i));
+            pages += 1;
+        }
+    };
     // The candidates of each source point, with the move from the source.
     var hits: std.ArrayListUnmanaged(Hit) = .empty;
     var cands: std.ArrayListUnmanaged(snap.Cand) = .empty;
@@ -332,6 +377,11 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         cands.clearRetainingCapacity();
         snap.candidates(a, shapes.items, src, r, targets, &cands) catch return error.OutOfMemory;
         for (cands.items) |c| try hits.append(a, .{ .c = c, .d = .{ c.p[0] - src[0], c.p[1] - src[1] } });
+        for (boards.items) |bi| for (boxPoints(d.artboards.map.values()[bi].box)) |p| {
+            const dd: P = .{ p[0] - src[0], p[1] - src[1] };
+            const dist = std.math.hypot(dd[0], dd[1]);
+            if (dist <= r) try hits.append(a, .{ .c = .{ .p = p, .kind = .artboard, .shape = bi, .dist = dist }, .d = dd });
+        };
     }
     const S = struct {
         fn less(_: void, x: Hit, y: Hit) bool {
@@ -340,50 +390,136 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     };
     std.mem.sort(Hit, hits.items, {}, S.less);
     const with_d = box != null;
-    var sg: ?smartguide.Result = if (use_smart) (smartguide.solve(a, boxes.items, .{
+    const query: smartguide.Query = .{
         .q = q,
         .box = box,
         .from = from,
         .r = r,
         .kinds = smart,
         .angles = angles,
-    }) catch return error.OutOfMemory) else null;
+        .pages = pages,
+    };
+    const who: Owners = .{ .w = w, .ids = box_ids.items, .pages = pages };
+    var sg: ?smartguide.Result = if (use_smart) (smartguide.solve(a, boxes.items, query) catch return error.OutOfMemory) else null;
     const grid: ?Hit = if (targets.contains(.grid)) if (d.grid) |g| gridHit(g, sources.items) else null else null;
+    // The guides, and the edges of the artboards.
+    var lines: std.ArrayListUnmanaged(lineguide.Line) = .empty;
+    if (targets.contains(.guide) and !(visible and guide.hidden(w))) for (d.guides.list.items, 0..) |g, i| {
+        var l = g.place.line();
+        l.owner = @intCast(i);
+        try lines.append(a, l);
+    };
+    for (boards.items) |bi| try lines.appendSlice(a, &lineguide.edges(d.artboards.map.values()[bi].box, bi));
+    const line: ?Value = if (lineguide.solve(lines.items, sources.items, r)) |h| try lineDict(it, w, lines.items, sources.items, h, boxes.items, query, grid) else null;
     // A guide on one axis leaves the other axis to the grid.
     if (sg) |*s| if (grid) |gh| for (0..2) |ax| if (!s.axes[ax]) {
         s.d[ax] = gh.d[ax];
     };
-    // The candidates of items other than `nearest` come before a smart
-    // guide, then the grid, and `nearest` last.
+    // The candidates of items other than `nearest` come before a line and
+    // a smart guide, then the grid, and `nearest` last.
     var firm: usize = 0;
     while (firm < hits.items.len and hits.items[firm].c.kind != .nearest) firm += 1;
     if (!all) {
         if (firm > 0) {
             const h = hits.items[0];
-            return candDict(it, h.c, ids.items[h.c.shape], if (with_d) h.d else null);
+            return candDict(it, w, h, ids.items, with_d);
         }
-        if (sg) |s| return smartDict(it, q, s, box_ids.items, with_d);
+        if (line) |v| return v;
+        if (sg) |s| return smartDict(it, q, s, who, with_d);
         if (grid) |h| return gridDict(it, h, with_d);
         if (hits.items.len > 0) {
             const h = hits.items[0];
-            return candDict(it, h.c, ids.items[h.c.shape], if (with_d) h.d else null);
+            return candDict(it, w, h, ids.items, with_d);
         }
         return Value.empty;
     }
     var out: std.ArrayListUnmanaged(Value) = .empty;
     for (hits.items, 0..) |h, i| {
-        if (i == firm) try softer(it, &out, q, sg, grid, box_ids.items, with_d);
-        try out.append(a, try candDict(it, h.c, ids.items[h.c.shape], if (with_d) h.d else null));
+        if (i == firm) try softer(it, &out, q, line, sg, grid, who, with_d);
+        try out.append(a, try candDict(it, w, h, ids.items, with_d));
     }
-    if (firm == hits.items.len) try softer(it, &out, q, sg, grid, box_ids.items, with_d);
+    if (firm == hits.items.len) try softer(it, &out, q, line, sg, grid, who, with_d);
     return ztcl.value.wrapList(a, out.items);
 }
 
 const Hit = struct { c: snap.Cand, d: P };
 
-/// The smart guide and the grid, in that order, for `-all`.
-fn softer(it: *ztcl.Interp, out: *std.ArrayListUnmanaged(Value), q: P, sg: ?smartguide.Result, grid: ?Hit, ids: []const u32, with_d: bool) ztcl.Error!void {
-    if (sg) |s| try out.append(it.alloc(), try smartDict(it, q, s, ids, with_d));
+/// The nine points of a box that snap: the corners, the middles of the
+/// edges, and the center.
+fn boxPoints(b: [4]f64) [9]P {
+    const mx = (b[0] + b[2]) / 2;
+    const my = (b[1] + b[3]) / 2;
+    return .{ .{ b[0], b[1] }, .{ mx, b[1] }, .{ b[2], b[1] }, .{ b[0], my }, .{ mx, my }, .{ b[2], my }, .{ b[0], b[3] }, .{ mx, b[3] }, .{ b[2], b[3] } };
+}
+
+fn touches(b: [4]f64, area: [4]f64) bool {
+    return b[0] <= area[2] and b[2] >= area[0] and b[1] <= area[3] and b[3] >= area[1];
+}
+
+/// The line of an edge of an artboard for the feedback, in the form of a
+/// smart guide: through the edge and the moved point or box `now`. Null
+/// for a guide, which is a line of its own.
+fn edgeLine(l: lineguide.Line, now: [4]f64) ?smartguide.Guide {
+    const s = l.seg orelse return null;
+    const free: usize = l.free orelse return null;
+    return smartguide.across(1 - free, l.p[1 - free], @min(s[0], now[free]), @max(s[1], now[free + 2]));
+}
+
+/// The dictionary of a snap to a guide or to an edge of an artboard. A line
+/// along one axis leaves the other axis to the nearest line on that axis,
+/// then to the smart guides of `query`, then to the grid. No move goes past
+/// the end of an edge.
+fn lineDict(it: *ztcl.Interp, w: *Widget, lines: []const lineguide.Line, sources: []const P, h: lineguide.Hit, boxes: []const [4]f64, query: smartguide.Query, grid: ?Hit) ztcl.Error!Value {
+    const a = it.alloc();
+    const l = lines[h.line];
+    var p = h.p;
+    var d = h.d;
+    var other = h.other;
+    var smart: []const smartguide.Guide = &.{};
+    if (other == null) if (l.free) |free| {
+        const ax: usize = free;
+        if (lineguide.second(lines, sources, h, query.r)) |s| {
+            other = s.line;
+            p[ax] = s.to;
+            d[ax] += s.move;
+        } else {
+            var more: ?f64 = null;
+            // The query after the move to the line, on the free axis only.
+            var qr = query;
+            qr.q = .{ query.q[0] + d[0], query.q[1] + d[1] };
+            if (query.box) |b| qr.box = .{ b[0] + d[0], b[1] + d[1], b[2] + d[0], b[3] + d[1] };
+            qr.axes = .{ ax == 0, ax == 1 };
+            if (smartguide.solve(a, boxes, qr) catch return error.OutOfMemory) |s| if (l.holds(moved(p, ax, s.d[ax]))) {
+                more = s.d[ax];
+                smart = s.guides;
+            };
+            if (more == null) if (grid) |g| if (l.holds(moved(p, ax, g.d[ax]))) {
+                more = g.d[ax];
+            };
+            p = moved(p, ax, more orelse 0);
+            d = moved(d, ax, more orelse 0);
+        }
+    };
+    const now: [4]f64 = if (query.box) |b| .{ b[0] + d[0], b[1] + d[1], b[2] + d[0], b[3] + d[1] } else .{ p[0], p[1], p[0], p[1] };
+    var guides: std.ArrayListUnmanaged(smartguide.Guide) = .empty;
+    if (edgeLine(l, now)) |g| try guides.append(a, g);
+    if (other) |i| if (edgeLine(lines[i], now)) |g| try guides.append(a, g);
+    try guides.appendSlice(a, smart);
+    const name = if (l.board) try boardName(it, w, l.owner) else try guide.nameOf(a, canvas.dataOf(w).guides.list.items[l.owner]);
+    return dictOf(it, p, .{ .str = "" }, if (l.board) "artboard" else "guide", std.math.hypot(d[0], d[1]), try guideLines(it, guides.items), if (query.box != null) d else null, name);
+}
+
+/// The point after a move along one axis.
+fn moved(p: P, ax: usize, by: f64) P {
+    var out = p;
+    out[ax] += by;
+    return out;
+}
+
+/// The line, the smart guide, and the grid, in that order, for `-all`.
+fn softer(it: *ztcl.Interp, out: *std.ArrayListUnmanaged(Value), q: P, line: ?Value, sg: ?smartguide.Result, grid: ?Hit, who: Owners, with_d: bool) ztcl.Error!void {
+    if (line) |v| try out.append(it.alloc(), v);
+    if (sg) |s| try out.append(it.alloc(), try smartDict(it, q, s, who, with_d));
     if (grid) |h| try out.append(it.alloc(), try gridDict(it, h, with_d));
 }
 
@@ -401,16 +537,5 @@ fn gridHit(g: [4]f64, sources: []const P) ?Hit {
 }
 
 fn gridDict(it: *ztcl.Interp, h: Hit, with_d: bool) ztcl.Error!Value {
-    const a = it.alloc();
-    var words: std.ArrayListUnmanaged(Value) = .empty;
-    try words.appendSlice(a, &.{
-        .{ .str = "x" },        .{ .str = try options.formatDouble(a, h.c.p[0]) },
-        .{ .str = "y" },        .{ .str = try options.formatDouble(a, h.c.p[1]) },
-        .{ .str = "item" },     .{ .str = "" },
-        .{ .str = "kind" },     .{ .str = "grid" },
-        .{ .str = "distance" }, .{ .str = try options.formatDouble(a, h.c.dist) },
-        .{ .str = "guides" },   .{ .str = "" },
-    });
-    if (with_d) try words.appendSlice(a, &.{ .{ .str = "dx" }, .{ .str = try options.formatDouble(a, h.d[0]) }, .{ .str = "dy" }, .{ .str = try options.formatDouble(a, h.d[1]) } });
-    return ztcl.value.wrapList(a, words.items);
+    return dictOf(it, h.c.p, .{ .str = "" }, "grid", h.c.dist, .{ .str = "" }, if (with_d) h.d else null, null);
 }

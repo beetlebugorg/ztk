@@ -267,6 +267,22 @@ pub const CanvasArtboard = struct {
     fill: ?[]const u8 = null,
     visible: ?bool = null,
 };
+/// A guide of a canvas (`guide create`): at an x, at a y, or at an angle in
+/// degrees counterclockwise through the point "X Y".
+pub const CanvasGuide = struct {
+    x: ?f64 = null,
+    y: ?f64 = null,
+    angle: ?f64 = null,
+    through: ?[]const u8 = null,
+};
+/// The new place of a guide of a canvas (`guide configure`).
+pub const CanvasSetGuide = struct {
+    name: []const u8,
+    x: ?f64 = null,
+    y: ?f64 = null,
+    angle: ?f64 = null,
+    through: ?[]const u8 = null,
+};
 /// A picture of the drawing API drawn into a photo (`ztk::draw render`).
 pub const DrawRender = struct { name: []const u8, photo: []const u8, width: i32, height: i32, scale: ?i32 = null };
 /// A picture of the drawing API and the size of its page.

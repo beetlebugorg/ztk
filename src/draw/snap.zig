@@ -25,8 +25,9 @@ const pathdata = @import("pathdata.zig");
 const P = pathdata.P;
 
 /// `grid` is the nearest point of the grid of the canvas (`-grid`): the
-/// caller adds it, as no shape has it.
-pub const Kind = enum { point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, grid };
+/// caller adds it, as no shape has it. The caller also adds `guide`, a
+/// guide of the canvas, and `artboard`, a point or an edge of an artboard.
+pub const Kind = enum { point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, grid, guide, artboard };
 
 pub const Targets = std.EnumSet(Kind);
 
