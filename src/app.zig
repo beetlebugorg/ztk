@@ -2395,7 +2395,7 @@ pub const App = struct {
         }
         var on = app.shownTop(top) orelse return false;
         const now = app.platform.nowUs();
-        const opt_running = @import("animate.zig").tick(app, now);
+        const opt_running = @import("animate.zig").tick(app, top, now);
         // The timed answers of the on-screen keyboard: key repeat and
         // the end of the popup of a release.
         @import("osk/keyboard.zig").tick(app, top, now);

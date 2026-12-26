@@ -678,3 +678,38 @@ test "ztk::animate next: an update inside of a script leaves the frame outside a
     // a next frame, and the last call runs in it.
     try t.expectEqualStrings("{A2000 B2001 C2001} {}", try h.eval("list $got [ztk::animate info]"));
 }
+
+test "ztk::animate next: with more than one window a script that asks again runs one time for each round of frames" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    // Each toplevel has a frame of its own. On a clock that runs, the frame of
+    // the second window ran the call that the script made in the frame of the
+    // first one, so a motion had two steps for each picture with two windows.
+    for ([_]usize{ 1, 3 }) |more| {
+        for (0..more) |k| {
+            const make = try std.fmt.allocPrint(t.allocator, "toplevel .t{d}{d}", .{ more, k });
+            defer t.allocator.free(make);
+            _ = try h.eval(make);
+        }
+        _ = try h.eval("update; set n 0; proc step {ms} { incr ::n; ztk::animate next step }");
+        h.head.clock_runs = true;
+        defer h.head.clock_runs = null;
+        _ = try h.eval("set id [ztk::animate next step]");
+        for (0..10) |_| _ = h.app.frameAll();
+        try t.expectEqualStrings("10", try h.eval("set n"));
+        // The toplevel of the frame that asked goes away: the next frame of
+        // another one runs the call, and it does not wait with no end.
+        _ = try h.eval("ztk::animate cancel [lindex [ztk::animate info] 0]; set n 0; ztk::animate next step");
+        _ = try h.app.frame(h.app.tops.items[0]);
+        try t.expectEqualStrings("1", try h.eval("set n"));
+        _ = try h.app.frame(h.app.root.?);
+        try t.expectEqualStrings("1", try h.eval("set n"));
+        _ = try h.eval("ztk::animate cancel [lindex [ztk::animate info] 0]; proc step {ms} { incr ::n }; ztk::animate next {ztk::animate next step; list}");
+        _ = try h.app.frame(h.app.tops.items[0]);
+        _ = try h.eval("foreach w [winfo children .] { destroy $w }");
+        _ = try h.app.frame(h.app.root.?);
+        try t.expectEqualStrings("2", try h.eval("set n"));
+        try t.expectEqualStrings("", try h.eval("ztk::animate info"));
+    }
+}
