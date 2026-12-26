@@ -1317,7 +1317,7 @@ fn mainHost(init: std.process.Init) !void {
     else if (top_mode)
         top_script
     else if (web_check_ms) |ms|
-        try webCheckDriver(arena, path, ms)
+        try webCheckDriver(arena, try sourceAll(&it, arena, app_before, path), ms)
     else if (own_app != null or run_payload != null)
         try sourceAll(&it, arena, app_before, path)
     else if (source_encoding) |e|
@@ -1934,10 +1934,12 @@ fn attachConsole() void {
 }
 
 /// The script of `--web-check-run`: it removes the commands of the files
-/// and the channels that the web build does not have, sources the main
-/// script of the app, and writes each error, also of a binding or a timer, with its
+/// and the channels that the web build does not have, sources the scripts
+/// of the app (the loader of its extensions first, then the main script),
+/// and writes each error, also of a binding or a timer, with its
 /// stack after the mark of a record, then ends the run after `ms`.
-fn webCheckDriver(a: std.mem.Allocator, main_script: []const u8, ms: u32) ![]const u8 {
+/// `sources` is the text of `sourceAll`.
+fn webCheckDriver(a: std.mem.Allocator, sources: []const u8, ms: u32) ![]const u8 {
     return std.fmt.allocPrint(a,
         \\proc ::ztk_webcheck_report {{info}} {{ puts stderr "\x1eztk-webcheck\n$info" }}
         \\interp bgerror {{}} [list apply {{{{msg opts}} {{
@@ -1952,11 +1954,13 @@ fn webCheckDriver(a: std.mem.Allocator, main_script: []const u8, ms: u32) ![]con
         \\    catch {{rename $c {{}}}}
         \\}}
         \\after {d} {{exit 0}}
-        \\if {{[catch {{source {{{s}}}}} msg opts]}} {{
+        \\if {{[catch {{
+        \\{s}
+        \\}} msg opts]}} {{
         \\    ::ztk_webcheck_report [dict get $opts -errorinfo]
         \\    exit 0
         \\}}
-    , .{ ms, main_script });
+    , .{ ms, sources });
 }
 
 /// Prints the error report of the main script (`errreport.zig`): the
