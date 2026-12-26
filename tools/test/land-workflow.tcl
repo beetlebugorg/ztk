@@ -126,7 +126,7 @@ proc greenOnMain {names} {
     foreach n $names {append text "$n ok\n"}
     wfile $::state/main-[mainSha].tsv $text
 }
-set core {build unit repo cli cli-doc refcheck commands api-index api-parity}
+set core {build unit repo bloat cli cli-doc refcheck commands api-index api-parity}
 
 # 1. The fast path: the branch is on main. The lander moves main forward to
 # the tip. No merge commit: main becomes the tip, with its own author and
@@ -174,7 +174,7 @@ check "deep: it lands" [onMain build.zig] 1
 # A quiet file selects no area: the checks that always run.
 branch land/e-quiet [list docs/dev/note.md "# note\n"]
 lassign [land -full -watch -once] rc out
-check "quiet: build, unit, repo" [runs $out] {{full {build unit repo}}}
+check "quiet: build, unit, repo, bloat" [runs $out] {{full {build unit repo bloat}}}
 check "quiet: it lands" [onMain docs/dev/note.md] 1
 # A deep file runs the full checks even with no -full, then fast-forwards.
 branch land/f-deepfast [list build.zig "// deepfast\n"]
@@ -539,7 +539,7 @@ foreach p $parts {
     lassign [land -full -watch -once -handoff $h -part $p] rc out
     lappend ran {*}[lindex [runs $out] 0 1]
 }
-check "parts, quiet: only the first has checks" $ran {build unit repo}
+check "parts, quiet: only the first has checks" $ran {build unit repo bloat}
 lassign [land -publish $h] rc out
 check "parts, quiet: it lands" [mainSha] $tip
 
