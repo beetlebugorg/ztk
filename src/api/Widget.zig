@@ -928,6 +928,35 @@ pub fn canvasArtboardCreate(w: Widget, opts: types.CanvasArtboard) Error!void {
 pub fn canvasSetArtboard(w: Widget, opts: types.CanvasArtboard) Error!void {
     return w.run(calls.canvas_set_artboard, opts);
 }
+/// Makes a guide of a canvas and gives its name (`guide create`).
+pub fn canvasGuideCreate(w: Widget, opts: types.CanvasGuide) Error![]const u8 {
+    return w.run(calls.canvas_guide_create, opts);
+}
+/// Moves a guide of a canvas (`guide configure`).
+pub fn canvasSetGuide(w: Widget, opts: types.CanvasSetGuide) Error!void {
+    return w.run(calls.canvas_set_guide, opts);
+}
+/// Deletes a guide of a canvas (`guide delete`).
+pub fn canvasGuideDelete(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.canvas_guide_delete, .{ .name = name });
+}
+/// The names of the guides of a canvas, as a Tcl list (`guide names`).
+pub fn canvasGuideNames(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_guide_names, .{});
+}
+/// Names the layer with `-space screen` that the guides of a canvas draw
+/// in, or none for an empty name (`guide layer`).
+pub fn canvasSetGuideLayer(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.canvas_set_guide_layer, .{ .name = name });
+}
+/// Deletes an artboard of a canvas (`artboard delete`).
+pub fn canvasArtboardDelete(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.canvas_artboard_delete, .{ .name = name });
+}
+/// The names of the artboards of a canvas, as a Tcl list (`artboard names`).
+pub fn canvasArtboardNames(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_artboard_names, .{});
+}
 
 /// Calls a function of the page of a web view, such as "app.update", and
 /// gives its result to the command (`call`).

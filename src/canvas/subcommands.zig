@@ -79,6 +79,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "view")) return try @import("viewcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "history")) return try @import("history.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "artboard")) return try @import("artboard.zig").command(w, it, args);
+    if (std.mem.eql(u8, sub, "guide")) return try @import("guide.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "layer")) return try @import("layers.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "changes")) return try @import("changes.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "postscript")) return try @import("postscript.zig").command(w, it, args);

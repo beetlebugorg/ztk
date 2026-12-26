@@ -63,6 +63,7 @@ const bitmapName = @import("extent.zig").bitmapName;
 const colorsOf = @import("painter.zig").colorsOf;
 const dropAnims = @import("anims.zig").dropAnims;
 pub const effState = @import("search.zig").effState;
+const guide = @import("guide.zig");
 const layers_mod = @import("layers.zig");
 const findBitmap = @import("create.zig").findBitmap;
 const findItemAnim = @import("anims.zig").findItemAnim;
@@ -495,6 +496,8 @@ pub const Data = struct {
     paints: std.StringArrayHashMapUnmanaged(*paints_mod.Paint) = .empty,
     /// The artboards, which draw under the items (`artboard.zig`).
     artboards: @import("artboard.zig").Set = .{},
+    /// The guides, which are targets of `snap` (`guide.zig`).
+    guides: guide.Set = .{},
     /// Counts up at each change of a paint, so the cached paint of a shape
     /// with paint layers is made again.
     paint_epoch: u32 = 0,
@@ -686,6 +689,7 @@ pub fn deinit(w: *Widget) void {
     d.store.deinit(gpa);
     d.coords.deinit(gpa);
     d.artboards.deinit(gpa);
+    d.guides.deinit(gpa);
     d.arc_chords.deinit(gpa);
     d.styles.deinit(gpa);
     d.tagsets.deinit(gpa);
@@ -991,11 +995,18 @@ fn paintScreen(w: *Widget, b: *scene.Builder, fg: geom.Color, clip: [4]f32) !voi
     if (!layers_mod.anyScreen(w)) return;
     const d = dataOf(w);
     var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = @floatFromInt(b.off.x), .oy = @floatFromInt(b.off.y), .s = b.scale, .clip = clip }, .fg = fg, .gpa = w.app.gpa };
+    // The guides draw at the bottom of their layer.
+    var guides = guide.paintLayer(w);
     var oi = d.order.iterator();
     while (oi.next()) |item| {
         if (!layers_mod.onScreen(w, item) or effState(w, item) == .hidden) continue;
+        if (guides) |id| if (layers_mod.rankOf(w, item.pos.layer) >= layers_mod.rankOf(w, id)) {
+            try guide.draw(w, &pt);
+            guides = null;
+        };
         try pt.item(item);
     }
+    if (guides != null) try guide.draw(w, &pt);
 }
 
 fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {

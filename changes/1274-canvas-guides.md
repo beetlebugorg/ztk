@@ -1,0 +1,2 @@
+<!-- area: Canvas -->
+- **`CANVAS guide` makes guides, and `CANVAS snap` snaps to them and to the artboards** (ztk#1274): a guide is a line at an x, at a y, or at an angle through a point. The targets `guide` and `artboard` of `snap` are on by default, and a guide on one axis leaves the other axis to the smart guides or to `-grid`. `guide layer NAME` draws the guides as thin lines in a layer with `-space screen`.
