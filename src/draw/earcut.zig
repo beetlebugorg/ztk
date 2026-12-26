@@ -17,9 +17,9 @@
 //!
 //! Two deliberate departures, both about size rather than behaviour:
 //!
-//!   - findHoleBridge scans the whole ring instead of earcut's block-bbox
-//!     index. That index is a speed optimization whose own comments note it
-//!     can pick a different (equally valid) bridge.
+//!   - findHoleBridge keeps the order of the original ring walk. Bounds
+//!     on runs of edges skip only runs that cannot supply a candidate.
+//!     Picking another valid bridge can change the triangles.
 //!   - indexCurve sorts an array with std.sort rather than merge-sorting the
 //!     linked list in place, and there is no radix path.
 //!
@@ -41,7 +41,8 @@ const Node = struct {
     y: f64,
     prev: u32 = nil,
     next: u32 = nil,
-    /// z-order curve value, or the ring-order sentinel before indexCurve.
+    /// Run number plus one during hole elimination. The z-order value
+    /// after indexCurve, which visits every surviving vertex.
     z: u32 = 0,
     prevz: u32 = nil,
     nextz: u32 = nil,
@@ -88,6 +89,10 @@ pub const Tess = struct {
     nodes: std.ArrayListUnmanaged(Node) = .empty,
     scratch: std.ArrayListUnmanaged(u32) = .empty,
     gpa: Allocator,
+    // During the two bridge searches only, bounds on consecutive edges.
+    spans: []Span = &.{},
+    radix: std.ArrayListUnmanaged(u32) = .empty,
+
     /// Spent by the recovery stages only, and reset per `run`.
     recovery_work: u64 = 0,
 
@@ -98,6 +103,7 @@ pub const Tess = struct {
     pub fn deinit(self: *Tess) void {
         self.nodes.deinit(self.gpa);
         self.scratch.deinit(self.gpa);
+        self.radix.deinit(self.gpa);
     }
 
     fn n(self: *Tess, i: u32) *Node {
@@ -119,6 +125,12 @@ pub const Tess = struct {
         const has_holes = hole_starts.len > 0;
         const outer_len: usize = if (has_holes) @as(usize, hole_starts[0]) * dim else coords.len;
 
+        if (coords.len >= 160) {
+            const npts = coords.len / 2 + hole_starts.len * 2;
+            try self.nodes.ensureTotalCapacityPrecise(self.gpa, npts);
+            try self.scratch.ensureTotalCapacityPrecise(self.gpa, npts);
+            if (out.items.len == 0) try out.ensureTotalCapacityPrecise(self.gpa, (npts - 2) * 3);
+        }
         var outer = try self.linkedList(coords, 0, outer_len, true);
         if (outer == nil or self.n(outer).next == self.n(outer).prev) return;
 
@@ -172,6 +184,7 @@ pub const Tess = struct {
     fn removeNode(self: *Tess, p: u32) void {
         const nx = self.n(p).next;
         const pv = self.n(p).prev;
+        self.invalidate(pv);
         self.n(nx).prev = pv;
         self.n(pv).next = nx;
         if (self.n(p).prevz != nil) self.n(self.n(p).prevz).nextz = self.n(p).nextz;
@@ -266,7 +279,7 @@ pub const Tess = struct {
             const next = self.n(ear).next;
 
             const is_ear = if (inv_size != 0)
-                self.isEarHashed(ear, min_x, min_y, inv_size)
+                self.isEarHashed(ear)
             else
                 self.isEar(ear);
 
@@ -333,7 +346,7 @@ pub const Tess = struct {
         return true;
     }
 
-    fn isEarHashed(self: *Tess, ear: u32, min_x: f64, min_y: f64, inv_size: f64) bool {
+    fn isEarHashed(self: *Tess, ear: u32) bool {
         const a = self.n(ear).prev;
         const b = ear;
         const c = self.n(ear).next;
@@ -350,8 +363,15 @@ pub const Tess = struct {
         const x1 = @max(ax, @max(bx, cx));
         const y1 = @max(ay, @max(by, cy));
 
-        const min_z = zOrder(x0, y0, min_x, min_y, inv_size);
-        const max_z = zOrder(x1, y1, min_x, min_y, inv_size);
+        // Each coordinate keeps its order when its bits are interleaved.
+        // Compose the two corners directly from the three Morton codes.
+        const za = self.n(a).z;
+        const zb = self.n(b).z;
+        const zc = self.n(c).z;
+        const x_mask: u32 = 0x55555555;
+        const y_mask = ~x_mask;
+        const min_z = @min(za & x_mask, zb & x_mask, zc & x_mask) | @min(za & y_mask, zb & y_mask, zc & y_mask);
+        const max_z = @max(za & x_mask, zb & x_mask, zc & x_mask) | @max(za & y_mask, zb & y_mask, zc & y_mask);
 
         // Only the nodes whose z falls in the triangle's z range can be
         // inside it, so walk outward from the ear in both directions.
@@ -393,8 +413,9 @@ pub const Tess = struct {
         if (p == a or p == c) return false;
         const px = self.n(p).x;
         const py = self.n(p).y;
-        return px >= x0 and px <= x1 and py >= y0 and py <= y1 and
-            !(ax == px and ay == py) and
+        const V = @Vector(4, f64);
+        if (!@reduce(.And, V{ px, py, -px, -py } >= V{ x0, y0, -x1, -y1 })) return false;
+        return !(ax == px and ay == py) and
             pointInTriangle(ax, ay, bx, by, cx, cy, px, py) and
             self.area(self.n(p).prev, p, self.n(p).next) >= 0;
     }
@@ -479,8 +500,74 @@ pub const Tess = struct {
         const queue = self.scratch.items;
         std.mem.sort(u32, queue, self, cmpLeftmost);
 
-        for (queue) |q| outer = try self.eliminateHole(q, outer);
+        // Rebuild after a batch of joins. A splice changes the next
+        // link of only a few vertices. Discard those runs immediately.
+        if (queue.len >= 8 and self.nodes.items.len >= 256) {
+            const count = self.nodes.items.len + 2 * queue.len;
+            self.spans = try self.gpa.alloc(Span, (count + Span.size - 1) / Span.size);
+            defer {
+                self.gpa.free(self.spans);
+                self.spans = &.{};
+            }
+            for (queue, 0..) |q, i| {
+                if (i % 24 == 0) self.boundRing(outer);
+                outer = try self.eliminateHole(q, outer);
+            }
+        } else for (queue) |q| {
+            outer = try self.eliminateHole(q, outer);
+        }
         return outer;
+    }
+
+    const Span = struct {
+        const size = 32;
+        first: u32,
+        end: u32,
+        min_y: f64,
+        max_y: f64,
+        min_x: f64,
+        max_x: f64,
+    };
+
+    fn invalidate(self: *Tess, p: u32) void {
+        if (self.spans.len == 0) return;
+        const id = self.n(p).z;
+        if (id != 0) self.spans[id - 1].first = nil;
+    }
+
+    fn boundRing(self: *Tess, outer: u32) void {
+        var p = outer;
+        for (self.spans, 1..) |*span, id| {
+            const first = self.n(p);
+            span.* = .{ .first = p, .end = undefined, .min_x = first.x, .max_x = first.x, .min_y = first.y, .max_y = first.y };
+            for (0..Span.size) |_| {
+                self.n(p).z = @intCast(id);
+                p = self.n(p).next;
+                const pt = self.n(p);
+                span.min_x = @min(span.min_x, pt.x);
+                span.max_x = @max(span.max_x, pt.x);
+                span.min_y = @min(span.min_y, pt.y);
+                span.max_y = @max(span.max_y, pt.y);
+                if (p == outer) break;
+            }
+            span.end = p;
+            if (p == outer) return;
+        }
+        unreachable;
+    }
+
+    // Both endpoints of every edge, including the last, are in the box.
+    // Stop at the current outer vertex even when it falls inside a run.
+    inline fn bypass(self: *Tess, p: u32, outer: u32, comptime ray: bool, lo: f64, hi: f64) ?u32 {
+        if (self.spans.len == 0) return null;
+        const id = self.n(p).z;
+        if (id == 0) return null;
+        const span = &self.spans[id - 1];
+        if (span.first != p) return null;
+        if (ray) {
+            if (lo >= span.min_y and lo <= span.max_y) return null;
+        } else if (hi > span.min_x and lo <= span.max_x) return null;
+        return if (p != outer and id == self.n(outer).z) outer else span.end;
     }
 
     fn cmpLeftmost(self: *Tess, a: u32, b: u32) bool {
@@ -516,6 +603,11 @@ pub const Tess = struct {
         if (self.equals(hole, p)) return p;
 
         while (true) {
+            if (self.bypass(p, outer, true, hy, hy)) |next| {
+                if (next == outer) break;
+                p = next;
+                continue;
+            }
             const nx = self.n(p).next;
             if (self.equals(hole, nx)) return nx;
             if (hy <= self.n(p).y and hy >= self.n(nx).y and self.n(nx).y != self.n(p).y) {
@@ -540,6 +632,11 @@ pub const Tess = struct {
 
         p = outer;
         while (true) {
+            if (self.bypass(p, outer, false, mx, hx)) |next| {
+                if (next == outer) break;
+                p = next;
+                continue;
+            }
             const px = self.n(p).x;
             const py = self.n(p).y;
             if (hx >= px and px >= mx and hx != px and
@@ -590,7 +687,9 @@ pub const Tess = struct {
         // again on every split. Charge it, or the budget misses the cost it
         // most needs to bound.
         self.recovery_work += @as(u64, arr.len) * (std.math.log2_int_ceil(usize, @max(2, arr.len)) + 1);
-        std.mem.sort(u32, arr, self, cmpZ);
+        if (arr.len >= 512) {
+            try self.sortMorton(arr);
+        } else std.mem.sort(u32, arr, self, cmpZ);
 
         var prev: u32 = nil;
         for (arr) |node| {
@@ -599,6 +698,33 @@ pub const Tess = struct {
             prev = node;
         }
         if (prev != nil) self.n(prev).nextz = nil;
+    }
+
+    // Four stable byte passes preserve the traversal order of equal
+    // codes. Keep the histogram out of the recursive ear clipping frame.
+    noinline fn sortMorton(self: *Tess, arr: []u32) Allocator.Error!void {
+        try self.radix.resize(self.gpa, arr.len);
+        const scratch = self.radix.items;
+        var counts: [4][256]u32 = @splat(@splat(0));
+        for (arr) |id| {
+            const z = self.n(id).z;
+            inline for (0..4) |j| counts[j][(z >> (8 * j)) & 255] += 1;
+        }
+        inline for (0..4) |j| {
+            var sum: u32 = 0;
+            for (&counts[j]) |*count| {
+                const size = count.*;
+                count.* = sum;
+                sum += size;
+            }
+            const src = if (j % 2 == 0) arr else scratch;
+            const dst = if (j % 2 == 0) scratch else arr;
+            for (src) |id| {
+                const bucket = (self.n(id).z >> (8 * j)) & 255;
+                dst[counts[j][bucket]] = id;
+                counts[j][bucket] += 1;
+            }
+        }
     }
 
     fn cmpZ(self: *Tess, a: u32, b: u32) bool {
@@ -713,6 +839,8 @@ pub const Tess = struct {
         const an = self.n(a).next;
         const bp = self.n(b).prev;
 
+        self.invalidate(a);
+        self.invalidate(bp);
         self.n(a).next = b;
         self.n(b).prev = a;
         self.n(a2).next = an;
@@ -922,4 +1050,53 @@ test "run: the budget leaves well-formed geometry alone" {
     // it without coming near the budget.
     try std.testing.expectEqual(@as(usize, n - 2), tris.items.len / 3);
     try std.testing.expect(tess.recovery_work < max_recovery_work);
+}
+
+test "run: joining many holes preserves area and leaves the pool ready for another ring" {
+    var t = Tess.init(testing.allocator);
+    defer t.deinit();
+    var out: std.ArrayList(u32) = .empty;
+    defer out.deinit(testing.allocator);
+    // 81 holes, a few closed by an extra point, with alternate winding.
+    // Several joins share the same height. Their bridges change prior runs.
+    var coords: std.ArrayList(f64) = .empty;
+    defer coords.deinit(testing.allocator);
+    try coords.appendSlice(testing.allocator, &.{ 0, 0, 100, 0, 100, 100, 0, 100 });
+    var holes: [81]u32 = undefined;
+    for (&holes, 0..) |*start, i| {
+        const x: f64 = @floatFromInt(5 + 10 * (i % 9));
+        const y: f64 = @floatFromInt(5 + 10 * (i / 9));
+        start.* = @intCast(coords.items.len / 2);
+        const side = if (i % 2 == 0) [8]f64{ x, y, x + 3, y, x + 3, y + 4, x, y + 4 } else [8]f64{ x, y, x, y + 4, x + 3, y + 4, x + 3, y };
+        try coords.appendSlice(testing.allocator, &side);
+        if (i % 3 == 0) try coords.appendSlice(testing.allocator, &.{ x, y });
+    }
+    try t.run(coords.items, &holes, &out);
+    try testing.expectApproxEqAbs(@as(f64, 10000 - 81 * 12), triArea(coords.items, out.items), 1e-9);
+    try testing.expectEqual(0, t.spans.len);
+    out.clearRetainingCapacity();
+    try t.run(coords.items[0..8], &.{}, &out);
+    try testing.expectApproxEqAbs(@as(f64, 10000), triArea(coords.items, out.items), 1e-9);
+}
+
+test "Morton sort is stable over equal codes and all four bytes" {
+    const t = std.testing;
+    var tess = Tess.init(t.allocator);
+    defer tess.deinit();
+    var ids: [1025]u32 = undefined;
+    for (&ids, 0..) |*id, j| {
+        id.* = try tess.createNode(@intCast(j), 0, 0);
+        const value: u32 = @intCast(j % 193);
+        tess.n(id.*).z = (value *% 0x2472289) & 0x3fffffff;
+    }
+    var reference = ids;
+    std.mem.sort(u32, &reference, &tess, Tess.cmpZ);
+    try tess.sortMorton(&ids);
+    try t.expectEqualSlices(u32, &reference, &ids);
+    // The shorter following contour uses the same workspace.
+    std.mem.reverse(u32, ids[0..512]);
+    @memcpy(reference[0..512], ids[0..512]);
+    std.mem.sort(u32, reference[0..512], &tess, Tess.cmpZ);
+    try tess.sortMorton(ids[0..512]);
+    try t.expectEqualSlices(u32, &reference, &ids);
 }

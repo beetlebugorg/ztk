@@ -670,6 +670,33 @@ pub const Painter = struct {
         try p.fillShape(&s, c, col.outline_mask);
     }
 
+    /// A solid even-odd path goes straight to the ring triangulator.
+    /// Use the same f32 device points as a Shape, including the rounding
+    /// before the triangulator sees them. A short contour makes no fill.
+    fn solidRings(p: *Painter, f: pathdata.Flat, m: xform.Mat, color: geom.Color) !void {
+        const pts = try p.gpa.alloc(pathdata.P, f.all.len);
+        defer p.gpa.free(pts);
+        const rings = try p.gpa.alloc([]const pathdata.P, f.subs.len);
+        defer p.gpa.free(rings);
+        var count: usize = 0;
+        var start: usize = 0;
+        for (f.subs) |s| {
+            if (s.pts.len < 3) continue;
+            const ring = pts[start..][0..s.pts.len];
+            for (s.pts, ring) |q, *d| {
+                const g = xform.apply(m, q[0], q[1]);
+                d.* = .{ p.xf.x(g[0]), p.xf.y(g[1]) };
+            }
+            rings[count] = ring;
+            count += 1;
+            start += ring.len;
+        }
+        var mesh: draw.Mesh = .{};
+        defer mesh.deinit(p.gpa);
+        try draw.fillRings(p.gpa, rings[0..count], &mesh);
+        try p.b.meshDevice(&mesh, colorF(color), 1, 0, p.xf.clip);
+    }
+
     /// A shape with a transform (ztk#1241), and a path item (ztk#1252):
     /// its subpaths in item space (`pathitem.segsOf`), flattened at a
     /// quarter of a device pixel, each point mapped by the matrix and
@@ -679,23 +706,28 @@ pub const Painter = struct {
     fn vector(p: *Painter, it: *ItemT, col: Colors, m: xform.Mat) !void {
         const a = &it.style.attr;
         const k = xform.scaleOf(m) * p.xf.s;
-        const segs = (try pathitem.segsOf(p.gpa, it)) orelse return;
-        defer p.gpa.free(segs);
-        var f = try pathdata.flatten(p.gpa, segs, 0.25 / @max(k, 1e-6));
+        const tol = 0.25 / @max(k, 1e-6);
+        var f = if (it.type == .path) try pathitem.flat(p.gpa, it, tol) else blk: {
+            const segs = (try pathitem.segsOf(p.gpa, it)) orelse return;
+            defer p.gpa.free(segs);
+            break :blk try pathdata.flatten(p.gpa, segs, tol);
+        };
         defer f.deinit(p.gpa);
-        var dev: std.ArrayListUnmanaged(path.Pt) = .empty;
-        defer dev.deinit(p.gpa);
-        for (f.all) |q| {
+        if (it.type == .path and a.fill_rule == .evenodd and a.fills.len == 0 and a.strokes.len == 0 and
+            col.fill != null and col.fill_mask == null and col.outline == null)
+            return p.solidRings(f, m, col.fill.?);
+        const dev = try p.gpa.alloc(path.Pt, f.all.len);
+        defer p.gpa.free(dev);
+        for (f.all, dev) |q, *d| {
             const g = xform.apply(m, q[0], q[1]);
-            try dev.append(p.gpa, .{ .x = p.xf.x(g[0]), .y = p.xf.y(g[1]) });
+            d.* = .{ .x = p.xf.x(g[0]), .y = p.xf.y(g[1]) };
         }
-        // The device points of each subpath.
         const Sub = struct { pts: []const path.Pt, closed: bool };
-        var subs: std.ArrayListUnmanaged(Sub) = .empty;
-        defer subs.deinit(p.gpa);
+        const subs = try p.gpa.alloc(Sub, f.subs.len);
+        defer p.gpa.free(subs);
         var at: usize = 0;
-        for (f.subs) |s| {
-            try subs.append(p.gpa, .{ .pts = dev.items[at .. at + s.pts.len], .closed = s.closed });
+        for (f.subs, subs) |s, *sub| {
+            sub.* = .{ .pts = dev[at .. at + s.pts.len], .closed = s.closed };
             at += s.pts.len;
         }
         var sc = col;
@@ -704,7 +736,7 @@ pub const Painter = struct {
             // A line strokes with its fill color.
             sc.outline = col.fill;
             sc.outline_mask = col.fill_mask;
-            for (subs.items) |s| try p.stroke(s.pts, sc, a.cap, a.join, false);
+            for (subs) |s| try p.stroke(s.pts, sc, a.cap, a.join, false);
             return;
         }
         const fills = switch (it.type) {
@@ -724,11 +756,17 @@ pub const Painter = struct {
         const ar = arena.allocator();
         var msg: []const u8 = "";
         var buf: [256]u8 = undefined;
-        const space: Space = .{ .p = p, .m = m, .box = pathitem.bounds(f) orelse .{ 0, 0, 1, 1 } };
-        if (fills) {
+        const space: Space = .{
+            .p = p,
+            .m = m,
+            .box = if (a.fills.len == 0 and a.strokes.len == 0) .{ 0, 0, 1, 1 } else pathitem.bounds(f) orelse .{ 0, 0, 1, 1 },
+        };
+        if (fills and (a.fills.len > 0 or col.fill != null)) {
             var sh: path.Shape = .{ .rule = rule };
             defer sh.deinit(p.gpa);
-            for (subs.items) |s| try sh.contour(p.gpa, s.pts);
+            try sh.pts.ensureTotalCapacityPrecise(p.gpa, dev.len);
+            try sh.ends.ensureTotalCapacityPrecise(p.gpa, subs.len);
+            for (subs) |s| try sh.contour(p.gpa, s.pts);
             if (a.fills.len > 0) {
                 const layers = paintlist.parse(ar, a.fills, false, p.w.app.scaling, &msg, &buf) catch &.{};
                 const fo = a.opacity * a.fill_opacity;
@@ -748,11 +786,11 @@ pub const Painter = struct {
                 if (!(lc.width > 0)) continue;
                 var sh: path.Shape = .{};
                 defer sh.deinit(p.gpa);
-                for (subs.items) |s| try p.strokeShape(&sh, s.pts, lc, l.cap orelse cap, l.join orelse join, s.closed and it.type != .line);
+                for (subs) |s| try p.strokeShape(&sh, s.pts, lc, l.cap orelse cap, l.join orelse join, s.closed and it.type != .line);
                 try p.fillLayer(&sh, l.paint, base, l.opacity * so, space);
             }
         } else if (col.outline != null and col.width > 0) {
-            for (subs.items) |s| try p.stroke(s.pts, sc, cap, join, s.closed);
+            for (subs) |s| try p.stroke(s.pts, sc, cap, join, s.closed);
         }
     }
 
@@ -925,25 +963,7 @@ pub const Painter = struct {
         }
         // The cache keeps the mesh relative to the item, so a replay can
         // put it anywhere in a later scene.
-        const n = sc.quads.items.len - at;
-        var buf: [16]scene.Quad = undefined;
-        const rel: []scene.Quad = if (n <= buf.len) buf[0..n] else gpa.alloc(scene.Quad, n) catch {
-            it.freeShape(gpa);
-            return;
-        };
-        defer if (n > buf.len) gpa.free(rel);
-        @memcpy(rel, sc.quads.items[at..]);
-        for (rel) |*q| if (q.kind == mesh_kind) {
-            q.mesh[0] -= @intCast(ix_at);
-        };
-        const idx_src = sc.mesh_idx.items[ix_at..];
-        const idx_rel = gpa.alloc(u32, idx_src.len) catch {
-            it.freeShape(gpa);
-            return;
-        };
-        defer gpa.free(idx_rel);
-        for (idx_src, idx_rel) |k, *o| o.* = k - @as(u32, @intCast(pt_at));
-        it.setShape(gpa, key, anchor, col_now, rel, sc.mesh_pts.items[pt_at..], idx_rel);
+        it.setShape(gpa, key, anchor, col_now, sc.quads.items[at..], sc.mesh_pts.items[pt_at..], sc.mesh_idx.items[ix_at..], @intCast(pt_at), @intCast(ix_at));
     }
 
     /// The key of the paint of a shape: each input of `itemPaint` for the
@@ -963,6 +983,10 @@ pub const Painter = struct {
         // restart of the atlas moves.
         if (style.attr.fills.len > 0) h.add(p.w.app.atlas.epoch());
         // The commands of a path: equal points can be other curves.
+        if (it.type == .path) for (it.ex().lines) |end| {
+            h.add(end.end);
+            h.add(end.closed);
+        };
         if (it.type == .path) for (it.ex().segs) |sg| {
             h.add(@backingInt(sg));
             if (sg == .arc) {
@@ -1228,9 +1252,11 @@ pub const Painter = struct {
     /// data is one closed loop of straight sides along x and y and corners
     /// of a quarter circle of one radius that bend outward: what a box
     /// with that radius draws. Null for any other path.
-    fn roundRectOf(p: *Painter, it: *ItemT) !?[5]f64 {
-        const segs = (try pathitem.segsOf(p.gpa, it)) orelse return null;
-        defer p.gpa.free(segs);
+    fn roundRectOf(it: *ItemT) ?[5]f64 {
+        // A round rectangle needs four arcs and fits in sixteen points
+        // plus a close. Reject long paths before reading their points.
+        if (it.ex().lines.len != 0 or it.ex().segs.len > 17) return null;
+        const segs = it.pathSegs();
         if (segs.len < 2 or segs[0] != .move) return null;
         const eps = 1e-9;
         var pts: [16][2]f64 = undefined;
@@ -1309,7 +1335,7 @@ pub const Painter = struct {
         // has no bevel, so a rectangle with a smaller limit is a stroke.
         const cut = it.type == .rectangle and col.outline != null and col.width > 0 and col.miter_limit <= std.math.sqrt2;
         if (layered and !cut and (it.type == .rectangle or it.type == .oval) and it.style.attr.transform == null and try p.boxFills(it, col, null)) return;
-        if (it.type == .path and it.style.attr.transform == null) if (try p.roundRectOf(it)) |sh| {
+        if (it.type == .path and it.style.attr.transform == null) if (roundRectOf(it)) |sh| {
             if (try p.boxFills(it, col, sh)) return;
         };
         if (it.type == .path or cut or (layered and it.type != .text)) return p.vector(it, col, it.style.attr.transform orelse xform.identity);

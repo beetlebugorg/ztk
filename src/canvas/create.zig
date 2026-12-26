@@ -433,6 +433,7 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
             const pts = try it.alloc().alloc(f64, 2 * pathdata.pointCount(new));
             pathdata.points(new, pts);
             try setCoords(w, item, pts);
+            item.dropLines();
             gpa.free(item.exm().segs);
             item.exm().segs = new;
             continue;
@@ -743,12 +744,12 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     var files: BitmapFiles = .{};
     try files.add(w, it, t, argv[end..]);
     if (files.read(w, it) and !w.alive()) return .{ .int = id };
-    return addGeometry(w, it, id, t, cs.items, &segs, argv[end..], null);
+    return addGeometry(w, it, id, t, cs.items, &segs, &.{}, argv[end..], null);
 }
 
 /// The common part of create and bulk import. On transfer the segment
 /// slice is cleared, so that the caller may free it on every return path.
-pub fn addGeometry(w: *Widget, it: *ztcl.Interp, id: u32, t: items.Type, cs: []const f64, segs: *[]pathdata.Seg, opts: []const Value, shared: ?*styles_mod.Style) ztcl.Error!Value {
+pub fn addGeometry(w: *Widget, it: *ztcl.Interp, id: u32, t: items.Type, cs: []const f64, segs: *[]pathdata.Seg, lines: []const pathdata.LineEnd, opts: []const Value, shared: ?*styles_mod.Style) ztcl.Error!Value {
     const gpa = w.app.gpa;
     const d = dataOf(w);
     const st = shared orelse try styles_mod.Table.draft(gpa, t, w.app.scaling, null);
@@ -774,6 +775,7 @@ pub fn addGeometry(w: *Widget, it: *ztcl.Interp, id: u32, t: items.Type, cs: []c
         e.* = .{ .gpa = gpa };
         item.extra = e;
         if (t == .path) {
+            if (lines.len != 0) e.lines = try gpa.dupe(pathdata.LineEnd, lines);
             e.segs = segs.*;
             segs.* = &.{};
         }

@@ -806,62 +806,121 @@ pub fn fill(gpa: Allocator, path: *const Path, tol: f64, mesh: *Mesh) !void {
     try fillRings(gpa, rings.items, mesh);
 }
 
+// An edge can cross a horizontal ray only between its two y values.
+// The first edge in a block runs from the last point in the preceding
+// block (or the last point in the ring). Keep the same crossing test,
+// including its half-open upper boundary, as a full walk of the ring.
+const RayBlock = struct {
+    low: f64,
+    high: f64,
+
+    const size = 32;
+
+    fn build(gpa: Allocator, blocks: *std.ArrayList(RayBlock), points: []const pathdata.P) !void {
+        var prev = points[points.len - 1][1];
+        var i: usize = 0;
+        while (i < points.len) : (i += size) {
+            var low = prev;
+            var high = prev;
+            for (points[i..@min(i + size, points.len)]) |q| {
+                low = @min(low, q[1]);
+                high = @max(high, q[1]);
+                prev = q[1];
+            }
+            try blocks.append(gpa, .{ .low = low, .high = high });
+        }
+    }
+
+    fn contains(blocks: []const RayBlock, points: []const pathdata.P, point: pathdata.P) bool {
+        if (blocks.len == 0) return inside(points, point);
+        var in = false;
+        for (blocks, 0..) |block, k| {
+            if (point[1] < block.low or point[1] >= block.high) continue;
+            const start = k * size;
+            const last = if (start == 0) points.len - 1 else start - 1;
+            in = in != crossings(points[last], points[start..@min(start + size, points.len)], point);
+        }
+        return in;
+    }
+};
+
+const RingInfo = struct {
+    depth: u32 = 0,
+    parent: ?usize = null,
+    area: ?f64 = null,
+    first: usize = 0,
+    end: usize = 0,
+};
+
 /// Appends the triangles of the inside of the closed rings to `mesh`, by
 /// steps 2 to 4 of the fill.
-pub fn fillRings(gpa: Allocator, ring_list: []const []const pathdata.P, mesh: *Mesh) !void {
-    const rings = struct {
-        items: []const []const pathdata.P,
-    }{ .items = ring_list };
-    const n = rings.items.len;
-    if (n == 0) return;
+pub fn fillRings(gpa: Allocator, rings: []const []const pathdata.P, mesh: *Mesh) !void {
+    if (rings.len == 0) return;
+    var tess = earcut.Tess.init(gpa);
+    defer tess.deinit();
+    // The usual case has neither holes nor islands. The coordinates
+    // already have the layout the triangulator reads.
+    if (rings.len == 1) return addRing(gpa, &tess, @ptrCast(rings[0]), &.{}, mesh);
 
-    const depth = try gpa.alloc(u32, n);
-    defer gpa.free(depth);
-    const parent = try gpa.alloc(?usize, n);
-    defer gpa.free(parent);
-    for (rings.items, 0..) |r, i| {
-        depth[i] = 0;
-        parent[i] = null;
+    const info = try gpa.alloc(RingInfo, rings.len);
+    defer gpa.free(info);
+    @memset(info, .{});
+    var blocks: std.ArrayList(RayBlock) = .empty;
+    defer blocks.deinit(gpa);
+    if (rings.len >= 4) for (info, rings) |*entry, points| {
+        if (points.len < RayBlock.size) continue;
+        entry.first = blocks.items.len;
+        try RayBlock.build(gpa, &blocks, points);
+        entry.end = blocks.items.len;
+    };
+    for (info, rings, 0..) |*entry, r, i| {
+        if (r.len == 0) continue;
         var best: f64 = std.math.inf(f64);
-        for (rings.items, 0..) |o, j| {
-            if (i == j or !inside(o, r[0])) continue;
-            depth[i] += 1;
-            const a = @abs(ringArea(o));
+        for (info, rings, 0..) |*other, o, j| {
+            if (i == j or o.len == 0 or !RayBlock.contains(blocks.items[other.first..other.end], o, r[0])) continue;
+            entry.depth += 1;
+            if (other.area == null) other.area = @abs(ringArea(o));
+            const a = other.area.?;
             if (a < best) {
                 best = a;
-                parent[i] = j;
+                entry.parent = j;
             }
         }
     }
 
-    var tess = earcut.Tess.init(gpa);
-    defer tess.deinit();
     var coords: std.ArrayList(f64) = .empty;
     defer coords.deinit(gpa);
     var holes: std.ArrayList(u32) = .empty;
     defer holes.deinit(gpa);
-    var tris: std.ArrayList(u32) = .empty;
-    defer tris.deinit(gpa);
-
-    for (rings.items, 0..) |outer, i| {
-        if (depth[i] % 2 != 0) continue;
+    for (info, rings, 0..) |entry, outer, i| {
+        if (entry.depth % 2 != 0 or outer.len == 0) continue;
         coords.clearRetainingCapacity();
         holes.clearRetainingCapacity();
-        tris.clearRetainingCapacity();
-        for (outer) |q| try coords.appendSlice(gpa, &q);
-        for (rings.items, 0..) |h, j| {
-            if (depth[j] % 2 == 0 or parent[j] != i) continue;
+        for (info, rings) |child, h| {
+            if (child.depth % 2 == 0 or child.parent != i) continue;
+            if (holes.items.len == 0) try coords.appendSlice(gpa, @ptrCast(outer));
             try holes.append(gpa, @intCast(coords.items.len / 2));
-            for (h) |q| try coords.appendSlice(gpa, &q);
+            try coords.appendSlice(gpa, @ptrCast(h));
         }
-        try tess.run(coords.items, holes.items, &tris);
-        const base: u32 = @intCast(mesh.verts.items.len);
-        var k: usize = 0;
-        while (k + 1 < coords.items.len) : (k += 2) {
-            try mesh.verts.append(gpa, .{ .x = @floatCast(coords.items[k]), .y = @floatCast(coords.items[k + 1]), .ox = 0, .oy = 0 });
-        }
-        for (tris.items) |t| try mesh.indices.append(gpa, base + t);
+        const data: []const f64 = if (holes.items.len == 0) @ptrCast(outer) else coords.items;
+        try addRing(gpa, &tess, data, holes.items, mesh);
     }
+}
+
+fn addRing(gpa: Allocator, tess: *earcut.Tess, coords: []const f64, holes: []const u32, mesh: *Mesh) !void {
+    // The tessellator appends. Keep its indices in the destination and
+    // rebase just the new range. No half-written ring survives an error.
+    const first = mesh.indices.items.len;
+    errdefer mesh.indices.shrinkRetainingCapacity(first);
+    try tess.run(coords, holes, &mesh.indices);
+    const base: u32 = @intCast(mesh.verts.items.len);
+    const verts = try mesh.verts.addManyAsSlice(gpa, coords.len / 2);
+    for (verts, 0..) |*v, k| {
+        v.* = .{ .x = @floatCast(coords[2 * k]), .y = @floatCast(coords[2 * k + 1]), .ox = 0, .oy = 0 };
+    }
+    if (base != 0) for (mesh.indices.items[first..]) |*index| {
+        index.* += base;
+    };
 }
 
 /// Appends the triangles of the stroke of `path` to `mesh`. `tol` is as
@@ -894,14 +953,37 @@ fn ringArea(r: []const pathdata.P) f64 {
 
 /// Whether `p` is inside the ring, by the even-odd count of crossings.
 fn inside(r: []const pathdata.P, p: pathdata.P) bool {
+    return crossings(r[r.len - 1], r, p);
+}
+
+fn crossings(prev: pathdata.P, points: []const pathdata.P, p: pathdata.P) bool {
     var in = false;
-    var j = r.len - 1;
-    for (r, 0..) |a, i| {
-        const b = r[j];
+    var b = prev;
+    for (points) |a| {
         if ((a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) in = !in;
-        j = i;
+        b = a;
     }
     return in;
+}
+
+test "ring blocks preserve crossings at the boundary of every block" {
+    const gpa = std.testing.allocator;
+    var blocks: std.ArrayList(RayBlock) = .empty;
+    defer blocks.deinit(gpa);
+    var rng = std.Random.DefaultPrng.init(58003);
+    const rnd = rng.random();
+    var buf: [221]pathdata.P = undefined;
+    for (1..buf.len + 1) |n| {
+        const points = buf[0..n];
+        for (points, 0..) |*q, k| q.* = .{ @floatFromInt(rnd.uintLessThan(u32, 64)), @floatFromInt(k / 3) };
+        blocks.clearRetainingCapacity();
+        try RayBlock.build(gpa, &blocks, points);
+        for (points) |q| {
+            for ([_]pathdata.P{ q, .{ q[0] - 1, q[1] - 0.25 }, .{ 5, q[1] + 0.5 } }) |probe| {
+                try std.testing.expectEqual(inside(points, probe), RayBlock.contains(blocks.items, points, probe));
+            }
+        }
+    }
 }
 
 // ---- tests ----
@@ -1163,4 +1245,25 @@ test "draw: fillIn keeps the nonzero rule and a fill and a stroke keep to their 
     try pic.strokeIn(gpa, &ln, .{ .width_px = 2 }, .{}, k);
     try testing.expectApproxEqAbs(@as(f64, 10), meshArea(try pic.meshOf(gpa, 2, 1)), 0.05);
     try testing.expectError(error.BadClip, pic.fillIn(gpa, &sq, .{}, .nonzero, 9));
+}
+
+test "fillRings: an allocation failure during append preserves the old ring" {
+    const check = struct {
+        fn run(gpa: Allocator) !void {
+            var mesh: Mesh = .{};
+            defer mesh.deinit(gpa);
+            const r = [_]pathdata.P{ .{ 0, 0 }, .{ 4, 0 }, .{ 4, 2 }, .{ 0, 2 } };
+            try fillRings(gpa, &.{&r}, &mesh);
+            const start = mesh.indices.items[0..6].*;
+            fillRings(gpa, &.{&r}, &mesh) catch |err| {
+                try std.testing.expectEqualSlices(u32, &start, mesh.indices.items);
+                try std.testing.expectEqual(4, mesh.verts.items.len);
+                return err;
+            };
+            try std.testing.expectEqual(8, mesh.verts.items.len);
+            try std.testing.expectEqual(12, mesh.indices.items.len);
+            for (start, mesh.indices.items[6..]) |i, j| try std.testing.expectEqual(i + 4, j);
+        }
+    };
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, check.run, .{});
 }

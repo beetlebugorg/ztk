@@ -31,6 +31,8 @@ pub const Item = struct {
     transform: ?Bytes = null,
     coords: []const f64 = &.{},
     segments: []const path.Seg = &.{},
+    /// Only on readForCanvas. Line paths borrow the points in coords.
+    lines: []const path.LineEnd = &.{},
 };
 
 const Style = struct { kind: Kind, options: []const Option };
@@ -68,6 +70,43 @@ const Buffer = struct {
         var v = value;
         while (v >= 128) : (v >>= 7) try b.byte(@as(u8, @truncate(v)) | 128);
         try b.byte(@intCast(v));
+    }
+
+    fn gridRun(b: *Buffer, points: []const [2]i32, prev: *[2]i32) !void {
+        var i: usize = 0;
+        while (i < points.len) {
+            const chunk = points[i..][0..@min(points.len - i, 64)];
+            // Reserve for the worst case, but only for a short run.
+            try b.data.ensureUnusedCapacity(b.a, 10 * chunk.len);
+            const dst = b.data.unusedCapacitySlice();
+            var n: usize = 0;
+            for (chunk) |pt| {
+                inline for (0..2) |axis| {
+                    const here = pt[axis];
+                    if (here < -500_000_000 or here > 500_000_000) return error.BadPacket;
+                    const delta = here - prev[axis];
+                    prev[axis] = here;
+                    const code: u32 = @bitCast((delta << 1) ^ (delta >> 31));
+                    var v = code + 2;
+                    if (v < 16384) {
+                        // A spare second byte is overwritten by the next
+                        // value for a one-byte delta.
+                        dst[n] = @as(u8, @truncate(v)) | (@as(u8, @intFromBool(v >= 128)) << 7);
+                        dst[n + 1] = @intCast(v >> 7);
+                        n += 1 + @as(usize, @intFromBool(v >= 128));
+                    } else {
+                        while (v >= 128) : (v >>= 7) {
+                            dst[n] = @as(u8, @truncate(v)) | 128;
+                            n += 1;
+                        }
+                        dst[n] = @intCast(v);
+                        n += 1;
+                    }
+                }
+            }
+            b.data.items.len += n;
+            i += chunk.len;
+        }
     }
 
     fn string(b: *Buffer, s: Bytes) !void {
@@ -151,11 +190,27 @@ fn index(a: Allocator, table: *Dictionary, data: Bytes) !u32 {
     return 0;
 }
 
+// Paths can be much larger than their headers. The first copy already
+// lives in the output, which may move as the packet grows. Retain offsets
+// into it, and compare the bytes even when the hashes match.
+const Span = struct { start: usize, len: usize, digest: u64 };
+const PathContext = struct {
+    bytes: Bytes,
+    pub fn hash(_: PathContext, k: Span) u64 {
+        return k.digest;
+    }
+    pub fn eql(ctx: PathContext, a: Span, b: Span) bool {
+        return a.digest == b.digest and a.len == b.len and
+            std.mem.eql(u8, ctx.bytes[a.start..][0..a.len], ctx.bytes[b.start..][0..b.len]);
+    }
+};
+const Paths = std.HashMapUnmanaged(Span, u32, PathContext, std.hash_map.default_max_load_percentage);
+
 pub const Writer = struct {
     out: Buffer,
     scratch: Buffer,
     styles: Dictionary = .empty,
-    paths: Dictionary = .empty,
+    paths: Paths = .empty,
     strings: Dictionary = .empty,
     budget: Budget = .{},
 
@@ -167,6 +222,11 @@ pub const Writer = struct {
         return w;
     }
 
+    /// A hint only, for callers that know the size of a long layer.
+    pub fn reserve(w: *Writer, bytes_hint: usize) Error!void {
+        try w.out.data.ensureTotalCapacityPrecise(w.out.a, @min(bytes_hint, w.budget.left));
+    }
+
     fn string(w: *Writer, s: Bytes) !void {
         try w.budget.take(s.len, 1);
         const k = try index(w.out.a, &w.strings, s);
@@ -174,7 +234,7 @@ pub const Writer = struct {
         if (k == 0) try w.out.string(s);
     }
 
-    pub fn add(w: *Writer, item: Item) Error!void {
+    fn header(w: *Writer, item: Item) Error!void {
         const b = &w.scratch;
         b.data.clearRetainingCapacity();
         try w.budget.style(item.options);
@@ -192,13 +252,59 @@ pub const Writer = struct {
         if (item.tags) |s| try w.string(s);
         if (item.text) |s| try w.string(s);
         if (item.transform) |s| try w.string(s);
+    }
+
+    /// An item whose geometry is already a set of polylines on the
+    /// hundredth-unit grid. End offsets are exclusive. This writes the
+    /// same ZCV1 bytes as move, line and close segments without building
+    /// a curve-sized segment or re-rounding a float for each vertex.
+    pub fn addGridPath(w: *Writer, item: Item, points: []const [2]i32, ends: []const usize, closed: bool) Error!void {
+        if (item.kind != .path or item.coords.len != 0 or item.segments.len != 0 or item.text != null or
+            ends.len == 0 or ends[ends.len - 1] != points.len) return error.BadPacket;
+        const count = std.math.add(usize, points.len, if (closed) ends.len else 0) catch return error.TooLarge;
+        try w.budget.take(count, @sizeOf(path.Seg));
+        try w.header(item);
+        const b = &w.out;
+        const offset = b.data.items.len;
+        try b.byte(0);
+        try b.uint(count);
+        var prev = [2]i32{ 0, 0 };
+        var start: usize = 0;
+        for (ends) |end| {
+            if (end <= start or end > points.len or end - start < 2) return error.BadPacket;
+            try b.uint(@backingInt(Op.move));
+            try b.gridRun(points[start..][0..1], &prev);
+            try b.uint(((end - start - 2) << 3) | @backingInt(Op.line));
+            try b.gridRun(points[start + 1 .. end], &prev);
+            if (closed) try b.uint(@backingInt(Op.close));
+            start = end;
+        }
+        try w.finishPath(offset);
+    }
+
+    // A zero introduces literal bytes. A duplicate replaces the
+    // whole literal (including the zero) with the earlier path's ID.
+    fn finishPath(w: *Writer, offset: usize) Error!void {
+        const data = w.out.data.items;
+        const literal = data[offset + 1 ..];
+        const key: Span = .{ .start = offset + 1, .len = literal.len, .digest = std.hash.Wyhash.hash(0, literal) };
+        const gop = try w.paths.getOrPutContext(w.out.a, key, .{ .bytes = data });
+        if (!gop.found_existing) {
+            gop.value_ptr.* = w.paths.count();
+            return;
+        }
+        w.out.data.shrinkRetainingCapacity(offset);
+        try w.out.uint(gop.value_ptr.*);
+    }
+
+    pub fn add(w: *Writer, item: Item) Error!void {
+        try w.header(item);
         if (item.kind == .path) {
             try w.budget.take(item.segments.len, @sizeOf(path.Seg));
-            b.data.clearRetainingCapacity();
-            try b.geometry(item.segments);
-            const k = try index(w.out.a, &w.paths, b.data.items);
-            try w.out.uint(k);
-            if (k == 0) try w.out.put(b.data.items);
+            const offset = w.out.data.items.len;
+            try w.out.byte(0);
+            try w.out.geometry(item.segments);
+            try w.finishPath(offset);
         } else {
             try w.budget.take(item.coords.len, @sizeOf(f64));
             try w.out.uint(item.coords.len / 2);
@@ -212,12 +318,20 @@ pub const Writer = struct {
     }
 };
 
+const Geometry = struct {
+    segments: []const path.Seg = &.{},
+    lines: []const path.LineEnd = &.{},
+    coords: []const f64 = &.{},
+    commands: usize,
+};
+
 const Reader = struct {
     a: Allocator,
     data: Bytes,
     styles: std.ArrayListUnmanaged(Style) = .empty,
     strings: std.ArrayListUnmanaged(Bytes) = .empty,
-    paths: std.ArrayListUnmanaged([]const path.Seg) = .empty,
+    paths: std.ArrayListUnmanaged(Geometry) = .empty,
+    compact: bool,
     budget: Budget = .{},
 
     fn take(r: *Reader, n: usize) !Bytes {
@@ -316,17 +430,106 @@ const Reader = struct {
         };
     }
 
-    fn geometry(r: *Reader) ![]const path.Seg {
+    // Read long runs of lines straight into the coordinate array. A
+    // curve or a line after a close uses the general segment decoder.
+    // Both decoders charge the full expanded size for every reference.
+    // Hoist the size check out of runs of ordinary grid deltas.
+    // A long number, a literal or the tail uses the full reader.
+    inline fn lineNumber(data: *[]const u8) ?i32 {
+        const s = data.*;
+        const n: i32 = if (s[0] < 128) s[0] else blk: {
+            if (s[1] == 0 or s[1] >= 128) return null;
+            break :blk (@as(i32, s[1]) << 7) | (s[0] & 127);
+        };
+        if (n < 2) return null;
+        data.* = s[1 + (s[0] >> 7) ..];
+        return ((n - 2) >> 1) ^ -(n & 1);
+    }
+
+    fn linePoints(r: *Reader, out: []path.P, prev: *[2]i32) !void {
+        var data = r.data;
+        var x = prev[0];
+        var y = prev[1];
+        for (out) |*p| {
+            if (data.len >= 4) quick: {
+                var rest = data;
+                const dx = lineNumber(&rest) orelse break :quick;
+                const dy = lineNumber(&rest) orelse break :quick;
+                x += dx;
+                y += dy;
+                if (@abs(x) > 500_000_000 or @abs(y) > 500_000_000) return error.BadPacket;
+                const F = @Vector(2, f64);
+                p.* = @as(F, @floatFromInt(@Vector(2, i32){ x, y })) / @as(F, @splat(100));
+                data = rest;
+                continue;
+            }
+            prev.* = .{ x, y };
+            r.data = data;
+            p.* = try r.point(prev);
+            x = prev[0];
+            y = prev[1];
+            data = r.data;
+        }
+        prev.* = .{ x, y };
+        r.data = data;
+    }
+
+    fn lines(r: *Reader, n: usize) !?Geometry {
+        var prev = [2]i32{ 0, 0 };
+        const xy = try r.a.alloc(f64, 2 * n);
+        var ends: std.ArrayList(path.LineEnd) = .empty;
+        var count: usize = 0;
+        var i: usize = 0;
+        while (i < n) {
+            const code = try r.uint();
+            const op = std.enums.fromInt(Op, code & 7) orelse return error.BadPacket;
+            const run = (code >> 3) + 1;
+            if (run > n - i or (i == 0 and op != .move)) return error.BadPacket;
+            switch (op) {
+                .move => for (0..run) |_| {
+                    xy[count * 2 ..][0..2].* = try r.point(&prev);
+                    count += 1;
+                    try ends.append(r.a, .{ .end = @intCast(count), .closed = false });
+                },
+                .line => {
+                    const last = &ends.items[ends.items.len - 1];
+                    if (last.closed) return null;
+                    const out: []path.P = @ptrCast(xy[count * 2 ..][0 .. run * 2]);
+                    try r.linePoints(out, &prev);
+                    count += run;
+                    last.end = @intCast(count);
+                },
+                .close => {
+                    const last = &ends.items[ends.items.len - 1];
+                    if (last.closed or run != 1) return null;
+                    last.closed = true;
+                },
+                else => return null,
+            }
+            i += run;
+        }
+        return .{ .coords = xy[0 .. count * 2], .lines = ends.items, .commands = n };
+    }
+
+    fn geometry(r: *Reader) !Geometry {
         const k = try r.uint();
         if (k > r.paths.items.len) return error.BadPacket;
         if (k > 0) {
-            const segs = r.paths.items[k - 1];
-            try r.budget.take(segs.len, @sizeOf(path.Seg));
-            return segs;
+            const g = r.paths.items[k - 1];
+            try r.budget.take(g.commands, @sizeOf(path.Seg));
+            return g;
         }
         const n = try r.uint();
         if (n == 0) return error.BadPacket;
         try r.budget.take(n, @sizeOf(path.Seg));
+        if (r.compact and n >= 12) {
+            const start = r.data;
+            if (try r.lines(n)) |g| {
+                try r.paths.append(r.a, g);
+                return g;
+            }
+            r.data = start;
+        }
         const segs = try r.a.alloc(path.Seg, n);
         var prev = [2]i32{ 0, 0 };
         var i: usize = 0;
@@ -345,8 +548,9 @@ const Reader = struct {
             };
             i += run;
         }
-        try r.paths.append(r.a, segs);
-        return segs;
+        const g: Geometry = .{ .segments = segs, .commands = n };
+        try r.paths.append(r.a, g);
+        return g;
     }
 
     fn next(r: *Reader) !Item {
@@ -361,7 +565,10 @@ const Reader = struct {
         }
         if (header & 4 != 0) item.transform = try r.string();
         if (s.kind == .path) {
-            item.segments = try r.geometry();
+            const g = try r.geometry();
+            item.segments = g.segments;
+            item.lines = g.lines;
+            item.coords = g.coords;
         } else {
             const count = try r.uint();
             if (count > r.data.len / 2) return error.BadPacket;
@@ -378,7 +585,17 @@ const Reader = struct {
 /// Decode the whole stream before making the first item. Options, tags and
 /// text borrow their bytes from the input for the duration of the import.
 pub fn read(a: Allocator, data: Bytes) Error![]const Item {
-    var r: Reader = .{ .a = a, .data = data };
+    return decode(a, data, false);
+}
+
+/// The same stream for editable canvas items. Preserve the command
+/// boundaries while avoiding a curve-sized record per straight line.
+pub fn readForCanvas(a: Allocator, data: Bytes) Error![]const Item {
+    return decode(a, data, true);
+}
+
+fn decode(a: Allocator, data: Bytes, compact: bool) Error![]const Item {
+    var r: Reader = .{ .a = a, .data = data, .compact = compact };
     if (!std.mem.eql(u8, try r.take(magic.len), magic)) return error.BadPacket;
     const count = try r.uint();
     if (count > r.data.len / 2) return error.BadPacket;
@@ -428,4 +645,154 @@ test "canvas: ZCV1 rejects invalid declarations and numbers" {
     try t.expectError(error.TooLarge, read(a, "ZCV1\x01\x00\x01\x00\x00\xff\xff\xff\xff\x0f"));
     var w = try Writer.init(a, 1);
     try t.expectError(error.BadPacket, w.add(.{ .kind = .text, .coords = &.{ 0, std.math.nan(f64) } }));
+}
+
+test "canvas: grid polylines produce the identical ZCV1 packet and shared path" {
+    const t = std.testing;
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const style = Item{ .kind = .path, .tags = "region", .options = &.{.{ .code = 0, .value = "#3b7f92" }} };
+    const pts = [_][2]i32{ .{ -500000000, 40 }, .{ 500000000, 60 }, .{ -3, 32769 }, .{ 12, -345 }, .{ 12, 41 }, .{ -2000, 51 }, .{ 9495, 0 } };
+    for ([_]bool{ true, false }) |closed| {
+        var w = try Writer.init(a, 2);
+        var ref = try Writer.init(a, 2);
+        var segs: std.ArrayList(path.Seg) = .empty;
+        for (pts, 0..) |p, i| {
+            const pos = path.P{ @as(f64, @floatFromInt(p[0])) / 100, @as(f64, @floatFromInt(p[1])) / 100 };
+            try segs.append(a, if (i == 0 or i == 3) .{ .move = pos } else .{ .line = pos });
+            if (closed and (i == 2 or i == 6)) try segs.append(a, .close);
+        }
+        var complete = style;
+        complete.segments = segs.items;
+        for (0..2) |_| {
+            try w.addGridPath(style, &pts, &.{ 3, 7 }, closed);
+            try ref.add(complete);
+        }
+        try t.expectEqualSlices(u8, ref.bytes(), w.bytes());
+        const restored = try read(a, w.bytes());
+        try t.expectEqualSlices(path.Seg, segs.items, restored[0].segments);
+        try t.expectEqual(restored[0].segments.ptr, restored[1].segments.ptr);
+    }
+    for ([_][]const usize{ &.{}, &.{ 8, 7 }, &.{ 1, 7 }, &.{ 4, 4, 7 }, &.{6} }) |bad| {
+        var w = try Writer.init(a, 1);
+        try t.expectError(error.BadPacket, w.addGridPath(style, &pts, bad, true));
+    }
+    var w = try Writer.init(a, 1);
+    try t.expectError(error.BadPacket, w.addGridPath(style, &.{ .{ 0, 0 }, .{ 500000001, 0 } }, &.{2}, false));
+}
+
+test "canvas: compact paths keep the points and subpaths through close and edit" {
+    const t = std.testing;
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    for ([_]Bytes{
+        "M1 2 L3 4 5 6 7 8 0 0 Z M-1 -2 L3 -4 7 8 9 0 0 0 Z",
+        "M0 0 M-1 -1 M2 3 Z M4 5 L1 2 3 4 5 6 7 8 9 10 11 12 13 14",
+        "M1 2 L3 4 5 6 7 8 0 0 Z L-1 -2 3 -4 7 8 9 0 0 0 Z",
+        "M1 2 L3 4 5 6 7 8 0 0 Z M-1 -2 L3 -4 7 8 9 0 0 0 Q1 2 3 4 Z",
+        "M1 2 L3 4 5 6 7 8 0 0 Z Z M-1 -2 L3 -4 7 8 9 0 0 0 Z",
+    }, 0..) |d, i| {
+        const segs = try path.parse(a, d);
+        var w = try Writer.init(a, 2);
+        for (0..2) |_| try w.add(.{ .kind = .path, .segments = segs });
+        const items = try readForCanvas(a, w.bytes());
+        try t.expectEqual(@as(usize, 2), items.len);
+        for (items) |rec| {
+            try t.expectEqual(i < 2, rec.lines.len > 0);
+            if (rec.lines.len == 0) {
+                try t.expectEqualDeep(segs, @constCast(rec.segments));
+                continue;
+            }
+            const xy = try a.dupe(f64, rec.coords);
+            var view = try path.LineEnd.view(t.allocator, rec.lines, xy);
+            defer view.deinit(t.allocator);
+            var flat = try path.flatten(t.allocator, segs, 0.25);
+            defer flat.deinit(t.allocator);
+            try t.expectEqualDeep(flat.subs, view.subs);
+            try t.expectEqualDeep(segs, try path.LineEnd.expand(a, rec.lines, xy));
+            xy[0] += 10;
+            const changed = try path.LineEnd.expand(a, rec.lines, xy);
+            try t.expectEqual(xy[0], changed[0].move[0]);
+        }
+        for (0..w.bytes().len) |k| try t.expectError(error.BadPacket, readForCanvas(a, w.bytes()[0..k]));
+    }
+}
+
+test "canvas: ZCV1 paths survive output moves and two-byte references" {
+    const t = std.testing;
+    var arena = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var w = try Writer.init(a, 600);
+    try w.reserve(32);
+    for (0..2) |pass| {
+        for (0..300) |i| {
+            const x: i32 = @intCast(if (pass == 0) i else 299 - i);
+            const pts = [_][2]i32{ .{ x, 0 }, .{ x, 1 }, .{ x + 1, 1 } };
+            try w.addGridPath(.{ .kind = .path }, &pts, &.{3}, true);
+        }
+    }
+    const got = try read(a, w.bytes());
+    for (0..300) |i| {
+        try t.expectEqual(got[i].segments.ptr, got[599 - i].segments.ptr);
+        try t.expectEqual(@as(f64, @floatFromInt(i)) / 100, got[i].segments[0].move[0]);
+    }
+}
+
+test "canvas: short line deltas preserve escapes and reject noncanonical runs" {
+    const t = std.testing;
+    // Shortest/longest one and two byte deltas, then a three byte
+    // delta, negative zero, an f64 literal, and an odd-length tail.
+    const data = [_]u8{
+        2,   127, 128, 1,    255, 127,
+        128, 128, 1,   0,    0,   0,
+        0,   128, 1,   0,    0,   0,
+        0,   0,   0,   0xf0, 63,  4,
+        2,   2,   3,   5,
+    };
+    var ref: Reader = .{ .a = t.allocator, .data = &data, .compact = false };
+    var r = ref;
+    var a = [2]i32{ 9, 8 };
+    var b = a;
+    var pts: [6]path.P = undefined;
+    try r.linePoints(&pts, &b);
+    for (pts) |p| {
+        const expected = try ref.point(&a);
+        try t.expectEqualSlices(u8, std.mem.asBytes(&expected), std.mem.asBytes(&p));
+    }
+    try t.expectEqual(a, b);
+    try t.expectEqual(0, r.data.len);
+    var bad: [4]u8 = .{ 2, 129, 0, 4 };
+    r.data = &bad;
+    try t.expectError(error.BadPacket, r.linePoints(pts[0..1], &b));
+    bad = .{ 4, 2, 2, 2 };
+    r.data = &bad;
+    b = .{ 500_000_000, 0 };
+    try t.expectError(error.BadPacket, r.linePoints(pts[0..1], &b));
+    bad = .{ 3, 128, 1, 2 };
+    r.data = &bad;
+    b = .{ -500_000_000, 0 };
+    try t.expectError(error.BadPacket, r.linePoints(pts[0..1], &b));
+}
+
+test "canvas: short ZCV1 deltas match literal coordinates across chunk boundaries" {
+    const t = std.testing;
+    var encoded: Buffer = .{ .a = t.allocator };
+    defer encoded.data.deinit(t.allocator);
+    var ref: Buffer = .{ .a = t.allocator };
+    defer ref.data.deinit(t.allocator);
+    var pts: [1025][2]i32 = undefined;
+    var previous = [2]i32{ 0, 0 };
+    const values = [_]i32{ 0, 0, 1, -1, 62, -63, 63, -64, 8190, -8191, 8191, -8192, 500_000_000, -500_000_000 };
+    for (&pts, 0..) |*p, i| {
+        p.* = .{ values[i % values.len], values[(i / 3) % values.len] };
+        inline for (0..2) |k| try ref.number(@as(f64, @floatFromInt(p[k])) / 100, &previous[k]);
+    }
+    var origin = [2]i32{ 0, 0 };
+    try encoded.gridRun(&pts, &origin);
+    try t.expectEqualSlices(u8, ref.data.items, encoded.data.items);
+    try t.expectEqual(previous, origin);
+    try t.expectError(error.BadPacket, encoded.gridRun(&.{.{ 0, 500_000_001 }}, &origin));
 }

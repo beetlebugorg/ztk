@@ -88,6 +88,11 @@ pub const Node = extern struct {
         return n.e[2] != 0;
     }
 
+    /// A clip by itself changes the quads, but no point of a mesh.
+    fn movesPoints(n: Node) bool {
+        return n.tx != 0 or n.ty != 0 or n.s != 1 or n.mapped();
+    }
+
     /// A point of a mesh (`Scene.mesh_pts`: the anchor, the offset of a
     /// stroke, the end offset of a cap) under the scale and the move.
     pub fn point(n: Node, p: [6]f32) [6]f32 {
@@ -332,7 +337,8 @@ pub const Scene = struct {
             if (s.xformOf(q.node) != null) {
                 o.node = q.node;
             } else if (q.node != 0 and hidden(&o)) continue;
-            if (q.kind == @backingInt(Kind.mesh) and q.node != 0 and q.node < s.nodes.items.len) moved_mesh = true;
+            if (!moved_mesh and q.kind == @backingInt(Kind.mesh) and q.node != 0 and q.node < s.nodes.items.len)
+                moved_mesh = s.nodes.items[q.node].movesPoints();
             scratch.quads.appendAssumeCapacity(o);
         }
         out.quads = scratch.quads;
@@ -344,6 +350,8 @@ pub const Scene = struct {
         const pts = scratch.pts.items;
         for (s.quads.items) |q| {
             if (q.kind != @backingInt(Kind.mesh) or q.node == 0 or q.node >= s.nodes.items.len) continue;
+            const nd = s.nodes.items[q.node];
+            if (!nd.movesPoints()) continue;
             const first: usize = q.mesh[0];
             const count: usize = q.mesh[1];
             if (count == 0 or first + count > s.mesh_idx.items.len) continue;
@@ -351,7 +359,6 @@ pub const Scene = struct {
             const lo = std.mem.min(u32, idx);
             const hi = std.mem.max(u32, idx);
             if (hi >= pts.len) continue;
-            const nd = s.nodes.items[q.node];
             for (pts[lo .. hi + 1]) |*p| p.* = nd.point(p.*);
         }
         out.mesh_pts = scratch.pts;
@@ -1254,14 +1261,15 @@ pub const Builder = struct {
         }
         if (mesh.indices.items.len == 0) return;
         const first_pt = b.scene.mesh_pts.items.len;
-        var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
-        var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
-        try b.scene.mesh_pts.ensureUnusedCapacity(b.gpa, mesh.verts.items.len);
-        for (mesh.verts.items) |v| {
-            const p: [6]f32 = .{ v.x, v.y, v.ox, v.oy, v.ex, v.ey };
-            lo = .{ @min(lo[0], p[0] + p[2] + p[4]), @min(lo[1], p[1] + p[3] + p[5]) };
-            hi = .{ @max(hi[0], p[0] + p[2] + p[4]), @max(hi[1], p[1] + p[3] + p[5]) };
-            b.scene.mesh_pts.appendAssumeCapacity(p);
+        const V = @Vector(2, f32);
+        var lo: V = @splat(std.math.inf(f32));
+        var hi: V = @splat(-std.math.inf(f32));
+        const dest = try b.scene.mesh_pts.addManyAsSlice(b.gpa, mesh.verts.items.len);
+        for (mesh.verts.items, dest) |v, *p| {
+            p.* = .{ v.x, v.y, v.ox, v.oy, v.ex, v.ey };
+            const xy = V{ v.x, v.y } + V{ v.ox, v.oy } + V{ v.ex, v.ey };
+            lo = @min(lo, xy);
+            hi = @max(hi, xy);
         }
         const rect: [4]f32 = .{ lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1] };
         const vis = intersect(rect, clip);

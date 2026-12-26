@@ -133,13 +133,14 @@ pub fn stroke(
     for (parts) |part| {
         if (part.len < 2) continue;
         wpts.clearRetainingCapacity();
+        try wpts.ensureTotalCapacity(a, part.len);
         for (part) |ip| {
             const w = Pt{
                 .x = ip.x,
                 .y = ip.y,
             };
             if (wpts.items.len > 0 and nearPt(wpts.items[wpts.items.len - 1], w, eps)) continue;
-            try wpts.append(a, w);
+            wpts.appendAssumeCapacity(w);
         }
         if (wpts.items.len < 2) continue;
 
@@ -209,34 +210,47 @@ const Emitter = struct {
 
     /// The segment body: a px-wide quad riding two world anchors.
     fn quad(e: *Emitter, a: Pt, b: Pt, n: Pt) Allocator.Error!void {
-        const v0 = try e.push(a, n.x * e.hw, n.y * e.hw);
-        const v1 = try e.push(a, -n.x * e.hw, -n.y * e.hw);
-        const v2 = try e.push(b, n.x * e.hw, n.y * e.hw);
-        const v3 = try e.push(b, -n.x * e.hw, -n.y * e.hw);
-        try e.tri(v0, v1, v2);
-        try e.tri(v1, v3, v2);
+        const v: u32 = @intCast(e.verts.items.len);
+        const x: f32 = @floatCast(n.x * e.hw);
+        const y: f32 = @floatCast(n.y * e.hw);
+        const ax: f32 = @floatCast(a.x);
+        const ay: f32 = @floatCast(a.y);
+        const bx: f32 = @floatCast(b.x);
+        const by: f32 = @floatCast(b.y);
+        try e.verts.appendSlice(e.gpa, &.{
+            .{ .x = ax, .y = ay, .ox = x, .oy = y },
+            .{ .x = ax, .y = ay, .ox = -x, .oy = -y },
+            .{ .x = bx, .y = by, .ox = x, .oy = y },
+            .{ .x = bx, .y = by, .ox = -x, .oy = -y },
+        });
+        try e.indices.appendSlice(e.gpa, &.{ v, v + 1, v + 2, v + 1, v + 3, v + 2 });
     }
 
     /// Fill the wedge a turn opens on the outside of the joint at `p`
     /// between unit directions d1 (incoming) and d2 (outgoing).
-    fn join(e: *Emitter, p: Pt, d1: Pt, d2: Pt) Allocator.Error!void {
+    fn join(e: *Emitter, p: Pt, d1: Pt, d2: Pt, end: u32, start: u32) Allocator.Error!void {
         const cr = d1.x * d2.y - d1.y * d2.x;
         const dot = d1.x * d2.x + d1.y * d2.y;
         if (@abs(cr) < STRAIGHT_EPS and dot >= 0) return; // straight through
         const s: f64 = if (cr > 0) -1 else 1; // the outer side of the turn
         const o1 = Pt{ .x = -d1.y * s, .y = d1.x * s };
         const o2 = Pt{ .x = -d2.y * s, .y = d2.x * s };
+        // A bevel or miter starts and ends at the outer corners already
+        // emitted by the two quads. A fan samples angles instead.
+        const side: u32 = @intFromBool(cr > 0);
+        const a1 = end + side;
+        const b1 = start + side;
         // A hairpin has no single outer side and an unbounded miter.
         const reversal = @abs(cr) < STRAIGHT_EPS;
         // cos of the half-angle between the outer normals; the miter length
         // ratio (miter length over width) is its reciprocal.
         const ch = @sqrt(@max(0.0, (1.0 + (o1.x * o2.x + o1.y * o2.y)) * 0.5));
         switch (e.opts.join) {
-            .bevel => try e.bevel(p, o1, o2),
+            .bevel => try e.bevel(p, a1, b1),
             .round => {
                 // Spec line-round-limit: a shallow round IS a miter.
                 if (!reversal and ch * @as(f64, e.opts.round_limit) >= 1.0)
-                    return e.miter(p, o1, o2, ch);
+                    return e.miter(p, o1, o2, ch, a1, b1);
                 const a0 = std.math.atan2(o1.y, o1.x);
                 if (reversal) {
                     // Bulge through the incoming direction: the half circle
@@ -250,31 +264,27 @@ const Emitter = struct {
             .miter => {
                 // ch * limit > 1 <=> ratio 1/ch < limit; ch = 0 (hairpin)
                 // and limit <= 0 both fall to bevel without a division.
-                if (!(ch * @as(f64, e.opts.miter_limit) > 1.0)) return e.bevel(p, o1, o2);
-                try e.miter(p, o1, o2, ch);
+                if (!(ch * @as(f64, e.opts.miter_limit) > 1.0)) return e.bevel(p, a1, b1);
+                try e.miter(p, o1, o2, ch, a1, b1);
             },
         }
     }
 
-    fn bevel(e: *Emitter, p: Pt, o1: Pt, o2: Pt) Allocator.Error!void {
+    fn bevel(e: *Emitter, p: Pt, a1: u32, b1: u32) Allocator.Error!void {
         const c = try e.push(p, 0, 0);
-        const a1 = try e.push(p, o1.x * e.hw, o1.y * e.hw);
-        const b1 = try e.push(p, o2.x * e.hw, o2.y * e.hw);
         try e.tri(c, a1, b1);
     }
 
-    fn miter(e: *Emitter, p: Pt, o1: Pt, o2: Pt, ch: f64) Allocator.Error!void {
+    fn miter(e: *Emitter, p: Pt, o1: Pt, o2: Pt, ch: f64, a1: u32, b1: u32) Allocator.Error!void {
         var mx = o1.x + o2.x;
         var my = o1.y + o2.y;
         const ml = @sqrt(mx * mx + my * my);
-        if (!(ml > 0)) return e.bevel(p, o1, o2);
+        if (!(ml > 0)) return e.bevel(p, a1, b1);
         // The miter tip sits along the outer bisector at hw / ch.
         mx = mx / ml * (e.hw / ch);
         my = my / ml * (e.hw / ch);
         const c = try e.push(p, 0, 0);
-        const a1 = try e.push(p, o1.x * e.hw, o1.y * e.hw);
         const mm = try e.push(p, mx, my);
-        const b1 = try e.push(p, o2.x * e.hw, o2.y * e.hw);
         try e.tri(c, a1, mm);
         try e.tri(c, mm, b1);
     }
@@ -347,6 +357,15 @@ fn strokeRun(e: *Emitter, pts_in: []const Pt, closed: bool, eps: f64) Allocator.
     const n = pts.len;
     if (n < 2) return;
     const segs = if (closed) n else n - 1;
+    // A solid segment usually has a quad and a shallow join. Reserve
+    // them together on long lines. A round fan may still add vertices.
+    if (segs >= 24) {
+        const batch = @min(segs + 4, 65536);
+        try e.verts.ensureUnusedCapacity(e.gpa, 7 * batch);
+        try e.indices.ensureUnusedCapacity(e.gpa, 12 * batch);
+    }
+    const first_corner: u32 = @intCast(e.verts.items.len);
+    var prev_end: u32 = undefined;
     var prev_dir: ?Pt = null;
     var first_dir: ?Pt = null;
     var first_pt: Pt = undefined;
@@ -362,8 +381,10 @@ fn strokeRun(e: *Emitter, pts_in: []const Pt, closed: bool, eps: f64) Allocator.
         // its direction is noise — neither may reach the join machinery.
         if (!(len > eps)) continue;
         const d = Pt{ .x = dx / len, .y = dy / len };
+        const corner: u32 = @intCast(e.verts.items.len);
         try e.quad(a, b, .{ .x = -d.y, .y = d.x });
-        if (prev_dir) |pd| try e.join(a, pd, d);
+        if (prev_dir) |pd| try e.join(a, pd, d, prev_end, corner);
+        prev_end = corner + 2;
         if (first_dir == null) {
             first_dir = d;
             first_pt = a;
@@ -373,7 +394,7 @@ fn strokeRun(e: *Emitter, pts_in: []const Pt, closed: bool, eps: f64) Allocator.
     }
     if (closed) {
         if (prev_dir != null and first_dir != null)
-            try e.join(first_pt, prev_dir.?, first_dir.?);
+            try e.join(first_pt, prev_dir.?, first_dir.?, prev_end, first_corner);
         return;
     }
     if (e.opts.cap == .butt) return;
@@ -494,4 +515,23 @@ test "a round cap of a wide line keeps each chord near its arc (ztk#2455)" {
     try std.testing.expect(indices.items.len / 3 >= 2 * @as(usize, @intFromFloat(steps)));
     // A thin line keeps the old step.
     try std.testing.expectEqual(ROUND_STEP_RAD, roundStep(2));
+}
+
+test "stroke: both outside corners of a joint belong to their adjacent quads" {
+    const a = std.testing.allocator;
+    for ([_]Join{ .miter, .bevel, .round }) |join| {
+        for ([_]f64{ -1, 1 }) |turn| {
+            const line = [_]Point{ .{ .x = 0, .y = 0 }, .{ .x = 10, .y = 0 }, .{ .x = 10, .y = 0 }, .{ .x = 20, .y = turn } };
+            var verts: std.ArrayList(Vertex) = .empty;
+            defer verts.deinit(a);
+            var idx: std.ArrayList(u32) = .empty;
+            defer idx.deinit(a);
+            try stroke(a, &.{&line}, 1, .{ .width_px = 4, .join = join }, &verts, &idx);
+            const side: u32 = @intFromBool(turn > 0);
+            try std.testing.expectEqual(@as(usize, if (join == .bevel) 9 else 10), verts.items.len);
+            try std.testing.expectEqual(2 + side, idx.items[13]);
+            try std.testing.expectEqual(4 + side, idx.items[idx.items.len - 1]);
+            try std.testing.expectEqual(@as(f32, @floatCast(-2 * turn)), verts.items[2 + side].oy);
+        }
+    }
 }

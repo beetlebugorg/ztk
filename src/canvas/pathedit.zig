@@ -42,6 +42,7 @@ pub fn replace(w: *Widget, item: *ItemT, segs: []Seg) !void {
     pathdata.points(segs, pts);
     try @import("create.zig").setCoords(w, item, pts);
     const e = item.exm();
+    item.dropLines();
     e.gpa.free(e.segs);
     e.segs = segs;
 }

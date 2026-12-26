@@ -112,7 +112,7 @@ fn make(w: *Widget, it: *ztcl.Interp, record: packet.Item, base: *Base) ztcl.Err
     if (record.text) |s| put(&pairs, &i, "-text", s);
     if (record.transform) |s| put(&pairs, &i, "-transform", s);
     var cs = record.coords;
-    if (t == .path) {
+    if (t == .path and record.lines.len == 0) {
         const pts = try it.alloc().alloc(f64, 2 * path.pointCount(record.segments));
         path.points(record.segments, pts);
         cs = pts;
@@ -123,7 +123,7 @@ fn make(w: *Widget, it: *ztcl.Interp, record: packet.Item, base: *Base) ztcl.Err
     defer gpa.free(segs);
     const id = d.next_id;
     d.next_id += 1;
-    _ = try create.addGeometry(w, it, id, t, cs, &segs, pairs[0..i], shared);
+    _ = try create.addGeometry(w, it, id, t, cs, &segs, record.lines, pairs[0..i], shared);
     const item = d.store.get(id).?;
     if (shared == null and item.style.interned and (!text or record.text.?.len <= 128) and (!transform or record.transform.?.len <= 128)) {
         base.* = .{ .style = item.style, .text = text, .transform = transform };
@@ -148,7 +148,7 @@ pub fn unpack(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Valu
         } else return it.fail("bad option \"{s}\": must be -at or -tags", .{name});
     }
     const data = try @import("../image.zig").binaryBytes(it, args[0]);
-    const records = packet.read(a, data) catch |e| return report(it, e);
+    const records = packet.readForCanvas(a, data) catch |e| return report(it, e);
     if (records.len == 0) return Value.empty;
     const d = canvas.dataOf(w);
     const first = d.next_id;

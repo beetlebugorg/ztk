@@ -1,0 +1,1 @@
+- **Canvas drawings keep packed lines in memory** through drawing and clipping. Each item still has its own tags and can be edited on its own.

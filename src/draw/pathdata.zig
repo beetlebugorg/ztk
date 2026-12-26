@@ -255,13 +255,61 @@ pub fn format(gpa: std.mem.Allocator, segs: []const Seg) ![]u8 {
 /// A subpath as points.
 pub const Sub = struct { pts: []P, closed: bool };
 
+/// A subpath made only of a move, lines and an optional close. Its
+/// points are already in the coordinate array of the item. Keep only
+/// its end until an edit or an export needs the individual commands.
+pub const LineEnd = struct {
+    end: u32,
+    closed: bool,
+
+    pub fn pointCountOf(ends: []const LineEnd) usize {
+        return if (ends.len == 0) 0 else ends[ends.len - 1].end;
+    }
+
+    pub fn expand(gpa: std.mem.Allocator, ends: []const LineEnd, coords: []const f64) ![]Seg {
+        var n = pointCountOf(ends);
+        for (ends) |e| n += @intFromBool(e.closed);
+        const out = try gpa.alloc(Seg, n);
+        const pts: []const P = @ptrCast(coords);
+        var i: usize = 0;
+        var at: usize = 0;
+        for (ends) |e| {
+            out[i] = .{ .move = pts[at] };
+            i += 1;
+            for (pts[at + 1 .. e.end]) |q| {
+                out[i] = .{ .line = q };
+                i += 1;
+            }
+            if (e.closed) {
+                out[i] = .close;
+                i += 1;
+            }
+            at = e.end;
+        }
+        return out;
+    }
+
+    /// The view borrows the item's coordinates until the next edit.
+    pub fn view(gpa: std.mem.Allocator, ends: []const LineEnd, coords: []f64) !Flat {
+        const pts: []P = @ptrCast(coords);
+        const subs = try gpa.alloc(Sub, ends.len);
+        var at: usize = 0;
+        for (subs, ends) |*sub, e| {
+            sub.* = .{ .pts = pts[at..e.end], .closed = e.closed };
+            at = e.end;
+        }
+        return .{ .subs = subs, .all = pts, .borrowed = true };
+    }
+};
+
 pub const Flat = struct {
     subs: []Sub,
     all: []P,
+    borrowed: bool = false,
 
     pub fn deinit(f: *Flat, gpa: std.mem.Allocator) void {
         gpa.free(f.subs);
-        gpa.free(f.all);
+        if (!f.borrowed) gpa.free(f.all);
     }
 };
 
@@ -271,6 +319,9 @@ pub fn flatten(gpa: std.mem.Allocator, segs: []const Seg, tol_in: f64) !Flat {
     const tol = @max(tol_in, 1e-3);
     var all: std.ArrayListUnmanaged(P) = .empty;
     errdefer all.deinit(gpa);
+    // Each line contributes one point. Reserve these in one allocation
+    // for long polylines and let curves grow the buffer as needed.
+    if (segs.len >= 32) try all.ensureTotalCapacityPrecise(gpa, segs.len);
     var ends: std.ArrayListUnmanaged(struct { end: usize, closed: bool }) = .empty;
     defer ends.deinit(gpa);
     var start: usize = 0;

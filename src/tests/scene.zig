@@ -911,6 +911,28 @@ fn buildMeshNode(gpa: std.mem.Allocator, s: *Scene, dx: f32, dy: f32) !void {
     b.popNode();
 }
 
+test "scene: a clip alone shares mesh points and still clips the flattened quads" {
+    const gpa = t.allocator;
+    var a: Scene = .{};
+    defer a.deinit(gpa);
+    try buildMeshNode(gpa, &a, 0, 0);
+    try t.expect(a.mesh_pts.items.len != 0);
+    const nd = &a.nodes.items[a.quads.items[1].node];
+    nd.clip = .{ 48, 45, 55, 40 };
+    var scratch: Scene.Flat = .{};
+    defer scratch.deinit(gpa);
+    const clipped = try a.flattened(gpa, &scratch);
+    try t.expect(clipped.mesh_pts.items.ptr == a.mesh_pts.items.ptr);
+    try t.expectEqual(0, scratch.pts.capacity);
+    try t.expectEqual(0, clipped.quads.items[1].node);
+    try t.expectEqual(nd.clip, clipped.quads.items[1].clip);
+    nd.tx = 3;
+    const moved = try a.flattened(gpa, &scratch);
+    try t.expect(moved.mesh_pts.items.ptr != a.mesh_pts.items.ptr);
+    const i = a.mesh_idx.items[0];
+    try t.expectEqual(a.mesh_pts.items[i][0] + 3, moved.mesh_pts.items[i][0]);
+}
+
 test "scene: a mesh in a node that moves draws as it does at its place" {
     const gpa = t.allocator;
     const shifts = [_][2]i32{ .{ 13, -7 }, .{ -20, 31 }, .{ 60, 50 } };

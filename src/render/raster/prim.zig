@@ -395,6 +395,7 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
         fillOpaque(t, .{ p.color[0], p.color[1], p.color[2], 255 }, x0, y0, x1, y1);
         return;
     }
+    if (p.kind == .mask and p.m_sx == 1) return runMask(alpha, p, t, x0, y0, x1, y1);
     const bus: CpuBus = .{ .t = p.t_addr, .m = p.m_addr };
     var u: [max_uniforms]u32 = undefined;
     const nu = uniforms(p, bus, .{ 0, 8, 16, 24 }, @intFromBool(alpha), &u);
@@ -404,14 +405,12 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
     const mem2: lanes.Mem = if (p.kind == .mask or p.kind == .lcd or p.kind == .erase) .{ .base = .{ mb, mb } } else mem;
     const stride = @as(usize, t.width) * 4;
     const step: lanes.V = .{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
-    const even = p.kind == .mask and p.m_sx == 1;
     var y = y0;
     while (y < y1) : (y += 1) {
         const row = t.pixels[@as(usize, @intCast(y)) * stride ..];
         var x = x0;
         while (x < x1) : (x += 16) {
             const n: usize = @intCast(@min(16, x1 - x));
-            if (even and n == 16 and evenGroup(alpha, p, x, y, row[@as(usize, @intCast(x)) * 4 ..][0..64])) continue;
             var tile: lanes.V = undefined;
             inline for (0..16) |l| {
                 const lx: usize = @intCast(x + @as(i32, @intCast(@min(l, n - 1))));
@@ -439,25 +438,86 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
     }
 }
 
-/// Draws 16 pixels of a mask whose bytes are all 0, or all 255 under the
-/// weight 255, with no blend: the weight 0 keeps a pixel and 255 writes
-/// the color. Gives false for other bytes.
-inline fn evenGroup(comptime alpha: bool, p: *const Prim, x: i32, y: i32, dst: *[64]u8) bool {
-    const at = p.m_addr + @as(u64, @intCast(x - p.x0)) + @as(u64, @intCast(y - p.y0)) * p.m_sy;
-    const m: @Vector(16, u8) = @as(*const [16]u8, @ptrFromInt(@as(usize, @intCast(at)))).*;
-    const V = @Vector(4, u32);
-    if (@reduce(.Or, m) == 0) {
-        // The alpha byte of an opaque target is 255 after each primitive.
-        if (!alpha) inline for (0..4) |k| {
-            const d = dst[k * 16 ..][0..16];
-            d.* = @bitCast(@as(V, @bitCast(d.*)) | @as(V, @splat(@bitCast([4]u8{ 0, 0, 0, 255 }))));
-        };
-        return true;
+/// A contiguous mask needs no address gather. Multiplying a byte by a
+/// weight, adding the complementary product and rounding fit in u16.
+inline fn div255v(v: anytype) @TypeOf(v) {
+    const t = v + @as(@TypeOf(v), @splat(128));
+    return (t + (t >> @splat(8))) >> @splat(8);
+}
+
+inline fn maskGroup(comptime alpha: bool, comptime n: usize, src: *const [n]u8, dst: *[4 * n]u8, color: [4]u8, opacity: u8) void {
+    const Mask = @Vector(n, u8);
+    const Wide = @Vector(n, u16);
+    const Bytes = @Vector(4 * n, u8);
+    const pixels = @Vector(n, u32);
+    const alpha_bits: pixels = @splat(@bitCast([4]u8{ 0, 0, 0, 255 }));
+    const mask: Mask = src.*;
+    if (@reduce(.Or, mask) == 0) {
+        if (!alpha) dst.* = @bitCast(@as(pixels, @bitCast(dst.*)) | alpha_bits);
+        return;
     }
-    if (p.a != 255 or @reduce(.And, m) != 255) return false;
-    const c: [16]u8 = @bitCast(@as(V, @splat(@bitCast([4]u8{ p.color[0], p.color[1], p.color[2], 255 }))));
-    inline for (0..4) |k| dst[k * 16 ..][0..16].* = c;
-    return true;
+    const paint: pixels = @splat(@bitCast(color));
+    if (opacity == 255 and @reduce(.And, mask) == 255) {
+        dst.* = @bitCast(paint);
+        return;
+    }
+    const weights: Wide = if (opacity == 255) mask else div255v(@as(Wide, mask) * @as(Wide, @splat(opacity)));
+    const old: Bytes = dst.*;
+    const ink: Bytes = @bitCast(paint);
+    // Repeat a weight for RGBA. div255 rounds once for opacity and once
+    // more for the blend, including alpha when the target carries it.
+    const channels = comptime blk: {
+        var indexes: [4 * n]i32 = undefined;
+        for (&indexes, 0..) |*k, i| k.* = @intCast(i / 4);
+        break :blk @as(@Vector(n * 4, i32), indexes);
+    };
+    const Lane = @Vector(4 * n, u16);
+    const w: Lane = @shuffle(u16, weights, undefined, channels);
+    const result: Bytes = @intCast(div255v(@as(Lane, ink) * w + @as(Lane, old) * (@as(Lane, @splat(255)) - w)));
+    dst.* = if (alpha) @bitCast(result) else @bitCast(@as(pixels, @bitCast(result)) | alpha_bits);
+}
+
+fn runMask(comptime alpha: bool, p: *const Prim, t: Target, x0: i32, y0: i32, x1: i32, y1: i32) void {
+    const first = p.m_addr + @as(u64, @intCast(x0 - p.x0)) + @as(u64, @intCast(y0 - p.y0)) * p.m_sy;
+    const mask: [*]const u8 = @ptrFromInt(@as(usize, @intCast(first)));
+    const color = [4]u8{ p.color[0], p.color[1], p.color[2], 255 };
+    const len: usize = @intCast(x1 - x0);
+    const height: usize = @intCast(y1 - y0);
+    const base: usize = @as(usize, @intCast(y0)) * t.width + @as(usize, @intCast(x0));
+    for (0..height) |i| {
+        const src = mask[i * p.m_sy ..][0..len];
+        const dst = t.pixels[(base + i * t.width) * 4 ..][0 .. 4 * len];
+        var x: usize = 0;
+        inline for ([_]usize{ 8, 4 }) |n| {
+            while (x + n <= len) : (x += n) maskGroup(alpha, n, src[x..][0..n], dst[4 * x ..][0 .. 4 * n], color, p.a);
+        }
+        for (src[x..], x..) |m, k| {
+            const pixel = dst[4 * k ..][0..4];
+            blend(alpha, pixel, color[0..3].*, mul8(m, p.a));
+            if (!alpha) pixel[3] = 255;
+        }
+    }
+}
+
+test "contiguous mask matches the primitive for every opacity, byte and tail" {
+    const W = 265;
+    var src: [W * 2]u8 = undefined;
+    for (&src, 0..) |*x, i| x.* = @truncate(i);
+    var rng = std.Random.DefaultPrng.init(9812);
+    var expected: [W * 2 * 4]u8 = undefined;
+    for (0..256) |a| {
+        rng.random().bytes(&expected);
+        const p: Prim = .{ .kind = .mask, .x0 = 2, .y0 = 0, .x1 = W, .y1 = 2, .color = .{ 17, 64, 221, 0 }, .m_addr = @intFromPtr(&src), .m_sx = 1, .m_sy = W, .a = @intCast(a) };
+        inline for (.{ true, false }) |alpha| {
+            for ([_]usize{ 256, a % 31 + 1 }) |w| {
+                const region = [4]i32{ 3, 0, @intCast(w + 3), 2 };
+                var actual = expected;
+                refRun(alpha, &p, .{ .pixels = &expected, .width = W, .height = 2 }, region);
+                run(alpha, &p, .{ .pixels = &actual, .width = W, .height = 2 }, region);
+                try std.testing.expectEqualSlices(u8, &expected, &actual);
+            }
+        }
+    }
 }
 
 test "the even groups of a mask equal the reference" {

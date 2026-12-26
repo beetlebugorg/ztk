@@ -17,8 +17,12 @@ const ItemT = @import("canvas.zig").ItemT;
 /// The tolerance of the box and of the hit test, in item units.
 pub const tolerance = 0.1;
 
-/// The flattened subpaths of a path item. The caller frees them.
+/// A flat view of a path item, valid until the next edit. The caller
+/// releases the view with deinit, even when it borrows its points.
 pub fn flat(gpa: std.mem.Allocator, item: *ItemT, tol: f64) !pathdata.Flat {
+    const lines = item.ex().lines;
+    if (lines.len > 0 and pathdata.LineEnd.pointCountOf(lines) * 2 == item.coords().len)
+        return pathdata.LineEnd.view(gpa, lines, item.coords());
     return pathdata.flatten(gpa, item.pathSegs(), tol);
 }
 

@@ -5345,3 +5345,37 @@ test "canvas: sprites bound the work at a new zoom and keep every unconverted sh
     _ = try h.eval(".c move all 0.25 0.25; update");
     try t.expectEqual(@as(usize, 0), d.retained.sprites.checked);
 }
+
+test "canvas: packed polylines keep their pixels, holes, tags, and independent edits" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    _ = try h.eval(
+        \\wm geometry . 260x180
+        \\canvas .c -width 260 -height 180 -highlightthickness 0 -background white
+        \\pack .c
+        \\set d {M10 10 L90 10 100 30 100 90 60 95 10 90 Z M30 30 L70 30 70 70 30 70 Z}
+        \\.c create path $d -fill navy -outline blue -width 2 -fillrule evenodd -tags a
+        \\.c create path $d -fill red -outline blue -width 2 -fillrule evenodd -tags b -transform {1 0 0 1 120 0}
+        \\set p [.c bulk pack]
+        \\set box [.c bbox all]
+        \\set canonical [.c itemcget a -d]
+        \\update
+    );
+    const pixels = try canvasCopy(&h, t.allocator);
+    defer t.allocator.free(pixels);
+    _ = try h.eval(".c delete all; set created [.c bulk import $p]; update");
+    const data = cv.dataOf(h.app.find(".c").?);
+    try t.expectEqual(@as(usize, 2), data.store.get(3).?.ex().lines.len);
+    try t.expectEqual(@as(usize, 0), data.store.get(3).?.ex().segs.len);
+    try t.expectEqual(@as(usize, 0), differ(h.head.image(h.win).?.pixels, pixels, 0));
+    try t.expectEqualStrings("1 0 1", try h.eval("list [expr {$box eq [.c bbox all]}] [llength [.c find overlapping 42 44 47 49]] [llength [.c find overlapping 15 15 19 19]]"));
+    _ = try h.eval(".c move a 2 -3; update; .c move a -2 3; update");
+    try t.expectEqual(@as(usize, 0), differ(h.head.image(h.win).?.pixels, pixels, 0));
+    try t.expectEqualStrings("1", try h.eval("expr {[.c bulk pack] eq $p}"));
+    try t.expectEqual(@as(usize, 0), data.store.get(3).?.ex().lines.len);
+    try t.expectEqualStrings("1", try h.eval(".c scale a 0 0 2 2; expr {[.c itemcget b -d] eq $canonical}"));
+    _ = try h.eval(".c delete all; .c bulk import $p; .c itemconfigure a -d {M1 1 L3 4}; update");
+    try t.expectEqualStrings("1 4", try h.eval("list [expr {[.c itemcget b -d] eq $canonical}] [llength [.c coords a]]"));
+}

@@ -45,6 +45,12 @@ Copy a block of `main` in `bench.zig`: make the widgets, run the step many times
 - [The direct backend and its GPU path](../docs/dev/direct-gpu.md).
 - [Performance](https://beetlebug.org/ztk/performance/): the published numbers.
 
+## Canvas marks
+
+For the canvas marks in a window, run `zig-out/bin/ztk --allow clock,channels bench/canvas-symbols.tcl live jumps small`.
+After the tour, press Space to repeat it or Escape to close the window.
+Add `packed` to time the same tour with a packed drawing.
+
 ## Chart geometry
 
 This measures canvas creation, the first paint, and changes to an editable drawing.
@@ -58,6 +64,15 @@ The generator reads the base file alone. If NOAA has issued another edition, com
 ```sh
 python3 bench/canvas-enc.py /path/to/US5MA1BH.000 > /tmp/US5MA1BH.tcl
 zig-out/bin/ztk --headless --allow file,channels,clock /tmp/US5MA1BH.tcl 12 0
+```
+
+Without `ogr2ogr`, a Python wheel of Fiona with the GDAL S57 driver can make the same file.
+Use the same NOAA edition on each machine. Compare the file digests with `shasum -a 256`.
+
+```sh
+python3 -m venv /tmp/ztk-enc
+/tmp/ztk-enc/bin/python -m pip install 'fiona==1.10.1'
+/tmp/ztk-enc/bin/python bench/canvas-enc.py --fiona /path/to/US5MA1BH.000 > /tmp/US5MA1BH.tcl
 ```
 
 The first argument is the number of pans and zooms. A pan moves seven units right and three up.

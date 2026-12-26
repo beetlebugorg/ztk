@@ -19,6 +19,15 @@ def read(cell, layer):
     return [f for f in json.loads(result.stdout)["features"] if f["geometry"]]
 
 
+def read_fiona(cell, layer):
+    # The Python wheel can supply GDAL on a Mac without ogr2ogr.
+    import fiona
+
+    with fiona.open(cell, layer=layer, enabled_drivers=["S57"],
+                    allow_unsupported_drivers=True, UPDATES="IGNORE") as data:
+        return [f for f in data if f["geometry"]]
+
+
 def points(group):
     if group and isinstance(group[0], (float, int)):
         yield group
@@ -40,10 +49,13 @@ def water(depth):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cell", type=Path, help="US5MA1BH.000 from NOAA")
-    cell = parser.parse_args().cell.resolve()
+    parser.add_argument("--fiona", action="store_true", help="read with the Python package Fiona")
+    args = parser.parse_args()
+    cell = args.cell.resolve()
     if cell.name != "US5MA1BH.000" or not cell.is_file():
         parser.error("expected the US5MA1BH.000 base file")
-    layers = {k: read(cell, k) for k in (
+    reader = read_fiona if args.fiona else read
+    layers = {k: reader(cell, k) for k in (
         "DEPARE", "DEPCNT", "LNDARE", "LAKARE", "COALNE", "SLCONS",
         "UWTROC", "BOYLAT", "OBSTRN", "PILPNT", "SOUNDG",
     )}

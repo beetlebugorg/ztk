@@ -270,6 +270,9 @@ pub const Extra = struct {
     /// The segments of a path item (`pathdata.zig`). Their points are
     /// the coordinates of the item: `pathSegs` gives them in step.
     segs: []pathdata.Seg = &.{},
+    /// For an imported polyline the commands live in the subpath ends
+    /// and the coordinate pool. An edit can expand them to segs.
+    lines: []pathdata.LineEnd = &.{},
     /// The allocator of the canvas. It owns the fields above, so that
     /// `pathSegs` needs none from its caller, which often has an arena.
     gpa: std.mem.Allocator,
@@ -336,9 +339,16 @@ pub const ItemT = struct {
             }
             if (e.along) |c| gpa.destroy(c);
             gpa.free(e.segs);
+            gpa.free(e.lines);
             gpa.destroy(e);
         }
         it.freeShape(gpa);
+    }
+
+    pub fn dropLines(it: *ItemT) void {
+        const e = it.exm();
+        e.gpa.free(e.lines);
+        e.lines = &.{};
     }
 
     /// The segments of a path item with the points of its coordinates.
@@ -348,6 +358,14 @@ pub const ItemT = struct {
     pub fn pathSegs(it: *ItemT) []pathdata.Seg {
         const e = it.extra orelse return &.{};
         const c = it.coords();
+        if (e.lines.len != 0) {
+            if (pathdata.LineEnd.pointCountOf(e.lines) * 2 == c.len) {
+                e.segs = pathdata.LineEnd.expand(e.gpa, e.lines, c) catch return &.{};
+                it.dropLines();
+                return e.segs;
+            }
+            it.dropLines();
+        }
         if (pathdata.pointCount(e.segs) * 2 != c.len) {
             const n = c.len / 2;
             const segs = e.gpa.alloc(pathdata.Seg, n) catch return &.{};
@@ -430,7 +448,7 @@ pub const ItemT = struct {
     /// points and indices that the quads of a mesh use, relative to the
     /// item. With no memory, the item has no cache and paints again the
     /// next time.
-    pub fn setShape(it: *ItemT, gpa: std.mem.Allocator, key: u64, anchor: [2]f64, colors: [2]u64, quads: []const scene.Quad, pts: []const [6]f32, idx: []const u32) void {
+    pub fn setShape(it: *ItemT, gpa: std.mem.Allocator, key: u64, anchor: [2]f64, colors: [2]u64, quads: []const scene.Quad, pts: []const [6]f32, idx: []const u32, pt_at: u32, ix_at: u32) void {
         it.freeShape(gpa);
         if (quads.len == 0 or quads.len > std.math.maxInt(u32) or pts.len > std.math.maxInt(u32) or idx.len > std.math.maxInt(u32)) return;
         const base = gpa.rawAlloc(shapeBytes(quads.len, pts.len, idx.len), shape_align, @returnAddress()) orelse return;
@@ -439,7 +457,12 @@ pub const ItemT = struct {
         it.shape = h;
         @memcpy(it.shapeQuads(), quads);
         @memcpy(it.shapePts(), pts);
-        @memcpy(it.shapeIdx(), idx);
+        // Rebase in the final allocation. The scene keeps its absolute
+        // indices and the cache owns its relative ones.
+        for (it.shapeQuads()) |*q| if (q.kind == @backingInt(scene.Kind.mesh)) {
+            q.mesh[0] -= ix_at;
+        };
+        for (it.shapeIdx(), idx) |*d, k| d.* = k - pt_at;
     }
 
     pub fn tagNames(it: *const ItemT) []const []const u8 {
