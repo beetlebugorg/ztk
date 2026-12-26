@@ -4,7 +4,7 @@
 command ztk::chart {
     area widgets
     kind widget
-    since 1.0.0-beta.26
+    since 1.0.0-beta.30
     synopsis {ztk::chart PATHNAME ?OPTION VALUE ...?}
     summary {Makes a chart: bars and lines over a category axis and a value axis, with a title and a legend.}
     description {
