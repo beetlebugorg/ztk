@@ -230,7 +230,7 @@ command font {
         synopsis {font load FILENAME ?-family NAME?}
         summary {Reads a font file of the app and gives its family.}
         description {
-            Reads a TrueType or OpenType font file (`.ttf` or `.otf` with TrueType outlines), or a collection of them (`.ttc`, up to 16 faces), from the folder of the app: the folder of the main script, where `ztk::style load` reads too. In a bundle or an app in one file, the folder is in the payload; on the web, the page gives the bytes by the name of the file. A name with `..` or a path out of the folder is an error, and so is a file larger than 32 MiB.
+            Reads a TrueType or OpenType font file (`.ttf` or `.otf`, with TrueType or CFF outlines and no variations), or a collection of them (`.ttc`, up to 16 faces), from the folder of the app: the folder of the main script, where `ztk::style load` reads too. In a bundle or an app in one file, the folder is in the payload; on the web, the page gives the bytes by the name of the file. A name with `..` or a path out of the folder is an error, and so is a file larger than 32 MiB.
 
             Each face of the file gets the family of its name table, or `NAME` with `-family`. A description with that family, such as `{Brand 12 bold}`, then draws with the face of the same slant and the nearest weight, on each platform, before an installed font or a font of the system with the same name. A family of several files, such as a regular and a bold file, is one family.
 

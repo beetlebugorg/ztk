@@ -26,7 +26,7 @@ base        src/base/
 sys         src/sys/ src/chanwake.zig src/errreport.zig
 
 text        src/text/ src/cluster.zig src/fontcmd.zig
-text        src/tests/text.zig src/tests/ttf.zig src/tests/grapheme.zig
+text        src/tests/text.zig src/tests/ttf.zig src/tests/grapheme.zig src/tests/cff.zig src/text/cff.zig
 text        src/tests/external.zig src/tests/underline.zig src/tests/badglyph.zig
 
 style       src/css/ src/themes/ src/style.zig

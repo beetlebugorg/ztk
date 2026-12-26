@@ -51,6 +51,28 @@ The license of Liberation was read in `LICENSE` of its release archive 2.1.5, an
 | `LiberationSerif-Regular.ttf` | `058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74` |
 | `LiberationSerif-Bold.ttf` | `d754ba427cfe0bca54ae052384baa8f842da5bd6550ad4da024ac441e7a7d5ce` |
 
+Two small fonts serve only the tests of the CFF outlines (`src/tests/cff.zig`). fontTools 4.69.1 made each one as a subset, and the license of both is `src/tests/LICENSE-cff-fonts.txt` (SIL Open Font License 1.1). `cff-cid.otf` has 12 characters of the first face of `NotoSansCJK-Regular.ttc` (https://github.com/notofonts/noto-cjk). `cff-plain.otf` has 13 characters of `Inter-Regular.otf`, version 4.000 (https://github.com/rsms/inter). Both sources come from packages of Debian and Ubuntu, not from a release archive of the project:
+
+| Package | Path in the package | SHA-256 of the source |
+|---|---|---|
+| `fonts-noto-cjk_20230817+repack1-3_all.deb` | `usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc` | `b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a` |
+| `fonts-inter_4.0+ds-1_all.deb` | `usr/share/fonts/opentype/inter/Inter-Regular.otf` | `be6d709dcb730ddaf050cbdae6fe89bd56d5d14dc66885639bbf6f06bd03521b` |
+
+These commands make the subsets:
+
+```sh
+OPTS="--hinting --layout-features= --name-IDs=0,1,2,13,14 --name-languages=0x409 --notdef-outline --drop-tables+=GSUB,GPOS,GDEF,BASE,VORG,vhea,vmtx,DSIG,kern"
+pyftsubset NotoSansCJK-Regular.ttc --font-number=0 --text='Ag&你好永龍あカ한글。' $OPTS --output-file=cff-cid.otf
+pyftsubset Inter-Regular.otf --text='ABQRgaes&@%8é' $OPTS --output-file=cff-plain.otf
+```
+
+Then the family name (name 1 of `name`, and `FamilyName` and `FullName` of the Top DICT) and the font name of the CFF table change to `Ztk Test CJK` and `Ztk Test Plain`. The charstrings and the metrics of the glyphs are the output of the commands with no change.
+
+| File | SHA-256 |
+|---|---|
+| `cff-cid.otf` | `11e7052b2fe8fb57b065185a5ac5d917cc2282109a5b23ed037448e4edfab614` |
+| `cff-plain.otf` | `2cb047c38dab461b7332de787d47e46ce325244d8d82ac69f714d82a64f3cb3b` |
+
 ## The firmware of the Raspberry Pi (downloaded, not shipped)
 
 `ztk bundle --target pi-zero2` (ztk#2446) puts the boot files of the Raspberry Pi firmware on the card: `bootcode.bin`, `start.elf`, `fixup.dat`, and their licence `LICENCE.broadcom`. They are closed files of Broadcom, used as they are. They are not in git and not in a release of ztk: `src/bundle/pifirmware.zig` downloads them once into the cache of the user, with the consent of the user, from the tag `1.20250430` of github.com/raspberrypi/firmware, and checks the size and the SHA-256 of each. The licence goes on each card with them. ztk reads no code and no device tree source of that repository, and the card has no device tree.
