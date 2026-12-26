@@ -488,7 +488,7 @@ The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview
 
 1. The quad is the whole device pixel at the center of the box. A quad of the size of the item does not work: the renderers give a box under one pixel more coverage than its area (13 times for a side of 1/8 of a pixel).
 2. A rectangle and an oval have the color of their outline, or of the fill when they have no outline: the paint of their outline is at least one device pixel wide, so it covers the fill. The outline of a polygon, an arc, and a path gets thin with the zoom, so their color is a mix of the fill and the outline by the area of each. The alpha is the alpha of the color times the area that the item covers, at most the area of the box. The box alone gives a thin diagonal line far too much color.
-3. The area of a rectangle and an oval is the shape with its outline, also with no fill, because the paint of their outline is at least one device pixel wide. A polygon, an arc, and a path have the area inside their points. A line, and another shape with no fill, has its length times its width.
+3. The area of a rectangle and an oval is the shape with its outline, also with no fill, because the paint of their outline is at least one device pixel wide. A polygon, an arc, and a path have the area inside their points, and the outer half of their outline. A line, and another shape with no fill, has its length times its width.
 4. A text has a sixth of its box, the share that glyphs cover.
 5. An image, a bitmap, a picture, a window, and an item with a stipple, `-fills`, or `-strokes` paint as at any size.
 

@@ -5049,7 +5049,10 @@ test "canvas: 10,000 items under one device pixel paint one box quad each and no
     // The box, the search, and the pick are the ones of the item.
     _ = try h.eval("fill 100 {" ++ kinds[0] ++ "}");
     try expectAll(&h, &.{
-        .{ ".c bbox all", "20 20 12407 32" },
+        // On Windows, the box of a rectangle with no outline is a pixel
+        // larger on each side, as in Tk (canvRect-5.1).
+        .{ "proc system name { set ::ztk::priv::windowingsystem $name; fill 100 {" ++ kinds[0] ++ "}; .c bbox all }; system win32", "19 19 12408 33" },
+        .{ "system x11", "20 20 12407 32" },
         .{ "llength [.c find overlapping 0 0 1000 1000]", "8" },
         .{ "set a [.c find withtag all]; expr {[.c pick 26 26 -halo 0] == [lindex $a 0] && [.c pick 40 40 -halo 0] eq {}}", "1" },
         .{ "expr {[.c find closest 150 25] == [lindex $a 1]}", "1" },
