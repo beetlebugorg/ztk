@@ -20,8 +20,10 @@
 //!
 //! The area inside comes from the sides (the shoelace formula) for one
 //! convex outline only. In each other shape the areas of parts that turn
-//! against each other cancel, so there it is the mean of the lengths that
-//! are inside, by the fill rule, on `rows` lines through the shape.
+//! against each other cancel. There each strip between the heights of two
+//! corners counts with the length that is inside, by the fill rule, on its
+//! middle line. That is exact when no sides cross in the strip. A high
+//! strip is cut in more, so a crossing in it makes only a small error.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -129,20 +131,24 @@ fn signedArea(c: []const f64) f64 {
     return sum / 2;
 }
 
-/// The lines through a shape that `insideArea` measures.
+/// The height of a shape over the most height of a strip of `insideArea`.
 const rows = 32;
 
-/// The area inside the closed outlines `parts` by the fill rule. Null when
-/// one line crosses more than 64 sides.
+/// The area inside the closed outlines `parts` by the fill rule. Null for
+/// more than 256 corners, or when one line crosses more than 64 sides: the
+/// ordinary paint costs less then.
 fn insideArea(parts: []const []const f64, rule: items.FillRule) ?f64 {
     if (parts.len == 0) return 0;
     if (parts.len == 1 and convex(parts[0])) return @abs(signedArea(parts[0]));
-    var top = std.math.inf(f64);
-    var bottom = -std.math.inf(f64);
+    var ys: [256]f64 = undefined;
+    var corners: usize = 0;
     for (parts) |c| for (0..c.len / 2) |i| {
-        top = @min(top, c[2 * i + 1]);
-        bottom = @max(bottom, c[2 * i + 1]);
+        if (corners == ys.len) return null;
+        ys[corners] = c[2 * i + 1];
+        corners += 1;
     };
+    std.mem.sort(f64, ys[0..corners], {}, std.sort.asc(f64));
+    const most = (ys[corners - 1] - ys[0]) / rows;
     const Cross = struct {
         x: f64,
         turn: i32,
@@ -151,8 +157,19 @@ fn insideArea(parts: []const []const f64, rule: items.FillRule) ?f64 {
         }
     };
     var sum: f64 = 0;
-    for (0..rows) |row| {
-        const y = top + (bottom - top) * (@as(f64, @floatFromInt(row)) + 0.5) / rows;
+    var strip: usize = 0;
+    var top = ys[0];
+    while (strip + 1 < corners) {
+        // The next strip: to the next corner, or a cut of `most`.
+        const left = ys[strip + 1] - top;
+        if (!(left > 0)) {
+            strip += 1;
+            continue;
+        }
+        const cuts = @max(@ceil(left / most), 1);
+        const high = left / cuts;
+        const y = top + high / 2;
+        defer top = if (cuts == 1) ys[strip + 1] else top + high;
         var buf: [64]Cross = undefined;
         var n: usize = 0;
         for (parts) |c| for (0..c.len / 2) |i| {
@@ -168,37 +185,47 @@ fn insideArea(parts: []const []const f64, rule: items.FillRule) ?f64 {
         for (buf[0..n], 1..) |s, next| {
             turns += s.turn;
             const in = if (rule == .evenodd) @mod(turns, 2) != 0 else turns != 0;
-            if (in and next < n) sum += buf[next].x - s.x;
+            if (in and next < n) sum += (buf[next].x - s.x) * high;
         }
     }
-    return sum * (bottom - top) / rows;
+    return sum;
 }
 
 /// True for a closed outline that turns once, always to the same hand: the
-/// direction in x changes at most twice.
+/// direction in x changes at most twice. A side with no length does not
+/// count, as it would hide the turn at its place.
 fn convex(c: []const f64) bool {
-    var n = c.len / 2;
-    while (n > 1 and c[2 * n - 2] == c[0] and c[2 * n - 1] == c[1]) n -= 1;
-    if (n < 3) return true;
+    const n = c.len / 2;
     var left = false;
     var right = false;
     var flips: usize = 0;
-    var first: f64 = 0;
-    var last: f64 = 0;
-    for (0..n) |i| {
-        const a = at(c, i);
-        const b = at(c, (i + 1) % n);
-        const d = at(c, (i + 2) % n);
-        const z = (b[0] - a[0]) * (d[1] - b[1]) - (d[0] - b[0]) * (b[1] - a[1]);
-        if (z > 0) left = true;
-        if (z < 0) right = true;
-        const dx = std.math.sign(b[0] - a[0]);
-        if (dx == 0) continue;
-        if (first == 0) first = dx;
-        if (last != 0 and dx != last) flips += 1;
-        last = dx;
+    var first: ?[2]f64 = null;
+    var last: [2]f64 = undefined;
+    var dx_first: f64 = 0;
+    var dx_last: f64 = 0;
+    // The pass over the sides ends with the first one again.
+    for (0..n + 1) |i| {
+        const side: [2]f64 = if (i == n) first orelse return true else .{
+            at(c, (i + 1) % n)[0] - at(c, i)[0], at(c, (i + 1) % n)[1] - at(c, i)[1],
+        };
+        if (side[0] == 0 and side[1] == 0) continue;
+        if (first == null) {
+            first = side;
+        } else {
+            const z = last[0] * side[1] - side[0] * last[1];
+            if (z > 0) left = true;
+            if (z < 0) right = true;
+            // A side that goes straight back.
+            if (z == 0 and last[0] * side[0] + last[1] * side[1] < 0) return false;
+        }
+        last = side;
+        const dx = std.math.sign(side[0]);
+        if (dx == 0 or i == n) continue;
+        if (dx_first == 0) dx_first = dx;
+        if (dx_last != 0 and dx != dx_last) flips += 1;
+        dx_last = dx;
     }
-    if (first != last) flips += 1;
+    if (dx_first != dx_last) flips += 1;
     return !(left and right) and flips <= 2;
 }
 
@@ -275,6 +302,12 @@ test "lod: the area inside follows the fill rule, whichever way the parts turn" 
         try T.is(32, rule, &.{&.{ 0, 0, 8, 8, 8, 0, 0, 8 }});
         try T.is(32, rule, &.{&.{ 0, 0, 4, 4, 8, 0, 8, 8, 4, 4, 0, 8 }});
         try T.is(0, rule, &.{&.{ 0, 0, 8, 0, 4, 0 }});
+        // Repeated points, and a spike.
+        try T.is(32, rule, &.{&.{ 0, 0, 8, 8, 8, 8, 8, 0, 8, 0, 0, 8 }});
+        try T.is(64, rule, &.{&.{ 0, 0, 0, 0, 8, 0, 8, 8, 8, 8, 8, 8, 0, 8 }});
+        try T.is(64, rule, &.{&.{ 0, 0, 8, 0, 12, 0, 8, 0, 8, 8, 0, 8 }});
+        // Two thin bands far apart.
+        try T.is(16, rule, &.{ &.{ 0, 0, 32, 0, 32, 0.25, 0, 0.25 }, &.{ 0, 32, 32, 32, 32, 31.75, 0, 31.75 } });
     }
     // A square in a square is a hole for one rule, in both directions.
     const inner = &[_]f64{ 2, 2, 6, 2, 6, 6, 2, 6 };

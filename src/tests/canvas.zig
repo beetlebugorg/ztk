@@ -5094,6 +5094,8 @@ test "canvas: a small shape of parts that turn against each other does not vanis
         .{ "path \"M$x $y h40 v40 h-40 Z m10 10 h20 v20 h-20 Z\" -fill #cc0000 -outline {}", 1600 },
         .{ "path \"M$x $y h40 v40 h-40 Z m10 10 v20 h20 v-20 Z\" -fill #cc0000 -outline {}", 1200 },
         .{ "polygon $x $y [expr {$x+40}] [expr {$y+40}] [expr {$x+40}] $y $x [expr {$y+40}] -fill #cc0000 -outline {}", 800 },
+        .{ "polygon $x $y [expr {$x+40}] [expr {$y+40}] [expr {$x+40}] [expr {$y+40}] [expr {$x+40}] $y [expr {$x+40}] $y $x [expr {$y+40}] -fill #cc0000 -outline {}", 800 },
+        .{ "path \"M$x $y h40 v4 h-40 Z m0 40 h40 v-4 h-40 Z\" -fill #cc0000 -outline {}", 320 },
         // A shape with no area shows its outline.
         .{ "polygon $x $y [expr {$x+40}] $y [expr {$x+20}] $y -fill #cc0000 -outline #cc0000 -width 8", 320 },
     };
