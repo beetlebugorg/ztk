@@ -6,6 +6,10 @@
 pub const version: []const u8 = @import("build_options").version;
 /// The commit of `-Dcommit`, or the empty string.
 pub const commit: []const u8 = @import("build_options").commit;
+comptime {
+    // The mark of the build, in each program of ztk.
+    _ = @import("bundle/mark.zig");
+}
 pub const geom = @import("base/geom.zig");
 pub const tkload = @import("tkload.zig");
 /// The reader of stdin of `ztk` on Windows (#2419).
@@ -294,6 +298,7 @@ test {
     _ = @import("bundle/pifirmware.zig");
     _ = @import("bundle/piimage.zig");
     _ = @import("bundle/runtimecmd.zig");
+    _ = @import("bundle/mark.zig");
     _ = @import("bundle/webapp.zig");
     _ = @import("bundle/webcheck.zig");
     _ = @import("bundle/webserve.zig");

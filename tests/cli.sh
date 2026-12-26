@@ -144,4 +144,7 @@ check "--root keeps the fixed tcl_platform" "$($cap "$ztk" --headless --root "$w
 # capabilities after the command of the script is made.
 printf 'puts [string equal \342\202\254 \342\202\254]\nexit\n' >"$work/enc.tcl"
 check "-encoding utf-8 with --allow reads the script" "$($cap "$ztk" --headless --allow package -encoding utf-8 "$work/enc.tcl" 2>&1 | head -1)" "1"
+# A runtime of another build beside the program must not get into an app.
+sh "$(dirname "$0")/bundle-runtime-version.sh" "$ztk"
+case $? in 0 | 77) ;; *) fail=1 ;; esac
 exit "$fail"
