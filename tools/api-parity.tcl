@@ -43,7 +43,7 @@ set widgets {
     ttk::radiobutton ttk::entry ttk::combobox ttk::spinbox ttk::scale
     ttk::scrollbar ttk::progressbar ttk::separator ttk::sizegrip
     ttk::labelframe ttk::notebook ttk::panedwindow ttk::menubutton
-    ttk::treeview ztk::terminal ztk::badge ztk::webview
+    ttk::treeview ztk::terminal ztk::badge ztk::webview ztk::chart
 }
 foreach cmd $widgets {
     if {[llength [info commands $cmd]] == 0} continue

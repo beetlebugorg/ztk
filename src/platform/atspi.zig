@@ -149,6 +149,7 @@ pub fn roleNumber(role: []const u8, password: bool) u32 {
         // The number of a switch is new in at-spi2-core, and older readers
         // do not know it.
         .{ "switch", 62 }, // toggle button
+        .{ "image", 27 },
     };
     if (password and std.mem.eql(u8, role, "text field")) return 40;
     for (map) |m| if (std.mem.eql(u8, m[0], role)) return m[1];
@@ -187,6 +188,7 @@ fn roleName(n: u32) []const u8 {
         60 => "terminal",
         6 => "canvas",
         50 => "separator",
+        27 => "image",
         40 => "password text",
         75 => "application",
         else => "unknown",
@@ -217,7 +219,7 @@ const State = struct {
 const told_states: u64 = 1 << State.enabled | 1 << State.sensitive | 1 << State.checked | 1 << State.selected | 1 << State.pressed;
 
 fn focusableRole(role: []const u8) bool {
-    const no = [_][]const u8{ "window", "label", "group", "separator", "progress bar", "scroll bar", "canvas", "menu bar" };
+    const no = [_][]const u8{ "window", "label", "group", "separator", "progress bar", "scroll bar", "canvas", "menu bar", "image" };
     for (no) |r| if (std.mem.eql(u8, r, role)) return false;
     return true;
 }

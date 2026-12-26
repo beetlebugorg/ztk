@@ -230,6 +230,7 @@ pub const TtkLabel = api.TtkLabel;
 pub const TtkButton = api.TtkButton;
 pub const TtkCheckbutton = api.TtkCheckbutton;
 pub const Toggleswitch = api.Toggleswitch;
+pub const Chart = api.Chart;
 pub const TtkRadiobutton = api.TtkRadiobutton;
 pub const TtkEntry = api.TtkEntry;
 pub const Combobox = api.Combobox;
@@ -351,6 +352,8 @@ test {
     _ = @import("optiondb.zig");
     _ = @import("fontcmd.zig");
     _ = @import("widgets/frame.zig");
+    _ = @import("widgets/chart/scale.zig");
+    _ = @import("widgets/chart/chart.zig");
     _ = options;
     _ = keysym;
     _ = png;
@@ -620,6 +623,7 @@ test {
     _ = @import("tests/guest.zig");
     _ = @import("tests/xembed.zig");
     _ = @import("tests/testcmds.zig");
+    _ = @import("tests/chart.zig");
     _ = @import("tests/scale.zig");
     _ = @import("tests/paned.zig");
     _ = @import("tests/notebook.zig");
