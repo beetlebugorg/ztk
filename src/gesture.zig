@@ -448,7 +448,11 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
             }
             if (pinched) s.second = null;
             if (pinched) {
+                // A script of the end can wait, and a touch that begins then
+                // takes the state, as above.
+                const seq = s.seq;
                 pinch(app, s, "PinchEnded");
+                if (s.seq != seq) return;
                 // The first finger is left: it moves its view again, from
                 // where the finger and the view are now.
                 if (s.pinch_took and s.mode == .dead and s.target != null) {
