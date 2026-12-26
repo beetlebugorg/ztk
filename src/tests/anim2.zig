@@ -633,3 +633,48 @@ test "ztk::animate next runs a script one time at the next frame, with the time 
     // A script that waits when the app ends is freed (the test allocator checks).
     _ = try h.eval("ztk::animate next {lappend got never}");
 }
+
+test "ztk::animate next: an update inside of a script leaves the frame outside as it was" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 40 -height 40; place .f -x 0 -y 0; update; ztk::clock set 1000; update");
+    // With a clock that stands: the call after the `update` waits for the
+    // next frame, as the one before it, and the cancel finds its call.
+    _ = try h.eval(
+        \\set got {}
+        \\proc A {ms} {
+        \\    lappend ::got A$ms
+        \\    ztk::animate next {apply {ms {lappend ::got B$ms}}}
+        \\    update
+        \\    ztk::animate cancel $::d
+        \\    ztk::animate next {apply {ms {lappend ::got C$ms}}}
+        \\}
+        \\ztk::animate next A
+        \\set d [ztk::animate next {apply {ms {lappend ::got D$ms}}}]
+        \\update
+    );
+    try t.expectEqualStrings("A1000", try h.eval("set got"));
+    try t.expectEqualStrings("A1000 B1016 C1016", try h.eval("ztk::clock set 1016; update; set got"));
+    // The clock goes on before the `update`: the frame inside runs the
+    // call that waits, and the cancel outside still finds its call. No
+    // D shows that the cancel worked, where it gave an error before.
+    _ = try h.eval(
+        \\set got {}
+        \\proc A {ms} {
+        \\    lappend ::got A$ms
+        \\    ztk::animate next {apply {ms {lappend ::got B$ms}}}
+        \\    ztk::clock set 2001
+        \\    update
+        \\    ztk::animate cancel $::d
+        \\    ztk::animate next {apply {ms {lappend ::got C$ms}}}
+        \\}
+        \\ztk::clock set 2000
+        \\ztk::animate next A
+        \\set d [ztk::animate next {apply {ms {lappend ::got D$ms}}}]
+        \\update
+    );
+    // The time is another one after the script, so the same `update` has
+    // a next frame, and the last call runs in it.
+    try t.expectEqualStrings("{A2000 B2001 C2001} {}", try h.eval("list $got [ztk::animate info]"));
+}

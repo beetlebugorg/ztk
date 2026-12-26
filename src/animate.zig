@@ -117,8 +117,13 @@ fn runCalls(app: *App, now_us: i64) bool {
         for (due.items) |c| app.gpa.free(c.script);
         due.deinit(app.gpa);
     }
+    // A script can call `update`, which runs a frame inside of this one.
+    // The frame outside goes on with its own time and its own calls.
+    const outer_us = s.frame_us;
+    const outer_due = s.due_now;
     s.frame_us = now_us;
-    defer s.frame_us = null;
+    defer s.frame_us = outer_us;
+    defer s.due_now = outer_due;
     const ms: Value = .{ .int = @divTrunc(now_us, 1000) };
     for (due.items) |*c| {
         // A script of this frame can cancel a later one of it.
@@ -126,7 +131,7 @@ fn runCalls(app: *App, now_us: i64) bool {
         const text = std.fmt.allocPrint(app.gpa, "{s} {d}", .{ c.script, ms.int }) catch continue;
         defer app.gpa.free(text);
         s.due_now = due.items;
-        defer s.due_now = &.{};
+        s.frame_us = now_us;
         app.callback(text);
     }
     return s.calls.items.len > 0;

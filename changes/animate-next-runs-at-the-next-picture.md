@@ -1,2 +1,3 @@
 <!-- area: Features -->
 - **`ztk::animate next SCRIPT` runs a script one time at the start of the next frame, with the time of that frame in milliseconds.** A motion that a script computes, such as a card that follows a finger and then glides, calls it again from inside the script and so moves one step for each frame of the screen, on each platform. Before, such a motion used a timer of `after`, which does not follow the screen, so some frames showed no new place. It costs nothing when no script asks, and with `--headless` it follows `ztk::clock set`.
+  A script of `ztk::animate next` can call `update`: the frame outside goes on with its own time and its own calls after it.
