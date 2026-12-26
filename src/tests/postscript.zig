@@ -275,3 +275,40 @@ test "postscript: Ghostscript draws the page as the screen shows it" {
         };
     }
 }
+
+test "postscript: an item with an opacity and an outline leaves the page around it as it was" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100 -highlightthickness 0 -borderwidth 0; pack .c; update
+        \\set colors(blue) {0 1 0 setrgbcolor}
+        \\.c create rectangle 0 0 200 100 -fill blue -outline {}
+        \\.c create path {M30 10 L170 10 L100 90 Z} -fill red -outline black -width 2 -opacity 0.5
+    );
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [512]u8 = undefined;
+    const dir = buf[0..try tmp.dir.realPathFile(t.io, ".", &buf)];
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_][]const u8{ "ztk", "tk" }) |dialect| {
+        const text = try h.eval(try std.fmt.allocPrint(arena, ".c postscript -dialect {s} -colormap colors -pagewidth 200 -pageanchor sw -pagex 0 -pagey 0", .{dialect}));
+        try tmp.dir.writeFile(t.io, .{ .sub_path = "page.eps", .data = text });
+        const r = std.process.run(arena, t.io, .{ .argv = &.{
+            "gs",              "-q",   "-dBATCH",   "-dNOPAUSE",                                                        "-dSAFER",
+            "-sDEVICE=ppmraw", "-r72", "-g200x100", try std.fmt.allocPrint(arena, "-sOutputFile={s}/page.ppm", .{dir}), try std.fmt.allocPrint(arena, "{s}/page.eps", .{dir}),
+        } }) catch return tst.skip("no gs", .{});
+        try t.expectEqualStrings("", r.stdout);
+        const ppm = try tmp.dir.readFileAlloc(t.io, "page.ppm", arena, .limited(1 << 20));
+        const page = ppm[ppm.len - 200 * 100 * 3 ..];
+        // Beside the triangle, in the box of it, the color of the map
+        // stays. The triangle itself mixes red with the blue of the screen.
+        for ([_][2]usize{ .{ 15, 70 }, .{ 40, 70 }, .{ 160, 70 }, .{ 32, 20 } }) |q| {
+            try t.expectEqualSlices(u8, &.{ 0, 255, 0 }, page[(q[1] * 200 + q[0]) * 3 ..][0..3]);
+        }
+        const mid = page[(40 * 200 + 100) * 3 ..][0..3];
+        try t.expect(mid[0] > 100 and mid[1] < 30 and mid[2] > 100);
+    }
+}

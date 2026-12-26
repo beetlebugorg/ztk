@@ -149,6 +149,18 @@ fn curve(w: *Writer, c: [3]P) Writer.Error!void {
     try w.writeAll("curveto\n");
 }
 
+/// Adds the box x0 y0 x1 y1 to the path.
+pub fn boxPath(w: *Writer, b: [4]f64) Writer.Error!void {
+    try pt(w, .{ b[0], b[1] });
+    try w.writeAll("moveto ");
+    try pt(w, .{ b[2], b[1] });
+    try w.writeAll("lineto ");
+    try pt(w, .{ b[2], b[3] });
+    try w.writeAll("lineto ");
+    try pt(w, .{ b[0], b[3] });
+    try w.writeAll("lineto closepath\n");
+}
+
 /// `W H` pixels of `rgba` in the box of the space at `x` and `y` with y
 /// down. The data follows the operators as hexadecimal digits, so no
 /// string of the page has more than the 65535 bytes of a string.
