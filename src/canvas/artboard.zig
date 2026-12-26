@@ -9,6 +9,7 @@
 //! canvas units, 96 to the inch: A3, A4, and A5 from their millimeters,
 //! Letter 816 by 1056, Legal 816 by 1344, or a list {W H}.
 //! Portrait puts the short side across, and landscape the long side.
+//! With no orientation, a paper stands upright and a list {W H} stays as given.
 //! `command` is the subcommand `CANVAS artboard` on top of it.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -45,7 +46,8 @@ pub const Artboard = struct {
     /// The size as given (a paper name or "W H"), or empty with -box.
     size: []const u8 = "",
     origin: [2]f64 = .{ 0, 0 },
-    orientation: Orientation = .portrait,
+    /// Null for none: a size then keeps its width and its height.
+    orientation: ?Orientation = null,
     /// The fill, or null for none; `fill_text` is the text as given.
     fill: ?geom.Color = geom.Color.parseTkAlpha("white"),
     fill_text: []const u8 = "white",
@@ -77,12 +79,12 @@ pub fn paperSize(text: []const u8) ?[2]f64 {
     return .{ w, h };
 }
 
-/// The box of a size at an origin in an orientation.
-pub fn boxOf(size: [2]f64, origin: [2]f64, o: Orientation) [4]f64 {
+/// The box of a size at an origin. An orientation turns the size; null
+/// keeps it as given, and each paper of `papers` is upright.
+pub fn boxOf(size: [2]f64, origin: [2]f64, orientation: ?Orientation) [4]f64 {
+    const o = orientation orelse return .{ origin[0], origin[1], origin[0] + size[0], origin[1] + size[1] };
     const short = @min(size[0], size[1]);
     const long = @max(size[0], size[1]);
-    // A free size {W H} keeps its sides in portrait when W < H; the
-    // orientation puts the long side down or across.
     const w = if (o == .portrait) short else long;
     const h = if (o == .portrait) long else short;
     return .{ origin[0], origin[1], origin[0] + w, origin[1] + h };
@@ -152,7 +154,7 @@ pub const Set = struct {
 pub fn optionText(a: std.mem.Allocator, ab: *const Artboard, name: []const u8) ![]const u8 {
     if (std.mem.eql(u8, name, "-box")) return std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ ab.box[0], ab.box[1], ab.box[2], ab.box[3] });
     if (std.mem.eql(u8, name, "-fill")) return ab.fill_text;
-    if (std.mem.eql(u8, name, "-orientation")) return @tagName(ab.orientation);
+    if (std.mem.eql(u8, name, "-orientation")) return if (ab.orientation) |o| @tagName(o) else "";
     if (std.mem.eql(u8, name, "-origin")) return std.fmt.allocPrint(a, "{d} {d}", .{ ab.origin[0], ab.origin[1] });
     if (std.mem.eql(u8, name, "-size")) return ab.size;
     return if (ab.visible) "1" else "0";
@@ -208,7 +210,7 @@ pub fn configure(gpa: std.mem.Allocator, it: *ztcl.Interp, ab: *Artboard, pairs:
         } else if (std.mem.eql(u8, name, "-origin")) {
             next.origin = try numbers(it, v, 2, "origin");
         } else if (std.mem.eql(u8, name, "-orientation")) {
-            next.orientation = std.meta.stringToEnum(Orientation, t) orelse
+            next.orientation = if (t.len == 0) null else std.meta.stringToEnum(Orientation, t) orelse
                 return options.failCode(it, "TCL LOOKUP INDEX orientation", t, "bad orientation \"{s}\": must be portrait or landscape", .{t});
         } else if (std.mem.eql(u8, name, "-fill")) {
             if (t.len > 0 and geom.Color.parseTkAlpha(t) == null) return options.failCode(it, "TK LOOKUP COLOR", t, "unknown color name \"{s}\"", .{t});

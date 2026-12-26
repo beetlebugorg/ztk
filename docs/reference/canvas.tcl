@@ -1660,7 +1660,7 @@ command canvas {
         description {
             An artboard is a named box in canvas units, such as a page. It is no item: it has no id and no tags, and `find` never gives it. The artboards draw under the items, in the order of their creation, with their `-fill`.
 
-            - `create` makes an artboard. `-box` gives its corners. `-size` gives a paper size: `A3`, `A4`, `A5`, `Letter`, `Legal`, or a list of a width and a height in canvas units. A canvas unit is a pixel of 96 to the inch, 0.75 point on a page of `pdf`, so A4 is 793.7 by 1122.5 units and Letter 816 by 1056, and the export of the artboard is a page of the paper size. The box of a size starts at `-origin`, by default `{0 0}`; `-orientation portrait` (the default) puts the short side across, and `landscape` the long side. A later `-box` replaces the size, and a later `-size`, `-origin`, or `-orientation` makes the box of the size again. A box needs a finite width and height above 0. An artboard with no `-box` and no `-size` has the box `0 0 0 0`: it draws nothing, `at` never gives it, and an export of it gives `the area is empty`.
+            - `create` makes an artboard. `-box` gives its corners. `-size` gives a paper size: `A3`, `A4`, `A5`, `Letter`, `Legal`, or a list of a width and a height in canvas units. A canvas unit is a pixel of 96 to the inch, 0.75 point on a page of `pdf`, so A4 is 793.7 by 1122.5 units and Letter 816 by 1056, and the export of the artboard is a page of the paper size. The box of a size starts at `-origin`, by default `{0 0}`; `-orientation portrait` puts the short side across, and `landscape` the long side. With no `-orientation`, or an empty one, a paper stands upright and a list of a width and a height stays as given. A later `-box` replaces the size, and a later `-size`, `-origin`, or `-orientation` makes the box of the size again. A box needs a finite width and height above 0. An artboard with no `-box` and no `-size` has the box `0 0 0 0`: it draws nothing, `at` never gives it, and an export of it gives `the area is empty`.
             - `-fill` is the color of the box, white by default; an empty value draws nothing. `-visible 0` hides the artboard and keeps it from `at`. An item belongs to no artboard, so the screen never cuts the items at an artboard; `svg -artboard NAME` and `pdf -artboard NAME` export the box of the artboard, with the parts of the items in it.
             - `configure` gives the options as a list of pairs, gives one option, or sets options. `cget` gives one option; `-box` gives the box after a size.
             - `names` gives the artboards in the order of their creation. `delete` deletes each artboard of the names, and a name with no artboard is no error. `at` gives the name of the last visible artboard whose box holds the point, or an empty string.
@@ -1674,6 +1674,11 @@ command canvas {
             .ab artboard create page -size A4 -orientation landscape -origin {10 10}
             .ab artboard cget page -box
         } {10 10 1132.51968503937 803.7007874015748}
+        example {
+            canvas .ab7
+            .ab7 artboard create slide -size {800 600}
+            .ab7 artboard cget slide -box
+        } {0 0 800 600}
         example {
             canvas .ab2
             .ab2 artboard create a -box {0 0 100 100}

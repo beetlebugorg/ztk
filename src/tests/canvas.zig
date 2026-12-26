@@ -4982,6 +4982,15 @@ test "canvas: artboard sizes, at, and the paint under the items (#1267)" {
         try t.expectEqualStrings(c[2], try h.eval(script));
         _ = try h.eval(try std.fmt.bufPrint(&buf, ".c artboard delete s{d}", .{i}));
     }
+    // With no orientation a list of a width and a height stays as given,
+    // and a paper stands upright. An empty value takes the turn back.
+    try t.expectEqualStrings("0 0 800 600", try h.eval(".c artboard create s -size {800 600}; .c artboard cget s -box"));
+    try t.expectEqualStrings("", try h.eval(".c artboard cget s -orientation"));
+    try t.expectEqualStrings("0 0 600 800", try h.eval(".c artboard configure s -orientation portrait; .c artboard cget s -box"));
+    try t.expectEqualStrings("0 0 800 600", try h.eval(".c artboard configure s -orientation {}; .c artboard cget s -box"));
+    try t.expectEqualStrings("0 0 816 1056", try h.eval(".c artboard configure s -size Letter; .c artboard cget s -box"));
+    try t.expectEqualStrings("0 0 600 800", try h.eval(".c artboard configure s -size {600 800}; .c artboard cget s -box; .c artboard cget s -box"));
+    _ = try h.eval(".c artboard delete s");
     try t.expectEqualStrings("", try h.eval(".c artboard names"));
     // -box orders its corners; `at` gives the top visible artboard.
     _ = try h.eval(".c artboard create p -box {40 30 0 0} -fill red; .c artboard create q -box {20 10 30 20} -fill blue");
