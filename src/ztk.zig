@@ -650,6 +650,7 @@ test {
     _ = @import("tests/menu.zig");
     _ = @import("tests/popover.zig");
     _ = @import("tests/canvas.zig");
+    _ = @import("tests/postscript.zig");
     _ = @import("tests/along.zig");
     _ = @import("canvas/along.zig");
     _ = @import("canvas/spans.zig");
@@ -670,6 +671,7 @@ test {
     _ = @import("draw/boolean.zig");
     _ = @import("draw/crossings.zig");
     _ = @import("draw/svg.zig");
+    _ = @import("draw/ps.zig");
     _ = @import("draw/pdf.zig");
     _ = @import("draw/glyphs.zig");
     _ = @import("draw/svgread.zig");

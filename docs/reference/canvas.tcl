@@ -1732,6 +1732,8 @@ command canvas {
             With `-file`, the page goes to a new file; with `-channel`, to an open channel. A bad distance on the page gives the message as the result, as in Tk 8.6.16.
 
             `-dialect` gives the form of the page. With `tk`, the default in the themes of Tk, the page has the prolog of the canvas of Tk and, for each item, the procedures, the words, and the digits that wish writes, such as `/Courier-Oblique findfont 12 scalefont ISOEncode setfont` and `DrawText` for a text. With `ztk`, the default in the other themes, the page has ztk's own prolog and drawing.
+
+            The items and options that Tk does not have print in both forms. A path is `moveto`, `lineto`, `curveto`, and `closepath`, with `fill` or `eofill` by its `-fillrule`. A linear or a radial gradient of `canvas paint` is a `shfill`, so the page needs a printer of PostScript level 3 and has the comment `%%LanguageLevel: 3`. A `-transform`, and each `ztk::draw push` of a picture item, is a `concat`. PostScript has no opacity: an item with an opacity, a pattern, or a conic gradient, and a picture item with a text or an image, prints as an image of its box with the items below it, at 2 pixels for each canvas unit.
         }
         returns {The PostScript, or an empty string with `-file` or `-channel`.}
         see {{canvas create} {tk scaling}}

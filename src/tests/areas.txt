@@ -122,7 +122,7 @@ treeview    src/ttk/treeview_nav.zig src/ttk/treeview_sel.zig
 treeview    src/ttk/treeview_tag.zig src/ttk/treeview_tree.zig
 treeview    src/tests/treeview.zig
 
-canvas      src/canvas/ src/tests/canvas.zig src/tests/canvas_items.zig src/tests/canvas_path.zig src/tests/along.zig
+canvas      src/canvas/ src/tests/canvas.zig src/tests/canvas_items.zig src/tests/canvas_path.zig src/tests/along.zig src/tests/postscript.zig
 
 terminal    src/term/ src/tests/terminal.zig
 
