@@ -78,6 +78,8 @@ pub const State = struct {
 
     /// The first finger: the pointer, a tap, or a scroll (`gesture.zig`).
     gesture: @import("gesture.zig").State = .{},
+    /// The fingers that move a view of their own beside the first finger.
+    sides: @import("gesture.zig").Sides = .{ .{}, .{} },
 
     /// The fingers after the first one that hold a control of their own
     /// (`gesture.zig`, `holdBegin`).
@@ -96,6 +98,9 @@ pub const State = struct {
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
         s.gesture.forget(w);
+        for (&s.sides) |*sd| if (sd.target == w or sd.top == w) {
+            sd.* = .{};
+        };
         if (s.hover == w) s.hover = null;
         if (s.grab == w) s.grab = null;
         if (s.input_top == w) s.input_top = null;
