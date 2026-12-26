@@ -2195,7 +2195,7 @@ pub const Win32 = struct {
         cpu.render(scene, &s.atlas, img);
         var ranges_buf: [max_ranges]renderer.RowRange = undefined;
         const ranges: []const renderer.RowRange = if (fresh)
-            &[_]renderer.RowRange{.{ .first = 0, .last = scene.height - 1 }}
+            &[_]renderer.RowRange{.{ .first = 0, .last = scene.height }}
         else
             renderer.changedRows(s.prev.?, img.*, &ranges_buf);
         if (ranges.len == 0) return;
@@ -2203,7 +2203,8 @@ pub const Win32 = struct {
         defer _ = w32.ReleaseDC(s.hwnd, dc);
         const stride: usize = @as(usize, scene.width) * 4;
         for (ranges) |r| {
-            const rows = r.last - r.first + 1;
+            // `last` is the row after the range (ztk#2599).
+            const rows = r.last - r.first;
             const src = img.pixels[r.first * stride ..][0 .. rows * stride];
             const dst = s.rows[0..src.len];
             // SetDIBitsToDevice reads BGRA.
