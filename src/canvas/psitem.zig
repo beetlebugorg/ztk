@@ -10,8 +10,11 @@
 //! image, becomes an image from the CPU renderer: the box of the item on
 //! white paper with each item up to it, at two pixels for each unit of
 //! the canvas. The image replaces what the page has below it, so the
-//! colors are those of the screen. An item with only a fill clips the
-//! image to its path, so the items around it stay vectors.
+//! colors in it are those of the screen, also with a `-colormap`. The
+//! image shows only where the item changes a pixel: the items around it
+//! stay vectors with their own colors. An item with only a fill clips the
+//! image to its path, and another one to the boxes of its pixels
+//! (`changedBoxes`).
 //!
 //! The page of the Tk form has y up. Its items here get a matrix that
 //! turns y down first, so both forms have the same operators.
@@ -203,18 +206,24 @@ fn image(w: *Widget, item: *ItemT, col: painter.Colors, mode: dps.Mode, area: [4
     var pt: painter.Painter = .{ .w = w, .b = &sb, .xf = .{ .ox = -x0, .oy = -y0, .s = s, .clip = sb.clip }, .fg = canvas.foreground(w), .gpa = gpa };
     var iter = canvas.itemIter(w);
     while (iter.next()) |k| {
+        if (k == item) break;
         if (canvas.effState(w, k) != .hidden) if (canvas.itemBox(w, k)) |kb| {
             const out = @as(f64, @floatFromInt(kb[0])) > x1 or @as(f64, @floatFromInt(kb[1])) > y1 or
                 @as(f64, @floatFromInt(kb[2])) < x0 or @as(f64, @floatFromInt(kb[3])) < y0;
             // A stroke of a layer can go out of the box.
-            if (!out or k.style.attr.strokes.len > 0 or k == item) try pt.item(k);
+            if (!out or k.style.attr.strokes.len > 0) try pt.item(k);
         };
-        if (k == item) break;
     }
     const pixels = try gpa.alloc(u8, @as(usize, wd) * ht * 4);
     defer gpa.free(pixels);
-    var img: @import("../render/renderer.zig").Image = .{ .width = wd, .height = ht, .pixels = pixels };
-    @import("../render/cpu.zig").render(&sc, app.atlas, &img);
+    const below = try gpa.alloc(u8, pixels.len);
+    defer gpa.free(below);
+    const cpu = @import("../render/cpu.zig");
+    var img: @import("../render/renderer.zig").Image = .{ .width = wd, .height = ht, .pixels = below };
+    cpu.render(&sc, app.atlas, &img);
+    try pt.item(item);
+    img.pixels = pixels;
+    cpu.render(&sc, app.atlas, &img);
 
     const fill_only = switch (item.type) {
         .rectangle, .oval, .polygon, .path => true,
@@ -230,6 +239,103 @@ fn image(w: *Widget, item: *ItemT, col: painter.Colors, mode: dps.Mode, area: [4
         try dps.path(tw, segs);
         try tw.writeAll(if (item.type == .path and a.fill_rule == .nonzero) "clip newpath\n" else "eoclip newpath\n");
         if (a.transform != null) try tw.writeAll("setmatrix\n");
+        return dps.image(tw, mode, pixels, wd, ht, .{ x0, y0, @as(f64, @floatFromInt(wd)) / s, @as(f64, @floatFromInt(ht)) / s });
     };
+    var boxes: std.ArrayListUnmanaged([4]u32) = .empty;
+    defer boxes.deinit(gpa);
+    try changedBoxes(gpa, below, pixels, wd, ht, &boxes);
+    if (boxes.items.len == 0) return;
+    // The item before can leave its path.
+    try tw.writeAll("newpath\n");
+    for (boxes.items) |q| {
+        const at: [4]f64 = .{ @floatFromInt(q[0]), @floatFromInt(q[1]), @floatFromInt(q[2]), @floatFromInt(q[3]) };
+        try dps.boxPath(tw, .{ x0 + at[0] / s, y0 + at[1] / s, x0 + at[2] / s, y0 + at[3] / s });
+    }
+    try tw.writeAll("clip newpath\n");
     try dps.image(tw, mode, pixels, wd, ht, .{ x0, y0, @as(f64, @floatFromInt(wd)) / s, @as(f64, @floatFromInt(ht)) / s });
+}
+
+/// The most boxes of a clip. More of them take blocks of more rows.
+const max_boxes = 8192;
+
+/// The boxes x0 y0 x1 y1 of the pixels that differ in two images of `wd`
+/// by `ht` pixels. Each row gives its runs, and a run that is also in the
+/// row below makes one higher box with it. When there are more than
+/// `max_boxes`, two rows count as one, then four, and so on: a box then
+/// also has pixels beside the item.
+fn changedBoxes(gpa: std.mem.Allocator, a: []const u8, b: []const u8, wd: usize, ht: usize, out: *std.ArrayListUnmanaged([4]u32)) !void {
+    const row = try gpa.alloc(bool, wd);
+    defer gpa.free(row);
+    var step: usize = 1;
+    tries: while (true) : (step *= 2) {
+        out.clearRetainingCapacity();
+        // The boxes that end at the row before this one.
+        var open: usize = 0;
+        var y: usize = 0;
+        while (y < ht) : (y += step) {
+            const end = @min(y + step, ht);
+            @memset(row, false);
+            for (y..end) |k| for (row, 0..) |*q, x| {
+                const at = (k * wd + x) * 4;
+                if (!std.mem.eql(u8, a[at..][0..4], b[at..][0..4])) q.* = true;
+            };
+            const first = out.items.len;
+            var x: usize = 0;
+            while (std.mem.indexOfScalarPos(bool, row, x, true)) |from| {
+                x = std.mem.indexOfScalarPos(bool, row, from, false) orelse wd;
+                try out.append(gpa, .{ @intCast(from), @intCast(y), @intCast(x), @intCast(end) });
+            }
+            // The same runs as in the row before: its boxes grow.
+            const same = first - open == out.items.len - first and for (out.items[open..first], out.items[first..]) |p, q| {
+                if (p[0] != q[0] or p[2] != q[2] or p[3] != q[1]) break false;
+            } else true;
+            if (same) {
+                for (out.items[open..first]) |*p| p[3] = @intCast(end);
+                out.shrinkRetainingCapacity(first);
+            } else open = first;
+            if (out.items.len > max_boxes and step < ht) continue :tries;
+        }
+        return;
+    }
+}
+
+test "postscript: the boxes of the changed pixels have each of them and no other" {
+    const gpa = std.testing.allocator;
+    var rnd = std.Random.DefaultPrng.init(1282);
+    for (0..200) |_| {
+        const wd = rnd.random().intRangeAtMost(usize, 1, 12);
+        const ht = rnd.random().intRangeAtMost(usize, 1, 12);
+        const a = try gpa.alloc(u8, wd * ht * 4);
+        defer gpa.free(a);
+        @memset(a, 255);
+        const b = try gpa.dupe(u8, a);
+        defer gpa.free(b);
+        for (0..wd * ht) |i| if (rnd.random().uintLessThan(u8, 3) > 0) {
+            b[i * 4 + 1] = 7;
+        };
+        var boxes: std.ArrayListUnmanaged([4]u32) = .empty;
+        defer boxes.deinit(gpa);
+        try changedBoxes(gpa, a, b, wd, ht, &boxes);
+        for (0..ht) |y| for (0..wd) |x| {
+            var n: usize = 0;
+            for (boxes.items) |q| if (x >= q[0] and x < q[2] and y >= q[1] and y < q[3]) {
+                n += 1;
+            };
+            try std.testing.expectEqual(@as(usize, @intFromBool(b[(y * wd + x) * 4 + 1] == 7)), n);
+        };
+    }
+    // A board of 256 by 256 pixels has more runs than a clip may have.
+    const n = 256;
+    const a = try gpa.alloc(u8, n * n * 4);
+    defer gpa.free(a);
+    @memset(a, 0);
+    const b = try gpa.dupe(u8, a);
+    defer gpa.free(b);
+    for (0..n) |y| for (0..n) |x| if ((x + y) % 2 == 0) {
+        b[(y * n + x) * 4] = 1;
+    };
+    var boxes: std.ArrayListUnmanaged([4]u32) = .empty;
+    defer boxes.deinit(gpa);
+    try changedBoxes(gpa, a, b, n, n, &boxes);
+    try std.testing.expectEqualSlices([4]u32, &.{.{ 0, 0, n, n }}, boxes.items);
 }
