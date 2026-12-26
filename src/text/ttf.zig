@@ -10,10 +10,15 @@
 //! checks its offset against the length of the data, so a bad or cut font
 //! gives `error.BadFont` and never a read outside the data. The limits
 //! are 16 384 points for one glyph, 64 kerning subtables, and 8 levels
-//! of composite glyphs. A font with CFF outlines gives
+//! of composite glyphs. The outlines of a font with the table `CFF ` in
+//! place of `glyf` come from cff.zig. A font with the table `CFF2` gives
 //! `error.Unsupported`, and so does a font with variation tables, except
 //! through `initVariable`: its outlines at a point on the axes come from
 //! `outlineAt` with the deltas of `gvar` (vary.zig).
+//! `KernIndex` holds the coverage index and the classes of each glyph
+//! for each kerning subtable, so `kerningIndexed` looks a pair up with
+//! no search of those tables. A coverage or class table that is not
+//! sorted gets no index, and its face keeps the searches.
 //! The source is the OpenType specification (see docs/references/rendering.md).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -21,6 +26,7 @@
 const std = @import("std");
 pub const vary = @import("vary.zig");
 const morx_mod = @import("morx.zig");
+const cff_mod = @import("cff.zig");
 
 pub const Point = struct { x: f32, y: f32, on_curve: bool };
 
@@ -276,6 +282,151 @@ const Cursor = struct {
 
 const KernSub = struct { off: u32, lookup: u16 };
 
+/// The kerning subtables of a face as flat tables by glyph, for
+/// `Face.kerningIndexed`. For subtable `k` and glyph `g`, at `k * n + g`:
+/// the coverage index of `g` as the first glyph of a pair (or `none`),
+/// and for a subtable of format 2 the class of `g` as the first glyph
+/// and as the second. `build` walks each coverage table and class table
+/// once, with a budget of steps, so a bad font gives `error.BadFont`
+/// and the caller keeps the searches.
+pub const KernIndex = struct {
+    n: u16,
+    cov: []u16,
+    c1: []u16,
+    c2: []u16,
+    subs: [max_kern]Sub = undefined,
+
+    pub const none: u16 = 0xffff;
+    /// The most entries of one table: the three tables have at most 6 MB.
+    /// A larger face keeps the searches.
+    const max_entries = 1 << 20;
+
+    /// The header of a subtable: its format, the format of the value
+    /// record of the first glyph, the count of the pair sets (format 1)
+    /// or of the classes (format 2), and the size of a value record pair.
+    pub const Sub = struct { format: u16 = 0, fmt1: u16 = 0, n1: u16 = 0, n2: u16 = 0, rec_size: usize = 0 };
+
+    pub fn build(gpa: std.mem.Allocator, f: *const Face) (std.mem.Allocator.Error || Err)!KernIndex {
+        const n: usize = f.glyph_count;
+        const total = n * f.kern_count;
+        if (total > max_entries) return error.BadFont;
+        const cov = try gpa.alloc(u16, total);
+        errdefer gpa.free(cov);
+        const c1 = try gpa.alloc(u16, total);
+        errdefer gpa.free(c1);
+        const c2 = try gpa.alloc(u16, total);
+        errdefer gpa.free(c2);
+        @memset(cov, none);
+        @memset(c1, 0);
+        @memset(c2, 0);
+        var ix: KernIndex = .{ .n = f.glyph_count, .cov = cov, .c1 = c1, .c2 = c2 };
+        const g = f.gpos;
+        // Each table gets at most 4 steps for each glyph of the face.
+        const budget = 4 * n + 64;
+        for (f.kern[0..f.kern_count], 0..) |ks, k| {
+            const sub: usize = ks.off;
+            const row = cov[k * n ..][0..n];
+            const format = try be16(g, sub);
+            const fmt1 = try be16(g, sub + 4);
+            const fmt2 = try be16(g, sub + 6);
+            const vs = Face.valueSize(fmt1) + Face.valueSize(fmt2);
+            try fillCoverage(g, sub + try be16(g, sub + 2), row, budget);
+            switch (format) {
+                1 => ix.subs[k] = .{ .format = 1, .fmt1 = fmt1, .n1 = try be16(g, sub + 8), .rec_size = vs },
+                2 => {
+                    ix.subs[k] = .{ .format = 2, .fmt1 = fmt1, .n1 = try be16(g, sub + 12), .n2 = try be16(g, sub + 14), .rec_size = vs };
+                    try fillClasses(g, sub + try be16(g, sub + 8), c1[k * n ..][0..n], budget);
+                    try fillClasses(g, sub + try be16(g, sub + 10), c2[k * n ..][0..n], budget);
+                },
+                else => return error.BadFont,
+            }
+        }
+        return ix;
+    }
+
+    pub fn deinit(ix: *KernIndex, gpa: std.mem.Allocator) void {
+        gpa.free(ix.cov);
+        gpa.free(ix.c1);
+        gpa.free(ix.c2);
+    }
+
+    /// The coverage index of each glyph of a coverage table, in `row`.
+    /// The search of `coverageIndex` needs sorted entries, so a table that
+    /// is not sorted, or has an overlap, keeps the searches: it gives
+    /// `error.BadFont` here.
+    fn fillCoverage(g: []const u8, off: usize, row: []u16, budget: usize) Err!void {
+        const format = try be16(g, off);
+        const count = try be16(g, off + 2);
+        var steps: usize = 0;
+        var last: i32 = -1;
+        switch (format) {
+            1 => for (0..count) |i| {
+                const glyph = try be16(g, off + 4 + i * 2);
+                if (@as(i32, glyph) <= last) return error.BadFont;
+                last = glyph;
+                if (glyph < row.len) row[glyph] = @intCast(i);
+            },
+            2 => for (0..count) |i| {
+                const rec = off + 4 + i * 6;
+                const start = try be16(g, rec);
+                const end = try be16(g, rec + 2);
+                const first = try be16(g, rec + 4);
+                if (end < start or @as(i32, start) <= last) return error.BadFont;
+                last = end;
+                var glyph: usize = start;
+                while (glyph <= end and glyph < row.len) : (glyph += 1) {
+                    steps += 1;
+                    if (steps > budget) return error.BadFont;
+                    const v = @as(usize, first) + (glyph - start);
+                    if (v >= none) return error.BadFont;
+                    row[glyph] = @intCast(v);
+                }
+            },
+            else => return error.BadFont,
+        }
+    }
+
+    /// The class of each glyph of a class table, in `row`. A glyph with
+    /// no entry keeps the class 0.
+    fn fillClasses(g: []const u8, off: usize, row: []u16, budget: usize) Err!void {
+        const format = try be16(g, off);
+        var steps: usize = 0;
+        switch (format) {
+            1 => {
+                const start = try be16(g, off + 2);
+                const count = try be16(g, off + 4);
+                for (0..count) |i| {
+                    const glyph = @as(usize, start) + i;
+                    if (glyph >= row.len) break;
+                    row[glyph] = try be16(g, off + 6 + i * 2);
+                }
+            },
+            2 => {
+                const count = try be16(g, off + 2);
+                // A search of the sorted ranges finds one range for a
+                // glyph; with overlaps that is not always the first, so a
+                // table with overlaps keeps the searches.
+                var last_end: i32 = -1;
+                for (0..count) |i| {
+                    const rec = off + 4 + i * 6;
+                    const start = try be16(g, rec);
+                    const end = try be16(g, rec + 2);
+                    const class = try be16(g, rec + 4);
+                    if (end < start or @as(i32, start) <= last_end) return error.BadFont;
+                    last_end = end;
+                    var glyph: usize = start;
+                    while (glyph <= end and glyph < row.len) : (glyph += 1) {
+                        steps += 1;
+                        if (steps > budget) return error.BadFont;
+                        row[glyph] = class;
+                    }
+                }
+            },
+            else => return error.BadFont,
+        }
+    }
+};
+
 /// The point with a number: a real point, or one of the four phantom
 /// points that follow the real points. A phantom point of a component
 /// gets the transform of the component.
@@ -286,6 +437,8 @@ fn pointOrPhantom(real: []const Point, phantoms: *const [4]Point, number: usize,
     return map.apply(phantoms[extra]);
 }
 
+pub const DecorationLine = struct { top: i16 = 0, thickness: i16 = 0 };
+
 pub const Face = struct {
     data: []const u8,
     units_per_em: u16,
@@ -294,6 +447,11 @@ pub const Face = struct {
     line_gap: i16,
     /// `sCapHeight` of `OS/2` (version 2 and later), or 0.
     cap_height: i16 = 0,
+    /// The underline of `post` and the strikeout of `OS/2`: the top of
+    /// each line above the baseline and its thickness, or 0 with no such
+    /// table.
+    underline: DecorationLine = .{},
+    strikeout: DecorationLine = .{},
     /// A pixel font (`font-smooth: never` of `@font-face`): each glyph
     /// image has only full and empty pixels, and its origin is a whole
     /// pixel.
@@ -324,6 +482,9 @@ pub const Face = struct {
     /// (`CBDT`), or empty.
     cblc: []const u8 = &.{},
     cbdt: []const u8 = &.{},
+    /// The charstrings of a face with the `CFF ` table, which has no
+    /// `glyf` and no `loca`.
+    cff: ?cff_mod.Cff = null,
     family_buf: [64]u8 = undefined,
     family_len: u8 = 0,
     /// The weight (`usWeightClass` of `OS/2`), 1 to 1000.
@@ -383,8 +544,7 @@ pub const Face = struct {
             dir = try within(data, 0, try be32(data, try within(data, 12, @as(u64, index) * 4)));
             version = try be32(data, dir);
         } else if (index != 0) return error.BadFont;
-        if (version == 0x4f54544f) return error.Unsupported; // OTTO
-        if (version != 0x00010000 and version != 0x74727565) return error.BadFont;
+        if (version != 0x00010000 and version != 0x74727565 and version != 0x4f54544f) return error.BadFont;
         const fvar = try table(data, dir, "fvar");
         if (fvar != null and !variable) return error.Unsupported;
         const head = (try table(data, dir, "head")) orelse return error.BadFont;
@@ -397,10 +557,12 @@ pub const Face = struct {
         const cblc = try table(data, dir, "CBLC");
         const cbdt = try table(data, dir, "CBDT");
         const bitmaps = cblc != null and cbdt != null;
-        const loca: []const u8 = (try table(data, dir, "loca")) orelse if (bitmaps) &.{} else return error.BadFont;
+        const cff: ?[]const u8 = if (try table(data, dir, "glyf") == null) try table(data, dir, "CFF ") else null;
+        const no_glyf = bitmaps or cff != null;
+        const loca: []const u8 = (try table(data, dir, "loca")) orelse if (no_glyf) &.{} else return error.BadFont;
         const glyf: []const u8 = (try table(data, dir, "glyf")) orelse blk: {
-            if (bitmaps) break :blk &.{};
-            if ((try table(data, dir, "CFF ")) != null) return error.Unsupported;
+            if (no_glyf) break :blk &.{};
+            if ((try table(data, dir, "CFF2")) != null) return error.Unsupported;
             return error.BadFont;
         };
         var f: Face = .{
@@ -423,6 +585,7 @@ pub const Face = struct {
         if (f.num_hmetrics == 0 or @as(usize, f.num_hmetrics) * 4 > hmtx.len) return error.BadFont;
         const loca_entries = @as(usize, f.glyph_count) + 1;
         if (glyf.len > 0 and loca_entries * (if (f.loca_long) @as(usize, 4) else 2) > loca.len) return error.BadFont;
+        if (cff) |t| f.cff = try cff_mod.Cff.parse(t, f.units_per_em);
         if (bitmaps) {
             f.cblc = cblc.?;
             f.cbdt = cbdt.?;
@@ -451,9 +614,13 @@ pub const Face = struct {
         if (try table(data, dir, "name")) |n| f.readFamily(n) catch {
             f.family_len = 0;
         };
+        if (try table(data, dir, "post")) |p| if (p.len >= 12) {
+            f.underline = .{ .top = be16s(p, 8) catch 0, .thickness = @max(be16s(p, 10) catch 0, 0) };
+        };
         if (try table(data, dir, "OS/2")) |o| if (o.len >= 64) {
             f.weight = std.math.clamp(be16(o, 4) catch 400, 1, 1000);
             f.italic = ((be16(o, 62) catch 0) & 1) != 0;
+            f.strikeout = .{ .top = be16s(o, 28) catch 0, .thickness = @max(be16s(o, 26) catch 0, 0) };
             if ((be16(o, 0) catch 0) >= 2 and o.len >= 90) f.cap_height = @max(be16s(o, 88) catch 0, 0);
         };
         if (fvar) |fv| {
@@ -1095,6 +1262,66 @@ pub const Face = struct {
         return v;
     }
 
+    /// As `kerningAt`, with the tables of `ix` in place of the searches
+    /// of the coverage and the class tables. Each subtable of format 2
+    /// then costs two loads, and one of format 1 the search of its pair
+    /// set. A glyph past the tables of `ix` takes the searches.
+    pub fn kerningIndexed(f: *const Face, ix: *const KernIndex, left: u16, right: u16, coords: []const i16) f32 {
+        if (left >= ix.n or right >= ix.n) return if (coords.len > 0) f.kerningAt(left, right, coords) else @floatFromInt(f.kerning(left, right));
+        const store: ?*const vary.Store = if (coords.len == 0) null else if (f.gdef_store) |*st| st else null;
+        const g = f.gpos;
+        var total: f32 = 0;
+        var done_lookup: ?u16 = null;
+        for (f.kern[0..f.kern_count], ix.subs[0..f.kern_count], 0..) |ks, si, k| {
+            if (done_lookup != null and done_lookup.? == ks.lookup) continue;
+            const row = k * @as(usize, ix.n);
+            const idx = ix.cov[row + left];
+            if (idx == KernIndex.none) continue;
+            const rec: usize = switch (si.format) {
+                1 => (pairSetRecord(g, ks.off, si, idx, right) catch continue) orelse continue,
+                2 => blk: {
+                    const c1 = ix.c1[row + left];
+                    const c2 = ix.c2[row + right];
+                    if (c1 >= si.n1 or c2 >= si.n2) continue;
+                    break :blk ks.off + 16 + (@as(usize, c1) * si.n2 + c2) * si.rec_size;
+                },
+                else => continue,
+            };
+            var v: f32 = @floatFromInt(xAdvance(g, rec, si.fmt1) catch continue);
+            if (si.fmt1 & 0x40 != 0) if (store) |st| {
+                const dev = be16(g, rec + @as(usize, @popCount(si.fmt1 & 0x3f)) * 2) catch continue;
+                if (dev != 0) {
+                    const at = ks.off + dev;
+                    const outer = be16(g, at) catch continue;
+                    const inner = be16(g, at + 2) catch continue;
+                    if ((be16(g, at + 4) catch continue) == 0x8000) v += st.delta(outer, inner, coords);
+                }
+            };
+            total += v;
+            done_lookup = ks.lookup;
+        }
+        return total;
+    }
+
+    /// The value record of the second glyph `right` in the pair set
+    /// `idx` of a subtable of format 1, or null.
+    fn pairSetRecord(g: []const u8, sub: usize, si: KernIndex.Sub, idx: u16, right: u16) Err!?usize {
+        if (idx >= si.n1) return error.BadFont;
+        const set = sub + try be16(g, sub + 10 + @as(usize, idx) * 2);
+        const count = try be16(g, set);
+        const rec_size = 2 + si.rec_size;
+        var lo: usize = 0;
+        var hi: usize = count;
+        while (lo < hi) {
+            const mid = lo + (hi - lo) / 2;
+            const rec = set + 2 + mid * rec_size;
+            const second = try be16(g, rec);
+            if (second == right) return rec + 2;
+            if (second < right) lo = mid + 1 else hi = mid;
+        }
+        return null;
+    }
+
     /// The kerning between two glyphs, from the GPOS table. In each lookup
     /// the first subtable that matches the pair decides. The lookups add.
     pub fn kerning(f: *const Face, left: u16, right: u16) i16 {
@@ -1134,6 +1361,10 @@ pub const Face = struct {
     /// (F2DOT14, one for each axis), with the deltas of `gvar`. Empty
     /// coordinates, or a face with no `gvar`, give the default outline.
     pub fn outlineAt(f: *const Face, gpa: std.mem.Allocator, glyph: u16, coords: []const i16) !Outline {
+        if (f.cff) |*c| {
+            if (glyph >= f.glyph_count) return error.BadFont;
+            return c.outline(gpa, glyph);
+        }
         const at: []const i16 = if (f.gvar != null and coords.len == f.axes.count and !allZero(coords)) coords else &.{};
         var pts: std.ArrayListUnmanaged(Point) = .empty;
         errdefer pts.deinit(gpa);

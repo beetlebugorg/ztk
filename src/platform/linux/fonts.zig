@@ -166,8 +166,7 @@ pub const SystemFonts = struct {
     }
 };
 
-/// True for the name of a TrueType file or collection. An `.otf` file
-/// can have TrueType outlines.
+/// True for the name of a TrueType or OpenType file or collection.
 fn isFontName(name: []const u8) bool {
     const exts = [_][]const u8{ ".ttf", ".ttc", ".otf" };
     for (exts) |e| if (name.len > e.len and std.ascii.eqlIgnoreCase(name[name.len - e.len ..], e)) return true;

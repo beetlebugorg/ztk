@@ -227,14 +227,26 @@ pub const Atlas = struct {
         return glyphBitmapWith(gpa, font, glyph, sub_x, .{});
     }
 
-    /// The outline of a glyph. One with bad data in the font has no
-    /// contours, so it draws nothing and the rest of the frame draws
-    /// (ztk#2485).
+    /// The outline of a glyph. A glyph that the face cannot give, such as
+    /// one with bad data, has no contours: the atlas keeps it as an empty
+    /// image, and the other glyphs of the frame draw (ztk#2485). A CFF
+    /// charstring can also give contour ends past the points, and that
+    /// reads as no contours too.
     fn glyphOutline(gpa: std.mem.Allocator, font: *const Font, glyph: u16) error{OutOfMemory}!ttf.Outline {
-        return font.face.outlineAt(gpa, glyph, font.axisCoords()) catch |e| switch (e) {
-            error.OutOfMemory => error.OutOfMemory,
-            else => .{ .points = &.{}, .contour_ends = &.{} },
+        const none: ttf.Outline = .{ .points = &.{}, .contour_ends = &.{} };
+        const o = font.face.outlineAt(gpa, glyph, font.axisCoords()) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return none,
         };
+        var start: usize = 0;
+        for (o.contour_ends) |end| {
+            if (end < start or end >= o.points.len) {
+                o.deinit(gpa);
+                return none;
+            }
+            start = @as(usize, end) + 1;
+        }
+        return o;
     }
 
     /// `glyphBitmap` with the options `g` of the rasterizer.
@@ -268,11 +280,11 @@ pub const Atlas = struct {
     /// hint each axis of each glyph on its own, and put the origin on a
     /// whole pixel, except for a slanted glyph, which has no vertical
     /// edges. The caller frees the points.
-    fn devicePoints(gpa: std.mem.Allocator, o: @import("ttf.zig").Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool, blues: ?*const hint.Blues, scale: f32) ![]@import("ttf.zig").Point {
+    fn devicePoints(gpa: std.mem.Allocator, o: ttf.Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool, blues: ?*const hint.Blues, scale: f32) ![]ttf.Point {
         var xf = xf0;
         const both = (style == .medium or style == .full) and !slant;
         if (both) xf.e = @round(xf.e);
-        const pts = try gpa.alloc(@import("ttf.zig").Point, o.points.len);
+        const pts = try gpa.alloc(ttf.Point, o.points.len);
         errdefer gpa.free(pts);
         for (o.points, pts) |p, *q| q.* = .{ .x = xf.a * p.x + xf.c * p.y + xf.e, .y = xf.b * p.x + xf.d * p.y + xf.f, .on_curve = p.on_curve };
         if (style == .slight) {
