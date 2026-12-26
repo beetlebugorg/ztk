@@ -148,6 +148,7 @@ On the Tk 8.6.16 of the system in a private Xvfb, all 1,412 tests pass and 35 ar
 These reads still differ from Tk:
 
 - An int in an option of text, such as `text=7`, comes back as the string `'7'`.
+- The id and the text of a row of a `Treeview`, the text of a heading, and the label of a menu entry come back as strings.
 - The string `"3"` in `onvalue`, `offvalue`, `value`, `tristatevalue`, or the `height` of a `ttk` combobox comes back as the int 3. ztcl reads the word `3` of a command as an int.
 - The `bytes` of `data` of a `PhotoImage` and of the id of a tree item come back as a string.
 - `font` gives a string, where Tk gives an object with the `typename` `font`.

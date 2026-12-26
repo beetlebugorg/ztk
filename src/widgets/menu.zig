@@ -136,13 +136,14 @@ fn specsOf(k: Kind) []const Spec {
     };
 }
 
-/// The entry options whose value keeps its type.
-const kept = [_]Opt{ .label, .offvalue, .onvalue, .value };
+/// The entry options whose value keeps its type. `-label` stays text: a
+/// program of tkinter compares it with its own string.
+const kept = [_]Opt{ .offvalue, .onvalue, .value };
 
 pub const Entry = struct {
     kind: Kind,
     vals: [n_opts]?[]u8 = @splat(null),
-    /// The kinds of `-label`, `-offvalue`, `-onvalue`, and `-value`
+    /// The kinds of `-offvalue`, `-onvalue`, and `-value`
     /// (`kinds.zig`): the variable gets an int for an int. Owned.
     val_kinds: [kept.len][]u8 = @splat(&.{}),
     /// The id of the entry in Tcl 9 mode, owned: given to `add` or

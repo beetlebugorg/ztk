@@ -709,13 +709,13 @@ test "options: the state of a ttk widget is one text (ztk#2515)" {
     });
 }
 
-test "options: the values of a treeview keep their types (ztk#2515)" {
-    inline for (.{ .v8_6, .v9_1 }, .{ "text 7", "int 7" }) |v, id| try expectAll(v,
+test "options: the values of a treeview keep their types, and its ids and texts are text (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v,
         \\ttk::treeview .t -columns {a b}
         \\set i [.t insert {} end -text [expr {1+2}] -values [list [expr {1+2}] {x y}] -tags {p q}]
         \\.t heading a -text [expr {1+3}]
     , &.{
-        .{ ".t item $i -text", "int 3" },
+        .{ ".t item $i -text", "text 3" },
         .{ ".t item $i -values", "list 3 {x y}" },
         .{ "lindex [.t item $i -values] 0", "int 3" },
         .{ ".t set $i a", "int 3" },
@@ -725,14 +725,9 @@ test "options: the values of a treeview keep their types (ztk#2515)" {
         .{ ".t item $i -tags", "list p q" },
         .{ ".t item $i -text {}; .t item $i -text", "text " },
         .{ ".t item $i -values {1  2}; .t item $i -values", "list 1  2" },
-        .{ ".t heading a -text", "int 4" },
-        .{ ".t insert {} end -id [expr {3+4}]", id },
-        .{ ".t selection set 7; lindex [.t selection] 0", id },
-    });
-    // The bytes of an id come back as bytes in Tk 9.1.
-    try expectAll(.v9_1, "ttk::treeview .t; .t insert {} end -id [binary format H* 62ff]; .t selection set [list [binary format H* 62ff]]", &.{
-        .{ "regexp bytearray [::tcl::unsupported::representation [lindex [.t selection] 0]]", "int 1" },
-        .{ "regexp bytearray [::tcl::unsupported::representation [lindex [.t children {}] 0]]", "int 1" },
+        .{ ".t heading a -text", "text 4" },
+        .{ ".t insert {} end -id [expr {3+4}]", "text 7" },
+        .{ ".t selection set 7; lindex [.t selection] 0", "text 7" },
     });
 }
 

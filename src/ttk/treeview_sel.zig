@@ -77,7 +77,7 @@ pub fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
         .present => return .{ .int = @intFromBool(all.items.len > 0) },
         .size => return .{ .int = @intCast(all.items.len) },
         .anchor => {
-            if (args.len == 0) return if (d.anchor) |x| try tv.idValue(it, x) else Value.empty;
+            if (args.len == 0) return if (d.anchor) |x| Value{ .str = x.id } else Value.empty;
             const t = try it.str(args[0]);
             d.anchor = if (t.len == 0) null else try tv.find(w, it, args[0]);
             d.range_end = d.anchor;
@@ -164,7 +164,7 @@ fn colName(d: *const tv.Data, col: usize) []const u8 {
 }
 
 pub fn cellValue(it: *ztcl.Interp, d: *const tv.Data, c: Cell) ztcl.Error!Value {
-    return try ztcl.value.newList(it.alloc(), &.{ try tv.idValue(it, c.item), .{ .str = colName(d, c.col) } });
+    return try ztcl.value.newList(it.alloc(), &.{ Value{ .str = c.item.id }, .{ .str = colName(d, c.col) } });
 }
 
 /// The cells of a rectangle: the rows of the walk from the item of
