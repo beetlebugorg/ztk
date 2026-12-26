@@ -467,6 +467,28 @@ test "windows: the pointer messages of a finger become touch events" {
     try t.expect(has(events.items, .touch) == null);
 }
 
+test "windows: the CPU output draws a change of the bottom row, and no row past the image (ztk#2599)" {
+    if (!enabled()) return;
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    const target = o.b.platform().target(o.w);
+    const scene_mod = @import("../scene.zig");
+    const before = o.b.cpu_frames.load(.monotonic);
+    // A first frame, then two that change only the bottom row, and only the top row.
+    for ([_]?i32{ null, 39, 0 }) |row| {
+        var frame: scene_mod.Frame = .{};
+        defer frame.scene.deinit(t.allocator);
+        frame.scene.reset(60, 40);
+        var bld = scene_mod.Builder.init(t.allocator, &frame.scene, 1);
+        try bld.box(.{ .x = 0, .y = 0, .w = 60, .h = 40 }, .{ .fill = .{ .r = 255, .g = 255, .b = 255, .a = 255 } });
+        if (row) |y| try bld.box(.{ .x = 0, .y = y, .w = 60, .h = 1 }, .{ .fill = .{ .r = 0, .g = 0, .b = 0, .a = 255 } });
+        try target.draw(target.ctx, &frame);
+    }
+    try t.expectEqual(before + 3, o.b.cpu_frames.load(.monotonic));
+}
+
 test "windows: a popup goes below its anchor, above it with no room, and into the work area" {
     const work: w32.RECT = .{ .left = 0, .top = 0, .right = 1000, .bottom = 800 };
     const a: w32.RECT = .{ .left = 100, .top = 100, .right = 300, .bottom = 130 };

@@ -46,6 +46,8 @@ pub const boxCoverage = raster.boxCoverage;
 pub const shadowCoverage = raster.shadowCoverage;
 pub const gradientT = raster.gradientT;
 
+/// The rows `first` to `last` of an image, with `last` outside: the rows
+/// 3 and 4 are `.{ .first = 3, .last = 5 }`.
 pub const RowRange = struct { first: u32, last: u32 };
 
 /// A rectangle of device pixels: x0, y0, x1, y1, with x1 and y1 outside.
