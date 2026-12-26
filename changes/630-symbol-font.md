@@ -1,0 +1,2 @@
+<!-- area: Text and fonts -->
+- **Add a face of symbols** (ztk#630): the signs that Inter and JetBrains Mono lack, such as ◐ ❚ ↻ ⌕ ▾ ✕ ⚙, come from a bundled subset of the Noto symbol fonts (167 KB, SIL Open Font License 1.1) in the desktop and Raspberry Pi builds. It is the first fallback face, so these signs keep the color of the text and are the same on each platform. It has no emoji such as ⭐ or ⚽, which keep their color form. On Linux, the search of the installed fonts for a missing sign with a text form takes a face of outlines before a color emoji face.
