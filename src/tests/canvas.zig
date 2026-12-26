@@ -5066,6 +5066,47 @@ test "canvas: the mean color of items under one device pixel is the color of the
     }
 }
 
+test "canvas: a small shape of parts that turn against each other does not vanish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {make} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < 10000} {incr i} {
+        \\        set x [expr {8 + ($i % 100) * 128}]; set y [expr {8 + ($i / 100) * 128}]
+        \\        eval $make
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    // Each item has its own 2 by 2 pixels, and the area of its ink. The
+    // second paint of each kind of parts turns one part the other way.
+    const kinds = [_]struct { []const u8, f64 }{
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 v16 h16 v-16 Z\" -fill #cc0000 -outline {}", 512 },
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 h16 v16 h-16 Z\" -fill #cc0000 -outline {}", 512 },
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 v16 h16 v-16 Z\" -fill #cc0000 -outline {} -fillrule evenodd", 512 },
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 h16 v16 h-16 Z\" -fill #cc0000 -outline {} -fillrule evenodd", 512 },
+        .{ "path \"M$x $y h40 v40 h-40 Z m10 10 h20 v20 h-20 Z\" -fill #cc0000 -outline {} -fillrule evenodd", 1200 },
+        .{ "path \"M$x $y h40 v40 h-40 Z m10 10 h20 v20 h-20 Z\" -fill #cc0000 -outline {}", 1600 },
+        .{ "path \"M$x $y h40 v40 h-40 Z m10 10 v20 h20 v-20 Z\" -fill #cc0000 -outline {}", 1200 },
+        .{ "polygon $x $y [expr {$x+40}] [expr {$y+40}] [expr {$x+40}] $y $x [expr {$y+40}] -fill #cc0000 -outline {}", 800 },
+        // A shape with no area shows its outline.
+        .{ "polygon $x $y [expr {$x+40}] $y [expr {$x+20}] $y -fill #cc0000 -outline #cc0000 -width 8", 320 },
+    };
+    for (kinds, 0..) |k, n| {
+        var buf: [400]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{.c create {s}}}", .{k[0]}));
+        try t.expectEqual(@as(usize, 0), h.app.lastScene().mesh_idx.items.len);
+        const m = meanColor(&h);
+        errdefer std.debug.print("kind {d}: {any}\n", .{ n, m });
+        try t.expectApproxEqAbs(255 - k[1] / 4096 / 4 * 255, m[1], 0.6);
+    }
+}
+
 test "canvas: an item under one device pixel paints in full after a zoom in, and a stipple paints in full at each zoom" {
     var h: Harness = undefined;
     try h.init();
