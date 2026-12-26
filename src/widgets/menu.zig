@@ -28,6 +28,7 @@ const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const paint = @import("../paint.zig");
 const varlink = @import("../varlink.zig");
+const kinds = @import("../kinds.zig");
 const event = @import("../base/event.zig");
 const plat = @import("../platform/platform.zig");
 const drawn = @import("menudraw.zig");
@@ -94,7 +95,7 @@ const opt_specs = [n_opts]Spec{
     e("-image", .image, ""),
     e("-label", .string, ""),
     .{ .name = "-state", .type = .word, .default = "normal", .words = &state_words, .words9 = &state_words9 },
-    e("-underline", .int, "-1"),
+    .{ .name = "-underline", .type = .int, .default = "-1", .default9 = "" },
     e("-indicatoron", .boolean, "1"),
     e("-offvalue", .string, "0"),
     e("-onvalue", .string, "1"),
@@ -135,9 +136,15 @@ fn specsOf(k: Kind) []const Spec {
     };
 }
 
+/// The entry options whose value keeps its type.
+const kept = [_]Opt{ .label, .offvalue, .onvalue, .value };
+
 pub const Entry = struct {
     kind: Kind,
     vals: [n_opts]?[]u8 = @splat(null),
+    /// The kinds of `-label`, `-offvalue`, `-onvalue`, and `-value`
+    /// (`kinds.zig`): the variable gets an int for an int. Owned.
+    val_kinds: [kept.len][]u8 = @splat(&.{}),
     /// The id of the entry in Tcl 9 mode, owned: given to `add` or
     /// `insert`, else e001, e002, and so on (MenuAddOrInsert of tkMenu.c
     /// at core-9-1-0). A tearoff entry has none.
@@ -162,6 +169,23 @@ pub const Entry = struct {
         return std.mem.indexOfScalar(Opt, kindOpts(en.kind), o) != null;
     }
 
+    /// The value of an option with the type that the script gave.
+    fn value(en: *const Entry, it: *ztcl.Interp, o: Opt) ztcl.Error!Value {
+        const text = try it.alloc().dupe(u8, en.get(o));
+        if (std.mem.indexOfScalar(Opt, &kept, o)) |i| return kinds.restore(it, text, en.val_kinds[i]);
+        return .{ .str = text };
+    }
+
+    /// `set` with the text of `v` and its type.
+    fn setValue(en: *Entry, gpa: std.mem.Allocator, it: *ztcl.Interp, o: Opt, v: Value) !void {
+        const i = std.mem.indexOfScalar(Opt, &kept, o).?;
+        const word = try kinds.of(gpa, v);
+        errdefer gpa.free(word);
+        try en.set(gpa, o, try it.str(v));
+        gpa.free(en.val_kinds[i]);
+        en.val_kinds[i] = word;
+    }
+
     fn set(en: *Entry, gpa: std.mem.Allocator, o: Opt, v: []const u8) !void {
         const copy = try gpa.dupe(u8, v);
         if (en.vals[@backingInt(o)]) |old| gpa.free(old);
@@ -173,6 +197,10 @@ pub const Entry = struct {
             gpa.free(x);
             v.* = null;
         };
+        for (&en.val_kinds) |*x| {
+            gpa.free(x.*);
+            x.* = &.{};
+        }
         if (en.id) |x| gpa.free(x);
         en.id = null;
     }
@@ -802,6 +830,10 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
             }
             if (d.active == index) d.active = -1;
         }
+        if (std.mem.indexOfScalar(Opt, &kept, o) != null) {
+            en.setValue(gpa, it, o, pairs[2 * n + 1]) catch return error.OutOfMemory;
+            continue;
+        }
         en.set(gpa, o, norm) catch return error.OutOfMemory;
         if (o == .command) {
             const v = pairs[2 * n + 1];
@@ -825,7 +857,7 @@ fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const 
     try configureEntry(w, it, &en, -1, pairs);
     // A check entry without a variable uses its label, and a radio entry without a value uses its label.
     if (kind == .checkbutton and en.vals[@backingInt(Opt.variable)] == null) en.set(gpa, .variable, en.get(.label)) catch return error.OutOfMemory;
-    if (kind == .radiobutton and en.vals[@backingInt(Opt.value)] == null) en.set(gpa, .value, en.get(.label)) catch return error.OutOfMemory;
+    if (kind == .radiobutton and en.vals[@backingInt(Opt.value)] == null) en.setValue(gpa, it, .value, try en.value(it, .label)) catch return error.OutOfMemory;
     const d = data(w);
     if (it.tcl9()) {
         if (id.* == null) id.* = try newId(w, it, try linked(w));
@@ -855,24 +887,30 @@ fn initVariables(it: *ztcl.Interp, added: []const Added) ztcl.Error!void {
     } else return;
     if (en.kind != .checkbutton and en.kind != .radiobutton) return;
     const name = try it.alloc().dupe(u8, en.get(.variable));
-    const off = if (en.kind == .radiobutton) "" else try it.alloc().dupe(u8, en.get(.offvalue));
+    const off = if (en.kind == .radiobutton) Value.empty else try en.value(it, .offvalue);
     for (added) |x| {
         if (!hasKey(x.menu, x.key) or varlink.read(x.menu, name) != null) continue;
         if (!hasKey(x.menu, x.key)) continue;
         // As in Tk, an error of a trace does not end the subcommand.
-        varlink.write(x.menu, name, off) catch |err| if (err != error.TclError) return err;
+        varlink.writeValue(x.menu, name, off) catch |err| if (err != error.TclError) return err;
     }
 }
 
 fn entryInfo(it: *ztcl.Interp, en: *const Entry, i: usize) ztcl.Error!Value {
     const a = it.alloc();
     const sp = specsOf(en.kind)[i];
-    return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = sp.db_name }, .{ .str = sp.db_class }, .{ .str = sp.default }, .{ .str = try a.dupe(u8, shown(en, kindOpts(en.kind)[i], -1, -2)) } });
+    const o = kindOpts(en.kind)[i];
+    const cur: Value = if (std.mem.indexOfScalar(Opt, &kept, o) != null)
+        try en.value(it, o)
+    else
+        .{ .str = try a.dupe(u8, shown(it, en, o, -1, -2)) };
+    return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = sp.db_name }, .{ .str = sp.db_class }, .{ .str = options.defaultOf(sp, it) }, cur });
 }
 
 /// The text of an option for `entrycget`: `-state` is `active` for the active entry.
-fn shown(en: *const Entry, o: Opt, index: i64, active: i64) []const u8 {
+fn shown(it: *const ztcl.Interp, en: *const Entry, o: Opt, index: i64, active: i64) []const u8 {
     if (o == .state and index == active and std.mem.eql(u8, en.get(.state), "normal")) return "active";
+    if (o == .underline and en.vals[@backingInt(o)] == null) return options.defaultOf(opt_specs[@backingInt(o)], it);
     return en.get(o);
 }
 
@@ -919,12 +957,11 @@ pub fn invoke(w: *Widget, index: i64) ztcl.Error!Value {
     defer if (held) |v| it.release(v);
     switch (en.kind) {
         .checkbutton => {
-            const on = en.get(.onvalue);
-            const next = if (selected(w, en)) en.get(.offvalue) else on;
-            try varlink.write(w, try a.dupe(u8, en.get(.variable)), try a.dupe(u8, next));
+            const next = try en.value(it, if (selected(w, en)) .offvalue else .onvalue);
+            try varlink.writeValue(w, try a.dupe(u8, en.get(.variable)), next);
         },
         .radiobutton => {
-            try varlink.write(w, try a.dupe(u8, en.get(.variable)), try a.dupe(u8, en.get(.value)));
+            try varlink.writeValue(w, try a.dupe(u8, en.get(.variable)), try en.value(it, .value));
         },
         else => {},
     }
@@ -1280,7 +1317,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const en = entryAt(w, i) orelse return Value.empty;
         const k = try options.find(it, specsOf(en.kind), try it.str(argv[3]));
         if (kindOpts(en.kind)[k] == .command) if (en.held) |v| return v;
-        return .{ .str = try it.alloc().dupe(u8, shown(en, kindOpts(en.kind)[k], i, d.active)) };
+        const o = kindOpts(en.kind)[k];
+        if (std.mem.indexOfScalar(Opt, &kept, o) != null) return try en.value(it, o);
+        return .{ .str = try it.alloc().dupe(u8, shown(it, en, o, i, d.active)) };
     }
     if (eq(u8, sub, "entryconfigure")) {
         if (argv.len < 3) return wrong(it, w, "entryconfigure index ?-option value ...?");
@@ -1444,6 +1483,10 @@ fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.E
                 copy.free(app.gpa);
                 return error.OutOfMemory;
             };
+        };
+        for (en.val_kinds, &copy.val_kinds) |k, *to| to.* = app.gpa.dupe(u8, k) catch {
+            copy.free(app.gpa);
+            return error.OutOfMemory;
         };
         cd.entries.append(app.gpa, copy) catch {
             copy.free(app.gpa);

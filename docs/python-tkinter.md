@@ -124,26 +124,33 @@ The tests of `Lib/test/test_tkinter` and `Lib/test/test_ttk` of CPython 3.14.8, 
 | test_tkinter.test_filedialog | 7 | 7 | 7 | 7 | 7 | 7 |
 | test_tkinter.test_font | 18 | 15 | 18 | 17 | 17 | 18 |
 | test_tkinter.test_geometry_managers | 59 | 42 | 59 | 50 | 53 | 59 |
-| test_tkinter.test_images | 40 | 16 | 40 | 29 | 29 | 40 |
+| test_tkinter.test_images | 40 | 16 | 40 | 29 | 35 | 40 |
 | test_tkinter.test_loadtk | 2 | 0 | 2 | 0 | 0 | 2 |
 | test_tkinter.test_messagebox | 1 | 1 | 1 | 1 | 1 | 1 |
 | test_tkinter.test_misc | 112 | 87 | 112 | 103 | 106 | 111 |
 | test_tkinter.test_scrolledtext | 4 | 4 | 4 | 4 | 4 | 4 |
 | test_tkinter.test_simpledialog | 23 | 17 | 23 | 23 | 23 | 23 |
-| test_tkinter.test_text | 31 | 29 | 31 | 30 | 30 | 31 |
+| test_tkinter.test_text | 31 | 29 | 31 | 30 | 31 | 31 |
 | test_tkinter.test_tkinter_pipe | 2 | 2 | 2 | 2 | 2 | 2 |
 | test_tkinter.test_variables | 25 | 22 | 25 | 22 | 22 | 24 |
-| test_tkinter.test_widgets | 676 | 421 | 675 | 539 | 637 | 669 |
-| test_ttk.test_extensions | 30 | 20 | 29 | 25 | 25 | 29 |
+| test_tkinter.test_widgets | 676 | 421 | 675 | 539 | 655 | 669 |
+| test_ttk.test_extensions | 30 | 20 | 29 | 25 | 27 | 29 |
 | test_ttk.test_style | 20 | 6 | 20 | 14 | 16 | 16 |
-| test_ttk.test_widgets | 348 | 204 | 348 | 282 | 286 | 343 |
-| Total | 1,412 | 907 | 1,410 | 1,162 | 1,272 | 1,393 |
+| test_ttk.test_widgets | 348 | 204 | 348 | 282 | 332 | 343 |
+| Total | 1,412 | 907 | 1,410 | 1,162 | 1,345 | 1,393 |
 
 A test with subtests counts once. The column Pass counts the lines `ok` of the verbose output, from a ReleaseFast build before the last canvas change of this page (the negative `xview moveto` of a canvas). The first run of the day, before the fixes of this work, passed 834.
 
 The columns of 9.0 and 9.1 come from `tools/libztk/cpython-tests.sh 9.0` and `9.1` (ztk#885): the tests of CPython 3.13.18, the Python of the Linux host, on a Debug build of libztk at each level, with the `_tkinter` of `tools/libztk/tkinter9.sh`. The last column is the same run on the Tcl/Tk 9.1.0 of tcl.tk in a private Xvfb: 16 tests are skipped, and one fails, because the Python of that host has no tkinter of its own. The tests that fail only on ztk are in ztk#2515 (types of values), ztk#2516 (options), ztk#2517 (error texts), and ztk#2518 (behavior). That release has 1,410 tests, so the column Tests at 9 differs from the 8.6 column in two files. `tests/libztk/tk9.py` checks the differences of Tcl/Tk 9 that a tkinter program sees: a read with `-profile strict`, `~` and `file home`, `set` in a namespace, the index arithmetic of listbox, text, and entry, `tk windowingsystem`, and a class name out of the BMP.
 
-On the Tk 8.6.16 of the system in a private Xvfb, all 1,412 tests pass and 35 are skipped. Most failures on ztk are differences of ztk itself, the same with or without Python: an option value that `wish` rejects and ztk accepts, the text of an error, and a value that Tk gives as a list or a number and ztk gives as text. An integer in an option that takes any value, such as `onvalue=3`, comes back as the string `'3'`, where Tk gives the int 3.
+On the Tk 8.6.16 of the system in a private Xvfb, all 1,412 tests pass and 35 are skipped. Most failures on ztk are differences of ztk itself, the same with or without Python: an option value that `wish` rejects and ztk accepts, the text of an error. A read of an option gives a value of the type of Tk: `width=402` gives the int 402, `padding=0` of a `ttk` widget gives `(0,)`, and `onvalue=3` gives the int 3 ([#2515](https://github.com/beetlebugorg/ztk/issues/2515)).
+
+These reads still differ from Tk:
+
+- An int in an option of text, such as `text=7`, comes back as the string `'7'`.
+- The string `"3"` in `onvalue`, `offvalue`, `value`, `tristatevalue`, or the `height` of a `ttk` combobox comes back as the int 3. ztcl reads the word `3` of a command as an int.
+- The `bytes` of `data` of a `PhotoImage` and of the id of a tree item come back as a string.
+- `font` gives a string, where Tk gives an object with the `typename` `font`.
 
 ### Programs
 

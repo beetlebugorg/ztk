@@ -205,12 +205,12 @@ pub fn setValue(w: *Widget, v: Tristate) Error!void {
     const name = try it.alloc().dupe(u8, ext(w).var_name);
     const ttk = w.class.ttk;
     if (name.len > 0 and !(ttk and v == .mixed)) {
-        const text = switch (v) {
-            .on => optText(w, "-onvalue"),
-            .off => optText(w, "-offvalue"),
-            .mixed => optText(w, "-tristatevalue"),
-        };
-        varlink.write(w, name, try it.alloc().dupe(u8, text)) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
+        const val = switch (v) {
+            .on => optValue(w, "-onvalue"),
+            .off => optValue(w, "-offvalue"),
+            .mixed => optValue(w, "-tristatevalue"),
+        } catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
+        varlink.writeValue(w, name, val) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
         if (!w.alive()) return;
         sync(w);
     }
@@ -266,6 +266,17 @@ fn optText(w: *const Widget, comptime name: []const u8) []const u8 {
     if (s.set) return s.text;
     for (w.class.specs) |sp| if (std.mem.eql(u8, sp.name, name)) return sp.default;
     return "";
+}
+
+/// The value of an option such as `-onvalue`, with its type, so that the
+/// variable gets an int for an int, as in Tk (ztk#2515).
+fn optValue(w: *Widget, comptime name: []const u8) ztcl.Error!Value {
+    return options.valueOf(w, w.app.it, options.index(w, name));
+}
+
+/// The value that the variable gets when the widget is selected.
+fn onWritten(w: *Widget) ztcl.Error!Value {
+    return if (isRadio(w)) optValue(w, "-value") else optValue(w, "-onvalue");
 }
 
 /// The value that selects the widget.
@@ -331,7 +342,7 @@ fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
     if (w.life == .dead or e.var_name.len == 0) return;
     // A variable that does not exist gets the off value: `-offvalue`, or empty for a radiobutton.
     // A `ttk` widget leaves the variable as it is.
-    if (!w.class.ttk and varlink.read(w, e.var_name) == null) try varlink.write(w, e.var_name, if (isRadio(w)) "" else optText(w, "-offvalue"));
+    if (!w.class.ttk and varlink.read(w, e.var_name) == null) try varlink.writeValue(w, e.var_name, if (isRadio(w)) Value.empty else try optValue(w, "-offvalue"));
     if (w.life == .dead) return;
     sync(w);
 }
@@ -342,11 +353,9 @@ pub fn invoke(w: *Widget, it: *ztcl.Interp) ztcl.Error!Value {
     const e = ext(w);
     const name = try it.alloc().dupe(u8, e.var_name);
     if (isRadio(w)) {
-        try varlink.write(w, name, onValue(w));
+        try varlink.writeValue(w, name, try onWritten(w));
     } else {
-        const on = try it.alloc().dupe(u8, optText(w, "-onvalue"));
-        const off = try it.alloc().dupe(u8, optText(w, "-offvalue"));
-        try varlink.write(w, name, if (w.state.selected) off else on);
+        try varlink.writeValue(w, name, if (w.state.selected) try optValue(w, "-offvalue") else try onWritten(w));
     }
     if (!w.alive()) {
         // CheckbuttonInvokeCommand (ttkButton.c) returns TCL_ERROR with an
@@ -354,7 +363,11 @@ pub fn invoke(w: *Widget, it: *ztcl.Interp) ztcl.Error!Value {
         if (w.class.ttk) return it.fail("", .{});
         return Value.empty;
     }
-    return button.invoke(w, it);
+    const out = try button.invoke(w, it);
+    // With no -command, ttk of Tk 9.1 gives an empty list, which tkinter
+    // reads as an empty tuple.
+    if (w.class.ttk and it.tcl9() and out == .str and out.str.len == 0 and (!w.alive() or optText(w, "-command").len == 0)) return ztcl.value.newList(it.alloc(), &.{});
+    return out;
 }
 
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
@@ -370,11 +383,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     switch (which) {
         0 => if (isRadio(w)) {
             if (w.state.selected) try varlink.write(w, name, "");
-        } else try varlink.write(w, name, try it.alloc().dupe(u8, optText(w, "-offvalue"))),
+        } else try varlink.writeValue(w, name, try optValue(w, "-offvalue")),
         1 => {},
         2 => return try invoke(w, it),
-        3 => try varlink.write(w, name, try it.alloc().dupe(u8, onValue(w))),
-        4 => try varlink.write(w, name, try it.alloc().dupe(u8, if (w.state.selected) optText(w, "-offvalue") else optText(w, "-onvalue"))),
+        3 => try varlink.writeValue(w, name, try onWritten(w)),
+        4 => try varlink.writeValue(w, name, if (w.state.selected) try optValue(w, "-offvalue") else try onWritten(w)),
         else => unreachable,
     }
     return Value.empty;

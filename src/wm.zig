@@ -11,6 +11,7 @@ const ztcl = @import("ztcl");
 const geom = @import("base/geom.zig");
 const plat = @import("platform/platform.zig");
 const options = @import("options.zig");
+const kinds = @import("kinds.zig");
 const app_mod = @import("app.zig");
 const App = app_mod.App;
 const Value = ztcl.Value;
@@ -177,8 +178,8 @@ fn findName(list: []const []const u8, text: []const u8) ?[]const u8 {
     return found;
 }
 
-fn sizeText(a: std.mem.Allocator, w: i32, h: i32) ![]const u8 {
-    return std.fmt.allocPrint(a, "{d} {d}", .{ w, h });
+fn pairOf(a: std.mem.Allocator, x: i64, y: i64) !Value {
+    return ztcl.value.newList(a, &.{ .{ .int = x }, .{ .int = y } });
 }
 
 /// Reads `WxH`, `WxH+X+Y`, or `WxH-X-Y`. The position is ignored.
@@ -260,7 +261,8 @@ fn gridValue(app: *App, it: *ztcl.Interp, top: *Widget) ztcl.Error!Value {
     const st = app.wmOf(top);
     const held = try heldGrid(app, it, top);
     if ((try it.str(held)).len > 0) return if (st.grid_hidden) Value.empty else held;
-    return .{ .str = try it.alloc().dupe(u8, st.prop("grid")) };
+    const t = try it.alloc().dupe(u8, st.prop("grid"));
+    return if (t.len == 0) Value.empty else options.numberList(it, .pixels, t);
 }
 
 /// The grid of a toplevel: the base counts and the increments
@@ -454,9 +456,9 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         const cur = if (is_min) &st.minsize else &st.maxsize;
         if (args.len == 0 and !is_min and !st.maxsize_set) {
             const s = @import("cmds.zig").screenSize(app);
-            return .{ .str = try sizeText(a, s.w, s.h) };
+            return pairOf(a, s.w, s.h);
         }
-        if (args.len == 0) return .{ .str = try sizeText(a, cur.w, cur.h) };
+        if (args.len == 0) return pairOf(a, cur.w, cur.h);
         if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm {s} window ?width height?\"", .{name});
         // Tk 9 reads a screen distance, and names it in the message.
         const what = if (it.tcl9()) "screen distance" else "integer";
@@ -469,7 +471,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "resizable")) {
-        if (args.len == 0) return .{ .str = try std.fmt.allocPrint(a, "{d} {d}", .{ @intFromBool(st.resizable[0]), @intFromBool(st.resizable[1]) }) };
+        if (args.len == 0) return pairOf(a, @intFromBool(st.resizable[0]), @intFromBool(st.resizable[1]));
         if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm resizable window ?width height?\"", .{});
         for (args, 0..) |v, i| {
             const t = try it.str(v);
@@ -692,7 +694,12 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return ztcl.value.newList(a, keep.items);
     }
     if (eq(name, "colormapwindows")) st.colormaps_set = true;
-    if (args.len == 0) return .{ .str = try a.dupe(u8, st.prop(key)) };
+    if (args.len == 0) {
+        const t = try a.dupe(u8, st.prop(key));
+        // Tk gives a list of integers here (ztk#2515).
+        if (t.len > 0 and (eq(name, "aspect") or eq(name, "iconposition"))) return options.numberList(it, .pixels, t);
+        return .{ .str = t };
+    }
     // Empty values take the value away, as in Tk.
     if (eq(name, "aspect") or eq(name, "iconposition")) {
         var empty = true;
@@ -1032,6 +1039,13 @@ fn attrValue(st: *const State, at: Attr) []const u8 {
     return if (v.len > 0) v else at.default;
 }
 
+/// The value of an attribute as Tk gives it: an int for 0 and 1, a
+/// double for -alpha, and else text (ztk#2515).
+fn attrNumber(it: *ztcl.Interp, stored: []const u8) ztcl.Error!Value {
+    const text = try it.alloc().dupe(u8, stored);
+    return kinds.intOf(text) orelse try kinds.doubleOf(it, text) orelse .{ .str = text };
+}
+
 /// `wm attributes window ?option? ?value option value ...?`: the
 /// attributes of Tk for the windowing system (`tkAttrs`) and of ztk,
 /// stored for the window. -alpha is from 0 to 1, and -transparentcolor
@@ -1049,14 +1063,14 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
         var out = try a.alloc(Value, set.len * 2);
         for (set, 0..) |at, i| {
             out[2 * i] = .{ .str = at.name };
-            out[2 * i + 1] = .{ .str = try a.dupe(u8, attrValue(st, at)) };
+            out[2 * i + 1] = try attrNumber(it, attrValue(st, at));
         }
         return ztcl.value.wrapList(a, out);
     }
     if (args.len == 1) {
         const k = try it.str(args[0]);
         const at = findAttr(app, k) orelse return badAttr(app, k);
-        return .{ .str = try a.dupe(u8, attrValue(st, at)) };
+        return attrNumber(it, attrValue(st, at));
     }
     if (args.len % 2 != 0) {
         if (isWin32(app) and it.tcl9()) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm attributes window ?-alpha ?double?? ?-appearance ?light|dark?? ?-transparentcolor ?color?? ?-disabled ?bool?? ?-fullscreen ?bool?? ?-toolwindow ?bool?? ?-topmost ?bool??\"", .{});

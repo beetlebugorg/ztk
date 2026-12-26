@@ -1126,7 +1126,14 @@ fn infoCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
 
 pub fn padValue(a: std.mem.Allocator, p: [2]i32) !Value {
     if (p[0] == p[1]) return .{ .int = p[0] };
-    return .{ .str = try std.fmt.allocPrint(a, "{d} {d}", .{ p[0], p[1] }) };
+    return ztcl.value.newList(a, &.{ .{ .int = p[0] }, .{ .int = p[1] } });
+}
+
+/// A list of integers, as Tk gives a size or a place.
+fn ints(it: *ztcl.Interp, ns: []const i64) ztcl.Error!Value {
+    const out = try it.alloc().alloc(Value, ns.len);
+    for (ns, out) |n, *o| o.* = .{ .int = n };
+    return ztcl.value.wrapList(it.alloc(), out);
 }
 
 fn containerArg(it: *ztcl.Interp, app: *App, v: Value) ztcl.Error!*Widget {
@@ -1136,9 +1143,9 @@ fn containerArg(it: *ztcl.Interp, app: *App, v: Value) ztcl.Error!*Widget {
 fn sizeCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     if (args.len != 1) return it.wrongArgs("grid size window");
     const w = try containerArg(it, app, args[0]);
-    const c = containerOf(w) orelse return .{ .str = "0 0" };
+    const c = containerOf(w) orelse return ints(it, &.{ 0, 0 });
     const d = dims(c);
-    return .{ .str = try std.fmt.allocPrint(it.alloc(), "{d} {d}", .{ d.cols, d.rows }) };
+    return ints(it, &.{ @intCast(d.cols), @intCast(d.rows) });
 }
 
 fn slavesCmd(it: *ztcl.Interp, app: *App, args: []const Value, cmdname: []const u8) ztcl.Error!Value {
@@ -1237,7 +1244,7 @@ fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
         c2 = try it.int(args[3]);
         r2 = try it.int(args[4]);
     }
-    const zero: Value = .{ .str = "0 0 0 0" };
+    const zero = try ints(it, &.{ 0, 0, 0, 0 });
     const c = containerOf(w) orelse return zero;
     if (c.slaves.items.len == 0) return zero;
     measurePending(c);
@@ -1258,7 +1265,7 @@ fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
         ya = l.row_off[ra];
         yb = l.row_off[rb];
     }
-    return .{ .str = try std.fmt.allocPrint(it.alloc(), "{d} {d} {d} {d}", .{ l.x0 + xa, l.y0 + ya, xb - xa, yb - ya }) };
+    return ints(it, &.{ l.x0 + xa, l.y0 + ya, xb - xa, yb - ya });
 }
 
 fn locationCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
@@ -1266,13 +1273,13 @@ fn locationCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Valu
     const w = try containerArg(it, app, args[0]);
     const x = options.parsePixels(try strOf(it, args[1]), app.scaling) orelse return options.failPixels(it, null, try strOf(it, args[1]), false);
     const y = options.parsePixels(try strOf(it, args[2]), app.scaling) orelse return options.failPixels(it, null, try strOf(it, args[2]), false);
-    const c = containerOf(w) orelse return .{ .str = "-1 -1" };
+    const c = containerOf(w) orelse return ints(it, &.{ -1, -1 });
     measurePending(c);
     var l = computeLayout(w, c, true) catch return error.OutOfMemory;
     defer l.deinit();
     const cx = locate(l.col_off, x - l.x0);
     const ry = locate(l.row_off, y - l.y0);
-    return .{ .str = try std.fmt.allocPrint(it.alloc(), "{d} {d}", .{ cx, ry }) };
+    return ints(it, &.{ cx, ry });
 }
 
 /// The line at `v`: the pixel at the end of a line is still in it, as
