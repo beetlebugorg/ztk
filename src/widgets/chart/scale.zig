@@ -99,9 +99,12 @@ pub fn ticks(min_in: f64, max_in: f64, want: usize) Ticks {
 }
 
 /// The short form of `v`: 1.2K, 3.4M, 5.6G, with one decimal under ten
-/// of a unit and none above, and the plain number under a thousand.
+/// of a unit and none above, and the plain number under a thousand and
+/// from 1e15 on.
 pub fn short(v: f64, buf: []u8) []const u8 {
     const a = @abs(v);
+    // From a thousand T on, the exponent of `plain` is shorter.
+    if (a >= 1e15) return plain(v, buf);
     const units = [_]struct { f64, u8 }{ .{ 1e12, 'T' }, .{ 1e9, 'G' }, .{ 1e6, 'M' }, .{ 1e3, 'K' } };
     for (units) |u| {
         if (a >= u[0]) {
@@ -227,6 +230,16 @@ test "chart scale: the short form of a number" {
     try t.expectEqualStrings("2.5", plain(2.5, &buf));
     try t.expectEqualStrings("0.25", short(0.25, &buf));
     try t.expectEqualStrings("0", plain(0, &buf));
+    try t.expectEqualStrings("999T", short(999e12, &buf));
+    try t.expectEqualStrings("1e15", short(1e15, &buf));
+    try t.expectEqualStrings("-2e100", short(-2e100, &buf));
+    // Each label of a very long axis fits the buffer of the chart.
+    const far = axis(0, 1e100, null, null, 6);
+    var v = far.lo;
+    while (v <= far.hi) : (v += far.ticks.step) {
+        var small: [64]u8 = undefined;
+        try t.expect(short(v, &small).len > 0 and short(v, &small).len < 24);
+    }
     try t.expectEqualStrings("1e100", plain(1e100, &buf));
     try t.expectEqualStrings("-2.5e-9", plain(-2.5e-9, &buf));
 }

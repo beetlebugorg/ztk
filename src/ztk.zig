@@ -612,6 +612,7 @@ test {
     _ = @import("tests/guest.zig");
     _ = @import("tests/xembed.zig");
     _ = @import("tests/testcmds.zig");
+    _ = @import("tests/chart.zig");
     _ = @import("tests/scale.zig");
     _ = @import("tests/paned.zig");
     _ = @import("tests/notebook.zig");
