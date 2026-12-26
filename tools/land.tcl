@@ -198,6 +198,9 @@ namespace eval land {
         site       {{} {zig build wasm && rm -rf .land-site && SITE_GUIDE=optional zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl .land-site && zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl .land-site; r=$?; rm -rf .land-site; exit $r}}
         tksuite    {{} {[ -d .tk-src/core-8-6-16 ] || tclsh tools/fetch-tk.tcl; tclsh tools/tksuite.tcl -j 8 -o .land-files.tsv > /dev/null && tclsh tools/land.tcl -counts docs/dev/tksuite-files.tsv .land-files.tsv; r=$?; rm -f .land-files.tsv; exit $r}}
     }
+    # A check added here, or a change of the table above, also changes
+    # what tools/test/land-workflow.tcl expects: run it before the push
+    # (ztk#180, where the check lander failed a train).
     variable always {build unit repo bloat}
     # part -> its checks, for the jobs of a full run (-part). A check that
     # no part names is in the part main, so a new check runs before somebody
