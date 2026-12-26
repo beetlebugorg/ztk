@@ -326,7 +326,9 @@ jobs:
       - name: Keep the archive
         # A target has a .tar.gz or a .zip, so one of the two patterns
         # matches nothing: nullglob drops it, and mv gets only the files.
-        run: shopt -s nullglob && mkdir -p dist && mv kit/libztk-*.tar.gz kit/libztk-*.zip dist/ && ls -l dist
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
+        run: shopt -s nullglob && mkdir -p dist && mv kit/libztk-*.tar.gz kit/libztk-*.zip dist/ && ls -l dist && tclsh tools/bloat.tcl size "$VERSION" dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-libztk-${{ matrix.target }}

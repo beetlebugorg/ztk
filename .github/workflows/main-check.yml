@@ -58,6 +58,7 @@ jobs:
           step() { name=$1; shift; echo "::group::$name"; "$@"; rc=$?; echo "::endgroup::"; [ $rc -eq 0 ] || fails="$fails $name"; }
           z=zig-out/bin/ztk
           step repo tclsh tools/check-repo.tcl
+          step bloat sh -c "tclsh tools/bloat.tcl deps && tclsh tools/bloat.tcl libs $z && tclsh tools/bloat.tcl start debug $z"
           step cli-doc sh -c "sh tools/cli-doc.sh $z > /dev/null"
           step refcheck sh tools/ref-check.sh
           step commands $z --headless --allow file,channels,exec tools/check-commands.tcl $z

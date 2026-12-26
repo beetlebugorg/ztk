@@ -105,7 +105,11 @@ switch -- $cmd {
             # Each DLL that a runtime of Windows loads at its start is in
             # each Windows (ci/windows-imports.txt).
             if {$f eq "ztk.exe"} {run $self tools/pe-imports.tcl $d/$f}
+            # Each dynamic library of a runtime is in ci/bloat.txt, and the
+            # file is in its budget.
+            if {$f in {ztk libztk.so}} {run $self tools/bloat.tcl libs $d/$f}
             exec gzip -9n -c $d/$f > $dist/ztk-runtime-$version-$t.gz
+            run $self tools/bloat.tcl size $version $dist/ztk-runtime-$version-$t.gz
         }
         if {[info exists ::env(ZTK_RUNTIME_SIGNING_KEY)] && $::env(ZTK_RUNTIME_SIGNING_KEY) ne ""} {
             run zig run tools/runtime-sign.zig -- sign $version $rt $dist

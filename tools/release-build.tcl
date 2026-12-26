@@ -166,6 +166,8 @@ foreach t $targets {
         run zip -qr $abs/$name.zip $name
         cd $old
     } else {
+        # Each dynamic library is in ci/bloat.txt.
+        run $self tools/bloat.tcl libs $work/out/$t/bin/ztk
         file copy -force $work/out/$t/bin/ztk $pkg/
         set ch [open $sym/ztk.sym wb]
         puts $ch "# ztk $version $t"
@@ -182,6 +184,8 @@ foreach t $targets {
         }
         run tar -C $work/pkg -czf $dist/$name.tar.gz $name
     }
+    # The archive is in its budget (ci/bloat.txt).
+    run $self tools/bloat.tcl size $version {*}[glob -nocomplain $dist/$name.tar.gz $dist/$name.zip]
     if {[llength [glob -nocomplain -tails -directory $sym *]]} {
         run tar -C $work/sym -czf $dist/$name.symbols.tar.gz $name.symbols
     }

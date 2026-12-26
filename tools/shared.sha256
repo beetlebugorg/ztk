@@ -5,3 +5,5 @@
 fc0c0338a676f2be4b4a97002ceefbb15c14f35211d48f74d655f9860d4e9ede  tools/refdoc.tcl
 3f67e2cf9d8682f98d87507f31f709a2ab74b78794662453ecbf897649c81c59  docs/site/reference.css
 74312feb02bf7559946d00cfcbce7f54246a921956cfb5e4bd1a56fe0aeea541  docs/site/kit/links.tsv main
+a3eed88d37899c607cf349cd7c1d6fdeb327ce8d5c113fc477e79fc552485864  tools/bloat.tcl main
+280fc4abd931a036c0d504bed7b766a2f8f484eea665a42a4e552d01c497bb56  tests/bloat.tcl main

@@ -66,6 +66,7 @@ jobs:
             run shell python3 -I tests/shell.py zig-out/bin/ztk ;;
           repo)
             run repo tclsh tools/check-repo.tcl
+            run bloat sh -c "tclsh tests/bloat.tcl && tclsh tools/bloat.tcl deps && tclsh tools/bloat.tcl libs zig-out/bin/ztk && tclsh tools/bloat.tcl start debug zig-out/bin/ztk"
             # Each script of web/ parses as the module a page loads; no
             # other part of the gate reads them. --check runs nothing. A
             # node that does not start fails with its own line first.
