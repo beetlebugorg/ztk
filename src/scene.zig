@@ -1355,6 +1355,7 @@ pub const Builder = struct {
         const color_mod = @import("text/color.zig");
         const p = color_mod.place(font, g.id) orelse return;
         const uv = atlas.imageAt(p.key) orelse blk: {
+            // A bad image draws nothing, and the atlas keeps that.
             const img = color_mod.render(b.gpa, p) catch |e| switch (e) {
                 error.OutOfMemory => return e,
                 else => return atlas.noImage(p.key),

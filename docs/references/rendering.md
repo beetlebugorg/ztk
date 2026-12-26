@@ -34,6 +34,14 @@ The TrueType Reference Manual, Apple. https://developer.apple.com/fonts/TrueType
 
 **How ztk uses it:** `src/text/ttf.zig` reads the tables `head`, `hhea`, `maxp`, `hmtx`, `name`, `cmap`, `loca`, `glyf`, and `GPOS` as these documents define them. ztk has its own parser and has no code of FreeType, HarfBuzz, or another font library.
 
+## The CFF outlines
+
+Adobe Technical Note 5176, "The Compact Font Format Specification", and Adobe Technical Note 5177, "The Type 2 Charstring Format". The `CFF ` table of the OpenType specification refers to them. https://adobe-type-tools.github.io/font-tech-notes/
+
+**License:** Specifications
+
+**How ztk uses it:** `src/text/cff.zig` reads the INDEX and DICT structures, the Font DICTs of a CID-keyed font, and the charstrings as these documents define them. It has quadratic curves in place of the cubic curves. ztk has no code of another font library. The program fontTools (MIT) made the two test fonts and the values that `src/tests/cff.zig` compares with. ztk does not use it.
+
 ## The glyph rasterizer
 
 Sean Barrett, "How the stb_truetype Anti-Aliased Software Rasterizer v2 Works". https://nothings.org/gamedev/rasterize/
@@ -59,6 +67,14 @@ The area between a parabola and its chord is 2/3 of the area of the triangle tha
 ## Pair adjustment kerning
 
 The GPOS table of the OpenType specification, lookup type 2 (pair adjustment) in formats 1 and 2, and lookup type 9 (extension). `src/text/ttf.zig` reads the `kern` feature of the `DFLT` and `latn` scripts.
+
+## The underline and the strikeout
+
+The OpenType specification: `underlinePosition` and `underlineThickness` of the `post` table, `yStrikeoutPosition` and `yStrikeoutSize` of the `OS/2` table, and the tags `undo`, `unds`, `stro`, and `strs` of `MVAR`.
+
+**License:** Specification
+
+**How ztk uses it:** `src/text/ttf.zig` reads the values, and `Fonts.metrics` of `src/text/font.zig` gives the two lines in whole logical pixels. These rules are of ztk: each line is one pixel thick or more, and at most a sixth of the line height. Both lines stay in the line box, but the underline starts one pixel or more under the baseline. In a face or a `line-height` with too few rows below the baseline, such as Press Start 2P, the underline passes the bottom of the line box.
 
 ## The distance function of a rounded box
 
