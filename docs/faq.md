@@ -28,7 +28,7 @@ The `ztk` program gives a script `file`, `channels`, and `clock` by default, so 
 
 ## Does it work with screen readers?
 
-Yes, on most systems. In the browser, ztk keeps a hidden tree of elements with ARIA roles and names over the canvas. On the desktop and on iOS, the screen reader of the system reads the Tk widgets of each window, follows the keyboard focus, and presses a button:
+Yes, on most systems. In the browser, ztk keeps a hidden tree of elements with ARIA roles, names, and values over the canvas ([Screen readers](web.md#screen-readers)). On the desktop and on iOS, the screen reader of the system reads the Tk widgets of each window, follows the keyboard focus, and presses a button:
 
 | System | Screen reader | Page |
 |---|---|---|

@@ -1,0 +1,1 @@
+- **A `ttk::notebook` shows the focus of the keyboard** (#1227): the selected tab has a ring while the notebook has the focus. Before, no part of it changed.

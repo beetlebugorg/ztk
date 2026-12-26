@@ -106,6 +106,7 @@ pub const check_class: widget.Class = .{
     .command = "checkbutton",
     .tk_class = "Checkbutton",
     .role = "check box",
+    .access = access,
     .focusable = true,
     .specs = check_specs,
     .init = init,
@@ -168,6 +169,12 @@ fn ext(w: *const Widget) *Ext {
 }
 
 // ---- The native calls of a checkbutton (src/api/widgets/checks.zig) ----
+
+/// A radio button has no mixed value (`radio` of WAI-ARIA 1.2).
+fn access(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    const mixed = w.state.alternate and std.mem.eql(u8, w.class.role, "check box");
+    d.checked = if (w.state.selected) .true else if (mixed) .mixed else .false;
+}
 
 /// The value of a checkbutton: on, off, or mixed. Mixed is the
 /// `alternate` state: the variable of a checkbutton holds `-tristatevalue`,

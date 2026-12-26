@@ -61,6 +61,7 @@ const style_mod = @import("../style.zig");
 const ttk = @import("widgets.zig");
 const entry = @import("../widgets/entry.zig");
 const App = @import("../app.zig").App;
+const Detail = @import("../a11y.zig").Detail;
 const popover = @import("../popover.zig");
 const listwidth = @import("listwidth.zig");
 const font_mod = @import("../text/font.zig");
@@ -115,6 +116,7 @@ const subs = [_][]const u8{ "bbox", "cget", "configure", "current", "delete", "g
 const base: widget.Class = blk: {
     var c = entry.class;
     c.role = "combo box";
+    c.access = access;
     c.init = init;
     c.teardown = teardown;
     c.configured = configured;
@@ -186,6 +188,45 @@ fn currentIndex(w: *Widget) ztcl.Error!i64 {
         return @intCast(i);
     };
     return -1;
+}
+
+fn access(w: *Widget, a: std.mem.Allocator, d: *Detail) anyerror!void {
+    try entry.access(w, a, d);
+    d.popup = "listbox";
+    const pd = &w.app.popdown;
+    d.expanded = pd.widget == w and !pd.closing;
+    // The popdown window of the themes of Tk is a toplevel with a listbox.
+    for (w.children.items) |c| {
+        if (c.alive() and c.isToplevel() and std.mem.eql(u8, c.name(), "popdown") and !w.app.wmOf(c).withdrawn) d.expanded = true;
+    }
+}
+
+/// The rows in view of the open list, and its box in the coordinates of
+/// the combobox.
+pub fn accessList(w: *Widget, a: std.mem.Allocator, d: *Detail) !geom.Rect {
+    const pd = &w.app.popdown;
+    const list = try values(w);
+    const cur = try currentIndex(w);
+    const g = geo(w, list);
+    var i: i32 = pd.top;
+    while (i < pd.top + g.rows and i < list.len) : (i += 1) {
+        if (i == pd.active) d.active = d.items.items.len;
+        try d.items.append(a, .{
+            .key = try std.fmt.allocPrint(a, "{d}", .{i}),
+            .role = "option",
+            .name = try w.app.it.str(list[@intCast(i)]),
+            .rect = .{ .x = 0, .y = g.pad + (i - pd.top) * g.row_h, .w = g.box.w, .h = g.row_h },
+            .selected = i == cur,
+            .pos = @intCast(i + 1),
+            .size = list.len,
+        });
+    }
+    return g.box;
+}
+
+/// Selects a row of the open list, as a click on it does.
+pub fn pickRow(w: *Widget, row: i32) ztcl.Error!void {
+    try select(w, row);
 }
 
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {

@@ -76,6 +76,7 @@ pub const class: widget.Class = .{
     .command = "menubutton",
     .tk_class = "Menubutton",
     .role = "button",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = label.init,
@@ -133,6 +134,11 @@ fn menuOf(w: *Widget) ?*Widget {
     const m = w.app.find(name) orelse return null;
     if (m.class != &menu.class) return null;
     return m;
+}
+
+fn access(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    d.popup = "menu";
+    d.expanded = menuPosted(w);
 }
 
 fn menuPosted(w: *Widget) bool {

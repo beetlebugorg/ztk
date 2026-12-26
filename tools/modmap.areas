@@ -89,6 +89,7 @@ src/titlebar.zig core
 
 # cmds: the commands of Tk and ztk on the core and the platform.
 src/cmds.zig cmds
+src/a11y_json.zig cmds
 src/drawcmd.zig cmds
 src/wm.zig cmds
 src/fontcmd.zig cmds

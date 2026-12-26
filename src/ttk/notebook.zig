@@ -73,6 +73,7 @@ const base: widget.Class = .{
     .command = "",
     .tk_class = "",
     .role = "tablist",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -168,6 +169,32 @@ fn deinit(w: *Widget) void {
 
 fn configured(w: *Widget, _: []const usize) ztcl.Error!void {
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// The tabs that show. A tab with no text has the name of its page.
+fn access(w: *Widget, a: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    const nb = data(w);
+    d.vertical = vertical(w);
+    var size: usize = 0;
+    for (nb.tabs.items) |t| size += @intFromBool(t.state != .hidden);
+    var pos: usize = 0;
+    for (nb.tabs.items, 0..) |t, i| {
+        if (t.state == .hidden) continue;
+        pos += 1;
+        const cur = nb.current != null and nb.current.? == i;
+        if (cur) d.active = d.items.items.len;
+        const said = @import("../a11y.zig").getText(t.w, .name);
+        try d.items.append(a, .{
+            .key = t.w.path,
+            .role = "tab",
+            .name = if (t.text.len > 0) t.text else if (said.len > 0) said else t.w.name(),
+            .rect = .{ .x = t.x, .y = t.y, .w = t.w_px, .h = t.h_px },
+            .selected = cur,
+            .disabled = t.state == .disabled,
+            .pos = pos,
+            .size = size,
+        });
+    }
 }
 
 // ---- Sizes ----
