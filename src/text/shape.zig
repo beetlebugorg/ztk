@@ -538,6 +538,20 @@ fn invisible(cp: u21) bool {
     return cp == 0x200D or (cp >= 0xFE00 and cp <= 0xFE0F) or (cp >= 0xE0100 and cp <= 0xE01EF);
 }
 
+/// True for a code point that shows nothing when no face has a glyph for
+/// it, in place of the box of a missing character: the property
+/// Default_Ignorable_Code_Point of Unicode 17, such as the direction
+/// marks, the zero-width spaces, and the soft hyphen (ztk#2600).
+fn ignorable(cp: u21) bool {
+    return switch (cp) {
+        0xAD, 0x34F, 0x61C, 0x115F...0x1160, 0x17B4...0x17B5, 0x180B...0x180F => true,
+        0x200B...0x200F, 0x202A...0x202E, 0x2060...0x206F, 0x3164 => true,
+        0xFE00...0xFE0F, 0xFEFF, 0xFFA0, 0xFFF0...0xFFF8 => true,
+        0x1BCA0...0x1BCA3, 0x1D173...0x1D17A, 0xE0000...0xE0FFF => true,
+        else => false,
+    };
+}
+
 /// A glyph and the font that has it: the font of the run (`face` 0) or
 /// its fallback font number `face`.
 const Picked = struct { font: *Font, gid: u16, face: u8 };
@@ -780,6 +794,12 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
                 pickColor(font, d.cp) orelse pick(font, base, d.cp)
             else
                 pickForm(font, base, text, j, d.cp);
+            // The caret finds the place of a character with no glyph at the
+            // next glyph (`Run.caretX`).
+            if (got.gid == 0 and d.valid and got.font.system == null and ignorable(d.cp)) {
+                j += d.len;
+                continue;
+            }
             const us = got.font.unitScale();
             const raw = @as(f32, @floatFromInt(got.font.advance(got.gid))) * us;
             const adv = if (whole) wholePx(raw, font.scale) else raw;
