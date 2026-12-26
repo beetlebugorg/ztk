@@ -162,6 +162,18 @@ test "game: the fit zooms the window to the game inside the insets" {
     try t.expectEqualStrings("bad fit \"wide\": must be letterbox, fill, integer, or none", try h.evalError("ztk::game view . -fit wide"));
 }
 
+test "game: an option of the view with no value gives the usage, and no word of a window" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const usage = "wrong # args: should be \"ztk::game view ?path? ?-option value ...?\"";
+    try t.expectEqualStrings(usage, try h.evalError("ztk::game view -fit"));
+    try t.expectEqualStrings(usage, try h.evalError("ztk::game view -fit fill -size"));
+    try t.expectEqualStrings("TCL WRONGARGS", try h.eval("catch {ztk::game view -fit} m o; dict get $o -errorcode"));
+    // A path that is no window keeps its own error.
+    try t.expectEqualStrings("bad window path name \".none\"", try h.evalError("ztk::game view .none"));
+}
+
 test "game: with no folder of the app and no capability file, the saves stay in memory" {
     var h: Harness = undefined;
     try h.init();

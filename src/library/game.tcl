@@ -42,6 +42,8 @@ proc ::ztk::priv::game::view {args} {
     set top .
     if {[llength $args] % 2 == 1} {
         set top [lindex $args 0]
+        # An option with no value, and no path of a window.
+        if {[string index $top 0] eq "-"} { fail [list TCL WRONGARGS] $usage }
         set args [lrange $args 1 end]
     }
     if {![winfo exists $top]} { fail [list TK LOOKUP WINDOW $top] "bad window path name \"$top\"" }

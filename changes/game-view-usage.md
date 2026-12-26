@@ -1,0 +1,1 @@
+- **`ztk::game view` with an option that has no value gives its usage.** `ztk::game view -fit` took `-fit` for the path of a window and said `bad window path name "-fit"`. Now it says `wrong # args: should be "ztk::game view ?path? ?-option value ...?"`, with the error code `TCL WRONGARGS`. A path that is no window keeps its own error.
