@@ -3,10 +3,11 @@
 //!
 //! The painter (`Painter.speck`) draws an item whose box is under one
 //! device pixel on both sides as one box quad on the pixel at the center
-//! of the box, with no mesh. Its color is the outline, or the fill when the
-//! item has no outline, with the alpha times the area that `ink` gives. The
-//! paint of an outline is at least one device pixel wide, so it covers the
-//! fill of a shape this small:
+//! of the box, with no mesh, and with the alpha times the area that `ink`
+//! gives. The outline of a rectangle and an oval is at least one device
+//! pixel wide, so it covers the fill of a shape this small, and the box has
+//! its color. The outline of another shape gets thin with the zoom, so
+//! there the fill and the outline have their shares of the color (`mixed`):
 //!
 //! - A rectangle and an oval: the area of the shape with its outline. With
 //!   no fill it is the same area.
@@ -76,7 +77,7 @@ pub fn ink(gpa: std.mem.Allocator, item: *ItemT, col: Colors) !?Ink {
             if (a.arc_style != .arc) if (col.fill) |f| {
                 const chord = if (a.arc_style == .chord) @sin(t) else 0;
                 const edge = if (outlined) len * width / 2 else 0;
-                return .{ .color = line orelse f, .area = (rx * ry / 2 * (t - chord) + edge) * k };
+                return mixed(f, line, rx * ry / 2 * (t - chord), edge, k);
             };
             return .{ .color = line, .area = len * width * k * dashShare(col.dash) };
         },
@@ -92,7 +93,7 @@ pub fn ink(gpa: std.mem.Allocator, item: *ItemT, col: Colors) !?Ink {
             if (c.len < 4) return null;
             if (col.fill) |f| {
                 const edge = if (outlined) lengthOf(c, true) * width / 2 else 0;
-                return .{ .color = line orelse f, .area = ((insideArea(&.{c}, .nonzero) orelse return null) + edge) * k };
+                return mixed(f, line, insideArea(&.{c}, .nonzero) orelse return null, edge, k);
             }
             return .{ .color = line, .area = lengthOf(c, true) * width * k * dashShare(col.dash) };
         },
@@ -112,8 +113,8 @@ pub fn ink(gpa: std.mem.Allocator, item: *ItemT, col: Colors) !?Ink {
                 if (outlined) area += len / 2;
                 if (s.pts.len > 2) try parts.append(gpa, flat);
             }
-            if (col.fill != null) area += insideArea(parts.items, a.fill_rule) orelse return null;
-            return .{ .color = line orelse col.fill, .area = area * k };
+            if (col.fill) |fill| return mixed(fill, line, insideArea(parts.items, a.fill_rule) orelse return null, area, k);
+            return .{ .color = line, .area = area * k };
         },
         .text => {
             const e = item.ex().extent;
@@ -121,6 +122,26 @@ pub fn ink(gpa: std.mem.Allocator, item: *ItemT, col: Colors) !?Ink {
         },
         .image, .bitmap, .picture, .window => return null,
     }
+}
+
+/// A shape with a fill, and `edge`, the outer half of its outline. The
+/// outline covers `edge` two times, and the fill has the rest of the area.
+/// The parts mix by their alpha, so a clear outline does not darken a fill.
+fn mixed(fill: geom.Color, line: ?geom.Color, inside: f64, edge: f64, k: f64) Ink {
+    const area = inside + edge;
+    const l = line orelse return .{ .color = fill, .area = area * k };
+    const share = if (area > 0) @min(2 * edge / area, 1) else 1;
+    const fa = @as(f64, @floatFromInt(fill.a)) * (1 - share);
+    const la = @as(f64, @floatFromInt(l.a)) * share;
+    if (!(fa + la > 0)) return .{ .color = null, .area = 0 };
+    var c = fill;
+    inline for (.{ "r", "g", "b" }) |n| {
+        const x: f64 = @floatFromInt(@field(fill, n));
+        const y: f64 = @floatFromInt(@field(l, n));
+        @field(c, n) = @intFromFloat(@round((x * fa + y * la) / (fa + la)));
+    }
+    c.a = @intFromFloat(@round(fa + la));
+    return .{ .color = c, .area = area * k };
 }
 
 /// The area inside the points x0 y0 x1 y1 ..., with the sign of its turn.
@@ -326,4 +347,15 @@ test "lod: the area inside follows the fill rule, whichever way the parts turn" 
     const twice = [_]f64{ 0, 0, 8, 0, 8, 8, 0, 8, 0, 0, 8, 0, 8, 8, 0, 8 };
     try testing.expectApproxEqAbs(@as(f64, 64), insideArea(&.{&twice}, .nonzero).?, 1);
     try testing.expectApproxEqAbs(@as(f64, 0), insideArea(&.{&twice}, .evenodd).?, 1);
+}
+
+test "lod: the mix of a fill and an outline counts the alpha of each" {
+    const red: geom.Color = .{ .r = 255, .g = 0, .b = 0, .a = 255 };
+    const black: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
+    const clear: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+    try testing.expectEqual(red, mixed(red, null, 10, 0, 1).color.?);
+    // Half of the area is the outline.
+    try testing.expectEqual(geom.Color{ .r = 128, .g = 0, .b = 0, .a = 255 }, mixed(red, black, 6, 2, 1).color.?);
+    try testing.expectEqual(geom.Color{ .r = 255, .g = 0, .b = 0, .a = 128 }, mixed(red, clear, 6, 2, 1).color.?);
+    try testing.expectEqual(@as(?geom.Color, null), mixed(clear, clear, 6, 2, 1).color);
 }

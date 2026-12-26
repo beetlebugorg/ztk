@@ -5088,7 +5088,21 @@ test "canvas: a tiny shape with a white fill and a black outline does not vanish
         _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}} white", .{k}));
         const white = 255 - meanColor(&h)[0];
         try t.expect(hollow > 0);
-        try t.expect(white > 0.95 * hollow);
+        // Eight or nine steps of 255 in a pixel: one step is rounding.
+        try t.expect(white > 0.8 * hollow);
+    }
+    // The outline of these is thin here, so a red shape stays red.
+    for ([_][]const u8{
+        ".c create polygon $x $y [expr {$x+56}] $y [expr {$x+56}] [expr {$y+56}] $x [expr {$y+56}]",
+        ".c create arc $x $y [expr {$x+56}] [expr {$y+56}] -extent 200 -style pieslice",
+        ".c create path {M $x $y h 56 v 56 h -56 z}",
+    }) |k| {
+        errdefer std.debug.print("shape: {s}\n", .{k});
+        var buf: [200]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}} red", .{k}));
+        const red = meanColor(&h);
+        try t.expect(255 - red[1] > 0.5);
+        try t.expect(255 - red[0] < 0.25 * (255 - red[1]));
     }
 }
 
