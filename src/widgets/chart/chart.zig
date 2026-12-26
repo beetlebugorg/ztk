@@ -405,8 +405,12 @@ fn seriesCget(it: *ztcl.Interp, s: *const Series, opt: []const u8) ztcl.Error!Va
 
 // ---- Paint -------------------------------------------------------------
 
-const light_palette = [8]u24{ 0x257de0, 0xf47230, 0x00b894, 0xf2a600, 0xee7fac, 0x008a17, 0x6a4ce2, 0xec4647 };
-const dark_palette = [8]u24{ 0x338ced, 0xe76624, 0x00a888, 0xd28e05, 0xe24d8b, 0x0aac23, 0x9887ef, 0xeb6263 };
+/// The 8 colors by day and by night. Neighbors and the first five differ
+/// in lightness too, so a person who does not see red and green can tell
+/// them apart. Each has a contrast of 3 to 1 with its background. The test
+/// below computes both.
+const light_palette = [8]u24{ 0x127df3, 0xbd3c10, 0x0a9970, 0xba7a03, 0xd455bb, 0x047411, 0x7048d7, 0xf44462 };
+const dark_palette = [8]u24{ 0x62a7fa, 0xb85014, 0x48d1ae, 0xfab025, 0xd1178c, 0x2aaa03, 0x7464be, 0xff6b77 };
 
 fn rgb(x: u24) geom.Color {
     return .{ .r = @truncate(x >> 16), .g = @truncate(x >> 8), .b = @truncate(x) };
@@ -524,7 +528,10 @@ fn paintChart(w: *Widget, b: *scene.Builder) anyerror!void {
 
     const title = options.get(w, "-title").text;
     if (title.len > 0) {
-        try paint.label(w, b, .{ .x = r.x, .y = r.y, .w = r.w, .h = line_h }, title, st, .w, .left);
+        // Heavier than the labels of the axes, so the eye finds it first.
+        var bold = st.*;
+        bold.font.weight = @max(bold.font.weight, 600);
+        try paint.label(w, b, .{ .x = r.x, .y = r.y, .w = r.w, .h = line_h }, title, &bold, .w, .left);
         r.y += line_h + 6;
         r.h -= line_h + 6;
     }
@@ -684,11 +691,14 @@ fn paintChart(w: *Widget, b: *scene.Builder) anyerror!void {
 }
 
 /// The key of a series in the legend: a square for a bar, a short line
-/// for a line, at the left middle point x, y.
+/// for a line, two dashes for a dashed line, at the left middle point x, y.
 fn swatch(b: *scene.Builder, s: *const Series, i: usize, dark: bool, x: i32, y: i32) !void {
     const c = seriesColor(s, i, dark);
     if (s.kind == .bar) {
         try b.box(.{ .x = x, .y = y - 5, .w = 10, .h = 10 }, .{ .fill = c, .radii = .{ 2, 2, 2, 2 } });
+    } else if (s.dash) {
+        // Two dashes: two lines can differ only in that.
+        for ([_]i32{ 0, 7 }) |dx| try b.box(.{ .x = x + dx, .y = y - 1, .w = 5, .h = 2 }, .{ .fill = c });
     } else {
         try b.box(.{ .x = x, .y = y - 1, .w = 12, .h = 2 }, .{ .fill = c, .radii = .{ 1, 1, 1, 1 } });
     }
@@ -706,4 +716,50 @@ fn it_list(app: *App, text: []const u8) ![]const []const u8 {
 pub fn register(app: *App) !void {
     try app.it.register("ztk::chart", widget.classCommand(&class));
     try app.classes.put(app.gpa, "ztk::chart", &class);
+}
+
+// The red, green, and blue of a color as light, from 0 to 1.
+fn lightOf(x: u24) [3]f64 {
+    var out: [3]f64 = undefined;
+    for (&out, [_]u5{ 16, 8, 0 }) |*o, shift| {
+        const v = @as(f64, @floatFromInt(x >> shift & 255)) / 255;
+        o.* = if (v <= 0.04045) v / 12.92 else std.math.pow(f64, (v + 0.055) / 1.055, 2.4);
+    }
+    return out;
+}
+
+fn times(m: [3][3]f64, v: [3]f64) [3]f64 {
+    var out: [3]f64 = undefined;
+    for (&out, m) |*o, r| o.* = r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
+    return out;
+}
+
+// The place of a light in OKLab (Ottosson 2020), times 100.
+fn oklab(v: [3]f64) [3]f64 {
+    var lms = times(.{ .{ 0.4122214708, 0.5363325363, 0.0514459929 }, .{ 0.2119034982, 0.6806995451, 0.1073969566 }, .{ 0.0883024619, 0.2817188376, 0.6299787005 } }, v);
+    for (&lms) |*c| c.* = std.math.cbrt(@max(c.*, 0)) * 100;
+    return times(.{ .{ 0.2104542553, 0.7936177850, -0.0040720468 }, .{ 1.9779984951, -2.4285922050, 0.4505937099 }, .{ 0.0259040371, 0.7827717662, -0.8086757660 } }, lms);
+}
+
+test "chart: a person who does not see red and green can tell the colors apart (ztk#2377)" {
+    // The two common kinds, full (Machado, Oliveira, and Fernandes 2009).
+    const eyes = [_][3][3]f64{
+        .{ .{ 0.152286, 1.052583, -0.204868 }, .{ 0.114503, 0.786281, 0.099216 }, .{ -0.003882, -0.048116, 1.051998 } },
+        .{ .{ 0.367322, 0.860646, -0.227968 }, .{ 0.280085, 0.672501, 0.047413 }, .{ -0.011820, 0.042940, 0.968881 } },
+    };
+    for ([_][8]u24{ light_palette, dark_palette }, [_]u24{ 0xecebe6, 0x202020 }) |colors, ground| {
+        const weights = [3][3]f64{ .{ 0.2126, 0.7152, 0.0722 }, .{ 0, 0, 0 }, .{ 0, 0, 0 } };
+        const g = times(weights, lightOf(ground))[0] + 0.05;
+        for (colors) |c| {
+            const l = times(weights, lightOf(c))[0] + 0.05;
+            try std.testing.expect(@max(l, g) / @min(l, g) > 2.95);
+        }
+        for (eyes) |eye| for (0..8) |i| for (i + 1..8) |k| {
+            const a = oklab(times(eye, lightOf(colors[i])));
+            const z = oklab(times(eye, lightOf(colors[k])));
+            const far = @sqrt((a[0] - z[0]) * (a[0] - z[0]) + (a[1] - z[1]) * (a[1] - z[1]) + (a[2] - z[2]) * (a[2] - z[2]));
+            // The first five, and neighbors, stand side by side most often.
+            try std.testing.expect(far > @as(f64, if (k == i + 1 or k < 5) 8.5 else 5.8));
+        };
+    }
 }
