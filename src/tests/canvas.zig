@@ -4960,3 +4960,134 @@ test "canvas: a text item draws the underline and the overstrike of its font (zt
     _ = try h.eval(".c itemconfigure a -font {Helvetica 24} -angle 20; update; set p2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 underline}; update; set u2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 overstrike}; update; set o2 [ztk::snapshot .c]");
     try t.expectEqualStrings("0 0 0", try h.eval("list [expr {$p2 eq $u2}] [expr {$p2 eq $o2}] [expr {$u2 eq $o2}]"));
 }
+
+// ---- The level of detail (ztk#1269) ----
+
+/// The mean color of the canvas .c in the last frame.
+fn meanColor(h: *Harness) [3]f64 {
+    const img = h.head.image(h.win).?;
+    const g = h.app.find(".c").?.geom;
+    var sum: [3]f64 = .{ 0, 0, 0 };
+    for (@intCast(g.y)..@intCast(g.y + g.h)) |y| for (@intCast(g.x)..@intCast(g.x + g.w)) |x| {
+        for (&sum, img.pixels[(y * img.width + x) * 4 ..][0..3]) |*v, b| v.* += @floatFromInt(b);
+    };
+    for (&sum) |*v| v.* /= @floatFromInt(g.w * g.h);
+    return sum;
+}
+
+test "canvas: 10,000 items under one device pixel paint one box quad each and no mesh" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The least zoom of a view is 1/64: 12 units are 0.19 of a pixel.
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {n make} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < $n} {incr i} {
+        \\        set x [expr {20 + ($i % 100) * 125}]; set y [expr {20 + ($i / 100) * 125}]
+        \\        eval $make
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    const kinds = [_][]const u8{
+        ".c create rectangle $x $y [expr {$x+12}] [expr {$y+12}] -fill #cc0000 -outline {}",
+        ".c create polygon $x $y [expr {$x+12}] $y [expr {$x+6}] [expr {$y+12}] -fill #cc0000 -outline {}",
+        ".c create oval $x $y [expr {$x+12}] [expr {$y+8}] -fill #cc0000 -outline {}",
+        ".c create path \"M $x $y h 12 v 12 z\" -fill #cc0000 -outline {}",
+        ".c create line $x $y [expr {$x+12}] [expr {$y+12}] -fill #cc0000",
+        ".c create text $x $y -text a -fill #cc0000",
+    };
+    for (kinds) |k| {
+        var buf: [300]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill 10000 {{{s}}}", .{k}));
+        const sc = h.app.lastScene();
+        var n: usize = 0;
+        for (sc.quads.items) |q| {
+            try t.expectEqual(@backingInt(scene.Kind.box), q.kind);
+            if (q.fill[0] == 0.8 and q.fill[1] == 0) {
+                n += 1;
+                try t.expect(q.fill[3] > 0 and q.fill[3] < 1);
+                try t.expectEqual([2]f32{ 1, 1 }, q.rect[2..4].*);
+            }
+        }
+        try t.expectEqual(@as(usize, 10000), n);
+        try t.expectEqual(@as(usize, 0), sc.mesh_idx.items.len);
+    }
+    // The box, the search, and the pick are the ones of the item.
+    _ = try h.eval("fill 100 {" ++ kinds[0] ++ "}");
+    try expectAll(&h, &.{
+        .{ ".c bbox all", "20 20 12407 32" },
+        .{ "llength [.c find overlapping 0 0 1000 1000]", "8" },
+        .{ "set a [.c find withtag all]; expr {[.c pick 26 26 -halo 0] == [lindex $a 0] && [.c pick 40 40 -halo 0] eq {}}", "1" },
+        .{ "expr {[.c find closest 150 25] == [lindex $a 1]}", "1" },
+    });
+}
+
+test "canvas: the mean color of items under one device pixel is the color of their area" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {make} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < 10000} {incr i} {
+        \\        set x [expr {8 + ($i % 100) * 128}]; set y [expr {8 + ($i / 100) * 128}]
+        \\        eval $make
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    // Each item has its own 2 by 2 pixels. The mean of the paint is the
+    // background with the area of the item over 4 pixels of its color.
+    const px = 1.0 / 4096.0;
+    const kinds = [_]struct { []const u8, f64 }{
+        .{ ".c create rectangle $x $y [expr {$x+56}] [expr {$y+56}] -fill #cc0000 -outline {}", 56 * 56 * px },
+        .{ ".c create polygon $x $y [expr {$x+56}] $y [expr {$x+28}] [expr {$y+56}] -fill #cc0000 -outline {}", 28 * 56 * px },
+        .{ ".c create oval $x $y [expr {$x+56}] [expr {$y+40}] -fill #cc0000 -outline {}", std.math.pi * 28 * 20 * px },
+        .{ ".c create arc $x $y [expr {$x+56}] [expr {$y+56}] -extent 90 -fill #cc0000 -outline {}", std.math.pi / 4.0 * 28 * 28 * px },
+        .{ ".c create path \"M $x $y h 56 v 56 z m 0 0\" -fill #cc0000 -outline {}", 28 * 56 * px },
+        .{ ".c create line $x $y [expr {$x+48}] $y -width 4 -fill #cc0000", 48 * 4 * px },
+        .{ ".c create polygon $x $y [expr {$x+50}] $y [expr {$x+50}] [expr {$y+50}] $x [expr {$y+50}] -fill {} -outline #cc0000 -width 4", 200 * 4 * px },
+    };
+    for (kinds) |k| {
+        var buf: [400]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}}", .{k[0]}));
+        try t.expectEqual(@as(usize, 0), h.app.lastScene().mesh_idx.items.len);
+        const m = meanColor(&h);
+        try t.expectApproxEqAbs(255 - k[1] / 4 * 51, m[0], 2);
+        try t.expectApproxEqAbs(255 - k[1] / 4 * 255, m[1], 2);
+    }
+}
+
+test "canvas: an item under one device pixel paints in full after a zoom in, and a stipple paints in full at each zoom" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\.c create polygon 0 0 12 0 6 12 -fill #cc0000 -outline {} -tags p
+        \\.c view center 0 0; update
+    );
+    const first = try sceneBytes(&h);
+    defer t.allocator.free(first);
+    try t.expect(h.app.lastScene().mesh_idx.items.len > 0);
+    _ = try h.eval(".c view zoom 0.05; .c view center 0 0; update");
+    try t.expectEqual(@as(usize, 0), h.app.lastScene().mesh_idx.items.len);
+    // A new color of the small item, then the first zoom again.
+    _ = try h.eval(".c itemconfigure p -fill #00cc00; update; .c itemconfigure p -fill #cc0000; .c view zoom 20; .c view center 0 0; update");
+    const back = try sceneBytes(&h);
+    defer t.allocator.free(back);
+    try t.expectEqualSlices(u8, first, back);
+    _ = try h.eval(".c itemconfigure p -stipple gray50; .c view zoom 0.05; .c view center 0 0; update");
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.fill[0] == 0.8 and q.fill[1] == 0 and q.fill[3] < 1 and q.fill[3] > 0 and q.kind == @backingInt(scene.Kind.box)) return error.TestUnexpectedResult;
+    }
+}
