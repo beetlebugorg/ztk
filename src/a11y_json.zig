@@ -24,6 +24,7 @@ const options = @import("options.zig");
 const menu = @import("widgets/menu.zig");
 const menudraw = @import("widgets/menudraw.zig");
 const entry = @import("widgets/entry.zig");
+const listbox = @import("widgets/listbox.zig");
 const textw = @import("widgets/text.zig");
 const combobox = @import("ttk/combobox.zig");
 const App = @import("app.zig").App;
@@ -369,12 +370,11 @@ fn pressIt(app: *App, path: []const u8, key: ?[]const u8) !bool {
         const none = if (options.maybe(w, "-selectmode")) |m| eql(u8, m.text, "none") else false;
         try eval(app, &.{ "focus", p });
         if (list) {
-            try eval(app, &.{ p, "selection", "clear", "0", "end" });
-            try eval(app, &.{ p, "selection", "set", k });
-            try eval(app, &.{ p, "selection", "anchor", k });
             try eval(app, &.{ p, "activate", k });
             try eval(app, &.{ p, "see", k });
-            try eval(app, &.{ "event", "generate", p, "<<ListboxSelect>>" });
+            // A script of the lines above can delete the widget.
+            const l = app.find(p) orelse return true;
+            if (l.class == &listbox.class) try listbox.pressRow(l, try std.fmt.parseInt(i64, k, 10));
         } else {
             try eval(app, &.{ p, "focus", k });
             try eval(app, &.{ p, "see", k });

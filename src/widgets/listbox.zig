@@ -1205,6 +1205,13 @@ fn beginSelect(w: *Widget, el: i64, take_focus: bool) !void {
     if (take_focus and w.alive() and !disabled(w)) focus.set(w.app, w);
 }
 
+/// The press of a screen reader on a row: the selection changes as with
+/// button 1, by the rule of `-selectmode`.
+pub fn pressRow(w: *Widget, el: i64) !void {
+    if (el < 0 or el >= count(w)) return;
+    try beginSelect(w, el, false);
+}
+
 /// The pointer moves to the row `el` with button 1 down.
 fn motion(w: *Widget, el: i64) !void {
     const d = data(w);
