@@ -48,6 +48,7 @@ pub const Dash = struct {
 };
 
 pub const Field = enum {
+    clip,
     dash,
     active_dash,
     disabled_dash,
@@ -190,6 +191,7 @@ fn o(name: []const u8, default: []const u8, field: Field) Opt {
 /// The extension options of each item type but a window.
 const ext_common = [_]Opt{
     .{ .name = "-transform", .default = "", .field = .transform, .ext = true },
+    xo("-clip", "", .clip),
 };
 
 fn xo(name: []const u8, default: []const u8, field: Field) Opt {
@@ -419,6 +421,9 @@ pub const Attr = struct {
     /// a layer has the width of the item.
     layer_width: f64 = 0,
     layer_plain: bool = false,
+    /// `-clip`: the tag or id of the item whose shape clips this one,
+    /// empty for none (ztk#1257). The first match in the display order.
+    clip: []const u8 = "",
     opacity: f64 = 1,
     fill_opacity: f64 = 1,
     stroke_opacity: f64 = 1,
@@ -660,6 +665,7 @@ pub const Names = struct {
 pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Names, buf: []u8) ?[]const u8 {
     switch (field) {
         .ignore, .tags => {},
+        .clip => a.clip = text,
         // The data of a path: `create.zig` keeps the segments of the item.
         .d => _ = checkPath(text) orelse return std.fmt.bufPrint(buf, "bad path data \"{s}\"", .{text}) catch "bad path data",
         .fill_rule => a.fill_rule = std.meta.stringToEnum(FillRule, text) orelse

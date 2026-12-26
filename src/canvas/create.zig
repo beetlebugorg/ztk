@@ -513,6 +513,7 @@ pub fn setTags(w: *Widget, item: *ItemT, names: []const []const u8) !void {
     try d.tag_index.change(gpa, item, item.tagNames(), names);
     d.tagsets.release(gpa, item.tags);
     item.tags = new;
+    if (d.clip_named) @import("canvas.zig").changed(w);
     along.retagged(w, item);
 }
 
@@ -811,6 +812,10 @@ pub fn keepChord(w: *Widget, it: *ztcl.Interp, item: *ItemT) !void {
 pub fn deleteItem(w: *Widget, item: *ItemT) void {
     const d = dataOf(w);
     _ = d.arc_chords.remove(item.id);
+    if (d.kept_cuts.fetchRemove(item)) |kv| {
+        var k = kv.value;
+        k.deinit(w.app.gpa);
+    }
     if (item.type == .image) image_mod.testUse(w.app, item.style.attr.image, "free");
     canvas.testDamage(w, item);
     const gpa = w.app.gpa;
