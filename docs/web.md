@@ -56,7 +56,70 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 
 The output of `puts` goes to the Output panel under the preview in the playground, to the `log` function of `mount` or `start` in a page of your own, and to `console.log` of the browser when the page gives no `log` option.
 
-The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `saved`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `picture(path)` gives the PNG of [`ztk::snapshot`](commands/snapshot.md) of a widget as a `Uint8Array`, and `widgets(path)` gives the rows of [`ztk::tree`](commands/tree.md) as objects with `path`, `class`, `x`, `y`, `width`, `height`, and `mapped`. Both come from ztk, so they are the same with each renderer and on the desktop. `snapshot()` gives the pixels of the canvas as a data URL. `zoom(s)` shows the window at `s` CSS pixels for each logical pixel and draws it at the scale `s * devicePixelRatio`, so a page can show a large window in a small place and keep each line sharp; a CSS transform would scale the pixels and blur them. `zoom()` gives the zoom. `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
+The app has `eval(script)`, `evalAsync(script)`, `call(...)`, `callAsync(...)`, and `tcl` ([Call Tcl commands from JavaScript](#call-tcl-commands-from-javascript)), `addFile(name, text)`, `saved`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `picture(path)` gives the PNG of [`ztk::snapshot`](commands/snapshot.md) of a widget as a `Uint8Array`, and `widgets(path)` gives the rows of [`ztk::tree`](commands/tree.md) as objects with `path`, `class`, `x`, `y`, `width`, `height`, and `mapped`. Both come from ztk, so they are the same with each renderer and on the desktop. `snapshot()` gives the pixels of the canvas as a data URL. `zoom(s)` shows the window at `s` CSS pixels for each logical pixel and draws it at the scale `s * devicePixelRatio`, so a page can show a large window in a small place and keep each line sharp; a CSS transform would scale the pixels and blur them. `zoom()` gives the zoom. `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
+
+## Call Tcl commands from JavaScript
+
+`app.tcl` has each command of Tcl and Tk as a method, and `app.call(NAME, ...)` calls a command by its name:
+
+```js
+const app = await ztk.mount(el);
+app.tcl.package.require("Tk");
+app.tcl.label(".foo", "-text", "Hello World");
+app.tcl.pack(".foo");
+app.call(".foo", "configure", "-text", "a [b] $c");
+```
+
+`app.tcl.NAME(...)` runs `NAME`, and `app.tcl.NAME.SUB(...)` runs `NAME SUB`. A name that is not a JavaScript name goes in brackets: `app.tcl["ttk::button"](".b")`. The command runs at the global level.
+
+Each argument is one word of the command, and no argument is script text. A value with spaces, brackets, braces, `$`, or a line feed goes to the command as it is.
+
+A command that takes a script still runs its argument, as in Tcl. Such commands are `eval`, `uplevel`, `after`, and `bind`, and the options such as `-command`. Give them a function in place of a text with a value from a user in it.
+
+| Argument | Description |
+|---|---|
+| A string, a number, a bigint, or a boolean | One word with its text. |
+| An array | A Tcl list. An item can be an array or a function. |
+| A function | A [callback](#callbacks). |
+
+Another value, such as `null` or an object, throws a `TypeError`. A call gives the result of the command as a string. An error of the command throws a `TclError` with the `message`, the `code` (`-errorcode`), and the `info` (`-errorinfo`).
+
+### Callbacks
+
+A function becomes a Tcl command with a new name, and the option gets that name:
+
+```js
+app.tcl.button(".b", "-text", "Close", "-command", () => app.destroy());
+app.tcl.bind(".b", "<Motion>", [(x, y) => console.log(x, y), "%x", "%y"]);
+```
+
+The function gets its arguments as strings. Its result is the result of the command: an array is a list, and `undefined`, `null`, or an object, such as the promise of an `async` function, is an empty string. An error of the function is the error of the command.
+
+An array that starts with a function gives the function more arguments. Each item is a value and is not parsed as code. In `bind`, `-validatecommand`, `-invalidcommand`, the `-command` of a `spinbox` and of `ztk::tray`, and the `-create` of a text window, the fields such as `%x` are replaced in each item. Write `%%` for one `%` there. A value that can have a `%` is safer in the function itself: `() => f(value)`.
+
+`after` takes the arguments of a function in both forms:
+
+```js
+app.tcl.after(100, [f, value]);
+app.tcl.after(100, f, value);
+```
+
+The other commands that join their words, such as `eval` and `uplevel`, read the words after the function as code. Give them one array: `app.tcl.eval([f, value])`.
+
+An array that starts with a text, such as `["mycommand", value]`, is a Tcl list. `bind` replaces the fields in its text and then runs the text, as in Tk. Use a function when a value comes from a user.
+
+A function has one command, also when several calls give it. The command belongs to the first widget that each call names before the function, such as `.b` above. When all those widgets are destroyed, the command is deleted. With no such widget, as in `app.tcl.after(100, f)`, the command stays until the app ends or `rename` deletes it. So a loop of timers uses one function, and does not make a new one each time. A call that fails keeps none of its new functions.
+
+### Commands that wait
+
+`tkwait`, `vwait`, `tk_messageBox`, `tk_dialog`, `tk_chooseColor`, `tk_getOpenFile`, `tk_getSaveFile`, and `tk_chooseDirectory` give a promise of their result:
+
+```js
+await app.tcl.tkwait("window", ".foo");
+const answer = await app.tcl.tk_messageBox("-message", "Save the file?", "-type", "yesno");
+```
+
+`app.callAsync(NAME, ...)` calls any command in this way. Use it for a proc that waits. In a browser with no JSPI ([Dialogs and waits](#dialogs-and-waits)), the promise rejects with an error that names JSPI. One call of an app can wait at a time: a second one rejects while the first one waits. In a callback, the call starts after the command that called the function ends.
 
 ## Limits
 

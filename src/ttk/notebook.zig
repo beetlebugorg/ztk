@@ -60,8 +60,8 @@ const s = ttk_widgets.s;
 
 /// The options of `ttk::notebook`, in the order of `wish`.
 const specs = [_]Spec{
-    s("-width", "width", "Width", .pixels, "0"),
-    s("-height", "height", "Height", .pixels, "0"),
+    ttk_widgets.noEmpty(s("-width", "width", "Width", .pixels, "0")),
+    ttk_widgets.noEmpty(s("-height", "height", "Height", .pixels, "0")),
     s("-padding", "padding", "Padding", .string, ""),
     ttk_widgets.takefocus,
     s("-cursor", "cursor", "Cursor", .cursor, ""),
@@ -993,7 +993,7 @@ fn applyTab(w: *Widget, t: *Tab, o: TabOptions) error{OutOfMemory}!void {
 fn tabValue(it: *ztcl.Interp, t: *const Tab, k: usize) ztcl.Error!Value {
     const a = it.alloc();
     return switch (k) {
-        0 => .{ .str = if (t.padding.len > 0) try a.dupe(u8, t.padding) else "0" },
+        0 => try options.numberList(it, .pixels, if (t.padding.len > 0) try a.dupe(u8, t.padding) else "0"),
         1 => .{ .str = try stickyText(a, t.sticky) },
         2 => .{ .str = @tagName(t.state) },
         3 => .{ .str = try a.dupe(u8, t.text) },

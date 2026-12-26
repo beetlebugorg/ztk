@@ -558,6 +558,11 @@ pub fn sceneInfo(w: Widget) Error![]const u8 {
 pub fn snapshot(w: Widget) Error![]const u8 {
     return w.run(calls.snapshot, .{});
 }
+/// The file of the widget in the last frame of its toplevel, as base64
+/// (`ztk::snapshot -format`).
+pub fn snapshotAs(w: Widget, format: types.SnapshotFormat) Error![]const u8 {
+    return w.run(calls.snapshot_as, .{ .format = format });
+}
 /// The widget and each widget under it, as a Tcl list (`ztk::tree`).
 pub fn tree(w: Widget) Error![]const u8 {
     return w.run(calls.tree, .{});
@@ -919,6 +924,14 @@ pub fn canvasPick(w: Widget, opts: types.CanvasPick) Error![]const u8 {
 /// The best snap of a point to the items near it, as a dict (`snap`).
 pub fn canvasSnap(w: Widget, opts: types.CanvasSnap) Error![]const u8 {
     return w.run(calls.canvas_snap, opts);
+}
+/// Makes a named artboard of a canvas (`artboard create`).
+pub fn canvasArtboardCreate(w: Widget, opts: types.CanvasArtboard) Error!void {
+    return w.run(calls.canvas_artboard_create, opts);
+}
+/// Changes the given options of an artboard (`artboard configure`).
+pub fn canvasSetArtboard(w: Widget, opts: types.CanvasArtboard) Error!void {
+    return w.run(calls.canvas_set_artboard, opts);
 }
 
 /// Calls a function of the page of a web view, such as "app.update", and

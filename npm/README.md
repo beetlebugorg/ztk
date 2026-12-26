@@ -34,6 +34,16 @@ app.destroy();
 
 `mount` adds a canvas to the element, runs the script, and draws the first frame. A script error rejects the promise with the error text, and the element is empty again.
 
+## Call Tcl commands
+
+```js
+app.tcl.label(".foo", "-text", "Hello World");
+app.tcl.button(".close", "-text", "Close", "-command", () => app.destroy());
+app.tcl.pack(".foo", ".close");
+```
+
+Each argument is one word of the command, so a value with spaces, brackets, or `$` is not run as code. The page [On the web](https://beetlebug.org/ztk/web/#call-tcl-commands-from-javascript) has the rules.
+
 ## In a page with no build step
 
 ```html

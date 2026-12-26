@@ -164,7 +164,7 @@ fn colName(d: *const tv.Data, col: usize) []const u8 {
 }
 
 pub fn cellValue(it: *ztcl.Interp, d: *const tv.Data, c: Cell) ztcl.Error!Value {
-    return try ztcl.value.newList(it.alloc(), &.{ .{ .str = c.item.id }, .{ .str = colName(d, c.col) } });
+    return try ztcl.value.newList(it.alloc(), &.{ Value{ .str = c.item.id }, .{ .str = colName(d, c.col) } });
 }
 
 /// The cells of a rectangle: the rows of the walk from the item of

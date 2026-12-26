@@ -48,6 +48,7 @@ pub const Dash = struct {
 };
 
 pub const Field = enum {
+    clip,
     dash,
     active_dash,
     disabled_dash,
@@ -190,6 +191,7 @@ fn o(name: []const u8, default: []const u8, field: Field) Opt {
 /// The extension options of each item type but a window.
 const ext_common = [_]Opt{
     .{ .name = "-transform", .default = "", .field = .transform, .ext = true },
+    xo("-clip", "", .clip),
 };
 
 fn xo(name: []const u8, default: []const u8, field: Field) Opt {
@@ -247,9 +249,11 @@ const arc_opts = shape_common ++ [_]Opt{
 } ++ ext_common ++ shape_ext;
 
 /// The default text of the option `o` of an item of type `t`. With Tcl
-/// 9.1 a polygon has an outline in the item color, as Tk 9.1 has.
+/// 9.1 a polygon has an outline in the item color, and a text has no
+/// index for its underline, as Tk 9.1 has.
 pub fn defaultOf(t: Type, op: Opt, tcl9: bool) []const u8 {
     if (tcl9 and t == .polygon and op.field == .outline) return @import("canvas.zig").item_color;
+    if (tcl9 and op.field == .underline) return "";
     return op.default;
 }
 
@@ -417,6 +421,9 @@ pub const Attr = struct {
     /// a layer has the width of the item.
     layer_width: f64 = 0,
     layer_plain: bool = false,
+    /// `-clip`: the tag or id of the item whose shape clips this one,
+    /// empty for none (ztk#1257). The first match in the display order.
+    clip: []const u8 = "",
     opacity: f64 = 1,
     fill_opacity: f64 = 1,
     stroke_opacity: f64 = 1,
@@ -658,6 +665,7 @@ pub const Names = struct {
 pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Names, buf: []u8) ?[]const u8 {
     switch (field) {
         .ignore, .tags => {},
+        .clip => a.clip = text,
         // The data of a path: `create.zig` keeps the segments of the item.
         .d => _ = checkPath(text) orelse return std.fmt.bufPrint(buf, "bad path data \"{s}\"", .{text}) catch "bad path data",
         .fill_rule => a.fill_rule = std.meta.stringToEnum(FillRule, text) orelse
@@ -813,7 +821,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             // -underline of Tk 9 is an index (TK_OPTION_INDEX of
             // generic/tkConfig.c at core-9-1-0).
             if (field == .underline and names.tcl9) {
-                a.underline = options.index9(text, -1) orelse return std.fmt.bufPrint(buf, "bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text}) catch "bad";
+                a.underline = (options.Index9.parse(text) orelse return std.fmt.bufPrint(buf, "bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text}) catch "bad").fromStart();
                 return null;
             }
             const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch return std.fmt.bufPrint(buf, "expected integer but got \"{s}\"", .{text}) catch "bad";

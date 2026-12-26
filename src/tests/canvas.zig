@@ -3054,7 +3054,7 @@ test "canvas: pdf writes a page of vectors in the area" {
     try t.expect(std.mem.startsWith(u8, out, "%PDF-"));
     // The page is 0.75 point for each unit.
     try t.expect(std.mem.indexOf(u8, out, "/MediaBox [0 0 60 30]") != null);
-    try t.expectEqualStrings("bad option \"-dpi\": must be -file, -height, -width, -x, or -y", try h.evalError(".c pdf -dpi 2"));
+    try t.expectEqualStrings("bad option \"-dpi\": must be -artboard, -file, -height, -width, -x, or -y", try h.evalError(".c pdf -dpi 2"));
     try t.expectEqualStrings("the area is empty", try h.evalError("canvas .e; .e pdf"));
 }
 
@@ -3345,7 +3345,7 @@ test "canvas: svg writes the items as vectors in the area" {
     try t.expect(std.mem.indexOf(u8, out, "stroke-dasharray=\"4 2\"") != null);
     // A hidden item is left out.
     try t.expect(std.mem.indexOf(u8, out, "<text") == null);
-    try t.expectEqualStrings("bad option \"-dpi\": must be -height, -width, -x, or -y", try h.evalError(".c svg -dpi 2"));
+    try t.expectEqualStrings("bad option \"-dpi\": must be -artboard, -height, -width, -x, or -y", try h.evalError(".c svg -dpi 2"));
 }
 
 test "canvas: the text indices and messages of Tk 9.1 in Tcl 9.1 mode (ztk#1851)" {
@@ -4963,6 +4963,29 @@ test "canvas: a text item draws the underline and the overstrike of its font (zt
 
 // ---- The level of detail (ztk#1269) ----
 
+test "canvas: a tiny item with a clip shows only the part inside the clip" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\for {set i 0} {$i < 400} {incr i} {
+        \\    set x [expr {20 + ($i % 20) * 640}]; set y [expr {20 + ($i / 20) * 640}]
+        \\    .c create rectangle $x $y [expr {$x+20}] [expr {$y+40}] -fill #000000 -outline {} -tags cut$i
+        \\    .c create rectangle $x $y [expr {$x+40}] [expr {$y+40}] -fill #cc0000 -outline {} -tags all -clip cut$i
+        \\}
+        \\.c view zoom 0.015625; .c view center 6400 6400; update
+    );
+    const half = 255 - meanColor(&h)[1];
+    _ = try h.eval(".c delete all; for {set i 0} {$i < 400} {incr i} {set x [expr {20 + ($i % 20) * 640}]; set y [expr {20 + ($i / 20) * 640}]; .c create rectangle $x $y [expr {$x+20}] [expr {$y+40}] -fill #cc0000 -outline {}}; update");
+    const want = 255 - meanColor(&h)[1];
+    // 400 areas of 800 units at 1/64 are 78 of the 40,000 pixels.
+    try t.expectApproxEqAbs(0.498, want, 0.05);
+    try t.expectApproxEqAbs(want, half, 0.35 * want);
+}
+
 /// The mean color of the canvas .c in the last frame.
 fn meanColor(h: *Harness) [3]f64 {
     const img = h.head.image(h.win).?;
@@ -5133,4 +5156,254 @@ test "canvas: an item under one device pixel paints in full after a zoom in, and
     for (h.app.lastScene().quads.items) |q| {
         if (q.fill[0] == 0.8 and q.fill[1] == 0 and q.fill[3] < 1 and q.fill[3] > 0 and q.kind == @backingInt(scene.Kind.box)) return error.TestUnexpectedResult;
     }
+}
+
+test "canvas: artboard sizes, at, and the paint under the items (#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 60 -height 40 -highlightthickness 0 -borderwidth 0 -background gray");
+    // Each paper size in each orientation, in canvas units of 96 to the
+    // inch, at -origin.
+    const cases = [_][3][]const u8{
+        .{ "A3", "portrait", "10 20 1132.51968503937 1607.4015748031495" }, .{ "A3", "landscape", "10 20 1597.4015748031495 1142.51968503937" },
+        .{ "A4", "portrait", "10 20 803.7007874015748 1142.51968503937" },  .{ "A4", "landscape", "10 20 1132.51968503937 813.7007874015748" },
+        .{ "A5", "portrait", "10 20 569.3700787401575 813.7007874015748" }, .{ "A5", "landscape", "10 20 803.7007874015748 579.3700787401575" },
+        .{ "Letter", "portrait", "10 20 826 1076" },                        .{ "Letter", "landscape", "10 20 1066 836" },
+        .{ "Legal", "portrait", "10 20 826 1364" },                         .{ "Legal", "landscape", "10 20 1354 836" },
+        .{ "{100 50}", "portrait", "10 20 60 120" },                        .{ "{100 50}", "landscape", "10 20 110 70" },
+    };
+    for (cases, 0..) |c, i| {
+        var buf: [200]u8 = undefined;
+        const script = try std.fmt.bufPrint(&buf, ".c artboard create s{d} -size {s} -orientation {s} -origin {{10 20}}; .c artboard cget s{d} -box", .{ i, c[0], c[1], i });
+        try t.expectEqualStrings(c[2], try h.eval(script));
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c artboard delete s{d}", .{i}));
+    }
+    // With no orientation a list of a width and a height stays as given,
+    // and a paper stands upright. An empty value takes the turn back.
+    try t.expectEqualStrings("0 0 800 600", try h.eval(".c artboard create s -size {800 600}; .c artboard cget s -box"));
+    try t.expectEqualStrings("", try h.eval(".c artboard cget s -orientation"));
+    try t.expectEqualStrings("0 0 600 800", try h.eval(".c artboard configure s -orientation portrait; .c artboard cget s -box"));
+    try t.expectEqualStrings("0 0 800 600", try h.eval(".c artboard configure s -orientation {}; .c artboard cget s -box"));
+    try t.expectEqualStrings("0 0 816 1056", try h.eval(".c artboard configure s -size Letter; .c artboard cget s -box"));
+    try t.expectEqualStrings("0 0 600 800", try h.eval(".c artboard configure s -size {600 800}; .c artboard cget s -box; .c artboard cget s -box"));
+    _ = try h.eval(".c artboard delete s");
+    try t.expectEqualStrings("", try h.eval(".c artboard names"));
+    // -box orders its corners; `at` gives the top visible artboard.
+    _ = try h.eval(".c artboard create p -box {40 30 0 0} -fill red; .c artboard create q -box {20 10 30 20} -fill blue");
+    try t.expectEqualStrings("0 0 40 30", try h.eval(".c artboard cget p -box"));
+    try t.expectEqualStrings("q p {}", try h.eval("list [.c artboard at 25 15] [.c artboard at 5 5] [.c artboard at 50 35]"));
+    _ = try h.eval(".c artboard configure q -visible 0");
+    try t.expectEqualStrings("p", try h.eval(".c artboard at 25 15"));
+    // An artboard is no item, and draws under the items.
+    try t.expectEqualStrings("", try h.eval(".c find all"));
+    _ = try h.eval(".c create rectangle 30 0 60 40 -fill green -outline {}; image create photo ab; .c image ab");
+    try t.expectEqualStrings("255 0 0|0 128 0|128 128 128", try h.eval("join [list [ab get 5 5] [ab get 35 5] [ab get 10 35]] |"));
+    try t.expectEqualStrings("bad size \"B5\": must be A3, A4, A5, Letter, Legal, or a list of a width and a height", try h.evalError(".c artboard create r -size B5"));
+    try t.expectEqualStrings("artboard \"p\" already exists", try h.evalError(".c artboard create p"));
+    try t.expectEqualStrings("artboard \"r\" does not exist", try h.evalError(".c artboard cget r -box"));
+    // The export of an artboard: its box is the area, and its fill
+    // is under the items.
+    _ = try h.eval(".c artboard configure p -box {10 20 110 70} -fill #ff0000");
+    try t.expectEqualStrings("1 1", try h.eval("set s [.c svg -artboard p]; list [regexp {viewBox=\"0 0 100 50\"} $s] [regexp -nocase {ff0000|255,0,0} $s]"));
+    try t.expectEqualStrings("artboard \"none\" does not exist", try h.evalError(".c svg -artboard none"));
+    try t.expectEqualStrings("", try h.eval(".c artboard names; .c artboard delete p q; .c artboard names"));
+}
+
+test "canvas: a script keeps the names of deleted artboards, and a bad artboard changes nothing (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c artboard create page-one -size A5 -origin {1 2} -fill red; .c artboard create page-two -box {0 0 10 10}");
+    // The list keeps its names after the artboards are gone, and new
+    // names do not write over them.
+    try t.expectEqualStrings("page-one page-two", try h.eval("set l [.c artboard names]; .c artboard delete page-one page-two; .c artboard create xxxxxxxx; .c artboard create yyyyyyyy; join $l"));
+    _ = try h.eval(".c artboard delete xxxxxxxx yyyyyyyy; .c artboard create p -size {100 50} -origin {1 2} -fill red");
+    // Each value before the bad one stays unset too.
+    _ = try h.eval("set was [.c artboard configure p]");
+    for ([_][2][]const u8{
+        .{ "-fill blue -visible maybe", "expected boolean value but got \"maybe\"" },
+        .{ "-fill blue -box {5 5 5 9}", "the box of an artboard needs a finite width and height above 0" },
+        .{ "-visible 0 -origin {1.7e308 0} -size {1.7e308 1}", "the box of an artboard needs a finite width and height above 0" },
+        .{ "-box {-1.7e308 0 1.7e308 1}", "the box of an artboard needs a finite width and height above 0" },
+        .{ "-size {0 5}", "bad size \"0 5\": must be A3, A4, A5, Letter, Legal, or a list of a width and a height" },
+        .{ "-fill blue -origin", "value for \"-origin\" missing" },
+    }) |c| {
+        var buf: [160]u8 = undefined;
+        try t.expectEqualStrings(c[1], try h.evalError(try std.fmt.bufPrint(&buf, ".c artboard configure p {s}", .{c[0]})));
+        try t.expectEqualStrings("1", try h.eval("expr {[.c artboard configure p] eq $was}"));
+        // A word with no value is a wrong count of words for create.
+        if (std.mem.endsWith(u8, c[0], "-origin")) continue;
+        try t.expectEqualStrings(c[1], try h.evalError(try std.fmt.bufPrint(&buf, ".c artboard create q {s}", .{c[0]})));
+        try t.expectEqualStrings("p", try h.eval(".c artboard names"));
+    }
+    try t.expectEqualStrings("an artboard needs a name", try h.evalError(".c artboard create {}"));
+    // A bad subcommand has its own message, with a name or with none.
+    for ([_][]const u8{ ".c artboard foo", ".c artboard foo p", ".c artboard foo none" }) |c| {
+        try t.expectEqualStrings("bad artboard command \"foo\": must be at, cget, configure, create, delete, or names", try h.evalError(c));
+    }
+    // An artboard with no box: `at` skips it, and an export has no area.
+    _ = try h.eval(".c artboard delete p; .c artboard create none");
+    try t.expectEqualStrings("0 0 0 0|", try h.eval("join [list [.c artboard cget none -box] [.c artboard at 0 0]] |"));
+    try t.expectEqualStrings("the area is empty", try h.evalError(".c svg -artboard none"));
+    try t.expectEqualStrings("the area is empty", try h.evalError(".c pdf -artboard none"));
+}
+
+test "canvas: pdf -artboard gives a page of the paper size (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -scrollregion {0 0 50 50}; .c artboard create p -size Letter -origin {-40 30}");
+    // Letter is 612 by 792 points, and the scroll region does not count.
+    try t.expect(std.mem.indexOf(u8, try h.eval(".c pdf -artboard p"), "/MediaBox [0 0 612 792]") != null);
+    _ = try h.eval(".c artboard configure p -orientation landscape");
+    try t.expect(std.mem.indexOf(u8, try h.eval(".c pdf -artboard p"), "/MediaBox [0 0 792 612]") != null);
+}
+
+test "canvas: an artboard follows the zoom and the scroll of the view (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 80 -height 60 -highlightthickness 0 -borderwidth 0 -background #0000ff; pack .c; .c artboard create p -box {10 10 20 20} -fill #ff0000; .c configure -zoom 2; update");
+    // At the zoom 2 the box has the window pixels 20 to 40.
+    const look = "update; image create photo s -data [ztk::snapshot .c]; set r {}; foreach {x y} $pts {lappend r [lindex [s get $x $y] 0]}; set r";
+    try t.expectEqualStrings("0 255 255 0", try h.eval("set pts {17 17 22 22 37 37 42 42}; " ++ look));
+    // A scroll by 5 canvas units moves it by 10 pixels, in a new paint and
+    // in the paint that the canvas keeps for the next scroll.
+    try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -10 -10 1; set pts {7 7 12 12 27 27 32 32}; " ++ look));
+    try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -4 -4 1; set pts {3 3 8 8 23 23 28 28}; " ++ look));
+}
+
+test "canvas: -clip cuts an item to the shape of another, which does not draw" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 20 100 100 -fill black -outline {} -tags c1
+        \\.c create polygon 110 10 190 10 150 110 -fill black -tags c2
+        \\.c create rectangle 10 10 190 110 -fill red -outline {} -clip c1 -tags r
+        \\update
+    );
+    try t.expectEqualStrings("c1", try h.eval(".c itemcget r -clip"));
+    // Inside the circle: the red of the rectangle.
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 60, 60));
+    // A corner of the box of the circle, outside it: no red, and no black
+    // of the clip item.
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 24, 24));
+    // Outside the clip: white. The polygon is no clip and draws.
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 105, 60));
+    try t.expectEqual([3]u8{ 0, 0, 0 }, canvasPixel(&h, 150, 30));
+    // A clip by a polygon (a mesh), then no clip: the rectangle is whole.
+    _ = try h.eval(".c itemconfigure r -clip c2; update");
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 150, 30));
+    // The circle is no clip now, and draws again.
+    try t.expectEqual([3]u8{ 0, 0, 0 }, canvasPixel(&h, 60, 60));
+    _ = try h.eval(".c delete c2; update");
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 15, 100));
+}
+
+test "canvas: a change of tags alone changes the picture of a -clip" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -background white -highlightthickness 0; pack .c
+        \\.c create rectangle 60 30 140 90 -fill blue -outline {} -tags {a hole}
+        \\.c create rectangle 10 10 190 110 -fill red -outline {} -clip hole
+        \\proc px {} {image create photo s -data [ztk::snapshot .c]; list [s get 20 20] [s get 100 60]}
+        \\update
+    );
+    const cut = "{255 255 255} {255 0 0}";
+    try t.expectEqualStrings(cut, try h.eval("px"));
+    // No item has the tag: the rectangle is whole. Then one has it again.
+    try t.expectEqualStrings("{255 0 0} {255 0 0}", try h.eval(".c dtag a hole; update; px"));
+    try t.expectEqualStrings(cut, try h.eval(".c addtag hole withtag a; update; px"));
+}
+
+fn keptCut(h: *Harness, tag: []const u8) ?*@import("../canvas/clipcut.zig").Kept {
+    const w = h.app.find(".c").?;
+    const d = @import("../canvas/canvas.zig").dataOf(w);
+    var it = d.kept_cuts.iterator();
+    while (it.next()) |e| {
+        for (e.key_ptr.*.tagNames()) |tg| if (std.mem.eql(u8, tg, tag)) return e.value_ptr;
+    }
+    return null;
+}
+
+test "canvas: a -clip keeps its cut, recolors it at a -fill change, and cuts again at a move" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 20 100 100 -fill black -outline {} -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -clip c1 -tags r
+        \\update
+    );
+    const k1 = keptCut(&h, "r") orelse return error.TestUnexpectedResult;
+    const key1 = k1.key.ptr;
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 60, 60));
+    // A new fill: the same kept cut, with the new color.
+    _ = try h.eval(".c itemconfigure r -fill blue; update");
+    try t.expectEqual([3]u8{ 0, 0, 255 }, canvasPixel(&h, 60, 60));
+    try t.expectEqual(key1, keptCut(&h, "r").?.key.ptr);
+    // A move of the clip: a new cut, at the new place.
+    _ = try h.eval(".c move c1 80 0; update");
+    try t.expect(keptCut(&h, "r").?.key.ptr != key1);
+    try t.expectEqual([3]u8{ 0, 0, 255 }, canvasPixel(&h, 140, 60));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 40, 60));
+    // A delete drops the kept cut.
+    _ = try h.eval(".c delete r; update");
+    try t.expect(keptCut(&h, "r") == null);
+}
+
+test "canvas: the pixels of a kept cut equal those of a new cut, with a gradient fill" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c paint create g -type linear -from {0 0} -to {1 0} -stops {0 #ff9966 1 #6a3093}
+        \\.c create polygon 100 5 190 60 100 115 10 60 -fill black -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -width 3 -clip c1 -tags r
+        \\.c create rectangle 20 20 180 100 -fills {{paint g}} -outline {} -clip c1 -tags gr
+        \\update
+    );
+    const img = h.head.image(h.win).?;
+    const first = try t.allocator.dupe(u8, img.pixels);
+    defer t.allocator.free(first);
+    // Two new fills, then the first again: each from the kept cut.
+    _ = try h.eval(".c itemconfigure r -fill blue; update; .c itemconfigure r -fill red; update");
+    try t.expect(keptCut(&h, "r") != null);
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+    // The gradient is under the clip, and changes from left to right.
+    const left = canvasPixel(&h, 60, 60);
+    const right = canvasPixel(&h, 140, 60);
+    try t.expect(!std.mem.eql(u8, &left, &right));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 15, 15));
+}
+
+test "canvas: a kept cut drawn in a part of the canvas, then in all of it, has the pixels of a new cut" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 10 180 110 -fill black -outline {} -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -width 3 -clip c1 -tags r
+        \\update
+    );
+    const first = try t.allocator.dupe(u8, h.head.image(h.win).?.pixels);
+    defer t.allocator.free(first);
+    // A small item over the clipped one, then its delete: each frame
+    // paints only the box of the small item, with the kept cut.
+    _ = try h.eval(".c create rectangle 90 50 110 70 -fill green -tags s; update");
+    try t.expectEqual([3]u8{ 0, 128, 0 }, canvasPixel(&h, 100, 60));
+    _ = try h.eval(".c delete s; update");
+    try t.expect(keptCut(&h, "r") != null);
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+    // A paint of the whole canvas from the kept cut.
+    _ = try h.eval(".c configure -bg #fefefe; update; .c configure -bg white; update");
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
 }

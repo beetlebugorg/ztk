@@ -39,7 +39,7 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::draw`](draw.md): named pictures of fills and strokes of SVG path data, which a canvas item of the type `picture` shows; the GPU draws their triangles.
 - [`ztk::pdfview`](pdfview.md): makes a viewer of the pages of a PDF document, with its scrollbars, its zoom, and its keys.
 - [`ztk::scene`](scene.md): a canvas for a scene that stays cheap: a backdrop drawn once into one image, and animations with a frame rate, an end, and a budget.
-- [`ztk::snapshot`](snapshot.md): renders a widget to a PNG image with the CPU renderer and gives the image as base64 text.
+- [`ztk::snapshot`](snapshot.md): renders a widget to a PNG or WebP image or a PDF page with the CPU renderer and gives the file as base64 text.
 - [`ztk::inject`](inject.md): sends one input event to the window of a toplevel, through the same path as an event of the backend.
 - [`ztk::wasm::run`](wasm/run.md): runs a WebAssembly module that uses the interface `tk` as a ztk app.
 - [`ztk::wasm::widget`](wasm/widget.md): gives the path of the widget that a WebAssembly app named with its `id` option.

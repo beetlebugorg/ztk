@@ -259,7 +259,7 @@ fn setValue(w: *Widget, v: f64) ztcl.Error!void {
     try options.store(w, options.index(w, "-value"), text, .{ .double = v });
     startMove(w);
     const d = data(w);
-    if (d.var_name.len > 0) try varlink.write(w, d.var_name, text);
+    if (d.var_name.len > 0) try varlink.writeValue(w, d.var_name, try options.valueOf(w, w.app.it, options.index(w, "-value")));
 }
 
 /// Reads the linked variable. A number becomes the value, and other text
@@ -301,7 +301,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             if (w.alive() and d.var_name.len > 0) try readVariable(w);
         } else if (std.mem.eql(u8, name, "-value")) {
             startMove(w);
-            if (d.var_name.len > 0) try varlink.write(w, d.var_name, w.opts[i].text);
+            if (d.var_name.len > 0) try varlink.writeValue(w, d.var_name, try options.valueOf(w, w.app.it, i));
         }
     }
 }

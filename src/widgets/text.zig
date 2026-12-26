@@ -324,10 +324,11 @@ fn setLines(w: *Widget) ztcl.Error!void {
             return @intCast(std.math.clamp(v, 1, @as(i64, total) + 1) - 1);
         }
     }.f;
-    // A line past the line after the last newline is no line: Tk drops
-    // the value, and `cget` gives an empty string (ztk#1461).
-    const s_on = sv == .int and sv.int <= @as(i64, n) + 1;
-    const e_on = ev == .int and ev.int <= @as(i64, n) + 1;
+    // A line before the first line, or past the line after the last
+    // newline, is no line: Tk drops the value, and `cget` gives an empty
+    // string (ztk#1461, ztk#2516).
+    const s_on = sv == .int and sv.int >= 1 and sv.int <= @as(i64, n) + 1;
+    const e_on = ev == .int and ev.int >= 1 and ev.int <= @as(i64, n) + 1;
     const l: Lines = .{
         .first = if (s_on) lineOf(sv.int, n) else 0,
         .stop = if (e_on) lineOf(ev.int, n) else null,
@@ -520,6 +521,15 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
             const v = options.get(w, name).value;
             if (v == .pixels and v.pixels < 0) options.store(w, i, "0", .{ .pixels = 0 }) catch return error.OutOfMemory;
         }
+    }
+    // A size below 1 is 1, as in Tk. At the level 9.1, `-height` keeps 0.
+    inline for (.{ "-width", "-height" }) |name| {
+        const i = options.index(w, name);
+        if (std.mem.indexOfScalar(usize, changed_opts, i) != null) switch (options.get(w, name).value) {
+            .int => |v| if (v < 1) options.store(w, i, "1", .{ .int = 1 }) catch return error.OutOfMemory,
+            .pixels => |v| if (v < 1 and !w.app.it.tcl9()) options.store(w, i, "1", .{ .pixels = 1 }) catch return error.OutOfMemory,
+            else => {},
+        };
     }
     // `-exportselection 1` with a selection makes the text the owner of
     // PRIMARY (text.test 14.15).

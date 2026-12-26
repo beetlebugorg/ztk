@@ -254,6 +254,19 @@ pub const CanvasSnap = struct {
     unlocked: ?bool = null,
     box: ?[]const u8 = null,
 };
+/// An artboard of a canvas (`artboard create` and `configure`): its name,
+/// and its box as "X0 Y0 X1 Y1", or a paper size such as "A4" or "W H" at
+/// the origin "X Y". The orientation is
+/// "portrait", "landscape", or "" to keep a size as given.
+pub const CanvasArtboard = struct {
+    name: []const u8,
+    box: ?[]const u8 = null,
+    size: ?[]const u8 = null,
+    origin: ?[]const u8 = null,
+    orientation: ?[]const u8 = null,
+    fill: ?[]const u8 = null,
+    visible: ?bool = null,
+};
 /// A picture of the drawing API drawn into a photo (`ztk::draw render`).
 pub const DrawRender = struct { name: []const u8, photo: []const u8, width: i32, height: i32, scale: ?i32 = null };
 /// A picture of the drawing API and the size of its page.
@@ -512,6 +525,9 @@ pub const Scaling = struct { factor: f64 };
 
 /// A time in milliseconds (`ztk::clock set`).
 pub const Ms = struct { ms: i64 };
+/// The format of the file of `ztk::snapshot -format`.
+pub const SnapshotFormat = enum { png, webp, pdf };
+pub const SnapshotAs = struct { format: SnapshotFormat };
 /// A count, as the badge of `ztk::taskbar badge`.
 pub const Count = struct { count: i64 };
 /// The options of `ztk::lamplight`, the light that follows the focus.

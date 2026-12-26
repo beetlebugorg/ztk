@@ -62,6 +62,7 @@ pub const A11y = types.A11y;
 pub const Side = types.Side;
 pub const Stretch = types.Stretch;
 pub const DocumentChangeKind = types.DocumentChangeKind;
+pub const SnapshotFormat = types.SnapshotFormat;
 pub const Fill = types.Fill;
 pub const Anchor = types.Anchor;
 pub const Relief = types.Relief;
@@ -82,7 +83,7 @@ pub const BorderMode = types.BorderMode;
 /// The enums that tools/api-gen writes as types of each binding. Each enum
 /// of the options of a call is here, and in the root of ztk for the C ABI
 /// (a test in src/tests/api2.zig checks both).
-pub const binding_enums = .{ Side, Fill, BorderMode, Anchor, Relief, State, EntryState, Justify, Orient, EditState, DrawCap, DrawJoin, SelectMode, Wrap, ViewAction, ScrollUnit, Stretch, DocumentChangeKind };
+pub const binding_enums = .{ Side, Fill, BorderMode, Anchor, Relief, State, EntryState, Justify, Orient, EditState, DrawCap, DrawJoin, SelectMode, Wrap, ViewAction, ScrollUnit, Stretch, DocumentChangeKind, SnapshotFormat };
 /// The calls on a widget that tools/api-gen writes for each language.
 pub const calls = @import("api/calls.zig").list;
 /// The declarations of the calls, by name (the ABI of `ztkCall`).

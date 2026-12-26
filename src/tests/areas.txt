@@ -136,7 +136,7 @@ wm          src/tests/titlebar_content.zig src/tests/xembed.zig
 wm          src/tests/iconphoto.zig
 
 app         src/hub.zig src/childapp.zig src/guest.zig src/capask.zig src/cmds.zig
-app         src/tkload.zig src/splash.zig
+app         src/tkload.zig src/splash.zig src/jscall.zig src/tests/jscall.zig
 app         src/library/tk.tcl src/library/tklib/ src/library/permissions.tcl
 app         src/library/code_claude.tcl src/scriptpaths.zig src/main.zig
 app         src/tests/hub.zig src/tests/childapp.zig src/tests/guest.zig

@@ -202,6 +202,7 @@ The `ztk::` commands of the animation clock, the pictures, the taskbar, the rece
 | Tcl | Zig | Go | Rust |
 |---|---|---|---|
 | `ztk::snapshot $w` | `w.snapshot()` | `w.Snapshot()` | `w.snapshot()` |
+| `ztk::snapshot $w -format pdf` | `w.snapshotAs(.pdf)` | `w.SnapshotAs(ztk.SnapshotFormatPdf)` | `w.snapshot_as(SnapshotFormat::Pdf)` |
 | `ztk::clock set 1000` | `ui.clockSet(1000)` | `app.ClockSet(1000)` | `ztk.clock_set(1000)` |
 | `ztk::taskbar badge 3` | `ui.taskbarSetBadge(3)` | `app.TaskbarSetBadge(3)` | `ztk.taskbar_set_badge(3)` |
 | `ztk::limit -compute 1000 $script` | `ui.limitCompute(1000, script)` | `app.LimitCompute(1000, script)` | `ztk.limit_compute(1000, script)` |
