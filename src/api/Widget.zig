@@ -558,6 +558,11 @@ pub fn sceneInfo(w: Widget) Error![]const u8 {
 pub fn snapshot(w: Widget) Error![]const u8 {
     return w.run(calls.snapshot, .{});
 }
+/// The file of the widget in the last frame of its toplevel, as base64
+/// (`ztk::snapshot -format`).
+pub fn snapshotAs(w: Widget, format: types.SnapshotFormat) Error![]const u8 {
+    return w.run(calls.snapshot_as, .{ .format = format });
+}
 /// The widget and each widget under it, as a Tcl list (`ztk::tree`).
 pub fn tree(w: Widget) Error![]const u8 {
     return w.run(calls.tree, .{});

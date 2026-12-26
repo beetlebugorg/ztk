@@ -478,6 +478,10 @@ test "api: ztk::clock, snapshot, tree, hotkey, and limit" {
     try t.expectEqual(@as(i64, 1000), try ui.clockGet());
     const png = try ui.arena.allocator().dupe(u8, try l.widget.snapshot());
     try t.expect(std.mem.startsWith(u8, png, "iVBORw0KGgo"));
+    try t.expectEqualStrings(png, try l.widget.snapshotAs(.png));
+    // The base64 of "RIFF" and of "%PDF-".
+    try t.expect(std.mem.startsWith(u8, try l.widget.snapshotAs(.webp), "UklGR"));
+    try t.expect(std.mem.startsWith(u8, try l.widget.snapshotAs(.pdf), "JVBERi"));
     try t.expect(std.mem.indexOf(u8, try root.tree(), l.widget.path) != null);
     try t.expectEqualStrings("", try ui.hotkeyNames());
     // A shortcut of the system needs the grant of the embedder.
