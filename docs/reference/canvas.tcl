@@ -14,7 +14,7 @@ command canvas {
 
         Many widget commands take a TAGORID: an item ID, a tag, or an expression of tags. A tag is a name that a script gives to items with `-tags` or `addtag`. Each item has the tag `all`, and the item under the pointer has the tag `current`. An expression joins tags with `&&`, `||`, `^`, `!`, and parentheses, such as `{box && !round}`.
 
-        The item types of Tk are `arc`, `bitmap`, `image`, `line`, `oval`, `polygon`, `rectangle`, `text`, and `window`. ztk adds `path` and `picture` (see `create`). The sections below give the rules that the types share, then the options of each type of Tk.
+        The item types of Tk are `arc`, `bitmap`, `image`, `line`, `oval`, `polygon`, `rectangle`, `text`, and `window`. ztk adds `path`, `picture`, and `group` (see `create` and `group`). The sections below give the rules that the types share, then the options of each type of Tk.
 
         ### Coordinates and distances
 
@@ -622,7 +622,7 @@ command canvas {
         synopsis {PATHNAME bbox TAGORID ?TAGORID ...?}
         summary {Gives the box around the items.}
         description {
-            Gives the left, the top, the right, and the bottom of a box that holds each item of each TAGORID, in integer canvas coordinates. The box can be a little larger than the items. With no item, gives an empty string.
+            Gives the left, the top, the right, and the bottom of a box that holds each item of each TAGORID, in integer canvas coordinates. The box can be a little larger than the items. The box of a group holds the items under it that are not hidden, and an empty group has no box. With no item, gives an empty string.
         }
         returns {A list of four integers, or an empty string.}
         see {{canvas coords}}
@@ -745,6 +745,7 @@ command canvas {
 
     subcommand create {
         synopsis {PATHNAME create TYPE X Y ?X Y ...? ?OPTION VALUE ...?}
+        synopsis {PATHNAME create group ?OPTION VALUE ...?}
         summary {Makes an item of TYPE and gives its ID.}
         description {
             Makes a new item above the other items. The coordinates can be words or one list. Each type has its count of coordinates and its options:
@@ -760,6 +761,7 @@ command canvas {
             - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data: the control points and the end points of its curves, and only the end point of an arc. `itemcget -d` gives the data after a `move`, a `scale`, a `rotate`, or an `insert`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
             - `picture`, a type of ztk: one point. `-picture`, the name of a picture of `ztk::draw`. The picture draws with its point 0 0 at the point of the item. The picture keeps its triangles, so a move, a scroll, or a `-transform` of the item makes no new triangles. The box of the item is the box of the picture. A change of the picture shows at the next frame.
 
+<<<<<<< HEAD
             Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`, a number of 1 or more, default 10: a corner with the join `miter` whose point is longer than this number times the width of the outline is cut off, as with `bevel`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity`, `-fillopacity`, and `-spans`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
 
             `-spans LIST`, an option of ztk of a text item (since 1.0.0-beta.28), gives parts of the text a style. Each element of LIST is one span: its text (in braces of its own when it has a space), then any of `font FONT`, `fill COLOR`, `underline BOOLEAN`, and `baseline DISTANCE`, which moves the text up by DISTANCE, or down for a negative one. A span with no `font` or `fill` has the `-font` or the `-fill` of the item, and an empty `fill` draws no text. `-text` then gives the joined text, and `index`, `insert`, `dchars`, `select`, and `icursor` count its characters. An insert gets the style of the character before it, and an insert at the start the style of the first span. A span with no text goes away, but when the item has no text at all, the first span stays for the next insert. The height of each line holds the fonts and the base lines of its spans. An `-activefill` or `-disabledfill` that shows replaces the `fill` of each span. A new `-text` or an empty LIST drops the spans.
@@ -774,6 +776,13 @@ command canvas {
             `move` slides the text on its path. `moveto` slides it by the distance from the corner of its box to the point, so the text does not end at the point.
 
             A glyph shows when its middle is on the path. On a closed path, such as an oval, the text goes on past the end, for at most one turn. An item of several subpaths is one path with the sum of their lengths, and the text does not go on past its end. The text reads in the direction of the path, and `path reverse` turns a path the other way. Each next line of a text is one line height under the line before it. The item keeps its coordinates, and `-angle` has no effect. `bbox`, `find`, `index @x,y`, the selection, and the insert cursor follow the glyphs. A text with `-spans` keeps the font, the fill, the underline, and the base line of each span on the path. `svg` writes a `textPath` for each line, or for each span of a line, and `pdf` and `postscript` write each glyph at its place.
+=======
+            - `group`, a type of ztk: no coordinates. A group holds other items and does not draw. Its only options are `-tags` and `-state` (see `group`).
+
+            With `-parent GROUP`, the new item goes to the top of that group, in the layer of the group. GROUP is a TAGORID, and its first match that is a group counts. An empty GROUP is the same as no `-parent`. `-parent` is an option of `create` and of `bulk create` only: `group add` and `group remove` change the group of an item.
+
+            Each type but a window and a group has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
+>>>>>>> origin/swarm/1243-canvas-groups-5
 
             Each type has `-tags` and `-state` (`normal`, `disabled`, or `hidden`). The types with colors also have `-active` and `-disabled` forms of their options, such as `-activefill`, for the active and the disabled states. `itemconfigure` lists the full options of an item.
         }
@@ -798,6 +807,7 @@ command canvas {
         } {9 14 52 41}
         example {
             canvas .cr8
+<<<<<<< HEAD
             .cr8 create text 20 20 -anchor nw -spans {{{Total: }} {42 font {Helvetica 18 bold} fill red}}
             .cr8 insert 1 end 0
             .cr8 itemcget 1 -text
@@ -814,6 +824,13 @@ command canvas {
         } {30 {0.0 0.0}}
         error {canvas .cr12; .cr12 create text 0 0 -alongoffset x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {canvas .cr13; .cr13 create text 0 0 -alongalign up} {bad alignment "up": must be none or tangent} {NONE}
+=======
+            .cr8 create group -tags house
+            .cr8 create rectangle 0 20 40 50 -parent house
+            .cr8 group children house
+        } 2
+        error {canvas .cr9; .cr9 create line 0 0 9 9 -tags a; .cr9 create line 0 0 9 9 -parent a} {"a" is not a group} NONE
+>>>>>>> origin/swarm/1243-canvas-groups-5
         error {canvas .cr3; .cr3 create bogus 1 2} {unknown or ambiguous item type "bogus"} {TK LOOKUP CANVAS_ITEM_TYPE bogus}
         error {canvas .cr4; .cr4 create rectangle 1 2} {wrong # coordinates: expected 0 or 4, got 2} {TK CANVAS COORDS RECTANGLE}
         error {canvas .cr5; .cr5 create line 0 0 10 10 -arrow sideways} {bad arrow spec "sideways": must be none, first, last, or both} {TK CANVAS ARROW}
@@ -843,7 +860,7 @@ command canvas {
         synopsis {PATHNAME delete ?TAGORID ...?}
         summary {Deletes the items of each TAGORID.}
         description {
-            Deletes each item of each TAGORID, with its bindings. A TAGORID with no item is not an error.
+            Deletes each item of each TAGORID, with its bindings. A group goes with each item under it, and `group ungroup` keeps them. A TAGORID with no item is not an error.
         }
         returns {An empty string.}
         see {{canvas create}}
@@ -1220,12 +1237,20 @@ command canvas {
         synopsis {PATHNAME history quiet SCRIPT}
         summary {Records the changes of the items, and undoes and redoes them in steps.}
         description {
+<<<<<<< HEAD
             With `history on`, the canvas records each change of its items: `create`, `delete`, `coords`, `move`, `moveto`, `scale`, `rotate`, `itemconfigure`, `addtag`, `dtag`, `raise`, `lower`, the text subcommands, the setters of `transform`, `path reverse`, `path fromtext`, `path outline`, `svg import`, and `bulk`. It also records each `layer` command that changes a layer or puts an item in one. `layer current` changes no layer, so it is no step. The record is off by default. A boolean word of Tcl, such as 1 or false, also turns it on or off. With no argument, the command gives 1 or 0.
+=======
+            With `history on`, the canvas records each change of its items: `create`, `delete`, `coords`, `move`, `moveto`, `scale`, `rotate`, `itemconfigure`, `addtag`, `dtag`, `raise`, `lower`, the text subcommands, the setters of `transform`, `path reverse`, `group`, and `bulk`. The record is off by default. A boolean word of Tcl, such as 1 or false, also turns it on or off. With no argument, the command gives 1 or 0.
+>>>>>>> origin/swarm/1243-canvas-groups-5
 
             - `mark ?LABEL?` closes the open step: the changes after the last mark are one step.
             - `undo` puts the items of the last step back, and `redo` does the step again. Each gives 1, or 0 when there is no step to undo or redo. Changes after the last mark become a step first.
             - `steps` gives a list of two elements: the labels of the steps, and the count of the steps that are done. The steps after that count are the steps to redo. A new change after an undo drops them.
+<<<<<<< HEAD
             - `get STEP` gives the records of the step STEP, from 0: `{create ID TYPE COORDS OPTIONS}`, `{delete ID TYPE COORDS OPTIONS}`, `{coords ID OLD NEW}`, `{config ID OPTION OLD NEW}`, `{order ID OLDBELOW NEWBELOW}`, where BELOW is the id of the item below, or 0 at the bottom, and `{layer ID OLD NEW}` with the names of the layers. A step that changes the layers starts with `{layers OLD NEW}`: each is a list of the names and the options of the layers from the bottom.
+=======
+            - `get STEP` gives the records of the step STEP, from 0: `{create ID TYPE COORDS OPTIONS}`, `{delete ID TYPE COORDS OPTIONS}`, `{coords ID OLD NEW}`, `{config ID OPTION OLD NEW}`, and `{order ID OLDBELOW NEWBELOW}`, where BELOW is the id of the item below, or 0 at the bottom. An item that goes into another group also has `{group ID OLDGROUP NEWGROUP}`, with 0 for no group. OLD is the value before the step, and NEW is the value after it. An item has at most one `coords`, one `order`, and one `group` record in a step.
+>>>>>>> origin/swarm/1243-canvas-groups-5
             - `quiet SCRIPT` runs SCRIPT, and its changes of the items are no record and send no `<<CanvasChanged>>`, as the handles of `ztk::canvas` are. Use it for the marks of an editor: the outline of a shape that the user draws, or the guides of a snap. It gives the result of SCRIPT.
             - `on -limit N` keeps at most N steps (0 for no limit). `off` stops the record and drops the steps. `clear` drops the steps.
 
@@ -1284,7 +1309,13 @@ command canvas {
             - `coords`: the points or the transform changed, by `coords`, `move`, `moveto`, `scale`, `rotate`, `transform`, or `path reverse`.
             - `config`: `itemconfigure` with a value, `addtag`, `dtag`, or a change of the text of a text item. A `move` or `moveto` of a text on its `-along` path gives this kind too, because it changes `-alongoffset`. A text that moves together with its base line changes no value and gives no record.
             - `order`: `raise` or `lower`.
+<<<<<<< HEAD
             - `layer`: `layer set`, or `layer delete` with `-into`.
+=======
+            - `group`: the group of the item changed, or its place in the group, by `group add`, `group remove`, `group ungroup`, or a `layer set` of an item in a group. A `raise` or a `lower` that puts an item into another group gives `order` and `group`.
+
+            A delete of a group gives a record for each item under it.
+>>>>>>> origin/swarm/1243-canvas-groups-5
 
             The handles and the selection of `ztk::canvas` are not recorded.
         }
@@ -1409,6 +1440,8 @@ command canvas {
         summary {Moves items lower in the order of the display.}
         description {
             Moves the items of TAGORID below the lowest item of BELOW, or below each other item with no BELOW. The items keep their order among themselves.
+
+            For an item in a group, `lower` with no BELOW stays in the group, and a group moves with each item under it. See `group` for the rules with a BELOW.
         }
         returns {An empty string.}
         see {{canvas raise}}
@@ -1508,11 +1541,12 @@ command canvas {
 
     subcommand pick {
         since 1.0.0-beta.17
-        synopsis {PATHNAME pick X Y ?-halo PX? ?-all? ?-hidden? ?-locked?}
+        synopsis {PATHNAME pick X Y ?-halo PX? ?-group? ?-all? ?-hidden? ?-locked?}
         summary {Gives the items at a point of the canvas, by their true shape.}
         description {
             Gives the top item whose shape is at most the halo from the canvas point X Y. The test is the one of the bindings: the point goes through the inverse of the `-transform` of each item. A filled shape is hit inside it, and a shape with no fill only near its outline. The halo PX is in window pixels, so it is the same at each zoom. The default is the `-closeenough` of the canvas.
 
+            - `-group` gives the top group that holds the item, in place of the item. An item in no group stays. With `-all`, each group is in the list one time for the items that are next to each other in the result.
             - `-all` gives each item at the point, from the top down.
             - `-hidden` also tests the hidden items.
             - `-locked` also tests the disabled items, which the bindings skip.
@@ -1527,10 +1561,15 @@ command canvas {
             .pk create oval 30 30 70 70
             list [.pk pick 40 40] [.pk pick 50 30 -all] [.pk pick 60 60]
         } {1 {2 1} {}}
-        error {canvas .pk2; .pk2 pick 1 2 -group} {bad option "-group": must be -all, -halo, -hidden, or -locked} {TCL LOOKUP INDEX option -group}
+        error {canvas .pk2; .pk2 pick 1 2 -under} {bad option "-under": must be -all, -group, -halo, -hidden, or -locked} {TCL LOOKUP INDEX option -under}
         option -halo {
             type {integer}
             summary {Sets the distance from the point in window pixels.}
+        }
+        option -group {
+            since 1.0.0-beta.28
+            type {flag}
+            summary {Gives the top group that holds the item, in place of the item.}
         }
         option -all {
             type {flag}
@@ -1636,6 +1675,69 @@ command canvas {
         }
     }
 
+    subcommand group {
+        since 1.0.0-beta.28
+        synopsis {PATHNAME group add GROUP TAGORID ?-above REF? ?-below REF?}
+        synopsis {PATHNAME group remove TAGORID}
+        synopsis {PATHNAME group ungroup GROUP}
+        synopsis {PATHNAME group children GROUP}
+        synopsis {PATHNAME group descendants GROUP}
+        synopsis {PATHNAME group parent TAGORID}
+        summary {Puts items into groups, and gives the tree of the groups.}
+        description {
+            A group is an item of the type `group`, which `create group` makes. It has an id, tags, and a state, and it can hold items and other groups. It has no coordinates and does not draw. GROUP is a TAGORID, and its first match that is a group counts.
+
+            - `add` moves each item that matches TAGORID into GROUP, at the top or just above or below REF, an item under GROUP. The items keep their order among themselves.
+            - `remove` moves each match one level up, just above its group. A match in no group stays as it is.
+            - `ungroup` puts the items of GROUP into the group that holds it, at the same place of the display order, and deletes GROUP.
+            - `children` gives the ids of the items directly in GROUP, in display order. `descendants` gives each item under GROUP.
+            - `parent` gives the group of the first match, or an empty string for an item in no group.
+
+            When a match of `add` or `remove` is under another match, it goes with that one and stays in its group. A group can't go into itself or into a group under it: that is an error, and no item moves. Groups can hold each other for at most 1,000 levels.
+
+            The display order has each group just before its items, and the items of a group are together. So `find all` gives a group and then its items, and `find above` and `find below` give the neighbor in that order. An item and its group are in one layer: `layer set` with a group moves its items too, and with an item in a group it moves the item out of the group.
+
+            The other commands with a group:
+
+            - A tag of a group is not a tag of its items. `type` gives `group`, and `coords` gives an empty list.
+            - `find closest`, `find overlapping`, `find enclosed`, and `pick` give the items in a group, and never the group. `pick -group` gives the group.
+            - `delete` deletes the group and each item under it. `bbox` gives the box around the items under it.
+            - `raise` and `lower` with no reference move an item to the top or the bottom of its own group. With a reference, the item goes next to the item of its own group that is the reference or holds it. If its group does not hold the reference, the item goes into the group of the reference, next to it.
+            - `move`, `moveto`, `scale`, `rotate`, and `-state` do not change the items under a group: use a tag of the items, or `descendants`. A setter of `transform` with a group is an error. The bindings of a group do not run.
+        }
+        returns {A list of ids for `children` and `descendants`; an id or an empty string for `parent`; else an empty result.}
+        see {{canvas create} {canvas pick} {canvas raise} {canvas layer}}
+        example {
+            canvas .gr
+            .gr create group -tags house
+            .gr create rectangle 10 30 50 60 -fill beige -parent house
+            .gr create polygon 5 30 30 10 55 30 -fill brown
+            .gr create oval 70 5 90 25 -fill yellow
+            .gr group add house 3
+            list [.gr find all] [.gr group children house] [.gr pick 30 50] [.gr pick 30 50 -group]
+        } {{1 2 3 4} {2 3} 2 1}
+        example {
+            canvas .gr2
+            .gr2 create group -tags outer
+            .gr2 create group -tags inner -parent outer
+            .gr2 create line 0 0 10 10 -parent inner
+            set under [.gr2 group descendants outer]
+            .gr2 group ungroup inner
+            list $under [.gr2 group descendants outer] [.gr2 group parent 3]
+        } {{2 3} 3 1}
+        error {canvas .gr3; .gr3 create group; .gr3 create group -parent 1; .gr3 group add 2 1} {can't put item 1 into group 2: it is the group or holds it} NONE
+        error {canvas .gr4; .gr4 create line 0 0 9 9; .gr4 group children 1} {"1" is not a group} NONE
+        error {canvas .gr5; .gr5 group flip} {bad group subcommand "flip": must be add, children, descendants, parent, remove, or ungroup} {TCL LOOKUP INDEX option flip}
+        option -above {
+            type {string}
+            summary {Puts the items just above that item of the group.}
+        }
+        option -below {
+            type {string}
+            summary {Puts the items just below that item of the group.}
+        }
+    }
+
     subcommand layer {
         since 1.0.0-beta.17
         synopsis {PATHNAME layer create NAME ?-above LAYER? ?-below LAYER? ?-visible BOOLEAN? ?-locked BOOLEAN? ?-space canvas|screen?}
@@ -1660,7 +1762,11 @@ command canvas {
             - `rename` gives a layer a new name. `delete` deletes a layer and its items, or with `-into` moves its items to the top of OTHER in their order. The last layer can't go.
             - `of` gives the layer of the first item that matches, or an empty string. `items` gives the items of a layer in display order. `set` moves each item that matches to the top of a layer, in their display order.
 
+<<<<<<< HEAD
             `raise` and `lower` with no reference move an item to the top or the bottom of its own layer. With a reference in another layer, the item moves into the layer of the reference. A canvas uses no memory for layers until the first `layer` command that changes one. `history` records each change of the layers.
+=======
+            `raise` and `lower` with no reference move an item to the top or the bottom of its own layer. With a reference in another layer, the item moves into the layer of the reference. A canvas uses no memory for layers until the first `layer` command that changes one. `history` does not record the changes of the layers, except a `layer set` of an item in a group.
+>>>>>>> origin/swarm/1243-canvas-groups-5
         }
         returns {A list for `names`, `items`, and `configure` with no option; a name for `current` and `of`; a value for `cget`; else an empty result.}
         see {{canvas pick} {canvas raise} {canvas lower}}
@@ -1760,6 +1866,8 @@ command canvas {
         summary {Moves items higher in the order of the display.}
         description {
             Moves the items of TAGORID above the highest item of ABOVE, or above each other item with no ABOVE. The items keep their order among themselves.
+
+            For an item in a group, `raise` with no ABOVE stays in the group, and a group moves with each item under it. See `group` for the rules with an ABOVE.
         }
         returns {An empty string.}
         see {{canvas lower}}

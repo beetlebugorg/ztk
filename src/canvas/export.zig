@@ -136,7 +136,7 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, for
             if (c.len < 2 or a.picture.len == 0) return;
             try pic.picture(gpa, .{ .name = a.picture }, draw.Mat.translate(c[0], c[1]));
         },
-        .window, .bitmap => {},
+        .window, .bitmap, .group => {},
     }
 }
 

@@ -650,6 +650,7 @@ test {
     _ = @import("tests/menu.zig");
     _ = @import("tests/popover.zig");
     _ = @import("tests/canvas.zig");
+    _ = @import("tests/canvas_groups.zig");
     _ = @import("tests/along.zig");
     _ = @import("canvas/along.zig");
     _ = @import("canvas/spans.zig");

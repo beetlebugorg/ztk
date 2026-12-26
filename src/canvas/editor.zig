@@ -111,6 +111,16 @@ pub const Editor = struct {
 
 const handle_tag = "ztk::handle";
 const marquee_tag = "ztk::marquee";
+
+/// True for an item that a tool of `ztk::canvas` draws, such as a handle:
+/// the tool makes it again, so it is no part of the drawing.
+pub fn isMark(item: *const canvas.ItemT) bool {
+    for (item.tagNames()) |t| {
+        for ([_][]const u8{ handle_tag, marquee_tag, dragsnap.guide_tag, rulers.ruler_tag }) |m| if (std.mem.eql(u8, t, m)) return true;
+    }
+    return false;
+}
+
 const handle_px = 7.0;
 /// The stem of the round handle of a turn, in window pixels.
 const stem_px = 20.0;

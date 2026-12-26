@@ -309,7 +309,14 @@ pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
         }
         // The other fields are option pairs.
         var rest: Rest(C.Options, C.positional) = .{};
-        inline for (info.field_names[C.positional..]) |f| @field(rest, f) = @field(args, f);
+        inline for (info.field_names[C.positional..]) |f| {
+            if (comptime isFlag(C, f)) {
+                if (@field(args, f) orelse false) {
+                    buf[n] = .{ .str = "-" ++ f };
+                    n += 1;
+                }
+            } else @field(rest, f) = @field(args, f);
+        }
         n += (try w.pairs(rest, buf[n..])).len;
     }
     const r = try w.ui.call(buf[0..n]);
@@ -324,6 +331,12 @@ pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
         bool => options.parseBool(text) orelse error.Refused,
         else => @compileError("no result " ++ @typeName(C.Result)),
     };
+}
+
+/// True for an option of the call `C` that is one word with no value.
+fn isFlag(comptime C: type, comptime f: []const u8) bool {
+    for (C.flags) |x| if (std.mem.eql(u8, x, f)) return true;
+    return false;
 }
 
 /// The fields of `O` after the first `n`.
@@ -911,6 +924,30 @@ pub fn canvasGetChanges(w: Widget) Error!bool {
 /// The records of the changes since the last get (`changes get`).
 pub fn canvasChangesGet(w: Widget) Error![]const u8 {
     return w.run(calls.canvas_changes_get, .{});
+}
+/// Moves items into a group, at the top or next to an item of the group (`group add`).
+pub fn canvasGroupAdd(w: Widget, opts: types.CanvasGroupAdd) Error!void {
+    return w.run(calls.canvas_group_add, opts);
+}
+/// Moves items out of their group, just above it (`group remove`).
+pub fn canvasGroupRemove(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.canvas_group_remove, types.Item{ .item = item });
+}
+/// Deletes a group and keeps its items (`group ungroup`).
+pub fn canvasGroupUngroup(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.canvas_group_ungroup, types.Item{ .item = item });
+}
+/// The ids of the items directly in a group, as a Tcl list (`group children`).
+pub fn canvasGroupChildren(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_group_children, types.Item{ .item = item });
+}
+/// The ids of the items at each level under a group, as a Tcl list (`group descendants`).
+pub fn canvasGroupDescendants(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_group_descendants, types.Item{ .item = item });
+}
+/// The id of the group of an item, or an empty string (`group parent`).
+pub fn canvasGroupParent(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_group_parent, types.Item{ .item = item });
 }
 /// The id of the top item at a point, by its true shape (`pick`).
 pub fn canvasPick(w: Widget, opts: types.CanvasPick) Error![]const u8 {

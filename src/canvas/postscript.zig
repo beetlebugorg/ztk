@@ -682,7 +682,7 @@ const Pen = struct {
             },
             // A window shows its own pixels on the screen; the page has
             // no part of it.
-            .window, .picture => {},
+            .window, .picture, .group => {},
         }
     }
 

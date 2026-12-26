@@ -82,7 +82,7 @@ pub fn hasSegs(item: *const ItemT) bool {
     return switch (item.type) {
         .path => true,
         .arc, .line, .oval, .polygon, .rectangle => item.coord_len >= 4,
-        .bitmap, .image, .text, .window, .picture => false,
+        .bitmap, .image, .text, .window, .picture, .group => false,
     };
 }
 

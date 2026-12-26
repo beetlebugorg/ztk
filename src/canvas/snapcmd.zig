@@ -153,6 +153,7 @@ fn shapeOf(w: *Widget, a: std.mem.Allocator, item: *ItemT) !?snap.Shape {
             }
             return .{ .lines = &.{}, .box = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) }, .baselines = bls.items };
         },
+        .group => return null,
         .image, .bitmap, .window, .picture => {
             const b = extent.itemBox(w, item) orelse return null;
             return .{ .lines = &.{}, .box = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) } };

@@ -513,7 +513,7 @@ const Pen = struct {
                     try p.out.put("stroke\n");
                 };
             },
-            .window, .picture => {},
+            .window, .picture, .group => {},
         }
     }
 

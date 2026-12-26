@@ -2993,7 +2993,7 @@ test "canvas: pick follows the true shape, the transform, the state, and the hal
     try t.expectEqualStrings("", try h.eval(".c pick 50 100"));
     try t.expectEqualStrings("", try h.eval(".c pick 50 156 -halo 3"));
     try t.expectEqualStrings("5", try h.eval(".c pick 50 156 -halo 5"));
-    try t.expectEqualStrings("bad option \"-group\": must be -all, -halo, -hidden, or -locked", try h.evalError(".c pick 1 2 -group"));
+    try t.expectEqualStrings("bad option \"-under\": must be -all, -group, -halo, -hidden, or -locked", try h.evalError(".c pick 1 2 -under"));
 }
 
 test "canvas: pdf keeps the alpha of the stops of a gradient as a soft mask (ztk#2404)" {
