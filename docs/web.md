@@ -365,7 +365,7 @@ pub fn build(b: *std.Build) void {
 
 Measured on 2026-12-26 with Zig 0.17.0 on Linux x86_64.
 
-- `ztk bundle --target web` takes the module in parts from the [runtime](runtimes.md) `web`, after `ztk runtime install web`, and its zip has the folder `parts/`. Serve this folder next to the module. With no such runtime, it takes the one file of the release archive. `ztk bundle --target wasm` writes one file, so it takes the whole module.
+- `ztk bundle --target web --split` takes the module in parts from the [runtime](runtimes.md) `web`, after `ztk runtime install web`, and its zip has the folder `parts/`. Serve this folder next to the module. With no `--split`, the zip has the one file. `ztk bundle --target wasm` always writes one file.
 - With JSPI, a command that needs the part waits for it. A synchronous `eval` of the page cannot wait: before the part is there, `ztk::terminal` and `package require ztcl::vt` give an error of Tcl. Use `evalAsync`.
 - With no JSPI, and with `loop: false`, the page fetches each part before the start. An `Interp` takes the parts with `await interp.loadParts()`.
 - When the file does not come, the command gives an error of Tcl, and the next use tries again.

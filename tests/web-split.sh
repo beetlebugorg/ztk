@@ -33,12 +33,17 @@ cp "$ztk" "$work/ztk/ztk"
 (cd "$root/zig-out/web" && cp -r ztk.wasm ztk.js webgpu.js fonts "$work/ztk/web/")
 echo 'ztk::terminal .t; pack .t' >"$work/app/main.tcl"
 cd "$work/app"
-zip() { "$work/ztk/ztk" bundle --offline --target web -o "$work/$1/App.zip" main.tcl >"$work/log" 2>&1 && unzip -q "$work/$1/App.zip" -d "$work/$1"; }
+zip() { "$work/ztk/ztk" bundle --offline --target web ${2:-} -o "$work/$1/App.zip" main.tcl >"$work/log" 2>&1 && unzip -q "$work/$1/App.zip" -d "$work/$1"; }
 export XDG_CACHE_HOME="$work/cache" HOME="$work"
 if zip none && [ ! -e "$work/none/App/parts" ] && [ "$(wc -c <"$work/none/App/App.wasm")" -gt "$(wc -c <"$root/zig-out/web/ztk.wasm")" ]; then
     echo "ok: with no runtime, the zip of --target web has one file"
 else
     echo "FAIL: --target web with no runtime"; cat "$work/log"; failed=1
+fi
+if zip bare --split || ! grep -q 'ztk runtime install web' "$work/log" || [ -e "$work/bare/App.zip" ]; then
+    echo "FAIL: --split with no runtime"; cat "$work/log"; failed=1
+else
+    echo "ok: --split with no runtime names the command that installs it"
 fi
 runtime="$work/lib/ztk/runtime/web"
 mkdir -p "$runtime"
@@ -46,13 +51,18 @@ cp -r "$work/ztk/web/." "$runtime/"
 cp -r "$root/zig-out/web-split" "$runtime/split"
 part="$(cd "$root/zig-out/web-split" && echo parts/terminal-*.wasm)"
 check() { # NAME
-    if zip "$1" && cmp "$root/zig-out/web-split/$part" "$work/$1/App/$part" && [ "$(wc -c <"$work/$1/App/App.wasm")" -lt "$(wc -c <"$root/zig-out/web/ztk.wasm")" ]; then
-        echo "ok: with the runtime ($1), the zip has the module in parts"
+    if zip "$1" --split && cmp "$root/zig-out/web-split/$part" "$work/$1/App/$part" && [ "$(wc -c <"$work/$1/App/App.wasm")" -lt "$(wc -c <"$root/zig-out/web/ztk.wasm")" ]; then
+        echo "ok: with the runtime ($1) and --split, the zip has the module in parts"
     else
-        echo "FAIL: --target web with the runtime ($1)"; cat "$work/log"; failed=1
+        echo "FAIL: --target web --split with the runtime ($1)"; cat "$work/log"; failed=1
     fi
 }
 check shipped
+if zip plain && [ ! -e "$work/plain/App/parts" ]; then
+    echo "ok: with the runtime and no --split, the zip has one file"
+else
+    echo "FAIL: --target web with the runtime and no --split"; cat "$work/log"; failed=1
+fi
 version="$(sed -n 's/.*\.version = "\(.*\)",/\1/p' "$root/build.zig.zon" | head -1)"
 cached="$work/cache/ztk/runtime/$version/web"
 mkdir -p "$(dirname "$cached")" && mv "$runtime" "$cached"
