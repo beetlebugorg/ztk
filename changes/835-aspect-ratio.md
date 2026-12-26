@@ -1,0 +1,1 @@
+- **`aspect-ratio` for the items of a flex and a grid layout (#835).** `aspect-ratio: 16 / 9` gives an item its height from its width, or its width from its height. The container asks for the height of such items at its width, so a grid of square cards or a video in a column keeps its shape at each size of the window.
