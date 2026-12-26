@@ -481,6 +481,52 @@ test "windows: a popup goes below its anchor, above it with no room, and into th
     try t.expectEqual(@as(c_int, 800), p.x);
 }
 
+test "windows: a frame moves into the work area, and no larger than it (ztk#2597)" {
+    const work: w32.RECT = .{ .left = 0, .top = 0, .right = 1504, .bottom = 955 };
+    // The window of the issue: from 203 to 1040, under the taskbar.
+    var f = be.Win32.fitWork(.{ .left = 203, .top = 203, .right = 1498, .bottom = 1040 }, work);
+    try t.expectEqual(w32.RECT{ .left = 203, .top = 118, .right = 1498, .bottom = 955 }, f);
+    // One that lies in the work area stays.
+    f = be.Win32.fitWork(.{ .left = 10, .top = 20, .right = 410, .bottom = 320 }, work);
+    try t.expectEqual(w32.RECT{ .left = 10, .top = 20, .right = 410, .bottom = 320 }, f);
+    // Larger than the work area: as large as it.
+    f = be.Win32.fitWork(.{ .left = 100, .top = 100, .right = 2100, .bottom = 1300 }, work);
+    try t.expectEqual(work, f);
+    // Left of a second monitor at -1920: into that work area.
+    const left: w32.RECT = .{ .left = -1920, .top = 0, .right = 0, .bottom = 1040 };
+    f = be.Win32.fitWork(.{ .left = -300, .top = 900, .right = 100, .bottom = 1200 }, left);
+    try t.expectEqual(w32.RECT{ .left = -400, .top = 740, .right = 0, .bottom = 1040 }, f);
+}
+
+test "windows: a window with a size and no place lies in the work area, and a placed one stays (ztk#2597)" {
+    if (!enabled()) return;
+    const b = try be.Win32.init(t.allocator, .{ .visible = false, .renderer = .cpu });
+    defer b.deinit();
+    var it: ztcl.Interp = undefined;
+    const app = try menuApp(b, &it);
+    defer it.deinit();
+    defer app.deinit();
+    const win = app.window.?;
+    const hwnd = b.hwndOf(win).?;
+    var mi: MonitorInfo = .{};
+    try t.expect(GetMonitorInfoW(MonitorFromWindow(hwnd, 2), &mi) != 0);
+    // Taller than the work area, so Windows' own place cannot hold it.
+    const tall: i64 = @intFromFloat(@round(@as(f32, @floatFromInt(mi.work.bottom - mi.work.top)) / win.scale + 200));
+    var buf: [64]u8 = undefined;
+    _ = try it.eval(try std.fmt.bufPrint(&buf, "wm geometry . 400x{d}; update", .{tall}));
+    var r: w32.RECT = .{};
+    _ = w32.GetWindowRect(hwnd, &r);
+    try t.expect(r.top >= mi.work.top and r.bottom <= mi.work.bottom);
+    try t.expect(r.left >= mi.work.left and r.right <= mi.work.right);
+    // A place from the script: a new size keeps it, as in Tk.
+    _ = try it.eval("wm geometry . 300x200+120+90; update");
+    _ = w32.GetWindowRect(hwnd, &r);
+    const top = r.top;
+    _ = try it.eval(try std.fmt.bufPrint(&buf, "wm geometry . 400x{d}; update", .{tall}));
+    _ = w32.GetWindowRect(hwnd, &r);
+    try t.expectEqual(top, r.top);
+}
+
 test "windows: a popup of a popover is a window with no activation that a press outside closes" {
     if (!enabled()) return;
     var events: std.ArrayListUnmanaged(Event) = .empty;

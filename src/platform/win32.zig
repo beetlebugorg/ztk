@@ -92,6 +92,7 @@ pub const MA_NOACTIVATE: LRESULT = 3;
 pub const MONITOR_DEFAULTTONEAREST: DWORD = 2;
 pub const MONITORINFO = extern struct { cbSize: DWORD = @sizeOf(MONITORINFO), rcMonitor: RECT = .{}, rcWork: RECT = .{}, dwFlags: DWORD = 0 };
 pub extern "user32" fn MonitorFromPoint(pt: POINT, flags: DWORD) callconv(.winapi) ?*anyopaque;
+pub extern "user32" fn MonitorFromWindow(hwnd: HWND, flags: DWORD) callconv(.winapi) ?*anyopaque;
 pub extern "user32" fn GetMonitorInfoW(mon: ?*anyopaque, info: *MONITORINFO) callconv(.winapi) BOOL;
 pub extern "user32" fn GetCapture() callconv(.winapi) ?HWND;
 pub const CS_HREDRAW: UINT = 0x0002;
