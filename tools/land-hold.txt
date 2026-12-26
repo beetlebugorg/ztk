@@ -77,3 +77,13 @@ a947ac91668fc0cb0578721566ce5b1269dc7fa9 land/2529-svg-stroke
 c7c76bf4e650d5ce87e63139f81030c91fdf172e land/1851-win32-rows
 cbc88ac00d999bb12702d91de996299082aac8f2 land/2566-width-rule-one-resize-late
 ee428c307d267eed7eb93fa9238790d8b2e2d23c land/the-texture-of-a-program
+8ec2e4339e5abdca7076859ed9bdfe1ebb7fe453 land/scripts-edit-the-points-of-a-path
+78fc362d9fb4db3310a86cbf4a870d350378e584 land/the-points-of-a-path-for-scripts
+f6a577eca4ddd1656194629ab5af21305326a6a2 land/the-command-check-of-the-wasm-pages
+379d7e5e9e8b79d3e2fa36d291c3e410c5e396cb land/update-geometry-on-the-main-of-now
+85c266a69c14a5dfaf276e9239c69c8040a8c143 land/update-geometry-gives-sizes-with-no-picture
+e975a955f063d643483dc660494b6cc7f7f5d7bb land/tool-start-makes-branch-names
+88e5f9f9c5a87376795bf7ce3ccc85fb5d560897 land/land-test-counts-2
+4c96815b8804eb5688fff8a920520cd9ae9d17a8 land/contract-guides-and-bloat
+061e5b160c98eb02f3c199915d5d1d4e77edfb4c land/contract-fonts-and-the-size-check
+06fb1c3743d4b89d0fd69854bf7ba9801b880bb6 land/animate-next-and-the-lander-note
