@@ -1369,6 +1369,47 @@ test "gesture: the finger that is left after a pinch scrolls the view again" {
     try t.expectEqual(.none, h.app.dispatch.gesture.mode);
 }
 
+test "gesture: both fingers of a pinch lift while the script of its end waits, and the next finger scrolls" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The script of the end calls `update`, as an app does that draws the
+    // result of a zoom. The lift of the second finger arrives in that time.
+    _ = try h.eval(
+        \\wm geometry . 300x300
+        \\set log {}
+        \\canvas .c -scrollregion {0 0 300 3000} -highlightthickness 0 -yscrollincrement 1
+        \\place .c -x 0 -y 0 -width 300 -height 300
+        \\bind .c <<PinchEnded>> {lappend log ended; update}
+        \\update
+    );
+    h.head.touch(h.win, 1, .began, 100, 200);
+    h.head.touch(h.win, 2, .began, 200, 200);
+    h.head.now_us += 16_000;
+    h.head.touch(h.win, 2, .moved, 240, 200);
+    h.head.now_us += 16_000;
+    h.head.touch(h.win, 1, .ended, 100, 200);
+    h.head.touch(h.win, 2, .ended, 240, 200);
+    try h.update();
+    try t.expectEqualStrings("ended", try h.eval("set log"));
+    try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+    // A new finger moves the view. Before, the view stayed with finger 2,
+    // which was gone, and no touch arrived.
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 5, .began, 100, 200);
+    for (1..6) |i| {
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 5, .moved, 100, 200 - 20 * @as(f32, @floatFromInt(i)));
+    }
+    h.head.now_us += 300_000;
+    h.head.touch(h.win, 5, .moved, 100, 100);
+    h.head.now_us += 300_000;
+    h.head.touch(h.win, 5, .ended, 100, 100);
+    try h.update();
+    try t.expectEqualStrings("100", try h.eval("expr {int([.c canvasy 0])}"));
+    try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+}
+
 test "gesture: a view that is deleted under a second finger leaves no finger behind" {
     var h: Harness = undefined;
     try twoLists(&h);

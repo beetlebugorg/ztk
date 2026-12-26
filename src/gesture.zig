@@ -378,6 +378,7 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
         },
         .moved => {
             if (dispatch.holdOf(app, t.id) != null) return dispatch.holdMove(app, t.id, t.x, t.y, t.time_ms);
+            if (s.ending and s.second == t.id) s.second_pt = .{ t.x, t.y };
             if (s.mode == .none or s.ending) return;
             if (s.rest == t.id) {
                 s.rest_pt = .{ t.x, t.y };
@@ -411,6 +412,9 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
                 const at: [2]f32 = if (t.phase == .ended) .{ t.x, t.y } else h.last;
                 return dispatch.holdEnd(app, t.id, at[0], at[1], t.time_ms);
             }
+            // The second finger lifts while the script of the end of the
+            // pinch runs: the view must not go on with a finger that is gone.
+            if (s.ending and s.second == t.id) s.second = null;
             if (s.mode == .none or s.ending) return;
             if (s.rest == t.id) {
                 s.rest = null;
@@ -428,17 +432,19 @@ pub fn feed(app: *App, t: TouchEvent, top: *Widget) void {
                     // The pinch ends, and the view goes on with the
                     // second finger. A script of the end can wait, and a
                     // touch that begins then takes the state.
-                    const id = s.second.?;
-                    const pt = s.second_pt;
                     const seq = s.seq;
                     s.last = .{ t.x, t.y };
                     s.ending = true;
                     pinch(app, s, "PinchEnded");
                     if (s.seq != seq) return;
                     s.ending = false;
+                    // The second finger can lift or move while the script
+                    // runs, so its state is read after the script.
+                    const second = s.second;
+                    const pt = s.second_pt;
                     s.second = null;
                     s.pinch_took = false;
-                    if (s.target != null) return handOver(s, id, pt, t.time_ms);
+                    if (second) |id| if (s.target != null) return handOver(s, id, pt, t.time_ms);
                     end(app, s, t, false);
                     return promote(app, s);
                 }
