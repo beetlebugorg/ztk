@@ -4,8 +4,9 @@
 # Drives the two canvas apps on the headless backend. The spreadsheet
 # runs examples/spreadsheet.tcl with tests/scripts/spreadsheet-test.tcl
 # after it, and each check prints "ok" or "FAIL". The vector tool is a
-# project: `ztk test` runs its tests/ with no capability, and the SVG of
-# its page must parse as XML, with the page, the shapes, and the text.
+# project: `ztk test` runs its tests/ with file and channels, which
+# tests/files.test asks for, and the SVG of its page must parse as XML,
+# with the page, the shapes, and the text.
 # Use: tests/apps.sh [shots]     (after: zig build)
 # With `shots`, it also writes the pictures of examples/vector/README.md
 # into docs/site/shots: example-vector-SCHEME.png, the window at 920 by
@@ -36,7 +37,7 @@ if [ "$code" -ne 0 ] || ! grep -q '^fails: 0$' "$work/spreadsheet.out"; then
     echo "FAIL: the test of examples/spreadsheet.tcl (status $code)"
     fail=1
 fi
-if (cd "$root/examples/vector" && $cap timeout 300 "$ztk" test > "$work/vector.out" 2>&1); then
+if (cd "$root/examples/vector" && $cap timeout 300 "$ztk" test --allow file,channels > "$work/vector.out" 2>&1); then
     echo "ok: the tests of examples/vector"
 else
     cat "$work/vector.out"
