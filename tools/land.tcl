@@ -33,6 +33,9 @@
 # passed for the same tip, main, and tree. A part that is missing lands
 # nothing. The publish job also makes the list of the checks of the branch
 # itself, and pushes only when the parts have a result for each of them.
+# -publish lands no branch that changes `.github/` or tools/land.tcl
+# (lockGlobs): such a change moves the power of the lander, and lands
+# only by hand.
 # A part builds in a new empty Zig cache: in a kept one, zig takes the
 # result of an earlier run of the unit tests and runs no test.
 #   tclsh tools/land.tcl fix-x -dry      check only: no push, no comment
@@ -114,6 +117,10 @@ namespace eval land {
     variable root [file dirname [file dirname [file normalize [info script]]]]
     variable ztk zig-out/bin/ztk
     variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
+    # The lock of the publish job: a change of these files changes the power
+    # of the lander itself (a workflow, or the code that pushes with its
+    # rights), so -publish never lands it. They land only by hand (ztk#2601).
+    variable lockGlobs {.github/** tools/land.tcl}
     # The paths of the quiet files. The flag quiet above is no list of
     # paths: a run sets it to 0 or 1.
     variable quietPaths {
@@ -1414,6 +1421,17 @@ proc land::missing {wt base rows} {
     lmap n [plan [split [exec git -C $wt diff --name-only $base HEAD] \n] 0] {if {$n in $have} continue; set n}
 }
 
+# The files of BASE..TIP that only a land by hand may change (lockGlobs).
+# --no-renames: a workflow with a new name is a workflow deleted and one
+# added, and both count.
+proc land::locked {base tip} {
+    variable lockGlobs
+    lmap f [split [git diff --name-only --no-renames $base $tip] \n] {
+        if {$f eq "" || ![matches $lockGlobs $f]} continue
+        set f
+    }
+}
+
 # -publish DIR: the job with rights. It writes the comments of the
 # refused branches, makes the stack that passed again from its own
 # fetch, and pushes it to main when main is still its base. When main
@@ -1477,6 +1495,14 @@ proc land::publish {hdir} {
                     if {[llength $odd]} {incr bad; refused $item $res [unsignedWords $odd]}
                 }
                 if {$bad} continue
+                # The lock, right before the push: this code comes from main,
+                # so a branch cannot take it out. A land by hand does not go
+                # through -publish.
+                set lock [locked $base [dict get [lindex $items 0] commit]]
+                if {[llength $lock]} {
+                    refused [lindex $items 0] $res "it changes [join [lmap f $lock {string cat `$f`}] {, }]. A change of `.github/` or of `tools/land.tcl` lands only by hand, after a read for security"
+                    continue
+                }
                 if {[catch {forward $wt $items $base} sha opts]} {
                     if {[dict get $opts -errorcode] eq {LAND FORWARD}} {
                         refused [lindex $items 0] [dict replace $res kind rebase] $sha
@@ -1699,6 +1725,10 @@ proc land::todo {lines failed} {
     set todo {}
     foreach {name sha} [split $lines " \n"] {
         if {$name eq "" || $sha in $failed} continue
+        # A tip that main has already has nothing to land: an old branch
+        # that nobody deleted. It gets no pass and no entry in failed, and
+        # -waiting does not name it (ztk#2601).
+        if {![catch {git merge-base --is-ancestor $sha origin/main}]} continue
         lappend todo $name
     }
     return $todo

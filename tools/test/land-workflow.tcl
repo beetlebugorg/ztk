@@ -481,6 +481,66 @@ lassign [land -watch -once -handoff $h -only full] rc out
 unset env(ZTK_LAND_FAKE_FAIL)
 check "pass: a failed check ends the pass" [lmap e [events $h] {list [lindex $e 0] [dict get [lindex $e 1] ref]}] {{refused land/s-bad}}
 
+# 9d. The lock of -publish (ztk#2601): a branch that changes .github/ or
+# tools/land.tcl does not land at GitHub, also when its checks pass. A
+# workflow with a new name, and one that is only deleted, count too.
+reset
+toMain "Two workflows, landed by hand" [list .github/workflows/old.yml "name: old\n" .github/workflows/two.yml "name: two\n"]
+proc changed {name script} {
+    g fetch -q origin
+    g checkout -q -B work origin/main
+    eval $script
+    g add -A
+    g commit -q -m "Change $name"
+    g push -q -f origin work:refs/heads/$name
+    g fetch -q origin
+    g rev-parse origin/$name
+}
+set i 0
+foreach {label script file} {
+    "a new workflow" {wfile $::wc/.github/workflows/new.yml "name: new\n"} .github/workflows/new.yml
+    "a changed workflow" {wfile $::wc/.github/workflows/old.yml "name: changed\n"} .github/workflows/old.yml
+    "a file of .github/actions" {wfile $::wc/.github/actions/a/action.yml "name: a\n"} .github/actions/a/action.yml
+    "the lander" {wfile $::wc/tools/land.tcl "[readFile $::wc/tools/land.tcl]# more\n"} tools/land.tcl
+    "a deleted workflow" {g rm -q .github/workflows/old.yml} .github/workflows/old.yml
+    "a workflow with a new name" {g mv .github/workflows/two.yml .github/workflows/three.yml} .github/workflows/three.yml
+} {
+    incr i
+    reset
+    set base [mainSha]
+    set tip [changed land/lock-$i $script]
+    set h [file join $tmp h-lock-$i]
+    lassign [land -watch -once -handoff $h -only full] rc out
+    check "lock, $label: the checks pass" [lindex [events $h] 0 0] landed
+    lassign [land -publish $h] rc out
+    check "lock, $label: main stays" [mainSha] $base
+    check "lock, $label: the reason" [string match "*it changes*`$file`*lands only by hand*" $out] 1
+    check "lock, $label: in the file failed" [failedList] $tip
+    g checkout -q main
+}
+check "lock: a new name counts both files" [has $out "`.github/workflows/two.yml`"] 1
+reset
+set ok [branch land/lock-ok [list build.zig "// lock-ok\n"]]
+set h [file join $tmp h-lock-ok]
+lassign [land -watch -once -handoff $h -only full] rc out
+lassign [land -publish $h] rc out
+check "lock: a branch of code lands" [mainSha] $ok
+
+# 9e. A branch whose tip main has already: an old one that nobody deleted.
+# No pass takes it, and it is not in the file failed (ztk#2601).
+reset
+g push -q origin refs/remotes/origin/main:refs/heads/land/z-old
+g push -q origin refs/remotes/origin/main~1:refs/heads/land/z-older
+lassign [land -watch -once] rc out
+check "on main: no pass" [list $rc [has $out "no branch land/NAME waits"]] {0 1}
+check "on main: not in the file failed" [readFile $state/failed] {}
+lassign [land -waiting] rc out
+check "on main: -waiting names none" $rc 0
+set new [branch land/z-new [list src/z-new.zig "// z\n"]]
+lassign [land -watch -once] rc out
+check "on main: a new branch beside them lands" [list [onMain src/z-new.zig] [lsort [heads]]] {1 {z-old z-older}}
+reset
+
 # 10. land.yml runs one at a time, and its jobs run in a row: the whole
 # workflow has one concurrency group, no job has its own, and check-full
 # needs publish-fast, so the full check takes the main the fast push left
