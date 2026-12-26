@@ -455,7 +455,8 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
         const vals = try ownVals(w, item);
         // Tk 9.1 gives back the text of a -dashoffset, and 8.6 the pixels.
         const as_given = opts[i].field == .dash_offset and it.tcl9();
-        const keep = (if (as_given) null else try items.canonical(gpa, opts[i].field, &one)) orelse try gpa.dupe(u8, text);
+        const index: ?[]const u8 = if (opts[i].field == .underline and it.tcl9()) try options.Index9.parse(text).?.text(gpa) else null;
+        const keep = index orelse (if (as_given) null else try items.canonical(gpa, opts[i].field, &one)) orelse try gpa.dupe(u8, text);
         if (vals[i]) |old| gpa.free(old);
         vals[i] = @constCast(keep);
         // The private style has the parse of its other options: only this
@@ -554,8 +555,9 @@ pub fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]
         return pathdata.format(it.alloc(), segs) catch return error.OutOfMemory;
     }
     if (item.style.vals[i]) |v| return v;
-    // An angle of an arc reads as a double, as in Tk: 0.0, not 0.
-    if (o.field == .start or o.field == .extent) {
+    // An angle of an arc reads as a double, as in Tk: 0.0, not 0. Its
+    // style reads as pieslice.
+    if (o.field == .start or o.field == .extent or o.field == .arc_style) {
         if (try items.canonical(it.alloc(), o.field, &item.style.attr)) |t| return t;
     }
     return defaultText(item.type, o, it.tcl9());

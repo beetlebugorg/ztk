@@ -26,6 +26,7 @@ const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
+const kinds = @import("../kinds.zig");
 const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
@@ -394,7 +395,15 @@ fn shownValue(w: *Widget) f64 {
 /// Writes the value to the -variable. The error of a write trace goes
 /// away, as in `wish` for `scale` and for `ttk::scale` (ztk#2501).
 fn writeVar(w: *Widget, name: []const u8, value: []const u8) ztcl.Error!void {
-    varlink.write(w, name, value) catch |e| if (e != error.TclError) return e;
+    const v = try numberOf(w, try w.app.it.alloc().dupe(u8, value));
+    varlink.writeValue(w, name, v) catch |e| if (e != error.TclError) return e;
+}
+
+/// The value of a ttk scale as a number, as Tk gives it (ztk#2515). The
+/// text of a classic scale has the digits of -resolution and stays text.
+fn numberOf(w: *Widget, value: []const u8) ztcl.Error!Value {
+    if (!w.class.ttk) return .{ .str = value };
+    return try kinds.doubleOf(w.app.it, value) orelse kinds.intOf(value) orelse .{ .str = value };
 }
 
 fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
@@ -824,9 +833,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len == 4) {
             const x = try it.int(argv[2]);
             const y = try it.int(argv[3]);
-            return .{ .str = try format(w, a, round(w, valueAt(w, geo(w), @intCast(std.math.clamp(x, -1 << 24, 1 << 24)), @intCast(std.math.clamp(y, -1 << 24, 1 << 24))))) };
+            return try numberOf(w, try format(w, a, round(w, valueAt(w, geo(w), @intCast(std.math.clamp(x, -1 << 24, 1 << 24)), @intCast(std.math.clamp(y, -1 << 24, 1 << 24))))));
         }
-        if (w.class.ttk) return .{ .str = try a.dupe(u8, try options.textOf(w, it, options.index(w, "-value"))) };
+        if (w.class.ttk) return try options.valueOf(w, it, options.index(w, "-value"));
         return .{ .str = try format(w, a, d.value) };
     }
     if (std.mem.eql(u8, sub, "set")) {

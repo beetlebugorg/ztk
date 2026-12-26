@@ -65,10 +65,10 @@ pub const Embed = struct {
     valign: Align = .center,
     padx: i32 = 0,
     pady: i32 = 0,
-    /// A script set `-padx` or `-pady`: with Tcl 9 an unset one reads as
-    /// empty, as in Tk 9.1 (textImage.test 1.16, textWind.test 2.17).
-    padx_set: bool = false,
-    pady_set: bool = false,
+    /// The texts of `-padx` and `-pady` with Tcl 9, which gives `1.5` and
+    /// `1c` back as the script gave them. An unset one reads as empty, as
+    /// in Tk 9.1 (textImage.test 1.16, textWind.test 2.17). Owned.
+    pad_text: [2][]u8 = .{ &.{}, &.{} },
     stretch: bool = false,
     /// The texts of `-create`, `-image`, and `-name`. Owned.
     create: []u8 = &.{},
@@ -85,6 +85,7 @@ pub const Embed = struct {
         gpa.free(e.create);
         gpa.free(e.image);
         gpa.free(e.name);
+        for (e.pad_text) |t| gpa.free(t);
         gpa.destroy(e);
     }
 };
@@ -143,8 +144,8 @@ fn optValue(a: std.mem.Allocator, w: *const Widget, e: *const Embed, o: Opt) ![]
     return switch (o) {
         .valign => align_words[@backingInt(e.valign)],
         .create => e.create,
-        .padx => if (!e.padx_set and w.app.it.tcl9()) "" else try std.fmt.allocPrint(a, "{d}", .{e.padx}),
-        .pady => if (!e.pady_set and w.app.it.tcl9()) "" else try std.fmt.allocPrint(a, "{d}", .{e.pady}),
+        .padx => if (w.app.it.tcl9()) e.pad_text[0] else try std.fmt.allocPrint(a, "{d}", .{e.padx}),
+        .pady => if (w.app.it.tcl9()) e.pad_text[1] else try std.fmt.allocPrint(a, "{d}", .{e.pady}),
         .stretch => if (e.stretch) "1" else "0",
         .window => if (winOf(e, w)) |c| c.path else "",
         .image => e.image,
@@ -333,7 +334,7 @@ pub fn cmdEmbed(w: *Widget, it: *ztcl.Interp, argv: []const Value, kind: Kind) z
             if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} cget index option\"", .{ w.path, word });
             const e = try embedAt(w, it, argv[3], kind);
             const o = try findOpt(it, kind, try it.str(argv[4]));
-            return .{ .str = try a.dupe(u8, try optValue(a, w, e, o)) };
+            return optTyped(w, e, o);
         },
         1 => {
             if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} configure index ?-option value ...?\"", .{ w.path, word });
@@ -364,8 +365,19 @@ pub fn cmdEmbed(w: *Widget, it: *ztcl.Interp, argv: []const Value, kind: Kind) z
     }
 }
 
+/// The value of an option as Tk gives it: a number for `-padx`, `-pady`,
+/// and `-stretch`, and else text (ztk#2515).
+fn optTyped(w: *const Widget, e: *const Embed, o: Opt) ztcl.Error!Value {
+    const it = w.app.it;
+    const t = try it.alloc().dupe(u8, try optValue(it.alloc(), w, e, o));
+    return switch (o) {
+        .padx, .pady, .stretch => try options.typed(it, .pixels, t) orelse .{ .str = t },
+        else => .{ .str = t },
+    };
+}
+
 fn optList(a: std.mem.Allocator, w: *const Widget, e: *const Embed, o: Opt) !Value {
-    const vals = [_]Value{ .{ .str = optName(o) }, Value.empty, Value.empty, .{ .str = optDefault(o) }, .{ .str = try a.dupe(u8, try optValue(a, w, e, o)) } };
+    const vals = [_]Value{ .{ .str = optName(o) }, Value.empty, Value.empty, .{ .str = optDefault(o) }, try optTyped(w, e, o) };
     return try ztcl.value.newList(a, &vals);
 }
 
@@ -380,6 +392,7 @@ const Pending = struct {
     valign: ?Align = null,
     padx: ?i32 = null,
     pady: ?i32 = null,
+    pad_text: [2]?[]const u8 = .{ null, null },
     stretch: ?bool = null,
     create: ?[]const u8 = null,
     window: ?[]const u8 = null,
@@ -400,6 +413,7 @@ fn parse(w: *Widget, it: *ztcl.Interp, kind: Kind, pairs: []const Value) ztcl.Er
             .padx, .pady => {
                 const px = options.parsePixels(v, w.app.scaling) orelse return options.failPixels(it, null, v, false);
                 if (o == .padx) p.padx = px else p.pady = px;
+                p.pad_text[if (o == .padx) 0 else 1] = v;
             },
             .stretch => p.stretch = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v}),
             .create => p.create = v,
@@ -444,14 +458,9 @@ fn apply(w: *Widget, it: *ztcl.Interp, e: *Embed, pairs: []const Value) ztcl.Err
 fn store(w: *Widget, e: *Embed, p: Pending) ztcl.Error!void {
     const gpa = w.app.gpa;
     if (p.valign) |v| e.valign = v;
-    if (p.padx) |v| {
-        e.padx = v;
-        e.padx_set = true;
-    }
-    if (p.pady) |v| {
-        e.pady = v;
-        e.pady_set = true;
-    }
+    if (p.padx) |v| e.padx = v;
+    if (p.pady) |v| e.pady = v;
+    for (p.pad_text, &e.pad_text) |given, *slot| if (given) |v| setText(gpa, slot, v) catch return error.OutOfMemory;
     if (p.stretch) |v| e.stretch = v;
     if (p.create) |v| {
         setText(gpa, &e.create, v) catch return error.OutOfMemory;
