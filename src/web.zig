@@ -884,43 +884,65 @@ export fn ztk_atlas_version() u32 {
 
 var a11y_buf: std.ArrayListUnmanaged(u8) = .empty;
 
-fn appendJsonString(out: *std.ArrayListUnmanaged(u8), text: []const u8) !void {
-    try out.append(gpa, '"');
-    for (text) |c| switch (c) {
-        '"' => try out.appendSlice(gpa, "\\\""),
-        '\\' => try out.appendSlice(gpa, "\\\\"),
-        '\n' => try out.appendSlice(gpa, "\\n"),
-        0...9, 11...31 => try out.print(gpa, "\\u{x:0>4}", .{c}),
-        else => try out.append(gpa, c),
-    };
-    try out.append(gpa, '"');
-}
+const a11y_json = @import("a11y_json.zig");
+const appendJson = a11y_json.string;
 
-fn a11yNode(w: *ztk.widget.Widget, ox: i32, oy: i32) !void {
-    if (!w.mapped) return;
-    const x = ox + w.geom.x;
-    const y = oy + w.geom.y;
-    if (w.class.role.len > 0 and w.parent != null) {
-        if (a11y_buf.items.len > 1) try a11y_buf.append(gpa, ',');
-        try a11y_buf.appendSlice(gpa, "{\"path\":");
-        try appendJsonString(&a11y_buf, w.path);
-        const a11y = @import("a11y.zig");
-        try a11y_buf.appendSlice(gpa, ",\"role\":");
-        try appendJsonString(&a11y_buf, if (a11y.getText(w, .role).len > 0) a11y.getText(w, .role) else w.class.role);
-        try a11y_buf.appendSlice(gpa, ",\"name\":");
-        try appendJsonString(&a11y_buf, a11y.nameOf(w));
-        try a11y_buf.print(gpa, ",\"x\":{d},\"y\":{d},\"w\":{d},\"h\":{d},\"selected\":{},\"disabled\":{},\"focus\":{},\"live\":\"{s}\"}}", .{ x, y, w.geom.w, w.geom.h, w.state.selected, w.state.disabled, w.state.focus, @tagName(a11y.liveOf(w)) });
-    }
-    for (w.children.items) |c| try a11yNode(c, x, y);
-}
-
-/// The accessible nodes of the window of "." as JSON: path, role, name, bounds, and states.
+/// The accessible nodes of the windows and of the posted menus as JSON
+/// (`a11y_json.write`).
 export fn ztk_a11y() usize {
     a11y_buf.clearRetainingCapacity();
-    a11y_buf.append(gpa, '[') catch return 0;
-    if (app.root) |r| a11yNode(r, -r.geom.x, -r.geom.y) catch return 0;
-    a11y_buf.append(gpa, ']') catch return 0;
+    a11y_json.write(app, gpa, &a11y_buf) catch return 0;
     return a11y_buf.items.len;
+}
+
+/// A press that waits for the next frame: a command that the page runs in
+/// this call could not wait for a dialog.
+const Press = struct { path: []u8, key: ?[]u8 };
+var presses: std.ArrayListUnmanaged(Press) = .empty;
+
+fn runPresses(_: ?*anyopaque) void {
+    while (presses.items.len > 0) {
+        const p = presses.orderedRemove(0);
+        defer gpa.free(p.path);
+        defer if (p.key) |k| gpa.free(k);
+        _ = a11y_json.press(app, p.path, p.key);
+    }
+}
+
+/// Does the main action of a widget at the next frame, or of its item KEY
+/// when KEY_LEN is not negative: a click of a screen reader on an element
+/// of the page.
+export fn ztk_a11y_press(ptr: [*]const u8, len: usize, key_ptr: [*]const u8, key_len: i32) void {
+    const path = gpa.dupe(u8, ptr[0..len]) catch return;
+    const key: ?[]u8 = if (key_len < 0) null else gpa.dupe(u8, key_ptr[0..@intCast(key_len)]) catch return gpa.free(path);
+    presses.append(gpa, .{ .path = path, .key = key }) catch {
+        gpa.free(path);
+        if (key) |k| gpa.free(k);
+        return;
+    };
+    _ = app.loop.addNative(0, runPresses, null) catch {};
+}
+
+/// Replaces characters of the text of a widget, which are OLD: a change
+/// that the browser made in a text field of the page.
+export fn ztk_a11y_replace(ptr: [*]const u8, len: usize, first: u32, last: u32, old_ptr: [*]const u8, old_len: usize, text_ptr: [*]const u8, text_len: usize) bool {
+    return a11y_json.replace(app, ptr[0..len], first, last, old_ptr[0..old_len], text_ptr[0..text_len]);
+}
+
+/// Gives a widget the focus: a screen reader gave it to its element.
+export fn ztk_a11y_focus(ptr: [*]const u8, len: usize) bool {
+    return a11y_json.focusOn(app, ptr[0..len]);
+}
+
+/// True when Tab, or Shift-Tab with BACK, goes out of the app: the page
+/// then moves its focus (`focus.leaves`).
+export fn ztk_tab_leaves(back: bool) bool {
+    return @import("focus.zig").leaves(app, back);
+}
+
+/// Tab of the page came into the app, from its end with BACK.
+export fn ztk_tab_enter(back: bool) void {
+    @import("focus.zig").enter(app, back);
 }
 
 export fn ztk_a11y_ptr() [*]const u8 {
@@ -940,7 +962,7 @@ export fn ztk_announced() usize {
     for (log.since(said_seen), 0..) |e, i| {
         if (i > 0) said_buf.append(gpa, ',') catch return 0;
         said_buf.print(gpa, "[\"{s}\",", .{@tagName(e.politeness)}) catch return 0;
-        appendJsonString(&said_buf, e.text) catch return 0;
+        appendJson(gpa, &said_buf, e.text) catch return 0;
         said_buf.append(gpa, ']') catch return 0;
     }
     said_seen = log.count;

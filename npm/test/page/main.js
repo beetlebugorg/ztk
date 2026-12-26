@@ -18,7 +18,7 @@ async function main() {
   // HiDPI: the backing store has devicePixelRatio device pixels for each CSS pixel.
   res.dpr = devicePixelRatio;
   res.hidpi = Math.abs(app.canvas.width / parseFloat(app.canvas.style.width) - devicePixelRatio) < 0.01;
-  res.roles = [...app.tree.children].map((e) => e.getAttribute("role")).join(" ");
+  res.roles = [...app.tree.querySelectorAll("[data-path]")].map((e) => e.getAttribute("role") ?? "text").join(" ");
   // A click through the DOM runs the command of the button.
   const b = app.tree.querySelector("[role=button]");
   const r = app.canvas.getBoundingClientRect();

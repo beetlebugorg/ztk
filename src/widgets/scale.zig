@@ -83,6 +83,7 @@ pub const class: widget.Class = .{
     .command = "scale",
     .tk_class = "Scale",
     .role = "slider",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -123,6 +124,15 @@ fn data(w: *const Widget) *Data {
 /// The value for a screen reader (`a11y.rangeOf`).
 pub fn valueOf(w: *const Widget) f64 {
     return data(w).value;
+}
+
+fn access(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    const from = dbl(w, "-from");
+    const to = dbl(w, "-to");
+    d.now = data(w).value;
+    d.min = @min(from, to);
+    d.max = @max(from, to);
+    d.vertical = !horizontal(w);
 }
 
 fn tracedVar(w: *const Widget) []const u8 {

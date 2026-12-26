@@ -30,6 +30,7 @@ const scene = @import("../scene.zig");
 const focus = @import("../focus.zig");
 const shape = @import("../text/shape.zig");
 const font_mod = @import("../text/font.zig");
+const Detail = @import("../a11y.zig").Detail;
 const edit_mod = @import("../text/edit.zig");
 const loop_mod = @import("../loop.zig");
 const scroll = @import("../scroll.zig");
@@ -130,6 +131,7 @@ pub const class: widget.Class = .{
     .paint = paintEntry,
     .subcommand = subcommand,
     .bad_option_list = subcommand_list,
+    .access = access,
     .drag_items = @import("../dragimage.zig").entry,
     .pan = pan,
 };
@@ -233,6 +235,24 @@ fn tracedVar(w: *const Widget) []const u8 {
 
 pub fn dataOf(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
+}
+
+/// The text of an entry for a screen reader. A password field gives a dot
+/// for each character.
+pub fn access(w: *Widget, a: std.mem.Allocator, d: *Detail) anyerror!void {
+    const e = &dataOf(w).edit;
+    const show = options.maybe(w, "-show");
+    d.password = if (show) |s| s.set and s.text.len > 0 else false;
+    d.readonly = w.state.readonly;
+    if (options.maybe(w, "-placeholder")) |s| d.placeholder = s.text;
+    var text = e.text();
+    if (d.password) {
+        const dot = "\u{2022}";
+        const dots = try a.alloc(u8, e.len() * dot.len);
+        for (0..e.len()) |i| @memcpy(dots[i * dot.len ..][0..dot.len], dot);
+        text = dots;
+    }
+    d.text = .{ .text = text, .caret = e.caret, .first = e.sel_first, .last = e.sel_last };
 }
 
 /// True for an entry and a spinbox.
@@ -1519,6 +1539,43 @@ pub fn deleteChars(w: *Widget, first: usize, last: usize) void {
     writeVar(w);
     if (w.life == .dead) return;
     restartCaret(w);
+}
+
+/// Replaces [first, last) by `text` as one change of the user: one
+/// validation with the full new value, and one step of undo. False when
+/// the validation refuses it.
+pub fn replaceChars(w: *Widget, first: usize, last: usize, text: []const u8) bool {
+    const d = dataOf(w);
+    const e = &d.edit;
+    const a0 = @min(first, e.len());
+    const b0 = @min(@max(last, a0), e.len());
+    if (a0 == b0 and text.len == 0) return true;
+    const a = w.app.it.alloc();
+    const new_text = a.dupe(u8, text) catch return false;
+    if (mayValidate(d, true)) {
+        const old = e.text();
+        const ba = e.byteOf(a0);
+        const bb = e.byteOf(b0);
+        const gone = a.dupe(u8, old[ba..bb]) catch return false;
+        const new = std.mem.concat(a, u8, &.{ old[0..ba], new_text, old[bb..] }) catch return false;
+        const r: Reason = if (new_text.len > 0) .insert else .delete;
+        d.var_failed = false;
+        const code = validateChange(w, if (r == .insert) new_text else gone, new, @intCast(a0), r);
+        if (w.life == .dead or code != .ok) return false;
+        // The script of the validation changed the text.
+        if (!std.mem.eql(u8, e.text(), std.mem.concat(a, u8, &.{ new[0..ba], gone, new[ba + new_text.len ..] }) catch return false)) return false;
+    }
+    record(w, false);
+    e.delete(a0, b0);
+    e.insert(a0, new_text) catch {};
+    e.moveTo(a0 + (std.unicode.utf8CountCodepoints(new_text) catch 0), false);
+    rescroll(d);
+    syncPlaceholder(w);
+    writeVar(w);
+    if (w.life == .dead) return true;
+    d.see = true;
+    restartCaret(w);
+    return true;
 }
 
 // ---- Undo (ztk) ----

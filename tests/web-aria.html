@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Jeremy Collins -->
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- The page of tests/web-aria.mjs: one widget of each role, between two
+     buttons of the page. -->
+<meta charset="utf-8">
+<title>ztk accessibility</title>
+<style>body { margin: 20px; background: #fff; }</style>
+<button id="before">Before</button>
+<div id="app" style="width:760px;height:900px"></div>
+<button id="after">After</button>
+<script type="module">
+import * as ztk from "./ztk.js";
+window.ztk = ztk;
+window.children0 = document.querySelectorAll("*").length;
+try {
+  const app = await ztk.mount(document.getElementById("app"), {
+    size: "fill", renderer: "cpu",
+    script: `
+      wm title . "Test window"
+      menu .m; . configure -menu .m
+      menu .m.file -tearoff 0; .m add cascade -label File -menu .m.file
+      .m.file add command -label Open -accelerator Ctrl+O -command {set ::did open}
+      .m.file add checkbutton -label Wrap -variable wrap
+      menu .m.edit -tearoff 0; .m add cascade -label Edit -menu .m.edit
+      .m.edit add command -label Copy
+      set ::did none; set wrap 1; set vol 30
+      button .ok -text OK -command {incr ::n}; set ::n 0
+      ztk::accessible .ok -description "Saves the file"
+      ttk::checkbutton .ck -text Bold -variable bold; set bold 1
+      ttk::radiobutton .r1 -text Left -variable side -value l
+      ttk::radiobutton .r2 -text Right -variable side -value r; set side r
+      ttk::toggleswitch .sw -variable sw; set sw 0; ztk::accessible .sw -name Radio
+      label .ln -text Name; entry .e -width 20; .e insert 0 ab
+      label .lp -text Password; entry .p -show * -width 20; .p insert 0 secret
+      ttk::combobox .c -values {red green blue}; .c set green; ztk::accessible .c -name Color
+      ttk::spinbox .sp -from 0 -to 9; .sp set 4; ztk::accessible .sp -name Count
+      ttk::scale .vol -from 0 -to 100 -variable vol; ztk::accessible .vol -name Volume
+      ttk::progressbar .bar -value 40; ztk::accessible .bar -name Copying
+      listbox .l -height 3 -yscrollcommand {.ls set}; ztk::accessible .l -name Fruit
+      foreach f {apple banana cherry damson elder} { .l insert end $f }
+      ttk::scrollbar .ls -command {.l yview}
+      ttk::treeview .t -height 3; ztk::accessible .t -name Files
+      .t insert {} end -id docs -text Docs -open 1; .t insert docs end -id plan -text plan.md
+      ttk::notebook .nb; ttk::frame .nb.a; ttk::frame .nb.b
+      .nb add .nb.a -text General; .nb add .nb.b -text Fonts; ztk::accessible .nb -name Settings
+      button .nb.a.in -text Inside; pack .nb.a.in
+      text .x -width 30 -height 3; .x insert end "one\\ntwo"; ztk::accessible .x -name Notes
+      canvas .cv -width 40 -height 20 -takefocus 1; ztk::accessible .cv -name Chart
+      label .st -text Ready; ztk::accessible .st -role status
+      grid .ok .ck .r1 .r2 .sw -padx 4 -pady 4
+      grid .ln .e .lp .p -padx 4 -pady 4
+      grid .c .sp .vol .bar -padx 4 -pady 4
+      grid .l .ls .t - -padx 4 -pady 4
+      grid .nb - .x - -padx 4 -pady 4
+      grid .cv .st
+    `,
+  });
+  window.app = app;
+  window.tcl = (s) => window.app.eval(s).result;
+  window.at = (path) => [...window.app.tree.querySelectorAll("[data-path]")].find((e) => e.dataset.path === path) ?? null;
+  window.ready = { ok: true, renderer: app.renderer };
+} catch (e) {
+  window.ready = { ok: false, error: String(e?.stack ?? e) };
+}
+</script>

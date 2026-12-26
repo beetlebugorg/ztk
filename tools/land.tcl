@@ -187,7 +187,7 @@ namespace eval land {
         api-index  {{} {sh tests/api-index.sh}}
         api-parity {{} {zig build bindings && zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl check}}
         bindings   {{go cargo} {zig build bindings && zig build libztk && tclsh tests/kitpaths.tcl zig-out/lib && L=$PWD/zig-out/lib && (cd bindings/go && PKG_CONFIG_PATH=$L/pkgconfig go test ./...) && (cd bindings/rust && ZTK_LIB_DIR=$L cargo test -q) && zig build widget-examples && zig-out/bin/ztk --headless --allow file,channels,exec,env tools/widget-langs.tcl -strict}}
-        web        {{node} {zig build wasm && sh tests/web-bundle.sh && sh tests/web-extension.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-recursion.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs && node tests/web-zoom.mjs zig-out/web/ztk.wasm}}
+        web        {{node} {zig build wasm && sh tests/web-bundle.sh && sh tests/web-extension.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-field.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-recursion.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs && node tests/web-zoom.mjs zig-out/web/ztk.wasm}}
         ztcl-package {{} {zig build --fetch && tclsh tools/ztcl-package.tcl}}
         theme-contrast {{} {tclsh tools/theme-contrast.tcl && tclsh tools/guide/written.tcl}}
         package-paths {{} {tclsh tools/package-paths.tcl}}

@@ -39,7 +39,7 @@ ztk::accessible .status -role status
 
 | Subcommand | Description |
 |---|---|
-| `tk accessible set_acc_KEY PATHNAME VALUE` | Sets a text. KEY is `name`, `description`, `role`, `value`, `state`, `action`, or `help`. The name, the description, and the role go to the screen reader. `set_acc_role PATHNAME status` makes a live region, as `-role status`. |
+| `tk accessible set_acc_KEY PATHNAME VALUE` | Sets a text. KEY is `name`, `description`, `role`, `value`, `state`, `action`, or `help`. The name, the description, and the role go to the screen reader. On the web, the value and the help go there too. `set_acc_role PATHNAME status` makes a live region, as `-role status`. |
 | `tk accessible get_acc_KEY PATHNAME` | Gives a text. |
 | `tk accessible add_acc_object PATHNAME` | Checks the path. ztk adds each widget to the tree of the screen reader itself. |
 | `tk accessible emit_focus_change PATHNAME` | Checks the path. ztk tells the screen reader about each change itself. |
@@ -72,7 +72,7 @@ All platforms. On a backend with no screen reader, the texts stay set, and `tk a
 | Windows | The property `LiveSetting` of UI Automation, and a notification event (`UiaRaiseNotificationEvent`, Windows 10 1709 and later). |
 | macOS | An announcement of NSAccessibility (`NSAccessibilityAnnouncementRequestedNotification`) for VoiceOver, with the priority medium or high. |
 | iOS | An announcement of UIAccessibility for VoiceOver; a polite text waits in its queue. |
-| The web | The role `status` or `alert` in the tree of the page, and a region of the page with `aria-live` that gets each text. |
+| The web | The role `status` or `alert` in the [tree of the page](../web.md#screen-readers), and a region of the page with `aria-live` that gets each text. |
 | Android, headless | No screen reader. The role and the politeness show in `ztk::accessible`, and the texts in `ztk::announce`. |
 
 ## Example

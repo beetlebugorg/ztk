@@ -69,6 +69,7 @@ pub const class: widget.Class = .{
     .command = "scrollbar",
     .tk_class = "Scrollbar",
     .role = "scroll bar",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -110,6 +111,20 @@ const show_us: i64 = 900_000;
 
 fn data(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
+}
+
+/// The place of the view in percent, and the widget that the first word
+/// of `-command` names.
+fn access(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    const sb = data(w);
+    const room = 1 - (sb.last - sb.first);
+    d.now = @round(100 * if (room > 0) std.math.clamp(sb.first / room, 0, 1) else 0);
+    d.min = 0;
+    d.max = 100;
+    d.vertical = @import("../a11y.zig").isVertical(w);
+    var words = std.mem.tokenizeAny(u8, options.get(w, "-command").text, " \t\n{}");
+    const first = words.next() orelse return;
+    if (w.app.find(first)) |x| d.controls = x.path;
 }
 
 fn init(w: *Widget) anyerror!void {

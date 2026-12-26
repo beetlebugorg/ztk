@@ -103,10 +103,25 @@ pub const class: widget.Class = .{
     .paint = entry.class.paint,
     .pan = entry.class.pan,
     .cursor = entry.buttonCursor,
+    .access = access,
     .subcommand = subcommand,
     .bad_option_list = "bbox, cget, configure, delete, get, icursor, identify, index, insert, invoke, scan, selection, set, validate, or xview",
     .drag_items = @import("../dragimage.zig").entry,
 };
+
+/// The text as an entry has it, and the number with the range of
+/// `-from` and `-to`. A spinbox with `-values` has no range.
+fn access(w: *Widget, a: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    try entry.access(w, a, d);
+    if (options.get(w, "-values").text.len > 0) return;
+    const from = std.fmt.parseFloat(f64, options.get(w, "-from").text) catch 0;
+    const to = std.fmt.parseFloat(f64, options.get(w, "-to").text) catch 0;
+    if (from < to) {
+        d.min = from;
+        d.max = to;
+    }
+    d.now = std.fmt.parseFloat(f64, std.mem.trim(u8, entry.dataOf(w).edit.text(), " ")) catch null;
+}
 
 fn tracedVar(w: *const Widget) []const u8 {
     return entry.dataOf(w).var_name;

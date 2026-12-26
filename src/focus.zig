@@ -432,19 +432,84 @@ fn predecessor(w: *Widget) *Widget {
     return p;
 }
 
-/// The next widget in the traversal order that accepts the focus.
+/// The next widget of the same toplevel in the traversal order that
+/// accepts the focus. Tab stays in its window, as in Tk (ztk#1227).
 pub fn next(app: *App, w: *Widget) *Widget {
     _ = app;
+    const top = w.toplevel();
     var x = successor(w);
-    while (x != w) : (x = successor(x)) if (accepts(x)) return x;
+    while (x != w) : (x = successor(x)) if (accepts(x) and x.toplevel() == top) return x;
     return w;
 }
 
 pub fn prev(app: *App, w: *Widget) *Widget {
     _ = app;
+    const top = w.toplevel();
     var x = predecessor(w);
-    while (x != w) : (x = predecessor(x)) if (accepts(x)) return x;
+    while (x != w) : (x = predecessor(x)) if (accepts(x) and x.toplevel() == top) return x;
     return w;
+}
+
+/// The script of a tag for Tab, or for Shift-Tab with `back`, or null. A
+/// script of only a comment is none. The virtual events `<<NextWindow>>`
+/// and `<<PrevWindow>>` of the default bindings come first, then the keys
+/// themselves, as a page may bind either.
+fn tabScript(app: *App, tag: []const u8, back: bool) ?[]const u8 {
+    const back_words = [_][]const u8{ "<<PrevWindow>>", "<Shift-Key-Tab>", "<Key-Tab>" };
+    const fwd_words = [_][]const u8{ "<<NextWindow>>", "<Key-Tab>" };
+    const words: []const []const u8 = if (back) &back_words else &fwd_words;
+    for (words) |x| {
+        const p = bind.parsePattern(app.it, x) catch return null;
+        const s = std.mem.trim(u8, app.bindings.get(tag, p) orelse continue, " \t\n");
+        return if (s.len == 0 or (s[0] == '#' and std.mem.indexOfScalar(u8, s, '\n') == null)) null else s;
+    }
+    return null;
+}
+
+/// True when Tab (Shift-Tab with `back`) has no next widget in the main
+/// window, so a page that shows the app moves its own focus on (WCAG
+/// 2.1.2, ztk#1224). False in another toplevel, with a grab or a posted
+/// menu, and for a widget with a binding of its own for the key.
+pub fn leaves(app: *App, back: bool) bool {
+    const root = app.root orelse return true;
+    if (app.grab.widget != null or app.menu_root != null) return false;
+    const w = app.keyTarget() orelse return true;
+    if (w.toplevel() != root) return false;
+    var buf: [4][]const u8 = undefined;
+    var moves = false;
+    app.enter();
+    defer app.leave();
+    for (bind.tagsOf(w, &buf)) |tag| {
+        if (std.mem.eql(u8, tag, "all")) {
+            const s = tabScript(app, tag, back) orelse continue;
+            moves = std.mem.indexOf(u8, s, "focus_move") != null;
+            continue;
+        }
+        // A disabled text types no tab: the key moves the focus.
+        if (w.state.disabled and std.mem.eql(u8, tag, "Text")) continue;
+        // A script that gives the focus to the next widget does the work of
+        // the tag `all`: `bind .t <Tab> {focus [tk_focusNext %W]; break}`.
+        const s = tabScript(app, tag, back) orelse continue;
+        if (std.mem.indexOf(u8, s, "tk_focusNext") == null and std.mem.indexOf(u8, s, "tk_focusPrev") == null) return false;
+        moves = true;
+        break;
+    }
+    if (!moves) return false;
+    var x = if (back) predecessor(w) else successor(w);
+    while (x != root and x != w) : (x = if (back) predecessor(x) else successor(x)) {
+        if (accepts(x) and x.toplevel() == root) return false;
+    }
+    return true;
+}
+
+/// Gives the focus to the first widget of the main window that accepts
+/// it, or to the last one with `back`: Tab of the page came in. A grab or
+/// a posted menu keeps the focus.
+pub fn enter(app: *App, back: bool) void {
+    const root = app.root orelse return;
+    if (app.grab.widget != null or app.menu_root != null) return;
+    const w = if (back) prev(app, root) else next(app, root);
+    if (w != root) set(app, w);
 }
 
 /// Clears the focus of a widget that is deleted. The events of the move

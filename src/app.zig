@@ -725,11 +725,12 @@ pub const App = struct {
     }
 
     /// The function `act` of `setAccessTree`: runs `PATH invoke` for the
-    /// button, the check box, or the radio button with the id `id` in the
-    /// window `w`, as a click does. Another widget with one of these roles
-    /// from `ztk::accessible`, such as a frame, has no `invoke`: it gets
-    /// the click itself. A line of a drawn menu does what a click on it
-    /// does. An error of the script is a background error.
+    /// button, the check box, the radio button, or the switch with the id
+    /// `id`, or posts the menu of a menubutton, in the window `w`, as a
+    /// click does. Another widget with one of these roles from
+    /// `ztk::accessible`, such as a frame, has no `invoke`: it gets the
+    /// click itself. A line of a drawn menu does what a click on it does.
+    /// An error of the script is a background error.
     pub fn accessAct(ctx: *anyopaque, w: *platform_mod.Window, id: u64) bool {
         const app: *App = @ptrCast(@alignCast(ctx));
         const top = app.topOfWindow(w) orelse return false;
@@ -755,12 +756,18 @@ pub const App = struct {
     fn accessPress(app: *App, target: *Widget) ztcl.Error!bool {
         const a11y = @import("a11y.zig");
         if (target.state.disabled) return false;
+        // A menubutton has no `invoke`: its key posts the menu.
+        if (std.mem.endsWith(u8, target.class.command, "menubutton")) {
+            _ = app.it.evalWords(&.{ .{ .str = "::ztk::priv::menubutton" }, .{ .str = "key" }, .{ .str = target.path } }) catch |e| app.backgroundError(e);
+            return true;
+        }
         if (!a11y.pressable(target.class.role)) {
             if (!a11y.pressable(a11y.roleOf(target))) return false;
             app.accessClick(target) catch |e| app.backgroundError(e);
             return true;
         }
-        _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "invoke" } }) catch |e| app.backgroundError(e);
+        const verb = if (std.mem.eql(u8, target.class.role, "switch")) "toggle" else "invoke";
+        _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = verb } }) catch |e| app.backgroundError(e);
         return true;
     }
 

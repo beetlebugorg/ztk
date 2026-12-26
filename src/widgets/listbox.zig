@@ -99,6 +99,7 @@ pub const class: widget.Class = .{
     .command = "listbox",
     .tk_class = "Listbox",
     .role = "listbox",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -292,6 +293,41 @@ fn sync(w: *Widget) void {
     // and in the window. The largest offset is the same.
     const it = itemStyle(w);
     d.vx.setSize(@floatFromInt(maxWidth(w)), @floatFromInt(@max(c.w - it.padding.left - it.padding.right, 0)));
+}
+
+/// The rows in view and the active row.
+fn access(w: *Widget, a: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    sync(w);
+    const b = data(w);
+    const m = mode(w);
+    d.multiselect = m == .multiple or m == .extended;
+    const n = count(w);
+    const rh = rowH(w);
+    const c = content(w);
+    const top: i64 = @intFromFloat(@round(b.vy.pos));
+    const first = std.math.clamp(@divFloor(top, rh), 0, n);
+    const last = std.math.clamp(@divFloor(top + c.h - 1, rh) + 1, first, n);
+    const act = std.math.clamp(b.active, 0, @max(n - 1, 0));
+    if (act < first) try accessRow(w, a, d, act, c, rh, top);
+    var i = first;
+    while (i < last) : (i += 1) try accessRow(w, a, d, i, c, rh, top);
+    if (act >= last and act < n) try accessRow(w, a, d, act, c, rh, top);
+}
+
+fn accessRow(w: *Widget, a: std.mem.Allocator, d: *@import("../a11y.zig").Detail, i: i64, c: geom.Rect, rh: i32, top: i64) !void {
+    const b = data(w);
+    const item = &b.items.items[@intCast(i)];
+    if (i == b.active) d.active = d.items.items.len;
+    const y = std.math.clamp(@as(i64, c.y) + i * rh - top, std.math.minInt(i32), std.math.maxInt(i32));
+    try d.items.append(a, .{
+        .key = try std.fmt.allocPrint(a, "{d}", .{i}),
+        .role = "option",
+        .name = item.text,
+        .rect = .{ .x = c.x, .y = @intCast(y), .w = c.w, .h = rh },
+        .selected = item.sel,
+        .pos = @intCast(i + 1),
+        .size = b.items.items.len,
+    });
 }
 
 fn report(w: *Widget) void {

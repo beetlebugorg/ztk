@@ -123,6 +123,7 @@ const base: widget.Class = .{
     .command = "",
     .tk_class = "",
     .role = "tree",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -1890,6 +1891,73 @@ fn itemBox(w: *Widget, item: *Item, col: ?usize) ?geom.Rect {
     }
     const xoff = num.pxRound(d.vx.pos);
     return .{ .x = r.x - xoff, .y = y, .w = totalWidth(w, cols), .h = rh };
+}
+
+/// The rows in view and the row with the focus. The name of a row has the
+/// text of each column that shows.
+fn access(w: *Widget, a: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    const t = data(w);
+    d.multiselect = selectMode(w) == 2;
+    sync(w);
+    const rs = try rows(w, a);
+    const cols = try shownCols(w, a);
+    const r = rowsRect(w);
+    const rh = @max(rowH(w), 1);
+    const nt = titleRows(w, rs.len);
+    const yoff: i64 = num.pxRound(t.vy.pos);
+    var places: std.AutoHashMapUnmanaged(*const Item, Place) = .empty;
+    for (rs, 0..) |item, k| {
+        const y = @as(i64, r.y) + @as(i64, @intCast(k)) * rh - (if (k < nt) 0 else yoff);
+        const top = if (k < nt) @as(i64, r.y) else @as(i64, r.y) + @as(i64, @intCast(nt)) * rh;
+        const shown = y + rh > top and y < r.y + r.h;
+        if (!shown and item != t.focus) continue;
+        if (item == t.focus) d.active = d.items.items.len;
+        var name: std.ArrayList(u8) = .empty;
+        const vals = w.app.it.list(.{ .str = item.values }) catch &.{};
+        for (cols) |c| {
+            const cell = if (c == 0) item.text else if (c - 1 < vals.len) w.app.it.str(vals[c - 1]) catch "" else "";
+            if (cell.len == 0) continue;
+            if (name.items.len > 0) try name.appendSlice(a, ", ");
+            try name.appendSlice(a, cell);
+        }
+        if (name.items.len == 0) try name.appendSlice(a, item.text);
+        const place = try placeOf(a, &places, item);
+        try d.items.append(a, .{
+            .key = item.id,
+            .role = "treeitem",
+            .name = name.items,
+            .rect = .{ .x = r.x, .y = @intCast(std.math.clamp(y, std.math.minInt(i32), std.math.maxInt(i32))), .w = r.w, .h = rh },
+            .selected = item.sel,
+            .expanded = if (item.children.items.len > 0) item.open else null,
+            .level = @intCast(depth(item) + 1),
+            .pos = place.pos,
+            .size = place.size,
+        });
+    }
+}
+
+/// The place of a row among its siblings that show, from 1, and their
+/// count. The page asks at each frame, so a parent keeps where the last
+/// call stopped: the rows come in their order, and each list of siblings
+/// is read one time.
+const Place = struct { next: usize = 0, pos: usize = 0, size: usize = 0 };
+
+fn placeOf(a: std.mem.Allocator, places: *std.AutoHashMapUnmanaged(*const Item, Place), item: *const Item) !Place {
+    const parent = item.parent orelse return .{};
+    const got = try places.getOrPut(a, parent);
+    const p = got.value_ptr;
+    const kids = parent.children.items;
+    if (!got.found_existing) {
+        p.* = .{};
+        for (kids) |x| p.size += @intFromBool(!x.hidden);
+    }
+    while (p.next < kids.len) {
+        const x = kids[p.next];
+        p.next += 1;
+        p.pos += @intFromBool(!x.hidden);
+        if (x == item) break;
+    }
+    return p.*;
 }
 
 /// Gives false when the item has no row: detached, or under a hidden item.

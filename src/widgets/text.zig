@@ -119,6 +119,7 @@ pub const class: widget.Class = .{
     .clips_children = true,
     .extra_insets = padInsets,
     .role = "text area",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -597,6 +598,73 @@ pub fn int(w: *const Widget, comptime name: []const u8) i32 {
     const v = options.get(w, name).value;
     const x: i64 = if (v == .int) v.int else if (v == .pixels) v.pixels else 0;
     return @intCast(std.math.clamp(x, -(1 << 20), 1 << 20));
+}
+
+/// The most lines and characters of a text that a screen reader gets at
+/// a time.
+const access_lines = 200;
+const access_chars = 32 * 1024;
+
+/// The lines around the insert cursor, or from the top of the view for a
+/// text without the focus. The start moves in steps of half of the part,
+/// so most moves of the cursor keep the part. A part of a long line starts
+/// inside the line, so the insert cursor is always in the part.
+fn access(w: *Widget, a: std.mem.Allocator, out: *@import("../a11y.zig").Detail) anyerror!void {
+    const d = data(w);
+    const b = d.buf;
+    const ins: Pos = b.clamp(if (b.getMark("insert")) |m| m.pos else b.start());
+    const lines = access_lines / 2;
+    const chars = access_chars / 2;
+    const at: Pos = if (w.app.focus.current == w) ins else b.clamp(.{ .line = d.top, .ch = 0 });
+    var from: Pos = .{ .line = b.first + (at.line - b.first -| lines / 2) / lines * lines, .ch = 0 };
+    if (b.charsBetween(from, at) > chars) from = .{ .line = at.line, .ch = (at.ch -| chars / 2) / chars * chars };
+    var text: std.ArrayList(u8) = .empty;
+    var line = from.line;
+    var room: u32 = access_chars;
+    while (line < b.lineCount() and line - from.line < access_lines and room > 0) : (line += 1) {
+        const first = if (line == from.line) from.ch else 0;
+        const n = @min(b.lineChars(line) - first, room);
+        const t = b.lineText(line);
+        try text.appendSlice(a, t[b.byteAt(.{ .line = line, .ch = first })..b.byteAt(.{ .line = line, .ch = first + n })]);
+        room -= n;
+        // The newline after the last line is not part of the text.
+        if (room > 0 and line + 1 < b.lineCount()) {
+            try text.append(a, '\n');
+            room -= 1;
+        }
+    }
+    const len: u64 = access_chars - room;
+    const Off = struct {
+        fn of(bf: *const buffer.Buffer, a0: Pos, p: Pos, n: u64) usize {
+            return if (p.lt(a0)) 0 else @intCast(@min(bf.charsBetween(a0, p), n));
+        }
+    };
+    var t: @import("../a11y.zig").Text = .{ .text = text.items, .caret = Off.of(b, from, ins, len), .from = b.charsBetween(b.start(), from) };
+    t.first = t.caret;
+    t.last = t.caret;
+    if (b.tags.find("sel")) |sel| if (sel.ranges.items.len > 0) {
+        t.first = Off.of(b, from, sel.ranges.items[0].a, len);
+        t.last = Off.of(b, from, sel.ranges.items[sel.ranges.items.len - 1].z, len);
+    };
+    out.text = t;
+    out.readonly = w.state.readonly;
+}
+
+/// The index of the character `n` of the text, as `line.char`, in memory
+/// of `a`.
+pub fn indexOf(w: *Widget, a: std.mem.Allocator, n: u64) ![]const u8 {
+    const b = data(w).buf;
+    const p = b.forward(b.start(), n);
+    return std.fmt.allocPrint(a, "{d}.{d}", .{ p.line - b.first + 1, p.ch });
+}
+
+/// The text from the character `first` to `last`, in memory of `a`.
+pub fn part(w: *Widget, a: std.mem.Allocator, first: u64, last: u64) ![]const u8 {
+    const b = data(w).buf;
+    var out: std.ArrayList(u8) = .empty;
+    const p = b.forward(b.start(), first);
+    try b.get(p, b.forward(p, last - first), &out, a);
+    return out.items;
 }
 
 pub fn disabled(w: *const Widget) bool {
