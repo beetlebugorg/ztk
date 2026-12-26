@@ -20,7 +20,9 @@
 //! runs the loader on the first line of the main script. The modules load
 //! with no capability file, and nothing else of the disk opens up. An APK
 //! has `assets/ext.zip` and `ext=1`, and mounts it the same way. A web
-//! bundle has no extensions yet: the web build has no `ztcl::wasm`.
+//! bundle has no extensions yet: the web build has no `ztcl::wasm`
+//! (ztcl#2379), so the loader would stop there. The page is ready for
+//! them: it runs `ext/load.tcl` of its payload before the main script.
 //!
 //! The program in the bundle is ztk itself. At the start, ztk looks for
 //! `../Resources/ztk.conf` next to its folder when that folder is

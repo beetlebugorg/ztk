@@ -5,7 +5,9 @@
 # writes two apps, and tests/web-bundle.mjs runs them in Node.js with the
 # CPU renderer. The first one draws the same frame as the same script in
 # the plain ztk.wasm; the second one sources a file of its bundle and
-# loads a style sheet of it.
+# loads a style sheet of it; the third one has the loader ext/load.tcl of
+# the extensions of a project, which the mount runs before main.tcl
+# (ztk#2351).
 # Use: tests/web-bundle.sh      (after: zig build, zig build wasm)
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,6 +39,19 @@ mkdir -p "$work/files"
 printf 'set f [open [tk appdata]/x.txt w]; puts $f hi; close $f\nputs "appdata [tk appdata] files [glob -tails -directory [tk appdata] *]"\n' >"$work/files/main.tcl"
 (cd "$work/files" && "$ztk" bundle --target wasm --allow file,channels --runner "$wasm" -o "$work/files.wasm" main.tcl)
 node "$root/tests/web-bundle.mjs" --app "$work/files.wasm" "appdata /appdata files x.txt"
+# An app with the loader of its extensions (ztk#2351): the payload has
+# ext/load.tcl, and the mount runs it before main.tcl, so a variable the
+# loader sets is there when the app reads it. The check runs in the
+# plain ztk.wasm in Node.js, so it needs no browser and no cargo.
+mkdir -p "$work/ext/ext"
+printf 'set ::loaded "the loader ran"\n' >"$work/ext/ext/load.tcl"
+cat >"$work/ext/main.tcl" <<'TCL'
+label .l -text $::loaded
+pack .l
+puts "main sees $::loaded"
+TCL
+(cd "$work/ext" && "$ztk" bundle --target wasm --runner "$wasm" -o "$work/ext.wasm" main.tcl ext/load.tcl)
+node "$root/tests/web-bundle.mjs" --app "$work/ext.wasm" "main sees the loader ran"
 # A module that has an app already is no base.
 if "$ztk" bundle --target wasm --runner "$work/one.wasm" -o "$work/two.wasm" "$work/one.tcl" 2>"$work/err"; then
     echo "FAIL: a bundle as the base"; exit 1
