@@ -685,6 +685,7 @@ test {
     _ = @import("canvas/paints.zig");
     _ = @import("canvas/paintlist.zig");
     _ = @import("canvas/order.zig");
+    _ = @import("canvas/lod.zig");
     _ = @import("path.zig");
     _ = @import("base/easing.zig");
     _ = @import("tests/review.zig");
