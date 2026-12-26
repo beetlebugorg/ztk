@@ -1063,6 +1063,7 @@ fn finish(w: *Widget) void {
     app.bindings.removeTag(w.path);
     @import("grab.zig").dropTooltip(app, w.path);
     @import("attribtable.zig").forget(app, w.path);
+    if (app.widget_gone) |f| f(app, w);
     _ = app.widgets.remove(w.path);
     app.styles.forget(w);
     if (w.parent) |p| {
