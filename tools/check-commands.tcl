@@ -65,7 +65,7 @@ lappend internal ztk::canvas
 set aliases {ztk::flex flex}
 # The commands whose page is an entry of docs/reference (the widget
 # reference), not a page of docs/commands.
-lappend internal ztk::badge ztk::toast ztk::webview
+lappend internal ztk::badge ztk::toast ztk::webview ztk::chart
 # ztk::wasm::wit:: reads the WIT text of `ztk::wasm::run -interface`.
 set internalNs {ztk::priv:: ztk::dialog:: ztk::claude:: ztk::wasm::glue:: ztk::wasm::tk:: ztk::wasm::native:: ztk::wasm::wit::}
 

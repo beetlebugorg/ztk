@@ -822,3 +822,24 @@ test "a11y: a focus that moves during a grab of the keyboard is said at its end"
     try t.expectEqualStrings(".f", try h.eval("focus"));
     try t.expectEqual(start + 1, Ear.said);
 }
+
+test "a11y: a chart is an image with its title and its summary (ztk#2377)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::chart .c -title Tickets -summary "Open tickets, 2 to 6"
+        \\ztk::chart .d
+        \\pack .c .d
+        \\ztk::accessible .d -description Commits
+        \\update
+    );
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    const c = find(nodes.items, "Tickets").?;
+    try t.expectEqualStrings("image", nodes.items[c].role);
+    try t.expectEqualStrings("Open tickets, 2 to 6", nodes.items[c].description);
+    for (nodes.items) |n| if (n.id == a11y.idOf(".d")) try t.expectEqualStrings("Commits", n.description);
+    try t.expectEqual(@as(u32, 27), @import("../platform/atspi.zig").roleNumber("image", false));
+}

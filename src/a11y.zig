@@ -153,6 +153,16 @@ pub fn nameOf(w: *Widget) []const u8 {
     return "";
 }
 
+/// The description of `w`: the text of `ztk::accessible -description`,
+/// else the text of a `-summary` option, as a chart has.
+pub fn descriptionOf(w: *Widget) []const u8 {
+    if (w.a11y) |t| if (t.get(.description).len > 0) return t.get(.description);
+    for (w.class.specs, w.opts) |sp, slot| {
+        if (std.mem.eql(u8, sp.name, "-summary")) return slot.text;
+    }
+    return "";
+}
+
 fn ownName(w: *Widget) []const u8 {
     if (w.a11y) |t| if (t.get(.name).len > 0) return t.get(.name);
     for (w.class.specs, w.opts) |sp, slot| {
@@ -161,6 +171,10 @@ fn ownName(w: *Widget) []const u8 {
     for (w.class.specs, w.opts) |sp, slot| {
         if (std.mem.eql(u8, sp.name, "-label")) return slot.text;
     }
+    // A chart takes its name from its title.
+    if (std.mem.eql(u8, w.class.role, "image")) for (w.class.specs, w.opts) |sp, slot| {
+        if (std.mem.eql(u8, sp.name, "-title")) return slot.text;
+    };
     return "";
 }
 
@@ -455,7 +469,7 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, label
             .id = idFor(w),
             .role = roleOf(w),
             .name = try nameIn(gpa, w, labels),
-            .description = getText(w, .description),
+            .description = descriptionOf(w),
             .rect = .{ .x = x, .y = y, .w = w.geom.w, .h = w.geom.h },
             .parent = parent,
             .disabled = w.state.disabled,
