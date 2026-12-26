@@ -452,6 +452,33 @@ test "shape: a line that starts with Hebrew runs from right to left, with its br
     try t.expectEqual(font.glyph('('), latin.glyphs[2].id);
 }
 
+test "shape: a mark that no face has and that shows nothing takes no room (ztk#2600)" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const f = try fonts.get(.{ .size = 13 }, 1);
+    const plain = shape_mod.measure(&fonts, f, "ab");
+    var missing: usize = 0;
+    // The marks of direction, a zero-width space, a word joiner, a byte
+    // order mark, a filler of Hangul, and a tag.
+    for ([_][]const u8{ "\u{200E}", "\u{200F}", "\u{61C}", "\u{200B}", "\u{202C}", "\u{2060}", "\u{2069}", "\u{FEFF}", "\u{3164}", "\u{E0041}" }) |mark| {
+        if (shape_mod.has(f, try std.unicode.utf8Decode(mark))) continue;
+        missing += 1;
+        var buf: [16]u8 = undefined;
+        const text = try std.fmt.bufPrint(&buf, "a{s}b", .{mark});
+        var r = try shape_mod.shape(t.allocator, f, text);
+        defer r.deinit(t.allocator);
+        try t.expectEqual(@as(usize, 2), r.glyphs.len);
+        try t.expectEqual(plain, shape_mod.measure(&fonts, f, text));
+        // The caret before the mark and after it is at one place.
+        try t.expectEqual(r.caretX(text, 1), r.caretX(text, 1 + mark.len));
+        try t.expectEqual(@as(i32, 0), shape_mod.measure(&fonts, f, mark));
+    }
+    try t.expect(missing > 0);
+    // Another character that no face has keeps its box.
+    try t.expect(!shape_mod.has(f, 0x10FFFD));
+    try t.expect(shape_mod.measure(&fonts, f, "a\u{10FFFD}b") > plain);
+}
+
 test "shape: a two byte character is one glyph with cluster 0" {
     var fonts = try font_mod.Fonts.init(t.allocator);
     defer fonts.deinit();
