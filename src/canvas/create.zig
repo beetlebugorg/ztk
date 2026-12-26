@@ -743,7 +743,16 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     var files: BitmapFiles = .{};
     try files.add(w, it, t, argv[end..]);
     if (files.read(w, it) and !w.alive()) return .{ .int = id };
-    const st = try styles_mod.Table.draft(gpa, t, w.app.scaling, null);
+    return addGeometry(w, it, id, t, cs.items, &segs, argv[end..], null);
+}
+
+/// The common part of create and bulk import. On transfer the segment
+/// slice is cleared, so that the caller may free it on every return path.
+pub fn addGeometry(w: *Widget, it: *ztcl.Interp, id: u32, t: items.Type, cs: []const f64, segs: *[]pathdata.Seg, opts: []const Value, shared: ?*styles_mod.Style) ztcl.Error!Value {
+    const gpa = w.app.gpa;
+    const d = dataOf(w);
+    const st = shared orelse try styles_mod.Table.draft(gpa, t, w.app.scaling, null);
+    if (shared != null) st.refs += 1;
     const item = d.store.add(gpa, .{ .id = id, .type = t, .style = st }) catch |e| {
         d.styles.release(gpa, st);
         return e;
@@ -765,19 +774,19 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         e.* = .{ .gpa = gpa };
         item.extra = e;
         if (t == .path) {
-            e.segs = segs;
-            segs = &.{};
+            e.segs = segs.*;
+            segs.* = &.{};
         }
     }
-    item.setCoordSlice(try d.coords.alloc(gpa, cs.items.len));
-    @memcpy(item.coords(), cs.items);
+    item.setCoordSlice(try d.coords.alloc(gpa, cs.len));
+    @memcpy(item.coords(), cs);
     try keepChord(w, it, item);
     orderCorners(item);
     errdefer _ = d.arc_chords.remove(item.id);
-    // The style stays private until `configureItem` sets the options, and
-    // its `reparse` then shares it.
-    parseStyle(w, item.style);
-    try configureItem(w, it, item, argv[end..]);
+    // The group may already have parsed this style. configureItem makes
+    // a private copy on a change of the text or the transform.
+    if (shared == null) parseStyle(w, item.style);
+    try configureItem(w, it, item, opts);
     try d.order.append(gpa, item);
     errdefer d.order.remove(gpa, item);
     try @import("layers.zig").placeNew(w, item);

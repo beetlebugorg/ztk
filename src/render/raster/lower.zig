@@ -26,6 +26,7 @@ const byte = raster.byte;
 /// The primitives of one quad.
 pub const Out = struct {
     buf: [12]Prim = undefined,
+    groups: ?*const @import("triangle_index.zig").Groups = null,
     n: usize = 0,
     /// The memory of the masks that the lowering makes.
     mem: []u8 = &.{},
@@ -327,6 +328,10 @@ pub fn fillWhole(comptime alpha: bool, q: *const Quad, img: raster.Image, r: [4]
     const y1 = @min(b[3], r[3]);
     if (x1 <= x0 or y1 <= y0) return true;
     const c = rgb(q.fill);
+    if (fa == 255) {
+        prim.fillOpaque(.{ .pixels = img.pixels, .width = img.width, .height = img.height }, .{ c[0], c[1], c[2], 255 }, x0, y0, x1, y1);
+        return true;
+    }
     const stride = @as(usize, img.width) * 4;
     var y: usize = @intCast(y0);
     while (y < y1) : (y += 1) {
@@ -564,7 +569,7 @@ fn mesh(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) bool 
     const bw: usize = @intCast(b[2] - b[0]);
     const whole = out.bytes(bw * @as(usize, @intCast(b[3] - b[1]))) orelse return false;
     // Only the box of the pixels that the mesh covers is a primitive.
-    const c = raster.meshCoverage(q, pages, b, whole) orelse return true;
+    const c = raster.meshCoverageGrouped(q, pages, b, whole, out.groups) orelse return true;
     const m = whole[@as(usize, @intCast(c[1] - b[1])) * bw + @as(usize, @intCast(c[0] - b[0])) ..];
     const cw: usize = @intCast(c[2] - c[0]);
     const ch: usize = @intCast(c[3] - c[1]);

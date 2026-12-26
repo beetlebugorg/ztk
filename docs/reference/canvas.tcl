@@ -641,15 +641,21 @@ command canvas {
     subcommand bulk {
         synopsis {PATHNAME bulk create TYPE COORDS ?-stride N? ?OPTION VALUE ...?}
         synopsis {PATHNAME bulk configure IDS ?OPTION LIST ...?}
-        summary {Makes or configures many items with one command.}
+        synopsis {PATHNAME bulk pack ?TAGORID?}
+        synopsis {PATHNAME bulk import DATA ?-at {X Y}? ?-tags TAGLIST?}
+        summary {Creates, changes or copies a group of items.}
         description {
             `bulk create` makes one item of TYPE for each N numbers of the list COORDS, each with the same options, and gives the ids of the first and the last item. N is 4 by default, 6 for a polygon, and 2 for a text, an image, a bitmap, a window, and a picture. The items share one parsed style and one tag set, so 100,000 rectangles take about one tenth of the time of 100,000 `create` commands. A `path` item takes its own path data, so `bulk create` does not make one. The options are checked once, on the first item.
 
             `bulk configure` gives item K of the list IDS the value K of each LIST. Each list has one value for each id. Each id is checked first, so a bad id changes no item.
 
-            With `changes on`, each item counts as a `create` or a `config` change.
+            `bulk pack` writes the matching items in drawing order to a byte array. The default is `all`. It accepts lines, paths, polygons, rectangles, ovals and text. Each item keeps its coordinates, tags, text, transform and supported style options. An unsupported item or option gives an error. Save the bytes on a binary channel.
+
+            `bulk import` reads the bytes and creates editable items with new ids in the current layer. `-at {X Y}` moves the group by X and Y in canvas units. `-tags TAGLIST` adds the tags to every item. Pack one layer at a time to keep layers separate. Bindings, layers and the view belong to the canvas and stay out of the bytes. If an item fails to load, the import removes the items it created.
+
+            With `changes on`, each new item counts as a `create` change and each configured item as a `config` change.
         }
-        returns {`bulk create`: the first and the last id. `bulk configure`: an empty string.}
+        returns {`bulk pack` gives bytes in the ZCV1 format. `bulk create` and `bulk import` give the first and last id, or an empty string for an empty group. `bulk configure` gives an empty string.}
         see {{canvas create} {canvas itemconfigure}}
         example {
             canvas .bk
@@ -661,6 +667,13 @@ command canvas {
             .bk2 bulk configure {1 2} -text {first second}
             list [.bk2 itemcget 1 -text] [.bk2 itemcget 2 -text]
         } {first second}
+        example {
+            canvas .marks
+            .marks create oval -3 -3 3 3 -fill red -tags buoy
+            set symbol [.marks bulk pack buoy]
+            .marks bulk import $symbol -at {40 60} -tags harbor
+            list [.marks find withtag buoy] [.marks find withtag harbor]
+        } {{1 2} 2}
         error {canvas .bk3; .bk3 bulk create line {0 0 5 5 1}} {5 coordinates are not a whole count of items of 4} {NONE}
         error {canvas .bk4; .bk4 create line 0 0 1 1; .bk4 bulk configure {1} -fill {red blue}} {the list of "-fill" has 2 values for 1 items} {NONE}
         option -stride {

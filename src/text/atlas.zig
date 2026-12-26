@@ -96,6 +96,9 @@ pub const Atlas = struct {
     map: std.AutoHashMapUnmanaged(Key, AtlasGlyph) = .empty,
     /// The images of `getOutline`, on the same page.
     outlines: std.AutoHashMapUnmanaged(OutlineKey, AtlasGlyph) = .empty,
+    /// The coverage of repeated canvas shapes, in the glyph page.
+    sprites: std.AutoHashMapUnmanaged(struct { owner: u32, id: u64 }, AtlasGlyph) = .empty,
+    sprite_area: u32 = 0,
     shelf_y: u32 = 1,
     shelf_h: u32 = 0,
     cursor_x: u32 = 1,
@@ -163,6 +166,7 @@ pub const Atlas = struct {
     pub fn deinit(a: *Atlas) void {
         a.map.deinit(a.gpa);
         a.outlines.deinit(a.gpa);
+        a.sprites.deinit(a.gpa);
         a.pending.deinit(a.gpa);
         a.shelves.deinit(a.gpa);
         a.gpa.free(a.pixels);
@@ -365,6 +369,29 @@ pub const Atlas = struct {
         return entry;
     }
 
+    /// Finds the single-channel image of a small canvas mesh. The caller
+    /// supplies the color, just as for a glyph.
+    pub fn spriteAt(a: *Atlas, id: u64) ?[4]f32 {
+        const entry = a.sprites.get(.{ .owner = a.owner, .id = id }) orelse return null;
+        return a.touch(entry).uv;
+    }
+
+    /// Sprite placement is optional. Never evict a glyph or restart the
+    /// page for a sprite. Bound both the area and the number of entries
+    /// between page resets, leaving most of the page for letters.
+    pub fn sprite(a: *Atlas, id: u64, width: u32, height: u32, mask: []u8) !?[4]f32 {
+        if (a.spriteAt(id)) |uv| return uv;
+        if (width == 0 or height == 0 or width > 64 or height > 64 or mask.len != width * height) return null;
+        const area = (width + 1) * (height + 1);
+        if (a.sprites.count() >= 512 or a.sprite_area + area > page_size * page_size / 8) return null;
+        const row = if (a.cursor_x + width + 1 <= page_size) a.shelf_y else a.shelf_y + a.shelf_h + 1;
+        if (row + height + 1 > 3 * page_size / 4) return null;
+        const entry = try a.place(.{ .width = width, .height = height, .left = 0, .top = 0, .pixels = mask });
+        try a.sprites.put(a.gpa, .{ .owner = a.owner, .id = id }, entry);
+        a.sprite_area += area;
+        return entry.uv;
+    }
+
     /// Puts the image of a glyph in the page under `key`.
     fn put(a: *Atlas, key: Key, bm: raster.Bitmap) !AtlasGlyph {
         const entry = try a.place(bm);
@@ -485,7 +512,7 @@ pub const Atlas = struct {
         const sh = &a.shelves.items[i];
         const y0: f32 = @floatFromInt(sh.y);
         const y1: f32 = @floatFromInt(sh.y + sh.h);
-        inline for (.{ &a.map, &a.outlines }) |m| {
+        inline for (.{ &a.map, &a.outlines, &a.sprites }) |m| {
             var it = m.iterator();
             while (it.next()) |kv| {
                 const v = kv.value_ptr.uv;
@@ -509,6 +536,8 @@ pub const Atlas = struct {
         a.shelves.clearRetainingCapacity();
         a.map.clearRetainingCapacity();
         a.outlines.clearRetainingCapacity();
+        a.sprites.clearRetainingCapacity();
+        a.sprite_area = 0;
         a.pending.clearRetainingCapacity();
         a.shelf_y = 1;
         a.shelf_h = 0;
@@ -1033,4 +1062,49 @@ test "zeroRows zeroes only the rows up to the mark, once" {
     zeroRows(&px, &z, 99, 8);
     try std.testing.expectEqual(@as(u32, 4), z);
     try std.testing.expect(std.mem.allEqual(u8, px[16..], 0));
+}
+
+test "atlas: sprite masks belong to one owner and expire with the shelf" {
+    const t = std.testing;
+    var a = Atlas.init(t.allocator);
+    defer a.deinit();
+    a.beginPaint();
+    var mask = [_]u8{ 0, 1, 2, 255 };
+    try t.expect(try a.sprite(5, 3, 2, &mask) == null);
+    try t.expect(try a.sprite(5, 0, 2, &mask) == null);
+    const before = a.generation;
+    const first = (try a.sprite(5, 2, 2, &mask)).?;
+    try t.expect(a.generation != before);
+    const generation = a.generation;
+    try t.expectEqual(first, (try a.sprite(5, 2, 2, &mask)).?);
+    try t.expectEqual(generation, a.generation);
+    a.owner = 17;
+    try t.expect(a.spriteAt(5) == null);
+    const second = (try a.sprite(5, 2, 2, &mask)).?;
+    try t.expect(second[0] != first[0]);
+    const epoch = a.epoch();
+    try a.evict(0);
+    try t.expect(a.spriteAt(5) == null);
+    a.owner = 0;
+    try t.expect(a.spriteAt(5) == null);
+    try t.expect(a.epoch() != epoch);
+    a.empty();
+    try t.expectEqual(@as(u32, 0), a.sprite_area);
+}
+
+test "atlas: filling the sprite budget leaves room for letters" {
+    const t = std.testing;
+    var a = Atlas.init(t.allocator);
+    defer a.deinit();
+    a.beginPaint();
+    var mask: [4096]u8 = @splat(255);
+    const epoch = a.epoch();
+    const budget = Atlas.page_size * Atlas.page_size / 8;
+    const n = budget / (65 * 65);
+    for (0..n) |i| try t.expect(try a.sprite(i, 64, 64, &mask) != null);
+    try t.expect(try a.sprite(n, 64, 64, &mask) == null);
+    _ = try putSquare(&a, 1, 64, &mask);
+    try t.expectEqual(epoch, a.epoch());
+    try t.expect(a.spriteAt(0) != null);
+    try t.expect(a.map.contains(squareKey(1)));
 }

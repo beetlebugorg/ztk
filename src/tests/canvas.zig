@@ -2025,6 +2025,19 @@ test "canvas: the spatial index gives the results of the scan" {
     }
     const d = @import("../canvas/canvas.zig").dataOf(h.app.find(".c").?);
     try t.expect(d.spatial.active);
+    // A move or scale of most of the items retires the tree. The next
+    // search must rebuild it with the new bounds, even after a small edit.
+    for ([_][]const u8{ ".c move all -91 37", ".c scale all 81 58 0.6 1.1" }) |edit| {
+        _ = try h.eval(edit);
+        try t.expect(!d.spatial.active);
+        _ = try h.eval(".c move 1 7 -2");
+        const indexed = try t.allocator.dupe(u8, try h.eval("queries"));
+        defer t.allocator.free(indexed);
+        try t.expect(d.spatial.active);
+        search.force_scan = true;
+        try t.expectEqualStrings(try h.eval("queries"), indexed);
+        search.force_scan = false;
+    }
 }
 
 // `-transform` and `CANVAS transform` (ztk#1241).
@@ -2885,8 +2898,60 @@ test "canvas: bulk create shares one style and one tag set, and bulk configure g
         .{ ".c bulk create line {0 0 5 5 1}", "5 coordinates are not a whole count of items of 4" },
         .{ ".c bulk create path {M0 0 L1 1}", "bulk create does not make path items" },
         .{ ".c bulk configure {1 99} -fill {red red}", "no item with the id \"99\"" },
-        .{ ".c bulk nothing", "bad option \"nothing\": must be create or configure" },
+        .{ ".c bulk nothing", "bad option \"nothing\": must be create, configure, pack, or import" },
     });
+}
+
+test "canvas: bulk pack preserves groups, drawing order and independent edits" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .a
+        \\canvas .b
+        \\.a create path {M0 0 L8 2 Q9 4 4 7 C3 9 2 8 1 6 A1 2 90 0 1 0 0 Z} -fill #abcdef -outline red -width 1.25 -fillrule evenodd -tags {group {top part}}
+        \\.a create line 0.3 -1.6 5.5 8.2 -width 0.75 -tags group
+        \\.a create text 4 5 -text {Bøde [inert] ⚓} -anchor w -font {Helvetica 9} -tags group
+        \\.a create rectangle 3 5 6 7 -tags group
+        \\.a create oval 1 2 4 5 -transform {1 0 0 1 2 3} -tags group
+        \\.a create polygon 3 4 6 7 8 3 -tags group
+        \\.a create image 0 0
+        \\set p [.a bulk pack group]
+        \\.b layer create marks
+        \\.b changes on
+        \\.b history on
+    );
+    try t.expectEqualStrings("1 6", try h.eval(".b bulk import $p"));
+    try t.expectEqualStrings("6 1 marks 1", try h.eval("list [llength [.b changes get]] [expr {[.b bulk pack] eq $p}] [.b layer of 2] [expr {[.b itemcget 3 -text] eq [.a itemcget 3 -text]}]"));
+    try t.expectEqualStrings("7 12", try h.eval(".b history mark first; .b bulk import $p -at {10 -4} -tags {new {east end}}"));
+    try t.expectEqualStrings("{group {top part} new {east end}} {14.0 1.0} {1 0 0 1 12 -1}", try h.eval("list [.b gettags 7] [.b coords 9] [.b itemcget 11 -transform]"));
+    try t.expectEqualStrings("1 2 3 4 5 6", try h.eval(".b history mark second; .b history undo; .b find all"));
+    try t.expectEqualStrings("7 8 9 10 11 12", try h.eval(".b history redo; .b find withtag new"));
+    try t.expectEqualStrings("{#abcdef} 1", try h.eval(".b itemconfigure 7 -fill blue -d {M0 0 L1 1}; list [.b itemcget 1 -fill] [expr {[.b itemcget 1 -d] eq [.a itemcget 1 -d]}]"));
+    try t.expectEqualStrings("0 12", try h.eval("list [llength [.b bulk import [.a bulk pack missing]]] [llength [.b find all]]"));
+    try expectErrors(&h, &.{
+        .{ ".a bulk pack", "cannot pack canvas item 7 of type image" },
+        .{ ".b bulk import bad", "invalid ZCV1 canvas data" },
+        .{ ".b bulk import $p -at {1}", "expected two coordinates for -at" },
+    });
+}
+
+test "canvas: bulk import rolls back invalid colors and rejects incomplete packets" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .a
+        \\canvas .b
+        \\.a create line 0 0 1 2 -tags road
+        \\.a create rectangle 1 2 3 4 -fill red
+        \\.b create text 1 2 -text before
+        \\.b history on
+        \\.b changes on
+        \\set p [.a bulk pack]
+        \\set bad [string map {red xyz} $p]
+    );
+    try t.expectEqualStrings("1 1 1 {} {} 2", try h.eval("list [catch {.b bulk import $bad}] [catch {.b bulk import [string range $p 0 end-1]}] [.b find all] [.b find withtag road] [.b changes get] [.b create line 0 0 1 1]"));
 }
 
 test "canvas: history undoes and redoes steps, and a deleted item keeps its id" {
@@ -5075,4 +5140,169 @@ test "canvas: an artboard follows the zoom and the scroll of the view (ztk#1267)
     // in the paint that the canvas keeps for the next scroll.
     try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -10 -10 1; set pts {7 7 12 12 27 27 32 32}; " ++ look));
     try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -4 -4 1; set pts {3 3 8 8 23 23 28 28}; " ++ look));
+}
+
+fn canvasMeshVertices(sc: *const scene.Scene) !usize {
+    const gpu = @import("../render/meshgpu.zig");
+    var vertices: std.ArrayList(gpu.Vert) = .empty;
+    defer vertices.deinit(t.allocator);
+    for (sc.quads.items, 0..) |*q, index| {
+        if (q.kind == @backingInt(scene.Kind.mesh)) try gpu.append(t.allocator, sc, q, @intCast(index), &vertices);
+    }
+    return vertices.items.len;
+}
+
+test "canvas: sprites share coverage, survive pans and keep the original vectors for zoom" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    const sprites = @import("../canvas/sprites.zig");
+    sprites.force_mesh = true;
+    defer sprites.force_mesh = false;
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\canvas .c -width 400 -height 300 -highlightthickness 0 -background #e3f3fd -scrollregion {0 0 2000 2000} -xscrollincrement 1
+        \\pack .c -fill both -expand 1
+        \\canvas .source
+        \\.source create path {M0 0 L12 0 L10 12 L0 12 Z} -fill #157f7f -outline navy -width 1 -tags flag
+        \\set icon [.source bulk pack]
+        \\.c layer create marks
+        \\for {set i 0} {$i < 24} {incr i} {
+        \\    .c bulk import $icon -at [list [expr {20+24*($i%12)}] [expr {20+24*($i/12)}]] -tags m$i
+        \\}
+        \\.c itemconfigure m1 -fill #d23e37
+        \\update
+    );
+    const w = h.app.find(".c").?;
+    const d = cv.dataOf(w);
+    const before_vertices = try canvasMeshVertices(h.app.lastScene());
+    try t.expect(before_vertices > 0);
+    const baseline = try canvasCopy(&h, t.allocator);
+    defer t.allocator.free(baseline);
+    try t.expect(h.app.lastScene().mesh_idx.items.len > 0);
+    sprites.force_mesh = false;
+    cv.scrolled(w);
+    _ = try h.eval("update");
+    try t.expect(d.retained.valid);
+    try t.expect(d.retained.sprites.slots.items.len >= 12);
+    try t.expect(try canvasMeshVertices(h.app.lastScene()) < before_vertices);
+    try t.expect(h.app.atlas.sprites.count() < d.retained.sprites.slots.items.len);
+    try t.expectEqual(@as(usize, 0), differ(h.head.image(h.win).?.pixels, baseline, 0));
+    const hits = d.retained.hits;
+    const before = h.app.atlas.generation;
+    _ = try h.eval(".c xview scroll 20 units; update; .c xview scroll -20 units; update");
+    try t.expect(d.retained.hits >= hits + 2);
+    try t.expectEqual(before, h.app.atlas.generation);
+    try t.expectEqual(@as(usize, 0), differ(h.head.image(h.win).?.pixels, baseline, 0));
+    _ = try h.eval(".c view zoom 1.1 200 150");
+    d.zoom_us = std.math.maxInt(i64) / 2;
+    _ = try h.eval("update");
+    try t.expect(d.retained.scaled > 0);
+    try t.expect(h.app.lastScene().mesh_idx.items.len > 0);
+    _ = try h.eval(".c view zoom [expr {1.0/1.1}] 200 150; .c move m1 0.5 3; .c itemconfigure m3 -fill orange; .c delete m11; update");
+    try t.expectEqualStrings("23 orange", try h.eval("list [llength [.c find withtag flag]] [.c itemcget m3 -fill]"));
+    const edited = try canvasCopy(&h, t.allocator);
+    defer t.allocator.free(edited);
+    sprites.force_mesh = true;
+    d.retained.valid = false;
+    cv.scrolled(w);
+    _ = try h.eval("update");
+    try t.expectEqual(@as(usize, 0), differ(h.head.image(h.win).?.pixels, edited, 0));
+}
+
+test "canvas: bulk pack shares only the common options of an item" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .a
+        \\canvas .b
+        \\.a create text 0 0 -fill red -font {Helvetica 9} -text one -tags {a b}
+        \\.a create text 1 0 -fill red -font {Helvetica 9} -text two -tags {b c}
+        \\.a create text 2 0 -fill red -font {Helvetica 9}
+        \\.a create text 3 0 -fill red -font {Helvetica 9} -text four
+        \\foreach pos {12 34 56} {
+        \\    .a create path {M0 0 L1 1 L1 3 Z} -fill navy -tags p$pos -transform [list 1 0 0 1 $pos 0]
+        \\}
+        \\.a create path {M0 0 L1 1 L1 3 Z} -fill navy
+        \\.a create path {M0 0 L1 1 L1 3 Z} -fill navy -tags last
+        \\set bin [.a bulk pack]
+        \\.b bulk import $bin
+    );
+    try t.expectEqualStrings("1", try h.eval("expr {[.b bulk pack] eq $bin}"));
+    try t.expectEqualStrings("one two {} four", try h.eval("lmap i {1 2 3 4} {.b itemcget $i -text}"));
+    try t.expectEqualStrings("{1 0 0 1 12 0} {1 0 0 1 34 0} {1 0 0 1 56 0} {} {}", try h.eval("lmap i {5 6 7 8 9} {.b itemcget $i -transform}"));
+    try t.expectEqualStrings("a {b c} navy", try h.eval(".b dtag 1 b; .b itemconfigure 8 -fill red; list [.b gettags 1] [.b gettags 2] [.b itemcget last -fill]"));
+}
+
+test "canvas: sprites keep tile edge precision on a pan" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    const sprites = @import("../canvas/sprites.zig");
+    defer sprites.force_mesh = false;
+    _ = try h.eval(
+        \\wm geometry . 900x96
+        \\canvas .c -width 900 -height 96 -highlightthickness 0 -background #cdebf3 -scrollregion {0 0 1800 192} -xscrollincrement 1
+        \\pack .c -expand 1 -fill both
+        \\for {set i 0} {$i<44} {incr i} {
+        \\    set x [expr {20*$i+10.125}]
+        \\.c create path {M 0 -4 L 0 4 M -4 0 L 4 0 M -2.6 -2.6 L 2.6 2.6 M -2.6 2.6 L 2.6 -2.6} -outline #345361 -width 1.25 -capstyle round -miterlimit 4 -transform [list 1 0 0 1 $x 10.125]
+        \\}
+        \\update
+        \\.c xview scroll 7 units
+        \\update
+    );
+    const w = h.app.find(".c").?;
+    const d = cv.dataOf(w);
+    try t.expect(d.retained.valid);
+    try t.expect(d.retained.sprites.slots.items.len > 0);
+    for (0..22) |_| {
+        _ = try h.eval(".c xview scroll 3 units;update");
+        const copy = try canvasCopy(&h, t.allocator);
+        defer t.allocator.free(copy);
+        const original = d.retained.origin;
+        sprites.force_mesh = true;
+        cv.scrolled(w);
+        _ = try h.eval("update");
+        try t.expectEqual(original, d.retained.origin);
+        try t.expectEqual(@as(usize, 0), differ(h.head.image(h.win).?.pixels, copy, 0));
+        sprites.force_mesh = false;
+        cv.scrolled(w);
+        _ = try h.eval("update");
+    }
+}
+
+test "canvas: a layer of repeated solid paths sends quads only" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 600x400
+        \\canvas .c -width 600 -height 400 -highlightthickness 0 -scrollregion {0 0 1600 900} -xscrollincrement 1
+        \\pack .c
+        \\for {set j 0} {$j<6} {incr j} {
+        \\    for {set i 0} {$i<10} {incr i} {
+        \\        .c create path {M0 0H8V8H0Z} -fill #d93b45 -outline {} -transform [list 1 0 0 1 [expr {276+20*$i}] [expr {140+16*$j}]]
+        \\    }
+        \\}
+        \\update
+    );
+    const w = h.app.find(".c").?;
+    const d = @import("../canvas/canvas.zig").dataOf(w);
+    try t.expect(d.retained.sprites.all);
+    try t.expectEqual(@as(usize, 60), d.retained.sprites.slots.items.len);
+    try t.expectEqual(@as(usize, 1), h.app.atlas.sprites.count());
+    try t.expectEqual(@as(usize, 0), try canvasMeshVertices(h.app.lastScene()));
+    // The first paint makes no copy. The first pan retains a wider
+    // region and the next replays it without sending any vertices.
+    _ = try h.eval(".c xview scroll 5 units; update");
+    try t.expect(d.retained.valid);
+    try t.expect(d.retained.idx.items.len > 0);
+    const hits = d.retained.hits;
+    _ = try h.eval(".c xview scroll 5 units; update");
+    try t.expect(d.retained.hits > hits);
+    try t.expectEqual(@as(usize, 0), try canvasMeshVertices(h.app.lastScene()));
 }

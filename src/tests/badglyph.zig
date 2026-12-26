@@ -114,7 +114,7 @@ test "a glyph with a bad outline draws nothing, and the rest of the frame draws 
     try t.expectEqual(@as(usize, 0), small.map.count());
 
     // Level text of a label, and turned text of a canvas.
-    var h: testing_h.Harness = undefined;
+    var h: testing_h.Harness = .unset;
     try begin(&h, d);
     defer h.deinit();
     _ = try h.eval("label .l -font {Bad 20} -text BBB; canvas .c -width 200 -height 100; .c create text 60 50 -font {Bad 20} -text BB -angle 30; pack .l .c; update");
@@ -131,7 +131,7 @@ test "a glyph with a bad color image draws nothing, and is decoded one time (ztk
     for ([_][]const u8{ good, good[0..40] }, [_]usize{ 1, 0 }) |file, images| {
         const d = try withImage(file);
         defer t.allocator.free(d);
-        var h: testing_h.Harness = undefined;
+        var h: testing_h.Harness = .unset;
         try begin(&h, d);
         defer h.deinit();
         const before = h.app.atlas.images.map.count();

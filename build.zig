@@ -282,7 +282,7 @@ fn ndkIncludes(b: *std.Build, t: std.Target) ?[2][]const u8 {
 /// `cext`: the ztcl of the module has the C API of Tcl (libztk).
 /// `tcl_api`: the Tcl C API level of the ztcl of libztk (`-Dtcl-api` of
 /// ztcl, ztk#883).
-const Config = struct { backends: []const u8, vulkan: bool, test_filters: []const []const u8 = &.{}, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
+const Config = struct { backends: []const u8, vulkan: bool, test_fast: bool = false, test_filters: []const []const u8 = &.{}, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
 
 /// The full GUI backend of each platform: Wayland, X11, and the direct
 /// backend with Vulkan on Linux, AppKit with Metal on macOS, and Win32
@@ -486,8 +486,9 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
 
     // Android links bionic of the NDK, and its binaries link with LLVM and LLD (`androidLink`).
     const libc_on = vulkan_on or appkit_on or uikit_on or target.result.abi.isAndroid();
-    // The self-hosted backend covers x86-64 Linux. Each other target uses LLVM.
-    const use_llvm = libc_on or !is_linux or target.result.cpu.arch != .x86_64;
+    // Keep fast debug builds on x86-64 Linux. The raster shaders use
+    // vector operations that need LLVM for the optimized pixel loops.
+    const use_llvm = (optimize != .debug and !cfg.test_fast) or libc_on or !is_linux or target.result.cpu.arch != .x86_64;
     return .{
         .ztcl = ztcl,
         .ztk = ztk,
@@ -1523,7 +1524,7 @@ pub fn build(b: *std.Build) void {
     // other files do not compile. `-Dtest-fast` has a ztk module of its
     // own with no Vulkan: the program needs libc for Vulkan, and LLVM for
     // libc.
-    const test_ztk = if (test_fast or (target.result.os.tag == .macos and !test_stacks)) addZtk(b, target, optimize, .{ .backends = backends, .vulkan = vulkan_on and !test_fast, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_filters = filter orelse &.{} }, shaders, false) else main_ztk;
+    const test_ztk = if (test_fast or (target.result.os.tag == .macos and !test_stacks)) addZtk(b, target, optimize, .{ .backends = backends, .vulkan = vulkan_on and !test_fast, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_fast = test_fast, .test_filters = filter orelse &.{} }, shaders, false) else main_ztk;
     // On macOS the allocator of the tests walks the call stack of each
     // allocation with the DWARF data of the program, and that is most of the
     // time: 12 minutes in place of 3. With no debug data it keeps no stack,

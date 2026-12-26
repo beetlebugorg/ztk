@@ -354,6 +354,33 @@ const CpuBus = struct {
     }
 };
 
+/// Sets each pixel of ROW (4 bytes for each pixel) to PX, 8 pixels at a
+/// time. A `@memset` of [4]u8 values compiles to a store of each byte.
+pub fn fillPixels(row: []u8, px: [4]u8) void {
+    const V = @Vector(8, u32);
+    const v: u32 = @bitCast(px);
+    const sv: V = @splat(v);
+    const n = row.len / 4;
+    var i: usize = 0;
+    while (i + 8 <= n) : (i += 8) {
+        const dst: *align(1) V = @ptrCast(row[i * 4 ..][0..32]);
+        dst.* = sv;
+    }
+    while (i < n) : (i += 1) {
+        const dst: *align(1) u32 = @ptrCast(row[i * 4 ..][0..4]);
+        dst.* = v;
+    }
+}
+
+/// Each source channel replaces the destination when the weight is 255.
+pub fn fillOpaque(t: Target, color: [4]u8, x0: i32, y0: i32, x1: i32, y1: i32) void {
+    const stride = @as(usize, t.width) * 4;
+    const start = @as(usize, @intCast(x0)) * 4;
+    const end = @as(usize, @intCast(x1)) * 4;
+    var y: usize = @intCast(y0);
+    while (y < y1) : (y += 1) fillPixels(t.pixels[y * stride ..][start..end], color);
+}
+
 /// Runs the primitive P over the pixels of its rectangle in REGION, with
 /// the functions that the shader compiler writes from the QPU shaders:
 /// the same source and the same bits as the QPU. ALPHA for a target with
@@ -364,6 +391,10 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
     const x1: i32 = @min(@min(p.x1, region[2]), @as(i32, @intCast(t.width)));
     const y1: i32 = @min(@min(p.y1, region[3]), @as(i32, @intCast(t.height)));
     if (x1 <= x0 or y1 <= y0 or p.a == 0) return;
+    if (p.kind == .fill and p.a == 255) {
+        fillOpaque(t, .{ p.color[0], p.color[1], p.color[2], 255 }, x0, y0, x1, y1);
+        return;
+    }
     const bus: CpuBus = .{ .t = p.t_addr, .m = p.m_addr };
     var u: [max_uniforms]u32 = undefined;
     const nu = uniforms(p, bus, .{ 0, 8, 16, 24 }, @intFromBool(alpha), &u);

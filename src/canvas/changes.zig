@@ -237,7 +237,7 @@ pub fn around(
         };
         const r = try recorded(w, it, argv, hist_ids.items, inner);
         if (!w.alive()) return r;
-        if (std.mem.eql(u8, what, "create")) {
+        if (std.mem.eql(u8, what, "create") or std.mem.eql(u8, what, "import")) {
             if (r) |v| {
                 const ends = try it.list(v);
                 if (ends.len != 2) return r;

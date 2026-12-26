@@ -183,7 +183,9 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const sx = try dbl(it, args[3]);
         const sy = try dbl(it, args[4]);
         if (sx == 0 or sy == 0) return it.failCode("TK CANVAS BAD_SCALE", "scale factor cannot be zero", .{});
-        for (try matching(w, it, args[0])) |item| {
+        const list = try matching(w, it, args[0]);
+        beforeMove(w, list.len);
+        for (list) |item| {
             if (item.style.attr.transform != null) {
                 try tcmd.pre(w, it, item, xform.about(xform.scale(sx, sy), ox, oy));
                 continue;
@@ -485,9 +487,21 @@ const Among = struct {
     }
 };
 
+/// If most items move, a scan of their new boxes costs less than
+/// removing and reinserting them in the tree. Let that paint decide
+/// whether to build a new tree on the next paint. A point query can
+/// still build it immediately.
+fn beforeMove(w: *Widget, count: usize) void {
+    const d = dataOf(w);
+    if (count < @import("search.zig").spatial_min or count <= d.order.count / 2) return;
+    if (d.spatial.active) d.spatial.off(w.app.gpa);
+    d.spatial.want = false;
+}
+
 /// Moves each item of `list` by `dx`, `dy`, as `$w move`. The typed path
 /// of the C ABI calls it too (src/api/edit_calls.zig).
 pub fn moveItems(w: *Widget, it: *ztcl.Interp, list: []const *ItemT, dx: f64, dy: f64) ztcl.Error!void {
+    beforeMove(w, list.len);
     var among: Among = .{ .a = it.alloc(), .list = list };
     for (list) |item| {
         // A text along a path slides on it (ztk#1260).

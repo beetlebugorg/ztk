@@ -582,6 +582,7 @@ pub const Data = struct {
 /// nothing. `region` is the painted part of the canvas, and `origin` the
 /// origin of the paint in device pixels.
 const Retained = struct {
+    sprites: @import("sprites.zig").Plan = .{},
     quads: std.ArrayListUnmanaged(scene.Quad) = .empty,
     /// The mesh points and indices of the meshes of `quads`. An index
     /// counts from the first point of `pts`, and the `mesh` range of a
@@ -713,6 +714,7 @@ pub fn deinit(w: *Widget) void {
     d.retained.pts.deinit(gpa);
     d.retained.idx.deinit(gpa);
     d.retained.loose.deinit(gpa);
+    d.retained.sprites.deinit(gpa);
     if (d.rest_timer) |id| _ = w.app.loop.cancel(id);
     gpa.destroy(d);
     w.data = null;
@@ -1053,8 +1055,10 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
             const at_q = b.scene.quads.items.len;
             const at_pt: u32 = @intCast(b.scene.mesh_pts.items.len);
             const at_idx: u32 = @intCast(b.scene.mesh_idx.items.len);
+            var all_sprites = false;
             if (k == 1) {
                 try b.scene.quads.appendSlice(b.gpa, ret.quads.items);
+                all_sprites = ret.sprites.replay(b.scene.quads.items[at_q..], b.scene.nodes.items[node]);
             } else {
                 // The items that keep their size paint below, at the zoom.
                 var from: u32 = 0;
@@ -1064,11 +1068,13 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
                 }
                 try b.scene.quads.appendSlice(b.gpa, ret.quads.items[from..]);
             }
-            try b.scene.mesh_pts.appendSlice(b.gpa, ret.pts.items);
-            try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, ret.idx.items.len);
-            for (b.scene.mesh_idx.addManyAsSliceAssumeCapacity(ret.idx.items.len), ret.idx.items) |*slot, x| slot.* = at_pt + x;
-            for (b.scene.quads.items[at_q..]) |*q| {
-                if (q.kind == @backingInt(scene.Kind.mesh)) q.mesh[0] += at_idx;
+            if (!all_sprites) {
+                try b.scene.mesh_pts.appendSlice(b.gpa, ret.pts.items);
+                try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, ret.idx.items.len);
+                for (b.scene.mesh_idx.addManyAsSliceAssumeCapacity(ret.idx.items.len), ret.idx.items) |*slot, x| slot.* = at_pt + x;
+                for (b.scene.quads.items[at_q..]) |*q| {
+                    if (q.kind == @backingInt(scene.Kind.mesh)) q.mesh[0] += at_idx;
+                }
             }
             b.popNode();
             ret.hits +%= 1;
@@ -1177,6 +1183,16 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
             ret.quads.clearAndFree(app.gpa);
             ret.pts.clearAndFree(app.gpa);
             ret.idx.clearAndFree(app.gpa);
+        }
+        // The retained quads above stay vector. Reuse the masks for a
+        // pan, and the original triangles during a continuous zoom.
+        try ret.sprites.build(app.gpa, app.atlas, b.scene.quads.items[node_first..], .{
+            .mesh_pts = b.scene.mesh_pts.items,
+            .mesh_idx = b.scene.mesh_idx.items,
+        });
+        if (ret.sprites.all) {
+            b.scene.mesh_pts.shrinkRetainingCapacity(pt_first);
+            b.scene.mesh_idx.shrinkRetainingCapacity(idx_first);
         }
     }
     try paintScreen(w, b, st.color, world_clip);

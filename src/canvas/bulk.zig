@@ -13,6 +13,8 @@
 //! `bulk configure IDS ?option LIST ...?` gives item K of IDS the value K
 //! of each LIST, through `configureItem`.
 //!
+//! `bulk pack` and `bulk import` move a group of vector items as bytes.
+//!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -28,11 +30,13 @@ const create = @import("create.zig");
 const dataOf = canvas.dataOf;
 
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bulk create|configure ?arg ...?\"", .{w.path});
+    if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bulk create|configure|pack|import ?arg ...?\"", .{w.path});
     const sub = try it.str(args[0]);
     if (std.mem.eql(u8, sub, "create")) return bulkCreate(w, it, args[1..]);
     if (std.mem.eql(u8, sub, "configure")) return bulkConfigure(w, it, args[1..]);
-    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be create or configure", .{sub});
+    if (std.mem.eql(u8, sub, "pack")) return @import("packed_items.zig").pack(w, it, args[1..]);
+    if (std.mem.eql(u8, sub, "import")) return @import("packed_items.zig").unpack(w, it, args[1..]);
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be create, configure, pack, or import", .{sub});
 }
 
 /// The numbers of one item of `t` when the script gives no `-stride`.
