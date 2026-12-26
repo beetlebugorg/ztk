@@ -2146,3 +2146,18 @@ test "fontdir: a search takes a face of outlines first only for a sign with a te
     for ([_]u21{ 0x25D0, 0x2699, 0x2764, 0x2715 }) |cp| try t.expect(fontdir.outlineFirst(cp));
     for ([_]u21{ 0x1F600, 0x2B50, 0x26BD, 0x231A }) |cp| try t.expect(!fontdir.outlineFirst(cp));
 }
+
+test "shape: a sign with the emoji selector is no empty box when no face has its color form (ztk#630)" {
+    if (!font_mod.Fonts.embedded) return error.SkipZigTest;
+    const gpa = t.allocator;
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    const font = try fonts.get(.{ .family = "Inter", .size = 13 }, 1);
+    for ([_][]const u8{ "\u{2699}\u{FE0F}", "\u{2714}\u{FE0F}" }) |s| {
+        var run = try shape_mod.shape(gpa, font, s);
+        defer run.deinit(gpa);
+        try t.expectEqual(@as(usize, 1), run.glyphs.len);
+        try t.expect(run.glyphs[0].id != 0);
+        try t.expectEqual(@as(u8, 1), run.glyphs[0].face);
+    }
+}

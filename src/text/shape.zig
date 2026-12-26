@@ -578,6 +578,9 @@ fn pickEmoji(font: *Font, first: Picked, cp: u21) Picked {
     if (g != 0 or font.system != null) return .{ .font = font, .gid = g, .face = 0 };
     if (chainFrom(font, cp, true)) |p| return p;
     if (font.fonts) |fs| if (fs.coverMiss(cp)) if (chainFrom(font, cp, true)) |p| return p;
+    // No face has a color form: the outline of the symbol face, and not an
+    // empty box.
+    if (fromChain(font, cp)) |p| return p;
     return .{ .font = font, .gid = 0, .face = 0 };
 }
 
