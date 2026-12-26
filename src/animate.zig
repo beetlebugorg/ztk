@@ -93,6 +93,9 @@ const Call = struct {
     top: ?*const Widget = null,
 };
 
+/// Longer than a frame of a slow screen or of a slow app.
+const late_us = 100_000;
+
 /// The index of a call of `next` by its id text, or null.
 fn findCall(app: *App, text: []const u8) ?usize {
     if (!std.mem.startsWith(u8, text, "anim#")) return null;
@@ -112,7 +115,10 @@ fn runCalls(app: *App, top: *const Widget, now_us: i64) bool {
     var k: usize = 0;
     while (k < s.calls.items.len) {
         const c = s.calls.items[k];
-        const other = if (c.top) |t| t != top and app.winOf(t) != null else false;
+        // A hidden window can get no frames for a long time, so the frame of
+        // another one runs the call when its own is late.
+        const late = if (c.asked_us) |a| now_us - a > late_us else true;
+        const other = if (c.top) |t| t != top and !late and app.winOf(t) != null else false;
         if (other or (!runs and c.asked_us != null and c.asked_us.? == now_us)) {
             k += 1;
             continue;

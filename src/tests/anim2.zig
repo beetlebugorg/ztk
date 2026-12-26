@@ -713,3 +713,19 @@ test "ztk::animate next: with more than one window a script that asks again runs
         try t.expectEqualStrings("", try h.eval("ztk::animate info"));
     }
 }
+
+test "ztk::animate next: a script goes on when the window of its frame has no more frames" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("toplevel .t; update; ztk::clock set 1000; update; set n 0; proc step {ms} { incr ::n; ztk::animate next step }; ztk::animate next step");
+    // The dialog runs the first step. Then only the main window has frames.
+    _ = try h.app.frame(h.app.tops.items[0]);
+    for (0..60) |k| {
+        const c = try std.fmt.allocPrint(t.allocator, "ztk::clock set {d}", .{1016 + k * 16});
+        defer t.allocator.free(c);
+        _ = try h.eval(c);
+        _ = try h.app.frame(h.app.root.?);
+    }
+    try t.expectEqualStrings("55", try h.eval("set n"));
+}
