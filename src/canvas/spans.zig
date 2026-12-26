@@ -181,6 +181,8 @@ pub const Look = struct {
     has_fill: bool = false,
     fill: ?geom.Color = null,
     underline: bool = false,
+    /// The place and the height of a line under the span, from its font.
+    line: font_mod.Metrics.Line = .{ .y = 1 },
 };
 
 /// The place of a line of a text with spans, in logical pixels from the
@@ -289,6 +291,7 @@ pub fn layout(w: *Widget, item: *ItemT, c: *TextCache, scale: f32) !void {
             .has_fill = s.fill != null,
             .fill = if (s.fill) |t| geom.Color.parseTkAlpha(t) else null,
             .underline = if (s.underline) |t| options.parseBool(t) orelse false else false,
+            .line = m.underline,
         };
     }
     const tab_font = try w.app.fonts.get(base, scale);

@@ -96,6 +96,7 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     c.ascent = mm.ascent;
     c.line_h = mm.line_height;
     c.underline = mm.underline;
+    c.strikeout = mm.strikeout;
     _ = m;
     c.scale = scale;
     return c;

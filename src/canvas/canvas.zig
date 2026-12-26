@@ -170,8 +170,10 @@ pub const TextCache = struct {
     /// are those of the first line, and `boxes` has each line.
     ascent: i32 = 0,
     line_h: i32 = 0,
-    /// The line of `-underline`, from the baseline.
+    /// The lines of the font of the item, from the baseline. A span has
+    /// its own in `looks`.
     underline: font_mod.Metrics.Line = .{ .y = 1 },
+    strikeout: font_mod.Metrics.Line = .{ .y = 0 },
     /// The layout at the scale of the paint, when that is not 1. The box
     /// of an item needs the layout at 1, so a text in a zoomed view or on
     /// a dense screen has both, and a change of one does not drop the

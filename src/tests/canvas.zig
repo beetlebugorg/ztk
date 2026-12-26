@@ -4953,7 +4953,13 @@ test "canvas: a text item draws the underline and the overstrike of its font (zt
         \\font create Named -family Helvetica -size 24 -overstrike 1
         \\.c itemconfigure a -font Named; set named [rows]
     );
-    try t.expectEqualStrings("0 1 1 2", try h.eval("list [llength $plain] [llength $under] [llength $over] [llength $both]"));
+    // Each line is as thick as the font says: two pixels at this size, as
+    // the line of a label (ztk#1043).
+    try t.expectEqualStrings("0 2 2 4", try h.eval("list [llength $plain] [llength $under] [llength $over] [llength $both]"));
+    // A span with an underline, and -underline of a character, use the
+    // same line of the font.
+    try t.expectEqualStrings("1", try h.eval(".c itemconfigure a -font {Helvetica 24} -spans {{{Over strike} underline 1}}; expr {[rows] eq $under}"));
+    _ = try h.eval(".c itemconfigure a -spans {}; .c itemconfigure a -text {Over strike}");
     // The overstrike is above the underline, inside of the letters, and a named font gives it too.
     try t.expectEqualStrings("1 1 1", try h.eval("list [expr {[lindex $over 0] < [lindex $under 0] - 4}] [expr {$both eq [concat $over $under]}] [expr {$named eq $over}]"));
     // A turned text has the lines too.

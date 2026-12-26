@@ -18,6 +18,7 @@ const scene = @import("../scene.zig");
 const path = @import("../path.zig");
 const atlas_mod = @import("../text/atlas.zig");
 const raster = @import("../text/raster.zig");
+const Line = @import("../text/font.zig").Metrics.Line;
 const raster_lib = @import("raster");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
@@ -1697,15 +1698,14 @@ pub const Painter = struct {
             if (run.parts.len == 0 and run.width > 0) {
                 const fl = @import("../fontcmd.zig").linesOf(app, it.style.attr.font);
                 const lw: f64 = @floatFromInt(run.width);
-                const th: f64 = @max(1, 1 / p.xf.s);
-                if (fl[0]) try p.turnedBox(t, lx, base + 1, lw, th, color, col.fill_mask);
-                if (fl[1]) try p.turnedBox(t, lx, base - @round(tc.rise(li) * 0.3), lw, th, color, col.fill_mask);
+                if (fl[0]) try p.turnedLine(t, lx, base, lw, tc.underline, color, col.fill_mask);
+                if (fl[1]) try p.turnedLine(t, lx, base, lw, tc.strikeout, color, col.fill_mask);
             }
             for (run.parts) |*part| {
                 const look = tc.looks[part.look];
                 const c = spanColor(w, it, col, look) orelse continue;
                 try p.turnedRun(t, &part.run, ox, oy, c, mask);
-                if (look.underline) try p.turnedBox(t, lx + part.x / scale, base + 1 - part.up, @max((part.run.end_x - part.x) / scale, 1), @max(1, 1 / p.xf.s), c, col.fill_mask);
+                if (look.underline) try p.turnedLine(t, lx + part.x / scale, base - part.up, @max((part.run.end_x - part.x) / scale, 1), look.line, c, col.fill_mask);
             }
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
@@ -1714,7 +1714,7 @@ pub const Painter = struct {
                     const nb = byteOf(it.style.attr.text, @as(usize, @intCast(it.style.attr.underline)) + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len))));
                     const ink = p.inkAt(it, col, tc, li, ub - start, color);
-                    try p.turnedBox(t, lx + x0, base + @as(f64, @floatFromInt(tc.underline.y)) - ink.up, @max(x1 - x0, 1), @max(@as(f64, @floatFromInt(tc.underline.h)), 1 / p.xf.s), ink.color, col.fill_mask);
+                    try p.turnedLine(t, lx + x0, base - ink.up, @max(x1 - x0, 1), ink.line, ink.color, col.fill_mask);
                 }
             }
             if (d.focus_item == it and w.state.focus) {
@@ -1756,23 +1756,29 @@ pub const Painter = struct {
         };
     }
 
-    /// The color and the move up of the base line of the character at the
-    /// byte `at` of a line: those of its span, or `color` and 0.
-    fn inkAt(p: *Painter, it: *const ItemT, col: Colors, tc: *const TextCache, li: usize, at: usize, color: geom.Color) struct { color: geom.Color, up: f64 } {
+    /// The color, the move up of the base line, and the underline of the
+    /// character at the byte `at` of a line: those of its span, or
+    /// `color`, 0, and the underline of the font of the item.
+    fn inkAt(p: *Painter, it: *const ItemT, col: Colors, tc: *const TextCache, li: usize, at: usize, color: geom.Color) struct { color: geom.Color, up: f64, line: Line } {
         for (tc.runs[li].parts) |part| {
             if (at < part.start or at >= part.start + part.len) continue;
             const none: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
-            return .{ .color = spanColor(p.w, it, col, tc.looks[part.look]) orelse none, .up = part.up };
+            return .{ .color = spanColor(p.w, it, col, tc.looks[part.look]) orelse none, .up = part.up, .line = tc.looks[part.look].line };
         }
-        return .{ .color = color, .up = 0 };
+        return .{ .color = color, .up = 0, .line = tc.underline };
     }
 
-    /// The line under a level text, from x0 to x1 in canvas points, `dy`
-    /// logical pixels from the base line and `thick` logical pixels thick
-    /// (the metrics of the font, ztk#1043). It keeps the stipple of the
-    /// text, as in Tk.
-    fn underline(p: *Painter, x0: f64, x1: f64, base: f64, dy: f64, thick: f64, color: geom.Color, mask: ?path.Mask) !void {
-        const ur: [4]f32 = .{ p.xf.x(x0), p.xf.y(base + dy), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(thick * p.xf.s, 1)) };
+    /// A line of the font along a turned text, as `underline`.
+    fn turnedLine(p: *Painter, t: Turn, x: f64, base: f64, wd: f64, line: Line, color: geom.Color, mask: ?path.Mask) !void {
+        try p.turnedBox(t, x, base + @as(f64, @floatFromInt(line.y)), wd, @max(@as(f64, @floatFromInt(line.h)), 1 / p.xf.s), color, mask);
+    }
+
+    /// The line under a level text, from x0 to x1 in canvas points, at
+    /// the place and with the height of `line` of the font (ztk#1043). It
+    /// keeps the stipple of the text, as in Tk.
+    fn underline(p: *Painter, x0: f64, x1: f64, base: f64, line: Line, color: geom.Color, mask: ?path.Mask) !void {
+        const y = base + @as(f64, @floatFromInt(line.y));
+        const ur: [4]f32 = .{ p.xf.x(x0), p.xf.y(y), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(@as(f64, @floatFromInt(line.h)) * p.xf.s, 1)) };
         if (mask != null) {
             var sh: path.Shape = .{};
             defer sh.deinit(p.gpa);
@@ -1978,15 +1984,15 @@ pub const Painter = struct {
                 const look = tc.looks[part.look];
                 if (!look.underline) continue;
                 const c1 = spanColor(w, it, col, look) orelse continue;
-                try p.underline(lx + part.x / scale, lx + part.run.end_x / scale, base - part.up, 1, 1, c1, col.fill_mask);
+                try p.underline(lx + part.x / scale, lx + part.run.end_x / scale, base - part.up, look.line, c1, col.fill_mask);
             }
             // The underline and the overstrike of the font of the item, as a
             // label draws them (ztk#2490). A span has its own `underline`.
             if (run.parts.len == 0 and run.width > 0) {
                 const fl = @import("../fontcmd.zig").linesOf(app, it.style.attr.font);
                 const x1 = lx + @as(f64, @floatFromInt(run.width));
-                if (fl[0]) try p.underline(lx, x1, base, 1, 1, color, col.fill_mask);
-                if (fl[1]) try p.underline(lx, x1, base - 1 - @round(tc.rise(li) * 0.3), 1, 1, color, col.fill_mask);
+                if (fl[0]) try p.underline(lx, x1, base, tc.underline, color, col.fill_mask);
+                if (fl[1]) try p.underline(lx, x1, base, tc.strikeout, color, col.fill_mask);
             }
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
@@ -1995,7 +2001,7 @@ pub const Painter = struct {
                     const nb = byteOf(it.style.attr.text, @as(usize, @intCast(it.style.attr.underline)) + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len))));
                     const ink = p.inkAt(it, col, tc, li, ub - start, color);
-                    try p.underline(lx + x0, lx + x1, base - ink.up, @floatFromInt(tc.underline.y), @floatFromInt(tc.underline.h), ink.color, col.fill_mask);
+                    try p.underline(lx + x0, lx + x1, base - ink.up, ink.line, ink.color, col.fill_mask);
                 }
             }
             // The insert cursor of the focus item, while the canvas has the focus.
