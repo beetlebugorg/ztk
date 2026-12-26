@@ -431,6 +431,13 @@ fn colorF(c: geom.Color) [4]f32 {
     return .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
 }
 
+/// One part of a line series between two gaps: a line, or a dot for a
+/// value that stands alone.
+fn linePart(b: *scene.Builder, pts: []const [2]f64, c: geom.Color, dash: bool) !void {
+    if (pts.len != 1) return strokeLine(b, pts, c, dash);
+    try b.box(.{ .x = @intFromFloat(pts[0][0] - 3), .y = @intFromFloat(pts[0][1] - 3), .w = 6, .h = 6 }, .{ .fill = c, .radii = .{ 3, 3, 3, 3 } });
+}
+
 /// Strokes a polyline of logical points, 2 pixels wide.
 fn strokeLine(b: *scene.Builder, pts: []const [2]f64, c: geom.Color, dash: bool) !void {
     if (pts.len < 2) return;
@@ -676,17 +683,14 @@ fn paintChart(w: *Widget, b: *scene.Builder) anyerror!void {
         pts.clearRetainingCapacity();
         for (s.values, 0..) |v, i| {
             if (std.math.isNan(v)) {
-                try strokeLine(b, pts.items, c, s.dash);
+                try linePart(b, pts.items, c, s.dash);
                 pts.clearRetainingCapacity();
                 continue;
             }
             const x = @as(f64, @floatFromInt(plot.x)) + slot * (@as(f64, @floatFromInt(i)) + 0.5);
             try pts.append(b.gpa, .{ x, yOf(std.math.clamp(v, lo, hi), plot, lo, span, ph) });
         }
-        if (pts.items.len == 1) {
-            const p = pts.items[0];
-            try b.box(.{ .x = @intFromFloat(p[0] - 3), .y = @intFromFloat(p[1] - 3), .w = 6, .h = 6 }, .{ .fill = c, .radii = .{ 3, 3, 3, 3 } });
-        } else try strokeLine(b, pts.items, c, s.dash);
+        try linePart(b, pts.items, c, s.dash);
     }
 }
 
