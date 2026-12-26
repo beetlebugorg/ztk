@@ -343,6 +343,10 @@ function nodeModule(name) {
   return globalThis.process?.getBuiltinModule?.(name);
 }
 
+// A Tcl word in quotes: a backslash before each character that Tcl
+// substitutes. So a name with a space, a brace, or a dollar sign is one word.
+export const tclWord = (s) => '"' + String(s).replace(/[\\[\]${}";\s]/g, (c) => (c === "\n" ? "\\n" : c === "\t" ? "\\t" : c === "\r" ? "\\r" : "\\" + c)) + '"';
+
 /// The URL of the ztk.wasm file next to this file. Bundlers (Vite,
 /// webpack 5) find it through the `new URL("./ztk.wasm", import.meta.url)`
 /// form, and a CDN serves it from the folder of this file.
@@ -2554,8 +2558,6 @@ export async function start(firstCanvas, options = {}) {
   // The picture and the widgets as ztk has them (ztk#798): `ztk::snapshot`
   // draws the scene with the CPU renderer, so the PNG is the same with
   // each renderer and on the desktop, and has nothing of the page.
-  // A Tcl word in quotes: a backslash before each character that Tcl substitutes.
-  const tclWord = (s) => '"' + String(s).replace(/[\\[\]${}";\s]/g, (c) => (c === "\n" ? "\\n" : c === "\t" ? "\\t" : c === "\r" ? "\\r" : "\\" + c)) + '"';
   const ask = (script) => {
     const r = evalScript(script);
     if (!r.ok) throw new Error(`ztk: ${r.result}`);
@@ -2702,7 +2704,7 @@ export async function mount(el, options = {}) {
     app.destroy();
     throw e;
   }
-  const scripts = [options.script, main != null ? `source {${main}}` : null].filter((s) => s != null);
+  const scripts = [options.script, main != null ? `source ${tclWord(main)}` : null].filter((s) => s != null);
   for (const text of scripts) {
     const r = await app.evalAsync(text);
     if (!r.ok) {

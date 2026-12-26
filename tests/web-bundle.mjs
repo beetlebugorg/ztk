@@ -5,11 +5,14 @@
 // prefix script runs first and that the plain module has no app.
 // Use: node tests/web-bundle.mjs PLAIN.wasm BUNDLE.wasm SCRIPT.tcl
 //      node tests/web-bundle.mjs --app BUNDLE.wasm EXPECTED-OUTPUT
+//      node tests/web-bundle.mjs --mount-error BUNDLE.wasm TEXT...
 // The second form runs an app of several files (a sourced file and a
-// style sheet of the bundle) and checks its output.
+// style sheet of the bundle) and checks its output. The third form wants
+// an error of the mount with each TEXT in it.
 // Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 import { giveFonts, fontImports } from "./wasm-fonts.mjs";
+import { tclWord } from "../web/ztk.js";
 import fs from "node:fs";
 
 const args = process.argv.slice(2);
@@ -50,10 +53,17 @@ async function open(path) {
   return { ex, evalText, result, frame, printed: () => printed };
 }
 
+if (args[0] === "--mount-error") {
+  const app = await open(args[1]);
+  const code = app.ex.ztk_bundle_mount();
+  const text = app.result();
+  check(code === 1 && args.slice(2).every((w) => text.includes(w)), `the error of a first script: ${text}`);
+  process.exit(failed ? 1 : 0);
+}
 if (args[0] === "--app") {
   const app = await open(args[1]);
   check(app.ex.ztk_bundle_mount() === 0, `ztk_bundle_mount: ${app.result()}`);
-  const r = app.evalText(`source ${app.result()}`);
+  const r = app.evalText(`source ${tclWord(app.result())}`);
   check(r.ok, `the app of several files runs: ${r.result}`);
   check(app.printed() === args[2] + "\n", `its output: ${JSON.stringify(app.printed())}`);
   const f = app.frame();

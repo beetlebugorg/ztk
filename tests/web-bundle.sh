@@ -52,6 +52,15 @@ puts "main sees $::loaded"
 TCL
 (cd "$work/ext" && "$ztk" bundle --target wasm --runner "$wasm" -o "$work/ext.wasm" main.tcl ext/load.tcl)
 node "$root/tests/web-bundle.mjs" --app "$work/ext.wasm" "main sees the loader ran"
+# A name with each character that Tcl substitutes is one word.
+odd='a {b $c [d] ;e.tcl'
+cp "$work/ext/main.tcl" "$work/ext/$odd"
+(cd "$work/ext" && "$ztk" bundle --target wasm --runner "$wasm" -o "$work/odd.wasm" "$odd" ext/load.tcl)
+node "$root/tests/web-bundle.mjs" --app "$work/odd.wasm" "main sees the loader ran"
+# An error of a first script has its file and its line.
+printf '# one\n\nerror "the loader broke"\n' >"$work/ext/ext/load.tcl"
+(cd "$work/ext" && "$ztk" bundle --target wasm --runner "$wasm" -o "$work/bad.wasm" main.tcl ext/load.tcl)
+node "$root/tests/web-bundle.mjs" --mount-error "$work/bad.wasm" "the loader broke" "ext/load.tcl" "line 3"
 # A module that has an app already is no base.
 if "$ztk" bundle --target wasm --runner "$work/one.wasm" -o "$work/two.wasm" "$work/one.tcl" 2>"$work/err"; then
     echo "FAIL: a bundle as the base"; exit 1

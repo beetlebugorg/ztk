@@ -1428,7 +1428,9 @@ export fn ztk_bundle_mount() i32 {
     for (m.before) |path| {
         const cmd = ztcl.value.newList(a, &.{ .{ .str = "source" }, .{ .str = path } }) catch return 1;
         _ = it.eval(it.str(cmd) catch return 1) catch {
-            result_buf.appendSlice(gpa, it.str(it.result) catch "error in the loader") catch {};
+            // The stack names the file and the line, which the message does not.
+            const info = it.getVarPlain("::errorInfo") catch it.result;
+            result_buf.appendSlice(gpa, it.str(info) catch "error in the loader") catch {};
             return 1;
         };
     }
