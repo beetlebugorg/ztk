@@ -36,6 +36,11 @@ export fn viaTable(i: u32, x: u32) u32 {
     const t: *volatile [2]*const fn (u32) u32 = &table;
     return t[i & 1](x);
 }
+export fn readValue(i: u32) u32 {
+    const f: *const volatile *const fn (u32) u32 = &value_ref;
+    return f.*(i);
+}
+var value_ref: *const fn (u32) u32 = &far.value;
 export fn direct(x: u32) u32 {
     return far.sum(x) +% helper(x);
 }

@@ -45,6 +45,17 @@ for (const [what, f] of [["a call", (x) => x.direct(37)], ["a call through the t
 }
 const three = load(split);
 check(calls(three.x) === want && three.loads === 1, "1504 results are the same, with one load");
+// The host reads and writes exported data before the part loads.
+for (const name of ["values", "values_too"]) {
+  const got = [whole, split].map((dir) => {
+    const { x } = load(dir);
+    const v = new Uint32Array(x.memory.buffer, x[name].value, 128);
+    const first = v[2];
+    v[2] = 77;
+    return [first, x.readValue(2), v[2], x.readValue(3)].join(" ");
+  });
+  check(got[0] === "29 77 77 31" && got[1] === got[0], `the exported data ${name} keeps the write of the host: ${got[1]}`);
+}
 // The data of the part is in its file, and not in the core.
 const has = (file) => {
   const b = fs.readFileSync(file);

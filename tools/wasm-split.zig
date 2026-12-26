@@ -210,6 +210,11 @@ const Module = struct {
     imports: u32 = 0,
     wait: ?u32 = null,
     globals: std.ArrayList([]const u8) = .empty,
+    /// The value of each global with a 32-bit constant.
+    values: std.ArrayList(?u32) = .empty,
+    /// The addresses that the module exports: the host can read and write
+    /// the data there with no call.
+    exported_data: std.ArrayList(u32) = .empty,
     memory_min: u64 = 0,
     memory_name: []const u8 = "",
     table_type: u8 = 0x70,
@@ -306,12 +311,15 @@ fn read(a: Allocator, in: []const u8, wait: []const u8) Error!Module {
         r = .{ .b = s.content };
         for (0..try r.int()) |_| {
             try m.globals.append(a, try r.take(2));
+            var value: ?u32 = null;
             switch (try r.byte()) {
-                0x41, 0x42 => _ = try r.sleb(),
+                0x41 => value = @bitCast(std.math.cast(i32, try r.sleb()) orelse return error.BadModule),
+                0x42 => _ = try r.sleb(),
                 0x43 => _ = try r.take(4),
                 0x44 => _ = try r.take(8),
                 else => return error.BadModule,
             }
+            try m.values.append(a, value);
             if (try r.byte() != 0x0b) return error.BadModule;
         }
     }
@@ -325,6 +333,9 @@ fn read(a: Allocator, in: []const u8, wait: []const u8) Error!Module {
         const i = try r.int();
         if (kind == 0 and i < n) m.exports.set(i);
         if (kind == 2) m.memory_name = name;
+        if (kind == 3 and i < m.values.items.len) {
+            if (m.values.items[i]) |v| try m.exported_data.append(a, v);
+        }
     }
     if (m.memory_name.len == 0) return error.BadModule;
     m.slot = try a.alloc(u32, n);
@@ -469,7 +480,33 @@ fn graph(m: *Module, list: []const Section) Error![]Edge {
             try edges.append(a, .{ .from = from, .to = to });
         }
     }
+    try exportedData(m, firsts.items, &edges);
     return edges.items;
+}
+
+/// Exported data stays in the core: the host can change it before a part
+/// loads, and the load of the part must not write the first values again.
+/// An export names the address of a symbol. Each symbol that shares a byte
+/// with that one stays with it.
+fn exportedData(m: *const Module, firsts: []const u32, edges: *std.ArrayList(Edge)) Error!void {
+    for (m.exported_data.items) |start| {
+        var end: u64 = @as(u64, start) + 1;
+        for (firsts) |i| {
+            const b = bytesOf(m, i);
+            if (b[0] == start) end = @max(end, b[1]);
+        }
+        for (firsts) |i| {
+            const b = bytesOf(m, i);
+            if (b[0] < end and b[1] > start) try edges.append(m.a, .{ .from = outside, .to = m.functionCount() + i });
+        }
+    }
+}
+
+/// The first address of the data symbol I, and the address after it.
+fn bytesOf(m: *const Module, i: u32) [2]u64 {
+    const s = m.symbols.items[i];
+    const at = @as(u64, m.segments.items[s.index].address) + s.offset;
+    return .{ at, at + s.size };
 }
 
 /// The last item that starts at or before AT.
