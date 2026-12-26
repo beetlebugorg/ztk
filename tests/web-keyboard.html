@@ -44,7 +44,25 @@ try {
   got.host0 = await shrink(0);
   view.height = innerHeight; view.dispatchEvent(new Event("resize")); await wait(300);
   got.zoomed = await step(() => { view.height = innerHeight / 2; view.scale = 2; });
-  got.events = events;
+  got.events = [...events];
+  // A canvas of 900 in a page that scrolls, with a heading of 300 above it:
+  // most of it is below the window.
+  view.scale = 1; view.height = innerHeight; host.style.cssText = "position:relative;height:900px";
+  const head = document.createElement("div"); head.style.height = "300px"; host.before(head);
+  const scrolled = async (y) => { scrollTo(0, y); await wait(400); return keyboard(); };
+  got.long = [await scrolled(0), await scrolled(200), await scrolled(400), await scrolled(500)];
+  // The keyboard comes over it, and then the page scrolls until the foot of
+  // the canvas is 200 above the foot of the window.
+  view.height = innerHeight - 260;
+  got.longUp = [await scrolled(0), await scrolled(500)];
+  const tail = document.createElement("div"); tail.style.height = "600px"; host.after(tail);
+  got.longUp.push(await scrolled(700));
+  // The bar of the browser is hidden: the window shows 56 more than
+  // clientHeight, and a fixed canvas fills it.
+  head.remove(); tail.remove(); scrollTo(0, 0);
+  const inner = innerHeight; Object.defineProperty(window, "innerHeight", { value: inner + 56, configurable: true });
+  host.style.cssText = "position:fixed;inset:0 0 -56px 0"; view.height = inner + 56;
+  got.bar = [await step(() => {}), await step(() => { view.height = inner + 56 - 260; })];
   window.ready = { ok: true, got };
 } catch (e) {
   window.ready = { ok: false, error: String(e) };

@@ -2267,6 +2267,10 @@ export async function start(firstCanvas, options = {}) {
   // its size: only the visual viewport gets lower. The part of the window
   // below it is the keyboard of `tk insets` (ztk#2589). A page that a
   // person zoomed in has a smaller visual viewport too, and no keyboard.
+  // A canvas in a long page can go on below the window: that part is out of
+  // sight and under no keyboard. So a viewport that reaches the foot of the
+  // window has none. With the bar of the browser hidden, a phone shows more
+  // than clientHeight, and innerHeight has that part.
   const view = window.visualViewport;
   let covered = -1;
   const measure = (at) => {
@@ -2274,7 +2278,10 @@ export async function start(firstCanvas, options = {}) {
     const r = at || canvas.getBoundingClientRect();
     const q = shownK(r);
     const zoomed = Math.abs((view.scale || 1) - 1) > 0.01;
-    const below = zoomed ? 0 : Math.min(r.height, r.bottom - (view.offsetTop + view.height));
+    const foot = view.offsetTop + view.height;
+    const { clientHeight } = document.documentElement;
+    const up = !zoomed && foot < clientHeight - 1;
+    const below = up ? Math.min(r.height, Math.min(r.bottom, Math.max(clientHeight, innerHeight)) - foot) : 0;
     const now = Math.max(0, Math.round(below / q));
     if (now === covered) return;
     covered = now;

@@ -8,6 +8,8 @@
 // 2. The same viewport again gives no second event.
 // 3. The keyboard goes: 0, with one more event.
 // 4. A page that a person zoomed in has a smaller viewport and no keyboard.
+// 5. A canvas in a long page goes on below the window: no keyboard there.
+// 6. A phone that hides the bar of the browser shows more than clientHeight.
 //
 // Use: node tests/web-keyboard.mjs <browser> <profile dir> <url of web-keyboard.html> [flag ...]
 import { spawn } from "node:child_process";
@@ -68,6 +70,9 @@ if (!ready?.ok) {
   expect("it goes away again", g.down === 0, g);
   expect("a page that is zoomed in has no keyboard", g.zoomed === 0, g);
   expect("a canvas that gets shorter has less under the keyboard, with no event of the viewport", g.host100 === 160 && g.host260 === 0 && g.host0 === 260, g);
+  expect("a canvas that goes on below the window has no keyboard there", JSON.stringify(g.long) === "[0,0,0,0]", g);
+  expect("the keyboard over a long canvas covers 260 pixels, and less where its foot is higher", JSON.stringify(g.longUp) === "[260,260,60]", g);
+  expect("with the bar of the browser hidden the keyboard has its whole height", JSON.stringify(g.bar) === "[0,260]", g);
   expect("one <<Insets>> event for each change", JSON.stringify(g.events) === "[260,0,260,160,0,260,0]", g);
 }
 clearTimeout(timer);
