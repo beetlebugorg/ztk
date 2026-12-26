@@ -26,6 +26,7 @@ const xform = @import("xform.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const draw = @import("../draw/draw.zig");
 const pathitem = @import("pathitem.zig");
+const lod = @import("lod.zig");
 const paintlist = @import("paintlist.zig");
 const paints_mod = @import("paints.zig");
 const spans_mod = @import("spans.zig");
@@ -874,6 +875,39 @@ pub const Painter = struct {
         while (i + 1 < c.len) : (i += 2) try out.append(p.gpa, .{ .x = p.xf.x(c[i] + off), .y = p.xf.y(c[i + 1] + off) });
     }
 
+    /// Paints an item whose box is under one device pixel on both sides as
+    /// one box quad (`lod.zig`). False for a larger item, or for one that
+    /// has to paint in full. The quad is the whole pixel at the center of
+    /// the box, with the alpha times the area that the item covers: a quad
+    /// of the size of the item gets more coverage from the renderers than
+    /// its area.
+    fn speck(p: *Painter, it: *ItemT) !bool {
+        // The sides of a box are whole canvas units, so with a unit of one
+        // pixel or more no item is under a pixel.
+        const s = p.xf.s;
+        if (s >= 1) return false;
+        const bx = itemBox(p.w, it) orelse return false;
+        const wd = (@as(f64, @floatFromInt(bx[2])) - @as(f64, @floatFromInt(bx[0]))) * s;
+        const ht = (@as(f64, @floatFromInt(bx[3])) - @as(f64, @floatFromInt(bx[1]))) * s;
+        if (wd >= 1 or ht >= 1) return false;
+        const ink = (try lod.ink(p.gpa, it, colorsOf(p.w, it, p.fg))) orelse return false;
+        const area = @min(ink.area * s * s, wd * ht);
+        const c = ink.color orelse return true;
+        if (!(area > 0)) return true;
+        var cf = colorF(c);
+        cf[3] *= @floatCast(area);
+        const x = @floor(p.xf.x((@as(f64, @floatFromInt(bx[0])) + @as(f64, @floatFromInt(bx[2]))) / 2));
+        const y = @floor(p.xf.y((@as(f64, @floatFromInt(bx[1])) + @as(f64, @floatFromInt(bx[3]))) / 2));
+        try p.add(quad(.{ x, y, 1, 1 }, p.xf.clip, cf));
+        return true;
+    }
+
+    /// Paints an item that no -clip cuts and that cuts no other item. A
+    /// clip needs the true shapes, so those items have no box quad.
+    fn itemFree(p: *Painter, it: *ItemT) !void {
+        if (!try p.speck(it)) try p.itemOwn(it);
+    }
+
     /// A solid box in canvas units, such as an artboard.
     pub fn solidBox(p: *Painter, box: [4]f64, c: geom.Color) !void {
         const x0 = p.xf.x(box[0]);
@@ -902,14 +936,14 @@ pub const Painter = struct {
     pub fn item(p: *Painter, it: *ItemT) !void {
         const d = @import("canvas.zig").dataOf(p.w);
         if (d.clip_dirty) try findClipTargets(p.w);
-        if (d.clip_targets.count() == 0) return p.itemOwn(it);
+        if (d.clip_targets.count() == 0) return p.itemFree(it);
         if (d.clip_targets.contains(it)) return;
         const name = it.style.attr.clip;
-        if (name.len == 0) return p.itemOwn(it);
+        if (name.len == 0) return p.itemFree(it);
         var arena = std.heap.ArenaAllocator.init(p.gpa);
         defer arena.deinit();
-        const target = try @import("search.zig").firstIn(p.w, arena.allocator(), name) orelse return p.itemOwn(it);
-        if (target == it) return p.itemOwn(it);
+        const target = try @import("search.zig").firstIn(p.w, arena.allocator(), name) orelse return p.itemFree(it);
+        if (target == it) return p.itemFree(it);
         // A widget recording does not see the cut.
         if (p.b.record) |r| r.broken = true;
         const sc = p.b.scene;
