@@ -841,5 +841,5 @@ test "a11y: a chart is an image with its title and its summary (ztk#2377)" {
     try t.expectEqualStrings("image", nodes.items[c].role);
     try t.expectEqualStrings("Open tickets, 2 to 6", nodes.items[c].description);
     for (nodes.items) |n| if (n.id == a11y.idOf(".d")) try t.expectEqualStrings("Commits", n.description);
-    try t.expectEqual(@as(u32, 27), @import("../platform/atspi.zig").roleNumber("image", false));
+    if (comptime @import("builtin").os.tag == .linux) try t.expectEqual(@as(u32, 27), @import("../platform/atspi.zig").roleNumber("image", false));
 }

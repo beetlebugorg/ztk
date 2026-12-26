@@ -348,6 +348,7 @@ test {
     _ = @import("fontcmd.zig");
     _ = @import("widgets/frame.zig");
     _ = @import("widgets/chart/scale.zig");
+    _ = @import("widgets/chart/chart.zig");
     _ = options;
     _ = keysym;
     _ = png;
