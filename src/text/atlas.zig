@@ -376,16 +376,24 @@ pub const Atlas = struct {
         return a.touch(entry).uv;
     }
 
+    /// A cheap check before spending paint time on the mask. The actual
+    /// insertion checks again so no caller can overrun the sprite budget.
+    pub fn spriteRoom(a: *const Atlas, width: u32, height: u32) bool {
+        if (width == 0 or height == 0 or width > 64 or height > 64) return false;
+        const area = (width + 1) * (height + 1);
+        if (a.sprites.count() >= 512 or a.sprite_area + area > page_size * page_size / 8) return false;
+        const row = if (a.cursor_x + width + 1 <= page_size) a.shelf_y else a.shelf_y + a.shelf_h + 1;
+        if (row + height + 1 > 3 * page_size / 4) return false;
+        return true;
+    }
+
     /// Sprite placement is optional. Never evict a glyph or restart the
     /// page for a sprite. Bound both the area and the number of entries
     /// between page resets, leaving most of the page for letters.
     pub fn sprite(a: *Atlas, id: u64, width: u32, height: u32, mask: []u8) !?[4]f32 {
         if (a.spriteAt(id)) |uv| return uv;
-        if (width == 0 or height == 0 or width > 64 or height > 64 or mask.len != width * height) return null;
+        if (!a.spriteRoom(width, height) or mask.len != width * height) return null;
         const area = (width + 1) * (height + 1);
-        if (a.sprites.count() >= 512 or a.sprite_area + area > page_size * page_size / 8) return null;
-        const row = if (a.cursor_x + width + 1 <= page_size) a.shelf_y else a.shelf_y + a.shelf_h + 1;
-        if (row + height + 1 > 3 * page_size / 4) return null;
         const entry = try a.place(.{ .width = width, .height = height, .left = 0, .top = 0, .pixels = mask });
         try a.sprites.put(a.gpa, .{ .owner = a.owner, .id = id }, entry);
         a.sprite_area += area;

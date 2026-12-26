@@ -5306,3 +5306,42 @@ test "canvas: a layer of repeated solid paths sends quads only" {
     try t.expect(d.retained.hits > hits);
     try t.expectEqual(@as(usize, 0), try canvasMeshVertices(h.app.lastScene()));
 }
+
+test "canvas: sprites bound the work at a new zoom and keep every unconverted shape" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    const sprites = @import("../canvas/sprites.zig");
+    sprites.force_mesh = true;
+    defer sprites.force_mesh = false;
+    _ = try h.eval(
+        \\wm geometry . 660x440
+        \\canvas .c -width 660 -height 440 -highlightthickness 0 -background #e3f3fd
+        \\pack .c -expand 1 -fill both
+        \\for {set i 0} {$i < 60} {incr i} {
+        \\    set m [list 1 0 0 1 [expr {25+40*($i%10)}] [expr {25+40*($i/10)}]]
+        \\    .c create path {M0 -9 L7 4 L-7 4 Z} -fill #bb3048 -outline #1c3843 -width 1 -transform $m
+        \\    .c create path {M-8 7 Q-4 4 0 7 T8 7} -outline #1c3843 -width 1.5 -transform $m
+        \\}
+        \\.c view zoom 1.6 0 0
+        \\update
+    );
+    const w = h.app.find(".c").?;
+    const d = cv.dataOf(w);
+    const baseline = try canvasCopy(&h, t.allocator);
+    defer t.allocator.free(baseline);
+    sprites.force_mesh = false;
+    cv.scrolled(w);
+    _ = try h.eval("update");
+    try t.expect(d.retained.sprites.checked > 0);
+    try t.expect(d.retained.sprites.checked <= 96 * 1024);
+    try t.expect(d.retained.sprites.slots.items.len > 0);
+    try t.expect(h.app.lastScene().mesh_idx.items.len > 0);
+    try t.expectEqual(@as(usize, 0), differ(h.head.image(h.win).?.pixels, baseline, 0));
+
+    // A full atlas needs no new mask, even when another shape repeats.
+    h.app.atlas.sprite_area = std.math.maxInt(u32) / 2;
+    _ = try h.eval(".c move all 0.25 0.25; update");
+    try t.expectEqual(@as(usize, 0), d.retained.sprites.checked);
+}

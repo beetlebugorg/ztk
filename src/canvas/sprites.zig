@@ -69,6 +69,23 @@ fn candidate(q: *const Quad, pages: raster.Pages) ?Candidate {
     return .{ .id = std.hash.Wyhash.hash(seed, std.mem.sliceAsBytes(rel[0..n])), .box = b };
 }
 
+/// A zoom can introduce hundreds of subpixel versions of a symbol. The
+/// first use of each needs a full rasterization and one for every possible
+/// left cut. Count the cell visits and triangle edges in those scans, per
+/// paint, including failed attempts. Existing masks always remain usable.
+/// Shapes outside the allowance stay ordinary vector meshes.
+const Admission = struct {
+    const limit = 96 * 1024;
+    left: usize = limit,
+
+    fn take(a: *Admission, width: usize, height: usize, indices: usize) bool {
+        const cost = width * height * indices + (width + 1) * width / 2 * height;
+        if (cost > a.left) return false;
+        a.left -= cost;
+        return true;
+    }
+};
+
 fn generate(atlas: *Atlas, q: *const Quad, c: Candidate, pages: raster.Pages) !?[4]f32 {
     const b = c.box;
     const w: u32 = @intCast(b[2] - b[0]);
@@ -106,9 +123,14 @@ pub const Plan = struct {
     slots: std.ArrayListUnmanaged(Slot) = .empty,
     /// No other mesh needs the vector buffers of the retained layer.
     all: bool = false,
+    // Mask equality at every cut depends on the geometry, not the atlas
+    // shelf. Avoid the same failed work on the next pan.
+    rejected: std.AutoHashMapUnmanaged(u64, void) = .empty,
+    checked: if (@import("builtin").is_test) usize else void = if (@import("builtin").is_test) 0 else {},
 
     pub fn deinit(p: *Plan, gpa: Allocator) void {
         p.slots.deinit(gpa);
+        p.rejected.deinit(gpa);
     }
 
     fn replace(p: *Plan, gpa: Allocator, qs: []Quad, i: usize, uv: [4]f32) !void {
@@ -121,6 +143,10 @@ pub const Plan = struct {
     pub fn build(p: *Plan, gpa: Allocator, atlas: *Atlas, qs: []Quad, pages: raster.Pages) !void {
         p.slots.clearRetainingCapacity();
         p.all = false;
+        var admission: Admission = .{};
+        defer if (@import("builtin").is_test) {
+            p.checked = Admission.limit - admission.left;
+        };
         if ((@import("builtin").is_test and force_mesh) or qs.len < 2) return;
         var first: std.AutoHashMapUnmanaged(u64, usize) = .empty;
         defer first.deinit(gpa);
@@ -134,13 +160,22 @@ pub const Plan = struct {
                 try p.replace(gpa, qs, i, uv);
                 continue;
             }
+            if (p.rejected.contains(c.id)) continue;
             const prev = try first.getOrPut(gpa, c.id);
             if (!prev.found_existing) {
                 prev.value_ptr.* = i;
                 continue;
             }
             if (prev.value_ptr.* == unavailable) continue;
+            const w: u32 = @intCast(c.box[2] - c.box[0]);
+            const h: u32 = @intCast(c.box[3] - c.box[1]);
+            if (!atlas.spriteRoom(w, h) or !admission.take(w, h, q.mesh[1])) {
+                prev.value_ptr.* = unavailable;
+                continue;
+            }
             const uv = try generate(atlas, q, c, pages) orelse {
+                if (p.rejected.count() >= 256) p.rejected.clearRetainingCapacity();
+                try p.rejected.put(gpa, c.id, {});
                 prev.value_ptr.* = unavailable;
                 continue;
             };

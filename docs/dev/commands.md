@@ -12,6 +12,8 @@ A new command gets its row here.
 
 | Command | What it does |
 |---|---|
+| `python3 bench/canvas-enc.py /path/to/US5MA1BH.000 > /tmp/US5MA1BH.tcl` | Writes the [chart geometry test](../../bench/README.md#chart-geometry) for the canvas. Needs GDAL. |
+| `zig-out/bin/ztk --headless --allow clock,channels bench/canvas-symbols.tcl jumps small` | Times short and long pans at five zooms. Add `packed` to import the marks from bytes. |
 | `tclsh tools/fetch-tk.tcl [tag]` | Downloads a Tk release into the ignored folder `.tk-src/`. |
 | `tools/build-tk9.sh PREFIX` | Builds Tcl 9.1.0 and Tk 9.1.0 from their tags into PREFIX, the oracle of the probes `tk9*` of `tests/canvas-diff.sh` (`--oracle9 PREFIX/bin/wish9.1` under `xvfb-run -a`). |
 | `tests/canvas-pixels.sh WISH91 [ztk] [THRESHOLD] [MAX]` | Draws `tests/canvas-pixels/scene.tcl` in wish 9.1 under Xvfb and in `ztk --headless`, and fails when more than MAX percent of the pixels differ by more than THRESHOLD. It needs Pillow. |

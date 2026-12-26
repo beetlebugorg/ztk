@@ -17,6 +17,8 @@ Most cases set `skip_draw`, so they measure the layout and the list of shapes, a
 | A canvas with many items | `zig build bench -- canvas` |
 | A finger scroll | `zig build bench -- touch` |
 | Pan and zoom of a drawing | `zig-out/bin/ztk --headless bench/canvas-pan.tcl` |
+| Pan and zoom of repeated canvas marks | `zig-out/bin/ztk --headless --allow clock,channels bench/canvas-symbols.tcl jumps small` |
+| Pan and zoom of chart geometry | [Make and run the chart](#chart-geometry) |
 | Zoom and turn of canvas text | `zig-out/bin/ztk --headless bench/canvas-text-zoom.tcl` |
 | Scroll of a large text | `zig-out/bin/ztk --headless bench/text-scroll.tcl` |
 | Scroll of a long list of widgets | `zig-out/bin/ztk --headless bench/scroll-step.tcl` |
@@ -42,3 +44,24 @@ Copy a block of `main` in `bench.zig`: make the widgets, run the step many times
 - [The performance review](../docs/dev/perf-review.md): the slow paths and how they were measured.
 - [The direct backend and its GPU path](../docs/dev/direct-gpu.md).
 - [Performance](https://beetlebug.org/ztk/performance/): the published numbers.
+
+## Chart geometry
+
+This measures canvas creation, the first paint, and changes to an editable drawing.
+It uses the geometry of NOAA ENC US5MA1BH and simple marks drawn for the test.
+It leaves out many features. Never use it for navigation.
+
+Get [US5MA1BH from NOAA](https://www.charts.noaa.gov/ENCs/US5MA1BH.zip) and unpack it.
+Make the drawing once with Python 3 and GDAL's `ogr2ogr`. Use that same Tcl file on both builds.
+The generator reads the base file alone. If NOAA has issued another edition, compare the item counts.
+
+```sh
+python3 bench/canvas-enc.py /path/to/US5MA1BH.000 > /tmp/US5MA1BH.tcl
+zig-out/bin/ztk --headless --allow file,channels,clock /tmp/US5MA1BH.tcl 12 0
+```
+
+The first argument is the number of pans and zooms. A pan moves seven units right and three up.
+The second argument asks for five snapshots as base64 PNGs when set to 1.
+The times are microseconds. Each row after the first gives the median, 95th percentile and maximum.
+Omit `--headless` to measure a window. The time of `update` includes the work and waits of
+the caller. Use a GPU trace to measure time on the device.

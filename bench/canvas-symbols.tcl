@@ -2,13 +2,13 @@
 # revisions. Run the timing loop in a window or with --headless. A window
 # measures how long update keeps the caller busy, including any wait for
 # the renderer. A GPU trace measures the work on the device.
-# Usage: ztk bench/canvas-symbols.tcl ?live? ?packed?
+# Usage: ztk bench/canvas-symbols.tcl ?live? ?packed? ?small? ?jumps?
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set live [expr {"live" in $argv}]
 set packed [expr {"packed" in $argv}]
 wm title . "Repeated canvas symbols"
-wm geometry . 960x640
+wm geometry . [expr {"small" in $argv ? "360x670" : "960x640"}]
 canvas .c -width 960 -height 640 -highlightthickness 0 -background #dceff7 \
     -scrollregion {0 0 1776 1152} -xscrollincrement 1 -yscrollincrement 1
 pack .c -fill both -expand 1
@@ -64,14 +64,43 @@ proc tour {} {
         frame color
     }
     foreach name {pan zoom color} {
-        set us [lsort -integer $::sample($name)]
-        set n [llength $us]
-        puts [format "%-5s %3d frames  median %7.2f ms  p95 %7.2f ms" \
-            $name $n [expr {[lindex $us [expr {$n/2}]] / 1000.0}] \
-            [expr {[lindex $us [expr {int(ceil($n*0.95))-1}]] / 1000.0}]]
+        report $name $::sample($name)
     }
 }
+# Long pans cross the retained region. Report outliers separately.
+proc jumps {} {
+    foreach z {1.0 1.3 1.6 2.0 3.0} {
+        set t [clock microseconds]
+        .c view zoom [expr {$z/[.c view zoom]}] 180 320
+        update
+        puts [format "zoom %3.1f  first %7.2f ms" $z [expr {([clock microseconds]-$t)/1000.0}]]
+        foreach {dx dy n} {5 3 60 40 60 20} {
+            set ::sample(jump) {}
+            for {set i 0} {$i < $n} {incr i} {
+                set d [expr {$i < $n/2 ? 1 : -1}]
+                .c xview scroll [expr {$d*$dx}] units
+                .c yview scroll [expr {$d*$dy}] units
+                frame jump
+            }
+            report "pan $dx $dy" $::sample(jump)
+        }
+        if {$z != 1.0} {.c view zoom [expr {1.0/[.c view zoom]}] 180 320}
+        update
+    }
+}
+proc report {name times} {
+    set us [lsort -integer $times]
+    set n [llength $us]
+    set slow 0
+    foreach elapsed $us {if {$elapsed>60000} {incr slow}}
+    puts [format "%-10s %3d frames  median %7.2f ms  p95 %7.2f ms  max %7.2f ms  over 60 ms %d" \
+        $name $n [expr {[lindex $us [expr {$n/2}]]/1000.0}] \
+        [expr {[lindex $us [expr {int(ceil($n*0.95))-1}]]/1000.0}] \
+        [expr {[lindex $us end]/1000.0}] $slow]
+    flush stdout
+}
 tour
+if {"jumps" in $argv} {jumps}
 if {$live} {
     bind . <space> {tour}
     bind . <Escape> {exit}
