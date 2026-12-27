@@ -132,10 +132,10 @@ pub const State = struct {
 
 /// Sends the virtual event of one finger to the widget where the finger
 /// began: `<<TouchBegan>>`, `<<TouchMoved>>`, or `<<TouchEnded>>` (also
-/// for a cancel), with `%x` and `%y` in that widget and `%d` the ID of the
-/// finger. When that widget is deleted, the nearest one above it that
-/// stays gets the rest. Each finger gives them, the first one too, beside its pointer
-/// events. At most 10 fingers at a time.
+/// for a cancel), with `%x` and `%y` in that widget, `%d` the ID of the
+/// finger, and `%t` the time of the event. When that widget is deleted, the
+/// nearest one above it that stays gets the rest. Each finger gives them, the
+/// first one too, beside its pointer events. At most 10 fingers at a time.
 pub fn touchFinger(app: *App, t: @FieldType(event.Event, "touch"), top: *Widget) void {
     const s = &app.dispatch;
     const px: i32 = @intFromFloat(@floor(std.math.clamp(t.x, -1e6, 1e6)));
@@ -163,7 +163,7 @@ pub fn touchFinger(app: *App, t: @FieldType(event.Event, "touch"), top: *Widget)
     var buf: [16]u8 = undefined;
     const data = std.fmt.bufPrint(&buf, "{d}", .{t.id}) catch return;
     const o = rootOrigin(w);
-    const ev: WidgetEvent = .{ .type = .virtual, .widget = w, .virtual = name, .data = data, .x = px - o.x, .y = py - o.y, .serial = nextSerial(app) };
+    const ev: WidgetEvent = .{ .type = .virtual, .widget = w, .virtual = name, .data = data, .x = px - o.x, .y = py - o.y, .time_ms = t.time_ms, .serial = nextSerial(app) };
     bind.deliver(app, &ev);
 }
 
