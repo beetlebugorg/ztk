@@ -1263,7 +1263,10 @@ pub fn add(nb: *Widget, page: *Widget, opts: TabOptions) Error!void {
     if (indexOf(d, page)) |i| {
         const t = d.tabs.items[i];
         try applyTab(nb, t, opts);
-        if (t.state == .hidden) t.state = .normal;
+        // A binding on <Unmap> can destroy the page, or the notebook.
+        if (!nb.alive()) return;
+        const now = d.tabs.items[indexOf(d, page) orelse return];
+        if (now.state == .hidden) now.state = .normal;
         return;
     }
     return insert(nb, d.tabs.items.len, page, opts);
@@ -1286,7 +1289,9 @@ pub fn insert(nb: *Widget, at: usize, page: *Widget, opts: TabOptions) Error!voi
         else => error.CannotManage,
     };
     try applyTab(nb, t, opts);
-    if (d.current == null and t.state == .normal) selectAt(nb, indexOf(d, page).?);
+    if (!nb.alive()) return;
+    const k = indexOf(d, page) orelse return;
+    if (d.current == null and d.tabs.items[k].state == .normal) selectAt(nb, k);
 }
 
 /// Takes `page` out of the notebook. The widget stays, hidden.

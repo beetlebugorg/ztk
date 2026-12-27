@@ -694,6 +694,19 @@ test "notebook: a wheel with no effect on the tabs scrolls the flex container (#
     }
 }
 
+test "notebook: a page or a notebook that its Unmap binding destroys in add -state hidden (#2542)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    for ([_][]const u8{ "destroy .n.a", "destroy .n", ".n forget .n.a", "destroy .n.a .n.b" }) |body| for ([_][]const u8{ ".n add .n.a -state hidden", ".n insert end .n.a -state hidden", ".n tab .n.a -state hidden", ".n hide .n.a" }) |cmd| {
+        _ = try h.eval("catch {destroy .n}; ttk::notebook .n; pack .n; foreach p {a b} {frame .n.$p -width 50 -height 50; .n add .n.$p -text $p}; update");
+        try h.app.it.setVar("body", .{ .str = body });
+        try h.app.it.setVar("cmd", .{ .str = cmd });
+        errdefer std.debug.print("case: {s} in {s}\n", .{ body, cmd });
+        try t.expectEqualStrings("0 0", try h.eval("bind .n.a <Unmap> $body; set r [catch $cmd]; update; list $r [expr {[winfo exists .n] && \".n.a\" in [.n tabs]}]"));
+    };
+}
+
 test "notebook: a page that goes away gets its Unmap before the command returns (#2542)" {
     for ([_]bool{ false, true }) |nine| {
         var h: Harness = undefined;
