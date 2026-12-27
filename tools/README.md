@@ -36,7 +36,7 @@ The first form runs in any Tcl. The second form needs the ztk that you built. A 
 | `ci-paths.tcl` | Selects the jobs of CI from the changed files. |
 | `package-paths.tcl`, `ztcl-package.tcl` | Check that ztk, and the ztcl that it uses, build as fetched packages. |
 | `modmap.zig`, `modmap.areas` | Print the map of the modules of `src/`, and the areas and layers that it checks. |
-| `speed-guard.tcl`, `speed-floor.txt` | Fail when the CPU renderer gets slower than its stored ratios. |
+| `speed-guard.tcl`, `speed-floor.txt` | Fail when the CPU renderer gets slower than its stored ratios. The workflow Main check runs it after each land. |
 | `wasm-size.tcl`, `wasm-size.txt` | Fail when the web build is over its size budget. |
 | `theme-contrast.tcl` | Checks the contrast of the colors of each theme. |
 | `vouch.tcl` | Reads the list of trusted people. |

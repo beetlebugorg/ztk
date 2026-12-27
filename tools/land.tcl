@@ -172,11 +172,6 @@ namespace eval land {
             {tools/land.tcl tools/test/land-workflow.tcl .github/workflows/land.yml}
             {lander}
         }
-        speed {
-            {src/render/** src/scene.zig src/text/** src/image*.zig src/css/** src/widgets/label.zig
-             src/platform/headless.zig tools/speed-guard.tcl tools/speed-floor.txt build.zig build.zig.zon}
-            {speed}
-        }
     }
     # name -> {needs command}, in the order of a run. A command is a line
     # of sh in the root of the worktree. A check whose needs are not on
@@ -201,11 +196,13 @@ namespace eval land {
         theme-contrast {{} {tclsh tools/theme-contrast.tcl && tclsh tools/guide/written.tcl}}
         package-paths {{} {tclsh tools/package-paths.tcl}}
         lander     {{} {tclsh tools/test/land-workflow.tcl}}
-        speed      {{} {zig build -Doptimize=ReleaseFast -p .land-fast && .land-fast/bin/ztk --headless --allow file,channels tools/speed-guard.tcl check tools/speed-floor.txt && tclsh tools/bloat.tcl start release .land-fast/bin/ztk; r=$?; rm -rf .land-fast; exit $r}}
         buckets    {{} {tclsh tools/tksuite-bucket.tcl --self-test && tclsh tools/tksuite-bucket.tcl -o .land-open.tsv > /dev/null && diff docs/dev/tksuite-open.tsv .land-open.tsv; r=$?; rm -f .land-open.tsv; exit $r}}
         site       {{} {zig build wasm && rm -rf .land-site && SITE_GUIDE=optional zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl .land-site && zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl .land-site; r=$?; rm -rf .land-site; exit $r}}
         tksuite    {{} {[ -d .tk-src/core-8-6-16 ] || tclsh tools/fetch-tk.tcl; tclsh tools/tksuite.tcl -j 8 -o .land-files.tsv > /dev/null && tclsh tools/land.tcl -counts docs/dev/tksuite-files.tsv .land-files.tsv; r=$?; rm -f .land-files.tsv; exit $r}}
     }
+    # The check of the speed of the renderer runs on main after each land,
+    # in .github/workflows/main-check.yml: its ReleaseFast build is 767 s
+    # from an empty cache, and the optimizer uses one core.
     # A check added here, or a change of the table above, also changes
     # what tools/test/land-workflow.tcl expects: run it before the push
     # (ztk#180, where the check lander failed a train).
@@ -219,12 +216,11 @@ namespace eval land {
         unit     {unit}
         bindings {bindings package-paths}
         web      {web}
-        speed    {speed}
         site     {site}
     }
     # The checks that make their own program and use nothing of the check
     # build. A part with only such checks leaves the build to the others.
-    variable ownBuild {speed unit}
+    variable ownBuild {unit}
     # The build of a part that also needs the web build: one zig build makes
     # both programs at the same time.
     variable partBuild {web {zig build install wasm} site {zig build install wasm}}
