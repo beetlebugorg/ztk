@@ -86,6 +86,10 @@ pub const usage =
     \\                    downloads as the other runtimes do. With a
     \\                    finding it writes no zip.
     \\  --force           with --target web: write the zip with the findings
+    \\  --split           with --target web: take the module in parts, so the page
+    \\                    loads the terminal at its first use. It needs the
+    \\                    runtime web (ztk runtime install web), or --runner
+    \\                    with the ztk.wasm of zig build wasm-split
     \\  --serve           with --target web: then serve the folder of the zip on
     \\                    127.0.0.1, open it in the browser, and print the
     \\                    console of the page here, until Ctrl-C
@@ -1027,6 +1031,7 @@ fn runWords(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, a
     var console = false;
     var desktop = false;
     var force = false;
+    var split = false;
     var serve = false;
     var open_browser = true;
     var port: ?u16 = null;
@@ -1094,6 +1099,8 @@ fn runWords(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, a
             i += 1;
         } else if (std.mem.eql(u8, arg, "--force")) {
             force = true;
+        } else if (std.mem.eql(u8, arg, "--split")) {
+            split = true;
         } else if (std.mem.eql(u8, arg, "--serve")) {
             serve = true;
         } else if (std.mem.eql(u8, arg, "--no-open")) {
@@ -1209,7 +1216,7 @@ fn runWords(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, a
     if (if (target) |tg| std.mem.eql(u8, tg, "web") else false) {
         if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
         if (strip.on) return usageError(err, "ztk bundle: --strip has no web target yet\n", .{});
-        if (output) |o| return webZip(io, a, env, err, .{ .out_path = o, .runner = runner, .name = name, .icon = icon, .description = description, .page = page, .force = force, .allow = allow, .tcl = tcl, .limits = limits, .paths = files.items, .serve = if (serve) .{ .port = port orelse 8000, .open = if (open_browser) webserve.openCommand(@import("builtin").os.tag) else null } else null });
+        if (output) |o| return webZip(io, a, env, err, .{ .out_path = o, .runner = runner, .name = name, .icon = icon, .description = description, .page = page, .force = force, .split = split, .allow = allow, .tcl = tcl, .limits = limits, .paths = files.items, .serve = if (serve) .{ .port = port orelse 8000, .open = if (open_browser) webserve.openCommand(@import("builtin").os.tag) else null } else null });
         if (serve) return usageError(err, "ztk bundle: --serve needs -o Name.zip\n", .{});
         if (!strip.check) return usageError(err, "ztk bundle: --target web needs -o Name.zip, or --check\n", .{});
         return webCheck(io, a, env, err, tcl, limits, files.items);
@@ -1262,7 +1269,7 @@ fn runWords(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, a
         return usageError(err, "ztk bundle: --ios-plist and --ios-privacy are for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
     if ((schemes.items.len > 0 or (file_types.items.len > 0 and !desktop)) and (!std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app") or (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false)))
         return usageError(err, "ztk bundle: --url-scheme and --file-type are for a macOS app (Name.app), an iOS app, or an Android app (.apk)\n", .{});
-    if (force or serve or port != null or !open_browser) return usageError(err, "ztk bundle: --force, --serve, --port, and --no-open are for --target web\n", .{});
+    if (force or split or serve or port != null or !open_browser) return usageError(err, "ztk bundle: --force, --split, --serve, --port, and --no-open are for --target web\n", .{});
     if (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false) {
         if (strip.on) return usageError(err, "ztk bundle: --strip has no wasm target yet\n", .{});
         return wasmBundle(io, a, err, out_path, runner, allow, tcl, limits, files.items);
@@ -2424,6 +2431,8 @@ const WebZip = struct {
     /// A page of the user in place of the launch page (--page).
     page: ?[]const u8 = null,
     force: bool,
+    /// Take the module in parts (--split, ztk#845).
+    split: bool = false,
     allow: []const u8,
     tcl: TclVersion,
     limits: []const u8,
@@ -2534,8 +2543,8 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
         try err.writeAll("give --force to write the zip with the findings\n");
         return 1;
     }
-    const m = try wasmModule(io, a, err, o.runner, o.allow, o.tcl, o.limits, files) orelse return 1;
-    const dir = std.fs.path.dirname(m.base_path) orelse ".";
+    const m = try wasmModule(io, a, err, o.runner, o.allow, o.tcl, o.limits, files, if (o.split) .parts else .folder) orelse return 1;
+    const dir = m.dir;
     var entries: std.ArrayList(ztcl.zipwrite.Entry) = .empty;
     const at = struct {
         fn f(al: std.mem.Allocator, n: []const u8, file: []const u8) ![]const u8 {
@@ -2571,6 +2580,15 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
             else => |x| return x,
         };
         try entries.append(a, .{ .name = try at(a, name, file), .data = bytes });
+    }
+    // The parts of the module, which the page loads at their first use.
+    for (m.parts) |file| {
+        const from = try std.fs.path.join(a, &.{ std.fs.path.dirname(m.base_path) orelse ".", "parts", file });
+        const bytes = Io.Dir.cwd().readFileAlloc(io, from, a, .limited(16 << 20)) catch |e| {
+            try err.print("ztk bundle: {s}: {s}: a part of the module\n", .{ from, @errorName(e) });
+            return 1;
+        };
+        try entries.append(a, .{ .name = try at(a, name, try std.fmt.allocPrint(a, "parts/{s}", .{file})), .data = bytes });
     }
     for (web_fonts) |font| {
         const from = try std.fs.path.join(a, &.{ dir, "fonts", font });
@@ -2622,7 +2640,11 @@ pub const web_optional = [_][]const u8{ "ztcl-thread-worker.mjs", "ztcl-async.wa
 /// page mounts it at `//zipfs:/app` (src/web.zig, web/ztk.js). The base
 /// is `--runner`, or the `ztk.wasm` of the web build next to this
 /// program (`webDirs`).
-const WasmModule = struct { bytes: []u8, base_path: []const u8 };
+///
+/// `dir` has the other files of the web build. With the module in parts
+/// (ztk#845), `parts` has the paths of their files, in `parts/` next to
+/// the module.
+const WasmModule = struct { bytes: []u8, base_path: []const u8, dir: []const u8, parts: []const []const u8 };
 
 /// The folders where the web build of ztk (`ztk.wasm`, `ztk.js`,
 /// `webgpu.js`, and `fonts/`) can be, from the folder of this program:
@@ -2637,21 +2659,52 @@ pub fn webDirs(a: std.mem.Allocator, exe_dir: []const u8) ![3][]const u8 {
     };
 }
 
+/// `ztk.wasm` of the installed runtime `web` that has the module in parts
+/// next to it: lib/ztk/runtime/web/, or the cache of the user. It starts
+/// no download.
+fn splitRuntime(io: Io, a: std.mem.Allocator) !?[]const u8 {
+    const exe = try std.process.executableDirPathAlloc(io, a);
+    var list: [2]?[]const u8 = .{ try std.fs.path.join(a, &.{ exe, "..", "lib", "ztk", "runtime", "web", "ztk.wasm" }), null };
+    if (rt.env) |env| if (runtimes.find("web")) |web| {
+        list[1] = try runtimes.cachedPath(a, env, web);
+    };
+    for (list) |entry| {
+        const p = entry orelse continue;
+        const split = try std.fs.path.join(a, &.{ std.fs.path.dirname(p) orelse ".", "split", "ztk.wasm" });
+        if (runtimes.exists(io, p) and runtimes.exists(io, split)) return p;
+    }
+    return null;
+}
+
 /// `ztk.wasm` of `runner`, of the first folder of `webDirs` that has
-/// one of this build, or of the runtime `web`, with the app of `files` in
-/// its bundle slot. Null after an error.
-fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File) !?WasmModule {
+/// one of this build, or of the runtime `web`, with the app of `files` in its bundle
+/// slot. Null after an error. With the form `parts` (`--split`), it takes
+/// the module in parts, `split/ztk.wasm`, of the installed runtime `web`
+/// (ztk#845): a release archive has only the one file. `folder` and
+/// `parts` accept a `runner` in parts, as the zip has room for them.
+fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File, form: enum { one_file, folder, parts }) !?WasmModule {
     const wb = ztcl.wasmbundle;
     // The web build next to this program, then the runtime `web`
     // (`runtimePath`): lib/ztk/runtime/web/, the cache of the user, or a
     // download (ztk#1370).
-    const base_path = runner orelse blk: {
+    const whole = runner orelse blk: {
+        if (form == .parts) if (try splitRuntime(io, a)) |p| break :blk p;
         for (try webDirs(a, try std.process.executableDirPathAlloc(io, a))) |d| {
             const p = try std.fs.path.join(a, &.{ d, "ztk.wasm" });
             Io.Dir.cwd().access(io, p, .{}) catch continue;
             if (try sameBuild(io, a, p, false)) break :blk p;
         }
         break :blk try runtimePath(io, a, "web", "ztk.wasm", null);
+    };
+    const dir = std.fs.path.dirname(whole) orelse ".";
+    const base_path = blk: {
+        if (runner != null or form != .parts) break :blk whole;
+        const p = try std.fs.path.join(a, &.{ dir, "split", "ztk.wasm" });
+        Io.Dir.cwd().access(io, p, .{}) catch {
+            try err.writeAll("ztk bundle: --split needs the web build in parts: install it with `ztk runtime install web`, or give the ztk.wasm of `zig build wasm-split` with --runner\n");
+            return null;
+        };
+        break :blk p;
     };
     const base = Io.Dir.cwd().readFileAlloc(io, base_path, a, .limited(64 << 20)) catch |e| {
         if (runner == null) {
@@ -2665,6 +2718,15 @@ fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8
         }
         return null;
     };
+    const names = try webzip.partNames(a, base);
+    if (names.len == 0 and form == .parts) {
+        try err.print("ztk bundle: {s}: this module is one file, and --split needs one in parts\n", .{base_path});
+        return null;
+    }
+    if (names.len > 0 and form == .one_file) {
+        try err.print("ztk bundle: {s}: this module is in parts, and --target wasm writes one file: give the whole ztk.wasm with --runner\n", .{base_path});
+        return null;
+    }
     const zip = appbin.payloadFor(a, files, allow, null, tcl, limits, exec_env) catch |e| {
         try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
         return null;
@@ -2680,12 +2742,12 @@ fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8
         } });
         return null;
     };
-    return .{ .bytes = module, .base_path = base_path };
+    return .{ .bytes = module, .base_path = base_path, .dir = dir, .parts = names };
 }
 
 fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, paths: []const []const u8) !u8 {
     const files = try collect(io, a, paths);
-    const m = try wasmModule(io, a, err, runner, allow, tcl, limits, files) orelse return 1;
+    const m = try wasmModule(io, a, err, runner, allow, tcl, limits, files, .one_file) orelse return 1;
     const base_path = m.base_path;
     const module = m.bytes;
     if (!try makeParent(io, err, out_path)) return 1;

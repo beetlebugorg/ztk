@@ -116,6 +116,21 @@ foreach d [lsort [glob -nocomplain -types d -directory $rt *]] {
         set fail 1
         continue
     }
+    # The module in parts comes too (ztk#845): split/ztk.wasm and each file
+    # of split/parts/. A check of the release fails with no such folder.
+    if {$f eq "ztk.wasm"} {
+        set split [concat [glob -nocomplain $d/split/ztk.wasm] [glob -nocomplain $d/split/parts/*.wasm]]
+        set bad [expr {[llength $split] < 2 ? "no module in parts in $d/split" : ""}]
+        foreach file $split {
+            set name [string range $file [string length $d/] end]
+            if {[catch {exec cmp -s [file dirname $got]/$name $file}]} {set bad "no $name next to $got"}
+        }
+        if {$bad ne ""} {
+            puts "FAIL $t: $bad"
+            set fail 1
+            continue
+        }
+    }
     # The kit of libztk is a folder: its header ztk.h comes with ztk.pc.
     if {$f eq "ztk.pc" && [catch {exec cmp -s [file dirname $got]/include/ztk.h $d/include/ztk.h}]} {
         puts "FAIL $t: no include/ztk.h next to $got"

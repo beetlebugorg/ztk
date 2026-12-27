@@ -116,7 +116,7 @@ if {[catch {exec git rev-parse --short=7 HEAD} commit]} {set commit ""}
 # The web build, the same in each archive: web/ next to the program has
 # what `ztk bundle --target wasm` and `--target web` need with no
 # --runner (ztk#1329): ztk.wasm, ztk.js, webgpu.js, the modules of ztcl,
-# and fonts/.
+# and fonts/. The module in parts (ztk#845) is only in the runtime `web`.
 run zig build wasm --prefix $work/wasm
 set web $work/web
 file mkdir $web/fonts
