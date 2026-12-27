@@ -4,8 +4,8 @@
 //! `std.mem.sort` makes a copy of about 10 KB for each type and each
 //! compare function, and ztk had 2 MB of them (ztk#2565). Here a call adds
 //! only a small function that compares two items. A compare through a
-//! pointer costs a little more, so a loop that sorts millions of items for
-//! each frame may use `std.mem.sort` and say why.
+//! pointer costs a little more, and a loop that sorts a short list for each
+//! row of pixels shows it: that one uses `short`.
 //!
 //! No allocation, and at most n * log(n) * log(n) steps, for any order.
 //!
@@ -28,6 +28,14 @@ pub fn stable(comptime T: type, items: []T, context: anytype, comptime lessThan:
     const Item = extern struct { bytes: [@sizeOf(T)]u8 align(@alignOf(T)) };
     const S = Sorter(Item);
     (S{ .context = @ptrCast(&context), .less = &compare.less }).sort(@as([*]Item, @ptrCast(items.ptr))[0..items.len]);
+}
+
+/// The same for a loop that sorts a short list again and again, such as the
+/// crossings of a path with one row of pixels. A list of up to 16 items gets
+/// an insertion sort with its compare inside, about 200 bytes of code.
+pub fn short(comptime T: type, items: []T, context: anytype, comptime lessThan: fn (@TypeOf(context), T, T) bool) void {
+    if (items.len > 16) return stable(T, items, context, lessThan);
+    std.sort.insertion(T, items, context, lessThan);
 }
 
 /// The sort of items of one size. `Item` has no meaning of its own, so all
@@ -172,7 +180,7 @@ test "sort: the same order as std.mem.sort, for each length and many equal items
             }, .place = @intCast(i) };
             const want = try testing.allocator.dupe(T, got);
             defer testing.allocator.free(want);
-            stable(T, got, round % 2 == 0, T.less);
+            if (round % 7 == 0) short(T, got, round % 2 == 0, T.less) else stable(T, got, round % 2 == 0, T.less);
             std.mem.sort(T, want, round % 2 == 0, T.less);
             for (want, got) |w, g| try testing.expectEqualDeep(w, g);
         }

@@ -329,7 +329,7 @@ fn fillCore(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s:
                 const x = a.x + (sy - a.y) * (b.x - a.x) / (b.y - a.y);
                 try crosses.append(gpa, .{ .x = x, .dir = if (up) e.sign else -e.sign, .idx = e.idx });
             }
-            sort.stable(Cross, crosses.items, {}, crossLess);
+            sort.short(Cross, crosses.items, {}, crossLess);
             var wn: i32 = 0;
             var span_x: f32 = 0;
             const odd = s.rule == .evenodd;
