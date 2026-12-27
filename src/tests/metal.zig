@@ -323,7 +323,7 @@ test "metal: hidden quads left out and split boxes draw as the main pipeline" {
         // The cheap pipelines call the functions of the main one; the
         // compiler of Metal may still fuse the arithmetic in another way.
         const w = worstOf(slow.pixels, fast.pixels);
-        tst.noteIf(w > 0, "metal shortcuts, variant {d}: worst difference {d}", .{ variant, w });
+        tst.noteIf(w > 1, "metal shortcuts, variant {d}: worst difference {d}", .{ variant, w });
         try t.expect(w <= 1);
     }
 }

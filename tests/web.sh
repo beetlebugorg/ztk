@@ -348,7 +348,12 @@ sys.exit(fail)
 PY
 # The memory of the module after 60 evals of a script of 1.5 MB (ztk#2379).
 node "$root/tests/web-memory.mjs" "$root/zig-out/web/ztk.wasm" || fail=1
-node "$root/tests/web-recursion.mjs" "$root/zig-out/web/ztk.wasm" || fail=1
+# A browser has 984 KB. The test gets less, so that a rest stays. V8 on x86-64
+# needs less for the same frames (700 KB, and 920 on ARM), so it gets 740: with
+# more, a limit that ends the module on ARM would pass there.
+stack=940
+case "$(uname -m)" in x86_64|amd64) stack=740 ;; esac
+node --stack-size=$stack "$root/tests/web-recursion.mjs" "$root/zig-out/web/ztk.wasm" || fail=1
 # The frame time of the module in V8 (node), with real time: the gallery and 200 frames of pointer motion.
 node - "$root/zig-out/web/ztk.wasm" "$root/examples/gallery.tcl" "$root/examples/gallery.css" <<'JS' || fail=1
 const fs = require("fs");
