@@ -82,6 +82,15 @@ assert t2.selection() == (b"b\xff",)
 b = ttk.Button(f1)
 b.state(["active"])
 assert b.state() == ("active",)
+# A command that a program deletes lets go of its function at once (ztk#2518).
+import weakref
+def called(): return 1
+gone = weakref.ref(called)
+root.tk.createcommand("called", called)
+del called
+assert gone() is not None and root.tk.call("called") == 1
+root.tk.deletecommand("called")
+assert gone() is None, "a deleted command keeps its function"
 print("types ok", file=sys.stderr)
 if "--exit" in sys.argv:
     root.destroy()
