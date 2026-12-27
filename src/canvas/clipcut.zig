@@ -245,10 +245,17 @@ fn lerp(a: P, b: P, t: f32) P {
     return o;
 }
 
+/// The place of a point on the screen. A point of a stroke is on the
+/// middle line, and its offset and its edge offset move it out.
+fn placeOf(p: P) [2]f32 {
+    return .{ p[0] + p[2] + p[4], p[1] + p[3] + p[5] };
+}
+
 /// The side of `p` to the edge from `a` to `b` of a clip triangle that
 /// turns counterclockwise: 0 or more is inside.
 fn side(a: [2]f32, b: [2]f32, p: P) f32 {
-    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    const q = placeOf(p);
+    return (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
 }
 
 /// The part of the polygon `in` inside the clip triangle `t`, in `out`.
@@ -312,8 +319,9 @@ pub fn cut(gpa: std.mem.Allocator, sc: *scene.Scene, q0: usize, c: *const Clip) 
             const ib = sc.mesh_idx.items[idx_start + k + 1];
             const ic = sc.mesh_idx.items[idx_start + k + 2];
             const tri = [3]P{ sc.mesh_pts.items[ia], sc.mesh_pts.items[ib], sc.mesh_pts.items[ic] };
-            const lo: [2]f32 = .{ @min(tri[0][0], tri[1][0], tri[2][0]), @min(tri[0][1], tri[1][1], tri[2][1]) };
-            const hi: [2]f32 = .{ @max(tri[0][0], tri[1][0], tri[2][0]), @max(tri[0][1], tri[1][1], tri[2][1]) };
+            const at = [3][2]f32{ placeOf(tri[0]), placeOf(tri[1]), placeOf(tri[2]) };
+            const lo: [2]f32 = .{ @min(at[0][0], at[1][0], at[2][0]), @min(at[0][1], at[1][1], at[2][1]) };
+            const hi: [2]f32 = .{ @max(at[0][0], at[1][0], at[2][0]), @max(at[0][1], at[1][1], at[2][1]) };
             const r = c.cellRange(lo, hi) orelse continue;
             stamp +%= 1;
             if (stamp == 0) {

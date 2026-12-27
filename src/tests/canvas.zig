@@ -5374,6 +5374,51 @@ test "canvas: -clip cuts an item to the shape of another, which does not draw" {
     try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 15, 100));
 }
 
+test "canvas: -clip cuts a wide line along the edge of the clip, not across the line (#2605)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create polygon 40 0 160 0 100 120 -fill black -tags c1
+        \\.c create line 0 40 200 40 -width 40 -fill red -clip c1
+        \\update
+    );
+    // The left edge of the clip is at x 50 for y 20, and at x 70 for y 60.
+    for ([_]struct { usize, usize, bool }{ .{ 54, 24, true }, .{ 146, 24, true }, .{ 63, 55, false }, .{ 137, 55, false }, .{ 73, 55, true }, .{ 127, 55, true } }) |c| {
+        const want: [3]u8 = if (c[2]) .{ 255, 0, 0 } else .{ 255, 255, 255 };
+        try t.expectEqual(want, canvasPixel(&h, c[0], c[1]));
+    }
+}
+
+test "canvas: svg writes a -clip as a clipPath, and leaves the clip out (#2605)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const svg = try h.eval(
+        \\canvas .c
+        \\.c create rectangle 10 10 50 50 -fill gold -tags a
+        \\.c create rectangle 0 0 90 90 -fill red -outline {} -clip a
+        \\.c create polygon 0 0 9 0 9 9 -fill gold -transform {2 0 0 2 5 6} -tags b
+        \\.c create line 0 5 90 5 -fill blue -clip b
+        \\.c create text 5 5 -anchor nw -text hi -clip a
+        \\.c svg -x 0 -y 0 -width 100 -height 100
+    );
+    for ([_][]const u8{
+        "<defs><clipPath id=\"c1\"><path d=\"M10 10 L50 10 L50 50 L10 50 Z\" clip-rule=\"evenodd\"/></clipPath></defs>\n<g clip-path=\"url(#c1)\">",
+        // The matrix of the clip, the clip, and the matrix back.
+        "<g transform=\"matrix(2 0 0 2 5 6)\">\n<defs><clipPath id=\"c2\">",
+        "<g clip-path=\"url(#c2)\">\n<g transform=\"matrix(0.5 0 0 0.5 -2.5 -3)\">\n<path d=\"M0 5 L90 5\"",
+        // A text has the box of the clip.
+        "<clipPath id=\"c3\"><rect",
+    }) |part| if (std.mem.indexOf(u8, svg, part) == null) {
+        std.debug.print("no {s}\nin {s}\n", .{ part, svg });
+        return error.Missing;
+    };
+    try t.expect(std.mem.indexOf(u8, svg, "#ffd700") == null);
+    try t.expectEqual(std.mem.count(u8, svg, "<g"), std.mem.count(u8, svg, "</g>"));
+}
+
 test "canvas: a change of tags alone changes the picture of a -clip" {
     var h: Harness = undefined;
     try h.init();

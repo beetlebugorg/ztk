@@ -116,6 +116,7 @@ const State = struct {
                     try ops.print(s.gpa, "{d:.3} {d:.3} {d:.3} {d:.3} re\n", .{ c[0], c[1], c[2], c[3] });
                     try s.doc.clip(s.pg, ops.items, false);
                 }
+                try s.clipPath(pic, st.clip_path);
                 try s.matrix(st.transform);
                 s.opacity *= st.opacity;
             },
@@ -184,7 +185,30 @@ const State = struct {
         return false;
     }
 
+    /// Clips the page to the clip `k` of a picture (`Cmd.clip`) and to the
+    /// clips around it, until the next restore.
+    fn clipPath(s: *State, pic: *const draw.Picture, k: u32) Error!void {
+        var i = k;
+        while (i > 0 and i <= pic.clips.items.len) {
+            const c = pic.clips.items[i - 1];
+            var ops: std.ArrayListUnmanaged(u8) = .empty;
+            defer ops.deinit(s.gpa);
+            try pathOps(s.gpa, &ops, c.path.segs.items);
+            try s.doc.clip(s.pg, ops.items, c.rule == .evenodd);
+            i = c.parent;
+        }
+    }
+
     fn shape(s: *State, pic: *const draw.Picture, c: *const draw.Picture.Cmd) Error!void {
+        if (c.clip != 0) {
+            try s.doc.save(s.pg);
+            try s.clipPath(pic, c.clip);
+        }
+        try s.inked(pic, c);
+        if (c.clip != 0) try s.doc.restore(s.pg);
+    }
+
+    fn inked(s: *State, pic: *const draw.Picture, c: *const draw.Picture.Cmd) Error!void {
         var ops: std.ArrayListUnmanaged(u8) = .empty;
         defer ops.deinit(s.gpa);
         try pathOps(s.gpa, &ops, c.path.segs.items);

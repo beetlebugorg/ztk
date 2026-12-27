@@ -284,6 +284,10 @@ pub const State = struct {
     /// A rect in the units at the push. The renderers clip to a box of
     /// the screen, so a turned clip clips to the box around it.
     clip: ?[4]f64 = null,
+    /// A clip path of `Picture.addClip` as `Cmd.clip`, in the units at the
+    /// push, for the writers of files. The renderers do not use it: the
+    /// canvas cuts its items itself (`canvas/clipcut.zig`).
+    clip_path: u32 = 0,
     /// Multiplies the opacity of each command until the pop. Each
     /// command blends on its own, so overlapping shapes show through
     /// each other.

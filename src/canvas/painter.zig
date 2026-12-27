@@ -53,6 +53,29 @@ fn findClipTargets(w: *Widget) !void {
         if (t != item) try d.clip_targets.put(w.app.gpa, t, {});
     }
 }
+
+/// What `-clip` does to an item.
+pub const Clipped = union(enum) {
+    none,
+    /// Another item names this one as its clip: it does not draw.
+    clip,
+    /// This item clips it.
+    by: *ItemT,
+};
+
+pub fn clipOf(w: *Widget, it: *const ItemT) !Clipped {
+    const d = @import("canvas.zig").dataOf(w);
+    if (d.clip_dirty) try findClipTargets(w);
+    if (d.clip_targets.count() == 0) return .none;
+    if (d.clip_targets.contains(@constCast(it))) return .clip;
+    const name = it.style.attr.clip;
+    if (name.len == 0) return .none;
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const target = try @import("search.zig").firstIn(w, arena.allocator(), name) orelse return .none;
+    return if (target == it) .none else .{ .by = target };
+}
+
 const canvas = @import("canvas.zig");
 const bitmapName = @import("extent.zig").bitmapName;
 const byteOf = @import("create.zig").byteOf;
@@ -935,15 +958,11 @@ pub const Painter = struct {
     /// that a -clip names does not draw.
     pub fn item(p: *Painter, it: *ItemT) !void {
         const d = @import("canvas.zig").dataOf(p.w);
-        if (d.clip_dirty) try findClipTargets(p.w);
-        if (d.clip_targets.count() == 0) return p.itemFree(it);
-        if (d.clip_targets.contains(it)) return;
-        const name = it.style.attr.clip;
-        if (name.len == 0) return p.itemFree(it);
-        var arena = std.heap.ArenaAllocator.init(p.gpa);
-        defer arena.deinit();
-        const target = try @import("search.zig").firstIn(p.w, arena.allocator(), name) orelse return p.itemFree(it);
-        if (target == it) return p.itemFree(it);
+        const target = switch (try clipOf(p.w, it)) {
+            .none => return p.itemFree(it),
+            .clip => return,
+            .by => |t| t,
+        };
         // A widget recording does not see the cut.
         if (p.b.record) |r| r.broken = true;
         const sc = p.b.scene;

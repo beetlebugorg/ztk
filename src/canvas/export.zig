@@ -20,6 +20,8 @@
 //! - A picture item is its picture at its point.
 //! - A window item and a bitmap item are left out.
 //! - The `-transform` of an item is a push around its commands.
+//! - An item with `-clip` is in a push with the path of its clip, and the
+//!   clip is left out. The outline of the clip is no part of the path.
 //! - `-fills` and `-strokes` give a fill or a stroke for each layer. A
 //!   gradient of `CANVAS paint` is a gradient of the picture
 //!   (`Picture.addGradient`) in the space of its paint. A pattern is the
@@ -49,10 +51,12 @@ const Colors = @import("painter.zig").Colors;
 const spans = @import("spans.zig");
 const extent = @import("extent.zig");
 const pathitem = @import("pathitem.zig");
+const clipOf = @import("painter.zig").clipOf;
+const xform = @import("xform.zig");
 const paintlist = @import("paintlist.zig");
 
 /// The writer of the picture: only SVG has text on a path.
-pub const Form = enum { svg, pdf };
+pub const Form = enum { svg, pdf, ps };
 
 pub fn rgba(c: geom.Color) [4]f32 {
     return .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
@@ -71,17 +75,68 @@ pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, form: For
     var iter = d.order.iterator();
     while (iter.next()) |item| {
         if (effState(w, item) == .hidden) continue;
+        var cuts: u8 = 0;
+        switch (try clipOf(w, item)) {
+            .none => {},
+            .clip => continue,
+            .by => |c| cuts = try pushClip(w, gpa, pic, item, c) orelse continue,
+        }
         const t = item.style.attr.transform;
-        if (t) |m| try pic.push(gpa, .{ .transform = .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] } });
-        try one(w, gpa, pic, item, form);
+        if (t) |m| try pic.push(gpa, .{ .transform = mat(m) });
+        try one(w, gpa, pic, item, form, .{});
         if (t != null) try pic.pop(gpa);
+        for (0..cuts) |_| try pic.pop(gpa);
     }
 }
 
-fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, form: Form) !void {
+/// Opens the clip of `item` by the path of `clip`, and gives the count of
+/// the pushes. Null when the clip has no inside, so the item shows
+/// nothing. The path is in the units of the clip item: a push has its
+/// `-transform`, and the next one has the path and the inverse matrix.
+fn pushClip(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *const ItemT, clip: *ItemT) !?u8 {
+    switch (item.type) {
+        .text, .image, .bitmap, .picture => {
+            // As on the screen: the box of the clip cuts these.
+            const b = extent.itemBox(w, clip) orelse return null;
+            try pic.push(gpa, .{ .clip = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2] - b[0]), @floatFromInt(b[3] - b[1]) } });
+            return 1;
+        },
+        else => {},
+    }
+    const segs = (try pathitem.segsOf(gpa, clip)) orelse return null;
+    defer gpa.free(segs);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    try p.segs.appendSlice(gpa, segs);
+    const a = &clip.style.attr;
+    const k = try pic.addClip(gpa, 0, &p, if (clip.type == .path and a.fill_rule == .nonzero) .nonzero else .evenodd);
+    const m = a.transform orelse {
+        try pic.push(gpa, .{ .clip_path = k });
+        return 1;
+    };
+    const back = xform.invert(m) orelse return null;
+    try pic.push(gpa, .{ .transform = mat(m) });
+    try pic.push(gpa, .{ .clip_path = k, .transform = mat(back) });
+    return 2;
+}
+
+fn mat(m: [6]f64) draw.Mat {
+    return .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] };
+}
+
+/// The parts of the look of an item that its options do not give.
+pub const Look = struct {
+    /// The color of an item with the default color.
+    foreground: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 },
+    /// The join of an item with no `-joinstyle`: a rectangle, an oval,
+    /// and an arc.
+    join: items.Join = .round,
+};
+
+/// Puts one item into `pic`, with no `-transform`.
+pub fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, form: Form, look: Look) !void {
     const a = &item.style.attr;
-    const black: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
-    const col = colorsOf(w, item, black);
+    const col = colorsOf(w, item, look.foreground);
     switch (item.type) {
         .line, .polygon, .rectangle, .oval, .arc, .path => {
             const segs = (try pathitem.segsOf(gpa, item)) orelse return;
@@ -89,6 +144,10 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, for
             var p: draw.Path = .{};
             defer p.deinit(gpa);
             try p.segs.appendSlice(gpa, segs);
+            const join = switch (item.type) {
+                .rectangle, .oval, .arc => look.join,
+                else => a.join,
+            };
             const is_line = item.type == .line or (item.type == .arc and a.arc_style == .arc);
             const rule: draw.Rule = if (item.type == .path and a.fill_rule == .nonzero) .nonzero else .evenodd;
             // The box of the item for a paint with `-units item`.
@@ -119,10 +178,10 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, for
                     const wd = l.width orelse col.width;
                     if (!(wd > 0)) continue;
                     const pt = (try layerPaint(w, gpa, pic, l.paint, stroke_color, @as(f32, @floatCast(l.opacity)) * so, box)) orelse continue;
-                    try strokeWith(gpa, pic, &p, wd, l.dash orelse col.dash, l.cap orelse a.cap, l.join orelse a.join, l.miterlimit orelse a.miter_limit, pt);
+                    try strokeWith(gpa, pic, &p, wd, l.dash orelse col.dash, l.cap orelse a.cap, l.join orelse join, l.miterlimit orelse a.miter_limit, pt);
                 }
             } else if (stroke_color) |c| if (col.width > 0) {
-                try strokeWith(gpa, pic, &p, col.width, col.dash, a.cap, a.join, a.miter_limit, .{ .color = rgba(c) });
+                try strokeWith(gpa, pic, &p, col.width, col.dash, a.cap, join, a.miter_limit, .{ .color = rgba(c) });
             };
             if (item.type == .line and a.arrow != .none) if (col.fill) |c| try arrows(gpa, pic, item.coords(), a, col.width, c);
         },
