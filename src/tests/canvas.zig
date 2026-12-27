@@ -4995,6 +4995,64 @@ test "canvas: a tab of a text item has the glyph of a space, and not the box of 
     try t.expect(run.glyphs[2].x - run.glyphs[0].x > 40);
 }
 
+test "canvas: the exports put the text after a tab at its stop (ztk#2492)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 500 -height 200; pack .c
+        \\proc x {} {set r {}; foreach {- x s} [regexp -all -inline {<text x="([^"]*)"[^>]*>([^<]*)} [.c svg]] {lappend r $s [expr {round($x)}]}; return $r}
+        \\proc ps {} {set r {}; foreach {- s x} [regexp -all -inline {\(([^)]*)\) ([0-9.]+) \S+ \S+ ztkShow} [.c postscript -dialect ztk]] {lappend r $s [expr {round($x)}]}; return $r}
+        \\proc new args {.c delete all; .c create text 40 20 -anchor nw -font {Helvetica -18} {*}$args; update; expr {8 * [font measure {Helvetica -18} 0]}}
+    );
+    const cases = [_][2][]const u8{
+        .{ "set w [new -text \"a\\tb\\t\\tc\"]; expr {[x] eq [list a 40 b [expr {40 + $w}] c [expr {40 + 3 * $w}]]}", "1" },
+        .{ "expr {[ps] eq [x]}", "1" },
+        // The first piece of a line can be a tab, and the last one too.
+        .{ "set w [new -text \"\\ta\\t\"]; expr {[x] eq [list a [expr {40 + $w}]] && [ps] eq [x]}", "1" },
+        .{ "set w [new -spans \"{{a\\tb} fill red} {{c\\td} fill blue}\"]; expr {[lrange [x] 0 3] eq [list a 40 b [expr {40 + $w}]] && [lrange [x] 6 7] eq [list d [expr {40 + 2 * $w}]]}", "1" },
+        // A text with no tab is one piece at its anchor.
+        .{ "new -text {a b}; list [x] [ps]", "{{a b} 40} {{a b} 40}" },
+        // A line from right to left has its pieces from left to right.
+        .{ "set w [new -text \"\\u05d0\\t\\u05d1\"]; expr {[x] eq [list \\u05d1 40 \\u05d0 [expr {40 + $w}]]}", "1" },
+        // A mark goes back over its letter, and the tab keeps its stop.
+        .{ "set w [new -text \"e\\u0301\\u0323\\tb\"]; expr {[lindex [x] 3] == 40 + $w}", "1" },
+    };
+    for (cases) |c| {
+        errdefer std.debug.print("case: {s}\n", .{c[0]});
+        try t.expectEqualStrings(c[1], try h.eval(c[0]));
+    }
+}
+
+test "canvas: a carriage return ends a line of a text item and of a label (ztk#2492)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 300 -height 200; pack .c; set f {Helvetica -18}; set lh [font metrics $f -linespace]
+        \\label .l -font $f -bd 0 -pady 0 -highlightthickness 0
+        \\proc n {s} {
+        \\  .c delete all; set i [.c create text 10 10 -anchor nw -font $::f -text $s]; lassign [.c bbox $i] a b c d
+        \\  .l configure -text $s
+        \\  list [expr {round(double($d - $b) / $::lh)}] [expr {round(double([winfo reqheight .l]) / $::lh)}] [.c index $i @250,[expr {10 + $::lh / 2}]] [.c index $i @250,190]
+        \\}
+    );
+    // The lines and the indices of wish 8.6.14 and 9.1.0.
+    for ([_][2][]const u8{
+        .{ "n \"a\\nb\"", "2 2 1 3" },
+        .{ "n \"a\\rb\"", "2 2 1 3" },
+        .{ "n \"a\\r\\nb\"", "3 3 1 4" },
+        .{ "n \"a\\n\\rb\"", "3 3 1 4" },
+        .{ "n \"a\\r\"", "1 1 2 2" },
+        .{ "n \"a\\n\"", "2 2 1 2" },
+        .{ "n \"a\\vb\"", "1 1 3 3" },
+        .{ "set i [.c create text 9 9 -text \"a\\r\"]; .c icursor $i end; .c insert $i insert b; .c dchars $i 0; string length [.c itemcget $i -text]", "2" },
+    }) |c| {
+        errdefer std.debug.print("case: {s}\n", .{c[0]});
+        try t.expectEqualStrings(c[1], try h.eval(c[0]));
+    }
+}
+
 test "canvas: a text item draws the underline and the overstrike of its font (ztk#2490)" {
     var h: Harness = undefined;
     try h.init();

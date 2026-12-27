@@ -222,10 +222,46 @@ pub fn shape(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
 }
 
 /// Shapes a line where a tab moves the pen to the next tab stop: a
-/// multiple of eight times the width of "0", as in Tk. A line with no tab,
-/// and a line with right-to-left text, stay as `shape` gives them.
+/// multiple of eight times the width of "0", as in Tk. A line with no tab
+/// stays as `shape` gives it.
 pub fn shapeTabbed(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
     return shapeTabbedAt(gpa, font, text, font, 0);
+}
+
+/// A piece of a line between its tabs: its bytes, and its left and right
+/// edge in device pixels of the line.
+pub const TabPiece = struct { text: []const u8, x: f32, end: f32 };
+
+/// The pieces between the tabs of a line that `shapeTabbed` shaped, from
+/// left to right, for a writer whose fonts know no tab stops. A line with
+/// no tab is one piece. A tab has the level of the whole line, so the
+/// letters between two tabs stay together in a line from right to left.
+pub fn tabPieces(a: std.mem.Allocator, r: *const Run, text: []const u8, x: f32) ![]TabPiece {
+    var out: std.ArrayListUnmanaged(TabPiece) = .empty;
+    const isTab = struct {
+        fn at(t: []const u8, g: Glyph) bool {
+            return g.cluster < t.len and t[g.cluster] == '\t';
+        }
+    }.at;
+    if (std.mem.indexOfScalar(u8, text, '\t') == null) {
+        try out.append(a, .{ .text = text, .x = x, .end = r.end_x });
+        return out.items;
+    }
+    const gs = r.glyphs;
+    var k: usize = 0;
+    while (k < gs.len) {
+        if (isTab(text, gs[k])) {
+            k += 1;
+            continue;
+        }
+        const first = k;
+        while (k < gs.len and !isTab(text, gs[k])) k += 1;
+        const c = gs[first].cluster;
+        const lo = if (std.mem.lastIndexOfScalar(u8, text[0..c], '\t')) |t| t + 1 else 0;
+        const hi = std.mem.indexOfScalarPos(u8, text, c, '\t') orelse text.len;
+        try out.append(a, .{ .text = text[lo..hi], .x = if (first == 0) x else gs[first].x, .end = if (k < gs.len) gs[k].x else r.end_x });
+    }
+    return out.items;
 }
 
 /// `shapeTabbed` for a piece of a line that starts at `at` device pixels
@@ -236,7 +272,6 @@ pub fn shapeTabbedAt(gpa: std.mem.Allocator, font: *Font, text: []const u8, tab_
     errdefer r.deinit(gpa);
     if (std.mem.indexOfScalar(u8, text, '\t') == null) return r;
     const gs = r.glyphs;
-    for (1..gs.len) |k| if (gs[k].x < gs[k - 1].x) return r;
     var zero = try shape(gpa, tab_font, "0");
     defer zero.deinit(gpa);
     const tw: f32 = @floatFromInt(@max(1, 8 * zero.width));

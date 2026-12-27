@@ -970,7 +970,7 @@ pub fn itemFontDesc(w: *Widget, item: *const ItemT) font_mod.FontDesc {
 
 /// A line of a text item, in canvas units: its text, its left edge, its
 /// width in the layout of ztk, and its base line.
-pub const TextLine = struct { text: []const u8, x: f64, width: f64, baseline: f64 };
+pub const TextLine = struct { text: []const u8, x: f64, width: f64, baseline: f64, run: *const shape.Run };
 
 /// The lines of a text item at scale 1, in the arena of the interpreter.
 pub fn textLines(w: *Widget, item: *ItemT) !struct { lines: []TextLine } {
@@ -978,8 +978,9 @@ pub fn textLines(w: *Widget, item: *ItemT) !struct { lines: []TextLine } {
     _ = itemBox(w, item);
     const e = item.ex().extent;
     const out = try w.app.it.alloc().alloc(TextLine, tc.runs.len);
-    for (tc.runs, 0..) |run, li| {
+    for (tc.runs, 0..) |*run, li| {
         out[li] = .{
+            .run = run,
             .text = tc.lines[li],
             .x = e[0] + lineShift(item, tc, li),
             .width = @as(f64, @floatFromInt(run.width)),

@@ -69,7 +69,7 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
         // The lines of `wrapLines` are slices of the text.
         for (wrapped) |l| try lines.append(gpa, l);
     } else {
-        var it = std.mem.splitScalar(u8, text, '\n');
+        var it = paint.textLines(text);
         while (it.next()) |l| try lines.append(gpa, l);
     }
     const font = try w.app.fonts.get(desc, scale);
