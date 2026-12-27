@@ -216,6 +216,7 @@ namespace eval land {
     # so a new part needs its name in the matrix of
     # .github/workflows/land.yml.
     variable parts {
+        unit     {unit}
         bindings {bindings package-paths}
         web      {web}
         speed    {speed}
@@ -223,7 +224,7 @@ namespace eval land {
     }
     # The checks that make their own program and use nothing of the check
     # build. A part with only such checks leaves the build to the others.
-    variable ownBuild {speed}
+    variable ownBuild {speed unit}
     # The build of a part that also needs the web build: one zig build makes
     # both programs at the same time.
     variable partBuild {web {zig build install wasm} site {zig build install wasm}}
