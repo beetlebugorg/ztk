@@ -146,7 +146,7 @@ pub fn windowGone(gone: *Widget) void {
 
 fn exposeIn(x: *Widget, gone: *Widget, area: geom.Rect) void {
     if (x == gone or !x.alive()) return;
-    if (x.class == &text.class and x.cfg_mapped) {
+    if (text.isText(x) and x.cfg_mapped) {
         const o = inTop(x);
         const r: geom.Rect = .{ .x = area.x - o.x, .y = area.y - o.y, .w = area.w, .h = area.h };
         const x0 = @max(r.x, 0);

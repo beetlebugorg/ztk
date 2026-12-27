@@ -373,8 +373,8 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
 fn historyPos(d: *const Document) ?u64 {
     if (d.history.len == 0) return null;
     const w = d.app.widgets.get(d.history) orelse return null;
-    if (w.class == &@import("widgets/text.zig").class) return @import("widgets/text.zig").historyPosition(w);
-    if (w.class == &@import("canvas/canvas.zig").class) return @import("canvas/history.zig").position(w);
+    if (@import("widgets/text.zig").isText(w)) return @import("widgets/text.zig").historyPosition(w);
+    if (@import("canvas/canvas.zig").isCanvas(w)) return @import("canvas/history.zig").position(w);
     return null;
 }
 
@@ -584,7 +584,7 @@ pub fn recoverFrom(d: *Document, it: *ztcl.Interp, data_path: []const u8, path: 
 fn checkHistory(app: *App, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
     if (path.len == 0) return;
     const w = app.widgets.get(path) orelse return options.badWindow(it, path);
-    if (w.class != &@import("widgets/text.zig").class and w.class != &@import("canvas/canvas.zig").class)
+    if (!@import("widgets/text.zig").isText(w) and !@import("canvas/canvas.zig").isCanvas(w))
         return it.fail("bad history \"{s}\": must be a text or a canvas", .{path});
 }
 
