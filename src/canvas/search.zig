@@ -8,6 +8,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const items = @import("items.zig");
@@ -109,7 +110,7 @@ pub fn sortByOrder(d: *Data, a: std.mem.Allocator, list: []*ItemT) !void {
     const keyed = try a.alloc(Keyed, list.len);
     defer a.free(keyed);
     for (list, keyed) |item, *k| k.* = .{ .k = d.order.key(item), .item = item };
-    std.mem.sortUnstable(Keyed, keyed, {}, struct {
+    sort.stable(Keyed, keyed, {}, struct {
         fn lt(_: void, x: Keyed, y: Keyed) bool {
             return x.k < y.k;
         }

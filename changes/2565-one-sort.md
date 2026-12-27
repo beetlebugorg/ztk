@@ -1,0 +1,1 @@
+- **The program is smaller** (#2565): all lists of ztk use one sort. Each list had its own copy of about 10 KB before.

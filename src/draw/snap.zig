@@ -20,6 +20,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const pathdata = @import("pathdata.zig");
 
 const P = pathdata.P;
@@ -163,7 +164,7 @@ test "snap: a corner wins over the nearest point of an edge, and lines cross" {
     var out: std.ArrayListUnmanaged(Cand) = .empty;
     defer out.deinit(gpa);
     try candidates(gpa, &shapes, .{ 9, 1 }, 3, Targets.full, &out);
-    std.mem.sort(Cand, out.items, {}, better);
+    sort.stable(Cand, out.items, {}, better);
     try std.testing.expectEqual(Kind.point, out.items[0].kind);
     try std.testing.expectEqual(P{ 10, 0 }, out.items[0].p);
     out.clearRetainingCapacity();
@@ -172,6 +173,6 @@ test "snap: a corner wins over the nearest point of an edge, and lines cross" {
     try std.testing.expectEqual(P{ 5, 0 }, out.items[0].p);
     out.clearRetainingCapacity();
     try candidates(gpa, &shapes, .{ 3, 6 }, 4, Targets.initMany(&.{ .nearest, .center }), &out);
-    std.mem.sort(Cand, out.items, {}, better);
+    sort.stable(Cand, out.items, {}, better);
     try std.testing.expectEqual(Kind.center, out.items[0].kind);
 }
