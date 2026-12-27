@@ -13,7 +13,8 @@
 #    bindings that `zig build bindings` makes again here from the parent,
 #    byte for byte. It stops when a file has no build attestation of
 #    GitHub from release.yml at that commit (gh attestation verify). It
-#    checks each file against SHA256SUMS (tools/release-verify.zig).
+#    checks each file against SHA256SUMS (tools/release-verify.zig), and
+#    each name in it must be a file of VERSION.
 #    It runs in a git checkout of the repository with zig, for the
 #    bindings.
 # 2. It reads the secret key (64 hex digits) from the output of CMD, for
@@ -151,6 +152,7 @@ attested $dl $repo $tag $commit
 run zig build-exe tools/runtime-sign.zig -femit-bin=$bin/runtime-sign
 run zig build-exe tools/release-verify.zig -femit-bin=$bin/release-verify
 run $bin/release-verify $dl --unsigned
+namesFit $dl $version
 
 if {$keycmd ne ""} {
     if {[catch {exec sh -c $keycmd 2>@ stderr} key]} { die "the key command failed" }
