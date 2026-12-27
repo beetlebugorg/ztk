@@ -346,6 +346,7 @@ test {
     _ = @import("base/deflate.zig");
     _ = @import("base/webp.zig");
     _ = @import("base/atoms.zig");
+    _ = @import("base/sort.zig");
     _ = @import("base/svg.zig");
     _ = @import("platform/cursor_art.zig");
     _ = @import("base/tkcolors.zig");

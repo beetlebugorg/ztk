@@ -115,6 +115,12 @@ jobs:
         run: |
           .speed/bin/ztk --headless --allow file,channels tools/speed-guard.tcl check tools/speed-floor.txt
           tclsh tools/bloat.tcl start release .speed/bin/ztk
+          # The size on the day that a change comes in, and not first at the
+          # dry run of a release (ztk#2565).
+          mkdir -p .speed/size
+          strip -o .speed/program .speed/bin/ztk
+          gzip -9 -n -c .speed/program > .speed/size/ztk-program-x86_64-linux.gz
+          tclsh tools/bloat.tcl size main .speed/size
       - name: Open or close the issue
         if: always()
         env:

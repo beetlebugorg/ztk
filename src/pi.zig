@@ -429,7 +429,7 @@ fn cmdProfile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
     const list = try gpa.alloc(pi.probe.Sample, @intCast(last - from));
     defer gpa.free(list);
     for (list, 0..) |*s, k| s.* = pi.probe.sample(core, from + k);
-    std.mem.sortUnstable(pi.probe.Sample, list, {}, struct {
+    sort.stable(pi.probe.Sample, list, {}, struct {
         fn less(_: void, a: pi.probe.Sample, b: pi.probe.Sample) bool {
             return if (a.pc != b.pc) a.pc < b.pc else a.lr < b.lr;
         }
