@@ -35,6 +35,8 @@ proc run {script cmd} {
 run {
     check "folders first, then the files of the filter" [names] {Archive src a.txt notes.txt}
     check "the count" $::ztk::dialog::fd(count) "2 folders, 2 files"
+    check "the program has files in it, and they are no place" \
+        [list [llength [lsearch -all -glob [file volumes] //zipfs:*]] [lsearch -glob [::ztk::dialog::FilePlaces] //zipfs:*]] {1 -1}
     check "the size" [$::t set [lindex [$::t children {}] 3] size] "2.4 kB"
     check "the time of the change" [string match "????-??-?? ??:??*" [$::t set [lindex [$::t children {}] 3] modified]] 1
     check "the name for a screen reader" [tk accessible get_acc_name $::t] "Files in [file tail $::dir]"

@@ -1,0 +1,1 @@
+- **`wm geometry . +X+Y` moves a window on X11, and `winfo rootx` and `rooty` give its place on the screen there.** Before, the window stayed where the window manager put it, and a script got the place that it asked for.

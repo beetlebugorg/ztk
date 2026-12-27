@@ -1,0 +1,2 @@
+<!-- area: Canvas -->
+- **Styled spans in a canvas text item (#1259).** `-spans {{TEXT ?font F? ?fill C? ?underline B? ?baseline OFFSET?} ...}` gives parts of a text item a font, a color, an underline, and a base line of their own. `-text` gives the joined text. `index`, `insert`, `dchars`, the insert cursor, and the selection count its characters, and an edit moves the spans with the text. The wrap of `-width`, `-justify`, `-angle`, `-transform`, and the exports as SVG, PDF, and PostScript follow the spans.

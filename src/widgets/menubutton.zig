@@ -76,6 +76,7 @@ pub const class: widget.Class = .{
     .command = "menubutton",
     .tk_class = "Menubutton",
     .role = "button",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = label.init,
@@ -109,7 +110,6 @@ fn teardown(w: *Widget) void {
 fn paintButton(w: *Widget, b: *scene.Builder) anyerror!void {
     try label.paintLabel(w, b);
     const app = w.app;
-    _ = try paint.highlightRing(w, b, &w.style, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
     // An -indicatoron of the script turns the chevron off; the look
     // shows it by default.
     const ind = options.get(w, "-indicatoron");
@@ -133,6 +133,11 @@ fn menuOf(w: *Widget) ?*Widget {
     const m = w.app.find(name) orelse return null;
     if (m.class != &menu.class) return null;
     return m;
+}
+
+fn access(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    d.popup = "menu";
+    d.expanded = menuPosted(w);
 }
 
 fn menuPosted(w: *Widget) bool {

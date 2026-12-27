@@ -1,4 +1,6 @@
 zig-out/
+# The files that `zig build damaged` keeps.
+/damaged-out/
 .zig-cache
 zig-cache
 dist/
@@ -42,3 +44,6 @@ __pycache__/
 /bindings/rust/src/enums.rs
 /bindings/langs.json
 /docs/cli.md
+
+# The files of the Docs workflow that a cache keeps
+/.parts/

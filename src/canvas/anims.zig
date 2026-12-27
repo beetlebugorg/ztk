@@ -13,11 +13,14 @@ const widget = @import("../widget.zig");
 const anim = @import("../anim.zig");
 const easing = @import("../base/easing.zig");
 const items = @import("items.zig");
+const along = @import("along.zig");
 const App = @import("../app.zig").App;
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const ItemT = @import("canvas.zig").ItemT;
 const Painter = @import("painter.zig").Painter;
+const Quad = @import("../scene.zig").Quad;
+const Kind = @import("../scene.zig").Kind;
 const changed = @import("canvas.zig").changed;
 const dataOf = @import("canvas.zig").dataOf;
 const deinit = @import("canvas.zig").deinit;
@@ -129,7 +132,16 @@ fn applyTracks(w: *Widget, item: *ItemT, tracks: []const Track, p: f32) bool {
             const col: geom.Color = .{ .r = byte(v[0]), .g = byte(v[1]), .b = byte(v[2]), .a = byte(v[3]) };
             var cb: [9]u8 = undefined;
             break :blk std.fmt.bufPrint(&buf, "{s}", .{col.formatTkAlpha(&cb)}) catch continue;
-        } else std.fmt.bufPrint(&buf, "{d}", .{tr.from[0] + (tr.to[0] - tr.from[0]) * p}) catch continue;
+        } else blk: {
+            var v = tr.from[0] + (tr.to[0] - tr.from[0]) * p;
+            // A curve that passes its end, or a spring, can go below 0 on
+            // the way to 0. No width is below 0 (ztk#2585).
+            switch (items.optsOf(item.type)[k].field) {
+                .width, .active_width, .disabled_width, .text_width, .win_width, .win_height => v = @max(v, 0),
+                else => {},
+            }
+            break :blk std.fmt.bufPrint(&buf, "{d}", .{v}) catch continue;
+        };
         if (item.style.vals[k]) |s| if (std.mem.eql(u8, s, text)) continue;
         const copy = gpa.dupe(u8, text) catch continue;
         const vals = ownVals(w, item) catch {
@@ -178,20 +190,77 @@ pub fn tickAnims(app: *App, now_us: i64) bool {
     return running;
 }
 
+/// True when an animation changes the place of a text along a path. The
+/// quads of the text then follow the path and not the straight line
+/// between two paints, so the text and its base item paint at each tick
+/// of the animation clock. An animation of colors alone changes no place.
+fn bendsAlong(w: *Widget, item: *const ItemT) bool {
+    const st = &dataOf(w).along;
+    if (!st.any()) return false;
+    if (along.on(item)) {
+        if (places(w, item.id)) return true;
+        const c = item.ex().along orelse return false;
+        return places(w, (c.group.base orelse return false).id);
+    }
+    return st.bases.contains(@constCast(item)) and places(w, item.id);
+}
+
+/// True when a running animation of the item changes more than colors.
+fn places(w: *Widget, id: u32) bool {
+    for (w.app.opt_anims.items.items) |*a| {
+        if (a.canvas != w or a.item != id or a.paused_at != null) continue;
+        for (a.tracks) |tr| if (!tr.color) return true;
+    }
+    return false;
+}
+
+/// True when the render thread can make each paint between two paints of an
+/// item. It mixes the rect and the colors of a quad. The triangles of a mesh
+/// are not in the quad, so a mesh with other points has no paint between: the
+/// render thread would cut the triangles of the end with a rect on its way.
+fn canMix(from: []const Quad, to: []const Quad) bool {
+    for (from, to) |a, b| {
+        if (a.kind != b.kind) return false;
+        // `uv[0]` of a mesh is the hash of its points.
+        if (a.kind == @backingInt(Kind.mesh) and @as(u32, @bitCast(a.uv[0])) != @as(u32, @bitCast(b.uv[0]))) return false;
+    }
+    return true;
+}
+
+/// The progress of the second paint of an item: its end. A move that passes
+/// its end, as a spring does, comes close to it on its way, and two paints
+/// that are close to each other say little about a place far from both. Such a
+/// move takes its start in its second half.
+fn otherEnd(timing: easing.Timing, p: f32) f32 {
+    return if (p > 0.5 and timing.passesEnd()) 0 else 1;
+}
+
 /// Paints an item now and at the end of its animation, and gives the
 /// render thread both sets. Returns false, with no quad added, when the
-/// two paints differ in their count of quads.
+/// item paints in the usual way at each tick of the clock. An item whose
+/// two paints do not mix paints here as it is now, with no work for the
+/// render thread.
 pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool {
     const app = p.w.app;
     const fr = app.anim_frame orelse return false;
+    if (bendsAlong(p.w, item)) return false;
     const pr = a.progress(app, now_us);
     if (pr.done or !pr.started or @abs(1 - pr.p) < 1e-3) return false;
     const quads = &p.b.scene.quads;
     const at = quads.items.len;
+    // Both paints keep the quads outside the clip, so quad k is the same
+    // glyph in each. With the culling, a text that the edge of the canvas
+    // cuts kept other glyphs in each paint with the same count, and the
+    // render thread drew the glyphs of the end at the places of now
+    // (ztk#2586), as `paintStops` of app.zig says for a widget.
+    const cull = p.b.cull;
+    p.b.cull = false;
+    defer p.b.cull = cull;
     try p.item(item);
     const n = quads.items.len - at;
     if (n == 0) return true;
-    // The paint at the end: the item with the end values, then its own values again.
+    // The other paint: the item with the values of that end, then its own values again.
+    const other = otherEnd(a.timing, pr.p);
     const gpa = app.gpa;
     const saved_coords = try gpa.dupe(f64, item.coords());
     defer gpa.free(saved_coords);
@@ -201,7 +270,7 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     saved_style.refs += 1;
     var restored = false;
     defer if (!restored) styles.release(gpa, saved_style);
-    _ = applyTracks(p.w, item, a.tracks, 1);
+    _ = applyTracks(p.w, item, a.tracks, other);
     @import("extent.zig").markStale(p.w, item);
     try p.item(item);
     // Put the values of now back.
@@ -211,16 +280,22 @@ pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool
     restored = true;
     reparse(p.w, item);
     const m = quads.items.len - at - n;
-    if (m != n) {
+    // The item stays as it is now, and each tick of the clock paints it again.
+    if (m != n or !canMix(quads.items[at..][0..n], quads.items[at + n ..][0..n])) {
         quads.shrinkRetainingCapacity(at + n);
         return true;
     }
     const mark = fr.anim_quads.items.len;
-    try fr.anim_quads.appendSlice(gpa, quads.items[at .. at + 2 * n]);
+    // The sets go in the order of their progress.
+    const here = quads.items[at..][0..n];
+    const there = quads.items[at + n ..][0..n];
+    try fr.anim_quads.ensureUnusedCapacity(p.b.gpa, 2 * n);
+    fr.anim_quads.appendSliceAssumeCapacity(if (other == 0) there else here);
+    fr.anim_quads.appendSliceAssumeCapacity(if (other == 0) here else there);
     quads.shrinkRetainingCapacity(at + n);
     const off_at = fr.anim_offsets.items.len;
-    try fr.anim_offsets.appendSlice(gpa, &.{ pr.p, 1 });
-    try fr.anims.append(gpa, .{
+    try fr.anim_offsets.appendSlice(p.b.gpa, if (other == 0) &.{ 0, pr.p } else &.{ pr.p, 1 });
+    try fr.anims.append(p.b.gpa, .{
         .first = @intCast(at),
         .count = @intCast(n),
         .from = @intCast(mark),

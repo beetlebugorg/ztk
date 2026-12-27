@@ -78,7 +78,7 @@ pub fn paintBgImage(w: *widget.Widget, b: *scene.Builder) !void {
         var y = area.y;
         while (y < area.y + area.h) : (y += ih) {
             var x = area.x;
-            while (x < area.x + area.w) : (x += iw) try label.drawImage(b, &w.app.atlas, ph, x, y, st.opacity, st.color);
+            while (x < area.x + area.w) : (x += iw) try label.drawImage(b, w.app.atlas, ph, x, y, st.opacity, st.color);
         }
         // A test image logs each tile, a column at a time, as
         // DrawFrameBackground draws them.
@@ -93,7 +93,7 @@ pub fn paintBgImage(w: *widget.Widget, b: *scene.Builder) !void {
     }
     const x = if (area.w > iw) @divTrunc(w.geom.w - iw, 2) else bw - @divTrunc(iw - area.w, 2);
     const y = if (area.h > ih) @divTrunc(w.geom.h - ih, 2) else bw - @divTrunc(ih - area.h, 2);
-    try label.drawImage(b, &w.app.atlas, ph, x, y, st.opacity, st.color);
+    try label.drawImage(b, w.app.atlas, ph, x, y, st.opacity, st.color);
     if (ph.tst != null) testShown(w, ph, area, x, y, iw, ih);
 }
 
@@ -231,6 +231,9 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
             if (w.isToplevel() and w.parent != null and !isContainer(w)) {
                 if (try @import("../xembed.zig").attach(w, id)) continue;
             }
+            // Tk on Windows names a window that does not exist (ztk#2400).
+            if (std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32"))
+                return it.failCode("TK EMBED EXIST", "window \"{s}\" does not exist", .{v});
             return it.failCode("TK EMBED NO_TARGET", "couldn't create child of window \"{s}\"", .{v});
         }
     }
@@ -247,6 +250,13 @@ pub fn useRoot(root: *widget.Widget, id: i64) ztcl.Error!bool {
     if (target.app == root.app or !isContainer(target)) return false;
     try @import("../embed.zig").attach(root, target);
     return true;
+}
+
+/// The container of the id `id` for the `.` of a new child of the app
+/// `parent`, or null.
+pub fn containerOf(parent: *App, id: i64) ?*widget.Widget {
+    const c = windowOfId(parent.root orelse return null, id) orelse return null;
+    return if (c.alive() and isContainer(c)) c else null;
 }
 
 pub fn windowOfId(w: *const widget.Widget, id: i64) ?*widget.Widget {

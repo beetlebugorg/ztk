@@ -9,6 +9,7 @@
 const std = @import("std");
 const scene_mod = @import("../scene.zig");
 const renderer_mod = @import("renderer.zig");
+const gradband = @import("gradband.zig");
 const Scene = scene_mod.Scene;
 const Quad = scene_mod.Quad;
 const Node = scene_mod.Node;
@@ -207,7 +208,11 @@ pub const Batch = struct {
             if (hidden) continue;
             // A mesh keeps its node: meshgpu.zig scales its points.
             const keep = if (q_in.kind == @backingInt(Kind.mesh)) q_in else q;
-            if (!(opts.split and !mappedQuad(scene, q_in) and try b.split(keep))) try b.kept.append(b.gpa, keep.*);
+            const flat = !mappedQuad(scene, q_in);
+            const at = b.kept.items.len;
+            if (!(opts.split and flat and try b.split(keep))) try b.kept.append(b.gpa, keep.*);
+            // The parts of a gradient of many stops fill only their bands.
+            if (flat and gradband.windowed(keep)) try gradband.cut(b.gpa, &b.kept, at);
         }
         b.culled = quads.len -| b.kept.items.len;
     }

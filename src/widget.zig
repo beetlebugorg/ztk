@@ -19,8 +19,9 @@
 //! The `ctx` of a widget command is a `Handle`. The interpreter can keep a
 //! command after its widget is freed: a `namespace import` adds a second
 //! key, and an execution trace runs a script before the command. The
-//! handle has a nullable widget and lives until `App.deinit`, so each
-//! such call finds null and gives `invalid command name`.
+//! handle has a nullable widget, and the command loses its `ctx`, so each
+//! such call finds null and gives `invalid command name`. The memory of a
+//! handle lives until `App.deinit`, and a later widget takes it again.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -55,7 +56,10 @@ pub const State = packed struct(u16) {
     default_button: bool = false,
     /// A `ttk` widget has the state `active` that a script set, and no `hover`.
     active_only: bool = false,
-    _pad: u3 = 0,
+    /// The widget has the focus and shows it (`:focus-visible`): the focus
+    /// came from the keyboard, or the widget takes typed text (`focus.zig`).
+    focus_visible: bool = false,
+    _pad: u2 = 0,
 };
 
 pub const Dirty = packed struct(u8) {
@@ -94,6 +98,8 @@ pub const Handle = struct {
     command: ?*ztcl.interp.Command = null,
     /// The next handle of the App, for `App.deinit`.
     next: ?*Handle,
+    /// The next handle that no command has, for the next widget.
+    spare: ?*Handle = null,
 };
 
 /// A widget whose width changes again within `layout.hold_us` keeps its
@@ -198,6 +204,13 @@ pub const Widget = struct {
     painted: ?struct { x: i32, y: i32, frame: u32 } = null,
     /// For a toplevel: the count of its frames that painted.
     frames: u32 = 0,
+    /// For a toplevel: the images that its last frame left out, as the
+    /// image page had no room (`Atlas.images_dropped`).
+    images_dropped: u32 = 0,
+    /// A toplevel: `update geometry` painted it and showed no picture.
+    /// The next frame with a picture paints and shows it. A second
+    /// `update geometry` with no change between has nothing to do.
+    picture_owed: bool = false,
     state: State = .{},
     /// The states `user1` to `user6` of a `ttk` widget, `user6` in the low bit.
     ttk_user: u8 = 0,
@@ -223,6 +236,9 @@ pub const Widget = struct {
     picture: ?*@import("record.zig").WidgetPicture = null,
     /// The state of the life of the widget. See the top of this file.
     life: Life = .alive,
+    /// The answers of `winfo` that the first step of `destroy` takes away.
+    /// A `<Destroy>` binding still gets them, as in Tk.
+    last: struct { manager: []const u8 = "", mapped: bool = false, viewable: bool = false } = .{},
     /// The `ctx` of the command of the widget.
     handle: ?*Handle = null,
     /// The next widget on the dead list. The list needs no allocation, so a delete cannot fail.
@@ -235,8 +251,14 @@ pub const Widget = struct {
     a11y: ?*@import("a11y.zig").Texts = null,
     /// One slot for each option spec of the class.
     opts: []options.Slot = &.{},
+    /// The color scheme of a toplevel that has one of its own: true is
+    /// dark (`ztk::style scheme PATH dark`). Null follows the parent.
+    own_dark: ?bool = null,
     /// True after the first style was computed. A new widget does not animate.
     styled: bool = false,
+    /// Which rules of the sheets reach the widgets inside this one
+    /// (`StyleSet.reach`), at the last style.
+    reach: u64 = 0,
     /// The computed style. Valid when `dirty.style` is false.
     style: style_mod.Style = .{},
     /// The style classes.
@@ -280,6 +302,9 @@ pub const Widget = struct {
     /// The geometry and the mapped flag that the last Configure, Map, or Unmap event reported.
     cfg_geom: geom.Rect = .{},
     cfg_mapped: bool = false,
+    /// True after the program hid the widget or a container of it: its next
+    /// Map event starts from its `@starting-style` once more.
+    starts_again: bool = false,
     /// True after a scroll command of the widget failed: the next report
     /// of its view runs the command again with the same fractions, as
     /// `wish` does, so a scrollbar made after the error catches up.
@@ -375,6 +400,19 @@ pub const Widget = struct {
         var x = w;
         while (!x.isToplevel()) x = x.parent orelse return x;
         return x;
+    }
+
+    /// True when the widget shows the dark scheme: the scheme of its
+    /// nearest window with one of its own, else the scheme of the app.
+    pub fn dark(w: *const Widget) bool {
+        return w.schemeOr(w.app.env.dark);
+    }
+
+    /// As `dark`, with `base` in place of the scheme of the app.
+    pub fn schemeOr(w: *const Widget, base: bool) bool {
+        var x: ?*const Widget = w;
+        while (x) |v| : (x = v.parent) if (v.own_dark) |d| return d;
+        return base;
     }
 
     pub fn isToplevel(w: *const Widget) bool {
@@ -478,6 +516,9 @@ pub const Class = struct {
     arrange_extra: ?*const fn (w: *Widget) void = null,
     /// The accessibility role of the class (section 4.9 of the plan).
     role: []const u8 = "",
+    /// Fills the value, the states, and the items that a screen reader
+    /// reads, in memory of the allocator (`a11y.zig`).
+    access: ?*const fn (w: *Widget, a: std.mem.Allocator, d: *@import("a11y.zig").Detail) anyerror!void = null,
     /// True for a `ttk` class: it has `-style`, `state`, and `instate`.
     ttk: bool = false,
     /// A second type that the selectors of the class match: the classic
@@ -590,7 +631,9 @@ pub fn make(app: *App, class: *const Class, path: []const u8, pairs: []const ztc
             options.applyEx(w, it, &pair, true) catch {};
         }
         for (class.specs) |sp| {
-            if (sp.type == .synonym or sp.db_name.len == 0) continue;
+            // An option that the script cannot name, such as the colors of
+            // a ttk::button, takes no value of the database (ztk#2517).
+            if (sp.type == .synonym or sp.db_name.len == 0 or options.hiddenIn(sp, it)) continue;
             if (std.mem.eql(u8, sp.name, "-class")) continue;
             const v = @import("optiondb.zig").lookup(app, w, sp.db_name, sp.db_class, a) orelse continue;
             const pair = [_]ztcl.Value{ .{ .str = sp.name }, .{ .str = v } };
@@ -708,7 +751,14 @@ fn own(it: *ztcl.Interp, v: ztcl.Value) ztcl.Error!ztcl.Value {
             const src = l.items();
             const out = try a.alloc(ztcl.Value, src.len);
             for (src, out) |x, *o| o.* = try own(it, x);
-            return try ztcl.value.newList(a, out);
+            const copy = try ztcl.value.newList(a, out);
+            // A list with a text of its own, such as `#all`, keeps it
+            // (`kinds.withText`).
+            if (l.obj.str_for == l.len and l.obj.own_stamp == 0) {
+                copy.list.obj.str = try a.dupe(u8, l.obj.str);
+                copy.list.obj.str_for = l.len;
+            }
+            return copy;
         },
         else => return v,
     }
@@ -910,9 +960,15 @@ pub fn makeNode(app: *App, class: *const Class, path: []const u8, parent: ?*Widg
         _ = app.it.commands.remove(owned);
         app.it.epoch += 1;
     }
-    const handle = try gpa.create(Handle);
-    handle.* = .{ .widget = w, .next = app.handles };
-    app.handles = handle;
+    const handle = app.spare_handles orelse blk: {
+        const h = try gpa.create(Handle);
+        h.* = .{ .widget = null, .next = app.handles };
+        app.handles = h;
+        break :blk h;
+    };
+    app.spare_handles = handle.spare;
+    handle.spare = null;
+    handle.widget = w;
     errdefer handle.widget = null;
     w.handle = handle;
     const command = app.it.findCommand(owned).?;
@@ -945,9 +1001,12 @@ pub fn destroy(w: *Widget) void {
     const app = w.app;
     app.enter();
     defer app.leave();
+    // The outer call keeps the answers of the children too: `release` of a
+    // container takes them away.
+    if (!app.closing and (w.parent == null or w.parent.?.alive())) keepLast(w);
     w.life = .destroying;
     app.segmentsChanged();
-    @import("widgets/textdebug.zig").windowGone(w);
+    if (w.cfg_mapped) @import("widgets/textdebug.zig").windowGone(w);
     // The window with the pointer: the window under the pointer gets
     // Enter at the idle time, when this one is gone.
     if (app.dispatch.hover == w and !app.closing) @import("dispatch.zig").hoverGone(app, w);
@@ -965,6 +1024,18 @@ pub fn destroy(w: *Widget) void {
     finish(w);
 }
 
+/// Keeps the answers of `winfo` for the `<Destroy>` bindings of `w` and
+/// its children.
+fn keepLast(w: *Widget) void {
+    const cmds = @import("cmds.zig");
+    const manager = cmds.winfoOf(w, .manager) catch return;
+    const mapped = cmds.winfoOf(w, .ismapped) catch return;
+    const viewable = cmds.winfoOf(w, .viewable) catch return;
+    // The name of a manager is static.
+    w.last = .{ .manager = manager.str, .mapped = mapped.int != 0, .viewable = viewable.int != 0 };
+    for (w.children.items) |c| if (c.alive()) keepLast(c);
+}
+
 /// Removes each reference to the widget from the input, focus, animation, and layout state.
 fn release(w: *Widget) void {
     const app = w.app;
@@ -974,7 +1045,8 @@ fn release(w: *Widget) void {
     focus.forget(app, w);
     @import("testcmds.zig").destroyed(w);
     anim.forget(app, w);
-    if (w.isToplevel()) @import("layers.zig").release(app.gpa, &app.atlas, &app.layer_cache, @intFromPtr(w));
+    @import("animate.zig").forget(app, w);
+    if (w.isToplevel()) @import("layers.zig").release(app.gpa, app.atlas, &app.layer_cache, @intFromPtr(w));
     @import("grab.zig").forget(app, w);
     layout.destroyed(w);
 }
@@ -994,6 +1066,7 @@ fn finish(w: *Widget) void {
     app.bindings.removeTag(w.path);
     @import("grab.zig").dropTooltip(app, w.path);
     @import("attribtable.zig").forget(app, w.path);
+    if (app.widget_gone) |f| f(app, w);
     _ = app.widgets.remove(w.path);
     app.styles.forget(w);
     if (w.parent) |p| {
@@ -1025,7 +1098,21 @@ pub fn commandGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
     // A delete of the command, such as `rename .b {}`, destroys the
     // widget, as in Tk. A delete of an import key leaves it.
     if (c.imported) return;
-    if (h.widget) |w| destroy(w);
+    const w = h.widget orelse return;
+    const app = w.app;
+    app.enter();
+    defer app.leave();
+    destroy(w);
+    // A destroy that runs already ends later and keeps the handle.
+    if (h.widget == null and !app.closing) spareHandle(app, h, c);
+}
+
+/// Takes the handle of a gone widget from its command, for the next widget.
+fn spareHandle(app: *App, h: *Handle, c: *ztcl.interp.Command) void {
+    if (c.ctx != @as(?*anyopaque, h)) return;
+    c.ctx = null;
+    h.spare = app.spare_handles;
+    app.spare_handles = h;
 }
 
 /// Ends the command of the widget. The handle gets null at once. The key
@@ -1041,6 +1128,11 @@ fn removeCommand(w: *Widget) void {
     // is there, as in Tk. `rename PATH {}` ran them already, and then the
     // handle has no command.
     if (!app.closing) if (h.command) |c| ztcl.trace.commandEvent(it, c, c.name, "", 2) catch {};
+    // The command loses the handle last. With no command known here, one
+    // can still have it, and no other widget gets the handle. At the end
+    // of the App no widget needs it.
+    const command = if (app.closing) null else h.command;
+    defer if (command) |c| spareHandle(app, h, c);
     h.widget = null;
     h.command = null;
     w.handle = null;
@@ -1069,8 +1161,8 @@ pub fn dropGoneKeys(app: *App) void {
     var iter = it.commands.iterator();
     while (iter.next()) |e| {
         if (!isWidgetCommand(e.value_ptr.*)) continue;
-        const h: *Handle = @ptrCast(@alignCast(e.value_ptr.*.ctx orelse continue));
-        if (h.widget == null) _ = it.commands.remove(e.key_ptr.*);
+        const h: ?*Handle = @ptrCast(@alignCast(e.value_ptr.*.ctx));
+        if (h == null or h.?.widget == null) _ = it.commands.remove(e.key_ptr.*);
     }
     it.epoch += 1;
 }

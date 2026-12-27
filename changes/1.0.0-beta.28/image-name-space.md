@@ -1,0 +1,1 @@
+- **A widget can show an image whose name has a space.** `label .a -image {my img}` gave `image "my" doesn't exist`. The `-image` of a Tk widget is now one name, as in Tk. The `-image` of a `ttk` widget and of a tab of `ttk::notebook` is a list, whose first element is the name.

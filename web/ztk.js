@@ -9,8 +9,9 @@
 // "webgl2", or "cpu" forces a renderer, as the option does. The shaders have the formulas of the CPU renderer
 // (src/render/renderer.zig) and of src/render/shaders/quad.frag. A
 // hidden text area gets the keyboard, so that text input and input
-// methods work. A list of hidden elements with ARIA roles follows the
-// widgets, from ztk_a11y.
+// methods work. A tree of hidden elements with ARIA roles follows the
+// widgets, from ztk_a11y (`ariaTree`), and the focus of the page follows
+// the focus of ztk.
 
 import { createWebGPU } from "./webgpu.js";
 
@@ -189,9 +190,9 @@ void main() {
     // with f_params.x 1, the one texel under the pixel (nearest).
     vec4 c;
     if (f_params.x > 0.5) {
-      c = texelFetch(u_images, ivec2(clamp(floor(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw)), 0.0, 1023.0)), 0);
+      c = texelFetch(u_images, ivec2(clamp(floor(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw)), vec2(0.0), vec2(textureSize(u_images, 0)) - 1.0)), 0);
     } else {
-      vec2 u = clamp(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw) - 0.5, 0.0, 1022.0);
+      vec2 u = clamp(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw) - 0.5, vec2(0.0), vec2(textureSize(u_images, 0)) - 2.0);
       vec2 f = u - floor(u);
       ivec2 i = ivec2(floor(u));
       c = mix(mix(texelFetch(u_images, i, 0), texelFetch(u_images, i + ivec2(1, 0), 0), f.x),
@@ -335,6 +336,366 @@ const KEYS = {
   F1: "F1", F2: "F2", F3: "F3", F4: "F4", F5: "F5", F6: "F6", F7: "F7", F8: "F8", F9: "F9", F10: "F10", F11: "F11", F12: "F12",
 };
 
+// ---- The tree of the page for a screen reader (ztk#1224) ----
+//
+// A canvas has no content for a screen reader, so the page has one hidden
+// element for each accessible node of ztk (`a11y_json.zig`). The roles,
+// the states, and the properties are those of WAI-ARIA 1.2
+// (https://www.w3.org/TR/wai-aria-1.2/), and the elements that can have
+// them follow ARIA in HTML (https://www.w3.org/TR/html-aria/). An element
+// stays while its widget lives: a change sets only the attributes that
+// differ, so a screen reader keeps its place.
+
+// The ARIA role of each role of a widget class of ztk. An empty role
+// leaves the role of the element: `textbox` for a text field, and
+// `generic` for a div with text, which a screen reader reads as text.
+const ARIA_ROLES = {
+  "button": "button", "check box": "checkbox", "radio button": "radio", "switch": "switch",
+  "text field": "", "text area": "", "terminal": "", "spin button": "spinbutton", "combo box": "combobox",
+  "slider": "slider", "scroll bar": "scrollbar", "progress bar": "progressbar", "separator": "separator",
+  "listbox": "listbox", "tree": "tree", "tablist": "tablist", "menu": "menu", "menubar": "menubar",
+  "canvas": "img", "group": "group", "document": "group", "window": "dialog", "label": "",
+};
+// The roles of `tk accessible set_acc_role` of Tk 9.1, in lower case,
+// that have another name in ARIA.
+const TK_ROLES = {
+  "canvas": "img", "checkbutton": "checkbox", "entry": "textbox", "label": "", "notebook": "tablist",
+  "radiobutton": "radio", "scale": "slider", "spinbox": "spinbutton", "text": "textbox", "frame": "group",
+};
+// The roles of WAI-ARIA 1.2 that a script can set with -role, without the
+// abstract roles.
+const ARIA_NAMES = new Set(("alert alertdialog application article banner blockquote button caption cell checkbox code columnheader " +
+  "combobox complementary contentinfo definition deletion dialog directory document emphasis feed figure form generic grid gridcell " +
+  "group heading img insertion link list listbox listitem log main marquee math menu menubar menuitem menuitemcheckbox " +
+  "menuitemradio meter navigation none note option paragraph presentation progressbar radio radiogroup region row rowgroup " +
+  "rowheader scrollbar search searchbox separator slider spinbutton status strong subscript superscript switch tab table " +
+  "tablist tabpanel term textbox time timer toolbar tooltip tree treegrid treeitem").split(" "));
+// The nodes that are a real text field of the page.
+const FIELDS = { "text field": "input", "spin button": "input", "combo box": "input", "text area": "textarea", "terminal": "textarea" };
+// The nodes whose element has no element of another widget in it: the
+// children of these roles are presentational or are only items, or the
+// element of HTML has no content. A child widget goes next to them.
+const LEAVES = new Set(["button", "check box", "radio button", "switch", "text field", "text area", "terminal", "spin button",
+  "combo box", "slider", "scroll bar", "progress bar", "separator", "listbox", "tree", "tablist", "menu", "menubar", "canvas", "label", "document"]);
+// The nodes that leave the focus of the page on the hidden text area, so
+// an input method and a dead key still type in a canvas or a frame.
+const NO_FOCUS = new Set(["window", "canvas", "group", "label", "document", "separator", "progress bar"]);
+const RANGES = new Set(["slider", "scroll bar", "progress bar", "spin button"]);
+const ORIENTED = new Set(["slider", "scroll bar", "separator", "tablist", "menu", "menubar"]);
+const FIELD_CSS = "margin:0;border:0;padding:0;box-sizing:border-box;resize:none;font-size:16px;-webkit-user-select:text;user-select:text;";
+let ariaCount = 0;
+
+/// The offset in UTF-16 units of `text` of the character `n`, as Tcl counts them.
+const unitAt = (text, n) => {
+  let i = 0;
+  while (n > 0 && i < text.length) { i += text.codePointAt(i) > 0xffff ? 2 : 1; n--; }
+  return i;
+};
+const charsOf = (text) => { let n = 0; for (const _ of text) n++; return n; };
+
+/// The part that differs from `a` to `b`: `a` from `first` to `last`
+/// becomes `text`. The part has the range from `lo` to `hi` of `a` in it.
+export const textChange = (a, b, lo = a.length, hi = 0) => {
+  let first = 0;
+  while (first < lo && first < a.length && first < b.length && a[first] === b[first]) first++;
+  let tail = 0;
+  while (a.length - tail > Math.max(first, hi) && b.length - tail > first && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  return { first, last: a.length - tail, text: b.slice(first, b.length - tail) };
+};
+
+/// The text that a field of the page holds for the text of a widget: a
+/// `<textarea>` has LF for each CR LF and CR, and an `<input>` has no line
+/// break (HTML, the value of a text control). `toField` and `toText` map
+/// an offset in UTF-16 units: `toText(n)` is the first offset in the text
+/// with the field offset `n`, and `toText(n, true)` the last one.
+export const fieldText = (text, multi) => {
+  if (!(multi ? /\r/ : /[\r\n]/).test(text)) return { value: text, toField: (n) => n, toText: (n) => n };
+  // The field offset of each offset in the text.
+  const at = new Uint32Array(text.length + 1);
+  let value = "", from = 0, n = 0;
+  for (let i = 0; i < text.length; i++) {
+    at[i] = n;
+    const c = text[i];
+    if (c !== "\r" && (multi || c !== "\n")) { n++; continue; }
+    value += text.slice(from, i);
+    from = i + 1;
+    if (!multi) continue;
+    // The LF of a CR LF is the line break.
+    if (text[i + 1] === "\n") from = i + 1;
+    else { value += "\n"; n++; }
+  }
+  value += text.slice(from);
+  at[text.length] = n;
+  // An offset between CR and LF is in no place of the field.
+  const inside = (i) => multi && i > 0 && text[i - 1] === "\r" && text[i] === "\n";
+  return {
+    value,
+    toField: (i) => (inside(i) ? at[i - 1] : at[Math.min(i, text.length)]),
+    toText(k, last = false) {
+      let lo = 0, hi = at.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (last ? at[m] <= k : at[m] < k) lo = m + 1; else hi = m; }
+      let i = Math.min(last ? lo - 1 : lo, text.length);
+      if (inside(i)) i -= 1;
+      return i;
+    },
+  };
+};
+
+/// The change `d` of a field (`textChange`) as a change of the text of its
+/// widget: the line breaks that the field does not show stay, unless they
+/// are inside of the change. An insert goes to `caret`, the offset of the
+/// widget, when that is its place in the field.
+export const changeInText = (map, d, caret = -1) => {
+  if (d.first === d.last) {
+    const at = caret >= 0 && map.toField(caret) === d.first ? caret : map.toText(d.first, true);
+    return { first: at, last: at, text: d.text };
+  }
+  const first = map.toText(d.first, true);
+  return { first, last: Math.max(first, map.toText(d.last)), text: d.text };
+};
+
+/// Makes the tree in `parent`. `sync(nodes)` follows the list of
+/// `ztk_a11y`. `focus` is the element for the focus of the page, or null
+/// when the hidden text area has it.
+function ariaTree(parent) {
+  const base = `ztk-${++ariaCount}`;
+  const root = document.createElement("div");
+  // `overflow: clip` keeps a row out of view from a scroll bar of the page.
+  root.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:clip;opacity:0;pointer-events:none;transform-origin:0 0;direction:ltr;user-select:none;-webkit-user-select:none;";
+  root.dataset.ztkAria = "";
+  // The texts that `aria-describedby` names.
+  const notes = document.createElement("div");
+  notes.hidden = true;
+  root.append(notes);
+  parent.appendChild(root);
+  const recs = new Map();
+  let count = 0;
+  const attr = (rec, name, v) => {
+    const text = v === undefined || v === null || v === "" ? null : String(v);
+    if ((rec.attrs[name] ?? null) === text) return;
+    rec.attrs[name] = text;
+    if (text === null) rec.el.removeAttribute(name);
+    else rec.el.setAttribute(name, text);
+  };
+  const make = (tag) => {
+    const rec = { el: document.createElement(tag), tag, id: `${base}-${++count}`, attrs: {}, css: "", items: null, note: null, node: null };
+    rec.el.id = rec.id;
+    return rec;
+  };
+  const box = (rec, x, y, w, h) => {
+    const css = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;${rec.tag === "div" ? "" : FIELD_CSS}`;
+    if (rec.css === css) return;
+    rec.css = css;
+    rec.el.style.cssText = css;
+  };
+  const words = (rec, text) => {
+    if (rec.words === text) return;
+    rec.words = text;
+    rec.el.textContent = text;
+  };
+  // Each step that a browser ends an edit for goes through here first: an
+  // element leaves its place or its parent, or a field changes its type.
+  // A browser sends no `compositionend` then, so the composition ends here,
+  // and `updateA11y` gives the focus again.
+  const cut = (el) => {
+    const c = self.composing;
+    if (!c || !el.contains(c)) return el;
+    self.composing = null;
+    self.lost();
+    c.blur();
+    return el;
+  };
+  const drop = (rec) => {
+    cut(rec.el).remove();
+    rec.note?.remove();
+  };
+  const roleOf = (n, host) => {
+    if (n.path === ".") return "group";
+    const own = n.role?.toLowerCase();
+    if (own) {
+      const table = [TK_ROLES, ARIA_ROLES].find((t) => Object.hasOwn(t, own));
+      const r = table ? table[own] : ARIA_NAMES.has(own) ? own : undefined;
+      if (r !== undefined) return r;
+    }
+    if (n.kind === "group") {
+      if (host?.node.kind === "tablist") return "tabpanel";
+      // A frame with no name is no element for a screen reader.
+      return n.name ? "group" : "";
+    }
+    if (n.kind === "canvas" && !n.name) return "";
+    return ARIA_ROLES[n.kind] ?? "group";
+  };
+  const describe = (rec, text) => {
+    if (!text) { rec.note?.remove(); rec.note = null; return attr(rec, "aria-describedby", null); }
+    if (!rec.note) {
+      rec.note = document.createElement("span");
+      rec.note.id = `${rec.id}-note`;
+      notes.append(rec.note);
+    }
+    if (rec.note.textContent !== text) rec.note.textContent = text;
+    attr(rec, "aria-describedby", rec.note.id);
+  };
+  // `Ctrl+Shift+S` of a menu in the form of aria-keyshortcuts.
+  const shortcut = (keys) => {
+    const names = new Map([["ctrl", "Control"], ["cmd", "Meta"], ["command", "Meta"], ["option", "Alt"]]);
+    const parts = (keys ?? "").split("+").map((k) => names.get(k.toLowerCase()) ?? k);
+    return parts.every((k) => /^\S+$/.test(k)) ? parts.join("+") : null;
+  };
+  // Puts `el` after the last placed child of `host`. A move takes the
+  // focus and a composition away, so the element with the focus stays, and
+  // its siblings move around it.
+  const place = (last, host, el) => {
+    const before = last.get(host);
+    const next = () => (before ? before.nextSibling : host.firstChild);
+    if (next() !== el) {
+      if (el.parentNode !== host || !el.contains(self.composing ?? self.active())) host.insertBefore(cut(el), next());
+      // `before` and the children up to it come after `el` now.
+      else if (before && el.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) while (el.previousSibling !== before) host.insertBefore(el.nextSibling, el);
+      // The children between have their place after `el`.
+      else while (next() !== el) host.append(next());
+    }
+    last.set(host, el);
+  };
+  const syncItems = (rec, n) => {
+    const list = n.items ?? [];
+    if (!list.length && !rec.items) return;
+    rec.items ??= new Map();
+    const keys = new Set(list.map((i) => i.key));
+    for (const [key, item] of rec.items) if (!keys.has(key)) { drop(item); rec.items.delete(key); }
+    const last = new Map();
+    for (const i of list) {
+      let item = rec.items.get(i.key);
+      if (!item) rec.items.set(i.key, item = make("div"));
+      item.el.dataset.key = i.key;
+      attr(item, "role", i.role);
+      words(item, i.name ?? "");
+      attr(item, "aria-selected", i.selected);
+      attr(item, "aria-checked", i.checked);
+      attr(item, "aria-expanded", i.expanded);
+      attr(item, "aria-disabled", i.disabled);
+      attr(item, "aria-haspopup", i.popup ? "menu" : null);
+      attr(item, "aria-level", i.level);
+      attr(item, "aria-posinset", i.pos);
+      attr(item, "aria-setsize", i.size);
+      attr(item, "aria-keyshortcuts", i.keys ? shortcut(i.keys) : null);
+      box(item, i.x, i.y, i.w, i.h);
+      place(last, rec.el, item.el);
+    }
+  };
+  const self = {
+    root,
+    recs,
+    focus: null,
+    /// The field that has a composition of an input method: its text stays.
+    composing: null,
+    /// Runs when that field goes away in the composition.
+    lost: () => {},
+    /// The node of an element of the tree, or null.
+    nodeOf: (el) => recs.get(el?.closest?.("[data-path]")?.dataset.path)?.node ?? null,
+    /// Gives a field the text and the selection of its widget again.
+    restore(el) {
+      const n = self.nodeOf(el);
+      if (n && FIELDS[n.kind]) self.fill(el, n);
+    },
+    /// The text of the field `el` for its node.
+    mapOf(el, n) {
+      const rec = recs.get(n.path);
+      if (rec.map?.text !== n.text) rec.map = { text: n.text, ...fieldText(n.text ?? "", el.tagName === "TEXTAREA") };
+      return rec.map;
+    },
+    /// The selection of the widget, or its caret twice, in UTF-16 units.
+    selection(el, n) {
+      const caret = n.first === n.last;
+      return [unitAt(n.text ?? "", caret ? n.caret : n.first), unitAt(n.text ?? "", caret ? n.caret : n.last)];
+    },
+    fill(el, n) {
+      if (self.composing === el) return;
+      const map = self.mapOf(el, n);
+      if (el.value !== map.value) el.value = map.value;
+      // Safari gives the focus to a field that gets a selection.
+      if (el !== self.active()) return;
+      const [a, b] = self.selection(el, n).map(map.toField);
+      if (el.selectionStart !== a || el.selectionEnd !== b) el.setSelectionRange(a, b, n.first !== n.last && n.caret === n.first ? "backward" : "forward");
+    },
+    active: () => { const r = root.getRootNode(); return (r.activeElement !== undefined ? r : document).activeElement; },
+    sync(list) {
+      const paths = new Set(list.map((n) => n.path));
+      for (const [path, rec] of recs) if (!paths.has(path)) { drop(rec); recs.delete(path); }
+      const last = new Map([[root, notes]]);
+      let focus = null;
+      for (const n of list) {
+        const tag = FIELDS[n.kind] ?? "div";
+        let rec = recs.get(n.path);
+        if (rec && rec.tag !== tag) { drop(rec); rec = null; }
+        if (!rec) {
+          rec = make(tag);
+          rec.el.dataset.path = n.path;
+          rec.el.tabIndex = -1;
+          if (tag !== "div") { rec.el.autocomplete = "off"; rec.el.spellcheck = false; rec.el.setAttribute("autocapitalize", "off"); }
+          recs.set(n.path, rec);
+        }
+        rec.node = n;
+        const above = recs.get(n.parent);
+        let host = above;
+        while (host && LEAVES.has(host.node.kind)) host = recs.get(host.node.parent);
+        const o = host?.node ?? { x: 0, y: 0 };
+        const role = roleOf(n, above);
+        const field = tag !== "div";
+        attr(rec, "role", role);
+        // A div with no role has no name of its own: a label gives its text.
+        const text = n.kind === "label";
+        if (text) words(rec, n.name ?? "");
+        const tab = role === "tabpanel" ? above.items?.get(n.path) : null;
+        attr(rec, "aria-labelledby", tab?.id);
+        attr(rec, "aria-label", tab || text || (!role && !field) ? null : n.name);
+        describe(rec, [n.description, n.help, RANGES.has(n.kind) ? "" : n.valuetext].filter(Boolean).join(". "));
+        // The region of the page says the changes of a live widget.
+        attr(rec, "aria-live", n.live ? "off" : null);
+        attr(rec, "aria-disabled", n.disabled);
+        attr(rec, "aria-invalid", n.invalid);
+        attr(rec, "aria-checked", n.checked);
+        attr(rec, "aria-readonly", n.readonly);
+        attr(rec, "aria-placeholder", n.placeholder);
+        attr(rec, "aria-modal", n.modal);
+        attr(rec, "aria-multiselectable", n.multiselect);
+        attr(rec, "aria-orientation", ORIENTED.has(n.kind) && n.vertical !== undefined ? (n.vertical ? "vertical" : "horizontal") : null);
+        if (RANGES.has(n.kind)) {
+          attr(rec, "aria-valuenow", n.now);
+          attr(rec, "aria-valuemin", n.min);
+          attr(rec, "aria-valuemax", n.max);
+          attr(rec, "aria-valuetext", n.valuetext || (n.kind === "spin button" && n.now === undefined ? n.text : null));
+        }
+        attr(rec, "aria-haspopup", n.popup);
+        attr(rec, "aria-expanded", n.expanded);
+        syncItems(rec, n);
+        if (field) {
+          if (tag === "input" && rec.type !== !!n.password) {
+            rec.type = !!n.password;
+            // Browsers do not follow `off` for a password (HTML, autofill).
+            rec.el.autocomplete = n.password ? "new-password" : "off";
+            cut(rec.el).type = n.password ? "password" : "text";
+          }
+          const mode = n.readonly || n.disabled ? "none" : "text";
+          if (rec.el.inputMode !== mode) rec.el.inputMode = mode;
+          self.fill(rec.el, n);
+        }
+        if (self.composing !== rec.el) box(rec, n.x - o.x, n.y - o.y, n.w, n.h);
+        place(last, host?.el ?? root, rec.el);
+        if (n.focus && !NO_FOCUS.has(n.kind)) focus = rec.el;
+      }
+      // The elements that name another element, when all of them exist.
+      for (const rec of recs.values()) {
+        const n = rec.node;
+        const open = n.kind === "combo box" ? recs.get(`${n.path} list`) : null;
+        attr(rec, "aria-controls", (open ?? recs.get(n.controls))?.id);
+        const from = open ?? rec;
+        attr(rec, "aria-activedescendant", from.items?.get(from.node.active)?.id);
+      }
+      self.focus = focus;
+    },
+  };
+  return self;
+}
 
 // The built-in modules of Node.js, through process.getBuiltinModule
 // (Node.js 22.3 and later). The file has no `node:` import, so a
@@ -342,6 +703,10 @@ const KEYS = {
 function nodeModule(name) {
   return globalThis.process?.getBuiltinModule?.(name);
 }
+
+// A Tcl word in quotes: a backslash before each character that Tcl
+// substitutes. So a name with a space, a brace, or a dollar sign is one word.
+export const tclWord = (s) => '"' + String(s).replace(/[\\[\]${}";\s]/g, (c) => (c === "\n" ? "\\n" : c === "\t" ? "\\t" : c === "\r" ? "\\r" : "\\" + c)) + '"';
 
 /// The URL of the ztk.wasm file next to this file. Bundlers (Vite,
 /// webpack 5) find it through the `new URL("./ztk.wasm", import.meta.url)`
@@ -607,6 +972,33 @@ export function compileModule(url) {
   return compiled.get(u);
 }
 
+// The parts of a module (ztk#845): the files parts/NAME-HASH.wasm next to
+// it, which put their functions and their data into the instance with the
+// exports RAW. The module has their names in its section ztk.parts. A
+// module in one file has no such section, and each part is in it.
+// `give(id)` loads one part and gives 1, or 0 when it did not come: the
+// next use then tries again. `all()` loads each part.
+function moduleParts(module, raw, wasm, log) {
+  const section = raw.ztk_part_set ? WebAssembly.Module.customSections(module, "ztk.parts")[0] : null;
+  if (!section) {
+    if (raw.ztk_part_set) for (let id = 0; id < 32; id++) raw.ztk_part_set(id);
+    return { give: async () => 1, all: async () => {} };
+  }
+  const files = new TextDecoder().decode(section).trim().split("\n");
+  const base = new URL(String(wasm || wasmURL()), globalThis.location?.href);
+  const loads = [];
+  const give = (id) => (loads[id] ??= (async () => {
+    await WebAssembly.instantiate(await compileModule(new URL("parts/" + files[id], base)), { c: raw });
+    raw.ztk_part_set(id);
+    return 1;
+  })().catch((e) => {
+    loads[id] = null;
+    log(`ztk: ${files[id]}: ${e}`);
+    return 0;
+  }));
+  return { give, all: () => Promise.all(files.map((_, id) => give(id))) };
+}
+
 let logged = false;
 
 /// The renderers that this file has, in the order of "auto".
@@ -694,9 +1086,27 @@ function webgl2(canvas, ex, alpha = false) {
   gl.uniform1i(gl.getUniformLocation(prog, "u_atlas"), 0);
   gl.uniform1i(gl.getUniformLocation(prog, "u_images"), 1);
   const uTarget = gl.getUniformLocation(prog, "u_target");
+  // The rows of `imgTex`: the image page grows (`ztk_image_rows`).
+  let imageRows = ATLAS;
   let atlasVersion = -1;
   // True when the next draw draws all.
   let full = true;
+  // Builds the quads and the meshes of the frame and uploads them, one time
+  // for all its boxes (ztk#2572). Each call of `ztk_quads` builds the quads
+  // of the whole scene, so the meshes share one call too (ztk#2562).
+  let runs = 0, r = null, quads = 0;
+  const prepare = (n) => {
+    runs = 0;
+    if (n === 0) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES), gl.STREAM_DRAW);
+    runs = ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
+    if (runs === 0) return;
+    r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_mesh_verts(), ex.ztk_mesh_vert_count() * MESH_BYTES), gl.STREAM_DRAW);
+    quads = ex.ztk_quads();
+  };
   // The quads of the scene, after the clear, in the scissor if set.
   const paint = (n, w, h, c) => {
     // A transparent canvas takes premultiplied alpha.
@@ -707,19 +1117,13 @@ function webgl2(canvas, ex, alpha = false) {
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES), gl.STREAM_DRAW);
       gl.uniform2f(uTarget, w, h);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const runs = ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
       if (runs === 0) {
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       } else {
         // The quads in runs between the mesh quads, in paint order.
-        const r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
-        gl.bindVertexArray(meshVao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_mesh_verts(), ex.ztk_mesh_vert_count() * MESH_BYTES), gl.STREAM_DRAW);
         gl.useProgram(meshProg);
         gl.uniform2f(meshTarget, w, h);
         let start = 0;
@@ -738,7 +1142,7 @@ function webgl2(canvas, ex, alpha = false) {
             gl.bindVertexArray(meshVao);
             // The paint of the quad: the floats of Quad (QUAD_BYTES each)
             // and its shape, the u32 at float 37.
-            const at = ex.ztk_quads() + r[i * 3] * QUAD_BYTES;
+            const at = quads + r[i * 3] * QUAD_BYTES;
             const qf = new Float32Array(ex.memory.buffer, at, QUAD_BYTES / 4);
             const paint = new Uint32Array(ex.memory.buffer, at, QUAD_BYTES / 4)[37] & 0xffff;
             gl.uniform1i(meshU.u_paint, paint);
@@ -773,7 +1177,11 @@ function webgl2(canvas, ex, alpha = false) {
         if (ip) {
           gl.activeTexture(gl.TEXTURE1);
           gl.bindTexture(gl.TEXTURE_2D, imgTex);
-          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ATLAS, ATLAS, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(ex.memory.buffer, ip, ATLAS * ATLAS * 4));
+          const rows = ex.ztk_image_rows ? ex.ztk_image_rows() : ATLAS;
+          const px = new Uint8Array(ex.memory.buffer, ip, ATLAS * rows * 4);
+          if (rows !== imageRows) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, ATLAS, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ATLAS, rows, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          imageRows = rows;
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, tex);
         }
@@ -790,6 +1198,7 @@ function webgl2(canvas, ex, alpha = false) {
       const nd = full ? -1 : d;
       full = false;
       if (nd === 0) return;
+      prepare(n);
       if (nd > 0) {
         const r = new Int32Array(ex.memory.buffer, ex.ztk_damage_rects(), nd * 4).slice();
         gl.enable(gl.SCISSOR_TEST);
@@ -1007,6 +1416,79 @@ export function browserText(memory) {
   };
 }
 
+/// The error of `call`, `callAsync`, and `tcl` of an app: `message` is the
+/// error message, `code` the value of `-errorcode`, and `info` the value
+/// of `-errorinfo`.
+export class TclError extends Error {
+  constructor(message, code = "NONE", info = "") {
+    super(message);
+    this.name = "TclError";
+    this.code = code;
+    this.info = info;
+  }
+}
+
+// The items of src/jscall.zig for `values`: a string, a number, a bigint,
+// or a boolean is text, an array is a list, and a function is the id that
+// `take` gives. The module quotes the words, so this code quotes nothing.
+function encodeItems(values, take = null) {
+  const enc = new TextEncoder();
+  const parts = [];
+  let size = 0;
+  const head = (kind, n) => {
+    const b = new Uint8Array(8);
+    const v = new DataView(b.buffer);
+    v.setUint32(0, kind, true);
+    v.setUint32(4, n, true);
+    parts.push(b);
+    size += 8;
+  };
+  const add = (v) => {
+    if (typeof v === "string" || typeof v === "number" || typeof v === "bigint" || typeof v === "boolean") {
+      const b = enc.encode(String(v));
+      head(0, b.length);
+      parts.push(b);
+      size += b.length;
+    } else if (typeof v === "function" && take) {
+      head(1, take(v));
+    } else if (Array.isArray(v)) {
+      const items = Array.from(v);
+      head(2, items.length);
+      for (const one of items) add(one);
+    } else {
+      throw new TypeError(`call: an argument must be a string, a number, a boolean, a function, or an array, not ${v === null ? "null" : typeof v}`);
+    }
+  };
+  for (const v of values) add(v);
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const b of parts) { out.set(b, at); at += b.length; }
+  return out;
+}
+
+// The texts of the records of src/jscall.zig: a u32 count of bytes, and
+// the bytes.
+function records(bytes) {
+  const dec = new TextDecoder("utf-8", { ignoreBOM: true });
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  const out = [];
+  for (let at = 0; at + 4 <= bytes.length;) {
+    const n = v.getUint32(at, true);
+    out.push(dec.decode(bytes.subarray(at + 4, at + 4 + n)));
+    at += 4 + n;
+  }
+  return out;
+}
+
+// The commands of an app as methods: `p.NAME(...args)` runs `NAME ...args`,
+// and `p.NAME.SUB(...args)` runs `NAME SUB ...args`. `run` gets the words.
+// `then` is no property, so `await` of a proxy ends.
+function commandProxy(run, prefix = []) {
+  return new Proxy((...args) => run([...prefix, ...args]), {
+    get: (_, prop) => (typeof prop !== "string" || prop === "then" ? undefined : commandProxy(run, [...prefix, prop])),
+  });
+}
+
 /// Starts ztk.wasm on a canvas. `mount` is the API for a page. Options:
 /// module or wasm (the module, or the URL of ztk.wasm), renderer ("auto",
 /// "webgpu", "webgl2", or "cpu"), colorSpace ("srgb" or "display-p3" for
@@ -1025,6 +1507,8 @@ export async function start(firstCanvas, options = {}) {
   const enc = new TextEncoder();
   const dec = new TextDecoder();
   let ex = null;
+  // The exports of the instance itself.
+  let raw = null;
   const log = options.log || ((t) => console.log(t));
   // A vwait or a tkwait of a script (a dialog) suspends the module with
   // the JavaScript Promise Integration (JSPI): ztk_frame_async and
@@ -1036,7 +1520,27 @@ export async function start(firstCanvas, options = {}) {
   const jspi = typeof WebAssembly.Suspending === "function" && typeof WebAssembly.promising === "function";
   // The count of calls of the module that wait for a frame (suspended) or run.
   let busy = 0;
+  // True after the call that runs began to wait for an event (waitFrame).
+  let waits = false;
+  // The functions that hear of a new value of `busy` or of `waits`.
+  let hears = [];
+  const tell = () => { const all = hears; hears = []; for (const f of all) f(); };
+  const ended = () => { busy--; waits = false; tell(); };
+  // The count of functions of the page that the module calls now, such as
+  // a callback or `log`. Their calls count down from the rest of the
+  // limit of the call around them.
+  let inside = 0;
+  // Waits until no call of the module runs, or until one waits for an
+  // event. The module has one stack, so a call that can suspend starts
+  // after each frame of the module left it: also after a synchronous
+  // call, which `busy` does not count.
+  const idle = async () => {
+    if (inside > 0) await null;
+    while (busy > 0 && !waits) await new Promise((res) => hears.push(res));
+  };
   const waitFrame = async (n) => {
+    waits = true;
+    tell();
     // After destroy() the stack of the module stays suspended.
     const never = () => new Promise(() => {});
     if (signal.aborted) await never();
@@ -1069,6 +1573,8 @@ export async function start(firstCanvas, options = {}) {
     if (!ex.ztk_font_set(slot, p, b.length)) ex.ztk_free(p, b.length);
     given[slot] = true;
   };
+  // The parts of the module that load at their first use (ztk#845).
+  let givePart = async () => 0;
   // The decode of JPEG, WebP, AVIF, and HEIF by the browser (ztk#851):
   // the module waits in ztk_image_decode, so image create gives its
   // image at once. The pixels wait here for ztk_image_pixels.
@@ -1179,11 +1685,14 @@ export async function start(firstCanvas, options = {}) {
         webviewOp(op, id, dec.decode(m.subarray(a, a + an)), dec.decode(m.subarray(b, b + bn)));
       },
       ztk_font_wait: jspi ? new WebAssembly.Suspending(giveFont) : () => {},
+      ztk_part_wait: jspi ? new WebAssembly.Suspending((id) => givePart(id)) : () => 0,
       ztk_pick: jspi ? new WebAssembly.Suspending(pickFiles) : () => 0,
       ztk_share: share,
+      ztk_js_call: (id, p, n) => callFunction(id, new Uint8Array(ex.memory.buffer, p, n)),
+      ztk_js_drop: (id) => forgetFunction(id),
       ...browserText(() => ex.memory),
       ztk_now_ms: () => performance.now(),
-      ztk_print: (p, n) => log(dec.decode(new Uint8Array(ex.memory.buffer, p, n))),
+      ztk_print: (p, n) => { inside++; try { log(dec.decode(new Uint8Array(ex.memory.buffer, p, n))); } finally { inside--; } },
       ztk_wait: jspi ? new WebAssembly.Suspending(waitFrame) : () => performance.now(),
       ztk_image_decode: jspi && typeof createImageBitmap === "function" ? new WebAssembly.Suspending(decodeImage) : () => 3,
       ztk_image_pixels: (p) => {
@@ -1201,20 +1710,20 @@ export async function start(firstCanvas, options = {}) {
   const instance = await WebAssembly.instantiate(module, imports);
   // The calls that give the module no input: the frames, the reads of
   // the scene and of the layers, the limits, the reads of the changed
-  // files, the memory, and the two exports of WebAssembly.promising,
+  // files, the memory, and the exports of WebAssembly.promising,
   // which need the function of the module itself. Each other call can
   // bring work, so it wakes the frame loop, which rests while the module
   // needs no frame (`ztk_next_ms`).
-  const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
-    "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
+  const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_call_async", "ztk_js_reply", "ztk_js_has", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
+    "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image_rows", "ztk_image", "ztk_result_ptr",
     "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_bundle_images", "ztk_bundle_image_ptr", "ztk_bundle_image_len", "ztk_image_put", "ztk_bundle_images_done", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_announced", "ztk_announced_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
-    "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale",
+    "ztk_draws", "ztk_frames", "ztk_screen", "ztk_zoom", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale",
     "ztk_layers", "ztk_layer_rect", "ztk_layer_image", "ztk_webviews", "ztk_webview_places", "ztk_set_limits", "ztk_fs_changes", "ztk_fs_get", "ztk_fs_mtime"]);
   let wake = () => {};
   // While the loop rests, the clock of the module stays at the last
   // frame: a call first sets it to now. A page that calls frame() itself
   // (loop false) keeps its own times.
-  const raw = instance.exports;
+  raw = instance.exports;
   const clock = options.loop === false || !raw.ztk_clock ? () => {} : () => raw.ztk_clock(performance.now());
   // The exports object of the instance is frozen, so the page gets a
   // plain object with the same names.
@@ -1245,6 +1754,11 @@ export async function start(firstCanvas, options = {}) {
   // one logical pixel. The backing store is the scene in device pixels.
   // So the window keeps its aspect ratio and is sharp at each
   // devicePixelRatio.
+  // A script can zoom its window (`wm attributes -zoom`, as `ztk::game
+  // view` does to fit a game). The module then divides the size that the
+  // page gave by the zoom and draws at the scale of the page times the
+  // zoom, as a phone does. The scene keeps its count of pixels, so the
+  // canvas keeps its size on the page.
   const fixed = Boolean(options.width && options.height);
   const host = canvas.parentElement;
   const size = () => {
@@ -1253,8 +1767,11 @@ export async function start(firstCanvas, options = {}) {
     return [Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height))];
   };
   let k = 1;
-  // The scale of the last frame: the backing store is the scene at this scale.
+  // The scale of the last frame: the backing store is the scene at this
+  // scale. It is the scale of the page times the zoom of the window in
+  // that frame, drawnZoom.
   let drawnScale = 0;
+  let drawnZoom = 1;
   if (fixed) {
     const r = canvas.getBoundingClientRect();
     if (r.width > 0) k = r.width / options.width;
@@ -1266,6 +1783,10 @@ export async function start(firstCanvas, options = {}) {
     const now = jspi && options.loop !== false ? [0] : FONT_FILES.map((_, slot) => slot);
     await Promise.all(now.map(giveFont));
   }
+  const parts = moduleParts(module, raw, options.wasm, log);
+  givePart = parts.give;
+  // A page whose calls cannot wait takes each part before the start.
+  if (!jspi || options.loop === false) await parts.all();
   // `tk touchscreen`: a phone or a tablet, or a screen with touch points.
   const touch = options.touch ?? (navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches);
   // `clock` has the time and the time zone of the page (ztk#1057). A
@@ -1447,7 +1968,7 @@ export async function start(firstCanvas, options = {}) {
   // (options.computeLimit and options.memLimit): each eval and each
   // frame counts down from them.
   const limited = options.computeLimit != null || options.memLimit != null;
-  const limits = () => { if (limited) ex.ztk_set_limits?.(bigLimit(options.computeLimit), bigLimit(options.memLimit)); };
+  const limits = () => { if (limited && inside === 0) ex.ztk_set_limits?.(bigLimit(options.computeLimit), bigLimit(options.memLimit)); };
   // With main true, the debug state keeps the place of the text, for the
   // line in the script of a command in a proc (ztk_eval_main).
   const evalScript = (text, main = false) => {
@@ -1462,6 +1983,10 @@ export async function start(firstCanvas, options = {}) {
   // for its answer, and the promise resolves after the script ends.
   const evalAsyncExport = jspi ? WebAssembly.promising(ex.ztk_eval_async) : null;
   const evalAsync = async (text, main = false) => {
+    if (evalAsyncExport && inside > 0) {
+      await idle();
+      if (signal.aborted) return { ok: false, result: "the app was destroyed" };
+    }
     if (!evalAsyncExport || busy > 0) return evalScript(text, main);
     const b = enc.encode(text);
     const p = ex.ztk_alloc(Math.max(b.length, 1));
@@ -1469,7 +1994,7 @@ export async function start(firstCanvas, options = {}) {
     busy++;
     limits();
     let code;
-    try { code = await Promise.race([evalAsyncExport(p, b.length, main), destroyed]); } finally { busy--; }
+    try { code = await Promise.race([evalAsyncExport(p, b.length, main), destroyed]); } finally { ended(); }
     if (signal.aborted) return { ok: false, result: "the app was destroyed" };
     wake();
     ex.ztk_free(p, Math.max(b.length, 1));
@@ -1477,6 +2002,120 @@ export async function start(firstCanvas, options = {}) {
     saveFiles();
     if (code !== 0) log("error: " + r);
     return { ok: code === 0, result: r };
+  };
+
+  // The commands of Tcl as calls (ztk#1138). The page gives the words of
+  // one command as items (encodeItems), and the module makes the list of
+  // words, so no script text exists.
+  // A function has one id while the module has a command for it.
+  const functions = new Map();
+  const functionIds = new Map();
+  let nextFunction = 1;
+  const forgetFunction = (id) => { functionIds.delete(functions.get(id)); functions.delete(id); };
+  // The items of `words`, and `settle`, which drops each new function that
+  // the module made no command for.
+  const takeWords = (words) => {
+    const fresh = [];
+    const settle = () => { for (const id of fresh) if (!ex.ztk_js_has(id)) forgetFunction(id); };
+    try {
+      const bytes = encodeItems(words, (f) => {
+        let id = functionIds.get(f);
+        if (id === undefined) {
+          id = nextFunction++;
+          functions.set(id, f);
+          functionIds.set(f, id);
+          fresh.push(id);
+        }
+        return id;
+      });
+      return { bytes, settle };
+    } catch (e) {
+      settle();
+      throw e;
+    }
+  };
+  const checkCall = (words) => {
+    if (signal.aborted) throw new Error("the app was destroyed");
+    if (!ex.ztk_call) throw new Error("call: this ztk.wasm has no ztk_call (an older build)");
+    if (words.length === 0) throw new TypeError("call: no command name");
+  };
+  // The value of a call that ended with `code`, or its error.
+  const answer = (code) => {
+    // The files of saveFiles come through the same memory, so this is a copy.
+    const bytes = new Uint8Array(ex.memory.buffer, ex.ztk_result_ptr(), ex.ztk_result_len()).slice();
+    saveFiles();
+    if (code === 0) return new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+    const [message, errorCode, info] = records(bytes);
+    throw new TclError(message, errorCode, info);
+  };
+  const callExport = jspi && ex.ztk_call_async ? WebAssembly.promising(ex.ztk_call_async) : null;
+  const callAsync = async (...given) => {
+    checkCall(given);
+    const name = given[0];
+    if (!callExport) throw new Error(`${name}: this browser has no JavaScript Promise Integration (JSPI), so a call cannot wait`);
+    // The page can change an array before the call starts.
+    const copy = (v) => (Array.isArray(v) ? Array.from(v, copy) : v);
+    const words = given.map(copy);
+    if (inside > 0 || busy > 0) {
+      await idle();
+      checkCall(words);
+      // Another call can start before this one goes on.
+      while (busy > 0 && !waits) await idle();
+      if (busy > 0) throw new Error(`${name}: another call of the app waits, so this call cannot wait`);
+      checkCall(words);
+    }
+    const { bytes, settle } = takeWords(words);
+    const n = bytes.length;
+    const p = ex.ztk_alloc(n);
+    if (!p) { settle(); throw new Error("ztk_alloc: out of memory"); }
+    new Uint8Array(ex.memory.buffer, p, n).set(bytes);
+    busy++;
+    limits();
+    let code;
+    try { code = await Promise.race([callExport(p, n), destroyed]); } finally { ended(); }
+    checkCall(words);
+    wake();
+    ex.ztk_free(p, n);
+    settle();
+    return answer(code);
+  };
+  const call = (...words) => {
+    checkCall(words);
+    const { bytes, settle } = takeWords(words);
+    let code;
+    try {
+      limits();
+      code = withBytes(bytes, (p, n) => ex.ztk_call(p, n));
+    } finally {
+      settle();
+    }
+    return code === 2 ? callAsync(...words) : answer(code);
+  };
+  const tcl = commandProxy((words) => call(...words));
+  // The import ztk_js_call: runs a function with its arguments as
+  // strings. An error of the function is the error of its command. No
+  // error goes through the frames of the module.
+  const callFunction = (id, args) => {
+    const texts = records(args);
+    let code = 0;
+    let item;
+    inside++;
+    try {
+      if (inside > 100) throw new Error("too many nested calls of JavaScript functions");
+      const f = functions.get(id);
+      const v = f(...texts);
+      // An object, such as the promise of an async function, has no text.
+      item = encodeItems([v == null || typeof v === "function" || (typeof v === "object" && !Array.isArray(v)) ? "" : v]);
+    } catch (e) {
+      code = 1;
+      let message = "error in a JavaScript function";
+      try { message = String(e?.message ?? e); } catch { /* the value has no text */ }
+      item = encodeItems([message]);
+    } finally {
+      inside--;
+    }
+    try { withBytes(item, (p, n) => ex.ztk_js_reply(p, n)); } catch { return 1; }
+    return code;
   };
 
   // The renderer. "auto" selects the first one that the browser has. A
@@ -1578,7 +2217,10 @@ export async function start(firstCanvas, options = {}) {
     const w = ex.ztk_scene_width(), h = ex.ztk_scene_height();
     const sc = scaleNow();
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    drawnScale = sc;
+    // A module of a build before ztk#2541 has no ztk_zoom: the page
+    // then reads no zoom, as before.
+    drawnZoom = ex.ztk_zoom ? ex.ztk_zoom() : 1;
+    drawnScale = sc * drawnZoom;
     const cw = `${(w * k) / sc}px`, ch = `${(h * k) / sc}px`;
     if (canvas.style.width !== cw || canvas.style.height !== ch) { canvas.style.width = cw; canvas.style.height = ch; }
     renderer.draw(n, w, h, show);
@@ -1593,13 +2235,15 @@ export async function start(firstCanvas, options = {}) {
     updateA11y();
   };
 
-  // Input. A hidden text area holds the keyboard focus.
+  // Input. The keyboard focus is on the element of the tree of the widget
+  // with the focus (ztk#1224), or on a hidden text area for a widget with
+  // no such element, such as a canvas. The two get the same events.
   const on = (target, type, f) => target.addEventListener(type, f, { signal });
   const input = document.createElement("textarea");
   input.setAttribute("aria-hidden", "true");
   // A font of 16 pixels keeps Safari on iOS from a zoom of the page at
   // the focus. The keyboard of a touch screen stays closed (inputmode
-  // none) until a widget for typed text has the focus (syncInputMode).
+  // none): a widget for typed text has a field of the tree.
   input.style.cssText = "position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px;";
   input.inputMode = "none";
   input.setAttribute("autocapitalize", "off");
@@ -1607,6 +2251,44 @@ export async function start(firstCanvas, options = {}) {
   input.spellcheck = false;
   canvas.parentElement.style.position ||= "relative";
   canvas.parentElement.appendChild(input);
+  const aria = ariaTree(canvas.parentElement);
+  const tree = aria.root;
+  // An event of the keyboard comes to the text area or to the tree.
+  const onKeys = (type, f) => { on(input, type, f); on(tree, type, f); };
+  const isField = (el) => el === input || el.tagName === "INPUT" || el.tagName === "TEXTAREA";
+  const hasFocus = () => { const a = aria.active(); return a === input || (a !== null && tree.contains(a)); };
+  // Gives the focus of the page to the element of the ztk focus.
+  let moving = false;
+  const focusPage = () => {
+    const el = aria.focus ?? input;
+    if (aria.active() === el) return;
+    moving = true;
+    try { el.focus({ preventScroll: true }); } finally { moving = false; }
+    aria.restore(el);
+  };
+  // Tab of the page comes in at the first widget of the app, and
+  // Shift-Tab at the last one: 1 or -1 during such a key.
+  let tabbing = 0;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    tabbing = e.shiftKey ? -1 : 1;
+    setTimeout(() => { tabbing = 0; }, 0);
+  }, { capture: true, signal });
+  // The text area is the stop of the app for Tab of the page. It is none
+  // while the app has the focus, so Shift-Tab leaves the app too.
+  const tabStop = () => { const t = hasFocus() ? -1 : 0; if (input.tabIndex !== t) input.tabIndex = t; };
+  for (const el of [input, tree]) {
+    on(el, "focusin", tabStop);
+    on(el, "focusout", (e) => { input.tabIndex = e.relatedTarget && (e.relatedTarget === input || tree.contains(e.relatedTarget)) ? -1 : 0; });
+  }
+  // The text area is no element for a screen reader while it has no focus.
+  on(input, "focus", () => {
+    input.removeAttribute("aria-hidden");
+    if (moving) return;
+    if (tabbing && ex.ztk_tab_enter) { ex.ztk_tab_enter(tabbing < 0); updateA11y(); }
+    if (aria.focus) focusPage();
+  });
+  on(input, "blur", () => input.setAttribute("aria-hidden", "true"));
   // The place of an event in logical pixels. It uses the CSS box of the
   // canvas, because a page can stretch the canvas (a width of 100 % in a
   // frame that turns with a phone).
@@ -1635,13 +2317,12 @@ export async function start(firstCanvas, options = {}) {
       if (second(e)) return;
       mods(e); ex.ztk_pointer(...pos(e)); ex.ztk_button([1, 2, 3][e.button] || 1, true);
       try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic event has no capture */ }
-      syncInputMode();
-      input.focus({ preventScroll: true });
+      takeFocus();
     });
     on(canvas, "pointerup", (e) => {
       if (second(e)) return;
       mods(e); ex.ztk_pointer(...pos(e)); ex.ztk_button([1, 2, 3][e.button] || 1, false);
-      syncInputMode();
+      openKeyboard(e);
     });
     on(canvas, "pointerleave", () => ex.ztk_leave());
     // deltaMode 0 is pixels: a trackpad, or a wheel that the browser
@@ -1748,7 +2429,8 @@ export async function start(firstCanvas, options = {}) {
     sizeWatch = new ResizeObserver(() => {
       const r = canvas.getBoundingClientRect();
       if (!(r.width > 0 && canvas.width > 0 && drawnScale > 0)) return;
-      const k2 = r.width / (canvas.width / drawnScale);
+      // The width of the canvas in logical pixels at a zoom of 1.
+      const k2 = r.width / (canvas.width * drawnZoom / drawnScale);
       if (Math.abs(k2 - k) / k < 0.01) return;
       k = k2;
       ex.ztk_scale(scaleNow());
@@ -1771,6 +2453,13 @@ export async function start(firstCanvas, options = {}) {
     if (on) caretBox.set(new Float32Array(ex.memory.buffer, p, 3));
     ex.ztk_free(p, 12);
     if (!on) return;
+    const field = aria.composing;
+    if (field) {
+      // A field of the tree has its place in logical pixels of its parent.
+      const o = aria.nodeOf(field.parentElement) ?? { x: 0, y: 0 };
+      Object.assign(field.style, { left: `${caretBox[0] - o.x}px`, top: `${caretBox[1] - o.y}px`, width: "1px", height: `${Math.max(1, caretBox[2])}px` });
+      return;
+    }
     const r = canvas.getBoundingClientRect();
     const [fx, fy] = perCss(r);
     const pr = canvas.parentElement.getBoundingClientRect();
@@ -1778,21 +2467,107 @@ export async function start(firstCanvas, options = {}) {
     input.style.top = `${r.top - pr.top + caretBox[1] / fy}px`;
     input.style.height = `${Math.max(1, caretBox[2] / fy)}px`;
   };
-  on(input, "compositionstart", () => { composing = true; placeInput(); });
-  on(input, "compositionupdate", (e) => { const t = e.data || ""; preedit(t, t.length); });
-  on(input, "compositionend", (e) => {
+  // A field of the tree has the text of its widget, so a change of the
+  // browser is the part that differs. A composition at the selection is a
+  // preedit of the widget. An input method that takes a word before the
+  // caret back into the composition (Android) changes the widget itself
+  // at each step: `comp.direct`.
+  let comp = null;
+  // `d` is a change of the text of the field, from `textChange`.
+  const replaceIn = (el, d) => {
+    const n = aria.nodeOf(el);
+    if (!n || (d.first === d.last && !d.text)) return false;
+    const text = comp?.text ?? n.text ?? "";
+    const c = changeInText(comp?.map ?? aria.mapOf(el, n), d, comp && comp.text !== comp.start ? -1 : aria.selection(el, n)[1]);
+    const old = text.slice(c.first, c.last);
+    const at = (comp ? comp.from : n.from ?? 0) + charsOf(text.slice(0, c.first));
+    const done = withBytes(n.path, (pp, pn) => withBytes(old, (op, on) => withBytes(c.text, (tp, tn) => ex.ztk_a11y_replace(pp, pn, at, at + charsOf(old), op, on, tp, tn))));
+    if (comp && done) {
+      comp.text = text.slice(0, c.first) + c.text + text.slice(c.last);
+      comp.map = fieldText(comp.text, el.tagName === "TEXTAREA");
+    } else if (comp) comp.refused = true;
+    return done;
+  };
+  const composeIn = (el, end) => {
+    // A script moved the focus away in the composition: its text stays in
+    // the widget where it started.
+    if (end && aria.focus !== el && !comp.direct) {
+      preedit("", 0);
+      replaceIn(el, textChange(comp.base, el.value, comp.first, comp.last));
+      return;
+    }
+    const d = comp.direct ? textChange(comp.base, el.value) : textChange(comp.base, el.value, comp.first, comp.last);
+    if (!comp.direct && d.first === comp.first && d.last === comp.last) {
+      if (!end) preedit(d.text, Math.max(0, (el.selectionEnd ?? el.value.length) - comp.first));
+      else if (d.text) withBytes(d.text, (p, n) => ex.ztk_commit(p, n));
+      else preedit("", 0);
+      return;
+    }
+    if (!comp.direct) preedit("", 0);
+    comp.direct = true;
+    if (!comp.refused) replaceIn(el, d);
+    comp.base = el.value;
+  };
+  onKeys("compositionstart", (e) => {
+    composing = true;
+    if (e.target !== input && isField(e.target)) {
+      const el = aria.composing = e.target;
+      // The selection of the widget: an input method can select a word of
+      // the field that it takes back.
+      const n = aria.nodeOf(el);
+      const map = aria.mapOf(el, n);
+      const [first, last] = aria.selection(el, n).map(map.toField);
+      comp = { base: el.value, first, last, from: n.from ?? 0, text: n.text ?? "", start: n.text ?? "", map, direct: false, refused: false };
+    }
+    placeInput();
+  });
+  onKeys("compositionupdate", (e) => { if (e.target === input) { const t = e.data || ""; preedit(t, t.length); } });
+  // The field went away with its widget: the next key types again.
+  aria.lost = () => { comp = null; composing = false; preedit("", 0); };
+  onKeys("compositionend", (e) => {
     composing = false;
+    if (e.target !== input && !comp) return;
+    if (comp) {
+      const el = aria.composing;
+      // The focus of ztk now, for a script that moved it since the frame.
+      updateA11y();
+      if (!comp) return;
+      composeIn(el, true);
+      comp = null;
+      aria.composing = null;
+      refreshA11y();
+      return;
+    }
     if (e.data) withBytes(e.data, (p, n) => ex.ztk_commit(p, n));
     else preedit("", 0);
     input.value = "";
   });
-  on(input, "input", (e) => {
+  const typeText = (text) => withBytes(text, (p, n) => ex.ztk_text(p, n));
+  // Typed text goes to the widget with the focus, which can change it or
+  // drop it, and the field then gets the text of the widget. A change of
+  // another kind, such as dictation or an autocorrect, goes on to `input`.
+  on(tree, "beforeinput", (e) => {
+    if (composing || e.isComposing || !e.cancelable) return;
+    if (e.inputType === "insertText" && e.data) { e.preventDefault(); typeText(e.data); }
+    else if (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph" || e.inputType.startsWith("history")) e.preventDefault();
+  });
+  onKeys("input", (e) => {
+    const el = e.target;
+    if (comp) return composeIn(el, false);
+    // A composition that ended here (`aria.lost`) and not in the browser.
+    if (el !== input && e.isComposing) return;
     // The caret of a composition, once the text area has its text.
     if (composing || e.isComposing) {
-      if (input.value) preedit(input.value, input.selectionEnd ?? input.value.length);
+      if (el.value) preedit(el.value, el.selectionEnd ?? el.value.length);
       return;
     }
-    if (input.value) withBytes(input.value, (p, n) => ex.ztk_text(p, n));
+    if (el !== input) {
+      const n = aria.nodeOf(el);
+      if (n && !n.password) replaceIn(el, textChange(aria.mapOf(el, n).value, el.value));
+      refreshA11y();
+      return;
+    }
+    if (input.value) typeText(input.value);
     input.value = "";
   });
   // A printable key goes to Tk by its key symbol, not as text, in two
@@ -1813,6 +2588,8 @@ export async function start(firstCanvas, options = {}) {
     return CHARS[e.key] ?? e.key;
   };
   const key = (e, down) => {
+    // At the last widget, Tab goes on to the next element of the page.
+    if (down && e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey && !composing && ex.ztk_tab_leaves?.(e.shiftKey)) return;
     mods(e);
     let name = KEYS[e.key];
     if (!name && down) {
@@ -1822,12 +2599,27 @@ export async function start(firstCanvas, options = {}) {
       name = held.get(e.code);
       held.delete(e.code);
     }
-    if (!name) return;
+    if (!name) {
+      // An element that is no text field gets no event `input`.
+      if (down && !isField(e.target) && e.key.length === 1 && (e.altKey || !(e.ctrlKey || e.metaKey))) { e.preventDefault(); typeText(e.key); }
+      return;
+    }
     withBytes(name, (p, n) => ex.ztk_key(p, n, down));
     if (e.key === "Tab" || e.key.startsWith("Arrow") || e.key === "Backspace") e.preventDefault();
+    // In the tree these keys edit a field or scroll the page.
+    if (e.target !== input && EDIT_KEYS.has(e.key)) e.preventDefault();
   };
-  on(input, "keydown", (e) => { clipKey(e); key(e, true); });
-  on(input, "keyup", (e) => { key(e, false); clipDone(); });
+  const EDIT_KEYS = new Set(["Enter", "Delete", "Home", "End", "PageUp", "PageDown"]);
+  // A key with no composition of the browser: one that is still open here
+  // had no end, and it must not keep the field.
+  const settle = (e) => {
+    if (!composing || e.isComposing || e.keyCode === 229) return;
+    aria.composing = null;
+    aria.lost();
+    refreshA11y();
+  };
+  onKeys("keydown", (e) => { settle(e); clipKey(e); key(e, true); });
+  onKeys("keyup", (e) => { key(e, false); clipDone(); });
   // The clipboard of the system. Copy, Cut, and Paste of the browser
   // (the keys of the system or its menu) come to the hidden input as the
   // events copy, cut, and paste. They need no permission. A copy sends
@@ -1868,23 +2660,34 @@ export async function start(firstCanvas, options = {}) {
     const k = e.key.toLowerCase();
     if (k !== "c" && k !== "x") return;
     clipKeyText = clipTake(k === "c" ? "<<Copy>>" : "<<Cut>>") ?? "";
-    if (clipKeyText) { input.value = clipKeyText; input.select(); }
+    clipField = isField(e.target) ? e.target : null;
+    if (!clipKeyText) return;
+    if (clipField) { clipField.value = clipKeyText; clipField.select(); }
+    // With no selection, Safari and Firefox send no event copy.
+    else navigator.clipboard?.writeText(clipKeyText).catch(() => {});
+  };
+  let clipField = null;
+  // The field gets the text back that it had before the copy.
+  const clipBack = () => {
+    if (clipField === input) input.value = "";
+    else if (clipField) refreshA11y();
+    clipField = null;
   };
   const clipDone = () => {
     if (clipKeyText == null) return;
-    if (clipKeyText && input.value === clipKeyText) input.value = "";
+    if (clipKeyText) clipBack();
     clipKeyText = null;
   };
   for (const [type, ev] of [["copy", "<<Copy>>"], ["cut", "<<Cut>>"]]) {
-    on(input, type, (e) => {
+    onKeys(type, (e) => {
       const t = clipKeyText ?? clipTake(ev);
-      if (clipKeyText != null) { if (clipKeyText) input.value = ""; clipKeyText = null; }
+      clipDone();
       if (!t || !e.clipboardData) return;
       e.clipboardData.setData("text/plain", t);
       e.preventDefault();
     });
   }
-  on(input, "paste", (e) => {
+  onKeys("paste", (e) => {
     const t = e.clipboardData?.getData("text/plain");
     if (!t) return;
     e.preventDefault();
@@ -1901,16 +2704,11 @@ export async function start(firstCanvas, options = {}) {
   };
   watchScale();
 
-  // Accessibility: hidden elements with ARIA roles over the canvas.
-  const tree = document.createElement("div");
-  tree.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none;";
-  canvas.parentElement.appendChild(tree);
-  const ARIA = { "button": "button", "check box": "checkbox", "radio button": "radio", "text field": "textbox", "label": "note", "slider": "slider", "group": "group", "window": "dialog", "status": "status", "alert": "alert" };
+  // The tree of the page for a screen reader (`ariaTree`).
   let lastA11y = "";
   // The live regions of the page (ztk#2466): one polite and one
   // assertive, made once, so a screen reader hears each change of their
-  // text. The tree above is made again at each change, and a new element
-  // is not heard. The texts of ztk::announce and of the live regions of
+  // text: a new element is not heard. The texts of ztk::announce and of the live regions of
   // the app go here.
   const liveRegion = (politeness) => {
     const el = document.createElement("div");
@@ -1939,42 +2737,72 @@ export async function start(firstCanvas, options = {}) {
     if (n <= 2) return;
     for (const [politeness, text] of JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_announced_ptr(), n)))) say(politeness, text);
   };
-  // True while a widget for typed text has the focus.
-  let textFocus = false;
-  const TEXT = new Set(["text field", "spin button", "combo box", "text area", "terminal"]);
+  // The tree has the place and the scale of the canvas in the page.
+  let treeCss = "";
+  const placeTree = () => {
+    const r = canvas.getBoundingClientRect();
+    const pr = canvas.parentElement.getBoundingClientRect();
+    const [fx, fy] = perCss(r);
+    // A CSS transform of the page scales the tree too, so its place is in
+    // the pixels of its parent.
+    const q = pr.width / canvas.parentElement.offsetWidth || 1;
+    const css = [(r.left - pr.left) / q, (r.top - pr.top) / q, r.width * fx, r.height * fy, 1 / fx / q, 1 / fy / q].map((v) => +v.toFixed(3));
+    if (treeCss === (treeCss = css.join())) return;
+    const [left, top, w, h, sx, sy] = css;
+    Object.assign(tree.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px`, transform: sx === 1 && sy === 1 ? "" : `scale(${sx},${sy})` });
+  };
   const updateA11y = () => {
     updateAnnounced();
+    placeTree();
     const n = ex.ztk_a11y();
     const text = dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_a11y_ptr(), n));
-    if (text === lastA11y) return;
+    if (!n || text === lastA11y) return;
     lastA11y = text;
-    const nodes = JSON.parse(text);
-    textFocus = nodes.some((node) => node.focus && TEXT.has(node.role));
-    if (document.activeElement !== input) input.inputMode = textFocus ? "text" : "none";
-    tree.replaceChildren(...nodes.map((node) => {
-      const el = document.createElement("div");
-      el.setAttribute("role", ARIA[node.role] || "generic");
-      el.setAttribute("aria-label", node.name);
-      // The node of a live region shows its text; the region of the page
-      // says its changes.
-      if (node.live && node.live !== "off") el.setAttribute("aria-live", "off");
-      el.dataset.path = node.path;
-      if (node.role === "check box" || node.role === "radio button") el.setAttribute("aria-checked", String(node.selected));
-      if (node.disabled) el.setAttribute("aria-disabled", "true");
-      el.style.cssText = `position:absolute;left:${node.x}px;top:${node.y}px;width:${node.w}px;height:${node.h}px;opacity:0;`;
-      return el;
-    }));
+    const ours = hasFocus();
+    aria.sync(JSON.parse(text));
+    // The focus of ztk moves the focus of the page only inside the app.
+    if (ours) focusPage();
+    tabStop();
   };
-
-  // The keyboard of a touch screen opens only for a widget for typed
-  // text. A change while the input has the focus takes effect at a new
-  // focus, so this runs in the handler of a press or a release.
-  const syncInputMode = () => {
+  // The tree, also when the module gives the same text as before: a
+  // browser changed a field that the widget did not follow.
+  const refreshA11y = () => { lastA11y = ""; updateA11y(); };
+  // A screen reader sends a click to an element, and can give it the
+  // focus. The pointer of the user goes through the tree to the canvas.
+  on(tree, "click", (e) => {
+    const n = aria.nodeOf(e.target);
+    if (!n || !ex.ztk_a11y_press) return;
+    const key = e.target.closest("[data-key]")?.dataset.key;
+    withBytes(n.path, (p, l) => (key === undefined ? ex.ztk_a11y_press(p, l, p, -1) : withBytes(key, (kp, kl) => ex.ztk_a11y_press(p, l, kp, kl))));
+  });
+  on(tree, "focusin", (e) => {
+    const n = aria.nodeOf(e.target);
+    if (moving || !n || e.target === aria.focus) return;
+    if (!NO_FOCUS.has(n.kind) && n.kind !== "menu" && n.kind !== "menubar" && !n.path.includes(" ")) withBytes(n.path, (p, l) => ex.ztk_a11y_focus?.(p, l));
     updateA11y();
-    const mode = textFocus ? "text" : "none";
-    if (input.inputMode === mode) return;
-    input.inputMode = mode;
-    if (document.activeElement === input) { input.blur(); input.focus({ preventScroll: true }); }
+    // The grab of a dialog keeps the focus.
+    if (hasFocus()) focusPage();
+  });
+
+  // A press on the canvas gives the page focus to the app. The widget
+  // gets its focus at the next frame, and the focus of the page follows.
+  let before = null;
+  const takeFocus = () => {
+    before = aria.active();
+    if (!hasFocus()) focusPage();
+  };
+  // The keyboard of a touch screen opens only for a widget for typed text.
+  // Safari on iOS opens it only for a focus in the handler of a release,
+  // so a field that got the focus from this press gets it again.
+  const openKeyboard = (e) => {
+    updateA11y();
+    const el = aria.focus;
+    if (e.pointerType === "touch" && el && el !== before && el === aria.active() && el.inputMode === "text") {
+      moving = true;
+      el.blur();
+      moving = false;
+      focusPage();
+    }
   };
 
   // The layers: each toplevel other than "." (a dialog), a posted menu
@@ -2125,7 +2953,7 @@ export async function start(firstCanvas, options = {}) {
     on(c, "pointerdown", (e) => {
       mods(e); f("pointer")(i, ...popPos(c, e)); f("button")(i, [1, 2, 3][e.button] || 1, true);
       if (kind === "layer") try { c.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic event has no capture */ }
-      input.focus({ preventScroll: true }); e.preventDefault();
+      takeFocus(); e.preventDefault();
     });
     on(c, "pointerup", (e) => { mods(e); f("pointer")(i, ...popPos(c, e)); f("button")(i, [1, 2, 3][e.button] || 1, false); });
     on(c, "pointerleave", () => f("leave")(i));
@@ -2209,11 +3037,51 @@ export async function start(firstCanvas, options = {}) {
   const follow = () => { if (pops.length > 0 || tops.length > 0) { popPlace = ""; wake(); } };
   addEventListener("scroll", follow, { capture: true, passive: true, signal });
   addEventListener("resize", follow, { passive: true, signal });
+  // Set below: the part of the window that the keyboard of a phone covers.
+  let keyboard = null;
   const setScreen = () => {
     const r = canvas.getBoundingClientRect();
     const q = shownK(r);
     ex.ztk_screen(Math.round(-r.left / q), Math.round(-r.top / q), Math.round(innerWidth / q), Math.round(innerHeight / q));
+    // The canvas can move or change its size with no event of the
+    // viewport, as when its host does: each frame measures again.
+    keyboard?.(r);
   };
+
+  // The keyboard of a phone covers the foot of the page, and the page keeps
+  // its size: only the visual viewport gets lower. The part of the window
+  // below it is the keyboard of `tk insets` (ztk#2589). A page that a
+  // person zoomed in has a smaller visual viewport too, and no keyboard.
+  // A canvas in a long page can go on below the window: that part is out of
+  // sight and under no keyboard. So a viewport that reaches the foot of the
+  // window has none. With the bar of the browser hidden, a phone shows more
+  // than clientHeight, and innerHeight has that part.
+  const view = window.visualViewport;
+  let covered = -1;
+  const measure = (at) => {
+    if (!view || !ex.ztk_keyboard_inset) return;
+    const r = at || canvas.getBoundingClientRect();
+    const q = shownK(r);
+    const zoomed = Math.abs((view.scale || 1) - 1) > 0.01;
+    const foot = view.offsetTop + view.height;
+    const { clientHeight } = document.documentElement;
+    const up = !zoomed && foot < clientHeight - 1;
+    const below = up ? Math.min(r.height, Math.min(r.bottom, Math.max(clientHeight, innerHeight)) - foot) : 0;
+    const now = Math.max(0, Math.round(below / q));
+    if (now === covered) return;
+    covered = now;
+    ex.ztk_keyboard_inset(now);
+    wake();
+  };
+  if (view) {
+    const changed = () => measure();
+    view.addEventListener("resize", changed, { passive: true, signal });
+    view.addEventListener("scroll", changed, { passive: true, signal });
+    addEventListener("resize", changed, { passive: true, signal });
+    // A page that opens with the keyboard up has no event of the
+    // viewport: the first frame measures.
+    keyboard = measure;
+  }
 
   let raf = 0;
   // A frame that can suspend, for a dialog in a binding. It gives -1 at
@@ -2226,7 +3094,7 @@ export async function start(firstCanvas, options = {}) {
     busy++;
     limits();
     let n;
-    try { n = await Promise.race([frameAsyncExport(t), destroyed]); } finally { busy--; }
+    try { n = await Promise.race([frameAsyncExport(t), destroyed]); } finally { ended(); }
     if (signal.aborted) return -1;
     if (n >= 0) draw(n);
     drawPops();
@@ -2265,8 +3133,10 @@ export async function start(firstCanvas, options = {}) {
     setScreen();
     limits();
     const n = ex.ztk_frame(t);
+    // A function of the page can destroy the app in the frame.
+    if (signal.aborted) return -1;
     if (n >= 0) draw(n);
-    if (document.activeElement === input) placeInput();
+    if (aria.composing || aria.active() === input) placeInput();
     drawPops();
     saveFiles();
     return n;
@@ -2296,8 +3166,6 @@ export async function start(firstCanvas, options = {}) {
   // The picture and the widgets as ztk has them (ztk#798): `ztk::snapshot`
   // draws the scene with the CPU renderer, so the PNG is the same with
   // each renderer and on the desktop, and has nothing of the page.
-  // A Tcl word in quotes: a backslash before each character that Tcl substitutes.
-  const tclWord = (s) => '"' + String(s).replace(/[\\[\]${}";\s]/g, (c) => (c === "\n" ? "\\n" : c === "\t" ? "\\t" : c === "\r" ? "\\r" : "\\" + c)) + '"';
   const ask = (script) => {
     const r = evalScript(script);
     if (!r.ok) throw new Error(`ztk: ${r.result}`);
@@ -2333,7 +3201,7 @@ export async function start(firstCanvas, options = {}) {
     if (!ex.ztk_thread_allow) throw new Error("thread: this ztk.wasm has no threads (an older build)");
     if (ex.ztk_thread_allow() !== 0) throw new Error("ztk_thread_allow: out of memory");
   };
-  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, putFile, allowWebview, allowThreads, allowWeb, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal, zoom };
+  return { wakes: true, eval: evalScript, evalAsync, call, callAsync, tcl, bundle, prepareImages, allowFiles, putFile, allowWebview, allowThreads, allowWeb, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal, zoom };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that
@@ -2371,6 +3239,8 @@ export async function start(firstCanvas, options = {}) {
 ///             under --virtual-time-budget) starts the app with no saved
 ///             files and no save.
 ///   module, wasm, log, computeLimit, memLimit  As for start().
+/// The app has call(...words), callAsync(...words), and tcl, which run one
+/// command of Tcl with each argument as one word (docs/web.md).
 /// A script error destroys the app and rejects with the error text.
 export async function mount(el, options = {}) {
   if (!el || typeof el.appendChild !== "function") throw new Error("ztk.mount: el must be an element");
@@ -2442,7 +3312,7 @@ export async function mount(el, options = {}) {
     app.destroy();
     throw e;
   }
-  const scripts = [options.script, main != null ? `source {${main}}` : null].filter((s) => s != null);
+  const scripts = [options.script, main != null ? `source ${tclWord(main)}` : null].filter((s) => s != null);
   for (const text of scripts) {
     const r = await app.evalAsync(text);
     if (!r.ok) {
@@ -2507,6 +3377,7 @@ export class Interp {
     self._fontBase = options.fonts || options.wasm || (module instanceof WebAssembly.Module ? null : module)
       ? new URL(options.fonts || "fonts/", new URL(String(options.wasm || module || wasmURL()), globalThis.location?.href))
       : null;
+    self._parts = moduleParts(mod, self.x, options.wasm || (module instanceof WebAssembly.Module ? null : module), (t) => console.error(t));
     // The App of ztk_init needs the regular font. The monospace font
     // comes with loadFonts().
     await self._font(0);
@@ -2540,6 +3411,13 @@ export class Interp {
   /// Gives the module the built-in fonts. Resolves after the last one.
   async loadFonts() {
     await Promise.all(FONT_FILES.map((_, slot) => this._font(slot)));
+  }
+
+  /// Loads the parts of a module in parts, for `ztk::terminal` and
+  /// `ztcl::vt`: a call of the Interp cannot wait for them. With a module
+  /// in one file, it does nothing.
+  async loadParts() {
+    await this._parts.all();
   }
 
   // Gives the module the font of `slot` one time.

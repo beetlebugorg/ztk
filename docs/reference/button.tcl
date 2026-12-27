@@ -12,14 +12,13 @@ command button {
 
         The parent of PATHNAME must exist, and PATHNAME must not. A button is a `Button` in CSS and for the option database, and `ztk::class` gives it a style class for a stylesheet.
 
-        The theme draws the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0, and a value of the script overrides the theme. Some options for the look of Tk on X11 are stored with no effect in the modern theme, such as `-highlightthickness`, `-activebackground`, and `-overrelief`. [Differences from Tk](differences/) lists them, and the theme `classic` has the look of Tk on X11.
+        The theme draws the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0, and a value of the script overrides the theme. Some options for the look of Tk on X11 are stored with no effect in the modern theme, such as `-activebackground` and `-overrelief`. [Differences from Tk](differences/) lists them, and the theme `classic` has the look of Tk on X11.
 
         An option needs its full name or a short form of its own, such as `-bg` for `-background`: `-tex` is an unknown option, in ztk and in Tk 8.6.16.
     }
     returns {PATHNAME.}
     difference {`flash` gives an empty result and shows no change in ztk. In Tk 8.6.16 it shows the active and the normal colors in turn before it returns.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
-    difference {The built-in bitmaps of `-bitmap`, such as `info`, draw no pixel yet, and `-underline` draws no line (ztk#744).}
     see {label checkbutton radiobutton ttk::button {button invoke} {button configure}}
     binding <Enter> {The pointer is over the button: it shows the active colors. A button that a press armed, and that the pointer left, arms again.}
     binding <Leave> {The pointer leaves the button: a release then runs no script.}
@@ -49,7 +48,7 @@ command button {
         dbclass Foreground
         summary {The background color under the pointer, in the look of Tk on X11.}
         description {
-            The background of the button while the pointer is over it, or while `-state` is `active`. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. The modern theme shows it in place of the color of the theme, and over a `-background` of the script, as Tk does.
+            The background of the button while the pointer is over it, or while `-state` is `active`. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. The modern theme shows it in place of the color of the theme, and over a `-background` of the script, as Tk does. A value equal to the default draws no ring, unless the script also sets `-highlightbackground` or `-highlightcolor` to a color other than the default.
         }
         example {
             button .ab -activebackground #ff0000
@@ -348,12 +347,12 @@ command button {
         dbclass HighlightThickness
         summary {The width of the focus ring, in the look of Tk on X11.}
         description {
-            The width of the ring around the button that shows the focus. The modern theme draws the focus with the stylesheet, so it stores the value with no effect on the size.
+            The width of the ring around the button that shows the focus. The modern theme draws the focus of the default with the stylesheet. A value that the script sets, other than the default, draws a ring of that width outside the box, in `-highlightcolor` with the focus and in `-highlightbackground` without it, and adds the ring to the size, as Tk does.
         }
         example {
             button .ht -text Save
             button .ht5 -text Save -highlightthickness 5
-            expr {[winfo reqwidth .ht5] == [winfo reqwidth .ht]}
+            expr {[winfo reqwidth .ht5] > [winfo reqwidth .ht]}
         } 1
         error {button .ht2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {button .ht2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
@@ -629,7 +628,7 @@ command button {
         dbclass WrapLength
         summary {The longest line of the text before it breaks into a new line.}
         description {
-            A text longer than this distance breaks at a space into more lines. 0 breaks no line, so the text is one line long unless it has newlines.
+            A text longer than this distance breaks at a space into more lines. A word that is wider than the distance breaks after a hyphen of it, or at a zero-width space (U+200B), and else at a letter. 0 breaks no line, so the text is one line long unless it has newlines.
         }
         example {
             button .wr -text "one two three four five six"

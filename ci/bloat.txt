@@ -1,0 +1,146 @@
+# What the programs may depend on and how large and slow to start they may
+# be (tools/bloat.tcl, #180). A new dependency needs the approval of the
+# owner (rules 3 and 4 of AGENTS.md). Each line is one row, a Tcl list.
+
+# The percent that a size or a count of instructions may grow over its row.
+margin 10
+
+# The packages of build.zig.zon: package NAME LICENSE SOURCE LICENSE-FILE
+# ?option?. SOURCE is the start of the URL, without the version. A package
+# with `option` must have `.lazy = true`: only a build option gets it.
+# docs/references/dependencies.md has the reason for each one.
+package ztcl BSD-2-Clause git+https://github.com/beetlebugorg/ztcl# docs/references/dependencies.md
+package vulkan_headers {Apache-2.0 OR MIT} git+https://github.com/KhronosGroup/Vulkan-Headers? docs/references/dependencies.md
+package libjpeg_turbo {IJG, BSD-3-Clause, and Zlib} git+https://github.com/libjpeg-turbo/libjpeg-turbo? licenses/libjpeg-turbo-LICENSE.md
+package libwebp BSD-3-Clause git+https://github.com/webmproject/libwebp? licenses/libwebp-COPYING
+# LGPL-3.0: the owner allowed them only behind -Dheif.
+package libheif LGPL-3.0 git+https://github.com/strukturag/libheif? licenses/libheif-COPYING option
+package libde265 LGPL-3.0 git+https://github.com/strukturag/libde265? licenses/libde265-COPYING option
+
+# The C, C++, Objective-C, and assembly files in git: csource GLOB.
+# The calls to the decoders of images, and the entry of the loader of ELF
+# libraries.
+csource src/base/codecs/*
+csource src/sys/elf/shim.c
+# No part of a release.
+csource examples/widgets/c/*
+csource examples/web-extension/src/*
+csource tests/*
+
+# The dynamic libraries. `lib load NAME`: a program loads it at its start.
+# `lib open NAME`: a program has the name and opens the library later, or
+# not at all. The DLLs of Windows are in ci/windows-imports.txt.
+#
+# Linux: the C library.
+lib load ld-linux-x86-64.so.2
+lib load ld-linux-aarch64.so.1
+lib load libc.so.6
+lib load libdl.so.2
+lib load libm.so.6
+lib load libpthread.so.0
+# The parts of glibc that the loader of ELF libraries (src/sys/elf/) names.
+lib open libresolv.so.2
+lib open librt.so.1
+lib open libutil.so.1
+# The GPU, sound, the GPU of ztcl::tensor, and the engines of ztk::webview.
+lib open libvulkan.so.1
+lib open libasound.so.2
+lib open libcuda.so.1
+lib open libcef.so
+lib open libwebkit2gtk-4.*.so.*
+# The libraries of ztk itself: the SDK and the runtime of Android.
+lib load libtcl*.so
+lib load libtcl*.dylib
+lib open libtk8.6.so
+lib open libztk.so
+# Android: parts of the system.
+lib load libandroid.so
+lib load libc.so
+lib load libdl.so
+lib load liblog.so
+lib load libm.so
+lib open libaaudio.so
+lib open libjnigraphics.so
+lib open libvulkan.so
+# macOS and iOS: parts of the system.
+lib load libSystem.B.dylib
+lib load libobjc.A.dylib
+lib open libresolv.9.dylib
+lib load AppKit.framework
+lib load Carbon.framework
+lib load CoreFoundation.framework
+lib load CoreGraphics.framework
+lib load CoreText.framework
+lib load Foundation.framework
+lib load ImageIO.framework
+lib load Metal.framework
+lib load PhotosUI.framework
+lib load QuartzCore.framework
+lib load UIKit.framework
+lib load UniformTypeIdentifiers.framework
+lib open AudioToolbox.framework
+lib open AVFAudio.framework
+lib open AVFoundation.framework
+lib open CoreAudio.framework
+lib open CoreHaptics.framework
+lib open CoreLocation.framework
+lib open CoreMotion.framework
+lib open CoreServices.framework
+lib open IOKit.framework
+lib open MediaPlayer.framework
+lib open Network.framework
+lib open ScreenCaptureKit.framework
+lib open Security.framework
+lib open Virtualization.framework
+lib open WebKit.framework
+
+# The size of each file of a release, with no version in the name, in bytes
+# of v1.0.0-beta.26: size GLOB BYTES. `nosize GLOB`: no budget here.
+# tools/wasm-size.txt has the budget of ztk.wasm alone.
+size libztk-aarch64-linux.tar.gz 11797378
+size libztk-aarch64-macos.tar.gz 11418693
+size libztk-x86_64-linux.tar.gz 12959364
+size libztk-x86_64-macos.tar.gz 12176645
+size libztk-x86_64-windows.zip 12668126
+size libztk-tcl8.6-aarch64-linux.tar.gz 11787966
+size libztk-tcl8.6-aarch64-macos.tar.gz 11410559
+size libztk-tcl8.6-x86_64-linux.tar.gz 12950145
+size libztk-tcl8.6-x86_64-macos.tar.gz 12166476
+size libztk-tcl8.6-x86_64-windows.zip 12663951
+size ztk-aarch64-linux-gnu.tar.gz 17899633
+size ztk-aarch64-linux-musl.tar.gz 18269163
+size ztk-aarch64-macos.tar.gz 17761179
+size ztk-x86_64-linux-gnu.tar.gz 19121136
+size ztk-x86_64-linux-musl.tar.gz 19297048
+size ztk-x86_64-macos.tar.gz 18464057
+size ztk-x86_64-windows.zip 18770725
+size ztk-runtime-aarch64-ios.gz 10436366
+size ztk-runtime-aarch64-ios-simulator.gz 10482232
+size ztk-runtime-aarch64-linux-android.gz 10797210
+size ztk-runtime-aarch64-linux.gz 12024624
+size ztk-runtime-aarch64-macos.gz 11398390
+size ztk-runtime-pi-zero2.gz 9614915
+size ztk-runtime-sdk-aarch64-linux.gz 11847007
+size ztk-runtime-sdk-aarch64-macos.gz 11485160
+size ztk-runtime-sdk-x86_64-linux.gz 12983024
+size ztk-runtime-sdk-x86_64-macos.gz 12223293
+size ztk-runtime-sdk-x86_64-windows.gz 12588927
+size ztk-runtime-web.gz 6018286
+size ztk-runtime-x86_64-ios-simulator.gz 11483645
+size ztk-runtime-x86_64-linux-android.gz 11874419
+size ztk-runtime-x86_64-linux.gz 13009364
+size ztk-runtime-x86_64-macos.gz 12221184
+size ztk-runtime-x86_64-windows.gz 12443962
+size beetlebug-ztk.tgz 6124379
+# The symbols: no user needs them to run ztk.
+nosize *.symbols.tar.gz
+nosize SHA256SUMS*
+nosize ztk-runtimes.json*
+
+# The start: `run ARGS` is the run that the check counts, and `start KIND
+# CPU COUNT` is its count of user instructions. `release` is the program
+# of the release archive of v1.0.0-beta.26. `debug` is the program of `zig
+# build`.
+run {--headless --exit-after-frames 1 ci/start.tcl}
+start release x86_64 23157829
+start debug x86_64 423525704

@@ -34,6 +34,7 @@ const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
+const kinds = @import("../kinds.zig");
 const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
@@ -58,13 +59,7 @@ const Widget = widget.Widget;
 const Value = ztcl.Value;
 
 const s = ttk_widgets.s;
-
-/// An integer option of Tk 9.1 that takes no empty value.
-fn noEmpty(comptime sp: options.Spec) options.Spec {
-    var x = sp;
-    x.allow_empty = false;
-    return x;
-}
+const noEmpty = ttk_widgets.noEmpty;
 
 /// The options of `ttk::treeview`, in the order of `wish`, then the
 /// options of Tk 9 (ttk_treeview.n of Tk 9.1, with the names of the
@@ -74,7 +69,7 @@ const specs = [_]Spec{
     s("-displaycolumns", "displayColumns", "DisplayColumns", .string, "#all"),
     s("-show", "show", "Show", .string, "tree headings"),
     .{ .name = "-selectmode", .db_name = "selectMode", .db_class = "SelectMode", .type = .string, .default = "extended" },
-    s("-height", "height", "Height", .pixels, "10"),
+    noEmpty(s("-height", "height", "Height", .pixels, "10")),
     s("-padding", "padding", "Pad", .string, ""),
     s("-xscrollcommand", "xScrollCommand", "ScrollCommand", .string, ""),
     s("-yscrollcommand", "yScrollCommand", "ScrollCommand", .string, ""),
@@ -86,7 +81,7 @@ const specs = [_]Spec{
     listed9(noEmpty(s("-headingheight", "headingHeight", "Height", .int, "0"))),
     listed9(noEmpty(s("-rowheight", "rowHeight", "Height", .int, "0"))),
     .{ .name = "-selecttype", .db_name = "selectType", .db_class = "SelectType", .type = .word, .default = "item", .words = &select_types, .allow_empty = false, .extra = true, .listed9 = true },
-    listed9(s("-striped", "striped", "Striped", .boolean, "0")),
+    listed9(noEmpty(s("-striped", "striped", "Striped", .boolean, "0"))),
     listed9(noEmpty(s("-titlecolumns", "titlecolumns", "Titlecolumns", .int, "0"))),
     listed9(noEmpty(s("-titleitems", "titleitems", "Titleitems", .int, "0"))),
     // An addition of ztk: wish lacks it, so `configure` does not list it.
@@ -123,6 +118,7 @@ const base: widget.Class = .{
     .command = "",
     .tk_class = "",
     .role = "tree",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -166,6 +162,8 @@ pub const Item = struct {
     /// The text of `-values` and of `-tags`. Owned.
     values: []u8 = &.{},
     tags: []u8 = &.{},
+    /// The kinds of `-values` (`kinds.zig`). Owned.
+    values_kinds: []u8 = &.{},
     open: bool = false,
     sel: bool = false,
     detached: bool = false,
@@ -201,6 +199,8 @@ const Column = struct {
     minwidth_given: ?i32 = null,
     /// The heading.
     h_text: []u8 = &.{},
+    /// The kinds of `h_command` (`kinds.zig`). Owned.
+    h_command_kinds: []u8 = &.{},
     h_image: []u8 = &.{},
     h_anchor: options.Anchor = .center,
     h_command: []u8 = &.{},
@@ -245,6 +245,9 @@ pub const Data = struct {
     focus: ?*Item = null,
     /// The anchor of a range selection with Shift.
     anchor: ?*Item = null,
+    /// The other end of the range, where the next move with Shift starts
+    /// in Tcl 9.
+    range_end: ?*Item = null,
     hover: ?*Item = null,
     /// The column under the pointer, for `current`.
     hover_col: ?usize = null,
@@ -257,11 +260,14 @@ pub const Data = struct {
     enter_cell: ?Cell = null,
     cell_focus: ?Cell = null,
     cell_anchor: ?Cell = null,
+    cell_range_end: ?Cell = null,
     /// A command of Tcl 9 changed the selection: `flushSelect` sends one
     /// `<<TreeviewSelect>>` for it.
     sel_dirty: bool = false,
     vx: scroll.View = .{},
     vy: scroll.View = .{ .elastic = true },
+    /// A plain click on a row: the drag after it moves the selection (Tk 9.1).
+    select_drag: bool = false,
     /// The column of a resize drag, and the heading of a press.
     drag_col: ?usize = null,
     /// The pointer is on the border of a heading, where a drag resizes
@@ -329,6 +335,7 @@ fn freeItem(gpa: std.mem.Allocator, it: *Item) void {
     gpa.free(it.image);
     gpa.free(it.values);
     gpa.free(it.tags);
+    gpa.free(it.values_kinds);
     gpa.free(it.imageanchor);
     it.children.deinit(gpa);
     gpa.destroy(it);
@@ -339,6 +346,7 @@ fn freeColumn(gpa: std.mem.Allocator, c: *Column) void {
     gpa.free(c.h_text);
     gpa.free(c.h_image);
     gpa.free(c.h_command);
+    gpa.free(c.h_command_kinds);
     gpa.free(c.h_state);
     gpa.destroy(c);
 }
@@ -371,6 +379,21 @@ pub fn setOwned(gpa: std.mem.Allocator, slot: *[]u8, text: []const u8) !void {
     const copy = try gpa.dupe(u8, text);
     gpa.free(slot.*);
     slot.* = copy;
+}
+
+/// Keeps the text and the kinds of a value, or of a list.
+pub fn setKept(gpa: std.mem.Allocator, it: *ztcl.Interp, text: *[]u8, word: *[]u8, v: Value, comptime list: bool) !void {
+    const k = if (list) try kinds.ofList(gpa, v) else try kinds.of(gpa, v);
+    errdefer gpa.free(k);
+    try setOwned(gpa, text, try it.str(v));
+    gpa.free(word.*);
+    word.* = k;
+}
+
+/// The values of an item, each with its type. The id and the text of an
+/// item stay text: a program of tkinter compares them with its own strings.
+pub fn itemValues(it: *ztcl.Interp, item: *const Item) ztcl.Error![]const Value {
+    return it.list(try kinds.restoreList(it, item.values, item.values_kinds));
 }
 
 pub fn repaint(w: *Widget) void {
@@ -416,9 +439,13 @@ fn hasWord(list: []const u8, word: []const u8) bool {
 /// more items (extended and multiple).
 pub fn selectMode(w: *const Widget) u8 {
     const t = optText(w, "-selectmode");
-    if (std.mem.eql(u8, t, "none")) return 0;
-    if (std.mem.eql(u8, t, "browse") or std.mem.eql(u8, t, "single")) return 1;
-    return 2;
+    if (t.len == 0) return 2;
+    // The words differ in the first letter, and Tk 8.6 can keep `b`.
+    return switch (t[0]) {
+        'n' => 0,
+        'b', 's' => 1,
+        else => 2,
+    };
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
@@ -434,13 +461,23 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
         if (cols_changed) recomputeSlack(w);
         d.slack_set = true;
     }
+    var new_cols = false;
+    var new_display = false;
+    for (changed) |i| {
+        if (std.mem.eql(u8, specs[i].name, "-columns")) new_cols = true;
+        if (std.mem.eql(u8, specs[i].name, "-displaycolumns")) new_display = true;
+    }
+    if (new_cols or new_display) try checkDisplay(w, it);
     for (changed) |i| {
         const name = specs[i].name;
         if (std.mem.eql(u8, name, "-selectmode")) {
             const t = optText(w, "-selectmode");
             const n: usize = if (it.tcl9()) 5 else 3;
             for (select_words[0..n]) |x| {
-                if (std.mem.eql(u8, x, t)) break;
+                if (t.len == 0 or !std.mem.startsWith(u8, x, t)) continue;
+                // Tk 9.1 keeps the full word, and 8.6 the text of the script.
+                if (it.tcl9() and x.len != t.len) options.store(w, i, x, .{ .text = x }) catch return error.OutOfMemory;
+                break;
             } else {
                 // An empty name is a prefix of each word (Tcl_GetIndexFromObj).
                 const bad = if (t.len == 0) "ambiguous" else "bad";
@@ -473,6 +510,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             }
             d.cell_focus = null;
             d.cell_anchor = null;
+            d.cell_range_end = null;
             tag9.clear(w);
             d.enter_cell = null;
             // The columns with the same id keep their options.
@@ -500,9 +538,10 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             }
             d.cols.clearRetainingCapacity();
             try d.cols.appendSlice(gpa, next.items);
-            try setDisplay(w, it, optText(w, "-displaycolumns"), false);
+            try setDisplay(w, it, optText(w, "-displaycolumns"));
         } else if (std.mem.eql(u8, name, "-displaycolumns")) {
-            try setDisplay(w, it, optText(w, "-displaycolumns"), true);
+            // With a new -columns, its branch sets the display too.
+            if (!new_cols) try setDisplay(w, it, optText(w, "-displaycolumns"));
         } else if (std.mem.eql(u8, name, "-style")) {
             d.dim_ok = false;
         } else if (std.mem.eql(u8, name, "-xscrollcommand") or std.mem.eql(u8, name, "-yscrollcommand")) {
@@ -516,8 +555,26 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     rowsChanged(w);
 }
 
-/// Sets the data columns that show from the text of `-displaycolumns`.
-fn setDisplay(w: *Widget, it: *ztcl.Interp, text: []const u8, strict: bool) ztcl.Error!void {
+/// Checks that `-columns` has each column of `-displaycolumns`. It runs
+/// before the columns change, so an error keeps them.
+fn checkDisplay(w: *Widget, it: *ztcl.Interp) ztcl.Error!void {
+    const cols = try it.list(.{ .str = optText(w, "-columns") });
+    const words = try it.list(.{ .str = optText(w, "-displaycolumns") });
+    if (words.len == 1 and std.mem.eql(u8, try it.str(words[0]), "#all")) return;
+    for (words) |v| {
+        const t = try it.str(v);
+        for (cols) |c| {
+            if (std.mem.eql(u8, try it.str(c), t)) break;
+        } else {
+            const n = columnNumber(it, t, cols.len) orelse return badColumn(it, t);
+            if (n < 0 or n >= cols.len) return badColumn(it, t);
+        }
+    }
+}
+
+/// Sets the data columns that show from the text of `-displaycolumns`,
+/// which `checkDisplay` checked.
+fn setDisplay(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
     const d = data(w);
     const gpa = w.app.gpa;
     var list: std.ArrayListUnmanaged(usize) = .empty;
@@ -527,22 +584,32 @@ fn setDisplay(w: *Widget, it: *ztcl.Interp, text: []const u8, strict: bool) ztcl
         for (1..d.cols.items.len) |k| try list.append(gpa, k);
     } else for (words) |v| {
         const t = try it.str(v);
-        const k = dataColumn(d, t) orelse {
-            if (!strict) continue;
-            return badColumn(it, t);
-        };
-        try list.append(gpa, k);
+        try list.append(gpa, dataColumn(it, d, t) orelse return badColumn(it, t));
     }
     d.display.deinit(gpa);
     d.display = list;
 }
 
 /// A data column by its id or its number in `-columns`.
-fn dataColumn(d: *const Data, t: []const u8) ?usize {
+fn dataColumn(it: *const ztcl.Interp, d: *const Data, t: []const u8) ?usize {
     for (d.cols.items[1..], 1..) |c, k| if (std.mem.eql(u8, c.id, t)) return k;
-    const n = std.fmt.parseInt(usize, t, 10) catch return null;
-    if (n + 1 < d.cols.items.len) return n + 1;
-    return null;
+    const count = d.cols.items.len - 1;
+    const n = columnNumber(it, t, count) orelse return null;
+    return if (n >= 0 and n < count) @as(usize, @intCast(n)) + 1 else null;
+}
+
+/// The number in a column word of a treeview with `count` data columns. At
+/// 9.1 it is an index of `options.index9`, where `end` is `count`. At 8.6
+/// it is an integer of Tcl 8.6 in 32 bits, where a zero first gives an
+/// octal number. Null for another word.
+fn columnNumber(it: *const ztcl.Interp, t: []const u8, count: usize) ?i64 {
+    if (it.tcl9()) return options.index9(t, @intCast(count));
+    const x = std.mem.trim(u8, t, " \t\n\r\x0b\x0c");
+    if (std.mem.indexOfScalar(u8, x, '_') != null) return null;
+    const digits = if (x.len > 0 and (x[0] == '-' or x[0] == '+')) x[1..] else x;
+    const octal = digits.len > 1 and digits[0] == '0' and std.ascii.isDigit(digits[1]);
+    const n = std.fmt.parseInt(i64, x, if (octal) 8 else 0) catch return null;
+    return if (@abs(n) <= std.math.maxInt(u32)) n else null;
 }
 
 /// The error for a column name that no column has. A number gives the
@@ -566,13 +633,11 @@ fn usage(it: *ztcl.Interp, w: *Widget, comptime t8: []const u8, comptime t9: []c
 fn badColumn(it: *ztcl.Interp, t: []const u8) ztcl.Error {
     // Tk 9 quotes the index, and an empty index is out of bounds.
     if (it.tcl9()) {
-        if (t.len == 0 or allDigits(t) or (if (std.fmt.parseInt(i64, t, 10)) |_| true else |_| false) or options.index9(t, 0) != null)
+        if (allDigits(t) or options.index9(t, 0) != null)
             return options.failCode(it, "TTK TREE COLBOUND", null, "Column index \"{s}\" out of bounds", .{t});
         return it.failCode("TTK TREE COLUMN", "Invalid column index \"{s}\"", .{t});
     }
-    if (std.fmt.parseInt(i64, t, 10)) |_| {
-        return options.failCode(it, "TTK TREE COLBOUND", null, "Column index {s} out of bounds", .{t});
-    } else |_| {}
+    if (columnNumber(it, t, 0) != null) return options.failCode(it, "TTK TREE COLBOUND", null, "Column index {s} out of bounds", .{t});
     return it.failCode("TTK TREE COLUMN", "Invalid column index {s}", .{t});
 }
 
@@ -745,7 +810,7 @@ fn headHeight(w: *Widget) i32 {
 }
 
 /// The content of the widget: inside the border and `-padding`.
-fn content(w: *Widget) geom.Rect {
+pub fn content(w: *Widget) geom.Rect {
     // Tk 9.1 draws the field of a treeview with no border: the tree area
     // starts at the edge of the widget.
     const ins: geom.Insets = if (w.app.it.tcl9()) .{} else paint.insets(&w.style);
@@ -976,14 +1041,14 @@ fn sync(w: *Widget) void {
     d.vx.setSize(@floatFromInt(totalWidth(w, cols) - columnX(w, cols, titleCols(w, cols))), @floatFromInt(r.w - band_x));
 }
 
-fn report(w: *Widget) void {
+pub fn report(w: *Widget) void {
     const d = data(w);
     scroll.report(w, &d.vx, "-xscrollcommand");
     scroll.report(w, &d.vy, "-yscrollcommand");
 }
 
 /// The x of the left edge of each shown column, from the left of the content.
-fn columnX(w: *Widget, cols: []const usize, k: usize) i32 {
+pub fn columnX(w: *Widget, cols: []const usize, k: usize) i32 {
     const d = data(w);
     var x: i32 = 0;
     for (cols[0..k]) |c| x += d.cols.items[c].width;
@@ -1005,7 +1070,7 @@ fn titleRows(w: *Widget, nrows: usize) usize {
 /// (`-titlecolumns` of Tk 9): the columns before display column #N,
 /// which stay at the left as the other columns scroll. The tree column
 /// counts, even when it does not show.
-fn titleCols(w: *Widget, cols: []const usize) usize {
+pub fn titleCols(w: *Widget, cols: []const usize) usize {
     const n = intOpt(w, "-titlecolumns");
     const shown = if (showTree(w)) n else n -| 1;
     return @min(shown, cols.len);
@@ -1035,7 +1100,7 @@ pub fn columnArg(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
         if (n > d.display.items.len) return it.fail("Column {s} out of range", .{t});
         return d.display.items[n - 1];
     }
-    return dataColumn(d, t) orelse badColumn(it, t);
+    return dataColumn(it, d, t) orelse badColumn(it, t);
 }
 
 // ---- The item options ----
@@ -1057,13 +1122,13 @@ fn itemValue(w: *Widget, it: *ztcl.Interp, item: *const Item, name: []const u8) 
     _ = w;
     const eq = std.mem.eql;
     if (eq(u8, name, "-text")) return .{ .str = item.text };
-    if (eq(u8, name, "-image")) return .{ .str = item.image };
-    if (eq(u8, name, "-values")) return .{ .str = item.values };
+    if (eq(u8, name, "-image")) return kinds.restoreList(it, item.image, "");
+    if (eq(u8, name, "-values")) return kinds.restoreList(it, item.values, item.values_kinds);
     if (eq(u8, name, "-open")) return .{ .int = @intFromBool(item.open) };
-    if (eq(u8, name, "-tags")) return .{ .str = item.tags };
+    if (eq(u8, name, "-tags")) return kinds.restoreList(it, item.tags, "");
     if (eq(u8, name, "-height")) return .{ .int = item.height };
     if (eq(u8, name, "-hidden")) return .{ .int = @intFromBool(item.hidden) };
-    if (eq(u8, name, "-id")) return .{ .str = item.id };
+    if (eq(u8, name, "-id")) return Value{ .str = item.id };
     if (eq(u8, name, "-imageanchor")) return .{ .str = item.imageanchor };
     var out: std.ArrayListUnmanaged(Value) = .empty;
     for (ttk_style.state_names, 0..) |n, k| if (item.state & (@as(u16, 1) << @intCast(k)) != 0) try out.append(it.alloc(), .{ .str = n });
@@ -1116,7 +1181,7 @@ fn applyItem(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value) ztc
         } else if (eq(u8, n, "-image")) {
             setOwned(gpa, &item.image, v) catch return error.OutOfMemory;
         } else if (eq(u8, n, "-values")) {
-            setOwned(gpa, &item.values, v) catch return error.OutOfMemory;
+            setKept(gpa, it, &item.values, &item.values_kinds, args[i + 1], true) catch return error.OutOfMemory;
         } else if (eq(u8, n, "-open")) {
             const on = options.parseBool(v).?;
             // A value that a script gives always goes to the root item.
@@ -1286,12 +1351,16 @@ fn removeItem(w: *Widget, item: *Item) void {
     }
     if (d.focus == item) d.focus = null;
     if (d.anchor == item) d.anchor = null;
+    if (d.range_end == item) d.range_end = null;
     if (d.hover == item) d.hover = null;
     if (d.cell_focus) |c| if (c.item == item) {
         d.cell_focus = null;
     };
     if (d.cell_anchor) |c| if (c.item == item) {
         d.cell_anchor = null;
+    };
+    if (d.cell_range_end) |c| if (c.item == item) {
+        d.cell_range_end = null;
     };
     var k: usize = 0;
     while (k < d.cells.count()) {
@@ -1381,9 +1450,9 @@ pub fn clearSel(w: *Widget) void {
     while (iter.next()) |v| setSel(w, v.*, false);
 }
 
-pub fn selection(w: *Widget, out: *std.ArrayList(Value), item: *Item, a: std.mem.Allocator) !void {
+pub fn selection(w: *Widget, out: *std.ArrayList(Value), item: *Item, a: std.mem.Allocator) ztcl.Error!void {
     for (item.children.items) |c| {
-        if (c.sel) try out.append(a, .{ .str = c.id });
+        if (c.sel) try out.append(a, Value{ .str = c.id });
         try selection(w, out, c, a);
     }
 }
@@ -1424,7 +1493,7 @@ pub fn insertItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     try d.items.put(gpa, item.id, item);
     try link(gpa, item, parent, at);
     rowsChanged(w);
-    return .{ .str = item.id };
+    return Value{ .str = item.id };
 }
 
 // ---- The subcommands ----
@@ -1454,7 +1523,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const item = try find(w, it, argv[2]);
         if (argv.len == 3) {
             const out = try a.alloc(Value, item.children.items.len);
-            for (item.children.items, out) |c, *o| o.* = .{ .str = c.id };
+            for (item.children.items, out) |c, *o| o.* = Value{ .str = c.id };
             return try ztcl.value.newList(a, out);
         }
         const full = try findList(w, it, argv[3]);
@@ -1487,7 +1556,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const p = item.parent orelse return if (name[0] == 'i') Value{ .int = 0 } else Value.empty;
         const k = std.mem.indexOfScalar(*Item, p.children.items, item).?;
         switch (name[0]) {
-            'p' => if (name[1] == 'a') return .{ .str = p.id } else return if (k > 0) Value{ .str = p.children.items[k - 1].id } else Value.empty,
+            'p' => if (name[1] == 'a') return Value{ .str = p.id } else return if (k > 0) Value{ .str = p.children.items[k - 1].id } else Value.empty,
             'n' => return if (k + 1 < p.children.items.len) Value{ .str = p.children.items[k + 1].id } else Value.empty,
             else => return .{ .int = @intCast(k) },
         }
@@ -1539,7 +1608,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         var at = try indexArg(it, argv[4], parent.children.items.len);
         if (item.parent == parent) {
             const old = std.mem.indexOfScalar(*Item, parent.children.items, item).?;
-            if (old < at) at -= 1;
+            // 9.1 counts INDEX with the item in its old place, and 8.6
+            // counts it in the list without the item.
+            if (it.tcl9() and old < at) at -= 1;
+            at = @min(at, parent.children.items.len - 1);
         }
         unlink(item);
         try link(gpa, item, parent, at);
@@ -1549,7 +1621,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "set")) {
         if (argv.len < 3 or argv.len > 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set item ?column ?value??\"", .{w.path});
         const item = try find(w, it, argv[2]);
-        const vals = try it.list(.{ .str = item.values });
+        const vals = try itemValues(it, item);
         if (argv.len == 3) {
             var out: std.ArrayList(Value) = .empty;
             for (d.cols.items[1..], 0..) |c, k| if (k < vals.len) try out.appendSlice(a, &.{ .{ .str = c.id }, vals[k] });
@@ -1562,7 +1634,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         try next.appendSlice(a, vals);
         while (next.items.len < k) try next.append(a, Value.empty);
         next.items[k - 1] = argv[4];
-        setOwned(gpa, &item.values, try it.str(try ztcl.value.newList(a, next.items))) catch return error.OutOfMemory;
+        setKept(gpa, it, &item.values, &item.values_kinds, try ztcl.value.newList(a, next.items), true) catch return error.OutOfMemory;
         repaint(w);
         return Value.empty;
     }
@@ -1575,7 +1647,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "selection")) return try cmdSelection(w, it, argv);
     if (eq(u8, name, "focus")) {
         if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} focus {s}\"", .{ w.path, if (it.tcl9()) "?item?" else "?newFocus?" });
-        if (argv.len == 2) return if (d.focus) |f| Value{ .str = f.id } else Value.empty;
+        if (argv.len == 2) {
+            // A focus cell is the answer of `cellfocus` only.
+            const f = if (d.cell_focus == null) d.focus else null;
+            return if (f) |x| Value{ .str = x.id } else Value.empty;
+        }
         const t = try it.str(argv[2]);
         const item = if (t.len == 0) null else try find(w, it, argv[2]);
         if (it.tcl9()) if (item) |x| if (tree9.isDetached(d, x)) return it.fail("detached item", .{});
@@ -1659,15 +1735,15 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
     }
     const names: []const []const u8 = if (heading) &.{ "-text", "-image", "-anchor", "-command", "state" } else if (it.tcl9()) &.{ "-width", "-minwidth", "-stretch", "-anchor", "-id", "-separator" } else &.{ "-width", "-minwidth", "-stretch", "-anchor", "-id" };
     const valueOf = struct {
-        fn f(al: std.mem.Allocator, col: *const Column, h: bool, i: usize) !Value {
+        fn f(ip: *ztcl.Interp, col: *const Column, h: bool, i: usize) ztcl.Error!Value {
             if (h) return switch (i) {
                 0 => .{ .str = col.h_text },
-                1 => .{ .str = col.h_image },
+                // Tk 9.1 gives a list, also for no image.
+                1 => if (ip.tcl9() and col.h_image.len == 0) ztcl.value.newList(ip.alloc(), &.{}) else kinds.restoreList(ip, col.h_image, ""),
                 2 => .{ .str = @tagName(col.h_anchor) },
-                3 => .{ .str = col.h_command },
+                3 => kinds.restore(ip, col.h_command, col.h_command_kinds),
                 else => .{ .str = col.h_state },
             };
-            _ = al;
             return switch (i) {
                 0 => .{ .int = col.width_given orelse col.width },
                 1 => .{ .int = col.minwidth_given orelse col.minwidth },
@@ -1680,10 +1756,10 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
     }.f;
     if (argv.len == 3) {
         var out: std.ArrayList(Value) = .empty;
-        for (names, 0..) |n, i| try out.appendSlice(a, &.{ .{ .str = n }, try valueOf(a, cv, heading, i) });
+        for (names, 0..) |n, i| try out.appendSlice(a, &.{ .{ .str = n }, try valueOf(it, cv, heading, i) });
         return try ztcl.value.newList(a, out.items);
     }
-    if (argv.len == 4) return try valueOf(a, cv, heading, try optIndex(it, names, try it.str(argv[3])));
+    if (argv.len == 4) return try valueOf(it, cv, heading, try optIndex(it, names, try it.str(argv[3])));
     // Check each value, then apply.
     var pass: u8 = 0;
     while (pass < 2) : (pass += 1) {
@@ -1705,7 +1781,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
                     const an = try parseAnchor(it, v);
                     if (apply) c.h_anchor = an;
                 },
-                3 => if (apply) setOwned(w.app.gpa, &c.h_command, v) catch return error.OutOfMemory,
+                3 => if (apply) setKept(w.app.gpa, it, &c.h_command, &c.h_command_kinds, argv[i + 1], false) catch return error.OutOfMemory,
                 else => {
                     // Tk 9.1 checks each name of the state.
                     if (it.tcl9()) for (try it.list(.{ .str = v })) |x| {
@@ -1765,7 +1841,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
 }
 
 fn parseAnchor(it: *ztcl.Interp, v: []const u8) ztcl.Error!options.Anchor {
-    return std.meta.stringToEnum(options.Anchor, v) orelse options.failCode(it, "TCL LOOKUP INDEX anchor", v, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v});
+    return std.meta.stringToEnum(options.Anchor, v) orelse options.failAnchor(it, v);
 }
 
 fn cmdSelection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
@@ -1840,10 +1916,79 @@ fn itemBox(w: *Widget, item: *Item, col: ?usize) ?geom.Rect {
     return .{ .x = r.x - xoff, .y = y, .w = totalWidth(w, cols), .h = rh };
 }
 
+/// The rows in view and the row with the focus. The name of a row has the
+/// text of each column that shows.
+fn access(w: *Widget, a: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    const t = data(w);
+    d.multiselect = selectMode(w) == 2;
+    sync(w);
+    const rs = try rows(w, a);
+    const cols = try shownCols(w, a);
+    const r = rowsRect(w);
+    const rh = @max(rowH(w), 1);
+    const nt = titleRows(w, rs.len);
+    const yoff: i64 = num.pxRound(t.vy.pos);
+    var places: std.AutoHashMapUnmanaged(*const Item, Place) = .empty;
+    for (rs, 0..) |item, k| {
+        const y = @as(i64, r.y) + @as(i64, @intCast(k)) * rh - (if (k < nt) 0 else yoff);
+        const top = if (k < nt) @as(i64, r.y) else @as(i64, r.y) + @as(i64, @intCast(nt)) * rh;
+        const shown = y + rh > top and y < r.y + r.h;
+        if (!shown and item != t.focus) continue;
+        if (item == t.focus) d.active = d.items.items.len;
+        var name: std.ArrayList(u8) = .empty;
+        const vals = w.app.it.list(.{ .str = item.values }) catch &.{};
+        for (cols) |c| {
+            const cell = if (c == 0) item.text else if (c - 1 < vals.len) w.app.it.str(vals[c - 1]) catch "" else "";
+            if (cell.len == 0) continue;
+            if (name.items.len > 0) try name.appendSlice(a, ", ");
+            try name.appendSlice(a, cell);
+        }
+        if (name.items.len == 0) try name.appendSlice(a, item.text);
+        const place = try placeOf(a, &places, item);
+        try d.items.append(a, .{
+            .key = item.id,
+            .role = "treeitem",
+            .name = name.items,
+            .rect = .{ .x = r.x, .y = @intCast(std.math.clamp(y, std.math.minInt(i32), std.math.maxInt(i32))), .w = r.w, .h = rh },
+            .selected = item.sel,
+            .expanded = if (item.children.items.len > 0) item.open else null,
+            .level = @intCast(depth(item) + 1),
+            .pos = place.pos,
+            .size = place.size,
+        });
+    }
+}
+
+/// The place of a row among its siblings that show, from 1, and their
+/// count. The page asks at each frame, so a parent keeps where the last
+/// call stopped: the rows come in their order, and each list of siblings
+/// is read one time.
+const Place = struct { next: usize = 0, pos: usize = 0, size: usize = 0 };
+
+fn placeOf(a: std.mem.Allocator, places: *std.AutoHashMapUnmanaged(*const Item, Place), item: *const Item) !Place {
+    const parent = item.parent orelse return .{};
+    const got = try places.getOrPut(a, parent);
+    const p = got.value_ptr;
+    const kids = parent.children.items;
+    if (!got.found_existing) {
+        p.* = .{};
+        for (kids) |x| p.size += @intFromBool(!x.hidden);
+    }
+    while (p.next < kids.len) {
+        const x = kids[p.next];
+        p.next += 1;
+        p.pos += @intFromBool(!x.hidden);
+        if (x == item) break;
+    }
+    return p.*;
+}
+
 /// Gives false when the item has no row: detached, or under a hidden item.
 pub fn see(w: *Widget, item: *Item) bool {
     const d = data(w);
-    // `see` opens the ancestors of the item.
+    // `see` opens the ancestors of the item. In Tk 9.1 a detached item
+    // keeps them as they are.
+    if (w.app.it.tcl9() and tree9.isDetached(d, item)) return false;
     var p = item.parent;
     while (p) |x| : (p = x.parent) {
         setOpen(w, x, true);
@@ -1874,7 +2019,7 @@ pub fn see(w: *Widget, item: *Item) bool {
 
 /// `see ITEM COLUMN` of Tk 9: scrolls the shown column `col` into view
 /// when it is not a title column.
-fn seeColumn(w: *Widget, col: usize) void {
+pub fn seeColumn(w: *Widget, col: usize) void {
     const d = data(w);
     sync(w);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
@@ -1889,7 +2034,8 @@ fn seeColumn(w: *Widget, col: usize) void {
     if (left - band < d.vx.pos) {
         d.vx.moveTo(w, @max(left - band, 0), scroll.step_us);
     } else if (right - band > d.vx.pos + d.vx.visible) {
-        d.vx.moveTo(w, right - band - d.vx.visible, scroll.step_us);
+        // Tk puts the left edge of the column at the left of the view.
+        d.vx.moveTo(w, std.math.clamp(left - band, 0, @max(d.vx.total - d.vx.visible, 0)), scroll.step_us);
     }
     report(w);
     repaint(w);
@@ -1897,9 +2043,9 @@ fn seeColumn(w: *Widget, col: usize) void {
 
 const Region = enum { nothing, heading, separator, tree, cell };
 
-const Hit = struct { region: Region = .nothing, item: ?*Item = null, col: ?usize = null, shown_col: usize = 0, x_in: i32 = 0, depth: i32 = 0 };
+pub const Hit = struct { region: Region = .nothing, item: ?*Item = null, col: ?usize = null, shown_col: usize = 0, x_in: i32 = 0, depth: i32 = 0 };
 
-fn hitTest(w: *Widget, x: i64, y: i64) Hit {
+pub fn hitTest(w: *Widget, x: i64, y: i64) Hit {
     const d = data(w);
     sync(w);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
@@ -1995,7 +2141,7 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
             const item = h.item orelse return Value.empty;
             if (h.col == null) return Value.empty;
             const col = try std.fmt.allocPrint(a, "#{d}", .{shownNumber(w, h)});
-            return try ztcl.value.newList(a, &.{ .{ .str = item.id }, .{ .str = col } });
+            return try ztcl.value.newList(a, &.{ Value{ .str = item.id }, .{ .str = col } });
         },
         0 => return .{ .str = @tagName(h.region) },
         1, 3 => return if (h.item) |x| Value{ .str = x.id } else Value.empty,
@@ -2235,7 +2381,7 @@ fn tagConfigure9(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
 
 fn tagged(it: *ztcl.Interp, item: *Item, tn: []const u8, out: *std.ArrayList(Value), a: std.mem.Allocator) !void {
     for (item.children.items) |c| {
-        if (hasTag(it, c, tn)) try out.append(a, .{ .str = c.id });
+        if (hasTag(it, c, tn)) try out.append(a, Value{ .str = c.id });
         try tagged(it, c, tn, out, a);
     }
 }
@@ -2388,8 +2534,7 @@ fn paintTree(w: *Widget, b: *scene.Builder) anyerror!void {
                 // height of the heading, so that a person sees where to grab.
                 const grip = (d.sep_hot and d.sep_col == k) or (d.drag_col != null and d.drag_col.? == k);
                 if (grip) {
-                    const ring = app.styles.compute(w, "focus", &w.style, app.env);
-                    const tone = if (ring.outline_color.a > 0) ring.outline_color else sep.background;
+                    const tone = paint.focusColor(w);
                     try b.box(.{ .x = x - 3, .y = c.y + 2, .w = 2, .h = @max(hh - 4, 1) }, .{ .fill = tone });
                     try b.box(.{ .x = x + 1, .y = c.y + 2, .w = 2, .h = @max(hh - 4, 1) }, .{ .fill = tone });
                 } else if (i + 1 < cols.len) try b.box(.{ .x = x - 1, .y = c.y + 4, .w = 1, .h = @max(hh - 8, 1) }, .{ .fill = sep.background });
@@ -2513,7 +2658,7 @@ const Painter = struct {
         } else if (d.hover == item) {
             try paint.styledBox(p.b, rect, &p.hov);
         }
-        if (d.focus == item and w.state.focus) {
+        if (d.focus == item and focus.marksInside(w)) {
             try p.b.box(rect, .{ .border = .{ 1, 1, 1, 1 }, .border_color = p.ind.color, .radii = .{ 4, 4, 4, 4 } });
         }
         var font = w.style.font;
@@ -2536,7 +2681,7 @@ const Painter = struct {
                 cell.w = col.width - levelPx(lvl, indent) - indent - p.ist.padding.right;
                 if (item.image.len > 0) if (app.images.find(item.image)) |ph| {
                     const ih: i32 = @intCast(ph.logicalHeight());
-                    try label.drawImage(p.b, &app.atlas, ph, cell.x, p.y + @divTrunc(p.rh - ih, 2), 1, fg);
+                    try label.drawImage(p.b, app.atlas, ph, cell.x, p.y + @divTrunc(p.rh - ih, 2), 1, fg);
                     cell.x += @as(i32, @intCast(ph.logicalWidth())) + 4;
                     cell.w -= @as(i32, @intCast(ph.logicalWidth())) + 4;
                 };
@@ -2583,7 +2728,7 @@ fn blockHeight(item: *const Item) i32 {
 
 // ---- The class bindings ----
 
-const Action = enum { press, shift, control, double, motion, release, leave, key, toggle };
+const Action = enum { press, shift, control, double, motion, release, leave, key, toggle, space, expand };
 
 /// `::ztk::priv::treeview action path ?args?`
 fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -2596,17 +2741,20 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (w.class.paint != paintTree) return Value.empty;
     const d = data(w);
     const disabled = w.state.disabled;
+    // At 9.1 each key and each click sends its own event.
+    defer if (it.tcl9() and w.alive()) flushSelect(w);
     switch (act) {
         .press, .shift, .control, .double, .motion, .release => {
             if (argv.len < 5) return Value.empty;
             const x = try it.int(argv[3]);
             const y = try it.int(argv[4]);
             if (act == .motion) {
-                if (d.drag_col) |k| try dragColumn(w, k, x);
+                if (d.drag_col) |k| try dragColumn(w, k, x) else if (d.select_drag and !disabled) try nav9.drag(w, it, x, y);
                 return Value.empty;
             }
             if (act == .release) {
                 d.drag_col = null;
+                d.select_drag = false;
                 const pk = d.pressed_heading orelse return Value.empty;
                 d.pressed_heading = null;
                 const h = hitTest(w, x, y);
@@ -2622,21 +2770,44 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (disabled) return Value.empty;
             if (focus.accepts(w)) focus.set(app, w);
             const h = hitTest(w, x, y);
+            d.select_drag = false;
+            // In Tk 9.1 Shift and Control with a click work only with
+            // `-selectmode extended`.
+            const plain_only = it.tcl9() and (act == .shift or act == .control) and selectMode(w) != 2;
             switch (h.region) {
                 .separator => d.drag_col = h.col,
-                .heading => d.pressed_heading = h.col,
+                // At 9.1 only a plain click runs the `-command`: no Shift, no
+                // Control, and not the second click of a fast pair.
+                .heading => if (it.tcl9() and act != .press) {
+                    if (h.col) |k| if (act != .double and !plain_only and nav9.cellMode(w)) try nav9.column(w, k);
+                } else {
+                    d.pressed_heading = h.col;
+                },
                 .tree, .cell => {
+                    if (plain_only) return Value.empty;
                     const item = h.item.?;
                     const indent = indentOf(w);
                     const on_arrow = h.region == .tree and h.x_in >= levelPx(h.depth, indent) and h.x_in < levelPx(h.depth + 1, indent) and item.children.items.len > 0;
                     if (act == .double) {
-                        try toggle(w, item);
+                        if (item.children.items.len > 0) {
+                            try toggle(w, item);
+                        } else if (it.tcl9() and !nav9.cellMode(w)) {
+                            // At 9.1 the item becomes the selection, also
+                            // after a click with Shift.
+                            try choose(w, item, .set);
+                            // Each click has its own event.
+                            nav9.sendSelect(w);
+                        } else if (it.tcl9()) if (h.col) |k| {
+                            try nav9.clickCell(w, it, .{ .item = item, .col = k }, .set);
+                            nav9.sendSelect(w);
+                        };
                         return Value.empty;
                     }
                     if (on_arrow and act == .press) {
                         try toggle(w, item);
                         return Value.empty;
                     }
+                    d.select_drag = it.tcl9() and act == .press;
                     if (it.tcl9() and nav9.cellMode(w)) if (h.col) |k| {
                         try nav9.clickCell(w, it, .{ .item = item, .col = k }, switch (act) {
                             .shift => .extend,
@@ -2661,9 +2832,59 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 repaint(w);
             }
         },
+        .expand => {
+            if (argv.len < 4 or disabled) return Value.empty;
+            try nav9.expand(w, it, try it.str(argv[3]));
+        },
         .toggle => {
             if (disabled) return Value.empty;
-            if (d.focus) |f| try toggle(w, f);
+            // Return with Control has no effect at 9.1.
+            const state: i64 = if (argv.len > 3) try it.int(argv[3]) else 0;
+            if (it.tcl9() and state & nav9.control_mask != 0) return Value.empty;
+            if (it.tcl9() and nav9.cellMode(w)) {
+                // Return goes to the cell below at 9.1.
+                _ = try nav9.key(w, it, "down", 0);
+                return Value.empty;
+            }
+            const f = d.focus orelse return Value.empty;
+            if (f.children.items.len > 0) {
+                try toggle(w, f);
+            } else if (it.tcl9()) {
+                // Return on an item with no children selects it at 9.1.
+                _ = see(w, f);
+                if (selectMode(w) != 0) try choose(w, f, .set);
+            }
+        },
+        // The space key. At 9.1 it works with `-selectmode extended` only,
+        // and the item comes into view.
+        .space => {
+            const nine = it.tcl9();
+            if (nine and (selectMode(w) != 2 or disabled)) return Value.empty;
+            const state: i64 = if (argv.len > 3) try it.int(argv[3]) else 0;
+            if (nine and nav9.cellMode(w)) {
+                try nav9.space(w, it, state);
+                return Value.empty;
+            }
+            if (nine and state & 1 != 0) {
+                // Shift selects the focus item, or the first row, only.
+                var arena = std.heap.ArenaAllocator.init(app.gpa);
+                defer arena.deinit();
+                const rs = try rows(w, arena.allocator());
+                const only = d.focus orelse if (rs.len > 0) rs[0] else return Value.empty;
+                clearSel(w);
+                setSel(w, only, true);
+                repaint(w);
+                return Value.empty;
+            }
+            const f = d.focus orelse return Value.empty;
+            if (nine) _ = see(w, f);
+            repaint(w);
+            setSel(w, f, !f.sel);
+            // At 9.1 the next range starts at the focus item.
+            if (nine) {
+                d.anchor = f;
+                d.range_end = f;
+            }
         },
         .key => {
             if (argv.len < 4 or disabled) return Value.empty;
@@ -2680,37 +2901,61 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 
 pub const Choose = enum { set, extend, toggle };
 
-/// A click on an item: the selection of the mode, the focus, and the anchor.
+/// A click on an item: the selection of the mode, the focus, and the
+/// anchor. A range keeps the focus item. It starts at the anchor in Tcl 9
+/// and at the focus item in Tcl 8.6, where a toggle keeps the focus too.
 pub fn choose(w: *Widget, item: *Item, how: Choose) ztcl.Error!void {
     const d = data(w);
-    setFocus(w, item);
+    const tcl9 = w.app.it.tcl9();
     const mode = selectMode(w);
     repaint(w);
-    if (mode == 0) return;
-    if (mode == 1 or how == .set) {
-        clearSel(w);
-        setSel(w, item, true);
-        d.anchor = item;
-        return;
-    }
-    if (how == .toggle) {
+    if (how == .toggle and mode == 2) {
+        if (tcl9) setFocus(w, item);
         setSel(w, item, !item.sel);
-        d.anchor = item;
+        d.anchor = if (tcl9) item else d.focus orelse item;
+        d.range_end = item;
         return;
     }
-    // A range from the anchor to the item, in the order of the rows.
+    if (how == .extend and mode == 2) {
+        const from = if (tcl9) d.anchor else d.focus;
+        if (from) |f| if (try selectRange(w, f, item)) {
+            d.anchor = f;
+            d.range_end = item;
+            return;
+        };
+    }
+    setFocus(w, item);
+    if (mode == 0) return;
+    clearSel(w);
+    setSel(w, item, true);
+    d.anchor = item;
+    d.range_end = item;
+}
+
+/// Selects the items from one row to another, with the hidden items below
+/// a closed item before the last row, as `wish` does. Gives false when
+/// one of the two does not show.
+pub fn selectRange(w: *Widget, a: *Item, b: *Item) ztcl.Error!bool {
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     const rs = rows(w, arena.allocator()) catch return error.OutOfMemory;
-    const from = (if (d.anchor) |an| std.mem.indexOfScalar(*Item, rs, an) else null) orelse {
-        clearSel(w);
-        setSel(w, item, true);
-        d.anchor = item;
-        return;
-    };
-    const to = std.mem.indexOfScalar(*Item, rs, item) orelse return;
+    const from = std.mem.indexOfScalar(*Item, rs, a) orelse return false;
+    const to = std.mem.indexOfScalar(*Item, rs, b) orelse return false;
     clearSel(w);
-    for (rs[@min(from, to) .. @max(from, to) + 1]) |x| setSel(w, x, true);
+    const last = @max(from, to);
+    for (rs[@min(from, to)..last]) |x| {
+        setSel(w, x, true);
+        if (!x.open) selectBelow(w, x);
+    }
+    setSel(w, rs[last], true);
+    return true;
+}
+
+fn selectBelow(w: *Widget, item: *Item) void {
+    for (item.children.items) |c| {
+        setSel(w, c, true);
+        selectBelow(w, c);
+    }
 }
 
 /// Opens or closes an item, with `<<TreeviewOpen>>` before an open and
@@ -2718,8 +2963,8 @@ pub fn choose(w: *Widget, item: *Item, how: Choose) ztcl.Error!void {
 pub fn toggle(w: *Widget, item: *Item) ztcl.Error!void {
     const d = data(w);
     const it = w.app.it;
-    _ = d;
-    setFocus(w, item);
+    // A focus cell in the item stays.
+    if (d.focus != item) setFocus(w, item);
     const id = try it.alloc().dupe(u8, item.id);
     const path_s = try it.alloc().dupe(u8, w.path);
     if (!item.open) {
@@ -2731,6 +2976,16 @@ pub fn toggle(w: *Widget, item: *Item) ztcl.Error!void {
         setOpen(w, item, false);
         _ = try it.eval(try std.fmt.allocPrint(it.alloc(), "event generate {{{s}}} <<TreeviewClose>>{s}", .{ path_s, try dataArg(it, id) }));
     }
+}
+
+/// Opens a closed item and keeps the focus item.
+pub fn openAt(w: *Widget, item: *Item) ztcl.Error!void {
+    const it = w.app.it;
+    const id = try it.alloc().dupe(u8, item.id);
+    _ = try it.eval(try std.fmt.allocPrint(it.alloc(), "event generate {{{s}}} <<TreeviewOpen>>{s}", .{ try it.alloc().dupe(u8, w.path), try dataArg(it, id) }));
+    if (!w.alive()) return;
+    const again = data(w).items.get(id) orelse return;
+    setOpen(w, again, true);
 }
 
 /// ` -data ID` for a virtual event of Tk 9.1, as a list word.
@@ -2763,6 +3018,19 @@ pub fn dropDetachedFocus(w: *Widget) void {
     if (d.anchor) |f| if (tree9.isDetached(d, f)) {
         d.anchor = null;
     };
+    if (d.range_end) |f| if (tree9.isDetached(d, f)) {
+        d.range_end = null;
+    };
+}
+
+/// Left and Right that close or open an item select it, unless a script of
+/// `<<TreeviewOpen>>` or `<<TreeviewClose>>` deleted it.
+fn toggleSelect(w: *Widget, item: *Item) ztcl.Error!void {
+    const id = try w.app.it.alloc().dupe(u8, item.id);
+    try toggle(w, item);
+    if (!w.alive()) return;
+    const again = data(w).items.get(id) orelse return;
+    if (selectMode(w) != 0) try choose(w, again, .set);
 }
 
 fn keynav(w: *Widget, key: []const u8, extend: bool) ztcl.Error!void {
@@ -2781,22 +3049,16 @@ fn keynav(w: *Widget, key: []const u8, extend: bool) ztcl.Error!void {
         next = if (at) |k| rs[@min(k + 1, rs.len - 1)] else rs[0];
     } else if (eq(u8, key, "left")) {
         const c = cur orelse return;
-        if (c.open and c.children.items.len > 0) {
-            try toggle(w, c);
-            return;
-        }
+        if (c.open and c.children.items.len > 0) return toggleSelect(w, c);
         if (c.parent) |p| if (p != d.root) {
             next = p;
         };
     } else if (eq(u8, key, "right")) {
         const c = cur orelse return;
         if (c.children.items.len > 0) {
-            if (!c.open) {
-                try toggle(w, c);
-                return;
-            }
+            if (!c.open) return toggleSelect(w, c);
             next = c.children.items[0];
-        }
+        } else next = c;
     } else if (eq(u8, key, "home")) {
         next = rs[0];
     } else if (eq(u8, key, "end")) {
@@ -2805,7 +3067,9 @@ fn keynav(w: *Widget, key: []const u8, extend: bool) ztcl.Error!void {
     const n = next orelse return;
     setFocus(w, n);
     _ = see(w, n);
-    if (selectMode(w) != 0) try choose(w, n, if (extend and selectMode(w) == 2) .extend else .set);
+    // With Shift the focus moves, and the range starts at the anchor.
+    if (extend and selectMode(w) == 2) if (d.anchor) |an| if (try selectRange(w, an, n)) return;
+    if (selectMode(w) != 0) try choose(w, n, .set);
 }
 
 pub fn register(app: *App) !void {
@@ -2818,6 +3082,7 @@ pub fn register(app: *App) !void {
         \\bind Treeview <Shift-Button-1> {::ztk::priv::treeview shift %W %x %y}
         \\bind Treeview <Control-Button-1> {::ztk::priv::treeview control %W %x %y}
         \\bind Treeview <Double-Button-1> {::ztk::priv::treeview double %W %x %y}
+        \\bind Treeview <Control-Double-Button-1> {::ztk::priv::treeview control %W %x %y}
         \\bind Treeview <B1-Motion> {::ztk::priv::treeview motion %W %x %y}
         \\bind Treeview <ButtonRelease-1> {::ztk::priv::treeview release %W %x %y}
         \\bind Treeview <Leave> {::ztk::priv::treeview leave %W}
@@ -2831,13 +3096,23 @@ pub fn register(app: *App) !void {
         \\bind Treeview <Key-End> {::ztk::priv::treeview key %W end %s}
         \\bind Treeview <Key-Prior> {%W yview scroll -1 pages}
         \\bind Treeview <Key-Next> {%W yview scroll 1 pages}
-        \\bind Treeview <Key-Return> {::ztk::priv::treeview toggle %W}
-        \\bind Treeview <Key-space> {if {[%W focus] ne ""} {%W selection toggle [list [%W focus]]}}
+        \\bind Treeview <Key-Return> {::ztk::priv::treeview toggle %W %s}
+        \\bind Treeview <Key-space> {::ztk::priv::treeview space %W %s}
         \\bind Treeview <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
         \\bind Treeview <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
         \\bind Treeview <Shift-MouseWheel> {%W xview scroll [expr {-%D / 4.0}] units}
         \\bind Treeview <Button-4> {%W yview scroll -5 units}
         \\bind Treeview <Button-5> {%W yview scroll 5 units}
+    );
+    // The keys of Tk 9.1 that move the focus by a page and open or close an
+    // item. Tk 8.6 only scrolls.
+    if (it.tcl9()) _ = try it.eval(
+        \\bind Treeview <Key-Prior> {::ztk::priv::treeview key %W prior %s}
+        \\bind Treeview <Key-Next> {::ztk::priv::treeview key %W next %s}
+        \\bind Treeview <Key-plus> {::ztk::priv::treeview expand %W plus}
+        \\bind Treeview <Key-minus> {::ztk::priv::treeview expand %W minus}
+        \\bind Treeview <Shift-Key-minus> {# no close}
+        \\bind Treeview <Key-asterisk> {::ztk::priv::treeview expand %W asterisk}
     );
 }
 

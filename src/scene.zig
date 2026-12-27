@@ -25,9 +25,28 @@ pub const Quad = @import("raster").Quad;
 /// of the coverage page, or of `w * 4` bytes of the image page (`rgba`).
 /// A patch with `ext` is a part of the external image of that id, of
 /// size `ext_w` by `ext_h`, in rows of `w * 4` bytes; a size of 0 frees
-/// the image (`text/external.zig`). The three fields of 16 bits fit in
-/// the padding after `rgba`, so a patch stays 40 bytes.
-pub const AtlasPatch = struct { x: u32, y: u32, w: u32, h: u32, bytes: []const u8, rgba: bool = false, ext: u16 = 0, ext_w: u16 = 0, ext_h: u16 = 0 };
+/// the image (`text/external.zig`). A patch with `tex` has no bytes: it
+/// shows that texture of the program in place of the image, and it has one
+/// use of the texture.
+pub const AtlasPatch = struct {
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+    bytes: []const u8,
+    rgba: bool = false,
+    ext: u16 = 0,
+    ext_w: u16 = 0,
+    ext_h: u16 = 0,
+    tex: ?*Texture = null,
+
+    /// Frees the bytes and ends the use of the texture.
+    pub fn deinit(p: AtlasPatch, gpa: std.mem.Allocator) void {
+        gpa.free(p.bytes);
+        if (p.tex) |t| t.release();
+    }
+};
+const Texture = @import("text/external.zig").Texture;
 
 /// The materials of the system that the CSS property `backdrop` names
 /// (ztk#1073). A backend with materials shows the material under each
@@ -442,6 +461,9 @@ pub const BoxStyle = struct {
     /// with `fill` at [0] and `fill2` at [1]. [2] is 1 for the last
     /// part, which also shows its end.
     window: ?[3]f32 = null,
+    /// True for the outline of a box, which can go past the box of the
+    /// parent, as a shadow does (`Builder.wide`).
+    outside: bool = false,
 };
 
 pub const Shadow = struct {
@@ -501,7 +523,11 @@ pub const Builder = struct {
     n_offs: usize = 0,
     /// The clip in device pixels: x, y, w, h.
     clip: [4]f32,
-    clips: [max_depth][4]f32 = undefined,
+    /// The clip of what a widget draws outside its box: a shadow, an
+    /// outline, and a flare. It holds `clip`, and `pushWide` lets it go
+    /// past the box of a parent (ztk#2578).
+    wide: [4]f32,
+    clips: [max_depth]Clips = undefined,
     n_clips: usize = 0,
     /// Set when a stack is too deep.
     failed: bool = false,
@@ -518,15 +544,22 @@ pub const Builder = struct {
     /// The node of the quads that the builder adds, and the nodes that
     /// `pushNode` left, each with the count of quads at its start.
     node: u16 = 0,
-    nodes: [max_depth]struct { node: u16, first: usize } = undefined,
+    nodes: [max_depth]struct { node: u16, first: usize, outside: u16 } = undefined,
+    /// Inside a map, the node of the quads that can go past the box of the
+    /// parent (a shadow, an outline), whose clip after the map is `wide`.
+    /// 0: they are in `node`, as the others.
+    outside: u16 = 0,
     n_nodes: usize = 0,
     /// The clips that `pushTransform` set aside, one for each open map.
-    xclips: [max_depth][4]f32 = undefined,
+    xclips: [max_depth]Clips = undefined,
     n_xclips: usize = 0,
     /// The recording mode (`record.zig`): each call adds a command here
     /// and adds its quads as before. A call made inside another call
     /// (the commands of a picture) adds no command of its own.
     record: ?*Recording = null,
+    /// The memory of the recordings, which belong to the app of the widget:
+    /// a guest records with its own (`guest.zig`). Null: `gpa`.
+    record_gpa: ?std.mem.Allocator = null,
 
     /// The device point of the offset, the origin of the commands of a
     /// recording in device pixels.
@@ -534,10 +567,14 @@ pub const Builder = struct {
         return .{ @as(f32, @floatFromInt(b.off.x)) * b.scale, @as(f32, @floatFromInt(b.off.y)) * b.scale };
     }
 
+    pub fn recordGpa(b: *const Builder) std.mem.Allocator {
+        return b.record_gpa orelse b.gpa;
+    }
+
     /// Adds a command to the recording, if there is one. A recording with
     /// no memory for it is broken.
     fn note(b: *Builder, op: Recording.Op) void {
-        if (b.record) |r| r.add(b.gpa, op) catch {
+        if (b.record) |r| r.add(b.recordGpa(), op) catch {
             r.broken = true;
         };
     }
@@ -555,12 +592,16 @@ pub const Builder = struct {
         return r;
     }
 
+    pub const Clips = struct { clip: [4]f32, wide: [4]f32 };
+
     pub fn init(gpa: std.mem.Allocator, scene: *Scene, scale: f32) Builder {
+        const all: [4]f32 = .{ 0, 0, @floatFromInt(scene.width), @floatFromInt(scene.height) };
         return .{
             .gpa = gpa,
             .scene = scene,
             .scale = scale,
-            .clip = .{ 0, 0, @floatFromInt(scene.width), @floatFromInt(scene.height) },
+            .clip = all,
+            .wide = all,
         };
     }
 
@@ -603,9 +644,10 @@ pub const Builder = struct {
         // A node inside a node with a map has the same map: its quads
         // move by its own translation, then the map moves them.
         if (b.scene.xformOf(b.node)) |x| try b.setXform(index, x);
-        b.nodes[b.n_nodes] = .{ .node = b.node, .first = b.scene.quads.items.len };
+        b.nodes[b.n_nodes] = .{ .node = b.node, .first = b.scene.quads.items.len, .outside = b.outside };
         b.n_nodes += 1;
         b.node = index;
+        b.outside = 0;
         return index;
     }
 
@@ -625,7 +667,9 @@ pub const Builder = struct {
     /// map, M follows the outer map. The clip of the builder cuts the
     /// quads after the map; inside, the quads have no clip but their own
     /// and the clips that the content pushes. A map with no area hides
-    /// the quads.
+    /// the quads. A shadow and an outline have the wide clip, and all else
+    /// the clip of the box: where the two differ, the map has a second
+    /// node for the wide one (`outside`).
     pub fn pushTransform(b: *Builder, m: [6]f32) !void {
         if (b.n_xclips == max_depth) {
             b.failed = true;
@@ -634,19 +678,30 @@ pub const Builder = struct {
         const outer = b.scene.xformOf(b.node);
         const total = if (outer) |o| Xform.compose(o.m, m) else m;
         // The clip cuts after the map: the clip of an outer map stays.
-        const clip = if (outer != null) b.scene.nodes.items[b.node].clip else b.clip;
+        const nodes = &b.scene.nodes;
+        const clip = if (outer != null) nodes.items[b.node].clip else b.clip;
+        const wide = if (outer == null) b.wide else if (b.outside != 0) nodes.items[b.outside].clip else clip;
         const index: u16 = @intCast(try b.pushNode(0, 0, clip));
         try b.setXform(index, .{ .m = total, .layer = index, .clip = clip });
-        b.xclips[b.n_xclips] = b.clip;
+        if (!std.meta.eql(clip, wide)) {
+            if (nodes.items.len > std.math.maxInt(u16)) return error.TooManyNodes;
+            const second: u16 = @intCast(nodes.items.len);
+            try nodes.append(b.gpa, .{ .clip = wide });
+            try b.setXform(second, .{ .m = total, .layer = second, .clip = wide });
+            b.outside = second;
+        }
+        b.xclips[b.n_xclips] = .{ .clip = b.clip, .wide = b.wide };
         b.n_xclips += 1;
         b.clip = no_clip;
+        b.wide = no_clip;
     }
 
     pub fn popTransform(b: *Builder) void {
         if (b.n_xclips == 0) return;
         b.popNode();
         b.n_xclips -= 1;
-        b.clip = b.xclips[b.n_xclips];
+        b.clip = b.xclips[b.n_xclips].clip;
+        b.wide = b.xclips[b.n_xclips].wide;
     }
 
     /// Closes the node of the last `pushNode`. The quads added since, which
@@ -659,6 +714,7 @@ pub const Builder = struct {
             q.node = b.node;
         };
         b.node = open.node;
+        b.outside = open.outside;
     }
 
     pub fn deviceRect(b: *const Builder, r: geom.Rect) [4]f32 {
@@ -684,30 +740,50 @@ pub const Builder = struct {
             b.failed = true;
             return;
         }
-        b.clips[b.n_clips] = b.clip;
+        b.clips[b.n_clips] = .{ .clip = b.clip, .wide = b.wide };
         b.n_clips += 1;
-        b.clip = intersect(b.clip, b.deviceRect(r));
+        const rect = b.deviceRect(r);
+        b.clip = intersect(b.clip, rect);
+        b.wide = intersect(b.wide, rect);
     }
 
-    /// Sets the clip to a rectangle inside the clip `outer`, an earlier
-    /// value of `clip`, in place of the current clip. `popClip` restores
-    /// the current clip.
-    pub fn pushClipIn(b: *Builder, outer: [4]f32, r: geom.Rect) void {
+    /// Sets the clip of the shadows and the outlines (`wide`) to a
+    /// rectangle inside the clip `outer`, an earlier value of `wide`.
+    /// `clip` stays. `popClip` restores the current clips.
+    pub fn pushWide(b: *Builder, outer: [4]f32, r: geom.Rect) void {
         b.unrecorded();
         if (b.n_clips == max_depth) {
             b.failed = true;
             return;
         }
-        b.clips[b.n_clips] = b.clip;
+        b.clips[b.n_clips] = .{ .clip = b.clip, .wide = b.wide };
         b.n_clips += 1;
-        b.clip = intersect(outer, b.deviceRect(r));
+        b.wide = intersect(outer, b.deviceRect(r));
+    }
+
+    /// Puts both clips on one rectangle in device pixels, or in the units
+    /// of a node, for content that has no widget around it (the items of a
+    /// canvas). Gives the clips before, for `restoreClips`. A shadow in
+    /// content that sets `clip` alone keeps the old `wide`.
+    pub fn setClip(b: *Builder, rect: [4]f32) Clips {
+        defer {
+            b.clip = rect;
+            b.wide = rect;
+        }
+        return .{ .clip = b.clip, .wide = b.wide };
+    }
+
+    pub fn restoreClips(b: *Builder, old: Clips) void {
+        b.clip = old.clip;
+        b.wide = old.wide;
     }
 
     pub fn popClip(b: *Builder) void {
         b.note(.pop_clip);
         if (b.n_clips == 0) return;
         b.n_clips -= 1;
-        b.clip = b.clips[b.n_clips];
+        b.clip = b.clips[b.n_clips].clip;
+        b.wide = b.clips[b.n_clips].wide;
     }
 
     fn base(b: *const Builder, kind: Kind, rect: [4]f32) Quad {
@@ -735,8 +811,11 @@ pub const Builder = struct {
     /// logical pixel of the borders and the radii of `style`.
     fn boxAt(b: *Builder, rect: [4]f32, style: BoxStyle, s: f32) !void {
         if (rect[2] <= 0 or rect[3] <= 0) return;
-        if (b.cull and (intersect(rect, b.clip)[2] <= 0 or intersect(rect, b.clip)[3] <= 0)) return;
+        const clip = if (style.outside) b.wide else b.clip;
+        if (b.cull and (intersect(rect, clip)[2] <= 0 or intersect(rect, clip)[3] <= 0)) return;
         var q = b.base(.box, rect);
+        q.clip = clip;
+        if (style.outside) q.node = b.outside;
         var has_border = false;
         for (style.border, 0..) |w, i| {
             if (w > 0) {
@@ -821,6 +900,7 @@ pub const Builder = struct {
             .text => |tx| if (res) |rs| try b.pictureText(rs, tx.x, tx.y, tx.str, tx.style, m, opacity),
             .image => |im| if (res) |rs| try b.pictureImage(rs, im.name, im.r, im.style, m, opacity),
             .glyph => |g| try b.pictureGlyph(pic, g, m, opacity, res),
+            .text_path => {},
             .picture => |pp| if (depth < draw.Picture.max_depth) {
                 const other: *draw.Picture = switch (pp.ref) {
                     .ptr => |p| p,
@@ -914,7 +994,7 @@ pub const Builder = struct {
     /// The hash of the device points and the indices of a mesh quad, for
     /// the damage. One pass over all bytes: a hash of each byte cost more
     /// than the rest of the mesh.
-    fn meshHash(pts: []const [6]f32, idx: []const u32) u32 {
+    pub fn meshHash(pts: []const [6]f32, idx: []const u32) u32 {
         const h = std.hash.Wyhash.hash(std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(pts)), std.mem.sliceAsBytes(idx));
         return @truncate(h ^ (h >> 32));
     }
@@ -1066,7 +1146,9 @@ pub const Builder = struct {
         const vis = intersect(rect, b.clip);
         if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
         const src = rs.image(rs.ctx, name) orelse return;
-        _ = try b.imageTiles(rs.atlas, src, rect, st.opacity * opacity, st.nearest);
+        const refused = rs.atlas.images.refused;
+        const done = try b.imageTiles(rs.atlas, src, rect, st.opacity * opacity, st.nearest);
+        if (!done and rs.atlas.images.refused != refused) rs.atlas.images_dropped +%= 1;
     }
 
     /// Adds an image stretched to `rect` in device pixels. An image that
@@ -1164,7 +1246,7 @@ pub const Builder = struct {
     pub fn meshDevice(b: *Builder, mesh: *const draw.Mesh, color: [4]f32, opacity: f32, hw: f32, clip: [4]f32) !void {
         if (b.failed) return error.NestingTooDeep;
         if (b.record) |r| {
-            const spans = r.mesh(b.gpa, mesh) catch blk: {
+            const spans = r.mesh(b.recordGpa(), mesh) catch blk: {
                 r.broken = true;
                 break :blk null;
             };
@@ -1273,13 +1355,18 @@ pub const Builder = struct {
         const color_mod = @import("text/color.zig");
         const p = color_mod.place(font, g.id) orelse return;
         const uv = atlas.imageAt(p.key) orelse blk: {
+            // A bad image draws nothing, and the atlas keeps that.
             const img = color_mod.render(b.gpa, p) catch |e| switch (e) {
                 error.OutOfMemory => return e,
-                else => return,
+                else => return atlas.noImage(p.key),
             };
             defer b.gpa.free(img.pixels);
-            break :blk (try atlas.image(p.key, img.width, img.height, img.pixels)) orelse return;
+            break :blk (try atlas.image(p.key, img.width, img.height, img.pixels)) orelse {
+                atlas.images_dropped +%= 1;
+                return;
+            };
         };
+        if (uv[2] == 0) return;
         const rect = [4]f32{ @round(ox + g.x + p.x), @round(baseline + g.y + p.y), @round(p.w), @round(p.h) };
         const vis = intersect(rect, b.clip);
         if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
@@ -1315,7 +1402,10 @@ pub const Builder = struct {
                 else => return,
             }) orelse return;
             defer b.gpa.free(px);
-            break :blk (try atlas.image(key, cbox.w, cbox.h, px)) orelse return;
+            break :blk (try atlas.image(key, cbox.w, cbox.h, px)) orelse {
+                atlas.images_dropped +%= 1;
+                return;
+            };
         };
         const rect = [4]f32{ @round(ox + g.x) + @as(f32, @floatFromInt(cbox.left)), baseline + g.y + @as(f32, @floatFromInt(cbox.top)), @floatFromInt(cbox.w), @floatFromInt(cbox.h) };
         const vis = intersect(rect, b.clip);
@@ -1337,6 +1427,8 @@ pub const Builder = struct {
         rect = .{ rect[0] + dx - sp, rect[1] + dy - sp, rect[2] + 2 * sp, rect[3] + 2 * sp };
         if (rect[2] <= 0 or rect[3] <= 0) return;
         var q = b.base(.shadow, rect);
+        q.clip = b.wide;
+        q.node = b.outside;
         for (radii, 0..) |rad, i| q.radii[i] = @max(0, rad * b.scale + sp);
         q.shape = cornerShape(rect, &q.radii, s.smooth, s.step, b.scale);
         q.fill = colorF(s.color);
@@ -1389,6 +1481,8 @@ pub const Builder = struct {
         const rect = b.deviceRect(r);
         if (rect[2] <= 0 or rect[3] <= 0) return;
         var q = b.base(.shadow, rect);
+        q.clip = b.wide;
+        q.node = b.outside;
         q.radii = .{ 0, 0, 0, 0 };
         q.fill = colorF(color);
         q.fill2 = q.fill;
@@ -1419,7 +1513,7 @@ pub const Builder = struct {
     pub fn textPlaced(b: *Builder, atlas: *atlas_mod.Atlas, run: *const shape_mod.Run, x: i32, y: i32, dx: f32, lift: f32, color: geom.Color) !void {
         if (b.failed) return error.NestingTooDeep;
         if (b.record) |r| {
-            if (r.run(b.gpa, run)) |rr| b.note(.{ .text = .{ .run = rr, .x = x, .y = y, .dx = dx, .lift = lift, .color = color } }) else |_| r.broken = true;
+            if (r.run(b.recordGpa(), run)) |rr| b.note(.{ .text = .{ .run = rr, .x = x, .y = y, .dx = dx, .lift = lift, .color = color } }) else |_| r.broken = true;
         }
         const ox = (@as(f32, @floatFromInt(x + b.off.x)) + dx) * b.scale;
         const baseline = @round((@as(f32, @floatFromInt(y + b.off.y)) - lift) * b.scale);
@@ -1456,7 +1550,7 @@ pub const Builder = struct {
         const done = try b.turnedRun(atlas, run, ox, oy, turn, color);
         // A false call adds no quad, and the caller draws in its place.
         if (done) if (rec) |r| {
-            if (r.run(b.gpa, run)) |rr| r.add(b.gpa, .{ .text_turned = .{ .run = rr, .ox = ox, .oy = oy, .turn = turn, .color = color, .origin = b.origin() } }) catch {
+            if (r.run(b.recordGpa(), run)) |rr| r.add(b.recordGpa(), .{ .text_turned = .{ .run = rr, .ox = ox, .oy = oy, .turn = turn, .color = color, .origin = b.origin() } }) catch {
                 r.broken = true;
             } else |_| r.broken = true;
         };
@@ -1646,6 +1740,8 @@ fn lerp4(a: [4]f32, b: [4]f32, t: f32) [4]f32 {
 fn mixQuad(p: Quad, q: Quad, t: f32) Quad {
     var out = q;
     out.rect = lerp4(p.rect, q.rect, t);
+    // The clip moves with a box that moves, such as an open list.
+    out.clip = lerp4(p.clip, q.clip, t);
     out.radii = lerp4(p.radii, q.radii, t);
     out.border = lerp4(p.border, q.border, t);
     out.fill = lerp4(p.fill, q.fill, t);
@@ -1759,7 +1855,7 @@ pub const Frame = struct {
 
     /// Frees the patches and clears the quads. The capacity stays.
     pub fn reset(f: *Frame, gpa: std.mem.Allocator) void {
-        for (f.patches.items) |p| gpa.free(p.bytes);
+        for (f.patches.items) |p| p.deinit(gpa);
         f.patches.clearRetainingCapacity();
         f.scene.quads.clearRetainingCapacity();
         f.scene.nodes.clearRetainingCapacity();
@@ -1770,8 +1866,24 @@ pub const Frame = struct {
         f.drag_rects.clearRetainingCapacity();
     }
 
+    /// Removes the patches with a texture of the program after their draw.
+    /// The frame stays in memory until a later frame uses it again, and
+    /// the program waits for the end of each use of a texture.
+    pub fn releaseTextures(f: *Frame) void {
+        var n: usize = 0;
+        for (f.patches.items) |p| {
+            if (p.tex) |t| {
+                t.release();
+            } else {
+                f.patches.items[n] = p;
+                n += 1;
+            }
+        }
+        f.patches.shrinkRetainingCapacity(n);
+    }
+
     pub fn deinit(f: *Frame, gpa: std.mem.Allocator) void {
-        for (f.patches.items) |p| gpa.free(p.bytes);
+        for (f.patches.items) |p| p.deinit(gpa);
         f.patches.deinit(gpa);
         f.scene.deinit(gpa);
         f.anims.deinit(gpa);

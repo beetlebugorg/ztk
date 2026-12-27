@@ -73,6 +73,8 @@ Each version of ztk has its own folder, because a runtime works only with the `z
 3. the `ztk` program itself, for the target of your computer;
 4. the cache.
 
+A runtime in `lib/ztk/runtime/TARGET/` must be of the same build as the `ztk` that runs: the same version, the same ztcl, and the same commit when both have one (`-Dcommit`). Another one is not used, and a message names it. For your computer, the `ztk` program itself takes its place. For another target, ztk looks in the cache, and stops when there is none. Two builds from source with the same version and no `-Dcommit` look the same to ztk, so run `zig build runtimes` again after each change. The file of `--runner` is used with no check.
+
 ## How ztk checks a download
 
 A release has these files for the runtimes, with `VERSION` for the version of ztk:

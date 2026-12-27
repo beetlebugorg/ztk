@@ -17,3 +17,5 @@ cp target/wasm32-unknown-unknown/release/plants.wasm ../../../tests/wasm/native.
 ```
 
 `src/tests/wasmapp.zig` runs it on the fake native views of the headless backend, for iOS, for Android, and with no native views.
+
+`plugin.wasm` is a panel that shows a value of its host, with an interface of the test. `plugin.zig` is its source, and its first lines have the command that builds it.

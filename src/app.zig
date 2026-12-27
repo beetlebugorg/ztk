@@ -9,6 +9,7 @@ const std = @import("std");
 const themes = @import("themes/themes.zig");
 const TkLook = @import("ttk/style.zig").Tk;
 const num = @import("base/num.zig");
+const childapp = @import("childapp.zig");
 const compact = @import("compact.zig");
 const flex_mod = @import("flex.zig");
 const scriptpaths = @import("scriptpaths.zig");
@@ -36,6 +37,7 @@ const font_mod = @import("text/font.zig");
 const atlas_mod = @import("text/atlas.zig");
 const event = @import("base/event.zig");
 const platform_mod = @import("platform/platform.zig");
+const guest_mod = @import("guest.zig");
 const Platform = platform_mod.Platform;
 const Hub = @import("hub.zig").Hub;
 const Widget = widget.Widget;
@@ -50,6 +52,8 @@ pub const Options = struct {
     /// With no embedded fonts (the web build): gives the bytes of the
     /// built-in faces (`font.Fonts.Loader`).
     font_loader: ?font_mod.Fonts.Loader = null,
+    /// Loads a part of the web build at its first use (`parts.zig`).
+    part_loader: ?@import("parts.zig").Loader = null,
     /// The last fallback of the built-in faces, for a character that no
     /// face has: the fonts of the browser in the web build
     /// (`platform/webtext.zig`).
@@ -89,6 +93,9 @@ pub const Options = struct {
     /// program sets it with `--allow webview`.
     webview: bool = false,
     chromium: bool = false,
+    /// The container of a guest: the `.` of the app shows in it and gets
+    /// no window of the system (`guest.zig`).
+    guest_in: ?*widget.Widget = null,
     /// What the command `exit` calls. Null: the command gives an error.
     on_exit: ?*const fn (code: u8) noreturn = null,
 };
@@ -132,6 +139,10 @@ pub const GameHooks = struct {
     deinit: *const fn (app: *App) void,
 };
 
+/// The windowing system of `wm.windowingOf`: one of the three of Tk, or
+/// another name that the script set (`other`: read the variable).
+pub const Windowing = enum { x11, win32, aqua, other };
+
 pub const App = struct {
     gpa: std.mem.Allocator,
     it: *ztcl.Interp,
@@ -158,6 +169,8 @@ pub const App = struct {
     classes: std.StringHashMapUnmanaged(*const Class) = .empty,
     /// Each command handle. `deinit` frees them.
     handles: ?*widget.Handle = null,
+    /// The handles that no command has. The next widgets take them.
+    spare_handles: ?*widget.Handle = null,
     /// True when a handle lost its widget and `leave` has keys to remove.
     keys_pending: bool = false,
     /// The cache of option lookups (`options.findFor`).
@@ -175,13 +188,14 @@ pub const App = struct {
     platform: Platform,
     /// The window of ".". Null after "." is deleted.
     window: ?*platform_mod.Window = null,
+    /// The window of an app that shows in a frame of another app.
+    guest: ?guest_mod.Window = null,
+    /// The guests of this app under the pointer and the fingers.
+    guests: guest_mod.Input = .{},
     loop: loop.Loop,
     err_output: ?ztcl.Output,
-    /// A handler of a background error gave `break`: the other background
-    /// errors of the same pass of the event loop are dropped, as Tcl drops
-    /// the errors of its queue.
-    bg_drop: bool = false,
-    /// The errors of bindings that wait for the idle time.
+    /// The background errors that wait for the idle time. The first one
+    /// stays here while its handler runs (ztk#2514).
     bg_queue: std.ArrayList(Waiting) = .empty,
     styles: style_mod.StyleSet,
     /// The themes and the settings of `ttk::style`.
@@ -197,6 +211,11 @@ pub const App = struct {
     contrast_sheet: u32 = 0,
     contrast_colors: ?platform_mod.Appearance.ContrastColors = null,
     classic_look: bool = false,
+    /// The answer of `wm.windowingOf`, kept until ::ztk::priv::windowingsystem
+    /// changes (`ws_flag`): the canvas asks it for each box. null: not
+    /// known yet.
+    windowing: ?Windowing = null,
+    ws_flag: @import("ztcl").trace.Flag = .{},
     /// The theme of Tk of the look, or null for the modern look.
     tk_look: ?TkLook = null,
     /// The theme over the modern sheet (an index of `themes.list`), such
@@ -238,7 +257,10 @@ pub const App = struct {
     events: std.ArrayListUnmanaged(event.Event) = .empty,
     event_head: usize = 0,
     fonts: font_mod.Fonts,
-    atlas: atlas_mod.Atlas,
+    /// The page of glyphs and images: `own_atlas`, or the one of the host
+    /// of a guest.
+    atlas: *atlas_mod.Atlas,
+    own_atlas: atlas_mod.Atlas,
     /// The pixels of the layer images of `transform` (layers.zig).
     layer_cache: @import("layers.zig").Cache = .{},
     /// The render thread, or the inline draw. It owns the renderer and the present step.
@@ -263,8 +285,8 @@ pub const App = struct {
     dispatch: dispatch.State = .{},
     /// Counts up when a compact of the interpreter makes compiled scripts invalid.
     script_gen: u32 = 0,
-    /// True while `runScript` runs one top-level command.
-    script_top: bool = false,
+    /// The top-level command that `runScript` runs now.
+    script_top: ?*const ztcl.interp.Script = null,
     /// True while the App is deleted: no Destroy binding runs.
     closing: bool = false,
     /// The state of the dialog that asks for a capability (capask.zig),
@@ -308,6 +330,9 @@ pub const App = struct {
     capture: bool = false,
     /// The clock of the loop at the last frame.
     last_frame_us: i64 = 0,
+    /// True in `update geometry`: `frame` does the geometry and the paint, and
+    /// leaves the picture to the next frame of the loop.
+    no_picture: bool = false,
     /// The clock of the loop at the last frame that a change drew: a frame
     /// of `capture` does not move it.
     last_change_us: i64 = 0,
@@ -366,6 +391,8 @@ pub const App = struct {
     /// shortcuts take Command for Primary and the names of the Mac, as
     /// a native app there does.
     host_mac: bool = false,
+    /// Loads a part of the web build at its first use (`parts.zig`).
+    part_loader: ?@import("parts.zig").Loader = null,
     /// The light that follows the focus (`lamplight.zig`).
     lamp: @import("lamplight.zig").State = .{},
     /// True after `ztk::animate reduce` with a value: the script chose, and
@@ -415,6 +442,17 @@ pub const App = struct {
     /// True while the bindings of a `<TouchpadScroll>` of the system run:
     /// a view with an elastic edge stretches under its pixels (#1074).
     in_touchpad: bool = false,
+    /// The step while the bindings of a `<MouseWheel>` of the system run, so
+    /// a binding with no use for it gives it to a flex container
+    /// (`ttk/notebook.zig`). Null in an event of `event generate`.
+    wheel_step: ?@import("flex.zig").Step = null,
+    /// True while a scroll of the system runs its bindings and only the
+    /// class TNotebook binds it, so its binding can scroll a flex container.
+    /// Another binding does its own scroll.
+    wheel_alone: bool = false,
+    /// The wheel events of the two axes over a notebook since the pointer
+    /// went in (`ttk/notebook.zig`).
+    notebook_wheel: [2]u32 = .{ 0, 0 },
     /// True while the fingers are on the trackpad, from the phases of the
     /// system (`event.ScrollPhase`), and the time of the last event of the
     /// gesture: the elastic edge keeps its band until the fingers lift, as
@@ -477,6 +515,9 @@ pub const App = struct {
     documents: @import("document.zig").State = .{},
     /// The tables of `tk attribtable` (Tk 9.1).
     attribs: @import("attribtable.zig").State = .{},
+    /// Runs at the end of the delete of each widget, after its <Destroy>
+    /// bindings (`jscall.zig`).
+    widget_gone: ?*const fn (app: *App, w: *Widget) void = null,
     /// The controller of the documents (`ztk::documents`).
     doc_controller: @import("documents.zig").Controller = .{},
     /// The drop targets of `tkdnd::drop_target`.
@@ -503,6 +544,8 @@ pub const App = struct {
     compact_base: usize = 0,
     /// Counts the arrange calls of the layout pass, for the tests.
     arrange_count: u64 = 0,
+    /// Counts the containers that `containerCheck` looked at, for the tests.
+    container_checks: u64 = 0,
     /// The count of widgets that the paint visited, for the tests.
     paint_count: u64 = 0,
     /// True when a widget has the style flag. `restyle` clears it.
@@ -520,8 +563,12 @@ pub const App = struct {
     /// The first menu of the posted chain of drawn menus.
     menu_root: ?*Widget = null,
     /// The point of the press that posted the chain, while that button is
-    /// down and the pointer stays near it: its release picks no entry.
+    /// down and the pointer stays near it: its release picks no entry. Also
+    /// the point where a cascade opened under the pointer.
     menu_guard: ?[2]i32 = null,
+    /// The start of the finger that opened the cascade of `menu_guard`. The
+    /// press of a tap comes when that finger lifts, however long it stays.
+    menu_guard_finger: ?u32 = null,
     /// The toplevel that shows the posted chain.
     menu_top: ?*Widget = null,
     /// The menus of the last closed chain during their close move.
@@ -557,11 +604,21 @@ pub const App = struct {
     pub fn init(gpa: std.mem.Allocator, it: *ztcl.Interp, opts: Options) !*App {
         const app = try create(gpa, it, opts);
         // From here `deinit` owns each part, so no other cleanup runs.
+        // The first app of the thread decides whether the names of the
+        // system colors are valid. The app of a child interpreter with Tk
+        // follows it, and its end leaves the setting as it was.
+        const names = &@import("base/tkcolors.zig").system_names;
+        if (names.* == null) names.* = .{ .ctx = app, .on = systemNamesOn };
         app.start(opts) catch |e| {
             app.deinit();
             return e;
         };
         return app;
+    }
+
+    fn systemNamesOn(ctx: *anyopaque) bool {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        return std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32");
     }
 
     /// Runs the native `trace` command. The name is not used, so a script that
@@ -591,10 +648,22 @@ pub const App = struct {
         errdefer hub.remove(app);
         // The last step that can fail, so this copy needs no cleanup.
         const root_dir: ?[]const u8 = if (opts.style_root) |r| try gpa.dupe(u8, r) else null;
-        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .chromium_allowed = opts.chromium, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa), .hub = hub, .hub_owned = opts.hub == null };
+        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .chromium_allowed = opts.chromium, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = undefined, .own_atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa), .hub = hub, .hub_owned = opts.hub == null };
+        app.atlas = &app.own_atlas;
+        if (opts.guest_in) |c| {
+            app.guest = guest_mod.window(app, c);
+            app.atlas = c.app.atlas;
+            // The host paints the menus and the lists of the guest too.
+            app.platform.native_menus = false;
+            app.platform.native_lists = false;
+            app.platform.popups = false;
+        }
         app.env.dark = opts.dark;
         app.host_mac = opts.host_mac;
+        app.part_loader = opts.part_loader;
         app.env.coarse = opts.platform.touch;
+        // On a touch screen only a key of a keyboard shows the focus.
+        if (opts.hub == null and opts.platform.touch) hub.focus_shown = false;
         // With no --dark, the scheme follows the system when the backend gives it.
         if (!opts.dark) app.followSystem();
         app.followMotion();
@@ -604,7 +673,7 @@ pub const App = struct {
         // The callbacks of the backend go through the hub to the app of the window.
         if (app.hub_owned) {
             app.platform.setLiveResize(.{ .ctx = app.hub, .call = Hub.liveResize, .tick = Hub.liveTick });
-            app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .act = Hub.accessAct, .value = Hub.accessValue, .set_value = Hub.accessSetValue });
+            app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .root = Hub.accessRoot, .act = Hub.accessAct, .value = Hub.accessValue, .edit = Hub.accessEdit, .span = Hub.accessSpan, .set_value = Hub.accessSetValue });
             app.platform.setDropTest(.{ .ctx = app.hub, .call = Hub.dropTest });
         }
         return app;
@@ -647,6 +716,13 @@ pub const App = struct {
         @import("a11y.zig").collect(gpa, top, out) catch out.clearRetainingCapacity();
     }
 
+    /// The function `root` of `setAccessTree`: the node of the window `w`.
+    pub fn accessRoot(ctx: *anyopaque, w: *platform_mod.Window) ?platform_mod.AccessNode {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        const top = app.topOfWindow(w) orelse return null;
+        return @import("a11y.zig").windowNode(top);
+    }
+
     /// The function of `setDropTest`: the types of the drop target at a
     /// point of the window `w`.
     pub fn dropTest(ctx: *anyopaque, w: *platform_mod.Window, x: f32, y: f32, offer: platform_mod.DropTypes) platform_mod.DropTypes {
@@ -656,19 +732,64 @@ pub const App = struct {
     }
 
     /// The function `act` of `setAccessTree`: runs `PATH invoke` for the
-    /// button, the check box, or the radio button with the id `id` in the
-    /// window `w`, as a click does. An error of the script is a
-    /// background error.
+    /// button, the check box, the radio button, or the switch with the id
+    /// `id`, or posts the menu of a menubutton, in the window `w`, as a
+    /// click does. Another widget with one of these roles from
+    /// `ztk::accessible`, such as a frame, has no `invoke`: it gets the
+    /// click itself. A line of a drawn menu does what a click on it does.
+    /// An error of the script is a background error.
     pub fn accessAct(ctx: *anyopaque, w: *platform_mod.Window, id: u64) bool {
         const app: *App = @ptrCast(@alignCast(ctx));
         const top = app.topOfWindow(w) orelse return false;
-        const target = @import("a11y.zig").find(top, id) orelse return false;
-        const role = target.class.role;
-        const eql = std.mem.eql;
-        if (!eql(u8, role, "button") and !eql(u8, role, "check box") and !eql(u8, role, "radio button")) return false;
+        const a11y = @import("a11y.zig");
+        const target = a11y.find(top, id) orelse {
+            const line = a11y.findLine(top, id) orelse return false;
+            const own = line.menu.app;
+            return childapp.call(app, own, true, accessLine, .{ own, line, if (own == app) top else own.root.? });
+        };
+        // A widget of a guest does its action in its own app.
+        return childapp.call(app, target.app, true, accessPress, .{ target.app, target });
+    }
+
+    fn accessLine(app: *App, line: @import("a11y.zig").Line, top: *Widget) ztcl.Error!bool {
+        app.enter();
+        defer app.leave();
+        return @import("widgets/menudraw.zig").press(line.menu, top, line.index) catch |e| {
+            app.backgroundError(e);
+            return true;
+        };
+    }
+
+    fn accessPress(app: *App, target: *Widget) ztcl.Error!bool {
+        const a11y = @import("a11y.zig");
         if (target.state.disabled) return false;
-        _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "invoke" } }) catch |e| app.backgroundError(e);
+        // A menubutton has no `invoke`: its key posts the menu.
+        if (std.mem.endsWith(u8, target.class.command, "menubutton")) {
+            _ = app.it.evalWords(&.{ .{ .str = "::ztk::priv::menubutton" }, .{ .str = "key" }, .{ .str = target.path } }) catch |e| app.backgroundError(e);
+            return true;
+        }
+        if (!a11y.pressable(target.class.role)) {
+            if (!a11y.pressable(a11y.roleOf(target))) return false;
+            app.accessClick(target) catch |e| app.backgroundError(e);
+            return true;
+        }
+        const verb = if (std.mem.eql(u8, target.class.role, "switch")) "toggle" else "invoke";
+        _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = verb } }) catch |e| app.backgroundError(e);
         return true;
+    }
+
+    /// A click of the first button in the middle of a widget, sent to the
+    /// widget itself: another widget over it, or a scroll, does not matter.
+    fn accessClick(app: *App, target: *Widget) ztcl.Error!void {
+        // The path stays valid if a script of the widget deletes it.
+        const path = try app.it.alloc().dupe(u8, target.path);
+        const x: ztcl.Value = .{ .int = @divTrunc(target.geom.w, 2) };
+        const y: ztcl.Value = .{ .int = @divTrunc(target.geom.h, 2) };
+        // With no <Leave>, a widget that lights up below the pointer stays lit.
+        for ([_][]const u8{ "<Enter>", "<ButtonPress-1>", "<ButtonRelease-1>", "<Leave>" }) |ev| {
+            if (app.find(path) == null) return;
+            _ = try app.it.evalWords(&.{ .{ .str = "event" }, .{ .str = "generate" }, .{ .str = path }, .{ .str = ev }, .{ .str = "-x" }, x, .{ .str = "-y" }, y });
+        }
     }
 
     /// The widget with a text value for the id `id` in the window `w`:
@@ -682,12 +803,26 @@ pub const App = struct {
         return null;
     }
 
-    /// True for an entry with `-show`: a password field.
-    fn accessPassword(target: *Widget) bool {
-        for (target.class.specs, target.opts) |sp, slot| {
-            if (std.mem.eql(u8, sp.name, "-show")) return slot.set and slot.text.len > 0;
-        }
-        return false;
+    /// The widget with a text for the id `id` in the window `w`. The one
+    /// with the focus comes first: a reader asks for its text at each key,
+    /// and a search of a large window takes longer than the answer.
+    fn accessTextWidget(app: *App, w: *platform_mod.Window, id: u64) ?*Widget {
+        const a11y = @import("a11y.zig");
+        const top = app.topOfWindow(w) orelse return null;
+        if (app.focus.current) |f| if (f.mapped and a11y.idFor(f) == id and f.toplevel() == top) return f;
+        return a11y.find(top, id);
+    }
+
+    /// The function `edit` of `setAccessTree`.
+    pub fn accessEdit(ctx: *anyopaque, w: *platform_mod.Window, id: u64) ?platform_mod.AccessEdit {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        return @import("a11ytext.zig").editOf(app.accessTextWidget(w, id) orelse return null);
+    }
+
+    /// The function `span` of `setAccessTree`.
+    pub fn accessSpan(ctx: *anyopaque, w: *platform_mod.Window, id: u64, unit: platform_mod.AccessUnit, at: u32, end: u32, gpa: std.mem.Allocator) ?platform_mod.AccessSpan {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        return @import("a11ytext.zig").spanOf(app.accessTextWidget(w, id) orelse return null, unit, at, end, gpa);
     }
 
     /// The function `value` of `setAccessTree`: the result of `PATH get`.
@@ -695,10 +830,15 @@ pub const App = struct {
         const app: *App = @ptrCast(@alignCast(ctx));
         const target = app.accessValueWidget(w, id) orelse return null;
         const read_only = target.state.disabled or target.state.readonly;
-        if (accessPassword(target)) return .{ .text = gpa.alloc(u8, 0) catch return null, .read_only = read_only, .password = true };
-        const got = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "get" } }) catch return null;
-        const text = app.it.str(got) catch return null;
-        return .{ .text = gpa.dupe(u8, text) catch return null, .read_only = read_only };
+        if (@import("a11ytext.zig").isPassword(target)) return .{ .text = gpa.alloc(u8, 0) catch return null, .read_only = read_only, .password = true };
+        const none: ?[]u8 = null;
+        const text = childapp.call(app, target.app, none, accessGet, .{ target.app, target, gpa }) orelse return null;
+        return .{ .text = text, .read_only = read_only };
+    }
+
+    fn accessGet(app: *App, target: *Widget, gpa: std.mem.Allocator) ztcl.Error!?[]u8 {
+        const got = try app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "get" } });
+        return try gpa.dupe(u8, try app.it.str(got));
     }
 
     /// The function `set_value` of `setAccessTree`: replaces the text
@@ -707,8 +847,12 @@ pub const App = struct {
         const app: *App = @ptrCast(@alignCast(ctx));
         const target = app.accessValueWidget(w, id) orelse return false;
         if (target.state.disabled or target.state.readonly) return false;
+        return childapp.call(app, target.app, false, accessWrite, .{ target.app, target, text });
+    }
+
+    fn accessWrite(app: *App, target: *Widget, text: []const u8) ztcl.Error!bool {
         // The path stays valid if a script of the widget deletes it.
-        const path = app.it.alloc().dupe(u8, target.path) catch return false;
+        const path = try app.it.alloc().dupe(u8, target.path);
         _ = app.it.evalWords(&.{ .{ .str = path }, .{ .str = "delete" }, .{ .str = "0" }, .{ .str = "end" } }) catch |e| {
             app.backgroundError(e);
             return false;
@@ -736,7 +880,7 @@ pub const App = struct {
         try cmds.register(app);
         try app.shareBindings();
         {
-            const mode: render_thread.Mode = if (app.platform.thread_safe_draw and opts.io != null) opts.render_mode else .inline_draw;
+            const mode: render_thread.Mode = if (app.guest == null and app.platform.thread_safe_draw and opts.io != null) opts.render_mode else .inline_draw;
             // Only the main app reports its draw times (ztk#2449).
             app.render = try render_thread.RenderThread.initWith(gpa, opts.io orelse undefined, mode, app.platform.target(app.window.?), app.it.parent == null);
             app.render_ready = true;
@@ -838,6 +982,10 @@ pub const App = struct {
         app.skin_sheet = 0;
         app.classic_look = classic;
         app.tk_look = tk;
+        if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) {
+            var wi = app.widgets.valueIterator();
+            while (wi.next()) |w| @import("options.zig").refreshDefaults(w.*, app.it);
+        }
         app.fonts.setWholeAdvances(classic);
         app.fonts.setTkFaces(classic);
         app.skin = want;
@@ -885,6 +1033,10 @@ pub const App = struct {
     }
 
     pub fn deinit(app: *App) void {
+        const names = &@import("base/tkcolors.zig").system_names;
+        if (names.*) |n| if (n.ctx == @as(*anyopaque, app)) {
+            names.* = null;
+        };
         // The apps of child interpreters end before the first app.
         if (app.hub_owned) @import("childapp.zig").endOthers(app);
         app.closing = true;
@@ -963,7 +1115,7 @@ pub const App = struct {
         app.file_bitmaps.deinit(app.gpa);
         app.fonts.deinit();
         app.layer_cache.deinit(app.gpa);
-        app.atlas.deinit();
+        app.own_atlas.deinit();
         app.wm.deinit(app.gpa);
         var menus = app.menu_wm.valueIterator();
         while (menus.next()) |st| {
@@ -1017,6 +1169,13 @@ pub const App = struct {
     pub fn lookup(app: *App, path: []const u8) ?*Widget {
         const w = app.widgets.get(path) orelse return null;
         return if (w.sealed) null else w;
+    }
+
+    /// `lookup` for a command that asks about a window, or the error of a
+    /// bad path. In a `<Destroy>` binding the window is still there for it,
+    /// as in Tk.
+    pub fn anyWindow(app: *App, path: []const u8) ztcl.Error!*Widget {
+        return app.lookup(path) orelse @import("options.zig").badWindow(app.it, path);
     }
 
     /// Starts a stretch of Zig code that holds widget pointers across a
@@ -1183,16 +1342,34 @@ pub const App = struct {
     pub fn setScheme(app: *App, dark: bool) void {
         if (dark == app.env.dark) return;
         app.env.dark = dark;
-        // The title bars of the system follow the scheme. On a phone the
-        // icons of the system bars follow the background (`barsFollow`).
-        if (!app.platform.touch) if (app.window) |w| app.platform.setWindowDark(w, dark);
-        if (!app.platform.touch) for (app.tops.items) |t| if (app.winOf(t)) |w| app.platform.setWindowDark(w, dark);
-        app.styles.generation +%= 1;
-        if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
-        for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+        app.schemeChanged();
         // A script follows the change with `<<SchemeChanged>>` on `.`;
         // `ztk::style scheme` gives the new scheme.
         if (app.root) |r| app.virtualEvent(r, "SchemeChanged");
+    }
+
+    /// Gives the window `top` a color scheme of its own, or the scheme of
+    /// its parent with null. The windows below it follow. Sends
+    /// `<<SchemeChanged>>` to `top` when the scheme that it shows changed.
+    pub fn setWindowScheme(app: *App, top: *Widget, own: ?bool) void {
+        if (std.meta.eql(top.own_dark, own)) return;
+        const before = top.dark();
+        top.own_dark = own;
+        app.schemeChanged();
+        if (top.dark() != before) app.virtualEvent(top, "SchemeChanged");
+    }
+
+    /// Gives each window its title bar and its styles after a change of a scheme.
+    fn schemeChanged(app: *App) void {
+        // The title bars of the system follow the scheme. On a phone the
+        // icons of the system bars follow the background (`barsFollow`).
+        if (!app.platform.touch) {
+            if (app.window) |w| app.platform.setWindowDark(w, if (app.root) |r| r.dark() else app.env.dark);
+            for (app.tops.items) |t| if (app.winOf(t)) |w| app.platform.setWindowDark(w, t.dark());
+        }
+        app.styles.generation +%= 1;
+        if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+        for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
     }
 
     /// Takes the setting of the system for less motion, unless the script
@@ -1277,7 +1454,24 @@ pub const App = struct {
     fn computeOne(app: *App, w: *widget.Widget) void {
         defer if (w.class.restyled) |f| f(w);
         const parent_style: ?*const style_mod.Style = if (w.parent) |p| &p.style else null;
+        // `@media (-ztk-platform: NAME)` follows the windowing system of
+        // Tk: windows for win32, macos for aqua, linux for x11.
+        const ws = @import("wm.zig").windowingOf(app);
+        app.env.platform = if (std.mem.eql(u8, ws, "win32")) "windows" else if (std.mem.eql(u8, ws, "aqua")) "macos" else "linux";
+        const vars = app.styles.vars_gen;
+        // The style from which `@starting-style` starts a new widget. It comes
+        // before the true one, as `compute` keeps the variables of the widget.
+        const first: ?style_mod.Style = if (!w.styled and app.styles.has_starting) first: {
+            var env = app.env;
+            env.starting = true;
+            break :first app.styles.compute(w, null, parent_style, env);
+        } else null;
         var new = app.styles.compute(w, null, parent_style, app.env);
+        const opens = app.styles.reach(w);
+        // A class or a state can open a rule such as `.wide Label`, or
+        // change a variable, with the same style of this widget.
+        const below = w.styled and (opens != w.reach or app.styles.vars_gen != vars);
+        w.reach = opens;
         // A side of the padding in percent keeps the size that the flex
         // or grid layout gave it, until the next layout (ztk#2281).
         if (w.styled) keepPadding(&new, &w.style);
@@ -1291,9 +1485,12 @@ pub const App = struct {
         if (!new.eql(anim.target(app, w)) or !w.styled) {
             const old = anim.target(app, w).*;
             w.style = new;
-            // A widget that has no style yet does not animate.
+            // A widget that has no style yet does not animate, but from
+            // the style that `@starting-style` gives it: so it can fade in.
             if (w.styled) {
                 if (sheet) anim.cut(app, w) else anim.start(app, w, &old, &new, now) catch {};
+            } else if (first) |*f| {
+                if (new.transition.any() and !f.eql(&new)) anim.start(app, w, f, &new, now) catch {};
             }
             w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
             // The flex properties of an item change the layout of its container.
@@ -1301,6 +1498,7 @@ pub const App = struct {
                 p.dirty.layout = true;
             };
             for (w.children.items) |c| c.dirty.style = true;
+            if (old.flex.container != new.flex.container or !std.meta.eql(old.flex.container_name, new.flex.container_name)) app.containerChanged(w);
             anim.keyframes(app, w, now);
         } else if (sheet and anim.transitionOf(app, w) != null) {
             // A transition runs to the new style: it ends at once.
@@ -1315,8 +1513,18 @@ pub const App = struct {
             const font_own = if (@import("options.zig").maybe(w, "-font")) |sl| sl.set else false;
             w.invalidate(.{ .style = false, .measure = font_own, .layout = font_own, .paint = true });
         }
+        if (below) for (w.children.items) |c| styleBelow(c);
         w.dirty.style = false;
         w.styled = true;
+    }
+
+    /// Marks a widget and all inside it. The paint too: the style of a
+    /// part, such as `Entry::placeholder`, can change alone.
+    fn styleBelow(w: *widget.Widget) void {
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+        // No `style_pending`: this same walk of `restyle` comes to it.
+        w.dirty.style = true;
+        for (w.children.items) |c| styleBelow(c);
     }
 
     /// Computes the style of each widget that has the style flag. A
@@ -1445,7 +1653,7 @@ pub const App = struct {
     pub fn setTopSize(app: *App, top: *Widget, requested: geom.Size) void {
         const win = app.winOf(top) orelse return;
         const size: geom.Size = .{ .w = std.math.clamp(requested.w, 1, max_window), .h = std.math.clamp(requested.h, 1, max_window) };
-        app.platform.vtable.requestSize(app.platform.ptr, win, size);
+        app.platform.requestSize(win, size);
         if (win.size.w != top.geom.w or win.size.h != top.geom.h) {
             top.geom = .{ .x = 0, .y = 0, .w = win.size.w, .h = win.size.h };
             top.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
@@ -1454,24 +1662,20 @@ pub const App = struct {
 
     /// Paints a widget and its children. The children are clipped to the
     /// box of the widget, as a window of Tk is. A focus outline or a shadow
-    /// (`paint.overflow`) is drawn outside the box of its widget, so a
-    /// child gets the box grown by the reach of its subtree (`reach`),
-    /// inside the clip of the widget itself: the outline of an entry flush
+    /// (`paint.overflow`) is drawn outside the box of its widget, so it has
+    /// a clip of its own (`Builder.wide`): the box grown by the reach of
+    /// the subtree of the child (`reach`), inside that clip of the widget
+    /// itself. All else of the child stays in the box (ztk#2578). The outline of an entry flush
     /// with the edge of its frame shows on each side, also when that frame
     /// is flush with its own parent. A class whose children scroll with its
     /// content (`clips_children`) keeps each child inside its box.
     pub fn paintNode(app: *App, w: *widget.Widget, b: *scene_mod.Builder) anyerror!void {
         if (!w.mapped) return;
-        // The time of the frame (`anim.tick`), so each widget moves by one time.
-        var slid: [2]f32 = if (w.slide != null) layout.slideOffset(w, app.anim_last_us) else .{ 0, 0 };
-        // `translate` of the shown style: a keyframe or a transition moves it.
         const shown = anim.shown(app, w);
-        const tr = shown.translate;
-        slid[0] += tr[0];
-        slid[1] += tr[1];
+        const at = app.shownBox(w);
         w.painted = .{ .x = w.geom.x, .y = w.geom.y, .frame = app.paint_frame };
         if (w.slide != null) app.slides_painted = true;
-        b.pushOffset(w.geom.x + num.pxRound(slid[0]), w.geom.y + num.pxRound(slid[1]));
+        b.pushOffset(at.x, at.y);
         defer b.popOffset();
         // `rotate`, `scale`, and `transform` map the paint of the subtree.
         const dr = b.deviceRect(.{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
@@ -1480,60 +1684,145 @@ pub const App = struct {
             break :blk true;
         } else false;
         defer if (mapped) b.popTransform();
-        const outer = b.clip;
+        const outer = b.wide;
         const ov = paint.reach(w, &w.style);
         b.pushClip(.{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
         defer b.popClip();
         // A widget outside the clip draws no pixel, and its children are
         // inside it, so the paint skips it. A child that reaches out of
-        // its parent (a shadow or a focus outline) gets its own wider clip
+        // its parent (a shadow or a focus outline) gets a wider clip for it
         // below, so the check uses the reach of the subtree.
-        if (b.clip[2] <= 0 or b.clip[3] <= 0) {
+        if (b.wide[2] <= 0 or b.wide[3] <= 0) {
             if (reach(w) <= ov) return;
         }
         app.paint_count += 1;
         if (w.class.paint) |f| try app.paintOwn(w, b, f);
         // The image elements of a layout of the script on a ttk style.
         if (w.class.ttk) try @import("ttk/style.zig").paintElements(w, b);
+        if (guest_mod.in(w)) |g| try guest_mod.paint(g, w, b);
         b.pushClip(.{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
         defer b.popClip();
         // A child toplevel has its own window and its own scene.
         // A flex container with `overflow` keeps its items strictly in its box.
         const strict = w.class.clips_children or flex_mod.clips(w);
-        for (w.children.items) |c| if (!c.isToplevel()) {
+        var rings: Rings = .{};
+        defer rings.list.deinit(app.gpa);
+        for (w.children.items, 0..) |c, i| if (!c.isToplevel()) {
+            try app.raiseOutlines(w, b, outer, &rings, i);
             const cov = if (strict) 0 else reach(c);
+            if (!strict) try app.noteOutline(w, &rings, i);
             if (cov == 0) {
                 try app.paintNode(c, b);
                 continue;
             }
-            b.pushClipIn(outer, .{ .x = -cov, .y = -cov, .w = w.geom.w + 2 * cov, .h = w.geom.h + 2 * cov });
+            b.pushWide(outer, app.roomOf(w, c, cov));
             defer b.popClip();
             try app.paintNode(c, b);
         };
-        if (!strict) try app.raiseOutlines(w, b, outer);
+        try app.raiseOutlines(w, b, outer, &rings, w.children.items.len);
         if (w.class.overlay) |f| try f(w, b);
         if (w.container_data != null) try flex_mod.paintThumbs(w, b);
     }
 
+    /// The box of a widget in its parent as this frame shows it: its
+    /// geometry, moved by its slide to a new place and by `translate`.
+    fn shownBox(app: *App, w: *widget.Widget) geom.Rect {
+        // The time of the frame (`anim.tick`), so each widget moves by one time.
+        const slid: [2]f32 = if (w.slide != null) layout.slideOffset(w, app.anim_last_us) else .{ 0, 0 };
+        // `translate` of the shown style: a keyframe or a transition moves it.
+        const tr = anim.shown(app, w).translate;
+        return .{ .x = w.geom.x + num.pxRound(slid[0] + tr[0]), .y = w.geom.y + num.pxRound(slid[1] + tr[1]), .w = w.geom.w, .h = w.geom.h };
+    }
+
+    /// The box of `shownBox` after `rotate`, `scale`, and `transform`: x0,
+    /// y0, x1, y1 of the box around it.
+    fn drawnBox(app: *App, w: *widget.Widget) [4]f32 {
+        const s = app.shownBox(w);
+        const x: f32 = @floatFromInt(s.x);
+        const y: f32 = @floatFromInt(s.y);
+        const wd: f32 = @floatFromInt(s.w);
+        const ht: f32 = @floatFromInt(s.h);
+        const m = anim.shown(app, w).transformMatrix(x, y, wd, ht, 1) orelse return .{ x, y, x + wd, y + ht };
+        const p0 = scene_mod.Xform.apply(m, x, y);
+        var r: [4]f32 = .{ p0[0], p0[1], p0[0], p0[1] };
+        for ([3][2]f32{ .{ x + wd, y }, .{ x + wd, y + ht }, .{ x, y + ht } }) |c| {
+            const p = scene_mod.Xform.apply(m, c[0], c[1]);
+            r = .{ @min(r[0], p[0]), @min(r[1], p[1]), @max(r[2], p[0]), @max(r[3], p[1]) };
+        }
+        return r;
+    }
+
+    /// The room of the shadows and the outlines of the child `c` in `w`:
+    /// the box of `w`, grown by `out`. At an edge that the child itself
+    /// goes past, the box ends the child, and its shadow and outline end
+    /// there too: the shadow lies under the whole child, so it would show
+    /// there in place of the child (ztk#2578).
+    fn roomOf(app: *App, w: *const widget.Widget, c: *widget.Widget, out: i32) geom.Rect {
+        const at = app.drawnBox(c);
+        // Less than this past an edge is the rounding of the map.
+        const eps = 0.01;
+        const l = if (at[0] < -eps) 0 else out;
+        const t = if (at[1] < -eps) 0 else out;
+        const r = if (at[2] > @as(f32, @floatFromInt(w.geom.w)) + eps) 0 else out;
+        const b = if (at[3] > @as(f32, @floatFromInt(w.geom.h)) + eps) 0 else out;
+        return .{ .x = -l, .y = -t, .w = w.geom.w + l + r, .h = w.geom.h + t + b };
+    }
+
+    /// The outlines that `raiseOutlines` paints again.
+    const Rings = struct {
+        const Ring = struct { child: usize, before: usize };
+        list: std.ArrayListUnmanaged(Ring) = .empty,
+        /// The least `before` of the list that is still to come.
+        next: usize = std.math.maxInt(usize),
+    };
+
     /// The focus outline of a child goes outside its box, and a sibling
     /// painted after the child can cover it: the label of a grid row
     /// flush with its entry (ztk#737). The outline of such a child is
-    /// painted again after its siblings, so no neighbor covers it.
-    fn raiseOutlines(app: *App, w: *widget.Widget, b: *scene_mod.Builder, outer: [4]f32) !void {
+    /// painted again after these neighbors, but before the first sibling
+    /// that lies above the child, such as an open panel (ztk#2571).
+    fn noteOutline(app: *App, w: *widget.Widget, rings: *Rings, i: usize) !void {
         const kids = w.children.items;
-        for (kids, 0..) |c, i| {
-            if (!c.mapped or c.isToplevel()) continue;
+        const c = kids[i];
+        if (!c.mapped) return;
+        const s = anim.shown(app, c);
+        if (!paint.hasOutline(s)) return;
+        const ov = paint.overflow(s);
+        const ring: geom.Rect = .{ .x = c.geom.x - ov, .y = c.geom.y - ov, .w = c.geom.w + 2 * ov, .h = c.geom.h + 2 * ov };
+        var covered = false;
+        const before = for (kids[i + 1 ..], i + 1..) |n, k| {
+            if (!n.mapped or n.isToplevel() or ring.intersect(n.geom).isEmpty()) continue;
+            if (liesAbove(n, c)) break k;
+            covered = true;
+        } else kids.len;
+        if (!covered) return;
+        try rings.list.append(app.gpa, .{ .child = i, .before = before });
+        rings.next = @min(rings.next, before);
+    }
+
+    /// True when the later sibling `n` lies on `c`, and is no neighbor of
+    /// it: it covers a part of the box, or `place` puts it over the
+    /// widgets of another manager.
+    fn liesAbove(n: *const widget.Widget, c: *const widget.Widget) bool {
+        if (!c.geom.intersect(n.geom).isEmpty()) return true;
+        const place = &@import("place.zig").manager;
+        return n.manager == place and c.manager != place;
+    }
+
+    /// Paints the outlines of `rings` that come before the child `at`.
+    fn raiseOutlines(app: *App, w: *widget.Widget, b: *scene_mod.Builder, outer: [4]f32, rings: *Rings, at: usize) !void {
+        if (rings.next != at) return;
+        rings.next = std.math.maxInt(usize);
+        for (rings.list.items) |r| {
+            if (r.before > at) rings.next = @min(rings.next, r.before);
+            if (r.before != at) continue;
+            const c = w.children.items[r.child];
             const s = anim.shown(app, c);
-            if (!paint.hasOutline(s)) continue;
             const ov = paint.overflow(s);
-            const ring: geom.Rect = .{ .x = c.geom.x - ov, .y = c.geom.y - ov, .w = c.geom.w + 2 * ov, .h = c.geom.h + 2 * ov };
-            const covered = for (kids[i + 1 ..]) |n| {
-                if (n.mapped and !n.isToplevel() and !ring.intersect(n.geom).isEmpty()) break true;
-            } else false;
-            if (!covered) continue;
-            b.pushClipIn(outer, .{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
+            b.pushWide(outer, app.roomOf(w, c, ov));
             defer b.popClip();
-            b.pushOffset(c.geom.x, c.geom.y);
+            const box = app.shownBox(c);
+            b.pushOffset(box.x, box.y);
             defer b.popOffset();
             try paint.outline(c, b, s);
         }
@@ -1677,6 +1966,7 @@ pub const App = struct {
             .epoch = app.atlas.epoch(),
             .images = app.images.generation,
             .clip = .{ b.clip[0] - o[0], b.clip[1] - o[1], b.clip[2], b.clip[3] },
+            .wide = .{ b.wide[0] - o[0], b.wide[1] - o[1], b.wide[2], b.wide[3] },
             .cull = b.cull,
             .class = if (w.class.paint_key) |k| k(w) else 0,
         };
@@ -1689,7 +1979,7 @@ pub const App = struct {
         if (pic.key) |k| if (k.eql(key)) {
             app.record_replays += 1;
             if (app.record == .check) return app.checkReplay(w, b, f, pic, key);
-            return pic.rec.replay(b, &app.atlas, &app.record_scratch);
+            return pic.rec.replay(b, app.atlas, &app.record_scratch);
         };
         return app.recordPaint(w, b, f, pic, key);
     }
@@ -1705,11 +1995,16 @@ pub const App = struct {
         const more = app.anim_more;
         app.anim_more = false;
         defer app.anim_more = app.anim_more or more;
+        // So does a paint that gives a motion to the render thread, as a
+        // running progress bar: a replay draws the quads with no motion
+        // (ztk#2576).
+        const anims = if (app.anim_frame) |fr| fr.anims.items.len else 0;
         try f(w, b);
+        const moves = if (app.anim_frame) |fr| fr.anims.items.len != anims else false;
         // A drag of the frame does not replay: a paint while a thumb
         // drags the view keeps no picture.
         const dragged = if (app.scroll_link) |l| l.target == w else false;
-        if (!pic.rec.broken and app.part_move == .none and !app.anim_more and !dragged) pic.key = key;
+        if (!pic.rec.broken and app.part_move == .none and !app.anim_more and !moves and !dragged) pic.key = key;
     }
 
     /// `ZTK_RECORD_CHECK=1`: the replay, then a paint in its place, and a
@@ -1720,7 +2015,7 @@ pub const App = struct {
         const p0 = s.mesh_pts.items.len;
         const n0 = s.mesh_idx.items.len;
         const d0 = s.backdrops.items.len;
-        try pic.rec.replay(b, &app.atlas, &app.record_scratch);
+        try pic.rec.replay(b, app.atlas, &app.record_scratch);
         const quads = try app.gpa.dupe(scene_mod.Quad, s.quads.items[q0..]);
         defer app.gpa.free(quads);
         const pts = try app.gpa.dupe([6]f32, s.mesh_pts.items[p0..]);
@@ -1792,18 +2087,18 @@ pub const App = struct {
                 quads.shrinkRetainingCapacity(first);
                 return false;
             }
-            try fr.anim_quads.appendSlice(app.gpa, quads.items[first..]);
+            try fr.anim_quads.appendSlice(b.gpa, quads.items[first..]);
             if (k + 1 < sets) quads.shrinkRetainingCapacity(first);
         }
         const off_at = fr.anim_offsets.items.len;
-        try fr.anim_offsets.appendSlice(app.gpa, offsets);
+        try fr.anim_offsets.appendSlice(b.gpa, offsets);
         var a = tmpl;
         a.first = @intCast(first);
         a.count = @intCast(count.?);
         a.from = @intCast(mark);
         a.stops = @intCast(offsets.len);
         a.offsets = @intCast(off_at);
-        try fr.anims.append(app.gpa, a);
+        try fr.anims.append(b.gpa, a);
         return true;
     }
 
@@ -1820,8 +2115,8 @@ pub const App = struct {
         const quads = b.scene.quads.items;
         if (first >= quads.len) return;
         const at = fr.drag_rects.items.len;
-        for (quads[first..]) |q| try fr.drag_rects.append(app.gpa, q.rect);
-        try fr.drags.append(app.gpa, .{ .first = @intCast(first), .count = @intCast(quads.len - first), .rects = @intCast(at), .axis = axis, .stretch = stretch, .base = base, .lo = lo, .hi = hi, .scale = b.scale, .gain = gain });
+        for (quads[first..]) |q| try fr.drag_rects.append(b.gpa, q.rect);
+        try fr.drags.append(b.gpa, .{ .first = @intCast(first), .count = @intCast(quads.len - first), .rects = @intCast(at), .axis = axis, .stretch = stretch, .base = base, .lo = lo, .hi = hi, .scale = b.scale, .gain = gain });
     }
 
     /// Notes the move of a part in the paint of a widget, for `paintOwn`.
@@ -1835,6 +2130,34 @@ pub const App = struct {
             },
             .mixed, .blocked => {},
         }
+    }
+
+    /// True when `w` goes off the screen because the program hid it. A window
+    /// of a text or a canvas that scrolls out of the view was there all the
+    /// time for the reader, and so was the content of a window that comes
+    /// back from an icon.
+    fn programHid(_: *App, w: *widget.Widget) bool {
+        if (w.isToplevel()) return false;
+        const m = w.manager orelse return true;
+        return !std.mem.eql(u8, m.name, "text") and !std.mem.eql(u8, m.name, "canvas");
+    }
+
+    /// A widget that the program hid shows again: it goes from the style of
+    /// `@starting-style` to its style once more, as a new widget does (ztk#836).
+    fn startAgain(app: *App, w: *widget.Widget) void {
+        if (!app.styles.has_starting or !w.styled) return;
+        const to = anim.target(app, w).*;
+        if (!to.transition.any()) return;
+        const parent_style: ?*const style_mod.Style = if (w.parent) |p| &p.style else null;
+        var env = app.env;
+        env.starting = true;
+        const first = app.styles.compute(w, null, parent_style, env);
+        // `compute` keeps the variables of the widget: the true style
+        // puts its own back.
+        _ = app.styles.compute(w, null, parent_style, app.env);
+        if (first.eql(&to)) return;
+        anim.start(app, w, &first, &to, app.platform.nowUs()) catch return;
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
     }
 
     /// Delivers Map, Unmap, and Configure events for each widget whose
@@ -1865,15 +2188,22 @@ pub const App = struct {
         if (hold and mapped and !w.cfg_mapped) {
             app.maps_held = true;
         } else if (mapped != w.cfg_mapped) {
+            // The flag changes before an event goes out, as in Tk: a
+            // binding of the content that maps `w` again and runs `update`
+            // gets the Map event of `w` there, before its Unmap event
+            // (ztk#2514).
+            w.cfg_mapped = mapped;
             if (!mapped) {
+                w.starts_again = if (off) w.parent.?.starts_again else app.programHid(w);
                 // The content gets Unmap first, as in Tk.
                 app.reportContent(w, false, true);
-                // A binding of the content can run `update`, which reports
-                // `w` itself.
-                if (!w.alive() or !w.cfg_mapped) return;
-                @import("widgets/textdebug.zig").windowGone(w);
+                if (!w.alive()) return;
+                if (!w.cfg_mapped) @import("widgets/textdebug.zig").windowGone(w);
             }
-            w.cfg_mapped = mapped;
+            if (mapped and w.starts_again) {
+                w.starts_again = false;
+                app.startAgain(w);
+            }
             var ev: bind.WidgetEvent = .{ .type = if (mapped) .map else .unmap, .widget = w };
             bind.deliver(app, &ev);
             if (!w.alive()) return;
@@ -1889,6 +2219,9 @@ pub const App = struct {
                 if (w.alive()) app.reportContent(w, held, false);
                 return;
             }
+            // The binding took `w` off the screen: it gets Unmap now, and
+            // its content does not map.
+            if (mapped and !app.onScreen(w, off)) return app.reportGeometryIn(w, held, off);
             // A window that maps becomes visible, as X11 reports it.
             if (mapped and w.alive()) {
                 var vis: bind.WidgetEvent = .{ .type = .visibility, .widget = w };
@@ -2057,6 +2390,7 @@ pub const App = struct {
     /// window that is not resizable keeps its size (`titlebar.frameLimits`)
     /// on a backend with `setMaxSize`.
     fn syncMinSize(app: *App, top: *widget.Widget, wms: anytype, win: *platform_mod.Window) void {
+        if (win.guest != null) return;
         const lim = wm_mod.sizeLimits(app, top);
         const want: geom.Size = if (wms.minsize_set) wms.minsize else if (layout.propagates(top)) .{
             .w = std.math.clamp(top.req.w, 1, lim[1].w),
@@ -2084,20 +2418,79 @@ pub const App = struct {
         app.platform.vtable.setMinSize(app.platform.ptr, win, f.min);
     }
 
-    /// Restyles a toplevel when its width crossed a `min-width` or
-    /// `max-width` of a media query. The restyle marks the measure flags,
+    /// Restyles a toplevel when its width or its height crossed a limit of
+    /// a media query, such as `min-width` or `max-height`. The restyle marks the measure flags,
     /// so the relayout loop of `frame` lays the window out again.
     fn mediaCheck(app: *App, top: *widget.Widget, wms: anytype) void {
-        if (app.styles.width_conds.items.len == 0) return;
-        const sig = app.styles.widthSignature(@floatFromInt(@max(top.geom.w, 0)));
+        if (app.styles.size_conds.items.len == 0) return;
+        const sig = app.styles.sizeSignature(.{ @floatFromInt(@max(top.geom.w, 0)), @floatFromInt(@max(top.geom.h, 0)) });
         if (wms.media_sig) |old| if (old == sig) return;
         wms.media_sig = sig;
+        app.styles.size_gen +%= 1;
         markStyleTree(top, true);
         app.restyle();
     }
 
+    /// The most passes of `containerCheck`.
+    const max_container_passes = 8;
+
+    /// Restyles the widgets of each container of `top` whose size crossed
+    /// a limit of an `@container` rule, and lays the window out again.
+    /// With no such rule or no container it does nothing.
+    ///
+    /// The width that a query asks about does not depend on the content
+    /// of its container (`layout.contain`), so a query of a container
+    /// settles in one pass, and nested containers need one pass for each
+    /// level. A layout around the container can still make a loop, as a
+    /// column that wraps by the height of the container does. The count
+    /// of passes ends it at the layout of the last pass.
+    fn containerCheck(app: *App, top: *widget.Widget, wms: anytype) void {
+        if (app.styles.container_conds.items.len == 0 or app.styles.queries.count() == 0) return;
+        var n: u8 = 0;
+        while (n < max_container_passes) : (n += 1) {
+            var changed = false;
+            var it = app.styles.queries.iterator();
+            while (it.next()) |e| {
+                const w = e.key_ptr.*;
+                if (w.toplevel() != top) continue;
+                app.container_checks += 1;
+                const sig = app.styles.containerSignature(w);
+                if (e.value_ptr.*) |old| if (old == sig) continue;
+                // The first size of a container starts no transition.
+                if (e.value_ptr.* == null) cutStyleTree(w);
+                e.value_ptr.* = sig;
+                for (w.children.items) |c| if (!c.isToplevel()) markStyleTree(c, false);
+                changed = true;
+            }
+            if (!changed) return;
+            app.styles.size_gen +%= 1;
+            app.restyle();
+            _ = layout.run(top);
+            app.fitTop(top, wms);
+        }
+    }
+
+    /// The styles below a container change at once at the next restyle.
+    fn cutStyleTree(w: *widget.Widget) void {
+        for (w.children.items) |c| if (!c.isToplevel()) {
+            c.dirty.sheet = true;
+            cutStyleTree(c);
+        };
+    }
+
+    /// Follows a change of `container-type` or `container-name` of `w`:
+    /// the widgets below it can have another container.
+    fn containerChanged(app: *App, w: *widget.Widget) void {
+        if (w.style.flex.container == .normal) {
+            _ = app.styles.queries.remove(w);
+        } else app.styles.queries.put(app.gpa, w, null) catch {};
+        if (app.styles.container_conds.items.len > 0) {
+            for (w.children.items) |c| if (!c.isToplevel()) markStyleTree(c, false);
+        }
+    }
+
     fn markStyleTree(w: *widget.Widget, root: bool) void {
-        // Another toplevel has its own width.
+        // Another toplevel has its own size.
         if (!root and w.isToplevel()) return;
         w.dirty.style = true;
         for (w.children.items) |c| markStyleTree(c, false);
@@ -2119,12 +2512,34 @@ pub const App = struct {
     /// bindings (`frame`).
     const max_relayouts = 4;
 
+    /// True when a frame at `now` comes after the one at `last`. A clock
+    /// that a test sets stands between two frames, and a frame at the
+    /// same time then asks for no next one, so it does not loop. A clock
+    /// that runs can give two frames the same microsecond, and the
+    /// second one is still a later frame (ztk#2588).
+    fn timeMoved(app: *App, now: i64, last: i64) bool {
+        return now != last or app.platform.clockRuns();
+    }
+
     pub fn frame(app: *App, top: *widget.Widget) !bool {
         app.enter();
         defer app.leave();
+        // `update geometry` asks for this one frame with no picture. A
+        // frame that a script starts inside this one, as `update
+        // idletasks` in a binding, has its picture.
+        const no_picture = app.no_picture;
+        app.no_picture = false;
+        if (!no_picture and top.picture_owed) {
+            top.picture_owed = false;
+            top.dirty.paint = true;
+        }
+        guest_mod.frames(app, top);
         var on = app.shownTop(top) orelse return false;
+        if (on.win.guest != null) if (on.win.onHost()) |h| {
+            on.win.scale = h.win.scale;
+        };
         const now = app.platform.nowUs();
-        const opt_running = @import("animate.zig").tick(app, now);
+        const opt_running = @import("animate.zig").tick(app, top, now);
         // The timed answers of the on-screen keyboard: key repeat and
         // the end of the popup of a release.
         @import("osk/keyboard.zig").tick(app, top, now);
@@ -2136,7 +2551,7 @@ pub const App = struct {
             animating = true;
         }
         // A part that moved in the last frame paints again when the time moved on.
-        if (app.anim_more and now != app.anim_more_us) top.dirty.paint = true;
+        if (app.anim_more and app.timeMoved(now, app.anim_more_us)) top.dirty.paint = true;
         @import("titlebar.zig").sync(app, top);
         @import("lens.zig").sync(app, top);
         if (app.segments_pending) @import("segments.zig").sync(app);
@@ -2154,7 +2569,7 @@ pub const App = struct {
             // An animation in its delay draws nothing yet, but it still
             // asks for the next frame, so it starts when its delay ends
             // (ztk#2451).
-            if (animating and now != app.anim_requested_us) {
+            if (animating and app.timeMoved(now, app.anim_requested_us)) {
                 app.anim_requested_us = now;
                 app.requestFrame();
             }
@@ -2176,13 +2591,15 @@ pub const App = struct {
         _ = layout.run(top);
         app.stats.end(.layout, wall.*());
         app.fitTop(top, on.wms);
-        app.mediaCheck(top, on.wms);
-        // A live region whose text changed is spoken (ztk#2466).
-        if (app.a11y_log.live_widgets > 0) @import("a11y.zig").checkLive(app, top, on.win);
-        app.syncMinSize(top, on.wms, on.win);
         top.dirty.style = false;
         top.dirty.measure = false;
         top.dirty.layout = false;
+        // A rule of the new width marks the window for the layout below.
+        app.mediaCheck(top, on.wms);
+        app.containerCheck(top, on.wms);
+        // A live region whose text changed is spoken (ztk#2466).
+        if (app.a11y_log.live_widgets > 0) @import("a11y.zig").checkLive(app, top, on.win);
+        app.syncMinSize(top, on.wms, on.win);
         // The widgets in the title bar: a new room lays out again below.
         @import("titlebar_content.zig").sync(app, top);
         app.reportGeometry(top);
@@ -2197,10 +2614,11 @@ pub const App = struct {
         while ((top.dirty.measure or top.dirty.layout) and passes < max_relayouts) : (passes += 1) {
             _ = layout.run(top);
             app.fitTop(top, on.wms);
-            app.mediaCheck(top, on.wms);
-            app.syncMinSize(top, on.wms, on.win);
             top.dirty.measure = false;
             top.dirty.layout = false;
+            app.mediaCheck(top, on.wms);
+            app.containerCheck(top, on.wms);
+            app.syncMinSize(top, on.wms, on.win);
             app.reportGeometry(top);
             on = app.shownTop(top) orelse return false;
         }
@@ -2208,17 +2626,32 @@ pub const App = struct {
         // there when its frame changes size.
         if (on.wms.corner[0] or on.wms.corner[1]) wm_mod.placeWindow(app, top);
         on.wms.geom_asked = false;
+        // A script of this frame, as a layout in a binding of `<Configure>`,
+        // can have called `update geometry`: the toplevel is then clean and
+        // owes its picture, and this frame pays it.
+        if (!no_picture and top.picture_owed) {
+            top.picture_owed = false;
+            top.dirty.paint = true;
+        }
+        // The containers of the guests have their size now.
+        guest_mod.frames(app, top);
+        on = app.shownTop(top) orelse return false;
+        app.platform.accessChanged(on.win);
         if (on.wms.withdrawn or !top.dirty.paint) {
             top.dirty.measure = false;
             top.dirty.layout = false;
             on.rend.dropInput();
             return false;
         }
+        if (guest_mod.laidOut(app, top, animating or anim.anyRunning(app), now)) return true;
         const scale = on.win.scale;
         const dw0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.w)) * scale), 0));
         const dh0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.h)) * scale), 0));
-        const dw = @min(dw0, max_frame);
-        const dh = @min(dh0, max_frame);
+        // A window that keeps its pixels at each zoom gives the size of
+        // the frame (`Window.pixels`).
+        const px = on.win.framePixels(.{ .w = top.geom.w, .h = top.geom.h }, .{ dw0, dh0 });
+        const dw = @min(px[0], max_frame);
+        const dh = @min(px[1], max_frame);
         app.stats.begin(.paint, wall.*());
         const fr = on.rend.back();
         if (app.platform.touch) app.barsFollow(top, on.win, on.wms);
@@ -2238,7 +2671,7 @@ pub const App = struct {
             fr.scene.reset(@max(dw, 1), @max(dh, 1));
             fr.scene.clear = colorF(top.style.background);
             var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
-            b.materials = app.platform.vtable.setMaterials != null and
+            b.materials = on.win.guest == null and app.platform.vtable.setMaterials != null and
                 if (app.platform.vtable.hasMaterials) |f| f(app.platform.ptr, on.win) else true;
             app.anim_more = false;
             // The keyboard and the sheet of a combobox move the widgets up.
@@ -2260,12 +2693,31 @@ pub const App = struct {
             try app.paintSplash(now, dw, dh, &b);
             if (!app.atlas.paintAgain()) break;
         }
+        // One line when it starts, and not one for each frame (ztk#2574).
+        const dropped = app.atlas.images_dropped;
+        if (dropped > 0 and top.images_dropped == 0) {
+            const Page = @TypeOf(app.atlas.images);
+            std.log.warn("ztk: {d} images of a frame are not drawn: the image page of {d} x {d} pixels has no room for them", .{ dropped, Page.page_size, Page.max_rows });
+        }
+        top.images_dropped = dropped;
+        // `update geometry`: the paint ran, with the scroll commands and the
+        // other scripts of a redisplay. The toplevel owes a picture, and
+        // the loop paints and shows it. It is not dirty: a second `update
+        // geometry` with no change between costs no paint.
+        if (no_picture) {
+            app.stats.end(.paint, wall.*());
+            top.dirty = widget.Dirty.none;
+            top.picture_owed = true;
+            app.requestFrame();
+            return false;
+        }
         // A renderer that cannot map quads gets the layers of `transform`
         // as external images (layers.zig).
-        if (!app.platform.target(on.win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
-        if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, on.win, fr.scene.backdrops.items);
+        if (!app.platform.target(on.win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, app.atlas, &app.layer_cache, @intFromPtr(top));
+        if (on.win.guest == null) if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, on.win, fr.scene.backdrops.items);
         const seen = if (app.topOf(top)) |d| &d.atlas_seen else &app.atlas_seen;
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);
+        try app.atlas.ext.keepShown(app.gpa, &fr.patches, fr.scene.quads.items);
         app.stats.end(.paint, wall.*());
         app.stats.begin(.render, wall.*());
         if (app.live_resizing) on.rend.submitHere() else on.rend.submit();
@@ -2298,7 +2750,7 @@ pub const App = struct {
         // can start a transition after the tick above (ztk#938).
         if (anim.anyRunning(app)) animating = true;
         // The time must move on, so a frame at the same time (a manual clock) does not loop.
-        if ((animating or app.anim_more) and now != app.anim_requested_us) {
+        if ((animating or app.anim_more) and app.timeMoved(now, app.anim_requested_us)) {
             app.anim_requested_us = now;
             app.requestFrame();
         }
@@ -2339,7 +2791,7 @@ pub const App = struct {
             app.splash_art = .none;
             return;
         }
-        try s.paint(b, &app.atlas, t, alpha);
+        try s.paint(b, app.atlas, t, alpha);
         app.anim_more = true;
     }
 
@@ -2470,6 +2922,10 @@ pub const App = struct {
     }
 
     pub fn handleEvent(app: *App, ev: event.Event) void {
+        // A binding can destroy the toplevel of the event, and the code
+        // after the binding reads its state.
+        app.enter();
+        defer app.leave();
         if (ev == .app_command) return app.appCommand(ev.app_command.command);
         if (ev == .lifecycle) return app.lifecycle(ev.lifecycle.state);
         if (ev == .open) return app.openEvent(ev.open.text, ev.open.file);
@@ -2479,7 +2935,16 @@ pub const App = struct {
         // A window that is gone has no events. Compare the pointer only.
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
         if (@import("popover.zig").handleEvent(app, ev)) return;
-        const top = app.topOfWindow(ev.window() orelse return) orelse return;
+        const top = app.topOfWindow(ev.window() orelse return) orelse {
+            // The popup under a finger closed before the finger went up. The
+            // gesture must end, or the next finger does nothing.
+            if (ev == .touch and (ev.touch.phase == .ended or ev.touch.phase == .cancelled)) if (app.root) |r| {
+                var t = ev.touch;
+                t.phase = .cancelled;
+                app.finger(t, r);
+            };
+            return;
+        };
         // An input that changes nothing, as the release of a key, makes no
         // frame, so its time does not wait for the frame of a later blink
         // or timer (ztk#1344).
@@ -2536,7 +3001,7 @@ pub const App = struct {
             },
             .focus => |f| {
                 if (app.game) |g| g.focus(app, top, f.focused);
-                if (top.alive()) focus_mod.windowFocus(app, top, f.focused);
+                if (top.alive()) focus_mod.windowFocusAt(app, top, f.focused, .{ .grab = f.grab });
             },
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
             .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => {
@@ -2546,6 +3011,7 @@ pub const App = struct {
                 const e = @import("lift.zig").shift(app, top, ev);
                 // An in-app drag sees the event first (dnd.zig).
                 if (app.dnd.session != null) @import("dnd.zig").pointer(app, e, top);
+                if (guest_mod.input(app, top, e)) return;
                 app.input += 1;
                 defer app.input -= 1;
                 app.input_at_us = app.platform.nowUs();
@@ -2553,14 +3019,12 @@ pub const App = struct {
             },
             .touch => |tc| {
                 if (@import("osk/keyboard.zig").touch(app, top, tc.id, tc.phase, tc.x, tc.y)) return;
-                app.input += 1;
-                defer app.input -= 1;
-                app.input_at_us = app.platform.nowUs();
-                const t = @import("lift.zig").shift(app, top, ev).touch;
-                dispatch.touchFinger(app, t, top);
-                @import("gesture.zig").feed(app, t, top);
+                const e = @import("lift.zig").shift(app, top, ev);
+                if (guest_mod.input(app, top, e)) return;
+                app.finger(e.touch, top);
             },
             .pinch => {
+                if (guest_mod.input(app, top, @import("lift.zig").shift(app, top, ev))) return;
                 app.input += 1;
                 defer app.input -= 1;
                 @import("gesture.zig").trackpad(app, @import("lift.zig").shift(app, top, ev).pinch, top);
@@ -2588,6 +3052,17 @@ pub const App = struct {
             .menu => |m| @import("widgets/menu.zig").handleEvent(app, m.menu, m.entry, m.action),
             .app_command, .native, .open, .shared, .font_panel => {},
         }
+    }
+
+    /// A finger at a point of the toplevel `top`: its touch events, and the
+    /// gestures of the first finger. A finger in a popup comes here with
+    /// its point in the toplevel (menupop.zig, popover.zig).
+    pub fn finger(app: *App, t: @FieldType(event.Event, "touch"), top: *Widget) void {
+        app.input += 1;
+        defer app.input -= 1;
+        app.input_at_us = app.platform.nowUs();
+        dispatch.touchFinger(app, t, top);
+        if (top.alive()) @import("gesture.zig").feed(app, t, top);
     }
 
     /// Sends the virtual event `<<name>>` to a widget.
@@ -2795,7 +3270,6 @@ pub const App = struct {
             if (try ztcl.thread.serve(app.it, 64)) ran = true;
         }
         if (!ran) ran = try app.loop.runIdle();
-        app.bg_drop = false;
         // An event or a timer can move the focus or change the text: the
         // input method of the backend hears of it now, also with no `update`.
         if (ran) @import("textinput.zig").sync(app);
@@ -2806,13 +3280,23 @@ pub const App = struct {
     /// the first two did no work. With `wait`, it blocks until work exists.
     /// Gives false when it did no work.
     pub fn doOneEvent(app: *App, wait: bool) ztcl.Error!bool {
-        if (wait) app.loop.waits_done +%= 1;
+        if (wait) app.loop.turns +%= 1;
         if (wait) app.collectIfDue();
         if (wait) if (app.wait_step) |step| if (try step(app)) return true;
         const frames = app.frames;
+        const scripts = app.hub.scripts;
         if (!wait) if (app.platform.vtable.framesNow) |f| f(app.platform.ptr);
-        if (try app.passAll()) return true;
+        if (try app.passAll()) {
+            app.hub.scripts +%= 1;
+            return true;
+        }
         if (!wait) return false;
+        // A frame is no work, but a script that ran in it is: a binding of
+        // <Configure>, or what came in an `update` of it. It can have ended
+        // the wait of the caller, so the caller looks at it before the loop
+        // waits or gives up (ztk#2575). An `update` takes no part in this:
+        // a binding that runs at each frame of an animation would hold it.
+        if (app.hub.scripts != scripts) return true;
         // A pass that only drew a frame did no work of the script, but the
         // frame can be the last one of --exit-after-frames: the loop looks
         // at the count before the wait, so no extra frame comes.
@@ -2854,11 +3338,19 @@ pub const App = struct {
                 if (!app.hookThreads()) timeout = @min(timeout orelse 5000, 5000);
             } else app.unhookThreads();
         }
-        if (timeout == null and !armed and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) return false;
+        if (timeout == null and !armed and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) {
+            // Nothing can come but a frame that the window holds back for
+            // its pace: its bindings run now, before the caller gives up.
+            const f = app.platform.vtable.framesNow orelse return false;
+            f(app.platform.ptr);
+            if (try app.passAll()) app.hub.scripts +%= 1;
+            return app.hub.scripts != scripts;
+        }
         timeout = app.captureTimeout(timeout);
         app.platform.wait(timeout);
         app.captureIdle();
-        return app.passAll();
+        if (try app.passAll()) app.hub.scripts +%= 1;
+        return app.hub.scripts != scripts;
     }
 
     /// One pass of this app, then of the other apps of the hub: Tk has one
@@ -2885,7 +3377,6 @@ pub const App = struct {
     /// loop of the parent runs the pass of each child (ztk#2449).
     pub fn passCharged(app: *App) ztcl.Error!bool {
         if (app.hub.apps.items.len <= 1) return app.pass();
-        const childapp = @import("childapp.zig");
         const prev = childapp.chargeTo(app.it);
         defer childapp.restore(app.it, prev);
         return app.pass();
@@ -3053,6 +3544,10 @@ pub const App = struct {
     /// form invalid, so the parser starts again after the wait.
     pub fn runScript(app: *App, text: []const u8) ztcl.Error!void {
         const it = app.it;
+        // As `Interp.evalTop`: the forms of a number and of a list in the
+        // release of the interpreter, for the parse too. Tcl 9.1 reads 010 as ten.
+        ztcl.value.octal_zero = !it.tcl9();
+        ztcl.value.list_join_halves = it.tcl == .v8_6;
         var pos: usize = 0;
         var line: u32 = 1;
         while (true) {
@@ -3075,7 +3570,7 @@ pub const App = struct {
             var again = false;
             for (s.cmds, 0..) |*c, i| {
                 var one: ztcl.interp.Script = .{ .cmds = s.cmds[i .. i + 1] };
-                app.script_top = true;
+                app.script_top = &one;
                 // The collector runs only inside a scan range, as in
                 // `Interp.evalTop` of the ztcl runner (ztk#1462). The range
                 // holds this frame, so `src` and `s` stay live. It ends
@@ -3083,7 +3578,7 @@ pub const App = struct {
                 it.enterHost();
                 const done = evalTopCommand(it, &one);
                 it.leaveHost();
-                app.script_top = false;
+                app.script_top = null;
                 if (try done) return;
                 if (app.loop.parked != null) {
                     const end = @intFromPtr(c.text.ptr) + c.text.len - @intFromPtr(src.ptr);
@@ -3125,6 +3620,7 @@ pub const App = struct {
     pub fn callback(app: *App, script: []const u8) void {
         const it = app.it;
         if (@import("childapp.zig").deleted(it)) return;
+        app.hub.scripts +%= 1;
         const saved_frame = it.frame;
         const saved_ns = it.ns;
         const saved_result = it.result;
@@ -3152,6 +3648,7 @@ pub const App = struct {
             const all = if (tail.len == 0) text else std.fmt.allocPrint(it.alloc(), "{s} {s}", .{ text, tail }) catch return;
             return app.callback(all);
         }
+        app.hub.scripts +%= 1;
         const saved_frame = it.frame;
         const saved_ns = it.ns;
         const saved_result = it.result;
@@ -3232,36 +3729,53 @@ pub const App = struct {
     fn reportWaiting(ctx: ?*anyopaque) void {
         const app: *App = @ptrCast(@alignCast(ctx.?));
         const it = app.it;
-        // The handler can queue more errors: they get an idle call of their own.
-        var list = app.bg_queue;
-        app.bg_queue = .empty;
         const saved_result = it.result;
         app.enter();
         defer {
             it.result = saved_result;
             app.leave();
-            for (list.items) |e| e.free(app.gpa);
-            list.deinit(app.gpa);
         }
-        // A `break` of the handler drops the errors that wait now, and not
-        // a later one: a script can run only `update idletasks`, and no
-        // `doOneEvent` clears `bg_drop` then.
-        app.bg_drop = false;
-        defer app.bg_drop = false;
-        for (list.items) |e| {
-            if (app.bg_drop or @import("childapp.zig").deleted(it)) return;
-            const a = it.alloc();
-            const msg = a.dupe(u8, e.msg) catch return;
-            const opts = a.dupe(u8, e.opts) catch return;
-            const info = a.dupe(u8, e.info) catch return;
-            const code = a.dupe(u8, e.code) catch return;
-            // A handler of `interp bgerror` gets them in the options only.
-            if (it.bg_handler == null) {
-                it.setVar("::errorInfo", .{ .str = info }) catch {};
-                it.setVar("::errorCode", .{ .str = code }) catch {};
-            }
-            app.callBackground(.{ .str = msg }, .{ .str = opts });
+        // The error stays in the list while its handler runs, so an error
+        // of an event loop in the handler joins the list, and no idle call
+        // enters the handler again. Tcl does the same (ztk#2514).
+        while (app.bg_queue.items.len > 0) {
+            const drop = app.reportFirst() catch false;
+            app.bg_queue.orderedRemove(0).free(app.gpa);
+            // A `break` of the handler drops the errors that wait now, and
+            // not a later one.
+            if (!drop) continue;
+            for (app.bg_queue.items) |e| e.free(app.gpa);
+            app.bg_queue.clearRetainingCapacity();
         }
+    }
+
+    /// Reports the first error of the list. Gives true when the handler
+    /// gave `break`.
+    fn reportFirst(app: *App) !bool {
+        const it = app.it;
+        const e = app.bg_queue.items[0];
+        const a = it.alloc();
+        if (@import("childapp.zig").deleted(it)) {
+            // The handler deleted its own interpreter: Tcl calls it for
+            // each error that waits, and writes the error of each call.
+            const handler = it.bg_handler orelse return false;
+            const prefix = it.list(.{ .str = handler }) catch return false;
+            const call = try std.mem.concat(a, ztcl.Value, &.{ prefix, &.{ .{ .str = e.msg }, .{ .str = e.opts } } });
+            const text = try it.str(try ztcl.value.newList(a, call));
+            const cut = text.len > 150;
+            app.handlerError(try std.fmt.allocPrint(a, "attempt to call eval in deleted interpreter\n    while executing\n\"{s}{s}\"", .{ if (cut) text[0..150] else text, if (cut) "..." else "" }));
+            return false;
+        }
+        const msg = try a.dupe(u8, e.msg);
+        const opts = try a.dupe(u8, e.opts);
+        const info = try a.dupe(u8, e.info);
+        const code = try a.dupe(u8, e.code);
+        // A handler of `interp bgerror` gets them in the options only.
+        if (it.bg_handler == null) {
+            it.setVar("::errorInfo", .{ .str = info }) catch {};
+            it.setVar("::errorCode", .{ .str = code }) catch {};
+        }
+        return app.callBackground(.{ .str = msg }, .{ .str = opts });
     }
 
     fn finishedBackgroundError(app: *App, e: ztcl.Error) void {
@@ -3271,7 +3785,7 @@ pub const App = struct {
     /// Calls the handler of a finished error: `interp bgerror`, `bgerror`,
     /// or the trace on the error output.
     fn reportBackground(app: *App) void {
-        app.callBackground(app.it.result, errorOptions(app.it) catch return);
+        _ = app.callBackground(app.it.result, errorOptions(app.it) catch return);
     }
 
     /// The options of the last error, in the order of `Caught.options` of ztcl.
@@ -3286,17 +3800,25 @@ pub const App = struct {
         });
     }
 
-    fn callBackground(app: *App, msg: ztcl.Value, opts: ztcl.Value) void {
+    /// Writes the trace of an error of a handler of `interp bgerror`.
+    fn handlerError(app: *App, info: []const u8) void {
+        app.writeError("error in background error handler:\n");
+        app.writeError(info);
+        app.writeError("\n");
+    }
+
+    /// Calls the handler. Gives true when it gave `break`, which drops the
+    /// other errors.
+    fn callBackground(app: *App, msg: ztcl.Value, opts: ztcl.Value) bool {
         const it = app.it;
-        if (app.bg_drop) return;
         if (it.bg_handler) |handler| {
             const a = it.alloc();
-            const prefix = it.list(.{ .str = handler }) catch return;
+            const prefix = it.list(.{ .str = handler }) catch return false;
             var words: std.ArrayListUnmanaged(ztcl.Value) = .empty;
-            words.ensureTotalCapacity(a, prefix.len + 2) catch return;
-            words.appendSlice(a, prefix) catch return;
-            words.append(a, msg) catch return;
-            words.append(a, opts) catch return;
+            words.ensureTotalCapacity(a, prefix.len + 2) catch return false;
+            words.appendSlice(a, prefix) catch return false;
+            words.append(a, msg) catch return false;
+            words.append(a, opts) catch return false;
             const saved_frame = it.frame;
             const saved_ns = it.ns;
             it.frame = &it.global;
@@ -3305,33 +3827,28 @@ pub const App = struct {
                 it.frame = saved_frame;
                 it.ns = saved_ns;
             }
-            if (it.callWords(words.items)) |_| return else |err| {
-                if (@import("childapp.zig").deleted(it)) return;
-                // A `break` of the handler drops the error and the others
-                // of this pass.
-                if (err == error.TclBreak) app.bg_drop = true;
-                if (err != error.TclError) return;
-                it.finishError() catch return;
-                const text = it.str(it.result) catch return;
-                app.writeError(text);
-                app.writeError("\n");
+            if (it.callWords(words.items)) |_| return false else |err| {
+                if (@import("childapp.zig").deleted(it)) return false;
+                if (err != error.TclError) return err == error.TclBreak;
+                it.finishError() catch return false;
+                app.handlerError(it.str(it.last_info) catch return false);
+                return false;
             }
-            return;
         }
         // The default `bgerror` of ztk writes the trace, as the lines
         // below do, so only a command of the script, or the `tkerror` of
         // the script that the default calls, gets a call.
         if (it.findCommand("bgerror")) |c| if (!(c.impl == .native and c.impl.native == &cmdBgerror) or it.findCommand("tkerror") != null) {
-            if (it.callWords(&.{ .{ .str = "bgerror" }, msg })) |_| return else |err| {
-                if (err == error.TclBreak) app.bg_drop = true;
-                if (err != error.TclError) return;
+            if (it.callWords(&.{ .{ .str = "bgerror" }, msg })) |_| return false else |err| {
+                if (err != error.TclError) return err == error.TclBreak;
             }
-            it.finishError() catch return;
+            it.finishError() catch return false;
         };
         const info = it.getVarPlain("::errorInfo") catch it.result;
-        const text = it.str(info) catch return;
+        const text = it.str(info) catch return false;
         app.writeError(text);
         app.writeError("\n");
+        return false;
     }
 
     /// `bgerror message`: the default command of Tk for an error in an

@@ -34,7 +34,7 @@ const Damage = renderer.Damage;
 const Rect = renderer.Rect;
 
 /// The least count of pixels of a draw or a copy in bands on several threads.
-pub const band_pixels = 256 * 1024;
+const band_pixels = cpu.band_pixels;
 
 pub const Back = struct {
     image: ?Image = null,
@@ -318,12 +318,7 @@ fn area(r: Rect) u64 {
     return @as(u64, @intCast(@max(r[2] - r[0], 0))) * @as(u64, @intCast(@max(r[3] - r[1], 0)));
 }
 
-/// The count of threads of a large CPU draw: the count of CPUs, at most `cpu.max_bands`.
-pub fn cpuThreads() u32 {
-    if (comptime @import("builtin").single_threaded) return 1;
-    const n = std.Thread.getCpuCount() catch 1;
-    return @intCast(@min(n, cpu.max_bands));
-}
+const cpuThreads = cpu.cpuThreads;
 
 /// As `copyRect`, with the rows of R split into bands, one thread for
 /// each band. The caller's thread copies the first band, and a thread
@@ -454,6 +449,12 @@ test "cpuframe: frames of random changes equal a full draw of each scene" {
         try std.testing.expectEqualSlices(u8, want, back.image.?.pixels);
         _ = back.copy(buf, &seq, true);
         try std.testing.expectEqualSlices(u8, want, buf);
+        // A frame with no window draws in the same bands (#2385).
+        var out: cpu.Image = .{ .width = w, .height = h, .pixels = buf };
+        @memset(buf, 7);
+        cpu.render(&s, null, &out);
+        try std.testing.expectEqualSlices(u8, want, buf);
+        seq = 0;
     }
 }
 

@@ -9,6 +9,13 @@
 //! gives no node, and its children hang on the nearest node above. A
 //! toplevel inside the window has its own window and its own list.
 //!
+//! A menu that ztk draws is no widget of the layout, so `menus` adds it
+//! after the widgets: the menu bar of the window, and the posted menu.
+//! Each entry is a node with its own id (`lineId`), and the lines of an
+//! open cascade hang on the entry that opened it. While a line is active,
+//! it has the focus in place of the widget, as the keys go to the menu.
+//! The menus of the system need no node here.
+//!
 //! The name of a node is the name of `tk accessible`, the text of the
 //! option `-text` or of the text variable, or the `-label` of a scale. A
 //! widget with none takes the text of the label to its left on its row,
@@ -27,15 +34,26 @@
 //! 32 too, which `ztk::announce` with no argument gives, so a script and
 //! a headless test see what was said.
 //!
-//! The web build has the same data as JSON (`web.zig`). The Win32
+//! A `Detail` has what a screen reader reads past the role and the name
+//! (ztk#1224): the value, the range, the states, and the items that a
+//! widget draws itself, such as the rows of a listbox, the tabs of a
+//! notebook, and the rows of a tree. An item is no widget, so `collect`
+//! gives no node for it. The hook `access` of the class fills the
+//! `Detail`. A widget with many items gives only the ones in view and the
+//! active one, each with its place in the full set.
+//!
+//! The web build has the same data as JSON (`a11y_json.zig`). The Win32
 //! backend gives the list to UI Automation (`platform/winuia.zig`).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
 const options = @import("options.zig");
+const geom = @import("base/geom.zig");
 const plat = @import("platform/platform.zig");
 const Widget = @import("widget.zig").Widget;
+const menu = @import("widgets/menu.zig");
+const drawn = @import("widgets/menudraw.zig");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 
@@ -116,9 +134,104 @@ fn checkTree(app: *App, w: *Widget, win: *plat.Window) !void {
     for (w.children.items) |c| if (!c.isToplevel()) try checkTree(app, c, win);
 }
 
+/// The value of a check box: on, off, or neither.
+pub const Checked = enum { false, true, mixed };
+
+/// The text of an entry or of a text widget. The offsets count
+/// characters from the start of `text`.
+pub const Text = struct {
+    text: []const u8,
+    caret: usize = 0,
+    /// The selection is [first, last), or equal for none.
+    first: usize = 0,
+    last: usize = 0,
+    /// The characters of the widget before `text`: a long text widget
+    /// gives a part of its text.
+    from: u64 = 0,
+};
+
+/// A part of a widget that a user reads and selects, such as a row.
+pub const Item = struct {
+    /// The key of the item in its widget: it stays the same while the
+    /// item lives, as far as the widget has such a key.
+    key: []const u8,
+    /// `option`, `tab`, `treeitem`, `menuitem`, `menuitemcheckbox`,
+    /// `menuitemradio`, or `separator`: the roles of WAI-ARIA.
+    role: []const u8,
+    name: []const u8 = "",
+    /// In the coordinates of the widget.
+    rect: geom.Rect = .{},
+    /// Null for an item that no user selects.
+    selected: ?bool = null,
+    checked: ?bool = null,
+    /// Null for an item with nothing to open.
+    expanded: ?bool = null,
+    disabled: bool = false,
+    /// The item opens a menu.
+    popup: bool = false,
+    /// The level in a tree, from 1, or 0.
+    level: u32 = 0,
+    /// The place among the items of the same parent, from 1, and the
+    /// count of them, or 0.
+    pos: usize = 0,
+    size: usize = 0,
+    /// The key of the shortcut, as the menu shows it.
+    keys: []const u8 = "",
+};
+
+pub const Detail = struct {
+    text: ?Text = null,
+    /// The number of a slider, a spin button, a scroll bar, or a progress
+    /// bar, and its range. A bar with no known end has no `now`.
+    now: ?f64 = null,
+    min: ?f64 = null,
+    max: ?f64 = null,
+    checked: ?Checked = null,
+    readonly: bool = false,
+    password: bool = false,
+    /// Null for a widget with nothing to open.
+    expanded: ?bool = null,
+    /// `menu` or `listbox`: what the widget opens.
+    popup: []const u8 = "",
+    multiselect: bool = false,
+    vertical: ?bool = null,
+    /// The path of the widget that a scroll bar scrolls.
+    controls: []const u8 = "",
+    placeholder: []const u8 = "",
+    items: std.ArrayList(Item) = .empty,
+    /// The index in `items` of the item that the keys move, or null.
+    active: ?usize = null,
+};
+
+/// The detail of `w`, in memory of `a`.
+pub fn detailOf(w: *Widget, a: std.mem.Allocator) !Detail {
+    var d: Detail = .{};
+    if (w.class.access) |f| try f(w, a, &d);
+    return d;
+}
+
+/// The option `-orient` of `w` is `vertical`, or null with no such option.
+pub fn isVertical(w: *const Widget) ?bool {
+    for (w.class.specs, w.opts) |sp, slot| {
+        if (std.mem.eql(u8, sp.name, "-orient")) return std.mem.startsWith(u8, if (slot.set) slot.text else sp.default, "v");
+    }
+    return null;
+}
+
 /// The id of a widget: a hash of its path.
 pub fn idOf(path: []const u8) u64 {
     return std.hash.Wyhash.hash(0, path);
+}
+
+/// The id of the widget `w` in its window. A guest shares the window of its
+/// host, and both have a widget `.`, so an id of a guest has its number too.
+pub fn idFor(w: *const Widget) u64 {
+    return idOf(w.path) ^ salt(w);
+}
+
+fn salt(w: *const Widget) u64 {
+    const g = &(w.app.guest orelse return 0);
+    return @as(u64, g.owner) *% 0x9e37_79b9_7f4a_7c15;
 }
 
 /// The name of a widget for a screen reader: the name of `tk accessible`,
@@ -133,6 +246,16 @@ pub fn nameOf(w: *Widget) []const u8 {
     return "";
 }
 
+/// The description of `w`: the text of `ztk::accessible -description`,
+/// else the text of a `-summary` option, as a chart has.
+pub fn descriptionOf(w: *Widget) []const u8 {
+    if (w.a11y) |t| if (t.get(.description).len > 0) return t.get(.description);
+    for (w.class.specs, w.opts) |sp, slot| {
+        if (std.mem.eql(u8, sp.name, "-summary")) return slot.text;
+    }
+    return "";
+}
+
 fn ownName(w: *Widget) []const u8 {
     if (w.a11y) |t| if (t.get(.name).len > 0) return t.get(.name);
     for (w.class.specs, w.opts) |sp, slot| {
@@ -141,6 +264,10 @@ fn ownName(w: *Widget) []const u8 {
     for (w.class.specs, w.opts) |sp, slot| {
         if (std.mem.eql(u8, sp.name, "-label")) return slot.text;
     }
+    // A chart takes its name from its title.
+    if (std.mem.eql(u8, w.class.role, "image")) for (w.class.specs, w.opts) |sp, slot| {
+        if (std.mem.eql(u8, sp.name, "-title")) return slot.text;
+    };
     return "";
 }
 
@@ -176,21 +303,255 @@ fn nearLabel(w: *Widget) ?*Widget {
     return left orelse above;
 }
 
+/// The labels of one parent, for the names of all its children: with the
+/// scan of `nearLabel` for each child, a form with 2,000 fields compares
+/// each field with each widget. The labels are in two orders, so a search
+/// starts at the row of the widget. `near` gives the label of `nearLabel`.
+const Labels = struct {
+    const Label = struct { w: *Widget, order: u32, mid: i32, bottom: i32 };
+    rows: []Label = &.{},
+    bottoms: []Label = &.{},
+
+    fn init(gpa: std.mem.Allocator, p: *Widget) !Labels {
+        var list: std.ArrayListUnmanaged(Label) = .empty;
+        defer list.deinit(gpa);
+        for (p.children.items, 0..) |c, i| {
+            if (!c.mapped or !std.mem.eql(u8, c.class.role, "label") or ownName(c).len == 0) continue;
+            const r = c.geom;
+            try list.append(gpa, .{ .w = c, .order = @intCast(i), .mid = r.y + @divTrunc(r.h, 2), .bottom = r.y + r.h });
+        }
+        const rows = try gpa.dupe(Label, list.items);
+        errdefer gpa.free(rows);
+        const bottoms = try gpa.dupe(Label, list.items);
+        std.mem.sort(Label, rows, {}, struct {
+            fn less(_: void, a: Label, b: Label) bool {
+                return a.mid < b.mid;
+            }
+        }.less);
+        std.mem.sort(Label, bottoms, {}, struct {
+            fn less(_: void, a: Label, b: Label) bool {
+                return a.bottom < b.bottom;
+            }
+        }.less);
+        return .{ .rows = rows, .bottoms = bottoms };
+    }
+
+    fn deinit(l: Labels, gpa: std.mem.Allocator) void {
+        gpa.free(l.rows);
+        gpa.free(l.bottoms);
+    }
+
+    /// The first place in `list` whose `field` is `v` or more.
+    fn from(list: []const Label, comptime field: []const u8, v: i32) usize {
+        var a: usize = 0;
+        var z = list.len;
+        while (a < z) {
+            const m = a + (z - a) / 2;
+            if (@field(list[m], field) < v) a = m + 1 else z = m;
+        }
+        return a;
+    }
+
+    fn near(l: Labels, w: *Widget) ?*Widget {
+        const g = w.geom;
+        // The nearest one on the left in the row. Of two with the same
+        // gap, the first of the parent.
+        var best: ?Label = null;
+        var gap: i32 = 0;
+        for (l.rows[from(l.rows, "mid", g.y)..]) |c| {
+            if (c.mid >= g.y + g.h) break;
+            const d = g.x - (c.w.geom.x + c.w.geom.w);
+            if (c.w == w or d < 0) continue;
+            if (best == null or d < gap or (d == gap and c.order < best.?.order)) {
+                best = c;
+                gap = d;
+            }
+        }
+        if (best) |c| return c.w;
+        // The lowest one above it that overlaps it across.
+        var i = from(l.bottoms, "bottom", g.y +| 1);
+        while (i > 0) {
+            i -= 1;
+            const c = l.bottoms[i];
+            if (best) |x| if (c.bottom < x.bottom) break;
+            const r = c.w.geom;
+            if (c.w == w or r.x >= g.x + g.w or r.x + r.w <= g.x) continue;
+            if (best == null or c.order < best.?.order) best = c;
+        }
+        return if (best) |c| c.w else null;
+    }
+};
+
+/// The name of `w`, as `nameOf` gives it. `labels` has the labels of its
+/// parent after the first widget that needs one.
+fn nameIn(gpa: std.mem.Allocator, w: *Widget, labels: *?Labels) ![]const u8 {
+    const own = ownName(w);
+    if (own.len > 0 or std.mem.eql(u8, w.class.role, "label") or std.mem.eql(u8, w.class.role, "group")) return own;
+    const p = w.parent orelse return "";
+    if (labels.* == null) labels.* = try .init(gpa, p);
+    return if (labels.*.?.near(w)) |l| ownName(l) else "";
+}
+
 /// Adds the nodes of the window of `root` to `out`: `root` is "." or a
 /// toplevel.
 pub fn collect(gpa: std.mem.Allocator, root: *Widget, out: *std.ArrayListUnmanaged(Node)) !void {
-    try out.append(gpa, .{
+    try out.append(gpa, windowNode(root));
+    try walkChildren(gpa, root, 0, 0, 0, out);
+    try menus(gpa, root, 0, 0, 0, out);
+}
+
+/// Adds the nodes of the guest in the container `c`, whose corner is at
+/// `x`, `y` of the window.
+fn guestNodes(gpa: std.mem.Allocator, c: *Widget, x: i32, y: i32, me: u32, out: *std.ArrayListUnmanaged(Node)) !void {
+    const root = (@import("guest.zig").in(c) orelse return).root orelse return;
+    const first = out.items.len;
+    try walkChildren(gpa, root, x, y, me, out);
+    try menus(gpa, root, x, y, me, out);
+    // The focus is on the widget inside, not on the container too.
+    for (out.items[first..]) |n| if (n.focused) {
+        for (out.items[0..first]) |*w| w.focused = false;
+        break;
+    };
+}
+
+/// The node of the window of `root` alone.
+pub fn windowNode(root: *Widget) Node {
+    return .{
         .id = idOf(root.path),
         .role = "window",
         .name = "",
         .rect = .{ .x = 0, .y = 0, .w = root.geom.w, .h = root.geom.h },
         .parent = null,
         .focused = root.state.focus,
-    });
-    for (root.children.items) |c| try walk(gpa, c, 0, 0, 0, out);
+        .dialog = isDialog(root),
+        .hidden = root.app.wmOf(root).withdrawn,
+    };
 }
 
-fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: *std.ArrayListUnmanaged(Node)) !void {
+/// True for a toplevel that is a dialog: its class is `Dialog`, as the
+/// dialogs of Tk have it, or `wm transient` gave it a master. EWMH says
+/// that a transient window with no type is a dialog.
+fn isDialog(root: *Widget) bool {
+    if (std.mem.eql(u8, root.tk_class, "Dialog")) return true;
+    return root.app.wmOf(root).prop("transient").len > 0;
+}
+
+/// Adds the drawn menu bar of the window of `root` and its posted menu.
+fn menus(gpa: std.mem.Allocator, root: *Widget, x: i32, y: i32, parent: u32, out: *std.ArrayListUnmanaged(Node)) !void {
+    const widgets = out.items.len;
+    var list: [2]*Widget = undefined;
+    for (firstMenus(root, &list)) |m| {
+        const me: u32 = @intCast(out.items.len);
+        try out.append(gpa, .{
+            .id = idFor(m),
+            .role = if (menu.data(m).is_bar) "menu bar" else "popup menu",
+            .name = getText(m, .name),
+            .description = getText(m, .description),
+            .rect = drawn.rect(m).translate(x, y),
+            .parent = parent,
+        });
+        const from = out.items.len;
+        try lines(gpa, m, me, 1, out);
+        for (out.items[from..]) |*n| n.rect = n.rect.translate(x, y);
+    }
+    for (out.items[widgets..]) |n| {
+        if (!n.focused) continue;
+        for (out.items[0..widgets]) |*w| w.focused = false;
+        break;
+    }
+}
+
+/// The menu bar of the window of `root`, and the first posted menu there.
+fn firstMenus(root: *Widget, list: *[2]*Widget) []*Widget {
+    var n: usize = 0;
+    if (drawn.barOf(root)) |bar| {
+        list[n] = bar;
+        n += 1;
+    }
+    if (root.app.menu_root) |m| if (m.live() and !menu.data(m).is_bar and drawn.shownTop(m) == root) {
+        list[n] = m;
+        n += 1;
+    };
+    return list[0..n];
+}
+
+/// Adds the entries of the menu `m`, and below an entry its open cascade.
+fn lines(gpa: std.mem.Allocator, m: *Widget, parent: u32, depth: u32, out: *std.ArrayListUnmanaged(Node)) !void {
+    const d = menu.data(m);
+    const sub = drawn.cascadeOf(m);
+    const box = drawn.rect(m);
+    const sizes = menu.metrics(m);
+    var y = box.y + sizes.pad;
+    for (d.entries.items, 0..) |*en, i| {
+        const h = menu.rowHeight(sizes, en.kind);
+        defer y += h;
+        if (en.kind == .tearoff) continue;
+        const me: u32 = @intCast(out.items.len);
+        try out.append(gpa, .{
+            .id = lineId(m, en),
+            .role = switch (en.kind) {
+                .cascade => "menu",
+                .checkbutton => "check menu item",
+                .radiobutton => "radio menu item",
+                .separator, .tearoff => "separator",
+                .command => "menu item",
+            },
+            .name = if (en.kind == .separator) "" else en.get(.label),
+            .description = if (en.kind == .separator) "" else en.get(.accelerator),
+            .rect = if (d.is_bar) drawn.barEntryRect(m, @intCast(i)) else .{ .x = box.x, .y = y, .w = box.w, .h = h },
+            .parent = parent,
+            .disabled = en.kind != .separator and !en.usable(),
+            .selected = menu.selected(m, en),
+            .focused = d.posted and i == d.active and (sub == null or menu.data(sub.?).active < 0),
+        });
+        if (sub) |s| if (i == d.cascade and depth < drawn.max_depth) try lines(gpa, s, me, depth + 1, out);
+    }
+}
+
+/// The id of an entry of a menu: a hash of the path of the menu with the
+/// key of the entry, which stays the same while the entry lives.
+pub fn lineId(m: *const Widget, en: *const menu.Entry) u64 {
+    return std.hash.Wyhash.hash(en.key, m.path) ^ salt(m);
+}
+
+/// The menu and the index of an entry that a reader sees.
+pub const Line = struct { menu: *Widget, index: i64 };
+
+/// The entry with the id `id` in the drawn menus of the window of `root`,
+/// and in those of its guests.
+pub fn findLine(root: *Widget, id: u64) ?Line {
+    if (lineIn(root, id)) |l| return l;
+    for (root.app.hub.apps.items) |a| {
+        const c = @import("guest.zig").containerOf(a) orelse continue;
+        if (c.toplevel() != root) continue;
+        if (findLine(a.root.?, id)) |l| return l;
+    }
+    return null;
+}
+
+fn lineIn(root: *Widget, id: u64) ?Line {
+    var list: [2]*Widget = undefined;
+    for (firstMenus(root, &list)) |first| {
+        var m: ?*Widget = first;
+        var depth: u32 = 0;
+        while (m) |x| : (m = drawn.cascadeOf(x)) {
+            if (depth == drawn.max_depth) break;
+            depth += 1;
+            for (menu.data(x).entries.items, 0..) |*en, i| {
+                if (lineId(x, en) == id) return .{ .menu = x, .index = @intCast(i) };
+            }
+        }
+    }
+    return null;
+}
+
+fn walkChildren(gpa: std.mem.Allocator, w: *Widget, x: i32, y: i32, me: u32, out: *std.ArrayListUnmanaged(Node)) error{OutOfMemory}!void {
+    var labels: ?Labels = null;
+    defer if (labels) |l| l.deinit(gpa);
+    for (w.children.items) |c| try walk(gpa, c, x, y, me, &labels, out);
+}
+
+fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, labels: *?Labels, out: *std.ArrayListUnmanaged(Node)) !void {
     if (!w.mapped or w.isToplevel()) return;
     const x = ox + w.geom.x;
     const y = oy + w.geom.y;
@@ -198,27 +559,103 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: 
     if (w.class.role.len > 0) {
         me = @intCast(out.items.len);
         try out.append(gpa, .{
-            .id = idOf(w.path),
-            .role = if (getText(w, .role).len > 0) getText(w, .role) else w.class.role,
-            .name = nameOf(w),
+            .id = idFor(w),
+            .role = roleOf(w),
+            .name = try nameIn(gpa, w, labels),
+            .description = descriptionOf(w),
             .rect = .{ .x = x, .y = y, .w = w.geom.w, .h = w.geom.h },
             .parent = parent,
             .disabled = w.state.disabled,
             .selected = w.state.selected,
             .focused = w.state.focus,
             .live = liveOf(w),
+            .range = rangeOf(w),
+            .text = fieldOf(w),
         });
     }
-    for (w.children.items) |c| try walk(gpa, c, x, y, me, out);
+    try walkChildren(gpa, w, x, y, me, out);
+    try guestNodes(gpa, w, x, y, me, out);
+}
+
+/// The kind of the text of an entry, a combobox, a spinbox, or a text.
+fn fieldOf(w: *const Widget) ?plat.AccessField {
+    if (std.mem.eql(u8, w.class.role, "text area")) return .{ .read_only = @import("widgets/text.zig").disabled(w) };
+    if (!@import("widgets/entry.zig").isEntry(w)) return null;
+    return .{ .read_only = w.state.disabled or w.state.readonly, .password = @import("a11ytext.zig").isPassword(w) };
+}
+
+/// The number of a scale, of a progress bar in the determinate mode, or
+/// of a spinbox. A spinbox with words (`-values`) has the place of its
+/// word in the list, and one with another text has no number.
+pub fn rangeOf(w: *Widget) ?plat.AccessRange {
+    const role = w.class.role;
+    if (std.mem.eql(u8, role, "slider")) {
+        const a = number(w, "-from");
+        const z = number(w, "-to");
+        return .{ .now = @import("widgets/scale.zig").valueOf(w), .min = @min(a, z), .max = @max(a, z), .step = number(w, "-resolution") };
+    }
+    if (std.mem.eql(u8, role, "progress bar")) {
+        if (std.mem.eql(u8, options.get(w, "-mode").text, "indeterminate")) return null;
+        return .{ .now = number(w, "-value"), .min = 0, .max = number(w, "-maximum") };
+    }
+    if (std.mem.eql(u8, role, "spin button")) {
+        const text = @import("widgets/entry.zig").dataOf(w).edit.text();
+        const words = options.get(w, "-values").text;
+        if (words.len > 0) {
+            const list = w.app.it.list(.{ .str = words }) catch return null;
+            for (list, 0..) |v, i| {
+                const s = w.app.it.str(v) catch return null;
+                if (std.mem.eql(u8, s, text)) return .{ .now = @floatFromInt(i), .min = 0, .max = @floatFromInt(list.len - 1), .step = 1 };
+            }
+            return null;
+        }
+        const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return null;
+        return .{ .now = v, .min = number(w, "-from"), .max = number(w, "-to"), .step = number(w, "-increment") };
+    }
+    return null;
+}
+
+/// The number of an option, or 0 for a widget without it.
+fn number(w: *const Widget, name: []const u8) f64 {
+    for (w.class.specs, w.opts) |sp, slot| if (std.mem.eql(u8, sp.name, name)) return switch (slot.value) {
+        .double => |v| v,
+        .int => |v| @floatFromInt(v),
+        else => std.fmt.parseFloat(f64, if (slot.text.len > 0) slot.text else sp.default) catch 0,
+    };
+    return 0;
+}
+
+/// The role of a widget: the one of `ztk::accessible`, else of its class.
+pub fn roleOf(w: *const Widget) []const u8 {
+    const own = getText(w, .role);
+    return if (own.len > 0) own else w.class.role;
+}
+
+/// True for a role with a press: a button, a check box, or a radio button.
+pub fn pressable(role: []const u8) bool {
+    for ([_][]const u8{ "button", "check box", "radio button", "switch" }) |r| if (std.mem.eql(u8, r, role)) return true;
+    return false;
+}
+
+/// The path of the widget of the node `id` in the window of `root`. A line
+/// of a menu is no widget of its own: it has the path of its menu. "" with
+/// no such node.
+pub fn pathOf(root: *Widget, id: u64) []const u8 {
+    if (find(root, id)) |w| return w.path;
+    if (findLine(root, id)) |l| return l.menu.path;
+    var list: [2]*Widget = undefined;
+    for (firstMenus(root, &list)) |m| if (idOf(m.path) == id) return m.path;
+    return "";
 }
 
 /// The mapped widget with the id `id` in the window of `root`, or null.
 pub fn find(root: *Widget, id: u64) ?*Widget {
-    if (idOf(root.path) == id) return root;
+    if (idFor(root) == id) return root;
     for (root.children.items) |c| {
         if (!c.mapped or c.isToplevel()) continue;
         if (find(c, id)) |w| return w;
     }
+    if (@import("guest.zig").in(root)) |g| if (g.root) |r| return find(r, id);
     return null;
 }
 
@@ -273,6 +710,7 @@ pub fn setOne(w: *Widget, k: Texts.Key, v: []const u8) !void {
     const old = t.text.get(k);
     if (old.len > 0) gpa.free(old);
     t.text.set(k, copy);
+    if (w.app.winOf(w.toplevel())) |win| w.app.platform.accessChanged(win);
     // A widget that becomes a live region says its next change, not the
     // text that it shows now.
     if (!was_live and liveOf(w) != .off) {
@@ -298,13 +736,15 @@ pub fn cmdAccessible(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.inter
     const w = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     if (argv.len == 2) {
         const role = if (getText(w, .role).len > 0) getText(w, .role) else w.class.role;
+        // Copies: the widget frees its text when a new one comes.
+        const gpa = it.alloc();
         const words = [_]ztcl.Value{
-            .{ .str = "-name" },        .{ .str = getText(w, .name) },
-            .{ .str = "-description" }, .{ .str = getText(w, .description) },
-            .{ .str = "-role" },        .{ .str = role },
+            .{ .str = "-name" },        .{ .str = try gpa.dupe(u8, getText(w, .name)) },
+            .{ .str = "-description" }, .{ .str = try gpa.dupe(u8, getText(w, .description)) },
+            .{ .str = "-role" },        .{ .str = try gpa.dupe(u8, role) },
             .{ .str = "-live" },        .{ .str = @tagName(liveOf(w)) },
         };
-        return ztcl.value.wrapList(it.alloc(), try it.alloc().dupe(ztcl.Value, &words));
+        return ztcl.value.wrapList(gpa, try gpa.dupe(ztcl.Value, &words));
     }
     // Each option is checked before any is set.
     var i: usize = 2;
@@ -366,8 +806,9 @@ pub fn cmdAnnounce(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.
 /// `ztk::accessible`, so a script for Tk 9.1 runs unchanged.
 ///
 /// - `set_acc_KEY PATH VALUE` and `get_acc_KEY PATH`, with KEY one of
-///   role, name, description, value, state, action, or help. The name
-///   and the role go to the screen reader; the others are kept for get.
+///   role, name, description, value, state, action, or help. The name,
+///   the description, and the role go to the screen reader, and on the
+///   web the value and the help too; the others are kept for get.
 /// - `add_acc_object PATH`, `emit_selection_change PATH`, and
 ///   `emit_focus_change PATH`: the tree of ztk follows the widgets on each
 ///   frame, so these check the path and do nothing more.

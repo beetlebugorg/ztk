@@ -133,6 +133,13 @@ pub fn boxOf(app: *App, kind: Kind) ?geom.Rect {
     return .{ .x = p.win.pos.x + p.spec.margin.left, .y = p.win.pos.y + p.spec.margin.top, .w = p.spec.size.w, .h = p.spec.size.h };
 }
 
+/// `boxOf`, or null when the popover is still the one of another anchor.
+pub fn boxAt(app: *App, kind: Kind, top: *const Widget, anchor: geom.Rect) ?geom.Rect {
+    const p = slot(app, kind).* orelse return null;
+    if (p.spec.top != top or !std.meta.eql(p.spec.anchor, anchor)) return null;
+    return boxOf(app, kind);
+}
+
 /// Destroys the popovers of the toplevel `top`, before its window goes away.
 pub fn dropFor(app: *App, top: *const Widget) void {
     for (&app.popovers.items) |*s| if (s.*) |*p| if (p.spec.top == top) {
@@ -188,6 +195,7 @@ fn paintPop(app: *App, p: *Pop) !void {
         if (!app.atlas.paintAgain()) break;
     }
     try app.atlas.takePatchesFor(app.gpa, &fr.patches, &p.atlas_seen);
+    try app.atlas.ext.keepShown(app.gpa, &fr.patches, fr.scene.quads.items);
     if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, win, fr.scene.backdrops.items);
     p.render.submit();
     p.painted = true;
@@ -238,6 +246,11 @@ fn retarget(ev: event.Event, win: *Window, o: geom.Point) event.Event {
             m.x += ox;
             m.y += oy;
         },
+        .touch => |*m| {
+            m.window = win;
+            m.x += ox;
+            m.y += oy;
+        },
         .leave => |*m| m.window = win,
         .key => |*m| m.window = win,
         .preedit => |*m| m.window = win,
@@ -266,6 +279,11 @@ pub fn handleEvent(app: *App, ev: event.Event) bool {
                 if (!top.alive()) return true;
                 const tw = app.winOf(top) orelse return true;
                 @import("dispatch.zig").handleIn(app, retarget(ev, tw, p.win.pos), top);
+            },
+            .touch => {
+                if (!top.alive()) return true;
+                const tw = app.winOf(top) orelse return true;
+                app.finger(retarget(ev, tw, p.win.pos).touch, top);
             },
             else => {},
         }

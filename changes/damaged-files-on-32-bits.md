@@ -1,0 +1,1 @@
+- **Fix reads outside the memory for damaged pictures and fonts on 32 bits, also in the web build.** A length in a PNG or in a table of a font could wrap, so a small damaged file stopped the program. Such a file is now an error, or the font is read without the damaged part.

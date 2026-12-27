@@ -13,13 +13,17 @@
 //!   border is a stroke inside the rect: a rect inset by half its width.
 //! - A text is a `<text>` with the family, the size, the weight, and the
 //!   slant that the caller gives for its font.
+//! - A text along a path is a `<textPath>` that refers to a `<path>` in
+//!   `<defs>`.
 //! - An image is an `<image>` with the PNG of the photo as a data URI.
 //! - A paint with a linear or radial gradient refers to a
 //!   `linearGradient` or a `radialGradient` before its path, in the units
 //!   of the picture with the matrix of the gradient. A conic gradient has
 //!   no SVG form and is the color of the paint. A fill keeps its rule.
 //! - A push is a `<g>` with its transform, its opacity, and its clip (a
-//!   `<clipPath>` in `<defs>`), and its pop ends the `<g>`.
+//!   `<clipPath>` in `<defs>`), and its pop ends the `<g>`. A clip path of
+//!   the picture (`addClip`) is a `<clipPath>` too, inside the one around
+//!   it.
 //! - A picture inside the picture is a `<g>` with its transform, written
 //!   in place, to a depth of 8, as the renderers draw it.
 //!
@@ -84,6 +88,8 @@ const State = struct {
     clips: u32 = 0,
     /// The count of gradients, for their ids.
     grads: u32 = 0,
+    /// The count of paths of texts, for their ids.
+    lines: u32 = 0,
 
     fn picture(s: *State, pic: *const draw.Picture, depth: u32) Error!void {
         // The count of `<g>` of each open push: 2 with a clip.
@@ -98,9 +104,13 @@ const State = struct {
             },
             .rect => |r| try s.rect(r.r, r.style),
             .text => |t| try s.text(t.x, t.y, t.str, t.style),
+            .text_path => |t| try s.textPath(t),
             .image => |im| try s.image(im.name, im.r, im.style),
             .push => |st| {
-                try open.append(s.gpa, try s.group(st.transform, st.opacity, st.clip));
+                const cut = try s.clipPath(pic, st.clip_path);
+                if (cut) |id| try s.w.print("<g clip-path=\"url(#c{d})\">\n", .{id});
+                const n = try s.group(st.transform, st.opacity, st.clip);
+                try open.append(s.gpa, if (cut != null) n + 1 else n);
             },
             .pop => if (open.pop()) |n| try s.close(n),
             .picture => |p| {
@@ -120,6 +130,25 @@ const State = struct {
 
     fn close(s: *State, n: u8) Error!void {
         for (0..n) |_| try s.w.writeAll("</g>\n");
+    }
+
+    /// Writes the clip `k` of a picture (`Cmd.clip`) with the clips around
+    /// it, and gives its id. Null for no clip.
+    fn clipPath(s: *State, pic: *const draw.Picture, k: u32) Error!?u32 {
+        if (k == 0 or k > pic.clips.items.len) return null;
+        const c = pic.clips.items[k - 1];
+        const around = try s.clipPath(pic, c.parent);
+        const w = s.w;
+        s.clips += 1;
+        const id = s.clips;
+        try w.print("<defs><clipPath id=\"c{d}\"", .{id});
+        if (around) |a| try w.print(" clip-path=\"url(#c{d})\"", .{a});
+        try w.writeAll("><path d=\"");
+        try pathData(w, c.path.segs.items);
+        try w.writeByte('"');
+        if (c.rule == .evenodd) try w.writeAll(" clip-rule=\"evenodd\"");
+        try w.writeAll("/></clipPath></defs>\n");
+        return id;
     }
 
     /// Opens the groups of a state, and gives their count.
@@ -205,10 +234,12 @@ const State = struct {
 
     fn shape(s: *State, pic: *const draw.Picture, c: *const draw.Picture.Cmd) Error!void {
         const grad: ?u32 = if (c.paint.gradient) |gi| (if (gi < pic.gradients.items.len) try s.gradient(pic.gradients.items[gi]) else null) else null;
+        const cut = try s.clipPath(pic, c.clip);
         const w = s.w;
         try w.writeAll("<path d=\"");
         try pathData(w, c.path.segs.items);
         try w.writeByte('"');
+        if (cut) |id| try w.print(" clip-path=\"url(#c{d})\"", .{id});
         switch (c.op) {
             .fill => {
                 if (grad) |id| try urlPaint(w, "fill", id, c.paint.opacity) else try paint(w, "fill", c.paint.color, c.paint.opacity);
@@ -289,12 +320,50 @@ const State = struct {
 
     fn text(s: *State, x: f64, y: f64, str: []const u8, st: draw.TextStyle) Error!void {
         const w = s.w;
-        const f = s.res.font(s.res.ctx, st.font);
         try w.writeAll("<text x=\"");
         try num(w, x);
         try w.writeAll("\" y=\"");
         try num(w, y);
-        try w.writeAll("\" font-family=\"");
+        try w.writeByte('"');
+        try s.face(st);
+        try escape(w, str);
+        try w.writeAll("</text>\n");
+    }
+
+    /// The path goes in `<defs>`, so it does not draw. `dy` moves the text
+    /// off the path on the normal.
+    fn textPath(s: *State, t: draw.Picture.TextPath) Error!void {
+        const w = s.w;
+        s.lines += 1;
+        try w.print("<defs><path id=\"t{d}\" d=\"", .{s.lines});
+        try pathData(w, t.segs);
+        try w.writeAll("\"/></defs>\n<text");
+        if (t.dy != 0) {
+            try w.writeAll(" dy=\"");
+            try num(w, t.dy);
+            try w.writeByte('"');
+        }
+        // `start` of SVG is the right edge of a line from right to left.
+        const anchor: @TypeOf(t.anchor) = if (!t.rtl) t.anchor else switch (t.anchor) {
+            .start => .end,
+            .middle => .middle,
+            .end => .start,
+        };
+        if (t.rtl) try w.writeAll(" direction=\"rtl\"");
+        if (anchor != .start) try w.print(" text-anchor=\"{s}\"", .{@tagName(anchor)});
+        try s.face(t.style);
+        try w.print("<textPath href=\"#t{d}\" startOffset=\"", .{s.lines});
+        try num(w, t.offset);
+        try w.writeAll("\">");
+        try escape(w, t.str);
+        try w.writeAll("</textPath></text>\n");
+    }
+
+    /// The font and the color of a text, and the end of its tag.
+    fn face(s: *State, st: draw.TextStyle) Error!void {
+        const w = s.w;
+        const f = s.res.font(s.res.ctx, st.font);
+        try w.writeAll(" font-family=\"");
         try escape(w, f.family);
         try w.writeAll("\" font-size=\"");
         try num(w, f.size);
@@ -303,8 +372,6 @@ const State = struct {
         if (f.italic) try w.writeAll(" font-style=\"italic\"");
         try paint(w, "fill", st.color, st.opacity);
         try w.writeAll(" xml:space=\"preserve\">");
-        try escape(w, str);
-        try w.writeAll("</text>\n");
     }
 
     fn image(s: *State, name: []const u8, r: [4]f64, st: draw.ImageStyle) Error!void {
@@ -472,6 +539,31 @@ test "svg: a fill, a stroke, and a box of a picture" {
         \\<path d="M0 0 L10 0 L10 10 Z" fill="none" stroke="#0000ff" stroke-opacity="0.5" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-miterlimit="4"/>
         \\<rect x="1" y="2" width="3" height="4" rx="1" fill="#00ff00"/>
         \\</svg>
+        \\
+    , out.written());
+}
+
+test "svg: a shape in a clip has the clip and the one around it" {
+    const gpa = std.testing.allocator;
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    try p.moveTo(gpa, 0, 0);
+    try p.lineTo(gpa, 9, 0);
+    try p.lineTo(gpa, 9, 9);
+    try p.close(gpa);
+    const outer = try pic.addClip(gpa, 0, &p, .nonzero);
+    const inner = try pic.addClip(gpa, outer, &p, .evenodd);
+    try pic.fillIn(gpa, &p, .{ .color = .{ 1, 0, 0, 1 } }, .nonzero, inner);
+    var out: Writer.Allocating = .init(gpa);
+    defer out.deinit();
+    var s: State = .{ .gpa = gpa, .w = &out.writer, .res = undefined };
+    try s.picture(&pic, 0);
+    try std.testing.expectEqualStrings(
+        \\<defs><clipPath id="c1"><path d="M0 0 L9 0 L9 9 Z"/></clipPath></defs>
+        \\<defs><clipPath id="c2" clip-path="url(#c1)"><path d="M0 0 L9 0 L9 9 Z" clip-rule="evenodd"/></clipPath></defs>
+        \\<path d="M0 0 L9 0 L9 9 Z" clip-path="url(#c2)" fill="#ff0000"/>
         \\
     , out.written());
 }

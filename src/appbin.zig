@@ -50,13 +50,15 @@ fn lessThan(_: void, x: ztcl.zipwrite.Entry, y: ztcl.zipwrite.Entry) bool {
 /// entries are in the order of their names, so the same files give the
 /// same bytes.
 pub fn payload(a: std.mem.Allocator, files: []const File, allow: []const u8, root: ?[]const u8) Error![]u8 {
-    return payloadFor(a, files, allow, root, TclVersion.host_default, "");
+    return payloadFor(a, files, allow, root, TclVersion.host_default, "", null);
 }
 
 /// `payload` for the Tcl release `tcl` and the limit flags of threads
 /// `limits`. The manifest names a release other than the default
-/// (`tcl 8.6`) and the limits, as the one of `ztcl build` does.
-pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, root: ?[]const u8, tcl: TclVersion, limits: []const u8) Error![]u8 {
+/// (`tcl 8.6`) and the limits, as the one of `ztcl build` does. `exec_env`
+/// has the names of the variables that a program of `exec` gets, joined by
+/// spaces (the key `exec_env` of a project). Null gives it each variable.
+pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, root: ?[]const u8, tcl: TclVersion, limits: []const u8, exec_env: ?[]const u8) Error![]u8 {
     if (files.len == 0) return error.NoFiles;
     if (allow.len > 0 and Capability.parse(allow) == null) return error.BadCapability;
     var zips: std.ArrayList(ztcl.zipwrite.Entry) = .empty;
@@ -72,7 +74,7 @@ pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, 
         has_loader = true;
     };
     const scripts: []const []const u8 = if (has_loader) &.{ ztcl.extensions.loader_name, files[0].name } else &.{files[0].name};
-    const manifest: bn.Manifest = .{ .scripts = scripts, .allow = allow, .root = root, .tcl = tcl, .limits = limits };
+    const manifest: bn.Manifest = .{ .scripts = scripts, .allow = allow, .root = root, .tcl = tcl, .limits = limits, .exec_env = exec_env };
     try zips.append(a, .{ .name = bn.manifest_name, .data = try manifest.write(a) });
     std.mem.sort(ztcl.zipwrite.Entry, zips.items, {}, lessThan);
     return ztcl.zipwrite.write(a, zips.items, false);
@@ -81,12 +83,13 @@ pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, 
 /// A copy of `runtime` with the app in it. `ident` is the identifier of
 /// the code signature of a Mach-O file.
 pub fn build(a: std.mem.Allocator, runtime: []const u8, files: []const File, allow: []const u8, root: ?[]const u8, ident: []const u8) (Error || bn.Error)![]u8 {
-    return buildFor(a, runtime, files, allow, root, ident, TclVersion.host_default, "");
+    return buildFor(a, runtime, files, allow, root, ident, TclVersion.host_default, "", null);
 }
 
-/// `build` for the Tcl release `tcl` and the limit flags `limits`.
-pub fn buildFor(a: std.mem.Allocator, runtime: []const u8, files: []const File, allow: []const u8, root: ?[]const u8, ident: []const u8, tcl: TclVersion, limits: []const u8) (Error || bn.Error)![]u8 {
-    return bn.bundle(a, runtime, try payloadFor(a, files, allow, root, tcl, limits), ident, &.{});
+/// `build` for the Tcl release `tcl`, the limit flags `limits`, and the
+/// variables `exec_env` of `payloadFor`.
+pub fn buildFor(a: std.mem.Allocator, runtime: []const u8, files: []const File, allow: []const u8, root: ?[]const u8, ident: []const u8, tcl: TclVersion, limits: []const u8, exec_env: ?[]const u8) (Error || bn.Error)![]u8 {
+    return bn.bundle(a, runtime, try payloadFor(a, files, allow, root, tcl, limits, exec_env), ident, &.{});
 }
 
 /// The text of an error of `build` for a person.
@@ -135,6 +138,8 @@ pub const App = struct {
     root: ?[]const u8,
     /// The limit flags of threads of the manifest, or "".
     limits: []const u8 = "",
+    /// The variables that a program of `exec` gets, or null for each one.
+    exec_env: ?[]const u8 = null,
 };
 
 /// Mounts `bytes` at `//zipfs:/app` in `it` and reads the manifest.
@@ -155,6 +160,7 @@ pub fn mount(it: *ztcl.Interp, a: std.mem.Allocator, bytes: []const u8) !App {
         .allow = bits | @backingInt(Capability.embedded),
         .root = m.root,
         .limits = m.limits,
+        .exec_env = m.exec_env,
     };
 }
 
@@ -216,7 +222,7 @@ test "appbin: a payload with the loader of the extensions runs it before main" {
     const zip = try payloadFor(a, &.{
         .{ .name = "main.tcl", .data = "set n 1" },
         .{ .name = "ext/load.tcl", .data = "set m 2" },
-    }, "", null, TclVersion.host_default, "");
+    }, "", null, TclVersion.host_default, "", null);
     var it: ztcl.Interp = undefined;
     try it.init(t.allocator);
     defer it.deinit();
@@ -224,7 +230,7 @@ test "appbin: a payload with the loader of the extensions runs it before main" {
     try t.expectEqualStrings("//zipfs:/app/main.tcl", app.main);
     try t.expectEqual(@as(usize, 1), app.before.len);
     try t.expectEqualStrings("//zipfs:/app/ext/load.tcl", app.before[0]);
-    const plain = try payloadFor(a, &.{.{ .name = "main.tcl", .data = "" }}, "", null, TclVersion.host_default, "");
+    const plain = try payloadFor(a, &.{.{ .name = "main.tcl", .data = "" }}, "", null, TclVersion.host_default, "", null);
     var it2: ztcl.Interp = undefined;
     try it2.init(t.allocator);
     defer it2.deinit();
@@ -257,12 +263,14 @@ test "appbin: an app runs on Tcl 9.1, or on the release of its manifest" {
     defer arena.deinit();
     const a = arena.allocator();
     for ([_]TclVersion{ .v9_1, .v8_6 }) |release| {
-        const zip = try payloadFor(a, &.{.{ .name = "app.tcl", .data = "" }}, "", null, release, "--threads 16");
+        const zip = try payloadFor(a, &.{.{ .name = "app.tcl", .data = "" }}, "", null, release, "--threads 16", "PATH LANG");
         var it: ztcl.Interp = undefined;
         try it.init(t.allocator);
         defer it.deinit();
-        // The limit flags of threads come back from the manifest.
-        try t.expectEqualStrings("--threads 16", (try mount(&it, a, zip)).limits);
+        // The limit flags of threads and the variables of `exec` come back.
+        const app = try mount(&it, a, zip);
+        try t.expectEqualStrings("--threads 16", app.limits);
+        try t.expectEqualStrings("PATH LANG", app.exec_env.?);
         try t.expectEqualStrings(release.version(), try it.str(try it.eval("info tclversion")));
     }
 }

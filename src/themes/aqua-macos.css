@@ -122,7 +122,8 @@
    points high, a corner of 6 points, the fill of the bezel and no
    stroke. "Button" in the system font makes it 64.5 points wide, so
    the label has 12 points on each side. The focus ring of AppKit is 3
-   points outside the shape. */
+   points outside the shape, and a click shows none: a click does not
+   move the keyboard focus of AppKit to a button. */
 Button {
   color: var(--fg);
   background-color: var(--bezel);
@@ -131,6 +132,7 @@ Button {
   padding: 4px 12px;
   min-height: 24px;
   outline: 3px solid transparent;
+  outline-offset: 0px;
   transition: background-color 100ms linear;
 }
 
@@ -138,9 +140,8 @@ Button:active {
   background-color: var(--bezel-pressed);
 }
 
-Button:focus {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 0px;
+Button:focus-visible {
+  outline-color: var(--focus-ring);
   transition: background-color 100ms linear, outline-color 250ms ease;   /* the focus ring of AppKit fades in: opacity, 0.25 s, ease */
 }
 
@@ -253,11 +254,12 @@ Entry, Spinbox {
   padding: 4px 6px;
   min-height: 24px;
   outline: 3px solid transparent;
+  outline-offset: 0px;
 }
 
-Entry:focus, Spinbox:focus {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 0px;
+/* AppKit shows the ring of a text field for a click too. */
+Entry:focus-visible, Spinbox:focus-visible {
+  outline-color: var(--focus-ring);
   transition: border-color 120ms ease, box-shadow 120ms ease, outline-color 250ms ease;
 }
 
@@ -276,11 +278,11 @@ Entry::placeholder, Spinbox::placeholder {
 Checkbutton, Radiobutton {
   padding: 4px 2px;
   outline: 3px solid transparent;
+  outline-offset: 0px;
 }
 
-Checkbutton:focus, Radiobutton:focus {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 0px;
+Checkbutton:focus-visible, Radiobutton:focus-visible {
+  outline-color: var(--focus-ring);
   transition: outline-color 250ms ease;
 }
 
@@ -367,6 +369,7 @@ Menubutton {
   padding: 4px 28px 4px 12px;
   min-height: 24px;
   outline: 3px solid transparent;
+  outline-offset: 0px;
   transition: background-color 100ms linear;
 }
 
@@ -378,9 +381,8 @@ Menubutton:active {
   background-color: var(--bezel-pressed);
 }
 
-Menubutton:focus {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 0px;
+Menubutton:focus-visible {
+  outline-color: var(--focus-ring);
   transition: background-color 100ms linear, outline-color 250ms ease;   /* the focus ring of AppKit fades in: opacity, 0.25 s, ease */
 }
 
@@ -482,7 +484,7 @@ Treeview, Listbox {
   padding: 0px;
 }
 
-Treeview:focus, Listbox:focus {
+Treeview:focus-visible, Listbox:focus-visible {
   outline: 0px solid transparent;
 }
 

@@ -1,0 +1,1 @@
+- **`text` `edit modified`** (ztk#2503): an undo or a redo back to the text of the last `edit modified 0` gives 0, and an embedded window or image does not set the flag, as in Tk.

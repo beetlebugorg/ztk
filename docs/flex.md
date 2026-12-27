@@ -108,10 +108,25 @@ label .page.foot -text Footer
 | `padding`, `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | lengths or percents | the item |
 | `width`, `height` | `auto`, a length, or a percent | the item |
 | `min-width`, `min-height`, `max-width`, `max-height` | a length or a percent, or `none` for a max | the item |
+| `aspect-ratio` | `auto`, or `WIDTH / HEIGHT` such as `16 / 9` ([The ratio of an item](#the-ratio-of-an-item)) | the item |
 
 `start` is the same as `flex-start`, and `end` is the same as `flex-end`. No property of the table inherits. The lengths are `px`, `pt`, `em`, and `rem`. `width` and `height` apply only in a flex or a grid layout.
 
 A percent is a part of the content box of the container: its size less its border, its padding, and the `-padding` of `flex container`. `width`, `min-width`, `max-width`, each margin, each padding of an item, and `column-gap` take the width. `height`, `min-height`, `max-height`, and `row-gap` take the height. `flex-basis` takes the size on the main axis. The requested size of the container counts a size in percent as `auto`, and a margin or a gap in percent as 0, as CSS does when the size of the box is not known yet. It counts a padding in percent at its size of the last layout, 0 before the first. A padding in percent applies only to an item of a flex or a grid container.
+
+### The ratio of an item
+
+`aspect-ratio` gives an item its size on one axis from its size on the other axis. It works in a flex and in a grid layout, as `width` and `height` do.
+
+```css
+Frame.video { aspect-ratio: 16 / 9; }
+```
+
+- In a column, a stretched item has the width of the column, and its height follows. In a row of one line, a stretched item has the height of the row, and its width follows. In a grid, the item has the width of its cell, and its height follows.
+- With a `width` or a `height`, the other side follows it. With both, the ratio has no effect. An item that grows gets its other side from its new size, unless `align-self` stretches it.
+- The container asks for the height of its items at its own width, so a picture in a column gets a higher container when the window gets wider.
+- `min-width`, `min-height`, `max-width`, and `max-height` win over the ratio.
+- The ratio is that of the box of the widget, with its border and its padding. The content of the item gives no minimum, as for the other sizes of ztk. Use `min-height` for an item with text.
 
 ### Precedence
 
@@ -209,7 +224,7 @@ Frame.form { display: grid; grid-template-columns: 120px 1fr 25%; gap: 8px 12px;
 - With no `fr` track on an axis, the `auto` tracks and the `minmax()` tracks share the space that is left, each up to its maximum, as `align-content: normal` stretches them in CSS.
 - `fit-content(MAX)` has MAX as a length or a percent. The track has the size of its items up to MAX, and never less than the minimum of its items. It takes no share of the space that is left.
 - With no `grid-template-columns`, the grid has one column. A line or a span of an item past the template adds columns. The tracks past the template are the tracks of `grid-auto-columns` and `grid-auto-rows` in turn, or `auto`.
-- The items with lines on both axes go first. Then the items with a line on the rows go into the first free columns of their rows. Then the other items go into the first free cells after the last item, as in the sparse mode of `grid-auto-flow: row`. With `column`, the same steps fill the rows of each column, and with `dense`, each item goes into the first free cells from the start. A line before the first line is the first line.
+- The items with lines on both axes go first. Then the items with a line on the rows go into the first free columns of their rows, and the grid gets more columns when the rows are full. Then the other items go into the first free cells after the last item, as in the sparse mode of `grid-auto-flow: row`. With `column`, the same steps fill the rows of each column, and with `dense`, each item goes into the first free cells from the start. A line before the first line is the first line. The last line that an item can name is line 1,001, and an item that ends past it is cut there. Items with no line can still add more rows.
 - An item of more than one track adds the rest of its size to the `auto` tracks of its span.
 - An item fills its cells and the gaps between them, less its margins, unless it has a `width` or a `height`.
 - The requested size of the container is the tracks at the size of their items, with the gaps. A percent track counts as `auto` in it.

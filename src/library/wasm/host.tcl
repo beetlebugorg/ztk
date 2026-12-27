@@ -36,6 +36,8 @@ namespace eval ztk::wasm {
     variable compute ""    ;# the compute limit of each call of the module, or none
     variable frames {}     ;# the frame of each app of `run -in` -> its namespace
     variable instances 0   ;# the count of the apps of `run -in`
+    variable first app_init ;# the export that starts the module
+    variable interfaces {} ;# WIT PREFIX ... of `run -interface` (wit.tcl)
 }
 
 # The text of len bytes at ptr.
@@ -80,6 +82,28 @@ proc ztk::wasm::put_str {text ptr cap} {
     if {$n > $cap} { set bytes [string range $bytes 0 [expr {$cap - 1}]] }
     if {$bytes ne ""} { ztcl::wasm memory $inst write $ptr $bytes }
     return $n
+}
+
+# The bytes of a list<u8>, and the way back. A longer result than cap writes
+# nothing: a part of a list of words is no list.
+proc ztk::wasm::bytes {ptr len} {
+    variable inst
+    if {$len == 0} { return "" }
+    return [ztcl::wasm memory $inst read $ptr $len]
+}
+proc ztk::wasm::put_bytes {bytes ptr cap} {
+    variable inst
+    set n [string length $bytes]
+    if {$n > 0 && $n <= $cap} { ztcl::wasm memory $inst write $ptr $bytes }
+    return $n
+}
+proc ztk::wasm::put_words {words ptr cap} {
+    set buf ""
+    foreach w $words {
+        set w [ztk::wasm::utf8 encode $w]
+        append buf [binary format i [string length $w]] $w
+    }
+    return [put_bytes $buf $ptr $cap]
 }
 
 # Writes a list result: at most cap f64 values at ptr. Gives the full
@@ -268,11 +292,13 @@ proc ztk::wasm::start {file} {
     return [boot $bytes]
 }
 
-# Runs the module of these bytes: gives it the imports and calls app_init.
+# Runs the module of these bytes: gives it the imports and calls its first export.
 proc ztk::wasm::boot {bytes} {
-    variable inst; variable imports; variable native_imports
+    variable inst; variable interfaces; variable first
     set m [ztcl::wasm new $bytes]
-    set opts [list -imports [list tk $imports native $native_imports]]
+    set all [Window $m]
+    foreach {text prefix} $interfaces { lappend all {*}[ztk::wasm::wit::define $text $prefix] }
+    set opts [list -imports $all]
     # A module from a WASI toolchain gets the WASI imports. They have no
     # folder, no clock, and no arguments.
     set wasi 0
@@ -295,5 +321,11 @@ proc ztk::wasm::boot {bytes} {
             if {$name eq "_initialize"} { Call _initialize }
         }
     }
-    Call app_init
+    Call $first
+}
+
+# The imports with a window. worker.tcl has others in their place.
+proc ztk::wasm::Window {m} {
+    variable imports; variable native_imports
+    return [list tk $imports native $native_imports]
 }

@@ -12,6 +12,7 @@ const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const bind = @import("../bind.zig");
 const items = @import("items.zig");
+const along = @import("along.zig");
 const xform = @import("xform.zig");
 const tcmd = @import("transformcmd.zig");
 const Widget = widget.Widget;
@@ -25,6 +26,7 @@ const createItem = @import("create.zig").createItem;
 const dataOf = @import("canvas.zig").dataOf;
 const setCoords = @import("create.zig").setCoords;
 const setTags = @import("create.zig").setTags;
+const coordIndex = @import("textedit.zig").coordIndex;
 const deleteChars = @import("textedit.zig").deleteChars;
 const defaultText = @import("create.zig").defaultText;
 const deleteItem = @import("create.zig").deleteItem;
@@ -40,6 +42,7 @@ const insertInto = @import("textedit.zig").insertInto;
 const insertPoints = @import("textedit.zig").insertPoints;
 const itemIndex = @import("textedit.zig").itemIndex;
 const movePoint = @import("textedit.zig").movePoint;
+const replacePoints = @import("textedit.zig").replacePoints;
 const itemBox = @import("extent.zig").itemBox;
 const itemOptText = @import("create.zig").itemOptText;
 const matching = @import("search.zig").matching;
@@ -75,6 +78,8 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "paint")) return try @import("paintcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "view")) return try @import("viewcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "history")) return try @import("history.zig").command(w, it, args);
+    if (std.mem.eql(u8, sub, "artboard")) return try @import("artboard.zig").command(w, it, args);
+    if (std.mem.eql(u8, sub, "guide")) return try @import("guide.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "layer")) return try @import("layers.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "changes")) return try @import("changes.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "postscript")) return try @import("postscript.zig").command(w, it, args);
@@ -184,6 +189,18 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 try tcmd.pre(w, it, item, xform.about(xform.scale(sx, sy), ox, oy));
                 continue;
             }
+            // Each arc of a path scales too (ztk#1249).
+            if (item.type == .path) {
+                const pathedit = @import("pathedit.zig");
+                const gpa = item.ex().gpa;
+                const segs = pathedit.scaled(gpa, item.pathSegs(), ox, oy, sx, sy) catch return error.OutOfMemory;
+                pathedit.replace(w, item, segs) catch {
+                    gpa.free(segs);
+                    return error.OutOfMemory;
+                };
+                touch(w, item);
+                continue;
+            }
             const c = item.coords();
             var i: usize = 0;
             // A text, image, bitmap, or window item moves its point only.
@@ -192,12 +209,6 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 c[i + 1] = oy + (c[i + 1] - oy) * sy;
             }
             @import("create.zig").orderCorners(item);
-            // The radii of each arc of a path scale with it.
-            if (item.type == .path) for (item.pathSegs()) |*sg| if (sg.* == .arc) {
-                sg.arc.rx *= @abs(sx);
-                sg.arc.ry *= @abs(sy);
-                if (sx * sy < 0) sg.arc.sweep = !sg.arc.sweep;
-            };
             touch(w, item);
         }
         return Value.empty;
@@ -404,6 +415,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         for (try matching(w, it, args[0])) |item| {
             if (!editable(item)) continue;
             const f = try itemIndex(w, it, item, args[1]);
+            if (item.type == .path) {
+                // One step: after a delete, the index can name the start of
+                // the next subpath, and the new points would go there.
+                try replacePoints(w, it, item, f, try coordIndex(it, item, args[2]), args[3]);
+                continue;
+            }
             try deleteChars(w, it, item, args[1], args[2]);
             if (item.type == .text) try insertInto(w, it, item, .{ .int = f }, args[3]) else try insertPoints(w, it, item, f, args[3]);
         }
@@ -414,7 +431,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const x = try dist(w, it, args[2]);
         const y = try dist(w, it, args[3]);
         for (try matching(w, it, args[0])) |item| {
-            if (item.type != .line and item.type != .polygon) continue;
+            if (item.type != .line and item.type != .polygon and item.type != .path) continue;
             try movePoint(w, it, item, args[1], x, y);
         }
         return Value.empty;
@@ -449,10 +466,33 @@ pub fn coordsOf(w: *Widget, it: *ztcl.Interp, item: *ItemT, words: []const Value
     touch(w, item);
 }
 
+/// The items of one move. The first question about a long list makes the
+/// set, so a move with no text along a path makes none.
+const Among = struct {
+    a: std.mem.Allocator,
+    list: []const *ItemT,
+    set: std.AutoHashMapUnmanaged(*const ItemT, void) = .empty,
+
+    pub fn has(m: *Among, item: *const ItemT) !bool {
+        if (m.list.len <= 8) {
+            for (m.list) |x| if (x == item) return true;
+            return false;
+        }
+        if (m.set.count() == 0) {
+            try m.set.ensureTotalCapacity(m.a, std.math.cast(u32, m.list.len) orelse return error.OutOfMemory);
+            for (m.list) |x| m.set.putAssumeCapacity(x, {});
+        }
+        return m.set.contains(item);
+    }
+};
+
 /// Moves each item of `list` by `dx`, `dy`, as `$w move`. The typed path
 /// of the C ABI calls it too (src/api/edit_calls.zig).
 pub fn moveItems(w: *Widget, it: *ztcl.Interp, list: []const *ItemT, dx: f64, dy: f64) ztcl.Error!void {
+    var among: Among = .{ .a = it.alloc(), .list = list };
     for (list) |item| {
+        // A text along a path slides on it (ztk#1260).
+        if (along.on(item) and try along.slide(w, it, item, dx, dy, &among)) continue;
         // An item with a transform moves by its translation (ztk#1241).
         if (item.style.attr.transform != null) {
             try tcmd.pre(w, it, item, xform.translate(dx, dy));
@@ -511,6 +551,7 @@ fn restack(w: *Widget, ref: ?*ItemT, up: bool) !void {
         }
     }
     d.order.rebuild(gpa, out);
+    if (d.along.any()) for (all) |x| if (x.moving) along.placed(w, x);
 }
 
 /// `restack` for one item: it leaves its place and goes just above or
@@ -527,6 +568,7 @@ fn restackOne(w: *Widget, item: *ItemT, ref: ?*ItemT, up: bool) !void {
     // The memory of a split is there from `reserve`.
     const r = if (ref) |x| d.order.insertNext(gpa, x, item, up) else if (up) d.order.append(gpa, item) else d.order.prepend(gpa, item);
     r catch unreachable;
+    along.placed(w, item);
 }
 
 /// Sets the `moving` flag of each item that matches. Gives the count.

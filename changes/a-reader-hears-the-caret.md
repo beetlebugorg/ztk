@@ -1,0 +1,1 @@
+- **Orca reads an entry letter by letter.** The caret of an entry, a combobox, and a spinbox was always at 0 for a screen reader on Linux, so the arrow keys said nothing. Left and Right say the letter at the caret, Left and Right with Control say the word, and a selection is said. A password field still gives no text and no place of its caret.

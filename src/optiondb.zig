@@ -154,6 +154,18 @@ pub fn lookup(app: *App, w: *const Widget, name: []const u8, class: []const u8, 
 }
 
 /// `option add|clear|get|readfile ...`
+/// `ztk::priv::optionset W OPTION`: 1 when the script or the database gave
+/// the option of the widget, 0 when its value comes from the theme.
+/// tk_setPalette reads it, since `cget` gives the color of the theme then.
+pub fn cmdOptionSet(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const app = App.of(it);
+    if (argv.len != 3) return it.wrongArgs("ztk::priv::optionset window option");
+    const path = try it.str(argv[1]);
+    const w = app.find(path) orelse return options.badWindow(it, path);
+    const i = try options.find(it, w.class.specs, try it.str(argv[2]));
+    return .{ .int = @intFromBool(w.opts[i].set) };
+}
+
 pub fn cmdOption(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs("option cmd arg ?arg ...?");

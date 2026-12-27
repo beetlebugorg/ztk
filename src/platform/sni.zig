@@ -132,6 +132,29 @@ pub const Tray = struct {
         for (t.items.items) |i| register(c, i.name);
     }
 
+    /// After a read of the bus: registers the icons with a new watcher,
+    /// and gives the actions of the host to `backend` as `tray` and `menu`
+    /// events of the window `win`.
+    pub fn give(t: *Tray, c: *dbus.Conn, win: ?*plat.Window, backend: anytype) void {
+        var k: usize = 0;
+        while (k < c.pending.items.len) {
+            const m = c.pending.items[k];
+            if (!std.mem.eql(u8, m.member, "NameOwnerChanged")) {
+                k += 1;
+                continue;
+            }
+            _ = c.pending.orderedRemove(k);
+            defer m.deinit(c.gpa);
+            if (watcherCame(&m)) t.registerAll(c);
+        }
+        if (win) |w| {
+            for (t.actions.items) |a| backend.push(.{ .tray = .{ .window = w, .id = a.id, .action = a.action } });
+            for (t.menus.actions.items) |a| backend.push(.{ .menu = .{ .window = w, .menu = a.menu, .entry = a.entry, .action = a.action } });
+        }
+        t.actions.clearRetainingCapacity();
+        t.menus.actions.clearRetainingCapacity();
+    }
+
     fn find(t: *Tray, id: plat.TrayId) ?*Item {
         for (t.items.items) |*i| if (i.id == id) return i;
         return null;

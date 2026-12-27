@@ -56,11 +56,96 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 
 The output of `puts` goes to the Output panel under the preview in the playground, to the `log` function of `mount` or `start` in a page of your own, and to `console.log` of the browser when the page gives no `log` option.
 
-The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `saved`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `picture(path)` gives the PNG of [`ztk::snapshot`](commands/snapshot.md) of a widget as a `Uint8Array`, and `widgets(path)` gives the rows of [`ztk::tree`](commands/tree.md) as objects with `path`, `class`, `x`, `y`, `width`, `height`, and `mapped`. Both come from ztk, so they are the same with each renderer and on the desktop. `snapshot()` gives the pixels of the canvas as a data URL. `zoom(s)` shows the window at `s` CSS pixels for each logical pixel and draws it at the scale `s * devicePixelRatio`, so a page can show a large window in a small place and keep each line sharp; a CSS transform would scale the pixels and blur them. `zoom()` gives the zoom. `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
+The app has `eval(script)`, `evalAsync(script)`, `call(...)`, `callAsync(...)`, and `tcl` ([Call Tcl commands from JavaScript](#call-tcl-commands-from-javascript)), `addFile(name, text)`, `saved`, `resize(width, height)`, `setTheme(theme)`, `destroy()`, `frame(ms)`, `frameAsync(ms)`, `waiting`, `canvas`, `renderer`, and `tree` (the hidden elements with ARIA roles). `picture(path)` gives the PNG of [`ztk::snapshot`](commands/snapshot.md) of a widget as a `Uint8Array`, and `widgets(path)` gives the rows of [`ztk::tree`](commands/tree.md) as objects with `path`, `class`, `x`, `y`, `width`, `height`, and `mapped`. Both come from ztk, so they are the same with each renderer and on the desktop. `snapshot()` gives the pixels of the canvas as a data URL. `zoom(s)` shows the window at `s` CSS pixels for each logical pixel and draws it at the scale `s * devicePixelRatio`, so a page can show a large window in a small place and keep each line sharp; a CSS transform would scale the pixels and blur them. `zoom()` gives the zoom. `destroy` stops the frame loop, removes the event listeners and the elements of the app, and frees the renderer.
+
+## Call Tcl commands from JavaScript
+
+`app.tcl` has each command of Tcl and Tk as a method, and `app.call(NAME, ...)` calls a command by its name:
+
+```js
+const app = await ztk.mount(el);
+app.tcl.package.require("Tk");
+app.tcl.label(".foo", "-text", "Hello World");
+app.tcl.pack(".foo");
+app.call(".foo", "configure", "-text", "a [b] $c");
+```
+
+`app.tcl.NAME(...)` runs `NAME`, and `app.tcl.NAME.SUB(...)` runs `NAME SUB`. A name that is not a JavaScript name goes in brackets: `app.tcl["ttk::button"](".b")`. The command runs at the global level.
+
+Each argument is one word of the command, and no argument is script text. A value with spaces, brackets, braces, `$`, or a line feed goes to the command as it is.
+
+A command that takes a script still runs its argument, as in Tcl. Such commands are `eval`, `uplevel`, `after`, and `bind`, and the options such as `-command`. Give them a function in place of a text with a value from a user in it.
+
+| Argument | Description |
+|---|---|
+| A string, a number, a bigint, or a boolean | One word with its text. |
+| An array | A Tcl list. An item can be an array or a function. |
+| A function | A [callback](#callbacks). |
+
+Another value, such as `null` or an object, throws a `TypeError`. A call gives the result of the command as a string. An error of the command throws a `TclError` with the `message`, the `code` (`-errorcode`), and the `info` (`-errorinfo`).
+
+### Callbacks
+
+A function becomes a Tcl command with a new name, and the option gets that name:
+
+```js
+app.tcl.button(".b", "-text", "Close", "-command", () => app.destroy());
+app.tcl.bind(".b", "<Motion>", [(x, y) => console.log(x, y), "%x", "%y"]);
+```
+
+The function gets its arguments as strings. Its result is the result of the command: an array is a list, and `undefined`, `null`, or an object, such as the promise of an `async` function, is an empty string. An error of the function is the error of the command.
+
+An array that starts with a function gives the function more arguments. Each item is a value and is not parsed as code. In `bind`, `-validatecommand`, `-invalidcommand`, the `-command` of a `spinbox` and of `ztk::tray`, and the `-create` of a text window, the fields such as `%x` are replaced in each item. Write `%%` for one `%` there. A value that can have a `%` is safer in the function itself: `() => f(value)`.
+
+`after` takes the arguments of a function in both forms:
+
+```js
+app.tcl.after(100, [f, value]);
+app.tcl.after(100, f, value);
+```
+
+The other commands that join their words, such as `eval` and `uplevel`, read the words after the function as code. Give them one array: `app.tcl.eval([f, value])`.
+
+An array that starts with a text, such as `["mycommand", value]`, is a Tcl list. `bind` replaces the fields in its text and then runs the text, as in Tk. Use a function when a value comes from a user.
+
+A function has one command, also when several calls give it. The command belongs to the first widget that each call names before the function, such as `.b` above. When all those widgets are destroyed, the command is deleted. With no such widget, as in `app.tcl.after(100, f)`, the command stays until the app ends or `rename` deletes it. So a loop of timers uses one function, and does not make a new one each time. A call that fails keeps none of its new functions.
+
+### Commands that wait
+
+`tkwait`, `vwait`, `tk_messageBox`, `tk_dialog`, `tk_chooseColor`, `tk_getOpenFile`, `tk_getSaveFile`, and `tk_chooseDirectory` give a promise of their result:
+
+```js
+await app.tcl.tkwait("window", ".foo");
+const answer = await app.tcl.tk_messageBox("-message", "Save the file?", "-type", "yesno");
+```
+
+`app.callAsync(NAME, ...)` calls any command in this way. Use it for a proc that waits. In a browser with no JSPI ([Dialogs and waits](#dialogs-and-waits)), the promise rejects with an error that names JSPI. One call of an app can wait at a time: a second one rejects while the first one waits. In a callback, the call starts after the command that called the function ends.
 
 ## Limits
 
 `computeLimit` and `memLimit` of `mount` and `start` set the compute units and the bytes of each eval and of each frame. Each call counts down from the limit again. A page that shows code that it did not write, such as a box where a reader types a script, sets them, so a loop with no end stops with an error.
+
+## Screen readers
+
+ztk keeps one hidden element of the page for each widget, over its place in the canvas, so a screen reader of a browser reads the app. The elements have the roles, the states, and the properties of [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/). `app.tree` is the top element. An element stays while its widget lives, and `destroy` removes all of them.
+
+| Widget | Element |
+|---|---|
+| A button, a check button, a radio button, `ttk::toggleswitch` | The role `button`, `checkbox`, `radio`, or `switch`, with `aria-checked` |
+| An entry, a text, a terminal | An `<input>` or a `<textarea>` with the text, the caret, and the selection of the widget. An entry with `-show` is a password field with one dot for each character. |
+| A spinbox, a combobox | An `<input>` with the role `spinbutton` or `combobox`, and the open list of a combobox as a `listbox` |
+| A scale, a scrollbar, a progress bar | The role `slider`, `scrollbar`, or `progressbar`, with the value and the range. An indeterminate bar has no value. |
+| A listbox, a tree, a notebook | The role `listbox`, `tree`, or `tablist`, with the rows in view and the active row, or the tabs, as `option`, `treeitem`, or `tab`. The page of the current tab has the role `tabpanel`. |
+| A menu bar, a posted menu | The role `menubar` or `menu`, with its entries |
+| A toplevel | The role `dialog`, with its title |
+| A label | Its text |
+| A canvas | The role `img` when it has a name from [`ztk::accessible`](commands/accessible.md) |
+
+The focus of the page follows the focus of ztk: the element of the widget with the focus has the keyboard, and for a canvas or a frame a hidden text area has it. A change of the focus in ztk takes the focus from no other part of the page. A screen reader can press a button, choose a row, a tab, or a menu entry, and give a widget the focus.
+
+Tab goes through the app as through the rest of the page. It comes in at the first widget, and Shift-Tab at the last one. From the last widget of the main window, Tab goes to the next element of the page. Tab stays in a dialog with a grab, in another toplevel, and in a widget with a binding of its own for Tab, such as a text, which types a tab. Shift-Tab leaves a text.
+
+A long text gives at most 200 lines and 32,768 characters around the insert cursor.
 
 ## The playground and shared code
 
@@ -195,6 +280,14 @@ The grant loads `ztcl-web.mjs` and `webidl-table.mjs`, the two files next to `zt
 
 A drag of `ztk::dnd drag` goes to the drop targets of the app, by mouse and by touch. When a widget is a drop target, the canvas accepts files and text from the desktop and from other pages. A dropped file is in memory at a path such as `//zipfs:/drop/1/notes.txt`, and `ztk::dnd read` gives its bytes. A drag out of the page is not available. [Drag and drop](drag-and-drop.md#in-a-browser) has the details and the limits.
 
+## The zoom of the window
+
+`wm attributes . -zoom 2` makes the content of the window twice as large, as on a [phone](platforms/phones.md#the-screen). The canvas keeps its size on the page and its count of pixels. The size of the window in logical pixels divides by the factor, and the scene draws at the scale of the page times the factor, so the content stays sharp. A click, a tap, and the hidden elements with ARIA roles follow the zoom.
+
+`ztk::game view . -fit letterbox` uses this zoom. With `size: "fill"`, as in the page of `ztk bundle --target web`, a game fills its element at each size of the page, such as after a turn of a phone ([The fit](game-loop.md#the-fit)).
+
+The size of the element, a fixed size, and `resize(width, height)` are the size of the window at a zoom of 1. `zoom(s)` of the app is the zoom of the page: it changes the size of the canvas, and the two zooms multiply.
+
 ## HiDPI and the color scheme
 
 The backing store of the canvas is the scene in device pixels, and the CSS size of the canvas is the scene in CSS pixels. A change of `devicePixelRatio` gives the module a new scale, and the next frame is sharp at that scale. With `theme: "auto"`, a change of `prefers-color-scheme` changes the scheme of the app. A change of `prefers-reduced-motion` turns the animations off or on.
@@ -283,6 +376,27 @@ pub fn build(b: *std.Build) void {
 ## The size of the build
 
 `ztk.wasm` is 10.9 MB: 3.8 MB with `gzip -9` and 2.9 MB with brotli at level 11 (2026-12-21, Zig 0.17.0). It builds in ReleaseSmall with LTO, and its fonts are files that the page fetches. The pixel loops of the CPU renderer stay in ReleaseFast. The tool `wasm-pack` of ztcl then writes the numbers of the code in their shortest form, which takes 0.46 MB off the file and changes no instruction. `tools/wasm-size.tcl report` prints the sizes of a build, and `tools/web-bench.mjs` times its frames.
+
+`zig build wasm-split` builds the same module in parts, into `zig-out/web-split`: a smaller `ztk.wasm`, and `parts/terminal-HASH.wasm` with `ztk::terminal` and `ztcl::vt`. The page fetches the part at its first use, so a page with no terminal downloads less:
+
+| File | Bytes | `gzip -9` | brotli 11 |
+|---|---|---|---|
+| `ztk.wasm`, one file | 11,695,273 | 4,133,671 | 3,086,139 |
+| `ztk.wasm`, in parts | 11,022,363 | 3,912,984 | 2,919,955 |
+| `parts/terminal-HASH.wasm` | 742,747 | 233,011 | 189,444 |
+
+Measured on 2026-12-26 with Zig 0.17.0 on Linux x86_64.
+
+- `ztk bundle --target web --split` takes the module in parts from the [runtime](runtimes.md) `web`, after `ztk runtime install web`, and its zip has the folder `parts/`. Serve this folder next to the module. With no `--split`, the zip has the one file. `ztk bundle --target wasm` always writes one file.
+- With JSPI, a command that needs the part waits for it. A synchronous `eval` of the page cannot wait: before the part is there, `ztk::terminal` and `package require ztcl::vt` give an error of Tcl. Use `evalAsync`.
+- With no JSPI, and with `loop: false`, the page fetches each part before the start. An `Interp` takes the parts with `await interp.loadParts()`.
+- When the file does not come, the command gives an error of Tcl, and the next use tries again.
+- The hash in the name of a part keeps an old file of a cache away from a new module. It is no proof of the content, and the page does not check it. When you check the SHA-256 of `ztk.wasm`, check the files of `parts/` too: their code runs with the same rights.
+- The page looks for `parts/` next to the module of the option `wasm`. A page that gives only the option `module` looks next to `ztk.js`, so give both options when the module is in another place.
+
+`tests/web-split.sh` compares the two forms in Chromium and Firefox. It was not run in Safari.
+
+In the `build.zig` of a package, `ztk.webSplit(b, web, .{ .extensions = ext })` gives the folder of the module in parts (`-Dsplit` of `examples/web-extension`).
 
 A build with `-Ddrop` leaves out the features that a page does not use ([Strip a program](https://github.com/beetlebugorg/ztcl/blob/main/docs/strip.md)).
 

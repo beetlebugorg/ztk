@@ -5,7 +5,7 @@ This page has a small sign-up form with three bugs. The form runs live in the pa
 The bar of the snippet has two tools for this page:
 
 - **Console** opens a line under the window. A Tcl command in the line runs in the window, and the answer shows above the line. Use the up arrow for the last commands.
-- **Inspect** shows the widget under the pointer. A click on a widget opens a panel with its options and the source of each value, its bindings, its geometry chain, its code, its trace, and the probes and breakpoints of its procs.
+- **Inspect** shows the widget under the pointer. A click on a widget opens a panel with its options and the source of each value, its bindings, its geometry chain, its code, its trace, and the probes and breakpoints of its procs. The panel has the keyboard: the arrow keys change the tab, and Escape closes the panel.
 
 <!-- live -->
 ```tcl

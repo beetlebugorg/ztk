@@ -1,0 +1,1 @@
+- **A screen reader on Linux hears of a widget that is added to an open window, and `ttk::toggleswitch` is a toggle button.** The switch had an unknown role and no state. Of many widgets that come at once, the first 16 are told one by one, and then one for each parent.

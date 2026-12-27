@@ -30,6 +30,7 @@ const scene = @import("../scene.zig");
 const focus = @import("../focus.zig");
 const shape = @import("../text/shape.zig");
 const font_mod = @import("../text/font.zig");
+const Detail = @import("../a11y.zig").Detail;
 const edit_mod = @import("../text/edit.zig");
 const loop_mod = @import("../loop.zig");
 const scroll = @import("../scroll.zig");
@@ -130,8 +131,19 @@ pub const class: widget.Class = .{
     .paint = paintEntry,
     .subcommand = subcommand,
     .bad_option_list = subcommand_list,
+    .access = access,
     .drag_items = @import("../dragimage.zig").entry,
+    .pan = pan,
 };
+
+/// A view with nothing to scroll: an entry has one line.
+var no_view: scroll.View = .{};
+
+/// The hook `pan`: a finger moves a text that is longer than the entry.
+fn pan(w: *Widget, _: i32, _: i32) ?scroll.Pan {
+    if (!isEntry(w)) return null;
+    return .{ .x = &dataOf(w).view, .y = &no_view };
+}
 
 /// A snapshot of the text for undo.
 const Snap = struct { text: []u8, caret: usize };
@@ -223,6 +235,24 @@ fn tracedVar(w: *const Widget) []const u8 {
 
 pub fn dataOf(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
+}
+
+/// The text of an entry for a screen reader. A password field gives a dot
+/// for each character.
+pub fn access(w: *Widget, a: std.mem.Allocator, d: *Detail) anyerror!void {
+    const e = &dataOf(w).edit;
+    const show = options.maybe(w, "-show");
+    d.password = if (show) |s| s.set and s.text.len > 0 else false;
+    d.readonly = w.state.readonly;
+    if (options.maybe(w, "-placeholder")) |s| d.placeholder = s.text;
+    var text = e.text();
+    if (d.password) {
+        const dot = "\u{2022}";
+        const dots = try a.alloc(u8, e.len() * dot.len);
+        for (0..e.len()) |i| @memcpy(dots[i * dot.len ..][0..dot.len], dot);
+        text = dots;
+    }
+    d.text = .{ .text = text, .caret = e.caret, .first = e.sel_first, .last = e.sel_last };
 }
 
 /// True for an entry and a spinbox.
@@ -453,6 +483,7 @@ pub fn configured(w: *Widget, changed_list: []const usize) ztcl.Error!void {
                 w.state.disabled = w.opts[i].value == .word and w.opts[i].value.word == 0;
                 w.state.readonly = isReadonly(w);
             }
+            focus.refresh(w);
             if (!isNormal(w)) cancelTimer(w, d);
         } else if (std.mem.eql(u8, name, "-validate")) {
             d.mode = if (w.opts[i].value == .word) @fromBackingInt(@intCast(w.opts[i].value.word)) else .none;
@@ -772,10 +803,23 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
             // The hint starts after the caret, so the caret of an empty
             // field does not cover its first letter.
             const gap = insw + 1;
-            try b.textLifted(&app.atlas, &prun, content.x + gap, base_y, lift, withAlpha(color, ps.style.opacity));
+            try b.textLifted(app.atlas, &prun, content.x + gap, base_y, lift, withAlpha(color, ps.style.opacity));
         }
     };
-    var run = try shape.shape(a, pfont, shown);
+    // A text that is too long for a readonly combobox ends with an
+    // ellipsis, and the looks of Tk clip it, as Tk does. A view that a key or `xview` moved shows the text as it is.
+    var fit_buf: [paint.ellipsis_max]u8 = undefined;
+    const fitted = if (d.combo and w.state.readonly and !app.classic_look and run1.width > content.w and x0 == content.x)
+        paint.fitLine(app, mfont, shown, content.w, &fit_buf)
+    else
+        shown;
+    const cut = fitted.ptr != shown.ptr;
+    if (cut) {
+        const short = try shape.shape(a, mfont, fitted);
+        run1.deinit(a);
+        run1 = short;
+    }
+    var run = try shape.shape(a, pfont, fitted);
     defer run.deinit(a);
     const first_quad = b.scene.quads.items.len;
     defer scroll.paintDrag(w, b, &d.view, first_quad, 0) catch {};
@@ -797,12 +841,12 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         const x0p = x0 + shift;
         const cx = x0p + caret_x;
         b.pushClip(.{ .x = content.x, .y = content.y, .w = @max(cx - content.x, 0), .h = content.h });
-        try b.textLifted(&app.atlas, &run, x0p, base_y, lift, st.color);
+        try b.textLifted(app.atlas, &run, x0p, base_y, lift, st.color);
         b.popClip();
         b.pushClip(.{ .x = cx + pw, .y = content.y, .w = @max(content.x + content.w - cx - pw, 0), .h = content.h });
-        try b.textLifted(&app.atlas, &run, x0p + pw, base_y, lift, st.color);
+        try b.textLifted(app.atlas, &run, x0p + pw, base_y, lift, st.color);
         b.popClip();
-        try b.textLifted(&app.atlas, &prun, cx, base_y, lift, st.color);
+        try b.textLifted(app.atlas, &prun, cx, base_y, lift, st.color);
         try b.box(.{ .x = cx, .y = base_y + @max(@divTrunc(m.descent, 2), 1), .w = pw, .h = 1 }, .{ .fill = st.color });
         const cc = setColor(w, "-insertbackground") orelse st.caret_color;
         const at = prun1.caretX(ti.preedit.items, @min(ti.preedit_caret, ti.preedit.items.len));
@@ -813,7 +857,12 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         // The boxes of the selection, from left to right: more than one
         // when it crosses a run of the other direction (ztk#2390).
         var spans: [16][2]i32 = undefined;
-        const ns = run1.rangeSpans(shown, shownByte(w, shown, d.edit.sel_first), shownByte(w, shown, d.edit.sel_last), &spans);
+        var sel = [2]usize{ shownByte(w, shown, d.edit.sel_first), shownByte(w, shown, d.edit.sel_last) };
+        // The ellipsis stands for the characters that do not show.
+        if (cut) for (&sel) |*at| if (at.* > fitted.len - paint.ellipsis.len) {
+            at.* = fitted.len;
+        };
+        const ns = run1.rangeSpans(fitted, sel[0], sel[1], &spans);
         const ss = app.styles.compute(w, "selection", st, app.env);
         var bg = ss.background;
         var fg = ss.color;
@@ -829,17 +878,17 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         for (0..ns + 1) |k| {
             const end = if (k < ns) x0 + spans[k][0] else content.x + content.w;
             b.pushClip(.{ .x = prev, .y = content.y, .w = @max(end - prev, 0), .h = content.h });
-            try b.textLifted(&app.atlas, &run, x0, base_y, lift, st.color);
+            try b.textLifted(app.atlas, &run, x0, base_y, lift, st.color);
             b.popClip();
             if (k < ns) prev = @max(prev, x0 + spans[k][1]);
         }
         for (spans[0..ns]) |sp| {
             b.pushClip(.{ .x = x0 + sp[0], .y = content.y, .w = sp[1] - sp[0], .h = content.h });
-            try b.textLifted(&app.atlas, &run, x0, base_y, lift, fg);
+            try b.textLifted(app.atlas, &run, x0, base_y, lift, fg);
             b.popClip();
         }
     } else {
-        try b.textLifted(&app.atlas, &run, x0, base_y, lift, st.color);
+        try b.textLifted(app.atlas, &run, x0, base_y, lift, st.color);
     }
     try paintSpelling(w, b, st, shown, &run1, x0, base_y, m.descent);
     if (w.state.focus and isNormal(w) and d.caret_on) {
@@ -920,6 +969,14 @@ fn armTimer(w: *Widget, d: *Data, from_us: ?i64) void {
     const now = clock.now(clock.ctx);
     d.due_us = (from_us orelse now) +| interval;
     d.timer = w.app.loop.addNativeWeak(@max(d.due_us -| now, 0), blink, w) catch null;
+}
+
+/// Moves the view to the start of the text, wherever the caret is.
+pub fn showStart(w: *Widget) void {
+    const d = dataOf(w);
+    d.see = false;
+    d.view.jump(0);
+    changed(w);
 }
 
 /// Shows the caret and starts the on time again.
@@ -1093,6 +1150,12 @@ fn appendQuoted(a: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8) !v
 /// The `%` fields of `-validatecommand`, `-invalidcommand`, and the
 /// `-command` of a spinbox, as `ExpandPercents` of Tk.
 pub fn expand(w: *Widget, a: std.mem.Allocator, script: []const u8, change: []const u8, new: []const u8, index: i64, r: Reason) std.mem.Allocator.Error![]u8 {
+    return expandAs(w, a, script, change, new, index, r, false);
+}
+
+/// `expand`; with `raw`, a field is its value with no quotes, for a word
+/// of a list.
+fn expandAs(w: *Widget, a: std.mem.Allocator, script: []const u8, change: []const u8, new: []const u8, index: i64, r: Reason, raw: bool) std.mem.Allocator.Error![]u8 {
     var out: std.ArrayList(u8) = .empty;
     var i: usize = 0;
     var nb: [24]u8 = undefined;
@@ -1111,7 +1174,7 @@ pub fn expand(w: *Widget, a: std.mem.Allocator, script: []const u8, change: []co
             i += ch.len;
         }
         const s = field(w, ch, change, new, index, r, &nb);
-        try appendQuoted(a, &out, s);
+        if (raw) try out.appendSlice(a, s) else try appendQuoted(a, &out, s);
     }
     return out.items;
 }
@@ -1155,19 +1218,18 @@ fn evalValue(it: *ztcl.Interp, script: Value) ztcl.Error!Value {
 }
 
 /// The script of a validation option: its text after `expand`, or, for a
-/// command value of ztcl (ztk#2247), the list of the value with each
-/// field word `%X` replaced by the value of the field, so the command
-/// gets its fields as words, and no script text is parsed.
+/// command value of ztcl (ztk#2247), the list of the value with the fields
+/// of each word replaced by their values, so the command gets its fields
+/// in words, and no script text is parsed.
 pub fn scriptOf(w: *Widget, a: std.mem.Allocator, sl: *const options.Slot, change: []const u8, new: []const u8, index: i64, r: Reason) std.mem.Allocator.Error!Value {
     const held = options.commandOf(sl) orelse return .{ .str = try expand(w, a, sl.text, change, new, index, r) };
     if (held != .list) return held;
     const items = held.list.items();
     const out = try a.alloc(Value, items.len);
-    var nb: [24]u8 = undefined;
     for (items, out, 0..) |x, *o, k| {
         o.* = x;
-        if (k == 0 or x != .str or x.str.len != 2 or x.str[0] != '%') continue;
-        o.* = .{ .str = try a.dupe(u8, field(w, x.str[1..], change, new, index, r, &nb)) };
+        if (k == 0 or x != .str or std.mem.indexOfScalar(u8, x.str, '%') == null) continue;
+        o.* = .{ .str = try expandAs(w, a, x.str, change, new, index, r, true) };
     }
     return ztcl.value.newList(a, out);
 }
@@ -1482,6 +1544,43 @@ pub fn deleteChars(w: *Widget, first: usize, last: usize) void {
     writeVar(w);
     if (w.life == .dead) return;
     restartCaret(w);
+}
+
+/// Replaces [first, last) by `text` as one change of the user: one
+/// validation with the full new value, and one step of undo. False when
+/// the validation refuses it.
+pub fn replaceChars(w: *Widget, first: usize, last: usize, text: []const u8) bool {
+    const d = dataOf(w);
+    const e = &d.edit;
+    const a0 = @min(first, e.len());
+    const b0 = @min(@max(last, a0), e.len());
+    if (a0 == b0 and text.len == 0) return true;
+    const a = w.app.it.alloc();
+    const new_text = a.dupe(u8, text) catch return false;
+    if (mayValidate(d, true)) {
+        const old = e.text();
+        const ba = e.byteOf(a0);
+        const bb = e.byteOf(b0);
+        const gone = a.dupe(u8, old[ba..bb]) catch return false;
+        const new = std.mem.concat(a, u8, &.{ old[0..ba], new_text, old[bb..] }) catch return false;
+        const r: Reason = if (new_text.len > 0) .insert else .delete;
+        d.var_failed = false;
+        const code = validateChange(w, if (r == .insert) new_text else gone, new, @intCast(a0), r);
+        if (w.life == .dead or code != .ok) return false;
+        // The script of the validation changed the text.
+        if (!std.mem.eql(u8, e.text(), std.mem.concat(a, u8, &.{ new[0..ba], gone, new[ba + new_text.len ..] }) catch return false)) return false;
+    }
+    record(w, false);
+    e.delete(a0, b0);
+    e.insert(a0, new_text) catch {};
+    e.moveTo(a0 + (std.unicode.utf8CountCodepoints(new_text) catch 0), false);
+    rescroll(d);
+    syncPlaceholder(w);
+    writeVar(w);
+    if (w.life == .dead) return true;
+    d.see = true;
+    restartCaret(w);
+    return true;
 }
 
 // ---- Undo (ztk) ----
@@ -2078,7 +2177,7 @@ fn keepSel(w: *Widget) void {
 
 /// The keys of Emacs in the entries of Tk on X11: Control with a letter,
 /// and Meta (the Alt key) with a letter, BackSpace, or Delete.
-const Emacs = enum { b, f, d, h, k, t, @"M-b", @"M-f", @"M-d", @"M-BackSpace", @"M-Delete" };
+const Emacs = enum { d, h, k, t, @"M-b", @"M-f", @"M-d", @"M-BackSpace", @"M-Delete" };
 
 /// The tags of the class bindings of `bindClass`.
 const class_tags = [_][]const u8{ "Entry", "TEntry", "Spinbox", "TSpinbox", "TCombobox" };
@@ -2108,10 +2207,8 @@ fn emacs(w: *Widget, key: Emacs) ztcl.Error!void {
     const e = &d.edit;
     if (appHasKey(w, key)) return;
     switch (key) {
-        .b, .f, .@"M-b", .@"M-f" => {
+        .@"M-b", .@"M-f" => {
             e.moveTo(switch (key) {
-                .b => e.target(.prev_char),
-                .f => e.target(.next_char),
                 .@"M-b" => wordTarget(w, .prev_word, false),
                 else => wordTarget(w, .next_word, false),
             }, false);
@@ -2158,7 +2255,7 @@ fn emacs(w: *Widget, key: Emacs) ztcl.Error!void {
             record(w, false);
             deleteChars(w, wordTarget(w, .prev_word, false), at);
         },
-        .b, .f, .@"M-b", .@"M-f" => unreachable,
+        .@"M-b", .@"M-f" => unreachable,
     }
     if (w.life == .dead) return;
     try checkEdit(w);
@@ -2176,6 +2273,27 @@ fn wordTarget(w: *Widget, step: edit_mod.Edit.Step, extend: bool) usize {
     if (masked and step == .next_word) return e.len();
     if (step == .next_word and !extend and w.app.it.tcl9()) return e.nextWordStart();
     return e.target(step);
+}
+
+/// Sets the end of the selection that stays when it goes to `to`, before the
+/// insert cursor moves. With no selection that is the insert cursor. Else a
+/// classic entry keeps the end that is farther from `to` (`selection adjust`
+/// of Tk), and a ttk entry the end of `ttk::entry::ExtendTo`.
+fn holdEnd(w: *Widget, to: usize) void {
+    const e = &dataOf(w).edit;
+    if (!e.hasSelection()) {
+        e.anchor = e.caret;
+        return;
+    }
+    const first = e.sel_first;
+    const last = e.sel_last;
+    if (w.class.ttk) {
+        e.anchor = if (to < first or (e.caret == first and to <= last)) last else first;
+    } else if (to < (first + last) / 2) {
+        e.anchor = last;
+    } else if (to > (first + last + 1) / 2) {
+        e.anchor = first;
+    } else if (e.anchor != first and e.anchor != last) e.anchor = first;
 }
 
 fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -2271,7 +2389,10 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                     e.caret = idx;
                 } else e.moveTo(idx, true);
             },
-            .extend => if (!w.state.disabled) e.moveTo(idx, true),
+            .extend => if (!w.state.disabled) {
+                holdEnd(w, idx);
+                e.moveTo(idx, true);
+            },
             .word => {
                 const r = e.wordAt(charAtX(w, x));
                 e.select(r[0], r[1]);
@@ -2297,28 +2418,30 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 app.ensureStyle(w);
                 if (try spinbox.pointer(w, true, false, false, x, y)) return Value.empty;
             }
+            const caret = e.caret;
             e.select(0, e.len());
-            e.caret = e.len();
+            // The key keeps the insert cursor, and a third click does not.
+            e.caret = if (act == .selectall) caret else e.len();
             d.typing = false;
             exportSel(w);
         },
         .selectnone => e.clearSelection(),
         .move => {
             if (argv.len < 5) return it.wrongArgs("::ztk::priv::entry move window step extend");
-            // `left` and `right` are the arrow keys: they go in the order
-            // of the screen, so in a run from right to left Left goes on
-            // in the text and Right goes back (ztk#1036).
+            // The arrow keys go in the order of the screen, so in a run
+            // from right to left Left goes on in the text and Right goes
+            // back (ztk#1036). The other keys of <<PrevChar>> and
+            // <<NextChar>> go in the order of the text.
             const how = try it.str(argv[3]);
-            const arrow: ?bool = if (std.mem.eql(u8, how, "left")) false else if (std.mem.eql(u8, how, "right")) true else null;
+            const key = if (argv.len > 5) try it.str(argv[5]) else "";
+            const arrow: ?bool = if (std.mem.eql(u8, key, "Left")) false else if (std.mem.eql(u8, key, "Right")) true else null;
             const step: edit_mod.Edit.Step = if (arrow) |right|
                 (if (right != rtlAt(w, e.caret)) .next_char else .prev_char)
             else
                 std.meta.stringToEnum(edit_mod.Edit.Step, how) orelse return Value.empty;
             const extend = std.mem.eql(u8, try it.str(argv[4]), "1");
             const to = wordTarget(w, step, extend);
-            // With no selection, a select key starts at the insert cursor,
-            // as `tk::EntryKeySelect` does.
-            if (extend and !e.hasSelection()) e.anchor = e.caret;
+            if (extend) holdEnd(w, to);
             e.moveTo(to, extend);
             d.typing = false;
         },
@@ -2437,17 +2560,11 @@ const bindings =
     \\bind TAG <Double-Button-1> {::ztk::priv::entry word %W %x %y}
     \\bind TAG <Triple-Button-1> {::ztk::priv::entry all %W %x %y}
     \\bind TAG <Shift-Button-1> {::ztk::priv::entry extend %W %x %y}
-    \\bind TAG <Key-Left> {::ztk::priv::entry move %W left 0}
-    \\bind TAG <Key-Right> {::ztk::priv::entry move %W right 0}
-    \\bind TAG <Shift-Key-Left> {::ztk::priv::entry move %W left 1}
-    \\bind TAG <Shift-Key-Right> {::ztk::priv::entry move %W right 1}
-    \\bind TAG <Control-Key-Left> {::ztk::priv::entry move %W prev_word 0}
-    \\bind TAG <Control-Key-Right> {::ztk::priv::entry move %W next_word 0}
     \\bind TAG <<TraverseIn>> {%W selection range 0 end; %W icursor end}
-    \\bind TAG <<PrevChar>> {::ztk::priv::entry move %W prev_char 0}
-    \\bind TAG <<NextChar>> {::ztk::priv::entry move %W next_char 0}
-    \\bind TAG <<SelectPrevChar>> {::ztk::priv::entry move %W prev_char 1}
-    \\bind TAG <<SelectNextChar>> {::ztk::priv::entry move %W next_char 1}
+    \\bind TAG <<PrevChar>> {::ztk::priv::entry move %W prev_char 0 %K}
+    \\bind TAG <<NextChar>> {::ztk::priv::entry move %W next_char 0 %K}
+    \\bind TAG <<SelectPrevChar>> {::ztk::priv::entry move %W prev_char 1 %K}
+    \\bind TAG <<SelectNextChar>> {::ztk::priv::entry move %W next_char 1 %K}
     \\bind TAG <<PrevWord>> {::ztk::priv::entry move %W prev_word 0}
     \\bind TAG <<NextWord>> {::ztk::priv::entry move %W next_word 0}
     \\bind TAG <<SelectPrevWord>> {::ztk::priv::entry move %W prev_word 1}
@@ -2456,22 +2573,8 @@ const bindings =
     \\bind TAG <<LineEnd>> {::ztk::priv::entry move %W line_end 0}
     \\bind TAG <<SelectLineStart>> {::ztk::priv::entry move %W line_start 1}
     \\bind TAG <<SelectLineEnd>> {::ztk::priv::entry move %W line_end 1}
-    \\bind TAG <Key-Home> {::ztk::priv::entry move %W line_start 0}
-    \\bind TAG <Key-End> {::ztk::priv::entry move %W line_end 0}
-    \\bind TAG <Shift-Key-Home> {::ztk::priv::entry move %W line_start 1}
-    \\bind TAG <Shift-Key-End> {::ztk::priv::entry move %W line_end 1}
     \\bind TAG <Key-BackSpace> {::ztk::priv::entry backspace %W}
     \\bind TAG <Key-Delete> {::ztk::priv::entry delete %W}
-    \\bind TAG <Control-Key-a> {::ztk::priv::entry move %W line_start 0}
-    \\bind TAG <Control-Key-e> {::ztk::priv::entry move %W line_end 0}
-    \\bind TAG <Control-Key-x> {event generate %W <<Cut>>}
-    \\bind TAG <Control-Key-c> {event generate %W <<Copy>>}
-    \\bind TAG <Control-Key-v> {event generate %W <<Paste>>}
-    \\bind TAG <Control-Key-z> {event generate %W <<Undo>>}
-    \\bind TAG <Control-Key-Z> {event generate %W <<Redo>>}
-    \\bind TAG <Control-Key-y> {event generate %W <<Redo>>}
-    \\bind TAG <Control-Key-slash> {event generate %W <<SelectAll>>}
-    \\bind TAG <Control-Key-backslash> {event generate %W <<SelectNone>>}
     \\bind TAG <<Cut>> {::ztk::priv::entry cut %W}
     \\bind TAG <<Copy>> {::ztk::priv::entry copy %W}
     \\bind TAG <<Paste>> {::ztk::priv::entry paste %W}
@@ -2497,29 +2600,13 @@ const bindings =
 /// selects from the insert cursor to the word or the line start first,
 /// and a selection that is there goes alone.
 const mac_bindings =
-    \\bind TAG <Command-Key-x> {event generate %W <<Cut>>}
-    \\bind TAG <Command-Key-c> {event generate %W <<Copy>>}
-    \\bind TAG <Command-Key-v> {event generate %W <<Paste>>}
-    \\bind TAG <Command-Key-z> {event generate %W <<Undo>>}
-    \\bind TAG <Command-Key-Z> {event generate %W <<Redo>>}
-    \\bind TAG <Command-Key-a> {event generate %W <<SelectAll>>}
-    \\bind TAG <Command-Key-Left> {::ztk::priv::entry move %W line_start 0}
-    \\bind TAG <Command-Key-Right> {::ztk::priv::entry move %W line_end 0}
     \\bind TAG <Command-Key-Up> {::ztk::priv::entry move %W line_start 0}
     \\bind TAG <Command-Key-Down> {::ztk::priv::entry move %W line_end 0}
-    \\bind TAG <Command-Shift-Key-Left> {::ztk::priv::entry move %W line_start 1}
-    \\bind TAG <Command-Shift-Key-Right> {::ztk::priv::entry move %W line_end 1}
     \\bind TAG <Command-Shift-Key-Up> {::ztk::priv::entry move %W line_start 1}
     \\bind TAG <Command-Shift-Key-Down> {::ztk::priv::entry move %W line_end 1}
-    \\bind TAG <Option-Key-Left> {::ztk::priv::entry move %W prev_word 0}
-    \\bind TAG <Option-Key-Right> {::ztk::priv::entry move %W next_word 0}
-    \\bind TAG <Option-Shift-Key-Left> {::ztk::priv::entry move %W prev_word 1}
-    \\bind TAG <Option-Shift-Key-Right> {::ztk::priv::entry move %W next_word 1}
     \\bind TAG <Option-Key-BackSpace> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W prev_word 1}; ::ztk::priv::entry backspace %W}
     \\bind TAG <Command-Key-BackSpace> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W line_start 1}; ::ztk::priv::entry backspace %W}
     \\bind TAG <Option-Key-Delete> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W next_word 1}; ::ztk::priv::entry delete %W}
-    \\bind TAG <Control-Key-f> {::ztk::priv::entry move %W next_char 0}
-    \\bind TAG <Control-Key-b> {::ztk::priv::entry move %W prev_char 0}
     \\bind TAG <Control-Key-n> {::ztk::priv::entry move %W line_end 0}
     \\bind TAG <Control-Key-p> {::ztk::priv::entry move %W line_start 0}
     \\bind TAG <Control-Key-d> {::ztk::priv::entry delete %W}
@@ -2534,25 +2621,17 @@ const mac_bindings =
 /// from the insert cursor to the word first, and a selection that is
 /// there goes alone.
 const win_bindings =
-    \\bind TAG <Control-Key-a> {event generate %W <<SelectAll>>}
     \\bind TAG <Control-Key-Home> {::ztk::priv::entry move %W line_start 0}
     \\bind TAG <Control-Key-End> {::ztk::priv::entry move %W line_end 0}
     \\bind TAG <Control-Shift-Key-Home> {::ztk::priv::entry move %W line_start 1}
     \\bind TAG <Control-Shift-Key-End> {::ztk::priv::entry move %W line_end 1}
-    \\bind TAG <Control-Shift-Key-Left> {::ztk::priv::entry move %W prev_word 1}
-    \\bind TAG <Control-Shift-Key-Right> {::ztk::priv::entry move %W next_word 1}
     \\bind TAG <Control-Key-BackSpace> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W prev_word 1}; ::ztk::priv::entry backspace %W}
     \\bind TAG <Control-Key-Delete> {if {![%W selection present]} {%W selection from insert; ::ztk::priv::entry move %W next_word 1}; ::ztk::priv::entry delete %W}
-    \\bind TAG <Shift-Key-Delete> {event generate %W <<Cut>>}
-    \\bind TAG <Control-Key-Insert> {event generate %W <<Copy>>}
-    \\bind TAG <Shift-Key-Insert> {event generate %W <<Paste>>}
 ;
 
-/// The keys of Emacs that each entry of Tk has on X11 (ztk#2503), for
-/// Linux. macOS has its own, and on Windows they mean other things.
+/// The keys of Emacs that each entry of Tk has on X11 (ztk#2503), and those
+/// of the selection and the clipboard, for Linux. macOS has its own, and on Windows they mean other things.
 const linux_bindings =
-    \\bind TAG <Control-Key-b> {::ztk::priv::entry emacs %W b}
-    \\bind TAG <Control-Key-f> {::ztk::priv::entry emacs %W f}
     \\bind TAG <Control-Key-d> {::ztk::priv::entry emacs %W d}
     \\bind TAG <Control-Key-h> {::ztk::priv::entry emacs %W h}
     \\bind TAG <Control-Key-k> {::ztk::priv::entry emacs %W k}
@@ -2560,6 +2639,8 @@ const linux_bindings =
 
 /// The other keys of Emacs, of the classic entry and spinbox only.
 const linux_classic_bindings =
+    \\bind TAG <Control-Key-space> {%W selection from insert}
+    \\bind TAG <Control-Shift-Key-space> {%W selection adjust insert}
     \\bind TAG <Control-Key-t> {::ztk::priv::entry emacs %W t}
     \\bind TAG <Meta-Key-b> {::ztk::priv::entry emacs %W M-b}
     \\bind TAG <Meta-Key-f> {::ztk::priv::entry emacs %W M-f}

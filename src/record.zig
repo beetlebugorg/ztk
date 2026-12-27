@@ -34,7 +34,7 @@ pub const Recording = struct {
     verts: std.ArrayList(draw.Vertex) = .empty,
     indices: std.ArrayList(u32) = .empty,
     /// Set by a call that a recording cannot replay: `pushNode`,
-    /// `pushClipIn`, `pictureWith`, `meshPaint`. A broken recording is
+    /// `pushWide`, `pictureWith`, `meshPaint`. A broken recording is
     /// no picture of the widget; the widget paints again.
     broken: bool = false,
 
@@ -138,8 +138,8 @@ pub const Recording = struct {
             .mesh => |x| {
                 const d = delta(x.origin, b.origin());
                 scratch.clear();
-                try scratch.verts.appendSlice(b.gpa, r.verts.items[x.verts.first..][0..x.verts.len]);
-                try scratch.indices.appendSlice(b.gpa, r.indices.items[x.indices.first..][0..x.indices.len]);
+                try scratch.verts.appendSlice(b.recordGpa(), r.verts.items[x.verts.first..][0..x.verts.len]);
+                try scratch.indices.appendSlice(b.recordGpa(), r.indices.items[x.indices.first..][0..x.indices.len]);
                 if (d[0] != 0 or d[1] != 0) for (scratch.verts.items) |*v| {
                     v.x += @floatCast(d[0]);
                     v.y += @floatCast(d[1]);
@@ -194,6 +194,8 @@ pub const Key = struct {
     /// The clip at the start of the paint, from the device origin of the
     /// widget: the clip of a mesh is in device pixels.
     clip: [4]f32,
+    /// `Builder.wide`, in the same way.
+    wide: [4]f32,
     /// `Builder.cull`.
     cull: bool,
     /// `Class.paint_key`, or 0.

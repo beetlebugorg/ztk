@@ -51,10 +51,24 @@ pub const Run = struct {
     width: i32,
     /// The end of the last advance, in device pixels.
     end_x: f32,
+    /// For a line of several fonts (the spans of a text item of the
+    /// canvas): a run for each piece, from left to right. The glyphs of
+    /// the pieces have the places of the line. `glyphs` then has a copy of
+    /// each glyph, for the caret and the index of a point: its `face` has
+    /// no meaning for `font`.
+    parts: []Part = &.{},
+
+    /// A piece of a line. `x` is its left edge in device pixels, `start`
+    /// and `len` its bytes in the line, `look` the index of its span, and
+    /// `up` the move of its base line in logical pixels.
+    pub const Part = struct { run: Run, x: f32 = 0, start: usize = 0, len: usize = 0, look: u32 = 0, up: f32 = 0 };
 
     pub fn deinit(r: *Run, gpa: std.mem.Allocator) void {
         gpa.free(r.glyphs);
         r.glyphs = &.{};
+        for (r.parts) |p| gpa.free(p.run.glyphs);
+        gpa.free(r.parts);
+        r.parts = &.{};
     }
 
     fn logical(r: *const Run, dev: f32) i32 {
@@ -196,7 +210,7 @@ fn wholePx(dev: f32, scale: f32) f32 {
     return @round(dev / scale) * scale;
 }
 
-fn ceilWidth(dev: f32, scale: f32) i32 {
+pub fn ceilWidth(dev: f32, scale: f32) i32 {
     return num.pxCeil(dev / scale - 1e-3);
 }
 
@@ -211,20 +225,36 @@ pub fn shape(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
 /// multiple of eight times the width of "0", as in Tk. A line with no tab,
 /// and a line with right-to-left text, stay as `shape` gives them.
 pub fn shapeTabbed(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
+    return shapeTabbedAt(gpa, font, text, font, 0);
+}
+
+/// `shapeTabbed` for a piece of a line that starts at `at` device pixels
+/// of the line. The tab stops of the line have the width of "0" in
+/// `tab_font`.
+pub fn shapeTabbedAt(gpa: std.mem.Allocator, font: *Font, text: []const u8, tab_font: *Font, at: f32) !Run {
     var r = try shape(gpa, font, text);
     errdefer r.deinit(gpa);
     if (std.mem.indexOfScalar(u8, text, '\t') == null) return r;
     const gs = r.glyphs;
     for (1..gs.len) |k| if (gs[k].x < gs[k - 1].x) return r;
-    var zero = try shape(gpa, font, "0");
+    var zero = try shape(gpa, tab_font, "0");
     defer zero.deinit(gpa);
     const tw: f32 = @floatFromInt(@max(1, 8 * zero.width));
+    // A font has no glyph for a tab, and the glyph of a missing character
+    // is a box. The gap of a tab is empty: it gets the glyph of a space.
+    var blank = try shape(gpa, font, " ");
+    defer blank.deinit(gpa);
     var shift: f32 = 0;
     for (gs, 0..) |*g, k| {
         const natural = (if (k + 1 < gs.len) gs[k + 1].x else r.end_x) - g.x;
         g.x += shift;
         if (g.cluster < text.len and text[g.cluster] == '\t') {
-            const stop = (@floor(g.x / font.scale / tw) + 1) * tw * font.scale;
+            if (blank.glyphs.len == 1) {
+                g.id = blank.glyphs[0].id;
+                g.face = blank.glyphs[0].face;
+                g.color = false;
+            }
+            const stop = (@floor((at + g.x) / font.scale / tw) + 1) * tw * font.scale - at;
             shift += (stop - g.x) - natural;
         }
     }
@@ -508,6 +538,20 @@ fn invisible(cp: u21) bool {
     return cp == 0x200D or (cp >= 0xFE00 and cp <= 0xFE0F) or (cp >= 0xE0100 and cp <= 0xE01EF);
 }
 
+/// True for a code point that shows nothing when no face has a glyph for
+/// it, in place of the box of a missing character: the property
+/// Default_Ignorable_Code_Point of Unicode 17, such as the direction
+/// marks, the zero-width spaces, and the soft hyphen (ztk#2600).
+fn ignorable(cp: u21) bool {
+    return switch (cp) {
+        0xAD, 0x34F, 0x61C, 0x115F...0x1160, 0x17B4...0x17B5, 0x180B...0x180F => true,
+        0x200B...0x200F, 0x202A...0x202E, 0x2060...0x206F, 0x3164 => true,
+        0xFE00...0xFE0F, 0xFEFF, 0xFFA0, 0xFFF0...0xFFF8 => true,
+        0x1BCA0...0x1BCA3, 0x1D173...0x1D17A, 0xE0000...0xE0FFF => true,
+        else => false,
+    };
+}
+
 /// A glyph and the font that has it: the font of the run (`face` 0) or
 /// its fallback font number `face`.
 const Picked = struct { font: *Font, gid: u16, face: u8 };
@@ -528,11 +572,52 @@ fn pick(font: *Font, first: Picked, cp: u21) Picked {
     return .{ .font = font, .gid = 0, .face = 0 };
 }
 
+/// True when `font`, a fallback font of it, or a font of the system has a
+/// glyph for `cp`.
+pub fn has(font: *Font, cp: u21) bool {
+    return pick(font, .{ .font = font, .gid = 0, .face = 0 }, cp).gid != 0;
+}
+
+/// The glyph of a base with the emoji variation selector: a color
+/// image, else as `pick`, but not from the bundled symbol face
+/// (`Fonts.symbols`, ztk#630). Its text form is not the color form that
+/// the selector asks for, and a face of the system can have that form.
+fn pickEmoji(font: *Font, first: Picked, cp: u21) Picked {
+    if (pickColor(font, cp)) |p| return p;
+    // A face of outlines that came earlier must not hide a color image.
+    if (font.system == null) if (font.fonts) |fs| if (fs.coverColor(cp)) if (pickColor(font, cp)) |p| return p;
+    if (first.font != font) {
+        const g = first.font.glyph(cp);
+        if (g != 0 and !isSymbols(first.font)) return .{ .font = first.font, .gid = g, .face = first.face };
+    }
+    const g = font.glyph(cp);
+    if (g != 0 or font.system != null) return .{ .font = font, .gid = g, .face = 0 };
+    if (chainFrom(font, cp, true)) |p| return p;
+    if (font.fonts) |fs| if (fs.coverMiss(cp)) if (chainFrom(font, cp, true)) |p| return p;
+    // No face has a color form: the outline of the symbol face, and not an
+    // empty box.
+    if (fromChain(font, cp)) |p| return p;
+    return .{ .font = font, .gid = 0, .face = 0 };
+}
+
+fn isSymbols(f: *const Font) bool {
+    return f.system == null and Fonts.symbols.len > 0 and f.face.data.ptr == Fonts.symbols.ptr;
+}
+
 /// The glyph of `cp` from the first fallback font of `font` that has it.
 fn fromChain(font: *Font, cp: u21) ?Picked {
+    return chainFrom(font, cp, false);
+}
+
+/// `fromChain`, with the bundled symbol face left out when `no_symbols`.
+fn chainFrom(font: *Font, cp: u21, no_symbols: bool) ?Picked {
     var f = font.fallback;
     var k: u8 = 1;
     while (f) |x| : (k += 1) {
+        if (no_symbols and isSymbols(x)) {
+            f = x.fallback;
+            continue;
+        }
         const fg = x.glyph(cp);
         if (fg != 0) return .{ .font = x, .gid = fg, .face = k };
         f = x.fallback;
@@ -713,7 +798,7 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
         if (font.fallback != null) {
             const d0 = decode(text, i);
             if (d0.valid and i + d0.len < end) {
-                const first = if (emoji) pickColor(font, d0.cp) orelse pick(font, base, d0.cp) else pick(font, base, d0.cp);
+                const first = if (emoji) pickEmoji(font, base, d0.cp) else pick(font, base, d0.cp);
                 if (first.font.system == null and first.font.face.hasColor()) {
                     if (try colorCluster(first, text[i..end], at, &pen, gpa, out)) {
                         prev = first;
@@ -741,9 +826,15 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
             const got: Picked = if (!d.valid)
                 .{ .font = font, .gid = 0, .face = 0 }
             else if (emoji and j == i)
-                pickColor(font, d.cp) orelse pick(font, base, d.cp)
+                pickEmoji(font, base, d.cp)
             else
                 pickForm(font, base, text, j, d.cp);
+            // The caret finds the place of a character with no glyph at the
+            // next glyph (`Run.caretX`).
+            if (got.gid == 0 and d.valid and got.font.system == null and ignorable(d.cp)) {
+                j += d.len;
+                continue;
+            }
             const us = got.font.unitScale();
             const raw = @as(f32, @floatFromInt(got.font.advance(got.gid))) * us;
             const adv = if (whole) wholePx(raw, font.scale) else raw;
@@ -791,6 +882,25 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
     return pen;
 }
 
+/// The most code points of width 0 in a row in `text`: the marks that
+/// `layout` can put one on top of the other (mark-to-mark). Text in ASCII
+/// has none, and costs one look at its bytes.
+pub fn stackedMarks(text: []const u8) usize {
+    const start = for (text, 0..) |c, k| {
+        if (c >= 0x80) break k;
+    } else return 0;
+    var most: usize = 0;
+    var n: usize = 0;
+    var i = start;
+    while (i < text.len) {
+        const d = decode(text, i);
+        i += d.len;
+        n = if (d.valid and seg.props(d.cp).width == 0) n + 1 else 0;
+        most = @max(most, n);
+    }
+    return most;
+}
+
 /// The width of a line in logical pixels. The result is cached.
 pub fn measure(fonts: *Fonts, font: *Font, text: []const u8) i32 {
     if (text.len == 0) return 0;
@@ -804,7 +914,7 @@ pub fn measure(fonts: *Fonts, font: *Font, text: []const u8) i32 {
     @memcpy(key[8..], text);
     if (fonts.widths.get(key)) |w| return w;
     const w = computeWidth(gpa, font, text);
-    if (fonts.widths.count() >= 4096) fonts.clearWidths();
+    if (fonts.widths.count() >= 4096) fonts.dropWidths();
     const owned = gpa.dupe(u8, key) catch return w;
     fonts.widths.put(gpa, owned, w) catch gpa.free(owned);
     return w;

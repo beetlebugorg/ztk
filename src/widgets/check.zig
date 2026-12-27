@@ -106,6 +106,7 @@ pub const check_class: widget.Class = .{
     .command = "checkbutton",
     .tk_class = "Checkbutton",
     .role = "check box",
+    .access = access,
     .focusable = true,
     .specs = check_specs,
     .init = init,
@@ -169,6 +170,12 @@ fn ext(w: *const Widget) *Ext {
 
 // ---- The native calls of a checkbutton (src/api/widgets/checks.zig) ----
 
+/// A radio button has no mixed value (`radio` of WAI-ARIA 1.2).
+fn access(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    const mixed = w.state.alternate and std.mem.eql(u8, w.class.role, "check box");
+    d.checked = if (w.state.selected) .true else if (mixed) .mixed else .false;
+}
+
 /// The value of a checkbutton: on, off, or mixed. Mixed is the
 /// `alternate` state: the variable of a checkbutton holds `-tristatevalue`,
 /// and a ttk::checkbutton has the state `alternate`, as `$w state
@@ -205,12 +212,12 @@ pub fn setValue(w: *Widget, v: Tristate) Error!void {
     const name = try it.alloc().dupe(u8, ext(w).var_name);
     const ttk = w.class.ttk;
     if (name.len > 0 and !(ttk and v == .mixed)) {
-        const text = switch (v) {
-            .on => optText(w, "-onvalue"),
-            .off => optText(w, "-offvalue"),
-            .mixed => optText(w, "-tristatevalue"),
-        };
-        varlink.write(w, name, try it.alloc().dupe(u8, text)) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
+        const val = switch (v) {
+            .on => optValue(w, "-onvalue"),
+            .off => optValue(w, "-offvalue"),
+            .mixed => optValue(w, "-tristatevalue"),
+        } catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
+        varlink.writeValue(w, name, val) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.Refused;
         if (!w.alive()) return;
         sync(w);
     }
@@ -266,6 +273,17 @@ fn optText(w: *const Widget, comptime name: []const u8) []const u8 {
     if (s.set) return s.text;
     for (w.class.specs) |sp| if (std.mem.eql(u8, sp.name, name)) return sp.default;
     return "";
+}
+
+/// The value of an option such as `-onvalue`, with its type, so that the
+/// variable gets an int for an int, as in Tk (ztk#2515).
+fn optValue(w: *Widget, comptime name: []const u8) ztcl.Error!Value {
+    return options.valueOf(w, w.app.it, options.index(w, name));
+}
+
+/// The value that the variable gets when the widget is selected.
+fn onWritten(w: *Widget) ztcl.Error!Value {
+    return if (isRadio(w)) optValue(w, "-value") else optValue(w, "-onvalue");
 }
 
 /// The value that selects the widget.
@@ -331,7 +349,7 @@ fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
     if (w.life == .dead or e.var_name.len == 0) return;
     // A variable that does not exist gets the off value: `-offvalue`, or empty for a radiobutton.
     // A `ttk` widget leaves the variable as it is.
-    if (!w.class.ttk and varlink.read(w, e.var_name) == null) try varlink.write(w, e.var_name, if (isRadio(w)) "" else optText(w, "-offvalue"));
+    if (!w.class.ttk and varlink.read(w, e.var_name) == null) try varlink.writeValue(w, e.var_name, if (isRadio(w)) Value.empty else try optValue(w, "-offvalue"));
     if (w.life == .dead) return;
     sync(w);
 }
@@ -342,11 +360,9 @@ pub fn invoke(w: *Widget, it: *ztcl.Interp) ztcl.Error!Value {
     const e = ext(w);
     const name = try it.alloc().dupe(u8, e.var_name);
     if (isRadio(w)) {
-        try varlink.write(w, name, onValue(w));
+        try varlink.writeValue(w, name, try onWritten(w));
     } else {
-        const on = try it.alloc().dupe(u8, optText(w, "-onvalue"));
-        const off = try it.alloc().dupe(u8, optText(w, "-offvalue"));
-        try varlink.write(w, name, if (w.state.selected) off else on);
+        try varlink.writeValue(w, name, if (w.state.selected) try optValue(w, "-offvalue") else try onWritten(w));
     }
     if (!w.alive()) {
         // CheckbuttonInvokeCommand (ttkButton.c) returns TCL_ERROR with an
@@ -354,7 +370,11 @@ pub fn invoke(w: *Widget, it: *ztcl.Interp) ztcl.Error!Value {
         if (w.class.ttk) return it.fail("", .{});
         return Value.empty;
     }
-    return button.invoke(w, it);
+    const out = try button.invoke(w, it);
+    // With no -command, ttk of Tk 9.1 gives an empty list, which tkinter
+    // reads as an empty tuple.
+    if (w.class.ttk and it.tcl9() and out == .str and out.str.len == 0 and (!w.alive() or optText(w, "-command").len == 0)) return ztcl.value.newList(it.alloc(), &.{});
+    return out;
 }
 
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
@@ -370,11 +390,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     switch (which) {
         0 => if (isRadio(w)) {
             if (w.state.selected) try varlink.write(w, name, "");
-        } else try varlink.write(w, name, try it.alloc().dupe(u8, optText(w, "-offvalue"))),
+        } else try varlink.writeValue(w, name, try optValue(w, "-offvalue")),
         1 => {},
         2 => return try invoke(w, it),
-        3 => try varlink.write(w, name, try it.alloc().dupe(u8, onValue(w))),
-        4 => try varlink.write(w, name, try it.alloc().dupe(u8, if (w.state.selected) optText(w, "-offvalue") else optText(w, "-onvalue"))),
+        3 => try varlink.writeValue(w, name, try onWritten(w)),
+        4 => try varlink.writeValue(w, name, if (w.state.selected) try optValue(w, "-offvalue") else try onWritten(w)),
         else => unreachable,
     }
     return Value.empty;
@@ -439,7 +459,7 @@ fn measure(w: *Widget) geom.Size {
     const fixed = options.get(w, "-width").value == .int and options.get(w, "-width").value.int > 0;
     size.w = num.add(size.w, ind.w + if (has_text or shows_image or fixed) gap(w) else 0);
     const ins = paint.insets(&w.style);
-    size.h = @max(size.h, num.add(ind.h, ins.vertical()));
+    size.h = @max(size.h, num.add(ind.h, ins.vertical() + 2 * paint.highlightWidth(w)));
     return size;
 }
 
@@ -498,8 +518,10 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;
     var st = anim.shown(app, w).*;
     if (hasClass(w, "segmented")) st.radius = segmentRadii(w, &st);
-    try paint.box(w, b, &st);
-    var content = paint.contentRect(w, &st);
+    const inner = try paint.highlightRing(w, b, &st, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
+    try paint.boxIn(w, b, &st, inner);
+    const hl = paint.highlightWidth(w);
+    var content = paint.contentRect(w, &st).inset(.{ .top = hl, .right = hl, .bottom = hl, .left = hl });
     const an = options.get(w, "-anchor").value;
     const ju = options.get(w, "-justify").value;
     // A segment centers its content in its cell, as NSSegmentedControl
@@ -508,6 +530,8 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
     var anchor: options.Anchor = if (hasClass(w, "segmented")) .center else if (an == .anchor) an.anchor else .center;
     const justify: options.Justify = if (ju == .justify) ju.justify else .center;
     const photo = shownPhoto(w);
+    // The text with the line breaks of `-wraplength`, as the measure has it.
+    const txt = label.wrapped(w, &st).text;
     if (indicatorOn(w)) {
         const ind = indicatorSize(w);
         if (photo) |ph| {
@@ -532,8 +556,8 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
             };
             try label.paintContent(w, b, content, &st, anchor, justify, ph);
         } else {
-            const has_text = label.text(w).len > 0;
-            const text_w = paint.textSize(app, label.text(w), st.font).w;
+            const has_text = txt.len > 0;
+            const text_w = paint.textSize(app, txt, st.font).w;
             const total = ind.w + if (has_text) gap(w) + text_w else 0;
             // The indicator and the text are one block at the anchor.
             var x0 = content.x;
@@ -548,7 +572,7 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 const r = switchRect(w);
                 try paintIndicator(w, b, r);
                 content.w = @max(r.x - content.x, 0);
-                try paint.labelUnderline(w, b, content, label.text(w), &st, .w, justify, paint.underlineOf(w));
+                try paint.labelUnderline(w, b, content, txt, &st, .w, justify, paint.underlineOf(w));
                 return;
             }
             try paintIndicator(w, b, .{ .x = x0, .y = iy, .w = ind.w, .h = ind.h });
@@ -559,12 +583,12 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 .n, .center, .s, .ne, .e, .se => .w,
                 else => anchor,
             };
-            try paint.labelUnderline(w, b, content, label.text(w), &st, anchor, justify, paint.underlineOf(w));
+            try paint.labelUnderline(w, b, content, txt, &st, anchor, justify, paint.underlineOf(w));
         }
     } else if (photo) |ph| {
         try label.paintContent(w, b, content, &st, anchor, justify, ph);
     } else {
-        try paint.labelUnderline(w, b, content, label.text(w), &st, anchor, justify, paint.underlineOf(w));
+        try paint.labelUnderline(w, b, content, txt, &st, anchor, justify, paint.underlineOf(w));
     }
 }
 
@@ -581,10 +605,22 @@ fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
     const fy: f32 = @floatFromInt(r.y);
     const fw: f32 = @floatFromInt(r.w);
     const fh: f32 = @floatFromInt(r.h);
+    const sel = w.state.selected;
+    // A `-selectcolor` of the script fills a selected indicator, as in
+    // Tk. The mark is black or white, whichever contrasts with the fill,
+    // and a disabled widget dims the mark as the theme dims the widget.
+    if (sel and !hasClass(w, "switch") and options.differsFromDefault(w, "-selectcolor")) {
+        if (options.maybe(w, "-selectcolor")) |sc| if (sc.value == .color) {
+            const f = sc.value.color;
+            st.background = f;
+            st.background2 = null;
+            st.color = markOn(f);
+            if (w.state.disabled) st.color.a = 115;
+        };
+    }
     try paint.styledBox(b, r, &st);
     var shape: path.Shape = .{};
     defer shape.deinit(app.gpa);
-    const sel = w.state.selected;
     // The motion of the mark: the progress of the part when it moved to this state.
     const p: f32 = if (ps.t >= 1) 1 else ps.t;
     if (hasClass(w, "switch")) {
@@ -635,18 +671,33 @@ fn paintIndicator(w: *Widget, b: *scene.Builder, r: geom.Rect) !void {
     try paint.fillShape(b, &shape, st.color, st.opacity);
 }
 
+/// Black or white, whichever has more contrast with `fill`: the color
+/// of the mark on a `-selectcolor`. Uses the luminance of WCAG 2.
+fn markOn(fill: geom.Color) geom.Color {
+    const lin = struct {
+        fn f(c: u8) f32 {
+            const v = @as(f32, @floatFromInt(c)) / 255;
+            return if (v <= 0.04045) v / 12.92 else std.math.pow(f32, (v + 0.055) / 1.055, 2.4);
+        }
+    }.f;
+    const l = 0.2126 * lin(fill.r) + 0.7152 * lin(fill.g) + 0.0722 * lin(fill.b);
+    // The two contrasts are equal at a luminance of about 0.179.
+    return if (l > 0.179) .{ .r = 0, .g = 0, .b = 0, .a = 255 } else .{ .r = 255, .g = 255, .b = 255, .a = 255 };
+}
+
 /// The track of a toggleswitch in the widget: after the text and the
 /// gap, at the left of the content, centered across.
 pub fn switchRect(w: *Widget) geom.Rect {
     const st = anim.shown(w.app, w);
-    const content = paint.contentRect(w, st);
+    const hl = paint.highlightWidth(w);
+    const content = paint.contentRect(w, st).inset(.{ .top = hl, .right = hl, .bottom = hl, .left = hl });
     const ind = indicatorSize(w);
     const t = label.text(w);
     const wd = std.fmt.parseInt(i64, std.mem.trim(u8, options.get(w, "-width").text, " "), 10) catch 0;
     var x = content.x;
     if (t.len > 0 or wd != 0) {
         const tw = paint.textSize(w.app, t, st.font).w;
-        const fixed = label.measure(w).w - paint.insets(st).horizontal();
+        const fixed = label.measure(w).w - paint.insets(st).horizontal() - 2 * hl;
         x += @max(tw, fixed) + gap(w);
     }
     return .{ .x = x, .y = content.y + @divTrunc(content.h - ind.h, 2), .w = ind.w, .h = ind.h };

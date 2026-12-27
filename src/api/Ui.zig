@@ -76,6 +76,11 @@ pub const Options = struct {
     headless: bool = false,
     /// A backend that the caller made.
     platform: ?Platform = null,
+    /// The name of the program for a desktop on Linux: the app id of Wayland and
+    /// the WM_CLASS of X11. With a file APP_ID.desktop in the system, the task
+    /// bar shows the name and the icon of that file. It must live as long as
+    /// the Ui. Only for a backend that `init` picks.
+    app_id: []const u8 = "ztk",
     dark: bool = false,
     /// Turns on `ztk::webview`, a capability of the embedder: a page can
     /// reach the network and the files of its origin.
@@ -100,6 +105,7 @@ pub fn init(ui: *Ui, gpa: std.mem.Allocator, opts: Options) !void {
     }
     const platform = opts.platform orelse blk: {
         var env: backend.Env = if (opts.environ_map) |m| .fromMap(m) else .{};
+        env.app_id = opts.app_id;
         if (opts.headless) env.headless = true;
         if (!env.headless and opts.environ_map == null) return error.NoPlatform;
         ui.own = try backend.open(gpa, env, false);

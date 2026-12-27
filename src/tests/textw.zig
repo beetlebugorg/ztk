@@ -1212,3 +1212,668 @@ test "text: before a map the text wraps in 1 pixel, as in wish" {
     _ = try h.eval(".tx configure -wrap char");
     try t.expectEqualStrings(try h.eval("font measure [.tx cget -font] a"), try h.eval("lindex [.tx dlineinfo 1.0] 2"));
 }
+
+test "textw: undo and redo after an embedded window use the range of the edit (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; frame .f; .t insert 1.0 ab\\ncd; .t window create 1.0 -window .f");
+    try expectEvals(&h, &.{
+        .{ ".t edit undo; .t get 1.0 end", "\n" },
+        .{ ".t edit redo; .t get 1.0 end", "ab\ncd\n" },
+        .{ ".t edit undo; .t get 1.0 end", "\n" },
+        .{ "frame .g; .t window create 1.0 -window .g; .t insert end \\n\\n; .t delete 1.0 end; .t edit undo; .t edit undo; update; .t get 1.0 end", "\n" },
+        .{ ".t insert 1.0 abcd; frame .h; .t window create 1.2 -window .h; .t edit reset; .t delete 1.0 1.4; .t edit undo; list [.t get 1.0 end-1c] [.t index insert]", "abcd 1.4" },
+        .{ ".t edit redo; .t get 1.0 end", "\n" },
+    });
+}
+
+test "textw: the wrap of the text after a tab keeps its words whole" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The display lines of a line of 24 or 12 characters, as wish 8.6 breaks them.
+    _ = try h.eval(
+        \\proc lines {width tabs txt} {
+        \\    catch {destroy .t}
+        \\    set cw [font measure {Courier 12} 0]
+        \\    set stops [lmap t $tabs {expr {[string is integer $t] ? $t * $cw : $t}}]
+        \\    text .t -wrap word -font {Courier 12} -width $width -tabs $stops -padx 0 -bd 0 -highlightthickness 0
+        \\    place .t -x 0 -y 0 -width [expr {$width * $cw}] -height 200
+        \\    .t insert end $txt; update
+        \\    set out {}; set cur {}; set before 1.0
+        \\    for {set i 0} {$i < [string length $txt]} {incr i} {
+        \\        set at [.t index "1.$i display linestart"]
+        \\        if {$at ne $before} {lappend out $cur; set cur {}}
+        \\        set before $at; append cur [string map [list \t >] [string index $txt $i]]
+        \\    }
+        \\    lappend out $cur
+        \\}
+    );
+    try expectEvals(&h, &.{
+        .{ "lines 24 10 \"Category\\tport-hand lateral\"", "{Category>port-hand } lateral" },
+        .{ "lines 24 {5 10} \"a\\tb\\tport-hand lateral\"", "{a>b>port-hand } lateral" },
+        .{ "lines 24 {20 right} \"aa\\tport-hand lateral mark end\"", "{aa>port-hand lateral } {mark end}" },
+        .{ "lines 12 10 \"Category\\tport-hand\"", "Category> port-hand" },
+        .{ "lines 12 10 \"Category\\t  port hand\"", "{Category>  } {port hand}" },
+        .{ "lines 12 30 \"Category\\tport hand\"", "Category> {port hand}" },
+    });
+}
+
+test "textw: display lines of a view with no line (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t configure -endline 1; update");
+    try expectEvals(&h, &.{
+        .{ ".t index \"1.0 -6 display lines\"", "1.0" },
+        .{ ".t index \"1.0 +2 display lines\"", "1.0" },
+        .{ ".t configure -endline {}; .t insert end one\\ntwo\\nthree; .t configure -startline 2 -endline 2; .t index \"1.0 -2 display lines\"", "1.0" },
+        .{ ".t configure -endline 3; .t index \"1.0 -2 display lines\"", "1.0" },
+        .{ ".t configure -endline 2; focus -force .t; update; foreach k {Up Down Left Right Home End Prior Next Shift-Up} {event generate .t <$k>; update}; .t index insert", "1.0" },
+    });
+}
+
+test "textw: a WidgetViewSync binding that inserts text does not keep update busy (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; set n 0; update; bind .t <<WidgetViewSync>> {if {%d} {if {[incr n] > 50} {error loop}; .t insert end \\n}}");
+    try expectEvals(&h, &.{
+        .{ ".t insert end x; update; expr {$n < 3}", "1" },
+        .{ "set n 0; .t insert end x; after 20 {set go 1}; vwait go; expr {$n > 0}", "1" },
+        .{ ".t pendingsync; bind .t <<WidgetViewSync>> {}; .t sync; .t pendingsync", "0" },
+        // The wait of a script for the sync ends, also after a large insert.
+        .{ "proc W {} {set k 0; while {[.t pendingsync] && [incr k] < 2000} {update; after 1}; .t pendingsync}; set n 0; bind .t <<WidgetViewSync>> {if {[incr n] < 3} {.t insert end x\\n}}; .t insert end x; update; W", "0" },
+        .{ "bind .t <<WidgetViewSync>> {}; .t insert end [string repeat a\\n 5000]; W", "0" },
+        // An `update` in the binding does not run the binding in itself.
+        .{ "set n 0; set in 0; set deep 0; bind .t <<WidgetViewSync>> {if {%d && $n < 30} {incr n; incr in; set deep [expr {max($deep, $in)}]; .t insert end x\\n; after 2; update; incr in -1}}; .t insert end x; update; W; list $n $deep", "30 1" },
+    });
+}
+
+test "textw: undo and redo keep a disabled text (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; .t insert 1.0 abc; .t configure -state disabled");
+    try expectEvals(&h, &.{
+        .{ ".t edit undo; list [.t get 1.0 end-1c] [.t edit canundo] [.t edit canredo]", "abc 0 1" },
+        .{ ".t edit redo; list [.t get 1.0 end-1c] [.t edit canundo] [.t edit canredo]", "abc 1 0" },
+        .{ ".t configure -state normal; .t edit undo; .t get 1.0 end-1c", "" },
+    });
+}
+
+test "textw: the -create script runs at the global level (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; namespace eval q {proc fill {} {set n 5; .t window create end -create {set ::lev [list [info level] [namespace current] [info exists n]]; set n 7; frame .t.f}; update; return $n}}");
+    try expectEvals(&h, &.{
+        .{ "q::fill", "5" },
+        .{ "list $lev [.t window cget 1.0 -window]", "{0 :: 0} .t.f" },
+    });
+}
+
+test "textw: edit modified counts the edits of undo and redo (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; proc M {} {.t edit modified}; .t insert 1.0 abc");
+    try expectEvals(&h, &.{
+        .{ "list [M] [.t edit undo; M] [.t edit redo; M]", "1 0 1" },
+        .{ ".t edit modified 0; .t insert end x; .t edit separator; .t insert end y; list [.t edit undo; M] [.t edit undo; M] [.t edit undo; M] [.t edit redo; M]", "1 0 1 0" },
+        .{ ".t edit undo; .t insert end z; list [M] [.t edit undo; M]", "1 1" },
+        .{ ".t edit modified 1; .t insert end q; .t edit undo; M", "1" },
+        .{ ".t edit reset; .t edit modified 0; frame .f; .t window create 1.0 -window .f; image create photo im; .t image create 1.0 -image im; M", "0" },
+        .{ ".t delete 1.0; M", "1" },
+        // The delete had only an embed: its undo inserts an empty text.
+        .{ ".t delete 1.0 end; .t insert end abc; .t edit reset; .t image create 1.0 -image im; .t edit modified 0; .t delete 1.0; list [M] [.t edit undo; M] [.t edit redo; M] [.t edit undo; M] [.t get 1.0 end-1c]", "1 1 1 1 bc" },
+        .{ ".t edit reset; frame .f; .t window create 1.0 -window .f; .t edit modified 0; .t delete 1.0; list [M] [.t edit undo; M]", "1 1" },
+    });
+}
+
+test "textw: the idle events of an edit come in the order of wish (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; update; set o {}; foreach e {Modified UndoStack} {bind .t <<$e>> [list lappend o $e]}");
+    try expectEvals(&h, &.{
+        .{ ".t insert end abc; update; set o", "UndoStack Modified" },
+        .{ "set o {}; .t edit undo; update; set o", "Modified UndoStack" },
+    });
+    // Each change of the flag sends its event, also when a binding sends
+    // more. An event of a dead text does not come.
+    _ = try h.eval("proc C {} {incr ::n; if {$::n % 50 == 0} {.t edit modified [expr {![.t edit modified]}]}}; bind .t <<Modified>> C; bind .t <<UndoStack>> {}");
+    try expectEvals(&h, &.{
+        .{ ".t edit modified 0; update; set n 0; for {set i 0} {$i < 200} {incr i} {.t edit modified 1; .t edit modified 0}; update; update; set n", "408" },
+        .{ "set n 0; bind .t <<Modified>> {if {[incr n] == 3} {destroy .t}}; foreach i {1 0 1 0 1 0} {.t edit modified $i}; after idle {set z 1}; update; list $n $z", "3 1" },
+    });
+}
+
+test "textw: a change of -undo sends no UndoStack (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; update; set o {}; bind .t <<UndoStack>> {lappend o [.t edit canundo][.t edit canredo]}; proc E s {set ::o {}; uplevel #0 $s; update; set ::o}");
+    try expectEvals(&h, &.{
+        .{ "E {.t insert end a}", "10" },
+        .{ "E {.t configure -undo 0}", "" },
+        .{ "E {.t insert end b; .t configure -undo 1}", "" },
+        .{ "E {.t edit undo}", "01" },
+        .{ "E {.t configure -undo 0}; E {.t edit reset}", "00" },
+    });
+}
+
+test "textw: the newest peer gets the events of an edit first (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; .t peer create .p; .p peer create .q; pack .t .p .q; update; set o {}; foreach w {.t .p .q} {foreach e {Modified UndoStack} {bind $w <<$e>> [list lappend o $w$e]}}");
+    try expectEvals(&h, &.{
+        .{ ".t insert end abc; update; set o", ".qUndoStack .pUndoStack .tUndoStack .qModified .pModified .tModified" },
+        .{ "set o {}; destroy .p; .q edit modified 0; update; set o", ".qModified .tModified" },
+    });
+}
+
+test "textw: a delete of selected text sends Selection (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t insert end abcdefgh; .t tag add sel 1.1 1.3; update; set o {}; foreach e {Modified Selection} {bind .t <<$e>> [list lappend o $e]}");
+    try expectEvals(&h, &.{
+        .{ ".t delete 1.4; update; set o", "" },
+        .{ ".t delete 1.3 1.4; update; set o", "" },
+        .{ ".t delete 1.0 1.2; update; set o", "Selection" },
+        .{ "set o {}; .t tag remove sel 1.0 end; .t tag add sel 1.2 1.3; update; set o {}; .t delete 1.0 1.2; update; set o", "Selection" },
+        .{ "set o {}; .t delete 1.0 end; update; set o", "Selection" },
+        .{ ".t insert end abcd; .t tag add sel 1.0 1.3; .t edit modified 0; update; set o {}; .t insert 1.2 x; update; set o", "Modified Selection" },
+    });
+}
+
+test "textw: an edit sends Selection for the selection of each peer (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -exportselection 0; .t peer create .q -exportselection 0; pack .t .q; foreach w {.t .q} {bind $w <<Selection>> [list lappend o $w]}; proc E s {.t delete 1.0 end; .t insert end abcdefgh; .q tag remove sel 1.0 end; .q tag add sel 1.1 1.4; update; set ::o {}; uplevel #0 $s; update; list $::o [.t tag ranges sel] [.q tag ranges sel]}");
+    try expectEvals(&h, &.{
+        .{ "E {.t insert 1.3 x}", ".q {} {1.1 1.5}" },
+        .{ "E {.t insert 1.1 x}", "{} {} {1.2 1.5}" },
+        .{ "E {.t insert 1.1 {}}", ".q {} {1.1 1.4}" },
+        .{ "E {.q insert 1.1 {}}", ".q {} {1.1 1.4}" },
+        .{ "E {.t insert 1.4 {}}", "{} {} {1.1 1.4}" },
+        .{ "E {.t delete 1.3}", ".t {} {1.1 1.3}" },
+        .{ "E {.t delete 1.7}", "{} {} {1.1 1.4}" },
+        // The text of an insert with a tag list has only these tags.
+        .{ "E {.t insert 1.3 x foo}", ".q {} {1.1 1.3 1.4 1.5}" },
+        .{ "E {.t insert 1.3 x sel}", ".q {1.3 1.4} {1.1 1.3 1.4 1.5}" },
+    });
+}
+
+test "textw: a text that loses PRIMARY gets Selection with an empty sel (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; text .u; .u insert end abcdefgh; entry .e; .e insert 0 hello; pack .u .e; bind .u <<Selection>> {lappend o .u}; proc L s {destroy .p .t; text .t; pack .t; .t insert end abcdefgh; bind .t <<Selection>> {lappend o .t}; .t tag add sel 1.1 1.3; .t tag remove sel 1.0 end; update; set ::o {}; uplevel #0 $s; update; list $::o [selection own]}");
+    try expectEvals(&h, &.{
+        .{ "L {.e selection range 0 3}", ".t .e" },
+        .{ "L {selection own .}", ".t ." },
+        .{ "L {selection clear}", ".t {}" },
+        .{ "L {.t configure -state disabled; .e selection range 0 3}", ".t .e" },
+        .{ "L {.t configure -exportselection 0; .e selection range 0 3}", "{} .e" },
+        .{ "L {.t tag add sel 1.0 1.2; .e selection range 0 3}", "{.t .t} .e" },
+        .{ "L {.e selection range 0 3; destroy .t}", "{} .e" },
+        // The new owner gets its event before the text that loses PRIMARY.
+        .{ "L {.u tag add sel 1.0 1.2}", "{.u .t} .u" },
+        .{ "L {.u tag add sel 1.0 1.2; .t tag add sel 1.0 1.2; .u tag add sel 1.0 1.4}", "{.u .t .t .u .u .t} .u" },
+    });
+}
+
+test "textw: replace keeps the insert cursor in the range (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; proc R {at a z s} {.t delete 1.0 end; .t insert 1.0 abcdefghij\\nklmnop\\nqrstuv; .t mark set insert $at; .t mark set m $at; .t replace $a $z $s; list [.t index insert] [.t index m]}");
+    try expectEvals(&h, &.{
+        .{ "R 1.3 1.2 1.5 LONGER", "1.3 1.8" },
+        .{ "R 1.4 1.2 1.5 L", "1.3 1.3" },
+        .{ "R 1.4 1.2 2.4 a\\nb", "2.0 2.1" },
+        .{ "R 2.0 1.2 2.4 abcdefghijkl", "1.11 1.14" },
+        .{ "R 1.2 1.2 1.5 LONGER", "1.8 1.8" },
+        .{ "R 2.4 1.2 2.4 X", "1.3 1.3" },
+        // A delete up to the end moves the new text one line up, and the
+        // cursor counts from the index of the command.
+        .{ "R 3.1 3.0 end XYZ", "3.0 2.9" },
+        .{ "R 3.1 3.1 end XYZ", "3.4 3.4" },
+        .{ "R 3.1 3.0 end p\\nq\\n", "3.1 4.0" },
+        // An embed in the range does not count.
+        .{ ".t delete 1.0 end; .t insert end 0123456789; .t window create 1.4 -window [frame .t.f]; .t mark set insert 1.5; .t replace 1.2 1.8 XYZ; .t index insert", "1.4" },
+    });
+}
+
+test "textw: a word goes on over an embedded window (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t insert 1.0 {ab cd ef}; foreach {i w} {1.1 .f 1.4 .g} {frame $w; .t window create $i -window $w}; proc W i {list [.t index \"$i wordstart\"] [.t index \"$i wordend\"]}");
+    try expectEvals(&h, &.{
+        .{ "W 1.0", "1.0 1.3" },
+        .{ "W 1.1", "1.0 1.3" },
+        .{ "W 1.2", "1.0 1.3" },
+        .{ "W 1.3", "1.3 1.4" },
+        .{ "W 1.4", "1.3 1.7" },
+        .{ "W 1.5", "1.4 1.7" },
+        .{ "W 1.9", "1.8 1.10" },
+        .{ ".t delete 1.0 end; .t insert 1.0 {a.- ef}; foreach {i w} {1.2 .h 1.0 .i} {frame $w; .t window create $i -window $w}; list [W 1.0] [W 1.1] [W 1.2] [W 1.3]", "{1.0 1.2} {1.0 1.2} {1.2 1.3} {1.2 1.5}" },
+    });
+}
+
+test "textw: a redo with no step ends the compound action (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; .t insert 1.0 P; catch {.t edit redo}; .t insert end R");
+    try expectEvals(&h, &.{
+        .{ ".t edit undo; .t get 1.0 end-1c", "P" },
+    });
+}
+
+test "textw: a new -maxundo drops the oldest steps (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; foreach c {a b c d} {.t insert end $c; .t edit separator}; .t configure -maxundo 2");
+    try expectEvals(&h, &.{
+        .{ "set n 0; while {![catch {.t edit undo}]} {incr n}; list $n [.t get 1.0 end-1c]", "2 ab" },
+    });
+}
+
+test "textw: tag add and tag remove stop at an empty range (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abcdefghij; proc A args {.t tag delete a; .t tag add a {*}$args; .t tag ranges a}; proc D args {.t tag add a 1.0 end; .t tag remove a {*}$args; .t tag ranges a}");
+    try expectEvals(&h, &.{
+        .{ "A 1.4 1.2 1.0 1.1", "" },
+        .{ "A 1.0 1.1 1.4 1.2 1.6 1.7", "1.0 1.1" },
+        .{ "A 1.0 1.1 1.2 1.2 1.6 1.7", "1.0 1.1" },
+        .{ "A 1.4 1.2 bad", "" },
+        .{ "D 1.4 1.2 1.0 1.1", "1.0 2.0" },
+        .{ "D 1.0 1.1 1.4 1.2 1.6 1.7", "1.1 2.0" },
+    });
+}
+
+test "textw: tag remove sel with no selected character sends no Selection (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t insert 1.0 abcdef; set n 0; bind .t <<Selection>> {incr n}");
+    try expectEvals(&h, &.{
+        .{ ".t tag remove sel 1.0 end; update; set n", "0" },
+        .{ ".t tag add sel 1.1 1.3; update; .t tag remove sel 1.4 end; update; set n", "1" },
+        .{ ".t tag add sel 1.1 1.3; update; set n", "2" },
+        .{ ".t tag add sel 1.3 1.1; update; set n", "2" },
+        .{ ".t tag remove sel 1.0 end; update; set n", "3" },
+    });
+}
+
+test "textw: insert of an empty text makes its tags (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t insert 1.0 \"\" z1 \"\" {z2 z3}");
+    try expectEvals(&h, &.{
+        .{ ".t tag names", "sel z1 z2 z3" },
+        .{ "catch {.t insert 1.0 \"\" \"a \\{\"} m; set m", "unmatched open brace in list" },
+        .{ ".t edit modified", "0" },
+    });
+}
+
+test "textw: search -overlap needs -all (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 aaa");
+    try expectErrors(&h, &.{
+        .{ ".t search -overlap a bad", "the \"-overlap\" option requires the \"-all\" option to be present" },
+        .{ ".t search -overlap a", "wrong # args: should be \".t search ?switches? pattern index ?stopIndex?\"" },
+    });
+    try t.expectEqualStrings("1.0 1.1", try h.eval(".t search -overlap -all aa 1.0"));
+}
+
+test "textw: a bad index with an unknown tag or a disabled text (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abc");
+    try expectEvals(&h, &.{
+        .{ ".t tag nextrange no bad", "" },
+        .{ ".t tag prevrange no 1.0 bad", "" },
+        .{ ".t configure -state disabled; .t delete bad", "" },
+        .{ ".t delete 1.0 bad", "" },
+        .{ "catch {.t delete} m; set m", "wrong # args: should be \".t delete index1 ?index2 ...?\"" },
+        .{ "catch {.t tag nextrange sel bad} m; set m", "bad text index \"bad\"" },
+    });
+}
+
+test "textw: display lineend of end is the end of the last line (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; update");
+    try expectEvals(&h, &.{
+        .{ ".t index \"end display lineend\"", "1.0" },
+        .{ ".t index \"end display linestart\"", "2.0" },
+        .{ ".t index \"end lineend\"", "2.0" },
+        .{ ".t insert end a\\nb; .t index \"3.0 display lineend\"", "2.1" },
+        .{ ".t delete 1.0 end; .t insert end a\\nb\\nc; .t peer create .p -startline 2 -endline 3; .p index \"end display lineend\"", "2.0" },
+        .{ ".t peer create .q -startline 2; .q index \"end display lineend\"", "2.1" },
+    });
+}
+
+test "textw: tag delete sel keeps the selection (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abc; .t tag add sel 1.0 1.2; .t tag add x 1.0");
+    try expectEvals(&h, &.{
+        .{ ".t tag delete sel x; list [.t tag ranges sel] [.t tag names]", "{1.0 1.2} sel" },
+    });
+}
+
+test "textw: mark set and mark gravity put the mark at the border of the gravities (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abcdef; foreach m {a b c d} {.t mark set $m 1.4}; proc M {} {set r {}; foreach {k m i} [.t dump -mark 1.4 1.5] {lappend r $m}; return $r}");
+    try expectEvals(&h, &.{
+        .{ "M", "d c b a" },
+        .{ ".t mark gravity b left; M", "b d c a" },
+        .{ ".t mark gravity c right; M", "b c d a" },
+        .{ ".t mark gravity a right; M", "b a c d" },
+        .{ ".t mark gravity d left; M", "b d a c" },
+        .{ ".t mark gravity b left; M", "d b a c" },
+        .{ ".t mark gravity c left; M", "d b c a" },
+        .{ ".t mark set e 1.4; M", "d b c e a" },
+        .{ ".t mark set a 1.4; M", "d b c a e" },
+        .{ ".t mark set d 1.4; M", "b c d a e" },
+        .{ ".t mark next 1.4", "b" },
+        .{ ".t mark previous a", "d" },
+    });
+}
+
+test "textw: a delete turns the order of the right-gravity marks around (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abcdef; proc M {} {set r {}; foreach {k m i} [.t dump -mark 1.0 end] {if {[string length $m] == 1} {lappend r $m}}; return $r}");
+    _ = try h.eval("foreach {m i g} {a 1.1 right b 1.1 left c 1.2 right d 1.2 left e 1.3 right f 1.3 right g 1.3 left h 1.4 right} {.t mark set $m $i; .t mark gravity $m $g}");
+    try expectEvals(&h, &.{
+        .{ "M", "b a d c g f e h" },
+        .{ ".t delete 1.1 1.3; M", "b d g c a f e h" },
+    });
+}
+
+test "textw: search -regexp matches by lines as Tk does (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert end \"xaab\\nab b\\nb\\nqb\"; proc Z args {.t search {*}[lrange $args 0 end-1] -count ::c -regexp -- [lindex $args end] 1.0}; proc S args {list [Z {*}$args] $::c}");
+    try expectEvals(&h, &.{
+        .{ "S (?s)a.*b", "1.1 3" },
+        .{ "S -all (?s)a.*b", "{1.1 2.0} {3 4}" },
+        .{ "S -backwards (?s)a.*b", "2.0 4" },
+        .{ "S -nolinestop a.*b", "1.1 3" },
+        .{ "S (?s)a.*q", "1.1 12" },
+        .{ "S (?s)a.+", "1.1 14" },
+        .{ "S -all -nolinestop {[^z]*b}", "{1.0 1.4} {4 10}" },
+        .{ ".t delete 1.0 end; .t insert end x\\nb\\nb\\nb; S (?s)x.*b", "1.0 7" },
+        .{ ".t delete 1.0 end; .t insert end xq\\nab\\nab\\n\\nab; S (?s)q.*b", "1.1 7" },
+        .{ "S {(ab\\n)+}", "2.0 6" },
+        .{ "S {b\\n\\n?}", "2.1 2" },
+    });
+    // One line more can make the match no longer when the match before
+    // ended at the end of its last line. Two in a row end the search.
+    _ = try h.eval(".t delete 1.0 end; .t insert end a\\nb\\nc\\nd\\ne\\nf\\ng\\nh\\ni\\nj");
+    try expectEvals(&h, &.{
+        .{ "S {a\\n(b\\n)?(c\\nd\\n)?}", "1.0 8" },
+        .{ "S {a\\n(b\\nc\\n)?}", "1.0 6" },
+        .{ "S {a\\n(b\\nc\\nd\\n)?}", "1.0 2" },
+        .{ "S {a\\n(b\\n)?(c\\n)?(d\\n)?(e\\nf\\ng\\nh\\n)?}", "1.0 8" },
+        .{ "S {a\\nb(\\nc\\nd)?}", "1.0 3" },
+        .{ "S {(a\\n|a\\nb\\nc|a\\nb\\nc\\nd\\n)}", "1.0 8" },
+    });
+    // A match over many lines.
+    _ = try h.eval(".t delete 1.0 end; .t insert end [string repeat ab\\n 3000]z");
+    try expectEvals(&h, &.{
+        .{ "S {(ab\\n)+}", "1.0 9000" },
+        .{ "S {(?s)a.*z}", "1.0 9001" },
+    });
+    // Two lines with no match end the search, also after many lines.
+    _ = try h.eval(".t delete 1.0 end; .t insert end x\\n[string repeat b\\n 100]c\\nc\\n[string repeat b\\n 100]z");
+    try expectEvals(&h, &.{
+        .{ "S {(?s)x\\n.*b\\n}", "1.0 202" },
+        .{ "S {(?s)x\\n.*b}", "1.0 201" },
+    });
+}
+
+test "textw: search -regexp starts the text at each line for \\A (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert end \"ab ab\\nb\\n\\nabab x\\nba\"; proc S args {set ::c {}; list [.t search -count ::c -regexp {*}$args] $::c}");
+    try expectEvals(&h, &.{
+        .{ "S {\\Aab} 1.1", "4.0 2" },
+        .{ "S -all {\\Aab} 1.0", "{1.0 4.0 4.2} {2 2 2}" },
+        .{ "S {\\Aab} 1.1 4.0", "{} {}" },
+    });
+}
+
+test "textw: search -all counts an empty match at the start of a line (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert end ab\\nc; proc S args {list [.t search -regexp -count ::c {*}$args 1.0] $::c}");
+    try expectEvals(&h, &.{
+        .{ "S -all {\\n*}", "{1.0 1.1 1.2 2.0 2.1} {0 0 1 0 1}" },
+        .{ "S -all {(ab\\n)*}", "{1.0 2.0 2.1} {3 0 0}" },
+        .{ "S -all b*", "{1.0 1.1 2.0 2.1} {0 1 0 0}" },
+    });
+}
+
+test "textw: search -overlap drops an enclosed match before the last line of a match (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; proc S {s re} {.t delete 1.0 end; .t insert end $s; list [.t search -regexp -all -overlap -count ::c -- $re 1.0] $::c}");
+    try expectEvals(&h, &.{
+        .{ "S a\\na\\nq {(?s)a.*q}", "1.0 5" },
+        .{ "S ab\\nab\\nab {(ab\\n)+}", "{1.0 3.0} {9 3}" },
+        .{ "S b\\nb {\\n?b}", "{1.0 1.1 2.0} {1 2 1}" },
+        .{ "S aa\\nb {(?s)a.*b}", "1.0 4" },
+    });
+}
+
+test "textw: a drag after a double click, when the text got shorter (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t -width 20 -height 3; pack .t; .t insert 1.0 "hello world foo"; focus -force .t; update
+        \\proc E {e i} {lassign [.t bbox $i] x y w h; event generate .t $e -x [expr {$x+2}] -y [expr {$y+3}]}
+        \\E <Button-1> 1.13; E <ButtonRelease-1> 1.13; E <Button-1> 1.13
+    );
+    try expectEvals(&h, &.{
+        .{ ".t tag ranges sel", "1.12 1.15" },
+        .{ ".t delete 1.3 end; E <B1-Motion> 1.1; list [.t tag ranges sel] [.t index insert]", "{1.0 2.0} 1.1" },
+        // A part of the word of the click is left.
+        .{ ".t delete 1.0 end; .t insert 1.0 {hello world foo}; event generate .t <ButtonRelease-1>; destroy .u; text .u -width 20 -height 3; pack .u; .u insert 1.0 {hello world foo}; focus -force .u; update; proc E {e i} {lassign [.u bbox $i] x y w h; event generate .u $e -x [expr {$x+2}] -y [expr {$y+3}]}; E <Button-1> 1.1; E <ButtonRelease-1> 1.1; E <Button-1> 1.1; .u delete 1.3 end; E <B1-Motion> 1.1; .u tag ranges sel", "1.0 1.3" },
+    });
+}
+
+test "textw: the Redo key with no step ends the compound action (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; .t insert 1.0 hello; .t edit reset; focus -force .t; update; event generate .t <Key-a>; event generate .t <<Redo>>; event generate .t <Key-b>; set a [.t get 1.0 end-1c]; .t edit undo; set b [.t get 1.0 end-1c]");
+    try expectEvals(&h, &.{
+        .{ "string equal [string map {b {}} $a] $b", "1" },
+    });
+}
+
+test "textw: a delete with many marks at its start (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abcdef; for {set i 0} {$i < 2000} {incr i} {.t mark set m$i 1.2; .t mark gravity m$i left}");
+    try expectEvals(&h, &.{
+        .{ "for {set i 0} {$i < 30} {incr i} {.t delete 1.2 1.4; .t insert 1.2 xy}; set r {}; foreach {k m i} [.t dump -mark 1.0 end] {if {[string index $m 0] eq {m}} {lappend r $m}}; set w {}; for {set i 0} {$i < 2000} {incr i} {lappend w m$i}; expr {$r eq $w}", "1" },
+    });
+}
+
+/// A text of 1 font with `P`, `D`, and `U` to press, drag, and release at
+/// the character at an index, at its left edge or `dx` pixels right of it.
+const drag_setup =
+    \\text .t -width 40 -height 10 -undo 1; pack .t; focus -force .t; update; set c 1000
+    \\proc E {e i {dx 1}} {lassign [.t bbox $i] x y w h; event generate .t $e -x [expr {$x+$dx}] -y [expr {$y+$h/2}] -time [incr ::c 50]}
+    \\proc P {i {n 1} {m {}}} {incr ::c 2000; for {set k 1} {$k<=$n} {incr k} {E <${m}Button-1> $i; if {$k<$n} {E <ButtonRelease-1> $i}}}
+    \\proc D i {E <B1-Motion> $i}
+    \\proc N s {catch {E <ButtonRelease-1> 1.0}; .t configure -state normal; .t delete 1.0 end; .t insert 1.0 $s; .t edit reset; update}
+    \\proc K k {event generate .t <$k>; update; S}
+    \\proc S {} {list [.t index insert] [.t tag ranges sel]}
+    \\proc G {} {list [.t get 1.0 end-1c] [.t index insert] [.t edit canundo] [.t edit canredo]}
+;
+
+test "textw: a drag after a double click keeps the place of the click (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    try expectEvals(&h, &.{
+        .{ "N {hello world foo}; P 1.8 2; .t delete 1.8 end; D 1.0; S", "1.0 {1.0 2.0}" },
+        .{ "N \"hello world foo\\nsecond line here\"; P 1.8 2; .t delete 1.0 1.2; D 2.9; S", "2.9 {1.4 2.11}" },
+        // The text before the word grows: the anchor moves with it.
+        .{ "N {hello world foo}; P 1.8 2; .t insert 1.0 {abc }; D 1.0; S", "1.0 {1.0 1.15}" },
+        // A drag to an empty line takes the blank lines, as in Tk.
+        .{ "N \"one two\\n\\nthree\\n\\nfive\"; P 1.5 2; D 2.0; S", "2.0 {1.4 3.0}" },
+        .{ "D 4.0; S", "4.0 {1.4 5.0}" },
+        .{ "N \"one two\\n\\nthree\\n\\nfive\"; P 3.3 3; D 4.0; S", "4.0 {3.0 5.0}" },
+        .{ "D 2.0; S", "2.0 {2.0 4.0}" },
+    });
+}
+
+test "textw: a click goes to the nearest place between two characters (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    _ = try h.eval("N \"abc def\\nghi\"; lassign [.t bbox 1.1] x y w ht; proc C dx {incr ::c 2000; E <Button-1> 1.1 $dx; .t index insert}");
+    try expectEvals(&h, &.{
+        .{ "C 1", "1.1" },
+        .{ "C [expr {$w/2 - 1}]", "1.1" },
+        .{ "C [expr {$w/2 + 1}]", "1.2" },
+        .{ "C [expr {$w - 1}]", "1.2" },
+        // Right of the text is the end of the line: Tk gives 2.0.
+        .{ "C 200", "1.7" },
+        // A double click on the right half takes the word of the letter.
+        .{ "incr c 2000; lassign [.t bbox 1.2] x y w ht; foreach e {Button-1 ButtonRelease-1 Button-1} {E <$e> 1.2 [expr {$w-1}]}; S", "1.0 {1.0 1.3}" },
+    });
+}
+
+test "textw: clicks with Shift and Control (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    _ = try h.eval("N \"hello world foo bar\\nsecond line here\\nthird\"");
+    try expectEvals(&h, &.{
+        .{ ".t tag add sel 1.3 1.12; P 1.5 1 Shift-; S", "1.5 {1.5 1.12}" },
+        .{ "P 2.4 1 Shift-; S", "2.4 {1.5 2.4}" },
+        .{ "P 1.3; P 2.8 2 Shift-; S", "2.8 {1.0 2.11}" },
+        .{ "P 2.8 3 Shift-; S", "2.8 {1.0 3.0}" },
+        .{ "P 1.0; .t tag add sel 1.3 1.6; P 2.2 1 Control-; S", "2.2 {1.3 1.6}" },
+        // A selection of the keys starts at the insert cursor.
+        .{ "P 1.0; .t mark set insert 2.3; K Shift-Right", "2.4 {2.3 2.4}" },
+        .{ "P 1.0; .t mark set insert end; K Shift-Right", "3.5 {3.5 4.0}" },
+    });
+}
+
+test "textw: undo steps of replace, of -autoseparators 0, and of a disabled text (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    try expectEvals(&h, &.{
+        // Two `replace` in a row are one step.
+        .{ "N {}; .t insert 1.0 {one two three}; .t replace 1.0 1.3 ONE; .t replace 1.4 1.7 TWO; .t edit undo; lindex [G] 0", "one two three" },
+        .{ ".t edit undo; G", "{} 1.0 0 1" },
+        .{ "N {}; .t replace 1.0 1.0 a; .t insert end b; .t replace 1.0 1.1 c; .t edit undo; .t get 1.0 end-1c", "ab" },
+        // An edit after an undo joins the step before it.
+        .{ ".t configure -autoseparators 0; N {}; .t insert end a; .t edit separator; .t insert end b; .t edit undo; .t insert end c; .t edit undo; G", "{} 1.0 0 1" },
+        // The steps of a disabled text move and its text stays.
+        .{ ".t configure -autoseparators 1; N {}; .t insert end abc; .t edit separator; .t insert end def; .t configure -state disabled; event generate .t <<Undo>>; G", "abcdef 1.3 1 1" },
+        .{ "event generate .t <<Undo>>; G", "abcdef 1.0 0 1" },
+        .{ "event generate .t <<Redo>>; G", "abcdef 1.3 1 1" },
+    });
+}
+
+test "textw: edit undo after <<Undo>> gives only its own ranges at 9.1 (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    try expectEvals(&h, &.{
+        .{ "N {}; .t insert 1.0 abcd; .t edit separator; .t insert 1.2 XY; event generate .t <<Undo>>; lsearch -all -inline [.t mark names] tk::undoMark*", "" },
+        .{ "event generate .t <<Redo>>; .t insert end Z; .t edit undo", "1.6 1.6" },
+    });
+}
+
+test "textw: Prior, Next, the paragraph keys, and Shift-Delete (ztk#2524)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(drag_setup);
+    _ = try h.eval("proc I {i k} {.t tag remove sel 1.0 end; .t mark set insert $i; K $k}; N \"four\\ntwo two\\n\\nthree\\n\\n\\n\\n   four\\n\"");
+    try expectEvals(&h, &.{
+        // The text fits in its window: the cursor stays.
+        .{ "I 2.3 Next", "2.3 {}" },
+        .{ "I 2.3 Prior", "2.3 {}" },
+        .{ "I 2.3 Shift-Next", "2.3 {}" },
+        .{ "I 1.2 Control-Down", "4.0 {}" },
+        .{ "K Control-Down", "8.3 {}" },
+        .{ "K Control-Down", "9.0 {}" },
+        .{ "I 7.0 Control-Up", "4.0 {}" },
+        .{ "I 4.0 Control-Up", "1.0 {}" },
+        .{ "I 1.3 Control-Shift-Down", "4.0 {1.3 4.0}" },
+        .{ "I 8.4 Control-Shift-Up", "8.3 {8.3 8.4}" },
+        // Up from the first line goes to its start, and Down keeps that column.
+        .{ "I 1.2 Up", "1.0 {}" },
+        .{ "K Down", "2.0 {}" },
+        // A new place of the cursor gives a new column.
+        .{ "I 2.6 Up; I 1.1 Down", "2.1 {}" },
+        // A selection of the last line takes its newline.
+        .{ "I 9.0 Shift-Down", "9.0 {9.0 10.0}" },
+        .{ "I 9.0 Delete; .t index end", "10.0" },
+        .{ "I 1.1 Shift-Delete; .t get 1.0 1.end", "four" },
+        .{ ".t tag add sel 1.1 1.2; K Shift-Delete; .t get 1.0 1.end", "fur" },
+        .{ "K Shift-Insert; .t get 1.0 1.end", "four" },
+        // In a long text the cursor keeps its place in the window.
+        .{ "N [string repeat \"line of text\\n\" 40]; .t mark set insert 1.3; K Next; expr {[.t index insert] eq \"[lindex [split [.t index @0,0] .] 0].3\" && [.t compare insert > 5.0]}", "1" },
+    });
+}
+
+test "textw: a drag takes the last letter of a line that wraps inside a word" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\pack [text .t -wrap char -width 10 -height 3 -font TkFixedFont]; .t insert end abcdefghijklmno; update
+        \\proc to {part} {
+        \\    lassign [.t bbox 1.2] x0 y; lassign [.t bbox "1.0 display lineend"] x - w; incr y 4
+        \\    event generate .t <Button-1> -time [incr ::T 5000] -x [expr {$x0 + 1}] -y $y
+        \\    event generate .t <B1-Motion> -time $::T -x [expr {int($x + $w * $part)}] -y $y
+        \\    event generate .t <ButtonRelease-1> -time $::T
+        \\    .t tag ranges sel
+        \\}
+    );
+    try expectEvals(&h, &.{ .{ "to 0.2", "1.2 1.9" }, .{ "to 0.8", "1.2 1.10" } });
+}

@@ -1,0 +1,1 @@
+- **A `<Destroy>` binding can ask about its window** (#2558). `grab`, `pack`, `grid`, `place`, `wm title`, and `selection get -displayof` said "bad window path name" there, and `winfo manager` and `winfo ismapped` had lost their answers. Now each gives the answer of Tk.

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
+const ztcl = @import("ztcl");
 const options = @import("../options.zig");
 const t = std.testing;
 
@@ -421,16 +422,21 @@ test "options: the default and the value in configure are those of Tk (ztk#885)"
 
 test "options: an option that Tk keeps as an object gives back a double or a list (ztk#885)" {
     try expectKinds(&.{
-        .{ "checkbutton", "-onvalue", "expr 1+2", "text 3", "text 3" },
+        .{ "checkbutton", "-onvalue", "expr 1+2", "int 3", "int 3" },
+        .{ "checkbutton", "-onvalue", "", "text 1", "text 1" },
+        .{ "checkbutton", "-tristatevalue", "expr 1+2", "int 3", "int 3" },
+        .{ "radiobutton", "-value", "expr 1+2", "int 3", "int 3" },
+        .{ "ttk::checkbutton", "-offvalue", "expr 1+2", "int 3", "int 3" },
+        .{ "ttk::combobox", "-height", "expr 1+2", "int 3", "int 3" },
         .{ "checkbutton", "-offvalue", "expr 1+1.5", "double 2.5", "double 2.5" },
         .{ "radiobutton", "-value", "list a b", "list a b", "list a b" },
-        .{ "ttk::radiobutton", "-value", "expr 1+2", "text 3", "text 3" },
+        .{ "ttk::radiobutton", "-value", "expr 1+2", "int 3", "int 3" },
         .{ "ttk::checkbutton", "-onvalue", "string cat 3", "text 3", "text 3" },
         // The text of a script that is an integer stays text, as in Tk
         // (`b["text"]` of tkinter). ztcl gives an int for the literal, so
         // the int of `expr`, where Tk gives an int, is text too.
         .{ "button", "-text", "set v 7", "text 7", "text 7" },
-        .{ "checkbutton", "-onvalue", "set v -1", "text -1", "text -1" },
+        .{ "checkbutton", "-onvalue", "string cat -1", "text -1", "text -1" },
         .{ "entry", "-show", "expr 1+1.5", "text 2.5", "double 2.5" },
         .{ "button", "-text", "expr 1+2", "text 3", "text 3" },
         .{ "button", "-command", "list a b", "list a b", "list a b" },
@@ -486,19 +492,300 @@ test "options: an option that Tk reads as a list is a list (ztk#885)" {
         .{ "ttk::label", "-padding", "string cat {1 2}", "list 1 2", "list 1 2" },
         .{ "ttk::label", "-padding", "", "text ", "text " },
         // The string form of the script stays.
-        .{ "ttk::label", "-padding", "string cat {1  2}", "text 1  2", "text 1  2" },
+        .{ "ttk::label", "-padding", "string cat {1  2}", "list 1  2", "list 1  2" },
         .{ "ttk::combobox", "-values", "string cat {a {b c}}", "list a {b c}", "list a {b c}" },
         .{ "ttk::combobox", "-values", "expr 1+2", "list 3", "list 3" },
         .{ "ttk::combobox", "-values", "", "text ", "text " },
         .{ "spinbox", "-values", "list a b", "text a b", "list a b" },
         .{ "text", "-tabs", "string cat {10 20}", "list 10 20", "list 10 20" },
+        .{ "text", "-tabs", "string cat {10.2 left 1c}", "list 10.2 left 1c", "list 10.2 left 1c" },
         .{ "ttk::treeview", "-columns", "string cat {a b}", "list a b", "list a b" },
         .{ "ttk::treeview", "-columns", "", "text ", "list " },
-        // Tk has a list with the text `#all` here. A list of ztcl has no
-        // text of its own and gives `{#all}`, so the value stays text.
-        .{ "ttk::treeview", "-displaycolumns", "", "text #all", "text #all" },
+        // The list has the text `#all`, where a plain list gives `{#all}`.
+        .{ "ttk::treeview", "-displaycolumns", "", "list #all", "list #all" },
+        .{ "ttk::treeview", "-displaycolumns", "list", "text ", "list " },
         .{ "ttk::treeview", "-show", "", "list tree headings", "list tree headings" },
         .{ "ttk::button", "-image", "image create photo im1", "list im1", "list im1" },
         .{ "button", "-image", "image create photo im1", "text im1", "text im1" },
     });
+}
+
+test "options: the classic widgets of win32 have the colors of the system of Windows" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; ztk::style theme classic");
+    _ = try h.eval("button .b; entry .e");
+    try t.expectEqualStrings("SystemButtonFace", try h.eval(".b cget -background"));
+    try t.expectEqualStrings("SystemButtonText", try h.eval(".b cget -foreground"));
+    try t.expectEqualStrings("SystemWindow", try h.eval(".e cget -background"));
+    try t.expectEqualStrings("-highlightcolor highlightColor HighlightColor SystemWindowFrame SystemWindowFrame", try h.eval(".e configure -highlightcolor"));
+    try t.expectEqualStrings("61680 61680 61680", try h.eval("winfo rgb . SystemButtonFace"));
+}
+
+// The values are those of wish 9.1.0 on Windows (tests/tk-fuzz-win.tsv).
+test "options: the other defaults of the classic widgets of win32 (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; ztk::style theme classic");
+    _ = try h.eval("button .b; canvas .c; scale .s; spinbox .p; text .t; menu .m; scrollbar .y");
+    try t.expectEqualStrings("2", try h.eval(".b cget -borderwidth"));
+    try t.expectEqualStrings("2", try h.eval(".c cget -highlightthickness"));
+    try t.expectEqualStrings("2", try h.eval(".s cget -highlightthickness"));
+    try t.expectEqualStrings("0", try h.eval(".p cget -highlightthickness"));
+    try t.expectEqualStrings("0", try h.eval(".t cget -highlightthickness"));
+    try t.expectEqualStrings("flat flat", try h.eval("list [.m cget -relief] [.m cget -activerelief]"));
+    try t.expectEqualStrings("{Segoe UI} 9", try h.eval(".m cget -font"));
+    try t.expectEqualStrings("0", try h.eval(".y cget -borderwidth"));
+    // The size of a scale counts the highlight of 2.
+    try t.expectEqualStrings("1", try h.eval("scale .s2 -highlightthickness 2; expr {[winfo reqheight .s] == [winfo reqheight .s2]}"));
+}
+
+test "options: a widget made before the classic look takes the defaults of win32 at the change (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; canvas .a -width 100 -height 10; ztk::style theme classic; canvas .b -width 100 -height 10");
+    try t.expectEqualStrings("2", try h.eval(".a cget -highlightthickness"));
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo reqwidth .a] == [winfo reqwidth .b]}"));
+}
+
+test "options: the colors of the system of Windows are no colors with x11, as in Tk (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
+    try t.expectEqualStrings("unknown color name \"SystemButtonFace\"", try h.evalError("button .b -background SystemButtonFace"));
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    try t.expectEqualStrings("61680 61680 61680", try h.eval("winfo rgb . SystemButtonFace"));
+}
+
+// The names of the system colors are valid by the windowing system of the
+// first app of the thread. A child interpreter with Tk set the setting
+// for itself before, and its end cleared it: with x11 the names became
+// valid after a child ended, and with win32 they stopped while a child
+// lived.
+test "options: a child app with Tk keeps the system color names of the main app (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.interp));
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    _ = try h.eval("interp create kid; load {} Tk kid");
+    try t.expectEqualStrings("61680 61680 61680", try h.eval("winfo rgb . SystemButtonFace"));
+    _ = try h.eval("interp delete kid");
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
+    _ = try h.eval("interp create kid2; load {} Tk kid2; interp delete kid2");
+    try t.expectEqualStrings("unknown color name \"SystemButtonFace\"", try h.evalError("winfo rgb . SystemButtonFace"));
+}
+
+test "options: a clear background gives the color behind it (#2556)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The theme `modern` of the tests has a clear scrollbar, and the default
+    // theme of the program has a clear label and message too.
+    _ = try h.eval("frame .f -background #123456; scrollbar .f.s; scrollbar .s; pack .f .f.s .s; update");
+    try std.testing.expectEqualStrings("#123456", try h.eval(".f.s cget -background"));
+    try std.testing.expectEqualStrings("1", try h.eval("expr {[.s cget -background] eq [. cget -background]}"));
+    // The frame behind it changes, and so does the answer.
+    try std.testing.expectEqualStrings("#654321", try h.eval(".f configure -background #654321; .f.s cget -background"));
+}
+
+test "options: tk appname is the title of the main window until wm title (#2559)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try std.testing.expectEqualStrings("Shop", try h.eval("tk appname Shop; wm title ."));
+    try std.testing.expectEqualStrings("Mine", try h.eval("wm title . Mine; tk appname Other; wm title ."));
+    try std.testing.expectEqualStrings("", try h.eval("wm title . {}; tk appname Third; wm title ."));
+}
+
+// Each expected type below is that of `wish` 9.1.0, and of 8.6.16 where a
+// row has two (ztk#2515).
+
+/// Runs `setup`, then checks the type and the text of each script.
+fn expectAll(version: anytype, setup_script: []const u8, rows: []const [2][]const u8) !void {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(version);
+    _ = try h.eval(setup_script);
+    for (rows) |r| {
+        errdefer std.debug.print("{s} at {s}\n", .{ r[0], @tagName(version) });
+        try t.expectEqualStrings(r[1], try kindOf(&h, r[0]));
+    }
+}
+
+test "options: the sizes of ttk are numbers with the text of the script (ztk#2515)" {
+    try expectKinds(&.{
+        .{ "ttk::button", "-width", "string cat 402", "int 402", "int 402" },
+        .{ "ttk::label", "-width", "string cat 10c", "text 10c", "text 10c" },
+        .{ "ttk::label", "-width", "string cat 1.5", "double 1.5", "text 1.5" },
+        .{ "ttk::label", "-width", "", "text ", "text " },
+        .{ "ttk::frame", "-width", "string cat 403.4", "double 403.4", "double 403.4" },
+        .{ "ttk::label", "-wraplength", "string cat 403.4", "double 403.4", "double 403.4" },
+        .{ "ttk::scale", "-length", "string cat 10c", "text 10c", "text 10c" },
+        .{ "ttk::notebook", "-width", "string cat 10c", "text 10c", "text 10c" },
+        .{ "ttk::treeview", "-height", "string cat 12", "int 12", "int 12" },
+        .{ "ttk::combobox", "-exportselection", "string cat false", "int 0", "int 0" },
+        .{ "ttk::spinbox", "-wrap", "string cat yes", "text yes", "text yes" },
+    });
+}
+
+test "options: the items of a list of distances are numbers (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v, "ttk::label .l -padding {1 2.5 3c}; text .t -tabs {10.2 left}; ttk::treeview .v -columns {a b} -displaycolumns {0 1}", &.{
+        .{ "lindex [.l cget -padding] 0", "int 1" },
+        .{ "lindex [.l cget -padding] 1", "double 2.5" },
+        .{ "lindex [.l cget -padding] 2", "text 3c" },
+        .{ "lindex [.t cget -tabs] 0", "double 10.2" },
+        .{ "lindex [.t cget -tabs] 1", "text left" },
+        .{ "lindex [.v cget -displaycolumns] 1", "int 1" },
+    });
+}
+
+test "options: check, radio, and scale write a number for a number (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v,
+        \\ttk::checkbutton .c -variable c -onvalue [expr {1+2}] -offvalue [string cat 4]
+        \\ttk::radiobutton .r -variable r -value [expr {1+4}]
+        \\checkbutton .k -variable k -onvalue [expr {1+2}]
+        \\ttk::scale .s -from 0 -to 10 -variable s
+        \\menu .m -tearoff 0
+        \\.m add checkbutton -variable m -onvalue [expr {5+0}] -offvalue [expr {6+0}]
+        \\.m add radiobutton -variable n -value [expr {7+0}]
+    , &.{
+        .{ ".c invoke; set c", "int 3" },
+        .{ ".c invoke; set c", "text 4" },
+        .{ ".r invoke; set r", "int 5" },
+        .{ ".k select; set k", "int 3" },
+        .{ ".s set 4; set s", "double 4.0" },
+        .{ ".s get", "double 4.0" },
+        .{ ".s configure -value [expr {2+2}]; .s get", "double 4.0" },
+        .{ "ttk::scale .z -to 10 -value [expr {2+2}]; .z get", "int 4" },
+        .{ ".m entrycget 0 -onvalue", "int 5" },
+        .{ "set m", "int 6" },
+        .{ ".m invoke 0; set m", "int 5" },
+        .{ ".m invoke 1; set n", "int 7" },
+        // A clone keeps the types too.
+        .{ ".m clone .mc; .mc entrycget 0 -offvalue", "int 6" },
+        .{ ".mc invoke 0; set m", "int 6" },
+        .{ "set n 0; .mc invoke 1; set n", "int 7" },
+    });
+}
+
+test "options: the values of the geometry managers and of wm have the types of Tk (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v,
+        \\frame .g; frame .g.a; grid .g.a -padx {10 5} -pady 3
+        \\frame .p; frame .p.a; pack .p.a -padx {10 5}
+        \\frame .h; frame .h.a; place .h.a -x 5 -relx 0.5
+        \\panedwindow .w; frame .w.a; .w add .w.a; .w paneconfigure .w.a -width 20 -padx 3
+    , &.{
+        .{ "dict get [grid info .g.a] -padx", "list 10 5" },
+        .{ "lindex [dict get [grid info .g.a] -padx] 1", "int 5" },
+        .{ "dict get [grid info .g.a] -pady", "int 3" },
+        .{ "grid size .g", "list 1 1" },
+        .{ "dict get [pack info .p.a] -padx", "list 10 5" },
+        .{ "place info .h.a", "text -in .h -x 5 -relx 0.5 -y 0 -rely 0 -width {} -relwidth {} -height {} -relheight {} -anchor nw -bordermode inside" },
+        .{ "lindex [place configure .h.a -x] 4", "int 5" },
+        .{ ".w panecget .w.a -width", "int 20" },
+        .{ ".w panecget .w.a -padx", "int 3" },
+        .{ ".w panecget .w.a -hide", "int 0" },
+        .{ ".w panecget .w.a -sticky", "text nesw" },
+        .{ "wm resizable .", "list 1 1" },
+        .{ "wm minsize .", "list 1 1" },
+        .{ "wm attributes . -alpha", "double 1.0" },
+        .{ "wm attributes . -topmost", "int 0" },
+    });
+}
+
+test "options: the state of a ttk widget is one text (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v, "ttk::button .b", &.{
+        .{ ".b state", "text " },
+        .{ ".b state {focus disabled}", "text !disabled !focus" },
+        .{ ".b state", "text disabled focus" },
+        .{ ".b instate disabled", "int 1" },
+    });
+}
+
+test "options: the values of a treeview keep their types, and its ids and texts are text (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v,
+        \\ttk::treeview .t -columns {a b}
+        \\set i [.t insert {} end -text [expr {1+2}] -values [list [expr {1+2}] {x y}] -tags {p q}]
+        \\.t heading a -text [expr {1+3}]
+    , &.{
+        .{ ".t item $i -text", "text 3" },
+        .{ ".t item $i -values", "list 3 {x y}" },
+        .{ "lindex [.t item $i -values] 0", "int 3" },
+        .{ ".t set $i a", "int 3" },
+        .{ ".t set $i b", "text x y" },
+        .{ ".t set $i b [expr {4+5}]; .t set $i b", "int 9" },
+        .{ ".t set $i a", "int 3" },
+        .{ ".t item $i -tags", "list p q" },
+        .{ ".t item $i -text {}; .t item $i -text", "text " },
+        .{ ".t item $i -values {1  2}; .t item $i -values", "list 1  2" },
+        .{ ".t heading a -text", "text 4" },
+        .{ ".t insert {} end -id [expr {3+4}]", "text 7" },
+        .{ ".t selection set 7; lindex [.t selection] 0", "text 7" },
+    });
+}
+
+test "options: a photo gives text, and its data and format keep their types (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v,
+        \\image create photo ph -width 5 -height 6
+        \\image create bitmap bm
+        \\ph configure -format {gif -index 0}
+    , &.{
+        .{ "ph cget -width", "text 5" },
+        .{ "ph cget -gamma", "text 1.0" },
+        .{ "ph configure -width", "text -width {} {} 0 5" },
+        .{ "ph configure -format", "list -format {} {} {} {gif -index 0}" },
+        .{ "ph cget -format", "text gif -index 0" },
+        .{ "bm configure -data", "text -data {} {} {} {}" },
+        .{ "image create photo p2 -data [binary format a* \"P6\\n1 1\\n255\\nabc\"]; regexp bytearray [::tcl::unsupported::representation [p2 cget -data]]", "int 1" },
+    });
+}
+
+test "options: the kinds of the text widget (ztk#2515)" {
+    try expectAll(.v9_1,
+        \\text .t; frame .t.f; .t window create 1.0 -window .t.f -padx 7 -pady 1.5
+        \\.t tag configure q -lmargin1 5 -spacing1 1.5 -tabs {10 20}
+    , &.{
+        .{ ".t window cget 1.0 -padx", "int 7" },
+        .{ ".t window cget 1.0 -pady", "double 1.5" },
+        .{ "lindex [.t window configure 1.0 -stretch] 4", "int 0" },
+        .{ ".t tag cget q -lmargin1", "int 5" },
+        .{ ".t tag cget q -spacing1", "double 1.5" },
+        .{ ".t tag cget q -tabs", "list 10 20" },
+    });
+}
+
+test "options: a kept number and a kept list are released (ztk#2515)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    const n = h.it.held.list.items.len;
+    _ = try h.eval(
+        \\ttk::checkbutton .c -onvalue [expr {1+2}] -offvalue [list a b]
+        \\text .t
+        \\.t peer create .p
+    );
+    // A configure that fails half way leaves the value.
+    _ = try h.evalError(".c configure -onvalue [expr {4+5}] -offvalue [list c d] -image nosuch");
+    try t.expectEqualStrings("int 3", try kindOf(&h, ".c cget -onvalue"));
+    try t.expectEqualStrings("list a b", try kindOf(&h, ".c cget -offvalue"));
+    _ = try h.eval(
+        \\ttk::treeview .v -columns a
+        \\.v insert {} end -id [expr {1+0}] -text [expr {1+1}] -values [list [expr {1+2}]]
+        \\catch {.v insert {} end -id [expr {2+0}] -text [expr {1+1}] -open x}
+        \\catch {.v insert {} end -id [expr {1+0}]}
+        \\.v delete 1
+        \\image create photo ph -format [list gif -index 0]
+        \\catch {ph configure -format [list gif -index 1] -width x}
+        \\image delete ph
+        \\destroy .c .t .p .v
+    );
+    try t.expectEqual(n, h.it.held.list.items.len);
 }

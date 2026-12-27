@@ -290,6 +290,7 @@ fn paintPop(app: *App, p: *Pop, org: geom.Point, ghost: bool) !void {
         if (!app.atlas.paintAgain()) break;
     }
     try app.atlas.takePatchesFor(app.gpa, &fr.patches, &p.atlas_seen);
+    try app.atlas.ext.keepShown(app.gpa, &fr.patches, fr.scene.quads.items);
     p.render.submit();
     p.painted = true;
     p.advanced_us = app.platform.nowUs();
@@ -358,6 +359,11 @@ fn retarget(ev: event.Event, win: *Window, o: geom.Point) event.Event {
             m.x += ox;
             m.y += oy;
         },
+        .touch => |*m| {
+            m.window = win;
+            m.x += ox;
+            m.y += oy;
+        },
         .leave => |*m| m.window = win,
         .key => |*m| m.window = win,
         .preedit => |*m| m.window = win,
@@ -374,6 +380,12 @@ pub fn handleEvent(app: *App, ev: event.Event) bool {
     const win = ev.window() orelse return false;
     for (ps.ghosts[0..ps.ng]) |*p| if (p.win == win) {
         if (ev == .frame) refresh(app, p, p.abs, true);
+        // The finger that closed the menu goes up on the ghost: its gesture ends.
+        if (ev == .touch and (ev.touch.phase == .ended or ev.touch.phase == .cancelled)) if (p.spec.top.alive()) if (app.winOf(p.spec.top)) |tw| {
+            var t = retarget(ev, tw, p.abs).touch;
+            t.phase = .cancelled;
+            app.finger(t, p.spec.top);
+        };
         return true;
     };
     const k = for (ps.live[0..ps.n], 0..) |p, i| {
@@ -391,6 +403,11 @@ pub fn handleEvent(app: *App, ev: event.Event) bool {
             if (!top.alive()) return true;
             const tw = app.winOf(top) orelse return true;
             @import("../dispatch.zig").handleIn(app, retarget(ev, tw, absOf(ps, k)), top);
+        },
+        .touch => {
+            if (!top.alive()) return true;
+            const tw = app.winOf(top) orelse return true;
+            app.finger(retarget(ev, tw, absOf(ps, k)).touch, top);
         },
         else => {},
     }

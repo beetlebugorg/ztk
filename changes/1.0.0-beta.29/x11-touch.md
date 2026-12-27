@@ -1,0 +1,1 @@
+- **Each finger on a touch screen has its own events on X11 too.** `<<TouchBegan>>`, `<<PinchMoved>>`, and the scroll of a view with a finger work there as on Wayland, with an X server that has XInput 2.2 (2012). Before, the first finger was a mouse, and a second one did nothing. A finger can no longer drag files or text out to another app on X11.

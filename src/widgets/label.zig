@@ -5,7 +5,8 @@
 //! leaves the text as it was. The size is the size of the text plus the
 //! border and the padding of the style. With `-textangle` (Tk 9.1) the
 //! text turns about its middle, and the size is the box around the
-//! turned text.
+//! turned text. The label keeps its text as `-wraplength` broke it
+//! (`Laid`), so a paint of a long text does not measure each word again.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -22,6 +23,7 @@ const scene = @import("../scene.zig");
 const App = @import("../app.zig").App;
 const image_mod = @import("../image.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
+const Font = @import("../text/font.zig").Font;
 const style_mod = @import("../style.zig");
 const Spec = options.Spec;
 const Widget = widget.Widget;
@@ -58,6 +60,8 @@ pub const specs = [_]Spec{
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
     .{ .name = "-state", .db_name = "state", .db_class = "State", .type = .state, .default = "normal", .words = &state_words },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "0" },
+    // ztk: parts of the text in the look of a CSS part (ztk#631).
+    .{ .name = "-spans", .db_name = "spans", .db_class = "Spans", .type = .string, .allow_empty = true, .extra = true, .check = checkSpans },
     .{ .name = "-text", .db_name = "text", .db_class = "Text", .type = .string, .allow_empty = true },
     // Tk 9.1: the turn of the text in degrees, anticlockwise.
     .{ .name = "-textangle", .db_name = "textangle", .db_class = "Angle", .type = .double, .default = "0.0", .extra = true, .listed9 = true },
@@ -111,6 +115,29 @@ pub const Data = struct {
     inside: bool = false,
     /// The data of a class that builds on the label, for example the checkbutton. That class frees it.
     ext: ?*anyopaque = null,
+    /// The text with the breaks of `-wraplength`, from its last use.
+    laid: ?Laid = null,
+};
+
+/// A text with its line breaks and all that they depend on. A use with
+/// another text, font, width, or set of faces makes a new one, so no
+/// change of an option or of the theme has to clear it.
+const Laid = struct {
+    /// The text with no breaks, a copy.
+    src: []u8,
+    /// The font for the measures. A font lives as long as `Fonts`.
+    font: *const Font,
+    /// `Fonts.face_serial` before the measures.
+    faces: u64,
+    limit: i32,
+    text: []u8,
+    /// The size of `text`.
+    size: geom.Size,
+
+    fn free(l: *const Laid, gpa: std.mem.Allocator) void {
+        gpa.free(l.src);
+        gpa.free(l.text);
+    }
 };
 
 pub fn dataOf(w: *const Widget) *Data {
@@ -128,6 +155,7 @@ pub fn deinit(w: *Widget) void {
     const d = dataOf(w);
     gpa.free(d.var_name);
     gpa.free(d.shown);
+    if (d.laid) |*l| l.free(gpa);
     gpa.destroy(d);
     w.data = null;
 }
@@ -255,13 +283,10 @@ pub fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
 }
 
 /// The photo of the option `name`, for a class that has the option.
-/// The first word is the name of the image, as in an image list of `ttk`.
 pub fn photoNamed(w: *const Widget, comptime name: []const u8) ?*const image_mod.Photo {
     const slot = options.maybe(w, name) orelse return null;
     if (!slot.set or slot.text.len == 0) return null;
-    const first = std.mem.trim(u8, slot.text, " ");
-    const end = std.mem.indexOfScalar(u8, first, ' ') orelse first.len;
-    return w.app.images.find(first[0..end]);
+    return w.app.images.find(options.imageName(w, slot.text));
 }
 
 /// The photo of `-image`.
@@ -317,9 +342,8 @@ const image_gap = 4;
 /// The size of the image and the text together, and the size of each one.
 pub fn contentSize(w: *Widget, st: *const style_mod.Style) struct { all: geom.Size, img: geom.Size, txt: geom.Size, show_text: bool, show_image: bool } {
     const app = w.app;
-    const shown_text = wrapped(w, st);
-    defer if (shown_text.owned) app.gpa.free(shown_text.text);
-    var txt = paint.textSize(app, shown_text.text, st.font);
+    const shown_size = wrapped(w, st).size;
+    var txt = shown_size;
     var wd = options.get(w, "-width").value;
     const ht = options.get(w, "-height").value;
     // The `-width` of a `ttk` widget is a string, as in Tk.
@@ -335,6 +359,9 @@ pub fn contentSize(w: *Widget, st: *const style_mod.Style) struct { all: geom.Si
     else
         return .{ .all = txt, .img = .{}, .txt = txt, .show_text = true, .show_image = false };
     const c = compoundOf(w);
+    // Beside an image the `-width` and the `-height` of a classic widget
+    // are pixels of both together, and `measure` has them.
+    if (!w.class.ttk and c != .text) txt = shown_size;
     return switch (c) {
         .none, .image => .{ .all = img, .img = img, .txt = txt, .show_text = false, .show_image = true },
         .text => .{ .all = txt, .img = img, .txt = txt, .show_text = true, .show_image = false },
@@ -375,14 +402,10 @@ pub fn imageOnlySize(w: *Widget, img: geom.Size) ?geom.Size {
     if (!is_button and !eql(u8, cmd, "checkbutton") and !eql(u8, cmd, "radiobutton") and !eql(u8, cmd, "label") and !eql(u8, cmd, "menubutton")) return null;
     var side = pixelOpt(w, "-borderwidth") + pixelOpt(w, "-highlightthickness");
     if (eql(u8, @import("../wm.zig").windowingOf(w.app), "win32")) {
-        // Tk on Windows (winButton.test): a button has one more pixel on
-        // each side only when `-default` is not `disabled`, and a check or
-        // radio button has one more pixel on each side.
+        // Tk on Windows (winButton.test): `-default` adds no space around
+        // the image of a button, and a check or radio button has one more
+        // pixel on each side.
         if (eql(u8, cmd, "checkbutton") or eql(u8, cmd, "radiobutton")) side += 1;
-        if (is_button) {
-            const d = shownOpt(w, "-default");
-            if (d.len > 0 and !eql(u8, d, "disabled")) side += 1;
-        }
     } else if (is_button) {
         side += 1;
         const d = shownOpt(w, "-default");
@@ -406,17 +429,29 @@ pub fn measure(w: *Widget) geom.Size {
         if (imageOnlySize(w, cs.img)) |sz| return sz;
     }
     const deg = textAngle(w);
-    const size = if (deg != 0 and cs.show_text and !cs.show_image) paint.turnedSize(cs.all, deg) else cs.all;
+    var size = if (deg != 0 and cs.show_text and !cs.show_image) paint.turnedSize(cs.all, deg) else cs.all;
+    // With an image and a text, `-width` and `-height` are pixels, as in Tk.
+    if (!w.class.ttk and cs.show_image and cs.show_text) {
+        const wd = options.get(w, "-width").value;
+        const ht = options.get(w, "-height").value;
+        if (wd == .int and wd.int > 0) size.w = @intCast(@min(wd.int, 10000));
+        if (ht == .int and ht.int > 0) size.h = @intCast(@min(ht.int, 10000));
+    }
     const ins = paint.insets(st);
+    // The ring of a -highlightthickness of the script is outside the box, as in Tk.
+    const hl = 2 * paint.highlightWidth(w);
     return .{
-        .w = @max(num.add(size.w, ins.horizontal()), st.min_width),
-        .h = @max(num.add(size.h, ins.vertical()), st.min_height),
+        .w = @max(num.add(size.w, ins.horizontal() + hl), st.min_width),
+        .h = @max(num.add(size.h, ins.vertical() + hl), st.min_height),
     };
 }
 
 pub fn paintLabel(w: *Widget, b: *scene.Builder) anyerror!void {
     const st = anim.shown(w.app, w);
-    try paint.box(w, b, st);
+    const inner = try paint.highlightRing(w, b, st, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
+    try paint.boxIn(w, b, st, inner);
+    const hl = paint.highlightWidth(w);
+    const content = paint.contentRect(w, st).inset(.{ .top = hl, .right = hl, .bottom = hl, .left = hl });
     const an = options.get(w, "-anchor").value;
     const ju = options.get(w, "-justify").value;
     // An empty `-anchor` or `-justify` of a ttk widget (Tk 9.1) takes the
@@ -426,10 +461,9 @@ pub fn paintLabel(w: *Widget, b: *scene.Builder) anyerror!void {
     const deg = textAngle(w);
     if (deg != 0 and !contentSize(w, st).show_image) {
         const shown_text = wrapped(w, st);
-        defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
-        return paint.labelTurned(w, b, paint.contentRect(w, st), shown_text.text, st, anchor, justify, deg);
+        return paint.labelTurned(w, b, content, shown_text.text, st, anchor, justify, deg);
     }
-    try paintContent(w, b, paint.contentRect(w, st), st, anchor, justify, photoOf(w));
+    try paintContent(w, b, content, st, anchor, justify, photoOf(w));
 }
 
 /// The turn of the text in degrees from 0 to 360 (`-textangle` of Tk
@@ -452,8 +486,9 @@ pub fn textAngle(w: *const Widget) f64 {
 pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const style_mod.Style, anchor: options.Anchor, justify: options.Justify, photo: ?*const image_mod.Photo) !void {
     const cs = contentSize(w, st);
     const shown_text = wrapped(w, st);
-    defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
-    if (!cs.show_image) return paint.labelUnderline(w, b, rect, shown_text.text, st, anchor, justify, paint.underlineOf(w));
+    var span_buf: [max_spans]paint.TextSpan = undefined;
+    const spans = spansOf(w, st, shown_text.text, &span_buf);
+    if (!cs.show_image) return paint.labelSpans(w, b, rect, shown_text.text, shown_text.size, st, anchor, justify, paint.underlineOf(w), spans);
     const blk = anchored(rect, cs.all, anchor);
     const c = compoundOf(w);
     var img_at: geom.Rect = .{ .x = blk.x + @divTrunc(blk.w - cs.img.w, 2), .y = blk.y + @divTrunc(blk.h - cs.img.h, 2), .w = cs.img.w, .h = cs.img.h };
@@ -478,25 +513,130 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
         else => {},
     }
     if (photo) |ph| {
-        try drawImage(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
+        try drawImage(b, w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
     } else if (bitmapOf(w)) |bm| try drawBitmap(b, bm, img_at.x, img_at.y, st.color, st.opacity);
-    if (cs.show_text) try paint.labelUnderline(w, b, txt_at, shown_text.text, st, .center, justify, paint.underlineOf(w));
+    if (cs.show_text) try paint.labelSpans(w, b, txt_at, shown_text.text, shown_text.size, st, .center, justify, paint.underlineOf(w), spans);
+}
+
+/// The most spans that a label draws; the rest draw as plain text.
+pub const max_spans = 64;
+
+/// The words of a value of `-spans` as a Tcl list, in `a`, or null when
+/// the value is not a list of groups of a start, an end, and a part.
+fn spanWords(a: std.mem.Allocator, value: []const u8) ?[]const ztcl.Value {
+    const words = ztcl.value.parseList(a, value) catch return null;
+    if (words.len % 3 != 0) return null;
+    for (words, 0..) |v, n| {
+        const word = v.str;
+        const ok = if (n % 3 == 2) partName(word) else if (std.fmt.parseInt(i64, std.mem.trim(u8, word, " \t"), 10)) |x| x >= 0 else |_| false;
+        if (!ok) return null;
+    }
+    return words;
+}
+
+/// Checks a value of `-spans`: a list of groups of three words, a start,
+/// an end, and the name of a part.
+pub fn checkSpans(w: *const Widget, it: *ztcl.Interp, value: []const u8) ztcl.Error!void {
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    if (spanWords(arena.allocator(), value) == null) return it.failCode("TK VALUE SPANS", "bad span list \"{s}\": must be start end part ?start end part ...?", .{value});
+}
+
+/// Whether `word` is the name of a CSS part: letters, digits, `-`, and `_`.
+fn partName(word: []const u8) bool {
+    if (word.len == 0 or std.ascii.isDigit(word[0])) return false;
+    for (word) |c| if (!(std.ascii.isAlphanumeric(c) or c == '-' or c == '_')) return false;
+    return true;
+}
+
+/// The index in `shown` of the code point `k` of `orig`, where `shown` is
+/// `orig` with line breaks put in and the spaces at a break taken out
+/// (`paint.wrapText`). A code point that went away maps to the next one
+/// that stays.
+fn shownIndex(orig: []const u8, shown: []const u8, k: i64) i64 {
+    if (orig.ptr == shown.ptr) return k;
+    var o: usize = 0;
+    var s: usize = 0;
+    var n: i64 = 0;
+    var out: i64 = 0;
+    while (n < k and o < orig.len) {
+        const ol = std.unicode.utf8ByteSequenceLength(orig[o]) catch 1;
+        if (s < shown.len and std.mem.eql(u8, orig[o..@min(o + ol, orig.len)], shown[s..@min(s + ol, shown.len)])) {
+            s += ol;
+            out += 1;
+            o += ol;
+            n += 1;
+        } else if (s < shown.len and shown[s] == '\n') {
+            s += 1;
+            out += 1;
+        } else {
+            o += ol;
+            n += 1;
+        }
+    }
+    // A break that the wrap put in before code point k.
+    while (s < shown.len and shown[s] == '\n' and (o >= orig.len or orig[o] != '\n')) {
+        s += 1;
+        out += 1;
+    }
+    return out +| (k - n);
+}
+
+/// The spans of `-spans` of `w` on the text `shown`, each with the style
+/// of its part on the style `st` of the label. A class with no `-spans`
+/// has none.
+pub fn spansOf(w: *Widget, st: *const style_mod.Style, shown: []const u8, buf: []paint.TextSpan) []const paint.TextSpan {
+    const slot = options.maybe(w, "-spans") orelse return &.{};
+    if (slot.text.len == 0) return &.{};
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const words = spanWords(arena.allocator(), slot.text) orelse return &.{};
+    const orig = text(w);
+    var n: usize = 0;
+    var k: usize = 0;
+    while (k + 3 <= words.len and n < buf.len) : (k += 3) {
+        const start = std.fmt.parseInt(i64, std.mem.trim(u8, words[k].str, " \t"), 10) catch continue;
+        const end = std.fmt.parseInt(i64, std.mem.trim(u8, words[k + 1].str, " \t"), 10) catch continue;
+        if (end <= start) continue;
+        buf[n] = .{ .start = shownIndex(orig, shown, start), .end = shownIndex(orig, shown, end), .style = w.app.styles.compute(w, words[k + 2].str, st, w.app.env) };
+        n += 1;
+    }
+    return buf[0..n];
 }
 
 /// The text of the widget with a line break where a line gets longer
-/// than `-wraplength`. With no `-wraplength`, the text is the text of
-/// the widget and is not owned.
-fn wrapped(w: *const Widget, st: *const style_mod.Style) struct { text: []const u8, owned: bool } {
+/// than `-wraplength`, and its size. With no `-wraplength`, the text is
+/// the text of the widget. The text belongs to the label, and is good
+/// until the next call or the next change of the label.
+pub fn wrapped(w: *const Widget, st: *const style_mod.Style) struct { text: []const u8, size: geom.Size } {
+    const app = w.app;
     const t = text(w);
-    const slot = options.maybe(w, "-wraplength") orelse return .{ .text = t, .owned = false };
-    const limit: i32 = switch (slot.value) {
+    const limit: i32 = if (options.maybe(w, "-wraplength")) |slot| switch (slot.value) {
         .pixels => |p| p,
         .int => |n| @intCast(std.math.clamp(n, 0, 1 << 20)),
         else => 0,
-    };
-    if (limit <= 0) return .{ .text = t, .owned = false };
-    const out = paint.wrapText(w.app, w.app.gpa, t, st.font, limit) catch return .{ .text = t, .owned = false };
-    return .{ .text = out, .owned = true };
+    } else 0;
+    if (limit > 0) if (laidOut(w, t, st, limit) catch null) |l| return .{ .text = l.text, .size = l.size };
+    return .{ .text = t, .size = paint.textSize(app, t, st.font) };
+}
+
+/// The kept line breaks of the label, made again when `t`, the font, the
+/// faces, or `limit` differ. Null with no font.
+fn laidOut(w: *const Widget, t: []const u8, st: *const style_mod.Style, limit: i32) !?*const Laid {
+    const app = w.app;
+    const gpa = app.gpa;
+    const d = dataOf(w);
+    const font = paint.measureFont(app, st.font) orelse return null;
+    // A measure can read a new face. The number from before it does not
+    // match at the next use, which then breaks the lines again.
+    const faces = app.fonts.face_serial;
+    if (d.laid) |*l| if (l.font == font and l.faces == faces and l.limit == limit and std.mem.eql(u8, l.src, t)) return l;
+    const src = try gpa.dupe(u8, t);
+    errdefer gpa.free(src);
+    const out = try paint.wrapText(app, gpa, t, st.font, limit);
+    if (d.laid) |*l| l.free(gpa);
+    d.laid = .{ .src = src, .font = font, .faces = faces, .limit = limit, .text = out, .size = paint.textSize(app, out, st.font) };
+    return &d.laid.?;
 }
 
 /// A rectangle of a size at an anchor in a rectangle.

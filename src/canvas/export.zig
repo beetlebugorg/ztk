@@ -13,10 +13,15 @@
 //!   its fill color, with its arrows as fills.
 //! - A text is one text command for each line, on the base line of the
 //!   line, with the shift of `-justify`. `-angle` turns it about its point.
+//!   A text with `-spans` is one text command for each span of each line.
+//!   A text along a path is a text path for each line in SVG, and a text
+//!   for each cluster in PDF (`alongexport.zig`).
 //! - An image is the photo, stretched to the box of the item.
 //! - A picture item is its picture at its point.
 //! - A window item and a bitmap item are left out.
 //! - The `-transform` of an item is a push around its commands.
+//! - An item with `-clip` is in a push with the path of its clip, and the
+//!   clip is left out. The outline of the clip is no part of the path.
 //! - `-fills` and `-strokes` give a fill or a stroke for each layer. A
 //!   gradient of `CANVAS paint` is a gradient of the picture
 //!   (`Picture.addGradient`) in the space of its paint. A pattern is the
@@ -34,6 +39,7 @@ const ztcl = @import("ztcl");
 const Widget = @import("../widget.zig").Widget;
 const Value = ztcl.Value;
 const geom = @import("../base/geom.zig");
+const numbers = @import("../base/num.zig");
 const draw = @import("../draw/draw.zig");
 const canvas = @import("canvas.zig");
 const items = @import("items.zig");
@@ -41,31 +47,96 @@ const ItemT = canvas.ItemT;
 const dataOf = canvas.dataOf;
 const effState = @import("search.zig").effState;
 const colorsOf = @import("painter.zig").colorsOf;
+const Colors = @import("painter.zig").Colors;
+const spans = @import("spans.zig");
 const extent = @import("extent.zig");
 const pathitem = @import("pathitem.zig");
+const clipOf = @import("painter.zig").clipOf;
+const xform = @import("xform.zig");
 const paintlist = @import("paintlist.zig");
 
-fn rgba(c: geom.Color) [4]f32 {
+/// The writer of the picture: only SVG has text on a path.
+pub const Form = enum { svg, pdf, ps };
+
+pub fn rgba(c: geom.Color) [4]f32 {
     return .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
 }
 
 /// Puts each shown item of the canvas into `pic`, in canvas units.
-pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture) !void {
+/// `form` tells the file format, for a text along a path.
+pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, form: Form) !void {
     const d = dataOf(w);
+    // The artboards first, under the items.
+    for (d.artboards.map.values()) |ab| {
+        if (!ab.visible or !ab.hasBox()) continue;
+        const c = ab.fill orelse continue;
+        try pic.rect(gpa, .{ ab.box[0], ab.box[1], ab.box[2] - ab.box[0], ab.box[3] - ab.box[1] }, .{ .color = rgba(c) });
+    }
     var iter = d.order.iterator();
     while (iter.next()) |item| {
         if (effState(w, item) == .hidden) continue;
+        var cuts: u8 = 0;
+        switch (try clipOf(w, item)) {
+            .none => {},
+            .clip => continue,
+            .by => |c| cuts = try pushClip(w, gpa, pic, item, c) orelse continue,
+        }
         const t = item.style.attr.transform;
-        if (t) |m| try pic.push(gpa, .{ .transform = .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] } });
-        try one(w, gpa, pic, item);
+        if (t) |m| try pic.push(gpa, .{ .transform = mat(m) });
+        try one(w, gpa, pic, item, form, .{});
         if (t != null) try pic.pop(gpa);
+        for (0..cuts) |_| try pic.pop(gpa);
     }
 }
 
-fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !void {
+/// Opens the clip of `item` by the path of `clip`, and gives the count of
+/// the pushes. Null when the clip has no inside, so the item shows
+/// nothing. The path is in the units of the clip item: a push has its
+/// `-transform`, and the next one has the path and the inverse matrix.
+fn pushClip(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *const ItemT, clip: *ItemT) !?u8 {
+    switch (item.type) {
+        .text, .image, .bitmap, .picture => {
+            // As on the screen: the box of the clip cuts these.
+            const b = extent.itemBox(w, clip) orelse return null;
+            try pic.push(gpa, .{ .clip = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2] - b[0]), @floatFromInt(b[3] - b[1]) } });
+            return 1;
+        },
+        else => {},
+    }
+    const segs = (try pathitem.segsOf(gpa, clip)) orelse return null;
+    defer gpa.free(segs);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    try p.segs.appendSlice(gpa, segs);
+    const a = &clip.style.attr;
+    const k = try pic.addClip(gpa, 0, &p, if (clip.type == .path and a.fill_rule == .nonzero) .nonzero else .evenodd);
+    const m = a.transform orelse {
+        try pic.push(gpa, .{ .clip_path = k });
+        return 1;
+    };
+    const back = xform.invert(m) orelse return null;
+    try pic.push(gpa, .{ .transform = mat(m) });
+    try pic.push(gpa, .{ .clip_path = k, .transform = mat(back) });
+    return 2;
+}
+
+fn mat(m: [6]f64) draw.Mat {
+    return .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] };
+}
+
+/// The parts of the look of an item that its options do not give.
+pub const Look = struct {
+    /// The color of an item with the default color.
+    foreground: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 },
+    /// The join of an item with no `-joinstyle`: a rectangle, an oval,
+    /// and an arc.
+    join: items.Join = .round,
+};
+
+/// Puts one item into `pic`, with no `-transform`.
+pub fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, form: Form, look: Look) !void {
     const a = &item.style.attr;
-    const black: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
-    const col = colorsOf(w, item, black);
+    const col = colorsOf(w, item, look.foreground);
     switch (item.type) {
         .line, .polygon, .rectangle, .oval, .arc, .path => {
             const segs = (try pathitem.segsOf(gpa, item)) orelse return;
@@ -73,6 +144,10 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !vo
             var p: draw.Path = .{};
             defer p.deinit(gpa);
             try p.segs.appendSlice(gpa, segs);
+            const join = switch (item.type) {
+                .rectangle, .oval, .arc => look.join,
+                else => a.join,
+            };
             const is_line = item.type == .line or (item.type == .arc and a.arc_style == .arc);
             const rule: draw.Rule = if (item.type == .path and a.fill_rule == .nonzero) .nonzero else .evenodd;
             // The box of the item for a paint with `-units item`.
@@ -103,14 +178,17 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !vo
                     const wd = l.width orelse col.width;
                     if (!(wd > 0)) continue;
                     const pt = (try layerPaint(w, gpa, pic, l.paint, stroke_color, @as(f32, @floatCast(l.opacity)) * so, box)) orelse continue;
-                    try strokeWith(gpa, pic, &p, wd, l.dash orelse col.dash, l.cap orelse a.cap, l.join orelse a.join, l.miterlimit orelse a.miter_limit, pt);
+                    try strokeWith(gpa, pic, &p, wd, l.dash orelse col.dash, l.cap orelse a.cap, l.join orelse join, l.miterlimit orelse a.miter_limit, pt);
                 }
             } else if (stroke_color) |c| if (col.width > 0) {
-                try strokeWith(gpa, pic, &p, col.width, col.dash, a.cap, a.join, a.miter_limit, .{ .color = rgba(c) });
+                try strokeWith(gpa, pic, &p, col.width, col.dash, a.cap, join, a.miter_limit, .{ .color = rgba(c) });
             };
             if (item.type == .line and a.arrow != .none) if (col.fill) |c| try arrows(gpa, pic, item.coords(), a, col.width, c);
         },
-        .text => try text(w, gpa, pic, item, col.fill orelse return),
+        .text => if (a.along.len > 0)
+            try @import("alongexport.zig").text(w, gpa, pic, item, col, form)
+        else
+            try text(w, gpa, pic, item, col),
         .image => {
             const name = if (effState(w, item) == .disabled and a.disabled_image.len > 0) a.disabled_image else a.image;
             if (name.len == 0) return;
@@ -208,10 +286,10 @@ fn arrows(gpa: std.mem.Allocator, pic: *draw.Picture, c: []const f64, a: *const 
     };
 }
 
-fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, color: geom.Color) !void {
+fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, col: Colors) !void {
     const a = &item.style.attr;
     const c = item.coords();
-    if (c.len < 2 or a.text.len == 0) return;
+    if (c.len < 2 or a.text.len == 0 or (col.fill == null and a.spans.len == 0)) return;
     const tc = try extent.textLayout(w, item, 1);
     _ = extent.itemBox(w, item);
     const e = item.ex().extent;
@@ -222,11 +300,17 @@ fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, co
         const m = draw.Mat.translate(c[0], c[1]).mul(draw.Mat.rotate(r)).mul(draw.Mat.translate(-c[0], -c[1]));
         try pic.push(gpa, .{ .transform = m });
     }
-    const lh: f64 = @floatFromInt(tc.line_h);
-    for (tc.lines, 0..) |line, li| {
+    if (tc.looks.len > 0) {
+        // A text for each span of each line, and the lines under them.
+        for (try spans.pieces(w, item)) |s| {
+            const c1 = @import("painter.zig").spanColor(w, item, col, s.look) orelse continue;
+            try pic.text(gpa, s.x, s.baseline, s.text, .{ .font = s.font, .color = rgba(c1) });
+            if (s.look.underline) try pic.rect(gpa, .{ s.x, s.baseline + 1, s.width, 1 }, .{ .color = rgba(c1) });
+        }
+    } else for (tc.lines, 0..) |line, li| {
         const x = e[0] + @import("textedit.zig").lineShift(item, tc, li);
-        const y = e[1] + lh * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(tc.ascent));
-        try pic.text(gpa, x, y, line, .{ .font = a.font, .color = rgba(color) });
+        const y = e[1] + tc.top(li) + tc.rise(li);
+        try pic.text(gpa, x, y, line, .{ .font = a.font, .color = rgba(col.fill.?) });
     }
     if (turned) try pic.pop(gpa);
 }
@@ -240,6 +324,7 @@ const max_area = 1e9;
 fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) ztcl.Error!Area {
     var area: [4]?f64 = .{ null, null, null, null };
     var file: ?Value = null;
+    var board: ?[4]f64 = null;
     const names = [_][]const u8{ "-x", "-y", "-width", "-height" };
     var k: usize = 0;
     while (k < args.len) : (k += 2) {
@@ -249,19 +334,27 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
             file = args[k + 1];
             continue;
         }
+        if (std.mem.eql(u8, opt, "-artboard")) {
+            const n = try it.str(args[k + 1]);
+            const ab = dataOf(w).artboards.get(n) orelse return it.failWords(&.{ "TK", "LOOKUP", "ARTBOARD", n }, "artboard \"{s}\" does not exist", .{n});
+            board = ab.box;
+            continue;
+        }
         const i = for (names, 0..) |n, i| {
             if (std.mem.eql(u8, n, opt)) break i;
         } else return if (with_file)
-            options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -file, -height, -width, -x, or -y", .{opt})
+            options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -artboard, -file, -height, -width, -x, or -y", .{opt})
         else
-            options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -height, -width, -x, or -y", .{opt});
+            options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -artboard, -height, -width, -x, or -y", .{opt});
         const v = try it.real(args[k + 1]);
         if (!(@abs(v) <= max_area)) return it.fail("bad area: {s} \"{s}\" must be from -1000000000 to 1000000000", .{ opt, try it.str(args[k + 1]) });
         area[i] = v;
     }
     const d = dataOf(w);
     var base: [4]f64 = .{ 0, 0, 0, 0 };
-    if (d.region) |r| {
+    if (board) |b| {
+        base = .{ b[0], b[1], b[2] - b[0], b[3] - b[1] };
+    } else if (d.region) |r| {
         base = .{ r[0], r[1], r[2] - r[0], r[3] - r[1] };
     } else {
         var b: ?items.Box = null;
@@ -278,9 +371,9 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
 
 /// The items in a picture `outer` that draws them with the area at 0 0.
 /// `inner` holds the items; both belong to the caller.
-fn areaPicture(w: *Widget, it: *ztcl.Interp, a: Area, inner: *draw.Picture, outer: *draw.Picture) ztcl.Error!void {
+fn areaPicture(w: *Widget, it: *ztcl.Interp, a: Area, inner: *draw.Picture, outer: *draw.Picture, form: Form) ztcl.Error!void {
     const gpa = w.app.gpa;
-    picture(w, gpa, inner) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the canvas could not be drawn: {s}", .{@errorName(e)});
+    picture(w, gpa, inner, form) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the canvas could not be drawn: {s}", .{@errorName(e)});
     try outer.picture(gpa, .{ .ptr = inner }, draw.Mat.translate(-a.x, -a.y));
 }
 
@@ -295,7 +388,7 @@ pub fn svgCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!
     defer inner.deinit(gpa);
     var outer: draw.Picture = .{};
     defer outer.deinit(gpa);
-    try areaPicture(w, it, a, &inner, &outer);
+    try areaPicture(w, it, a, &inner, &outer, .svg);
     const out = try @import("../drawcmd.zig").svgText(w.app, it.alloc(), &outer, a.w, a.h);
     return .{ .str = out };
 }
@@ -311,7 +404,7 @@ pub fn pdfCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!
     defer inner.deinit(gpa);
     var outer: draw.Picture = .{};
     defer outer.deinit(gpa);
-    try areaPicture(w, it, a, &inner, &outer);
+    try areaPicture(w, it, a, &inner, &outer, .pdf);
     const bytes = try @import("../drawcmd.zig").pdfBytes(w.app, it, &outer, a.w, a.h);
     const data = try ztcl.value.newBytes(it.alloc(), bytes);
     if (a.file) |f| {
@@ -397,7 +490,7 @@ fn paintOf(w: *Widget, it: *ztcl.Interp, grads: []const svgread.Gradient, names:
 fn importText(w: *Widget, it: *ztcl.Interp, t: svgread.Text, tags: ?Value) ztcl.Error!Value {
     const a = it.alloc();
     var fw: std.ArrayListUnmanaged(Value) = .empty;
-    try fw.appendSlice(a, &.{ .{ .str = if (t.family.len > 0) t.family else "TkDefaultFont" }, .{ .int = -@as(i64, @intFromFloat(@max(1, @round(t.size)))) } });
+    try fw.appendSlice(a, &.{ .{ .str = if (t.family.len > 0) t.family else "TkDefaultFont" }, .{ .int = -@as(i64, @intFromFloat(std.math.clamp(@round(t.size), 1, numbers.max_font_size))) } });
     if (t.bold) try fw.append(a, .{ .str = "bold" });
     if (t.italic) try fw.append(a, .{ .str = "italic" });
     const font = try ztcl.value.newList(a, fw.items);
@@ -497,6 +590,7 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
         if (sh.evenodd) try words.appendSlice(a, &.{ .{ .str = "-fillrule" }, .{ .str = "evenodd" } });
         if (sh.cap != .butt) try words.appendSlice(a, &.{ .{ .str = "-capstyle" }, .{ .str = if (sh.cap == .round) "round" else "projecting" } });
         if (sh.join != .miter) try words.appendSlice(a, &.{ .{ .str = "-joinstyle" }, .{ .str = @tagName(sh.join) } });
+        if (sh.join == .miter and sh.miter != items.miter_limit_default and (sh.stroke != null or sh.stroke_grad != null)) try words.appendSlice(a, &.{ .{ .str = "-miterlimit" }, .{ .str = try options.formatDouble(a, sh.miter) } });
         try addTransform(a, &words, sh.m);
         if (sh.fill_grad) |g| {
             const name = try paintOf(w, it, doc.gradients, names, g);

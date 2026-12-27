@@ -172,15 +172,6 @@ fn exitNow(code: u8) noreturn {
     std.c._exit(code);
 }
 
-/// The class of "." from the name of the application: the name with
-/// its first letter in upper case, as `Tk_Init.3` gives it from `argv0`.
-fn classOf(buf: []u8, name: []const u8) []const u8 {
-    const n = @min(buf.len, name.len);
-    @memcpy(buf[0..n], name[0..n]);
-    if (n > 0) buf[0] = std.ascii.toUpper(buf[0]);
-    return buf[0..n];
-}
-
 fn fail(sh: *Shadow, msg: [*:0]const u8) c_int {
     setResult(sh, msg);
     return ERROR;
@@ -234,7 +225,7 @@ fn tkInit(sh: *Shadow) c_int {
     var cbuf: [128]u8 = undefined;
     const app = ztk.App.init(gpa, it, .{
         .platform = backend.platform(),
-        .root_class = classOf(&cbuf, name),
+        .root_class = ztk.appclass.of(&cbuf, name),
         .app_name = name,
         .on_exit = exitNow,
         .io = hostIo(),

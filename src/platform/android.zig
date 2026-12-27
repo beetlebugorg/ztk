@@ -949,6 +949,7 @@ pub const Android = struct {
         const t0 = s.nowUs();
         defer s.countFrame(t0);
         if (s.useGpu(n)) |v| {
+            v.syncExternals(&s.atlas);
             if (v.present(sc, &s.atlas)) |_| return else |e| s.stopGpu(e);
         }
         const need = @as(usize, sc.width) * sc.height * 4;

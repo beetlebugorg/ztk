@@ -3,6 +3,7 @@
 //! scale. The package has two faces: the variable fonts of Inter and
 //! JetBrains Mono. A family name of a monospace font (see
 //! `isMono`) selects JetBrains Mono, and each other name selects Inter.
+//! A third face, of symbols, is the first fallback face of each font.
 //! The weight of the description is the value of the axis `wght` of a
 //! variable face (docs/dev/variable-fonts.md): a `Font` keeps its
 //! normalized coordinates, its advances from `HVAR`, and its kerning with
@@ -22,6 +23,13 @@
 //! its default family to an unknown name. A Tk face has no line gap: the
 //! linespace of Tk is ascent + descent.
 //! `parseTk` reads the font values of Tk.
+//!
+//! Two tables of `Fonts` serve all the sizes of a face (ztk#1055). The
+//! advances of a variable face at a point on its axes fill one table, a
+//! glyph at its first use, so a new weight costs no delta of `HVAR` for
+//! the glyphs that no text has. The kerning reads the flat tables of
+//! `ttf.KernIndex`, built once for each face, in place of a search of
+//! the coverage and class tables of each subtable for each pair.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -69,7 +77,33 @@ fn roundI16(v: f32) i16 {
 /// capitals, not its line box, are in the middle (`paint.label`). The
 /// ascent of a face has room for accents above the capitals, so the line
 /// box is not even around them. 0 when the face gives no cap height.
-pub const Metrics = struct { ascent: i32, descent: i32, line_height: i32, lift: f32 = 0 };
+/// `underline` and `strikeout` are the lines of `-underline` and
+/// `-overstrike` (`decorationLine`).
+pub const Metrics = struct {
+    ascent: i32,
+    descent: i32,
+    line_height: i32,
+    lift: f32 = 0,
+    underline: Line = .{ .y = 1 },
+    strikeout: Line = .{ .y = 0 },
+
+    /// The top row of a line of a text from its baseline, down, and its
+    /// height.
+    pub const Line = struct { y: i32, h: i32 = 1 };
+};
+
+/// A line of a face at `scale` logical pixels for each font unit, in
+/// whole logical pixels of at least one. A face with no line of its own
+/// gets one of a sixteenth of the line height `lh`, with its top at
+/// `y`. No line is thicker than `most`, so a bad value of a face does
+/// not cover the text.
+fn decorationLine(m: system_mod.FaceMetrics.Line, scale: f32, lh: i32, y: i32, most: i32) Metrics.Line {
+    if (m.thickness <= 0) return .{ .y = y, .h = std.math.clamp(@divTrunc(num.add(lh, 8), 16), 1, most) };
+    return .{
+        .y = num.pxRound(-@as(f32, @floatFromInt(m.top)) * scale),
+        .h = std.math.clamp(num.pxRound(@as(f32, @floatFromInt(m.thickness)) * scale), 1, most),
+    };
+}
 
 pub const Font = struct {
     /// The TrueType face. A font of the system keeps the first face here,
@@ -92,11 +126,20 @@ pub const Font = struct {
     fonts: ?*Fonts = null,
     /// The normalized coordinates of a variable face, one for each axis,
     /// and the advance of each glyph at them, in font units. Empty for a
-    /// face with no axes.
+    /// face with no axes. `Fonts` owns the advances, and the fonts of
+    /// one face at the same coordinates share them. A glyph gets its
+    /// advance at its first use: `unread` marks the others.
     coords: [ttf.vary.max_axes]i16 = @splat(0),
-    advances: []const i32 = &.{},
+    advances: []i32 = &.{},
+    /// The underline and the strikeout of a TrueType face, with the
+    /// deltas of `MVAR` at the coordinates.
+    underline: system_mod.FaceMetrics.Line = .{},
+    strikeout: system_mod.FaceMetrics.Line = .{},
     /// A cache of the glyphs of the ASCII characters. 0xffff is "not read yet".
     ascii: [128]u16 = @splat(0xffff),
+    /// The flat kerning tables of the face (`ttf.KernIndex`), which
+    /// `Fonts` owns, or null for the searches of the tables.
+    kern_index: ?*const ttf.KernIndex = null,
     /// A direct-mapped cache of kerning pairs.
     kern_cache: [256]KernEntry = @splat(.{}),
     /// Each ASCII digit has the width of the widest digit (`shape.tabulate`).
@@ -121,6 +164,7 @@ pub const Font = struct {
     spaced_of: ?*Font = null,
 
     const KernEntry = struct { key: u32 = 0xffff_ffff, value: i16 = 0 };
+    const unread = std.math.minInt(i32);
 
     pub fn glyph(f: *Font, cp: u21) u16 {
         if (cp < 128) {
@@ -135,7 +179,7 @@ pub const Font = struct {
         const key = (@as(u32, left) << 16) | right;
         const slot = &f.kern_cache[(key *% 2654435761) >> 24];
         if (slot.key == key) return slot.value;
-        const v: i16 = if (f.system) |s| std.math.cast(i16, s.kern(f.sys_face, left, right)) orelse 0 else if (f.advances.len > 0) roundI16(f.face.kerningAt(left, right, f.axisCoords())) else f.face.kerning(left, right);
+        const v: i16 = if (f.system) |s| std.math.cast(i16, s.kern(f.sys_face, left, right)) orelse 0 else if (f.kern_index) |ix| roundI16(f.face.kerningIndexed(ix, left, right, if (f.advances.len > 0) f.axisCoords() else &.{})) else if (f.advances.len > 0) roundI16(f.face.kerningAt(left, right, f.axisCoords())) else f.face.kerning(left, right);
         slot.* = .{ .key = key, .value = v };
         return v;
     }
@@ -148,14 +192,32 @@ pub const Font = struct {
     /// The advance of a glyph in font units.
     pub fn advance(f: *const Font, gid: u16) i32 {
         if (f.system) |s| return s.advance(f.sys_face, gid);
-        if (gid < f.advances.len) return f.advances[gid];
+        if (gid < f.advances.len) {
+            const a = &f.advances[gid];
+            if (a.* == unread) a.* = @intFromFloat(@round(f.face.advanceAt(gid, f.axisCoords())));
+            return a.*;
+        }
         return f.face.advance(gid);
     }
 
     /// The vertical metrics of the face, in font units.
     pub fn faceMetrics(f: *const Font) system_mod.FaceMetrics {
         if (f.system) |s| return s.metrics(f.sys_face);
-        return .{ .units_per_em = f.face.units_per_em, .ascent = f.face.ascent, .descent = f.face.descent, .line_gap = f.face.line_gap, .cap_height = f.face.cap_height };
+        return .{ .units_per_em = f.face.units_per_em, .ascent = f.face.ascent, .descent = f.face.descent, .line_gap = f.face.line_gap, .cap_height = f.face.cap_height, .underline = f.underline, .strikeout = f.strikeout };
+    }
+
+    /// Reads the underline and the strikeout of the face. The deltas of
+    /// `MVAR` have the tags `undo`, `unds`, `stro`, and `strs`.
+    fn readLines(f: *Font) void {
+        const at = f.axisCoords();
+        const u = f.face.underline;
+        const s = f.face.strikeout;
+        f.underline = .{ .top = lineValue(f.face, u.top, "undo", at), .thickness = lineValue(f.face, u.thickness, "unds", at) };
+        f.strikeout = .{ .top = lineValue(f.face, s.top, "stro", at), .thickness = lineValue(f.face, s.thickness, "strs", at) };
+    }
+
+    fn lineValue(face: *const ttf.Face, base: i16, tag: *const [4]u8, at: []const i16) i32 {
+        return roundI16(@as(f32, @floatFromInt(base)) + face.metricDelta(tag, at));
     }
 
     /// The coordinates for the methods of the face: empty with no axes.
@@ -178,6 +240,8 @@ pub const Font = struct {
         return f.size * f.scale / @as(f32, @floatFromInt(f.faceMetrics().units_per_em));
     }
 };
+
+const AdvanceKey = struct { face: *const ttf.Face, coords: [ttf.vary.max_axes]i16 };
 
 const FontKey = struct { face: u8, size: u32, scale: u32, sys: u32 = 0, coords: [ttf.vary.max_axes]i16 = @splat(0), slant: bool = false };
 
@@ -209,11 +273,24 @@ pub const Fonts = struct {
     /// The blocks of 128 code points that `coverMiss` asked the finder
     /// for, so each block asks once.
     covered: std.AutoHashMapUnmanaged(u32, void) = .empty,
+    /// The code points that `coverColor` asked the finder for. A block has
+    /// signs with and without a color image, so each one asks once.
+    colored: std.AutoHashMapUnmanaged(u21, void) = .empty,
     /// The number in `faces` of each face of the finder, by its id.
     found: std.AutoHashMapUnmanaged(u32, u8) = .empty,
     /// Each advance of `shape.layout` is a whole logical pixel, as in
     /// the classic look of Tk on X11. `setWholeAdvances` sets it.
     whole_advances: bool = false,
+    /// Goes up with each change of the faces that can change a measure
+    /// (`clearWidths`), for a layout that is kept outside this cache.
+    face_serial: u64 = 0,
+    /// The flat kerning tables of each face that a font of `get` uses,
+    /// built at the first such font. A face whose tables are bad has
+    /// null, and its fonts search the tables.
+    kern_index: std.AutoHashMapUnmanaged(*const ttf.Face, ?*ttf.KernIndex) = .empty,
+    /// The advance of each glyph of a variable face at a point on its
+    /// axes, for `Font.advances`: one table for all the sizes.
+    advance_tables: std.AutoHashMapUnmanaged(AdvanceKey, []i32) = .empty,
     /// The cache of `measure`.
     widths: std.StringHashMapUnmanaged(i32) = .empty,
     /// The cache of `shape.cached`: the glyphs of a line for a font, with
@@ -253,6 +330,14 @@ pub const Fonts = struct {
     pub const embedded = !(@hasDecl(build_options, "fonts_external") and build_options.fonts_external);
     const inter = if (embedded) @embedFile("inter_variable") else "";
     const mono = if (embedded) @embedFile("mono_variable") else "";
+    /// The symbol face (ztk#630): arrows, technical signs, shapes,
+    /// symbols, and dingbats of Noto Sans Symbols 2, Noto Sans Symbols,
+    /// and Noto Sans Math, which Inter and JetBrains Mono lack. It is the
+    /// first fallback face, so these signs come in outlines before a
+    /// face of the system, such as a color emoji face, is asked. It has no
+    /// code point with Emoji_Presentation=Yes, which keeps its color form.
+    /// The web build, with no embedded font, does not have it.
+    pub const symbols = if (embedded) @embedFile("symbols_font") else "";
     /// The faces of the Tk themes (Liberation 2.1.5): the regular and the
     /// bold face of Mono, Sans, and Serif, in the order of `TkFamily`.
     const tk_files = if (embedded) [_][]const u8{
@@ -286,6 +371,7 @@ pub const Fonts = struct {
                 try f.addBuiltin(data);
                 f.loaded[k] = true;
             }
+            try f.addFallback(symbols, 0);
             return f;
         }
         const l = loader orelse return error.NoFont;
@@ -333,12 +419,20 @@ pub const Fonts = struct {
     pub fn deinit(f: *Fonts) void {
         var it = f.cache.valueIterator();
         while (it.next()) |v| {
-            f.gpa.free(v.*.advances);
             f.gpa.destroy(v.*);
         }
         f.cache.deinit(f.gpa);
         for (f.twins.items) |x| f.gpa.destroy(x);
         f.twins.deinit(f.gpa);
+        var kit = f.kern_index.valueIterator();
+        while (kit.next()) |v| if (v.*) |ix| {
+            ix.deinit(f.gpa);
+            f.gpa.destroy(ix);
+        };
+        f.kern_index.deinit(f.gpa);
+        var ait = f.advance_tables.valueIterator();
+        while (ait.next()) |v| f.gpa.free(v.*);
+        f.advance_tables.deinit(f.gpa);
         f.found.deinit(f.gpa);
         // A slot of a built-in face that is not read has the regular face.
         for (f.faces.items, 0..) |face, k| {
@@ -353,6 +447,7 @@ pub const Fonts = struct {
         for (f.fallbacks.items) |face| f.gpa.destroy(face);
         f.fallbacks.deinit(f.gpa);
         f.covered.deinit(f.gpa);
+        f.colored.deinit(f.gpa);
         f.clearWidths();
         f.widths.deinit(f.gpa);
         f.runs.deinit(f.gpa);
@@ -361,6 +456,13 @@ pub const Fonts = struct {
     /// Clears the widths and the shaped runs: a change of the faces can
     /// change both.
     pub fn clearWidths(f: *Fonts) void {
+        f.face_serial +%= 1;
+        f.dropWidths();
+    }
+
+    /// Empties the two caches when they are full. The measures stay the
+    /// same, so `face_serial` stays too.
+    pub fn dropWidths(f: *Fonts) void {
         var it = f.widths.keyIterator();
         while (it.next()) |k| f.gpa.free(k.*);
         f.widths.clearRetainingCapacity();
@@ -578,7 +680,20 @@ pub const Fonts = struct {
         const fd = f.finder orelse return false;
         const gop = f.covered.getOrPut(f.gpa, cp >> 7) catch return false;
         if (gop.found_existing) return false;
-        const hit = fd.cover(cp) orelse return false;
+        const hit = fd.cover(cp, false) orelse return false;
+        f.addFallback(hit.data, hit.index) catch return false;
+        return true;
+    }
+
+    /// `coverMiss` for a code point with the emoji variation selector that
+    /// no face of a font has as a color image: asks for a face of color
+    /// images. It does not count as a question of `coverMiss`, which can
+    /// give a face of outlines for the same sign (ztk#630).
+    pub fn coverColor(f: *Fonts, cp: u21) bool {
+        const fd = f.finder orelse return false;
+        const gop = f.colored.getOrPut(f.gpa, cp) catch return false;
+        if (gop.found_existing) return false;
+        const hit = fd.cover(cp, true) orelse return false;
         f.addFallback(hit.data, hit.index) catch return false;
         return true;
     }
@@ -706,12 +821,11 @@ pub const Fonts = struct {
         const font = try f.gpa.create(Font);
         errdefer f.gpa.destroy(font);
         font.* = .{ .face = face, .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0, .coords = coords, .fonts = f, .slant = slant };
-        if (face.hvar != null and !std.mem.allEqual(i16, &coords, 0)) {
-            const adv = try f.gpa.alloc(i32, face.glyph_count);
-            for (adv, 0..) |*a, g| a.* = @intFromFloat(@round(face.advanceAt(@intCast(g), coords[0..face.axes.count])));
-            font.advances = adv;
+        if (face.hvar != null and !std.mem.allEqual(i16, &coords, 0)) font.advances = try f.advancesAt(face, coords);
+        if (sys_face == null) {
+            font.kern_index = f.kernIndexOf(face);
+            font.readLines();
         }
-        errdefer f.gpa.free(font.advances);
         try f.cache.put(f.gpa, key, font);
         if (sys_face == null) try f.link(font);
         return font;
@@ -749,6 +863,34 @@ pub const Fonts = struct {
         try f.twins.append(f.gpa, font);
         plain.twin = font;
         return font;
+    }
+
+    /// The table of the advances of `face` at `coords`, made at the first
+    /// call for the pair. `Font.advance` fills it, a glyph at a time.
+    fn advancesAt(f: *Fonts, face: *const ttf.Face, coords: [ttf.vary.max_axes]i16) ![]i32 {
+        const key: AdvanceKey = .{ .face = face, .coords = coords };
+        if (f.advance_tables.get(key)) |adv| return adv;
+        const adv = try f.gpa.alloc(i32, face.glyph_count);
+        errdefer f.gpa.free(adv);
+        @memset(adv, Font.unread);
+        try f.advance_tables.put(f.gpa, key, adv);
+        return adv;
+    }
+
+    /// The flat kerning tables of a face, built at the first call. Null
+    /// for a face with no kerning, with bad tables, or with no memory.
+    fn kernIndexOf(f: *Fonts, face: *const ttf.Face) ?*const ttf.KernIndex {
+        if (face.kern_count == 0) return null;
+        const slot = f.kern_index.getOrPut(f.gpa, face) catch return null;
+        if (slot.found_existing) return slot.value_ptr.*;
+        slot.value_ptr.* = null;
+        const ix = f.gpa.create(ttf.KernIndex) catch return null;
+        ix.* = ttf.KernIndex.build(f.gpa, face) catch {
+            f.gpa.destroy(ix);
+            return null;
+        };
+        slot.value_ptr.* = ix;
+        return ix;
     }
 
     /// The coordinates of a variable face for a CSS weight: the axis
@@ -863,13 +1005,28 @@ pub const Fonts = struct {
         // the line box, and the line box at lh / 2.
         const cap = @as(f32, @floatFromInt(m.cap_height)) * font.size / upem;
         const lift: f32 = if (m.cap_height > 0 and std.math.isFinite(cap)) @as(f32, @floatFromInt(asc)) - (cap + @as(f32, @floatFromInt(lh))) / 2 else 0;
-        if (font.leading == 0) return .{ .ascent = asc, .descent = desc, .line_height = lh, .lift = lift };
         // `line-height`: the difference to the height of the face goes
         // half above and half below the glyphs, as the half-leading of CSS.
-        const want = num.pxRound(if (font.leading < 0) -font.leading * font.size else font.leading);
+        const want = if (font.leading == 0) lh else @max(num.pxRound(if (font.leading < 0) -font.leading * font.size else font.leading), 0);
         const extra = want - lh;
         const half = @divFloor(extra, 2);
-        return .{ .ascent = asc + half, .descent = desc + extra - half, .line_height = @max(want, 0), .lift = lift + @as(f32, @floatFromInt(half)) - @as(f32, @floatFromInt(extra)) / 2 };
+        const above = asc + half;
+        const below = desc + extra - half;
+        // The lines stay between the top and the bottom of the line box,
+        // or of the face when the box is higher, so that the next line and
+        // the clip of a widget do not cut them. The underline also has at
+        // least a row of space under the baseline. That row goes first: with
+        // too few rows below the baseline (Press Start 2P has none, and a
+        // small `line-height` can leave none), the underline passes the
+        // bottom of the line box. A line is at most a sixth of the line height.
+        const per_unit = font.size / upem;
+        const most = @max(1, @divTrunc(@min(lh, want), 6));
+        const low = @min(desc, below);
+        var under = decorationLine(m.underline, per_unit, lh, 1, most);
+        under.y = @max(1, @min(under.y, low - under.h));
+        var strike = decorationLine(m.strikeout, per_unit, lh, -@divTrunc(asc * 3, 10), most);
+        strike.y = @max(-@min(asc, above), @min(strike.y, low - strike.h));
+        return .{ .ascent = above, .descent = below, .line_height = want, .lift = lift + @as(f32, @floatFromInt(half)) - @as(f32, @floatFromInt(extra)) / 2, .underline = under, .strikeout = strike };
     }
 
     /// Parses a font value of Tk: "Helvetica 12 bold", {Liberation Sans} 10,

@@ -1,0 +1,1 @@
+- **`text` `<<UndoStack>>` and `<<Modified>>`** (ztk#2503): the events of an edit come in the order of Tk, `<<UndoStack>>` first after an insert or a delete.

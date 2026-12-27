@@ -1,0 +1,1 @@
+- **`text` `insert` of an empty text with a tag list** (ztk#2503): the command makes the tags, as in Tk.

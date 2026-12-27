@@ -14,6 +14,7 @@ const shape = @import("../text/shape.zig");
 const font_mod = @import("../text/font.zig");
 const items = @import("items.zig");
 const xform = @import("xform.zig");
+const along = @import("along.zig");
 const Widget = widget.Widget;
 const ItemT = @import("canvas.zig").ItemT;
 const TextCache = @import("canvas.zig").TextCache;
@@ -21,7 +22,7 @@ const changed = @import("canvas.zig").changed;
 const dataOf = @import("canvas.zig").dataOf;
 const effState = @import("search.zig").effState;
 const findBitmap = @import("create.zig").findBitmap;
-const shownWidth = @import("search.zig").shownWidth;
+const reachWidth = @import("search.zig").reachWidth;
 
 // ---- The extent of text, images, bitmaps, and windows ----
 
@@ -30,17 +31,33 @@ pub fn itemFont(w: *Widget, item: *const ItemT) font_mod.FontDesc {
     return @import("../fontcmd.zig").parse(w.app, item.style.attr.font, w.style.font) orelse w.style.font;
 }
 
-/// Shapes the lines of a text item for a scale, when the cache has another scale.
+/// Shapes the lines of a text item for a scale, when the cache has no
+/// layout at it. The cache holds one layout at the scale 1 and one at
+/// another scale.
 pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     const gpa = w.app.gpa;
-    const c = item.ex().text_cache orelse blk: {
+    const base = item.ex().text_cache orelse blk: {
         const n = try gpa.create(TextCache);
         n.* = .{};
         item.exm().text_cache = n;
         break :blk n;
     };
+    const c = if (scale == 1) base else base.device orelse blk: {
+        const n = try gpa.create(TextCache);
+        n.* = .{};
+        base.device = n;
+        break :blk n;
+    };
     if (c.scale == scale and c.runs.len > 0) return c;
+    // The layout at the other scale stays.
+    const device = c.device;
+    c.device = null;
     c.free(gpa);
+    c.device = device;
+    if (item.style.attr.spans.len > 0) {
+        try @import("spans.zig").layout(w, item, c, scale);
+        return c;
+    }
     const desc = itemFont(w, item);
     const text = item.style.attr.text;
     var lines: std.ArrayListUnmanaged([]const u8) = .empty;
@@ -78,6 +95,8 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     c.width = width;
     c.ascent = mm.ascent;
     c.line_h = mm.line_height;
+    c.underline = mm.underline;
+    c.strikeout = mm.strikeout;
     _ = m;
     c.scale = scale;
     return c;
@@ -89,17 +108,18 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
 /// not a space. A line with no such character has no box. The box holds
 /// pixels, so a point on its right or bottom edge is one pixel away.
 pub fn textDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
+    if (along.on(item)) return along.dist(w, item, x, y);
     _ = itemBox(w, item) orelse return std.math.inf(f64);
     const tc = textLayout(w, item, 1) catch return std.math.inf(f64);
     const e = item.ex().extent;
     var best: f64 = std.math.inf(f64);
-    const lh: f64 = @floatFromInt(tc.line_h);
     for (tc.lines, 0..) |line, li| {
+        const lh = tc.height(li);
         const shown = std.mem.trimEnd(u8, line, " ");
         if (shown.len == 0) continue;
         const left = e[0] + @import("textedit.zig").lineShift(item, tc, li);
         const right = left + @as(f64, @floatFromInt(tc.runs[li].caretX(line, shown.len)));
-        const top = e[1] + lh * @as(f64, @floatFromInt(li));
+        const top = e[1] + tc.top(li);
         // The box holds pixels: its right and bottom edges are outside it.
         const dx = if (x < left) left - x else if (x >= right) x - right + 1 else 0;
         const dy = if (y < top) top - y else if (y >= top + lh) y - (top + lh) + 1 else 0;
@@ -161,12 +181,16 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         .stale => {},
     }
     var extra: [4]f64 = .{ 0, 0, 0, 0 };
+    // The box of the miters of a path.
+    var tips: ?items.Box = null;
     const c = item.coords();
     switch (item.type) {
-        .text => if (c.len >= 2) {
+        .text => if (along.on(item)) {
+            extra = along.extent(w, item) orelse extra;
+        } else if (c.len >= 2) {
             const tc = textLayout(w, item, 1) catch null;
             if (tc) |t| {
-                const h: f64 = @floatFromInt(t.line_h * @as(i32, @intCast(t.lines.len)));
+                const h = t.total();
                 const wd = @max(t.width, 1);
                 const o = items.anchorOrigin(item.style.attr.anchor, c[0], c[1], wd, h);
                 extra = .{ o[0], o[1], o[0] + wd, o[1] + h };
@@ -177,7 +201,11 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
             var f = @import("pathitem.zig").flat(w.app.gpa, item, @import("pathitem.zig").tolerance) catch null;
             if (f) |*fl| {
                 defer fl.deinit(w.app.gpa);
-                if (@import("pathitem.zig").bounds(fl.*)) |bb| extra = bb;
+                const pathitem = @import("pathitem.zig");
+                if (pathitem.bounds(fl.*)) |bb| {
+                    extra = bb;
+                    tips = pathitem.tipsOf(item, fl.*, reachWidth(w, item));
+                }
             }
         },
         .picture => if (c.len >= 2) {
@@ -199,8 +227,18 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         e.extent = extra;
     };
     // A text at an angle: the box holds the four turned corners.
-    const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
-    const b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer);
+    const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2 and !along.on(item)) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
+    var b0 = items.bbox(item.type, &item.style.attr, c, reachWidth(w, item), outer);
+    if (tips) |t| if (b0) |*v| {
+        v.* = .{ @min(v[0], t[0]), @min(v[1], t[1]), @max(v[2], t[2]), @max(v[3], t[3]) };
+    };
+    // Tk on Windows makes the box of a rectangle or an oval with no
+    // outline 1 pixel larger at each side (canvRect-5.1).
+    if ((item.type == .rectangle or item.type == .oval) and !item.style.attr.stroked() and
+        std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32"))
+    {
+        if (b0) |*v| v.* = .{ v[0] - 1, v[1] - 1, v[2] + 1, v[3] + 1 };
+    }
     // A transform: the box of the mapped corners (ztk#1241).
     const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
     if (b) |v| item.box = v;
@@ -213,7 +251,7 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
 /// Turns the point (x, y) by `deg` degrees anticlockwise on the screen
 /// around (px, py), as Tk turns a text item around its anchor. A negative
 /// `deg` turns it back.
-fn turn(x: f64, y: f64, px: f64, py: f64, deg: f64) [2]f64 {
+pub fn turn(x: f64, y: f64, px: f64, py: f64, deg: f64) [2]f64 {
     const r = std.math.degreesToRadians(deg);
     const cs = @cos(r);
     const sn = @sin(r);
@@ -236,7 +274,7 @@ fn turnedBounds(e: [4]f64, px: f64, py: f64, deg: f64) [4]f64 {
 /// point turned back around the anchor.
 pub fn textFrame(item: *const ItemT, x: f64, y: f64) [2]f64 {
     const c = item.coords();
-    if (item.style.attr.angle == 0 or c.len < 2) return .{ x, y };
+    if (item.style.attr.angle == 0 or c.len < 2 or along.on(item)) return .{ x, y };
     return turn(x, y, c[0], c[1], -item.style.attr.angle);
 }
 
@@ -285,9 +323,27 @@ pub fn touch(w: *Widget, item: *ItemT) void {
     changed(w);
 }
 
+/// Drops the shaped lines of each text item of each canvas after a change
+/// of a named font or of the loaded fonts, so the text takes the new font
+/// at once, as in Tk.
+pub fn fontChanged(app: *@import("../app.zig").App) void {
+    var wi = app.widgets.valueIterator();
+    while (wi.next()) |w| {
+        if (!std.mem.eql(u8, w.*.class.command, "canvas")) continue;
+        var it = dataOf(w.*).order.iterator();
+        while (it.next()) |item| {
+            const c = item.ex().text_cache orelse continue;
+            c.free(app.gpa);
+            markStale(w.*, item);
+        }
+        changed(w.*);
+    }
+}
+
 /// Notes that the box of `item` changed, for `itemBox` and for the
 /// spatial index (`spatial.zig`).
 pub fn markStale(w: *Widget, item: *ItemT) void {
     item.box_state = .stale;
     dataOf(w).spatial.stale(w.app.gpa, item);
+    if (dataOf(w).along.any()) along.moved(w, item);
 }

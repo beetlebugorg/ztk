@@ -16,17 +16,22 @@ fn pseudoMatches(p: parse.Pseudo, w: *const Widget) bool {
     return switch (p) {
         .hover => w.state.hover,
         .active => w.state.pressed,
-        .focus, .focus_visible => w.state.focus,
+        .focus => w.state.focus,
+        .focus_visible => w.state.focus_visible,
         .disabled => w.state.disabled,
         .checked => w.state.selected,
         .read_only => w.state.readonly,
         .invalid => w.state.invalid,
         .indeterminate => w.state.alternate,
         .window_inactive => w.state.background,
-        .root => w.parent == null,
+        // A window with a scheme of its own is a root too, so the
+        // variables of `:root` have the values of its scheme.
+        .root => w.parent == null or w.own_dark != null,
         .scrolling => w.state.scrolling,
         .placeholder_shown => w.state.placeholder,
         .default => w.state.default_button,
+        .scheme_dark => w.dark(),
+        .scheme_light => !w.dark(),
     };
 }
 
@@ -50,7 +55,8 @@ fn stateMatches(name: []const u8, w: *const Widget) bool {
     return false;
 }
 
-fn compoundMatches(c: *const parse.Compound, w: *const Widget) bool {
+/// True when the type, the id, the classes, and the states of `c` match `w` itself.
+pub fn compoundMatches(c: *const parse.Compound, w: *const Widget) bool {
     if (c.type_name) |t| if (!std.mem.eql(u8, t, w.styleType()) and !std.mem.eql(u8, t, w.class.css_base)) return false;
     if (c.id) |id| if (!std.mem.eql(u8, id, w.name())) return false;
     for (c.classes) |cl| if (!w.hasClass(cl)) return false;
@@ -59,20 +65,32 @@ fn compoundMatches(c: *const parse.Compound, w: *const Widget) bool {
     return true;
 }
 
-fn matchFrom(compounds: []const parse.Compound, idx: usize, w: *const Widget) bool {
-    if (!compoundMatches(&compounds[idx], w)) return false;
-    if (idx == 0) return true;
+/// `exhausted` is a failure that no other ancestor of the widget can
+/// repair: the compounds before `idx` need more ancestors than there are.
+const Result = enum { match, fail, exhausted };
+
+/// Matches the compounds up to `idx` with `w` and its ancestors. A
+/// descendant combinator tries the nearest ancestor first, and stops at
+/// `exhausted`, as a search from a higher ancestor sees a part of the
+/// same ancestors. So the work is at most one walk to the root for each
+/// compound, and not one for each choice of ancestors.
+fn matchFrom(compounds: []const parse.Compound, idx: usize, w: *const Widget) Result {
+    if (!compoundMatches(&compounds[idx], w)) return .fail;
+    if (idx == 0) return .match;
     switch (compounds[idx].combinator) {
         .child => {
-            const p = w.parent orelse return false;
+            const p = w.parent orelse return .exhausted;
             return matchFrom(compounds, idx - 1, p);
         },
         .descendant => {
             var a = w.parent;
-            while (a) |x| : (a = x.parent) if (matchFrom(compounds, idx - 1, x)) return true;
-            return false;
+            while (a) |x| : (a = x.parent) {
+                const r = matchFrom(compounds, idx - 1, x);
+                if (r != .fail) return r;
+            }
+            return .exhausted;
         },
-        .none => return true,
+        .none => return .match,
     }
 }
 
@@ -83,5 +101,5 @@ pub fn matches(sel: *const parse.Selector, w: *const Widget, part: ?[]const u8) 
         const p = part orelse return false;
         if (!std.mem.eql(u8, sp, p)) return false;
     } else if (part != null) return false;
-    return matchFrom(sel.compounds, sel.compounds.len - 1, w);
+    return matchFrom(sel.compounds, sel.compounds.len - 1, w) == .match;
 }

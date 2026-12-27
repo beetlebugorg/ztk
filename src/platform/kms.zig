@@ -183,6 +183,29 @@ pub fn frameStart(now: i64, vblank: i64, period: i64, lead: i64, last_start: i64
     return start;
 }
 
+/// How long before the blank a frame starts: the time that the dearest of
+/// the last frames took, with a margin. Two stretches of frames keep their
+/// largest time, so the lead holds for 64 to 128 frames. A lead that shrinks
+/// after each cheap frame is too short for the first dear one: a panel that
+/// opens after a small move then misses one blank (ztk#2587).
+pub const Lead = struct {
+    const stretch = 64;
+    now: i64 = 0,
+    before: i64 = 0,
+    count: u8 = 0,
+
+    /// The lead after a frame that took `busy`, for blanks `period` apart.
+    pub fn note(l: *Lead, busy: i64, period: i64) i64 {
+        if (l.count == stretch) l.* = .{ .before = l.now };
+        // No lead saves a frame that is longer than the period, so it says
+        // nothing of the next ones.
+        if (busy < period) l.now = @max(l.now, busy);
+        l.count += 1;
+        const want = @divTrunc(@max(l.now, l.before) * 5, 4) + 1500;
+        return std.math.clamp(want, 2000, @max(period - 1000, 2000));
+    }
+};
+
 /// Which rows a buffer must get: the rows that changed in this frame
 /// (`now`), and the rows that changed in the last frame (`last`), which
 /// the buffer that was shown two frames ago does not have yet.
@@ -627,6 +650,33 @@ test "kms: a frame starts its lead before the next blank it can reach" {
     try t.expectEqual(@as(i64, 28000), frameStart(12500, 1000, 16000, 5000, 12000));
     // A blank far in the past still gives the right phase.
     try t.expectEqual(@as(i64, 1000 + 100 * 16000 - 5000), frameStart(1000 + 99 * 16000 + 100, 1000, 16000, 5000, 0));
+}
+
+test "kms: a dear frame after cheap ones has the time that it needs" {
+    // The pattern of ztk#2587: a small move of 36 frames, then a panel whose
+    // first frame is dear, whose next ones are cheaper, and then one more
+    // dear one. Only the first dear frame of all is late.
+    var frames: [51]i64 = @splat(2600);
+    @memset(frames[36..], 6000);
+    frames[36] = 9400;
+    frames[46] = 10900;
+    var l: Lead = .{};
+    var lead: i64 = 6000;
+    var late: usize = 0;
+    for (0..12) |_| for (frames) |busy| {
+        if (busy > lead) late += 1;
+        lead = l.note(busy, 15700);
+    };
+    try t.expectEqual(@as(usize, 1), late);
+    // After 128 cheap frames, the frames start late again, with new input.
+    for (0..2 * Lead.stretch) |_| lead = l.note(2600, 15700);
+    try t.expectEqual(@as(i64, 2600 * 5 / 4 + 1500), lead);
+    // The lead leaves a part of the period, and is never below 2 ms.
+    try t.expectEqual(@as(i64, 14700), l.note(15000, 15700));
+    var quick: Lead = .{};
+    try t.expectEqual(@as(i64, 2000), quick.note(100, 15700));
+    // A frame longer than the period does not change it.
+    try t.expectEqual(@as(i64, 2000), quick.note(40000, 15700));
 }
 
 test "kms: the structures and ioctls match drm_mode.h on a 64-bit system" {

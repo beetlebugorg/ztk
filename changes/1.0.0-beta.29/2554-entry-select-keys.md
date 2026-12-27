@@ -1,0 +1,6 @@
+- **The keys of `entry`, `spinbox`, `ttk::entry`, and `ttk::combobox` as in `wish`** (#2554):
+  - On Linux, Control-Shift-Left and Control-Shift-Right select by a word, and Control-Shift with A, E, B, and F to the start, to the end, and by a character. Shift-Delete, Control-Insert, and Shift-Insert cut, copy, and paste, and Shift-Delete with no selection does nothing.
+  - Shift with a move key after `selection range` of a script keeps an end of that selection. It selected from the start of the text.
+  - `<<SelectAll>>` keeps the insert cursor in its place.
+- **A drag in a `text` takes the last letter of a line that wraps inside a word.** The letter stayed out.
+- **Control-Shift-Right in a `text` with no next word** selects to the end, with the last newline.

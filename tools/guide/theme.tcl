@@ -62,8 +62,9 @@ proc theme::controls {} {
     rule "TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton" "margin: 0"
     rule TCombobox "padding: $pad"
     rule Button "outline: [ln ring] solid transparent" "outline-offset: 0"
-    rule "Entry:focus, Spinbox:focus, TCombobox:focus" "outline: 1px solid var(--focus)" "outline-offset: 0"
-    rule Button:focus "outline: [ln focus] solid var(--focus)"
+    # The ring has its place and its size at rest, and only its color changes.
+    # A field shows its focus on its line and 1 px inside it, so it keeps its size.
+    rule "Entry, Spinbox, TCombobox" "outline: [ln line] solid transparent" "outline-offset: -2px"
     rule Checkbutton::indicator "border-radius: [rd s]"
     rule Frame.panel "border: [ln line] solid var(--line)" "border-radius: [rd m]"
     rule "Frame.panel Label, Frame.panel Checkbutton, Frame.panel Radiobutton, Frame.panel Frame" "background-color: transparent"
@@ -217,7 +218,7 @@ proc theme::titlebar {} {
     rule "Titlebar Label, Titlebar TLabel" "padding: 0 [sp 1]"
     rule "Titlebar Toolbutton" "background-color: var(--track)" "border-color: transparent" "box-shadow: none" "outline-color: transparent" "padding: 0 [sp 1]" "border-radius: [rd m]"
     rule "Titlebar Toolbutton:hover" "border-color: var(--accent)"
-    rule "Titlebar Toolbutton:focus" "outline-color: var(--focus)"
+    rule "Titlebar Toolbutton:focus-visible" "outline-color: var(--focus)"
 }
 
 # The frame that ztk draws for a window with no frame of the system

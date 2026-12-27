@@ -57,6 +57,15 @@
 //! Each cursor is made at its first use and kept until the connection
 //! ends.
 //!
+//! A finger on a touch screen comes from the extension XInput 2.2, as a
+//! `touch` event, so each finger has its own events (`gesture.zig`). A
+//! server with no such version gives the first finger as a mouse. The server
+//! gives no core events of a pointer for a finger that a client takes this
+//! way. A touchpad has fingers too, and the server moves the pointer with
+//! them, so only a device with the mode "direct" counts. A drag out of the
+//! window to another app needs a button of the pointer, so a finger starts
+//! none.
+//!
 //! The drops of other apps (ztk#62) follow XDND version 5
 //! (`linux/xdnd.zig`). `dropTypes` puts `XdndAware` on a window that
 //! takes drops, and deletes it when no kind is left. An `XdndEnter` gives
@@ -91,6 +100,14 @@
 //! The cursor is a closed hand over a target that accepts the data, else
 //! `not-allowed`. Escape ends the drag with no action.
 //!
+//! A screen reader reads the accessible nodes of the core through the
+//! AT-SPI bridge of `atspi.zig`. The backend asks `org.a11y.Status` of the
+//! session bus once, and with no reader it waits on that connection for the
+//! signal of one (`readerCheck`). FocusIn and FocusOut give the active
+//! window, but not the ones of a grab of the keyboard: a reader grabs its
+//! own keys, and each of them would read the window again. `vWait` polls
+//! the buses with the connection of the server, and `vPoll` reads them.
+//!
 //! The source of the protocol is the X Window System Protocol document
 //! and the ICCCM and EWMH documents (docs/references/x11.md).
 //! Copyright (c) 2026 Jeremy Collins
@@ -101,6 +118,7 @@ const Wake = @import("../sys/wake.zig").Wake;
 const linux = std.os.linux;
 const geom = @import("../base/geom.zig");
 const event = @import("../base/event.zig");
+const numbers = @import("../base/num.zig");
 const plat = @import("platform.zig");
 const art = @import("cursor_art.zig");
 const xcursor = @import("linux/xcursor.zig");
@@ -130,13 +148,18 @@ pub const Options = struct {
     /// The address of the session bus (DBUS_SESSION_BUS_ADDRESS), for the
     /// setting for less motion of the settings portal. Null: none.
     bus_address: ?[]const u8 = null,
+    /// ZTK_ACCESSIBILITY=1: the nodes go to the accessibility bus with no
+    /// request of a reader.
+    accessibility: bool = false,
 };
 
 const xft = @import("linux/xft.zig");
 const dbus = @import("dbus.zig");
+const sni = @import("sni.zig");
 const xdnd = @import("linux/xdnd.zig");
 const xdndsrc = @import("linux/xdndsrc.zig");
 const portal = @import("portal.zig");
+const atspi = @import("atspi.zig");
 const FontSettings = @import("../text/fontrender.zig").Settings;
 
 const Op = struct {
@@ -299,6 +322,15 @@ const XWin = struct {
     spare: std.ArrayListUnmanaged(u8) = .empty,
     /// The kinds of the drops of other apps, from `dropTypes`.
     drop_types: plat.DropTypes = .{},
+    /// The place of the window on the screen. Null: the window moved, so
+    /// the next `windowOrigin` asks the server.
+    place: ?plat.Platform.WindowPlace = null,
+    /// The least size of `wm minsize`, and the place of `wm geometry`:
+    /// both are in the one property WM_NORMAL_HINTS.
+    min: geom.Size = .{},
+    asked: ?geom.Point = null,
+    /// The title, for the screen readers.
+    title: atspi.Title = .{},
 };
 
 /// A drop whose data is on its way: `XdndDrop` came, and `XdndFinished`
@@ -353,10 +385,73 @@ fn eventWindow(e: *const [32]u8) ?u32 {
         9, 10, 12, 33 => 4,
         // ConfigureNotify: the field `window`.
         22 => 8,
+        // The record of a finger (`fingerRecord`).
+        generic => 12,
         else => return null,
     };
     return std.mem.readInt(u32, e[at..][0..4], .little);
 }
+
+/// GenericEvent: the event of an extension, longer than 32 bytes.
+const generic = 35;
+/// XInput 2.2.
+const xi = struct {
+    const select_events = 46;
+    const query_version = 47;
+    const query_device = 48;
+    const touch_begin = 18;
+    const touch_update = 19;
+    const touch_end = 20;
+};
+
+/// The event of a finger of XInput in 32 bytes, so that it waits in the same
+/// lists as the other events: the kind at 1 (0 for an event of no use), the
+/// time at 4, the finger at 8, the window at 12, the point in the window at
+/// 16 and 20 as 16.16, and the device at 24.
+fn fingerRecord(b: []const u8, opcode: u8) [32]u8 {
+    var e: [32]u8 = @splat(0);
+    e[0] = generic;
+    if (b.len < 80 or b[1] != opcode) return e;
+    const kind = std.mem.readInt(u16, b[8..10], .little);
+    if (kind < xi.touch_begin or kind > xi.touch_end) return e;
+    e[1] = @intCast(kind);
+    e[4..12].* = b[12..20].*;
+    e[12..16].* = b[24..28].*;
+    e[16..24].* = b[40..48].*;
+    e[24..26].* = b[52..54].*;
+    return e;
+}
+
+/// True when the device `id` is a touch screen. `b` is the reply of
+/// XIQueryDevice.
+fn directTouch(b: []const u8, id: u16) bool {
+    const rd = struct {
+        fn f(d: []const u8, at: usize) u16 {
+            return std.mem.readInt(u16, d[at..][0..2], .little);
+        }
+    }.f;
+    if (b.len < 32) return false;
+    var at: usize = 32;
+    for (0..rd(b, 8)) |_| {
+        if (at + 12 > b.len) return false;
+        const mine = rd(b, at) == id;
+        const classes = rd(b, at + 6);
+        at += 12 + X11.pad4(rd(b, at + 8));
+        for (0..classes) |_| {
+            if (at + 8 > b.len) return false;
+            // The class 8 is touch, and its mode 1 is direct.
+            if (mine and rd(b, at) == 8) return b[at + 6] == 1;
+            const len = @as(usize, rd(b, at + 2)) * 4;
+            if (len < 8) return false;
+            at += len;
+        }
+        if (mine) return false;
+    }
+    return false;
+}
+
+/// A finger on the screen. Its place in the list is its id in the events.
+const Finger = struct { detail: u32, win: *Window, x: f32, y: f32 };
 
 const SpinLock = struct {
     held: std.atomic.Value(bool) = .init(false),
@@ -398,6 +493,7 @@ pub const X11 = struct {
     /// The atoms of the window states of EWMH.
     net_wm_state: u32 = 0,
     net_wm_state_fullscreen: u32 = 0,
+    net_frame_extents: u32 = 0,
     net_wm_state_above: u32 = 0,
     net_wm_state_max_vert: u32 = 0,
     net_wm_state_max_horz: u32 = 0,
@@ -473,9 +569,28 @@ pub const X11 = struct {
     drop_read: ?DropRead = null,
     /// The drag out of a window while it runs.
     drag_out: ?DragOut = null,
+    /// The opcode of XInput, or 0 with no version 2.2.
+    xi_opcode: u8 = 0,
+    fingers: [10]?Finger = @splat(null),
+    /// The finger that came first, whose place the render thread follows.
+    lead: ?usize = null,
+    /// The last device that gave a finger, and whether it is a touch screen.
+    touch_device: ?struct { id: u16, direct: bool } = null,
     /// An X error is expected, as another client can destroy its window:
     /// `reply` prints no line.
     quiet: bool = false,
+    /// The accessible nodes of the core, and the bridge to the screen
+    /// readers while one runs.
+    access_hook: ?plat.AccessTree = null,
+    a11y: ?*atspi.Bridge = null,
+    /// The session bus, while no reader has asked for the nodes.
+    status_bus: ?*dbus.Conn = null,
+    /// The tray icons (StatusNotifierItem) with a connection of their own,
+    /// after the first `trayCreate`: `status_bus` ends when a reader starts.
+    tray: ?sni.Tray = null,
+    tray_bus: ?*dbus.Conn = null,
+    /// The window with the keyboard, or null.
+    key_win: ?*Window = null,
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*X11 {
         const fd = try connectDisplay(opts.display);
@@ -492,6 +607,7 @@ pub const X11 = struct {
         x.net_wm_icon = try x.atom("_NET_WM_ICON");
         x.net_wm_state = try x.atom("_NET_WM_STATE");
         x.net_wm_state_fullscreen = try x.atom("_NET_WM_STATE_FULLSCREEN");
+        x.net_frame_extents = try x.atom("_NET_FRAME_EXTENTS");
         x.net_wm_state_above = try x.atom("_NET_WM_STATE_ABOVE");
         x.net_wm_state_max_vert = try x.atom("_NET_WM_STATE_MAXIMIZED_VERT");
         x.net_wm_state_max_horz = try x.atom("_NET_WM_STATE_MAXIMIZED_HORZ");
@@ -513,11 +629,16 @@ pub const X11 = struct {
         // An InputOnly window (class 2) of depth 0 and the visual of the
         // parent (0), with the event mask (0x800) PropertyChange.
         _ = try x.send(Op.create_window, 0, &.{ x.sel_win, x.root, 0, 1 | (1 << 16), 2 << 16, 0, 0x800, property_change }, "");
+        x.xi_opcode = x.xinput() catch |e| if (e == error.Disconnected) return e else 0;
         x.wake = Wake.init();
         return x;
     }
 
     pub fn deinit(x: *X11) void {
+        if (x.a11y) |b| b.deinit();
+        if (x.status_bus) |bus| bus.deinit();
+        if (x.tray) |*t| t.deinit();
+        if (x.tray_bus) |bus| bus.deinit();
         _ = linux.close(x.fd);
         if (x.wake) |w| w.deinit();
         x.in.deinit(x.gpa);
@@ -536,7 +657,7 @@ pub const X11 = struct {
     }
 
     pub fn platform(x: *X11) Platform {
-        return .{ .ptr = x, .vtable = &vtable, .live = true };
+        return .{ .ptr = x, .vtable = &vtable, .live = true, .tray_menus = true };
     }
 
     const vtable: Platform.VTable = .{
@@ -550,6 +671,8 @@ pub const X11 = struct {
         .setIcon = vSetIcon,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
+        .windowOrigin = vWindowOrigin,
+        .moveWindow = vMoveWindow,
         .requestFrame = vRequestFrame,
         .wait = vWait,
         .wake = vWake,
@@ -567,6 +690,16 @@ pub const X11 = struct {
         .dropTypes = vDropTypes,
         .setDropTest = vSetDropTest,
         .dragStart = vDragStart,
+        .setAccessTree = vSetAccessTree,
+        .accessFocus = vAccessFocus,
+        .accessChanged = vAccessChanged,
+        .announce = vAnnounce,
+        .trayCreate = vTrayCreate,
+        .traySet = vTraySet,
+        .trayDrop = vTrayDrop,
+        .menuSet = vMenuSet,
+        .menuEntrySet = vMenuEntrySet,
+        .menuDrop = vMenuDrop,
     };
 
     /// The size of the screen in logical pixels (ztk#1482).
@@ -636,6 +769,97 @@ pub const X11 = struct {
         const rest = x.in.items.len - n;
         std.mem.copyForwards(u8, x.in.items[0..rest], x.in.items[n..]);
         x.in.items.len = rest;
+    }
+
+    /// Takes the first event from `in`, which has 32 bytes at least.
+    fn takeEvent(x: *X11) ![32]u8 {
+        if (x.in.items[0] != generic) {
+            const e = x.in.items[0..32].*;
+            x.consume(32);
+            return e;
+        }
+        const n = 32 + @as(usize, std.mem.readInt(u32, x.in.items[4..8], .little)) * 4;
+        if (!try x.fill(n, 5000)) return error.Timeout;
+        const e = fingerRecord(x.in.items[0..n], x.xi_opcode);
+        x.consume(n);
+        return e;
+    }
+
+    // ---- The fingers of a touch screen (XInput 2.2) ----
+
+    /// The opcode of XInput, or 0 when the server has no touch events.
+    fn xinput(x: *X11) !u8 {
+        const name = "XInputExtension";
+        const q = try x.reply(try x.send(Op.query_extension, 0, &.{name.len}, name));
+        defer x.gpa.free(q);
+        if (q[8] == 0) return 0;
+        const v = try x.reply(try x.send(q[9], xi.query_version, &.{2 | (2 << 16)}, ""));
+        defer x.gpa.free(v);
+        const major = std.mem.readInt(u16, v[8..10], .little);
+        const minor = std.mem.readInt(u16, v[10..12], .little);
+        return if (major > 2 or (major == 2 and minor >= 2)) q[9] else 0;
+    }
+
+    /// Asks for the fingers of all master devices (1) in a window.
+    fn selectFingers(x: *X11, xid: u32) void {
+        if (x.xi_opcode == 0) return;
+        const mask = 1 << xi.touch_begin | 1 << xi.touch_update | 1 << xi.touch_end;
+        _ = x.send(x.xi_opcode, xi.select_events, &.{ xid, 1, 1 | (1 << 16), mask }, "") catch {};
+    }
+
+    fn isTouchScreen(x: *X11, device_id: u16) bool {
+        if (x.touch_device) |d| if (d.id == device_id) return d.direct;
+        const r = x.reply(x.send(x.xi_opcode, xi.query_device, &.{device_id}, "") catch return false) catch return false;
+        defer x.gpa.free(r);
+        const direct = directTouch(r, device_id);
+        x.touch_device = .{ .id = device_id, .direct = direct };
+        return direct;
+    }
+
+    fn fingerEvent(x: *X11, e: *const [32]u8) void {
+        if (e[1] == 0) return;
+        x.last_time = rd32(e, 4);
+        const detail = rd32(e, 8);
+        const px = @as(f32, @floatFromInt(@as(i32, @bitCast(rd32(e, 16))))) / 65536 / x.scale;
+        const py = @as(f32, @floatFromInt(@as(i32, @bitCast(rd32(e, 20))))) / 65536 / x.scale;
+        if (e[1] == xi.touch_begin) {
+            const xid = rd32(e, 12);
+            if (!x.isTouchScreen(std.mem.readInt(u16, e[24..26], .little))) return;
+            const xw = x.winById(xid) orelse return;
+            const i = for (x.fingers, 0..) |f, i| {
+                if (f == null) break i;
+            } else return;
+            x.fingers[i] = .{ .detail = detail, .win = xw.win, .x = px, .y = py };
+            if (x.lead == null) x.lead = i;
+            x.pushFinger(i, .began);
+            return;
+        }
+        const i = for (x.fingers, 0..) |f, i| {
+            if (f != null and f.?.detail == detail) break i;
+        } else return;
+        const f = &x.fingers[i].?;
+        f.x = px;
+        f.y = py;
+        x.pushFinger(i, if (e[1] == xi.touch_end) .ended else .moved);
+    }
+
+    /// Sends the event of a finger. The last one frees its place.
+    fn pushFinger(x: *X11, i: usize, phase: event.TouchPhase) void {
+        const f = x.fingers[i].?;
+        const over = phase == .ended or phase == .cancelled;
+        if (x.lead == i) {
+            x.px = f.x;
+            x.py = f.y;
+            f.win.feedPointer(f.x, f.y);
+            if (over) x.lead = null;
+        }
+        if (over) x.fingers[i] = null;
+        x.push(.{ .touch = .{ .window = f.win, .id = @intCast(i), .phase = phase, .x = f.x, .y = f.y, .time_ms = timeMs() } });
+    }
+
+    /// Cancels the fingers of a window that goes away.
+    fn dropFingers(x: *X11, win: *Window) void {
+        for (x.fingers, 0..) |f, i| if (f != null and f.?.win == win) x.pushFinger(i, .cancelled);
     }
 
     /// The connection setup, with the cookie of the authority file.
@@ -770,8 +994,7 @@ pub const X11 = struct {
                 }
                 x.errors +%= 1;
             } else {
-                try x.queued.append(x.gpa, x.in.items[0..32].*);
-                x.consume(32);
+                try x.queued.append(x.gpa, try x.takeEvent());
             }
         }
     }
@@ -933,6 +1156,7 @@ pub const X11 = struct {
             0x2 | 0x800, 0xffffff,
             event_mask,
         }, "");
+        x.selectFingers(xw.xid);
         _ = try x.send(Op.create_gc, 0, &.{ xw.gc, xw.xid, 0 }, "");
         // WM_PROTOCOLS (type ATOM = 4, format 32) with WM_DELETE_WINDOW.
         try x.property(xw.xid, x.wm_protocols, 4, 32, std.mem.asBytes(&x.wm_delete));
@@ -958,12 +1182,17 @@ pub const X11 = struct {
     fn vSetVisible(ptr: *anyopaque, win: *Window, on: bool) void {
         const x = self(ptr);
         const xw = xwinOf(win);
+        if (!on) x.dropFingers(win);
         _ = x.send(if (on) Op.map_window else Op.unmap_window, 0, &.{xw.xid}, "") catch {};
     }
 
     fn vDestroyWindow(ptr: *anyopaque, win: *Window) void {
         const x = self(ptr);
         const xw = xwinOf(win);
+        if (x.a11y) |b| b.closed(win);
+        if (x.key_win == win) x.key_win = null;
+        // The events of the window go too, below.
+        x.dropFingers(win);
         for (x.wins.items, 0..) |o, i| if (o == xw) {
             _ = x.wins.orderedRemove(i);
             break;
@@ -999,6 +1228,8 @@ pub const X11 = struct {
     fn vSetTitle(ptr: *anyopaque, win: *Window, title: []const u8) void {
         const x = self(ptr);
         const id = xwinOf(win).xid;
+        xwinOf(win).title.set(title);
+        if (x.a11y) |b| b.changed(win);
         x.property(id, x.net_wm_name, x.utf8_string, 8, title) catch {};
         // WM_NAME (39) of type STRING (31), for an old window manager.
         x.property(id, 39, 31, 8, title) catch {};
@@ -1051,13 +1282,81 @@ pub const X11 = struct {
     }
 
     fn vSetMinSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
-        const x = self(ptr);
-        // WM_NORMAL_HINTS (40) of type WM_SIZE_HINTS (41): 18 words, the flag PMinSize (16).
+        const xw = xwinOf(win);
+        xw.min = size;
+        self(ptr).sizeHints(xw);
+    }
+
+    /// WM_NORMAL_HINTS (40) of type WM_SIZE_HINTS (41): 18 words, the
+    /// flags first. PMinSize (16) has the least size. USPosition (1) says
+    /// that the script chose the place, so the window manager does not
+    /// choose another one.
+    fn sizeHints(x: *X11, xw: *const XWin) void {
         var hints: [18]u32 = @splat(0);
         hints[0] = 16;
-        hints[5] = if (size.w > 0) x.device(size.w) else 0;
-        hints[6] = if (size.h > 0) x.device(size.h) else 0;
-        x.property(xwinOf(win).xid, 40, 41, 32, std.mem.sliceAsBytes(&hints)) catch {};
+        if (xw.asked) |p| {
+            hints[0] |= 1;
+            hints[1] = @bitCast(x.deviceAt(p.x));
+            hints[2] = @bitCast(x.deviceAt(p.y));
+        }
+        hints[5] = if (xw.min.w > 0) x.device(xw.min.w) else 0;
+        hints[6] = if (xw.min.h > 0) x.device(xw.min.h) else 0;
+        x.property(xw.xid, 40, 41, 32, std.mem.sliceAsBytes(&hints)) catch {};
+    }
+
+    /// A coordinate on the screen in device pixels. It can be negative.
+    fn deviceAt(x: *X11, v: i32) i32 {
+        return numbers.pxRound(@as(f64, @floatFromInt(v)) * x.scale);
+    }
+    fn logicalAt(x: *X11, v: i32) i32 {
+        return numbers.pxRound(@as(f64, @floatFromInt(v)) / x.scale);
+    }
+
+    /// Moves the frame of a window. The window manager puts the top left
+    /// corner of its frame at the place, as the gravity is NorthWest.
+    fn vMoveWindow(ptr: *anyopaque, win: *Window, frame: geom.Point) void {
+        const x = self(ptr);
+        const xw = xwinOf(win);
+        const was = vWindowOrigin(ptr, win);
+        xw.asked = frame;
+        x.sizeHints(xw);
+        // ConfigureWindow with the place, x (0x1) and y (0x2).
+        _ = x.send(Op.configure_window, 0, &.{ xw.xid, 0x1 | 0x2, @bitCast(x.deviceAt(frame.x)), @bitCast(x.deviceAt(frame.y)) }, "") catch return;
+        // The place is right for the script at once. The window manager
+        // answers later, with a ConfigureNotify, also when it refuses.
+        if (was) |o| xw.place = .{ .frame = frame, .client = .{ .x = frame.x +| (o.client.x -| o.frame.x), .y = frame.y +| (o.client.y -| o.frame.y) } };
+    }
+
+    /// The place of the client area from the server, and of the frame from
+    /// `_NET_FRAME_EXTENTS` of the window manager. With no window manager,
+    /// the two are the same.
+    fn vWindowOrigin(ptr: *anyopaque, win: *Window) ?plat.Platform.WindowPlace {
+        const x = self(ptr);
+        const xw = xwinOf(win);
+        if (xw.place) |p| return p;
+        const seq = x.send(Op.translate_coordinates, 0, &.{ xw.xid, x.root, 0 }, "") catch return null;
+        const r = x.reply(seq) catch return null;
+        defer x.gpa.free(r);
+        const at = [2]i32{ std.mem.readInt(i16, r[12..14], .little), std.mem.readInt(i16, r[14..16], .little) };
+        const e = x.frameExtents(xw.xid);
+        xw.place = .{
+            .client = .{ .x = x.logicalAt(at[0]), .y = x.logicalAt(at[1]) },
+            .frame = .{ .x = x.logicalAt(at[0] -| e[0]), .y = x.logicalAt(at[1] -| e[1]) },
+        };
+        return xw.place;
+    }
+
+    /// The width of the left border and the height of the title bar that
+    /// the window manager draws, in device pixels.
+    fn frameExtents(x: *X11, xid: u32) [2]i32 {
+        // Type CARDINAL (6): left, right, top, and bottom.
+        const seq = x.send(Op.get_property, 0, &.{ xid, x.net_frame_extents, 6, 0, 4 }, "") catch return .{ 0, 0 };
+        const r = x.reply(seq) catch return .{ 0, 0 };
+        defer x.gpa.free(r);
+        if (r[1] != 32 or r.len < 48) return .{ 0, 0 };
+        const left = std.mem.readInt(u32, r[32..36], .little);
+        const top = std.mem.readInt(u32, r[40..44], .little);
+        return if (left > 4096 or top > 4096) .{ 0, 0 } else .{ @intCast(left), @intCast(top) };
     }
 
     /// Full screen, maximized, and topmost through the window manager, as
@@ -1138,6 +1437,9 @@ pub const X11 = struct {
             const l = @max(r.deadline_us - nowUs(), 0);
             limit = if (limit) |t| @min(t, l) else l;
         }
+        if (x.a11y) |b| if (b.leftUs()) |l| {
+            limit = if (limit) |t| @min(t, l) else l;
+        };
         for (x.transfers.items) |tr| {
             const l = @max(tr.deadline_us - nowUs(), 0);
             limit = if (limit) |t| @min(t, l) else l;
@@ -1152,19 +1454,19 @@ pub const X11 = struct {
             limit = if (limit) |t| @min(t, l) else l;
         };
         const ms: i32 = if (limit) |l| @intCast(@min(@divFloor(l +| 999, 1000), std.math.maxInt(i32))) else -1;
-        const w = x.wake orelse {
-            _ = x.fill(32, ms) catch x.lost();
-            return;
-        };
-        // The connection and the wake of another thread: a wake ends the
-        // wait, and bytes of the server are read as before.
-        var pfd = [2]linux.pollfd{
+        // The connection, the wake of another thread, and the buses of the
+        // screen readers: a wake or a message ends the wait, and bytes of
+        // the server are read as before. `vPoll` reads the buses.
+        var pfd = [5]linux.pollfd{
             .{ .fd = x.fd, .events = linux.POLL.IN, .revents = 0 },
-            .{ .fd = w.read_fd, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (x.wake) |w| w.read_fd else -1, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (x.a11y) |b| b.pollFd() else -1, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (x.status_bus) |b| b.fd else -1, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (x.tray_bus) |b| b.fd else -1, .events = linux.POLL.IN, .revents = 0 },
         };
-        const r = linux.poll(&pfd, 2, ms);
+        const r = linux.poll(&pfd, pfd.len, ms);
         if (@as(isize, @bitCast(r)) <= 0) return;
-        if (pfd[1].revents != 0) w.drain();
+        if (pfd[1].revents != 0) x.wake.?.drain();
         if (pfd[0].revents != 0) _ = x.fill(32, 0) catch x.lost();
     }
 
@@ -1183,8 +1485,7 @@ pub const X11 = struct {
     fn drain(x: *X11) !void {
         x.handleQueued();
         while (try x.fill(32, 0)) {
-            const e = x.in.items[0..32].*;
-            x.consume(32);
+            const e = try x.takeEvent();
             x.handle(&e);
             x.handleQueued();
         }
@@ -1194,6 +1495,8 @@ pub const X11 = struct {
     fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
         const x = self(ptr);
         x.drain() catch x.lost();
+        x.readReaders();
+        x.readTray();
         if (x.drop_read) |r| if (nowUs() >= r.deadline_us) x.dropDone(false);
         x.dropTransfers(0);
         if (x.frameLeftUs()) |l| if (l == 0) {
@@ -1203,6 +1506,7 @@ pub const X11 = struct {
                 try x.events.append(x.gpa, .{ .frame = .{ .window = xw.win, .time_us = x.last_frame_us } });
             };
         };
+        if (x.a11y) |b| b.sawEvents(x.events.items);
         try out.appendSlice(gpa, x.events.items);
         x.events.clearRetainingCapacity();
     }
@@ -1259,6 +1563,7 @@ pub const X11 = struct {
             29 => return x.selectionClear(e),
             30 => return x.selectionRequest(e),
             31 => return x.dropNotify(e),
+            generic => return x.fingerEvent(e),
             else => {},
         }
         const xw = x.winById(eventWindow(e) orelse return) orelse return;
@@ -1320,11 +1625,15 @@ pub const X11 = struct {
             // LeaveNotify.
             8 => x.push(.{ .leave = .{ .window = win } }),
             // FocusIn, FocusOut.
-            9, 10 => x.push(.{ .focus = .{ .window = win, .focused = code == 9 } }),
+            9, 10 => {
+                x.push(.{ .focus = .{ .window = win, .focused = code == 9, .grab = grabFocus(e) } });
+                if (!grabFocus(e)) x.keyWindow(win, code == 9);
+            },
             // Expose: the last frame again, once for the last of a series.
             12 => if (rd16(e, 16) == 0) x.putFrame(xw),
             // ConfigureNotify.
             22 => {
+                xw.place = null;
                 const size: geom.Size = .{ .w = x.logical(rd16(e, 20)), .h = x.logical(rd16(e, 22)) };
                 if (size.w != win.size.w or size.h != win.size.h) {
                     win.size = size;
@@ -1342,7 +1651,7 @@ pub const X11 = struct {
         }
     }
 
-    fn push(x: *X11, ev: Event) void {
+    pub fn push(x: *X11, ev: Event) void {
         x.events.append(x.gpa, ev) catch {};
     }
 
@@ -1352,6 +1661,161 @@ pub const X11 = struct {
         if (x.in.items.len < 32) return false;
         const n = x.in.items[0..32];
         return n[0] & 0x7f == 2 and n[1] == rel[1] and std.mem.eql(u8, n[4..8], rel[4..8]);
+    }
+
+    // ---- Screen readers ----
+
+    /// The time that the start of the app waits for the session bus.
+    const status_wait_ms = 500;
+
+    /// The hook of the core for the accessible nodes. The bridge starts
+    /// when a screen reader asks for accessibility, at once or later.
+    fn vSetAccessTree(ptr: *anyopaque, hook: plat.AccessTree) void {
+        const x = self(ptr);
+        const first = x.access_hook == null;
+        x.access_hook = hook;
+        if (!first) return;
+        const addr = x.opts.bus_address orelse return;
+        const bus = dbus.Conn.connectWith(x.gpa, addr, .{ .deadline_us = nowUs() + status_wait_ms * 1000 }) catch return;
+        x.status_bus = bus;
+        // First the rule and then the question, so no change is lost.
+        bus.addMatch(atspi.status_rule) catch {};
+        bus.deadline_us = nowUs() + status_wait_ms * 1000;
+        const on = x.opts.accessibility or atspi.enabled(x.gpa, bus);
+        bus.deadline_us = null;
+        if (on) x.startReaders();
+    }
+
+    fn vAccessFocus(ptr: *anyopaque, win: *Window, id: u64) void {
+        if (self(ptr).a11y) |b| b.focus(win, id);
+    }
+
+    fn vAccessChanged(ptr: *anyopaque, win: *Window) void {
+        if (self(ptr).a11y) |b| b.changed(win);
+    }
+
+    fn vAnnounce(ptr: *anyopaque, win: *Window, text: []const u8, politeness: plat.Politeness) void {
+        if (self(ptr).a11y) |b| b.announce(win, text, politeness);
+    }
+
+    /// Starts the bridge. The session bus has no other use then.
+    fn startReaders(x: *X11) void {
+        const bus = x.status_bus orelse return;
+        const hook = x.access_hook orelse return;
+        defer {
+            bus.deinit();
+            x.status_bus = null;
+        }
+        const addr = atspi.busAddress(x.gpa, bus) orelse return;
+        defer x.gpa.free(addr);
+        x.a11y = atspi.Bridge.start(x.gpa, addr, hook, .{ .ctx = x, .list = a11yWindows, .title = a11yTitle, .active = a11yActive }) catch |e| {
+            std.debug.print("ztk: the accessibility bus failed: {s}\n", .{@errorName(e)});
+            return;
+        };
+    }
+
+    /// Answers the reader, tells it of the windows that came or went, and
+    /// without a reader looks for the signal of one.
+    fn readReaders(x: *X11) void {
+        if (x.a11y) |b| {
+            if (b.pollFd() >= 0 and (b.conn.readable(0) catch false)) b.onReadable();
+            return b.update();
+        }
+        const bus = x.status_bus orelse return;
+        while (true) {
+            const m = if (bus.pending.items.len > 0) bus.pending.orderedRemove(0) else m: {
+                if (!(bus.readable(0) catch false)) return;
+                break :m bus.read(100) catch |e| {
+                    if (e == error.Timeout) return;
+                    bus.deinit();
+                    x.status_bus = null;
+                    return;
+                };
+            };
+            if (m.type != .signal) {
+                bus.other(m);
+                continue;
+            }
+            defer m.deinit(x.gpa);
+            if (std.mem.eql(u8, m.member, "PropertiesChanged") and atspi.statusOn(m.body)) return x.startReaders();
+        }
+    }
+
+    // ---- Tray icons ----
+
+    /// The panel of the desktop shows the icon through the session bus, as
+    /// on Wayland. Gives 0 with no session bus.
+    fn vTrayCreate(ptr: *anyopaque, _: *Window, icon: plat.TrayIcon, _: bool, tooltip: []const u8) plat.TrayId {
+        const x = self(ptr);
+        if (x.tray_bus == null) {
+            const addr = x.opts.bus_address orelse return 0;
+            const bus = dbus.Conn.connectWith(x.gpa, addr, .{ .deadline_us = nowUs() + status_wait_ms * 1000 }) catch return 0;
+            x.tray_bus = bus;
+            if (x.tray == null) x.tray = .{ .gpa = x.gpa, .app_id = x.opts.app_id };
+            bus.objects = .{ .ctx = &x.tray.?, .call = sni.Tray.handle };
+            bus.addMatch(sni.watcher_rule) catch {};
+        }
+        return x.tray.?.create(x.tray_bus.?, linux.getpid(), icon, tooltip);
+    }
+
+    fn vTraySet(ptr: *anyopaque, id: plat.TrayId, icon: plat.TrayIcon, _: bool, tooltip: []const u8, menu: plat.MenuId) void {
+        const x = self(ptr);
+        if (x.tray_bus) |bus| x.tray.?.set(bus, id, icon, tooltip, menu);
+    }
+
+    fn vTrayDrop(ptr: *anyopaque, id: plat.TrayId) void {
+        const x = self(ptr);
+        if (x.tray_bus) |bus| x.tray.?.drop(bus, id);
+    }
+
+    // The native menus of the trays only (`tray_menus`).
+
+    fn vMenuSet(ptr: *anyopaque, m: *const plat.Menu) void {
+        const x = self(ptr);
+        if (x.tray_bus) |bus| x.tray.?.menuSet(bus, m);
+    }
+
+    fn vMenuEntrySet(ptr: *anyopaque, id: plat.MenuId, index: u32, e: *const plat.MenuEntry) void {
+        const x = self(ptr);
+        if (x.tray_bus) |bus| x.tray.?.menuEntrySet(bus, id, index, e);
+    }
+
+    fn vMenuDrop(ptr: *anyopaque, id: plat.MenuId) void {
+        const x = self(ptr);
+        if (x.tray_bus) |bus| x.tray.?.menuDrop(bus, id);
+    }
+
+    /// Answers the calls of the panel, and gives its actions as events.
+    fn readTray(x: *X11) void {
+        const bus = x.tray_bus orelse return;
+        while (bus.readable(0) catch false) {
+            const m = bus.read(100) catch |e| {
+                if (e == error.Timeout) break;
+                bus.deinit();
+                x.tray_bus = null;
+                return;
+            };
+            bus.other(m);
+        }
+        x.tray.?.give(bus, if (x.wins.items.len > 0) x.wins.items[0].win else null, x);
+    }
+
+    /// The window `win` got or lost the keyboard.
+    fn keyWindow(x: *X11, win: *Window, on: bool) void {
+        if (on) x.key_win = win else if (x.key_win == win) x.key_win = null;
+        if (x.a11y) |b| b.activate(win, on);
+    }
+
+    fn a11yTitle(_: *anyopaque, win: *Window) []const u8 {
+        return xwinOf(win).title.text();
+    }
+
+    fn a11yActive(ctx: *anyopaque) ?*Window {
+        return self(ctx).key_win;
+    }
+
+    fn a11yWindows(ctx: *anyopaque, out: *std.ArrayListUnmanaged(*Window), gpa: std.mem.Allocator) void {
+        for (self(ctx).wins.items) |xw| out.append(gpa, xw.win) catch {};
     }
 
     // ---- The clipboard ----
@@ -1475,6 +1939,12 @@ pub const X11 = struct {
     fn propertyNotify(x: *X11, e: *const [32]u8) void {
         const win = rd32(e, 4);
         const prop = rd32(e, 8);
+        // A window manager can give the size of its frame after it shows the
+        // window, with no move.
+        if (prop == x.net_frame_extents and prop != 0) {
+            if (x.winById(win)) |xw| xw.place = null;
+            return;
+        }
         // A new value or the delete of a source of the font settings.
         if ((win == x.root and prop == 23) or (win != 0 and win == x.xsettings_owner and prop == x.xsettings_prop)) return x.settingsChanged();
         // The next part of the data of a drop: the state 0 is NewValue.
@@ -1573,8 +2043,7 @@ pub const X11 = struct {
                 x.consume(n);
                 continue;
             }
-            const e = x.in.items[0..32].*;
-            x.consume(32);
+            const e = try x.takeEvent();
             if (kind == 0) continue;
             if (e[0] & 0x7f == code and rd32(&e, at) == win) return e;
             try x.queued.append(x.gpa, e);
@@ -2302,16 +2771,15 @@ pub const X11 = struct {
     }
 
     /// The text of the X resources (the property RESOURCE_MANAGER), from
-    /// byte 32 of the reply, or null. The caller frees the reply.
+    /// byte 32 on, or null. The caller frees all of it. The reply has up to 3
+    /// bytes more, and a free of a shorter slice than the alloc is a fault.
     fn resources(x: *X11) ?[]u8 {
         const seq = x.send(Op.get_property, 0, &.{ x.root, 23, 31, 0, 1 << 16 }, "") catch return null;
         const r = x.reply(seq) catch return null;
+        defer x.gpa.free(r);
         const n = std.mem.readInt(u32, r[16..20], .little);
-        if (r[1] != 8 or 32 + @as(usize, n) > r.len) {
-            x.gpa.free(r);
-            return null;
-        }
-        return r[0 .. 32 + n];
+        if (r[1] != 8 or 32 + @as(usize, n) > r.len) return null;
+        return x.gpa.dupe(u8, r[0 .. 32 + n]) catch null;
     }
 
     fn handCursor(x: *X11, hand: art.Hand) !u32 {
@@ -2354,6 +2822,100 @@ pub const X11 = struct {
         return cid;
     }
 };
+
+/// An event of XInput for the finger `detail` of the device 9.
+fn testFinger(opcode: u8, kind: u16, detail: u32, win: u32, px: f32, py: f32) [84]u8 {
+    var b: [84]u8 = @splat(0);
+    b[0] = generic;
+    b[1] = opcode;
+    std.mem.writeInt(u32, b[4..8], (84 - 32) / 4, .little);
+    std.mem.writeInt(u16, b[8..10], kind, .little);
+    std.mem.writeInt(u16, b[10..12], 2, .little);
+    std.mem.writeInt(u32, b[12..16], 5000, .little);
+    std.mem.writeInt(u32, b[16..20], detail, .little);
+    std.mem.writeInt(u32, b[24..28], win, .little);
+    std.mem.writeInt(i32, b[40..44], @intFromFloat(px * 65536), .little);
+    std.mem.writeInt(i32, b[44..48], @intFromFloat(py * 65536), .little);
+    std.mem.writeInt(u16, b[52..54], 9, .little);
+    return b;
+}
+
+/// The reply of XIQueryDevice for the device 9, with a button class and a
+/// touch class.
+fn testDevice(seq: u16, mode: u8) [32 + 32]u8 {
+    var b: [64]u8 = @splat(0);
+    b[0] = 1;
+    std.mem.writeInt(u16, b[2..4], seq, .little);
+    b[4] = 8;
+    b[8] = 1;
+    b[32] = 9;
+    b[38] = 2;
+    b[40] = 3;
+    b[44..47].* = "Pad".*;
+    b[48] = 1;
+    b[50] = 2;
+    b[56] = 8;
+    b[58] = 2;
+    b[62] = mode;
+    return b;
+}
+
+test "x11: each finger of a touch screen has its events" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    f.x.xi_opcode = 131;
+    f.x.scale = 2;
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    // A finger, then a second one, and a key event between the long ones.
+    var focus: [32]u8 = @splat(0);
+    focus[0] = 9;
+    std.mem.writeInt(u32, focus[4..8], f.xw.xid, .little);
+    try f.put(&testFinger(131, xi.touch_begin, 70, f.xw.xid, 20.5, 40));
+    try f.put(&testDevice(1, 1));
+    try f.put(&focus);
+    try f.put(&testFinger(131, xi.touch_begin, 71, f.xw.xid, 100, 50));
+    try f.put(&testFinger(131, xi.touch_update, 70, f.xw.xid, 30, 44));
+    try f.put(&testFinger(131, xi.touch_end, 70, f.xw.xid, 30, 44));
+    // Other events of the extension, and of another one.
+    try f.put(&testFinger(131, 6, 1, f.xw.xid, 1, 1));
+    try f.put(&testFinger(150, xi.touch_begin, 1, f.xw.xid, 1, 1));
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 5), out.items.len);
+    const a = out.items[0].touch;
+    try t.expectEqual(event.TouchPhase.began, a.phase);
+    try t.expectEqual(@as(f32, 10.25), a.x);
+    try t.expectEqual(@as(f32, 20), a.y);
+    try t.expectEqual(@as(u32, 0), a.id);
+    try t.expect(out.items[1] == .focus);
+    try t.expectEqual(@as(u32, 1), out.items[2].touch.id);
+    try t.expectEqual(event.TouchPhase.moved, out.items[3].touch.phase);
+    try t.expectEqual(event.TouchPhase.ended, out.items[4].touch.phase);
+    try t.expectEqual(@as(u32, 5000), f.x.last_time);
+    // The window goes away under the second finger.
+    X11.dropFingers(f.x, &f.win);
+    try t.expectEqual(event.TouchPhase.cancelled, f.x.events.items[0].touch.phase);
+    try f.put(&testFinger(131, xi.touch_end, 71, f.xw.xid, 30, 44));
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 1), out.items.len);
+}
+
+test "x11: the fingers of a touchpad are no touch" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    f.x.xi_opcode = 131;
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    try f.put(&testFinger(131, xi.touch_begin, 70, f.xw.xid, 20, 40));
+    try f.put(&testDevice(1, 2));
+    try f.put(&testFinger(131, xi.touch_end, 70, f.xw.xid, 20, 40));
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 0), out.items.len);
+}
 
 test "x11: the window field of each kind of event" {
     var e: [32]u8 = @splat(0);
@@ -2671,6 +3233,58 @@ test "x11: the events that come during the handler of a queued event stay in ord
     try t.expectEqual(@as(f32, 11), out.items[2].drop.x);
     for (out.items[3..]) |e| try t.expect(e == .focus);
     try t.expectEqual(@as(usize, 0), f.x.queued.items.len);
+}
+
+test "x11: the place of a window comes from the server, and a move has it at once" {
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    const t = std.testing;
+    const x = f.x;
+    f.win.impl = &f.xw;
+    x.net_frame_extents = 350;
+    x.scale = 2;
+    // The client area is at 14 64 and the frame has 4 at the left and 44 on top.
+    try f.point(x.seq + 1, 14, 64);
+    var r: [48]u8 = @splat(0);
+    r[0] = 1;
+    r[1] = 32;
+    // 4 words of the type CARDINAL (6).
+    r[4] = 4;
+    r[8] = 6;
+    r[16] = 4;
+    std.mem.writeInt(u16, r[2..4], x.seq + 2, .little);
+    for ([_]u32{ 4, 4, 44, 4 }, 0..) |v, i| std.mem.writeInt(u32, r[32 + 4 * i ..][0..4], v, .little);
+    try f.put(&r);
+    const o = X11.vWindowOrigin(x, &f.win).?;
+    try t.expectEqual(geom.Point{ .x = 7, .y = 32 }, o.client);
+    try t.expectEqual(geom.Point{ .x = 5, .y = 10 }, o.frame);
+    while (try f.next()) |_| {}
+
+    // The hints keep the least size and get the place. A place can be negative.
+    X11.vSetMinSize(x, &f.win, .{ .w = 50, .h = 40 });
+    _ = try f.next();
+    X11.vMoveWindow(x, &f.win, .{ .x = -3, .y = 100 });
+    const hints = (try f.next()).?;
+    try t.expectEqual(Op.change_property, hints[0]);
+    const w = std.mem.bytesAsSlice(u32, hints[24..]);
+    try t.expectEqual(@as(u32, 17), w[0]);
+    try t.expectEqual(@as(i32, -6), @as(i32, @bitCast(w[1])));
+    try t.expectEqual(@as(u32, 200), w[2]);
+    try t.expectEqual(@as(u32, 100), w[5]);
+    const move = (try f.next()).?;
+    try t.expectEqual(Op.configure_window, move[0]);
+    try t.expectEqual(@as(u32, 3), std.mem.readInt(u32, move[8..12], .little));
+    try t.expectEqual(geom.Point{ .x = -1, .y = 122 }, X11.vWindowOrigin(x, &f.win).?.client);
+
+    // The window manager says that the window moved: the next question goes to the server.
+    var e: [32]u8 = @splat(0);
+    e[0] = 22 | 0x80;
+    std.mem.writeInt(u32, e[8..12], f.xw.xid, .little);
+    std.mem.writeInt(u16, e[20..22], 400, .little);
+    std.mem.writeInt(u16, e[22..24], 200, .little);
+    x.handle(&e);
+    try t.expectEqual(null, f.xw.place);
 }
 
 test "x11: a drop is accepted only over a drop target" {
@@ -2994,6 +3608,27 @@ test "x11: a drag ends when its window goes away before the release" {
     try t.expect(d.over and d.xw == null and d.src.result == .none);
     const e = (try f.sent()).?;
     try t.expectEqual(x.dnd.leave, std.mem.readInt(u32, e[8..12], .little));
+}
+
+test "x11: the text of the resources can have each length" {
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    const text = "Xft.dpi: 192";
+    for (text.len - 4..text.len + 1) |len| {
+        const n = X11.pad4(len);
+        var r: [32 + text.len]u8 = @splat(0);
+        r[0] = 1;
+        r[1] = 8;
+        std.mem.writeInt(u16, r[2..4], f.x.seq +% 1, .little);
+        std.mem.writeInt(u32, r[4..8], @intCast(n / 4), .little);
+        std.mem.writeInt(u32, r[16..20], @intCast(len), .little);
+        @memcpy(r[32..][0..len], text[0..len]);
+        try f.put(r[0 .. 32 + n]);
+        const got = f.x.resources() orelse return error.NoResources;
+        defer f.x.gpa.free(got);
+        try std.testing.expectEqualStrings(text[0..len], got[32..]);
+    }
 }
 
 test "x11: the mode of a focus event tells of a grab" {
@@ -3437,4 +4072,56 @@ test "x11: a cut property is no data of a drop" {
     var data: std.ArrayListUnmanaged(u8) = .empty;
     defer data.deinit(t.allocator);
     try t.expectError(error.TooLarge, f.x.getProperty(f.xw.xid, t.allocator, &data));
+}
+
+/// The core of the test of the screen readers: each window has its node.
+fn testNode(_: *anyopaque, w: *Window) ?plat.AccessNode {
+    return .{ .id = @intCast(w.size.w), .role = "window", .name = "", .rect = .{}, .parent = null };
+}
+fn testNodes(ctx: *anyopaque, w: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(plat.AccessNode)) void {
+    out.append(gpa, testNode(ctx, w).?) catch {};
+}
+
+test "x11: a screen reader hears the active window, and not the grab of a key" {
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    f.win.size.w = 0x30;
+    f.win.impl = &f.xw;
+    var wire: atspi.Wire = .{};
+    try wire.init(.{ .ctx = f.x, .call = testNodes, .root = testNode }, .{ .ctx = f.x, .list = X11.a11yWindows, .title = X11.a11yTitle, .active = X11.a11yActive });
+    defer wire.deinit();
+    f.x.a11y = &wire.bridge;
+    defer f.x.a11y = null;
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(std.testing.allocator);
+    var heard: [1024]u8 = undefined;
+
+    const focus = struct {
+        /// FocusIn (9) or FocusOut (10) of the window, with its mode.
+        fn send(s: *FakeServer, code: u8, mode: u8) !void {
+            var e: [32]u8 = @splat(0);
+            e[0] = code;
+            std.mem.writeInt(u32, e[4..8], 0x501, .little);
+            e[8] = mode;
+            try s.put(&e);
+        }
+    }.send;
+    try focus(&f, 9, 0);
+    try f.poll(&out);
+    try std.testing.expectEqualStrings("0_30 Activate  0 0\n0_30 StateChanged active 1 0\n", try wire.heard(&heard));
+    try std.testing.expect(X11.a11yActive(f.x) == &f.win);
+    // A grab of the keyboard and its end: the window stays active.
+    try focus(&f, 10, 1);
+    try focus(&f, 9, 2);
+    try f.poll(&out);
+    try std.testing.expectEqualStrings("", try wire.heard(&heard));
+    // The focus and a text go to the bridge through the entries of the backend.
+    f.x.platform().accessFocus(&f.win, 0x31);
+    f.x.platform().announce(&f.win, "Saved", .polite);
+    try std.testing.expectEqualStrings("0_31 StateChanged focused 1 0\n0_31 Focus  0 0\n0_30 Announcement  1 Saved\n", try wire.heard(&heard));
+    try focus(&f, 10, 0);
+    try f.poll(&out);
+    try std.testing.expectEqualStrings("0_30 Deactivate  0 0\n0_30 StateChanged active 0 0\n", try wire.heard(&heard));
+    try std.testing.expect(X11.a11yActive(f.x) == null);
 }

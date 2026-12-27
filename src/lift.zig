@@ -48,8 +48,8 @@ fn target(app: *App, top: *Widget) i32 {
     const st = app.wmOf(top);
     if (st.keyboard <= 0) return 0;
     const f = app.focus.current orelse return 0;
-    if (!f.alive() or f.toplevel() != top or !textinput.isTextWidget(f)) return 0;
-    const box = textinput.boxInWindow(f);
+    if (!f.alive() or f.toplevel() != top) return 0;
+    const box = @import("guest.zig").textBox(f) orelse return 0;
     const need = box.y + box.h + gap - (top.geom.h - st.keyboard);
     if (need <= 0) return 0;
     return @min(need, @max(box.y - gap - st.insets.top, 0));

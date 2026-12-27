@@ -151,13 +151,23 @@ fn findOpt(it: *ztcl.Interp, name: []const u8) ztcl.Error!usize {
     return options.find(it, &specs, name);
 }
 
-fn optItem(a: std.mem.Allocator, tag: *const Tag, i: usize) !Value {
+/// The value of an option of a tag as Tk gives it: `-tabs` is a list, and
+/// a number is a number in Tk 9.1 and text in Tk 8.6 (ztk#2515).
+fn optValue(it: *ztcl.Interp, tag: *const Tag, i: usize) ztcl.Error!Value {
+    const t = try it.alloc().dupe(u8, tag.text[i]);
+    if (std.mem.eql(u8, specs[i].name, "-tabs")) return options.numberList(it, .pixels, t);
+    if (!it.tcl9()) return .{ .str = t };
+    return try options.typed(it, specs[i].type, t) orelse .{ .str = t };
+}
+
+fn optItem(it: *ztcl.Interp, tag: *const Tag, i: usize) ztcl.Error!Value {
+    const a = it.alloc();
     const vals = try a.alloc(Value, 5);
     vals[0] = .{ .str = specs[i].name };
     vals[1] = Value.empty;
     vals[2] = Value.empty;
     vals[3] = Value.empty;
-    vals[4] = .{ .str = try a.dupe(u8, tag.text[i]) };
+    vals[4] = try optValue(it, tag, i);
     return try ztcl.value.wrapList(a, vals);
 }
 
@@ -207,10 +217,19 @@ fn changeRanges(w: *Widget, it: *ztcl.Interp, tag: *Tag, args: []const Value, ad
     var lo: u32 = std.math.maxInt(u32);
     var hi: u32 = 0;
     var i: usize = 0;
+    // `<<Selection>>` goes for an add of a range, and for a remove that
+    // clears a character.
+    var any = false;
+    defer if (any and std.mem.eql(u8, tag.name, "sel")) {
+        const tb = @import("textbind.zig");
+        if (add) tb.selectionChanged(w) else tb.selectionEvent(w);
+    };
     while (i < args.len) : (i += 2) {
         const a = try text.getIndex(w, it, args[i]);
         const z = if (i + 1 < args.len) try text.getIndex(w, it, args[i + 1]) else d.buf.forward(a, 1);
-        if (!a.lt(z)) continue;
+        // As in Tk, an empty range ends the command.
+        if (!a.lt(z)) break;
+        if (add) any = true;
         // Only the characters that get or lose the tag change, as in Tk.
         const span = changedSpan(tag.ranges.items, a, z, add) orelse {
             // No character changes, but Tk redisplays, with nothing to
@@ -226,12 +245,9 @@ fn changeRanges(w: *Widget, it: *ztcl.Interp, tag: *Tag, args: []const Value, ad
             continue;
         };
         if (add) try tag.add(w.app.gpa, a, z) else try tag.remove(w.app.gpa, a, z);
+        any = true;
         lo = @min(lo, span[0].line);
         hi = @max(hi, span[1].line);
-    }
-    if (std.mem.eql(u8, tag.name, "sel")) {
-        const tb = @import("textbind.zig");
-        if (add) tb.selectionChanged(w) else tb.selectionEvent(w);
     }
     // Only the lines of the ranges can change their heights, and only
     // for a tag with an option of the layout.
@@ -265,17 +281,17 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag cget tagName option\"", .{path});
             const tag = try tagOrFail(w, it, args[0]);
             const i = try findOpt(it, try it.str(args[1]));
-            return .{ .str = try a.dupe(u8, tag.text[i]) };
+            return optValue(it, tag, i);
         },
         3 => {
             if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag configure tagName {s}\"", .{ path, if (it.tcl9()) "?-option value ...?" else "?-option? ?value? ?-option value ...?" });
             const tag = try d.buf.tags.ensure(gpa, try it.str(args[0]));
             if (args.len == 1) {
                 var vals: std.ArrayListUnmanaged(Value) = .empty;
-                for (specs, 0..) |s, i| if (!options.hiddenIn(s, it)) try vals.append(a, try optItem(a, tag, i));
+                for (specs, 0..) |s, i| if (!options.hiddenIn(s, it)) try vals.append(a, try optItem(it, tag, i));
                 return try ztcl.value.wrapList(a, vals.items);
             }
-            if (args.len == 2) return try optItem(a, tag, try findOpt(it, try it.str(args[1])));
+            if (args.len == 2) return try optItem(it, tag, try findOpt(it, try it.str(args[1])));
             var k: usize = 1;
             var layout = false;
             while (k < args.len) : (k += 2) {
@@ -294,10 +310,8 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             for (args) |v| {
                 const name = try it.str(v);
                 const tag = d.buf.tags.find(name) orelse continue;
-                if (std.mem.eql(u8, name, "sel")) {
-                    tag.ranges.clearRetainingCapacity();
-                    continue;
-                }
+                // As in Tk, `sel` and its characters stay.
+                if (std.mem.eql(u8, name, "sel")) continue;
                 d.bindings.removeTag(name);
                 text.forgetTag(w, name);
                 text.tagRangesChanged(w, tag, false);
@@ -334,9 +348,10 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
         7, 8 => {
             const word = if (which == 7) "nextrange" else "prevrange";
             if (args.len != 2 and args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag {s} tagName index1 ?index2?\"", .{ path, word });
+            // As in Tk, an unknown tag gives no error for a bad index.
+            const tag = d.buf.tags.find(try it.str(args[0])) orelse return Value.empty;
             const p = try text.getIndex(w, it, args[1]);
             const limit: ?Pos = if (args.len == 3) try text.getIndex(w, it, args[2]) else null;
-            const tag = d.buf.tags.find(try it.str(args[0])) orelse return Value.empty;
             var found: ?tags_mod.Range = null;
             if (which == 7) {
                 const z = limit orelse d.buf.end();

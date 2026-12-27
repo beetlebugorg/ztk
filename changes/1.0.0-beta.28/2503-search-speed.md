@@ -1,0 +1,1 @@
+- **`text` `search -regexp` over many lines** (ztk#2503): the time of a match grows with its length and no longer with the square of its lines, and a pattern with a group in a repeat such as `(line.*\n)+` is fast. A match over more than 64 lines ends at the same line as in Tk.

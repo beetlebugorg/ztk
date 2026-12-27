@@ -250,12 +250,7 @@ pub fn box(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
 /// the ring, for the box. A ttk widget, a width of 0, and the default
 /// width draw no ring.
 pub fn highlightRing(w: *const Widget, b: *scene.Builder, st: *const Style, r: geom.Rect) !geom.Rect {
-    if (w.class.ttk) return r;
-    // The theme draws the focus ring of the default: the ring of Tk is
-    // for a -highlightthickness of the script.
-    const t = optSlot(w, "-highlightthickness") orelse return r;
-    if (!t.set) return r;
-    const n: i32 = if (t.value == .pixels) t.value.pixels else 0;
+    const n = highlightWidth(w);
     if (n <= 0 or r.w <= 2 * n or r.h <= 2 * n) return r;
     const name = if (w.state.focus) "-highlightcolor" else "-highlightbackground";
     const c = optSlot(w, name) orelse return r;
@@ -266,6 +261,23 @@ pub fn highlightRing(w: *const Widget, b: *scene.Builder, st: *const Style, r: g
     try styledBox(b, .{ .x = r.x, .y = r.y + n, .w = n, .h = r.h - 2 * n }, &ln);
     try styledBox(b, .{ .x = r.x + r.w - n, .y = r.y + n, .w = n, .h = r.h - 2 * n }, &ln);
     return r.inset(.{ .top = n, .right = n, .bottom = n, .left = n });
+}
+
+/// The width of the ring of `highlightRing`: a -highlightthickness that
+/// the script set on a classic widget, else 0. A value equal to the
+/// default draws no ring unless the script set a color of the ring. The theme draws the
+/// focus ring of the default.
+pub fn highlightWidth(w: *const Widget) i32 {
+    if (w.class.ttk) return 0;
+    const t = optSlot(w, "-highlightthickness") orelse return 0;
+    if (t.value != .pixels or !t.set) return 0;
+    // A thickness equal to the default with the colors of the default
+    // is the look of the theme; a color of the script asks for the ring
+    // of Tk, as with `-highlightthickness 2` when the theme has 2.
+    if (!options.differsFromDefault(w, "-highlightthickness") and
+        !options.differsFromDefault(w, "-highlightbackground") and
+        !options.differsFromDefault(w, "-highlightcolor")) return 0;
+    return @max(t.value.pixels, 0);
 }
 
 /// The slot of an option, or null when the class does not have it.
@@ -345,6 +357,26 @@ pub fn hasOutline(style: *const Style) bool {
     return style.outline_width > 0 and style.outline_color.a > 0;
 }
 
+/// The color of the focus of a widget, also while it shows none: a theme
+/// has its ring clear at rest. A field of some themes shows its focus with
+/// its border alone.
+pub fn focusColor(w: *const Widget) geom.Color {
+    if (w.style.outline_color.a > 0) return w.style.outline_color;
+    var probe = w.*;
+    probe.state.focus = true;
+    probe.state.focus_visible = true;
+    const parent: ?*const Style = if (w.parent) |p| &p.style else null;
+    const st = w.app.styles.compute(&probe, null, parent, w.app.env);
+    return if (st.outline_color.a > 0) st.outline_color else st.border_color;
+}
+
+/// How far the outer edge of the outline is outside the box, in whole
+/// pixels. It is negative for a ring inside the box: `outline-offset: -4px`
+/// with a width of 2.
+fn outlineGrow(style: *const Style) i32 {
+    return num.pxCeil(style.outline_offset + style.outline_width);
+}
+
 /// Adds the focus outline of the widget, around its box, at the offset
 /// of the builder.
 pub fn outline(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
@@ -354,10 +386,9 @@ pub fn outline(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
 fn outlineIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.Rect) !void {
     if (!hasOutline(style)) return;
     const rad = radii(w, style);
-    const grow: i32 = ceilPx(style.outline_offset + style.outline_width);
-    const orad = @as(f32, @floatFromInt(grow));
+    const grow = outlineGrow(style);
     var rr: [4]f32 = undefined;
-    for (rad, 0..) |v, i| rr[i] = v + orad;
+    for (rad, 0..) |v, i| rr[i] = @max(v + @as(f32, @floatFromInt(grow)), 0);
     const ow = style.outline_width;
     try b.box(.{ .x = r.x - grow, .y = r.y - grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{
         .border = .{ ow, ow, ow, ow },
@@ -366,6 +397,7 @@ fn outlineIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.R
         .smooth = style.corner_smooth,
         .step = style.corner_step,
         .opacity = style.opacity,
+        .outside = true,
     });
 }
 
@@ -494,7 +526,7 @@ pub fn textAtFrac(app: *App, b: *scene.Builder, x: i32, dx: f32, baseline: i32, 
     if (text.len == 0) return;
     const pfont = try app.fonts.get(desc, b.scale);
     const run = try shape.cached(&app.fonts, pfont, text);
-    try b.textPlaced(&app.atlas, &run, x, baseline, dx, 0, color);
+    try b.textPlaced(app.atlas, &run, x, baseline, dx, 0, color);
 }
 
 /// The distance between two tab stops: eight times the width of "0",
@@ -551,8 +583,10 @@ pub fn textSize(app: *App, text: []const u8, desc: font_mod.FontDesc) geom.Size 
 }
 
 /// The text with a line break where a line gets wider than `limit`
-/// logical pixels. A break goes at a space when the line has one, and
-/// else between two characters. As in Tk, a break at a space drops the
+/// logical pixels. A break goes at a space when the line has one. A word
+/// that is wider than the line breaks after a hyphen of it, or at a
+/// zero-width space (U+200B), which goes away there, and else between
+/// two characters. As in Tk, a break at a space drops the
 /// spaces around it, so a line ends with its last word and the next line
 /// starts with its first word, and a break at the end of the text adds
 /// no empty line. The caller frees the result with `gpa`.
@@ -573,14 +607,22 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
             var cut: usize = 0;
             var last_space: ?usize = null;
             var tab_end: ?usize = null;
+            // A place inside of a word where it can break: the end of the
+            // first part, and where the next part starts.
+            var soft: ?[2]usize = null;
             var i: usize = 0;
             while (i < line.len) {
                 const n = std.unicode.utf8ByteSequenceLength(line[i]) catch 1;
                 const next = @min(i + n, line.len);
+                // A zero-width space has no width, so it is a break also
+                // when the part before it fills the line.
+                if (i > 0 and next < line.len and std.mem.eql(u8, line[i..next], "\u{200B}")) soft = .{ i, next };
                 if (lineWidth(app, font, line[0..next]) > limit) {
                     if (line[i] == '\t') tab_end = next;
                     break;
                 }
+                // After a hyphen between two letters, as in a name of two parts.
+                if (line[i] == '-' and i > 0 and next < line.len and wordByte(line[i - 1]) and wordByte(line[next])) soft = .{ next, next };
                 if (line[i] == ' ') last_space = i;
                 if (line[i] == '\t') tab_end = next;
                 i = next;
@@ -602,6 +644,12 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
                 continue;
             }
             if (tab_end != null and tab_cut == null) break;
+            if (soft) |s| {
+                try out.appendSlice(gpa, line[0..s[0]]);
+                try out.append(gpa, '\n');
+                line = line[s[1]..];
+                continue;
+            }
             if (cut == 0) cut = @min(line.len, std.unicode.utf8ByteSequenceLength(line[0]) catch 1);
             try out.appendSlice(gpa, line[0..cut]);
             line = line[cut..];
@@ -614,6 +662,11 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
         try out.appendSlice(gpa, line);
     }
     return out.toOwnedSlice(gpa);
+}
+
+/// True for a byte of a word: no space, no tab, and no hyphen.
+fn wordByte(c: u8) bool {
+    return c != ' ' and c != '\t' and c != '-';
 }
 
 /// The width of a space.
@@ -665,13 +718,199 @@ pub fn underlineOf(w: *const Widget) i64 {
 /// (`-underline` of Tk), counted across the lines. A negative index
 /// draws no line.
 pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, style: *const Style, anchor: options.Anchor, justify: options.Justify, under: i64) !void {
+    return labelSpans(w, b, r, text, textSize(w.app, text, style.font), style, anchor, justify, under, &.{});
+}
+
+/// A span of the text of a label (`-spans` of ztk, ztk#631): the
+/// characters from `start` up to `end`, counted across the lines, with
+/// the color, the background, and the `text-decoration` of `style`.
+pub const TextSpan = struct {
+    start: i64,
+    end: i64,
+    style: Style,
+};
+
+/// The most boxes of spans on one line: a span across runs of both
+/// directions has a box for each piece.
+const max_span_boxes = 128;
+
+/// A box of a span on a line: x from the start of the line, in logical
+/// pixels, and the span.
+const SpanBox = struct { x0: i32, x1: i32, span: *const TextSpan };
+
+/// The byte at code point `k` of `line`, or the length of the line.
+fn byteAt(line: []const u8, k: i64) usize {
+    if (k <= 0) return 0;
+    var view = std.unicode.Utf8View.init(line) catch return @min(@as(usize, @intCast(k)), line.len);
+    var cps = view.iterator();
+    var n: i64 = 0;
+    var at: usize = 0;
+    while (cps.nextCodepointSlice()) |cs| : (n += 1) {
+        if (n == k) return at;
+        at += cs.len;
+    }
+    return line.len;
+}
+
+/// The boxes of the spans of a line from the shaped run of the whole
+/// line, so the glyphs keep their shape and place. The start moves back
+/// to the start of its grapheme cluster, and the end on to the end of its
+/// cluster. `keep` is the count of bytes of the
+/// text of the line before an ellipsis: no span covers the ellipsis.
+fn spanBoxes(run: *const shape.Run, line: []const u8, keep: usize, first: i64, spans: []const TextSpan, out: []SpanBox) usize {
+    var n: usize = 0;
+    for (spans) |*sp| {
+        if (sp.end <= sp.start) continue;
+        const lo = clusterStart(run, @min(byteAt(line, sp.start - first), keep));
+        const hi = clusterEnd(run, @min(byteAt(line, sp.end - first), keep), keep);
+        if (hi <= lo) continue;
+        var buf: [8][2]i32 = undefined;
+        const k = run.rangeSpans(line, lo, hi, &buf);
+        for (buf[0..k]) |bx| {
+            if (n == out.len or bx[1] <= bx[0]) break;
+            out[n] = .{ .x0 = bx[0], .x1 = bx[1], .span = sp };
+            n += 1;
+        }
+    }
+    return n;
+}
+
+/// The start of the grapheme cluster with byte `at`: the largest cluster
+/// of the run at or before it.
+fn clusterStart(run: *const shape.Run, at: usize) usize {
+    var best: usize = 0;
+    var end = true;
+    for (run.glyphs) |g| {
+        if (g.cluster <= at and g.cluster >= best) best = g.cluster;
+        if (g.cluster >= at) end = false;
+    }
+    return if (end) at else best;
+}
+
+/// The end of the grapheme cluster with byte `at`: `at` at the start of
+/// a cluster, else the start of the next cluster, or `limit`.
+fn clusterEnd(run: *const shape.Run, at: usize, limit: usize) usize {
+    var next: usize = limit;
+    for (run.glyphs) |g| {
+        if (g.cluster == at) return at;
+        if (g.cluster > at and g.cluster < next) next = g.cluster;
+    }
+    return @max(next, at);
+}
+
+/// The text of a line with spans: the run of the whole line once in the
+/// color of the label outside the boxes of the spans, and once in the
+/// color of each span inside its box, with its `text-decoration`. Where
+/// two spans overlap, only the later one draws.
+fn spanText(app: *App, b: *scene.Builder, run: *const shape.Run, m: font_mod.Metrics, boxes: []const SpanBox, lx: i32, y: i32, lw: i32, lift: f32, style: *const Style) !void {
+    const top = y - 2 * m.line_height;
+    const tall = 4 * m.line_height;
+    // The gaps between the boxes, from far left to far right.
+    var xs: [max_span_boxes][2]i32 = undefined;
+    for (boxes, 0..) |bx, k| xs[k] = .{ bx.x0, bx.x1 };
+    std.mem.sort([2]i32, xs[0..boxes.len], {}, struct {
+        fn lt(_: void, p: [2]i32, q: [2]i32) bool {
+            return p[0] < q[0];
+        }
+    }.lt);
+    var from: i32 = -lw - 4 * m.line_height;
+    for (xs[0..boxes.len]) |x| {
+        if (x[0] > from) try clipped(app, b, run, .{ .x = lx + from, .y = top, .w = x[0] - from, .h = tall }, lx, y, lift, ink(style));
+        from = @max(from, x[1]);
+    }
+    try clipped(app, b, run, .{ .x = lx + from, .y = top, .w = 2 * lw + 8 * m.line_height, .h = tall }, lx, y, lift, ink(style));
+    for (boxes, 0..) |bx, k| {
+        const st = &bx.span.style;
+        var at = bx.x0;
+        while (freePart(boxes[k + 1 ..], &at, bx.x1)) |w| : (at += w) {
+            try decorate(b, st, m, lx + at, y - @as(i32, @intFromFloat(@round(lift))), w);
+            try clipped(app, b, run, .{ .x = lx + at, .y = top, .w = w, .h = tall }, lx, y, lift, ink(st));
+        }
+    }
+}
+
+/// The width of the next part of a box, from `at` up to `end`, that no box
+/// of `later` covers. It moves `at` to the start of the part. Null at the
+/// end of the box. So each letter is drawn one time: a letter drawn twice
+/// has edges that are too dark, and shows two colors there.
+fn freePart(later: []const SpanBox, at: *i32, end: i32) ?i32 {
+    var stop = end;
+    var k: usize = 0;
+    while (k < later.len) {
+        const bx = later[k];
+        k += 1;
+        if (bx.x1 <= at.* or bx.x0 >= bx.x1) continue;
+        if (bx.x0 <= at.*) {
+            // The boxes that begin after the new start count again.
+            at.* = bx.x1;
+            stop = end;
+            k = 0;
+        } else stop = @min(stop, bx.x0);
+    }
+    return if (at.* < end) stop - at.* else null;
+}
+
+fn clipped(app: *App, b: *scene.Builder, run: *const shape.Run, clip: geom.Rect, x: i32, y: i32, lift: f32, color: geom.Color) !void {
+    if (clip.w <= 0) return;
+    b.pushClip(clip);
+    defer b.popClip();
+    try b.textLifted(app.atlas, run, x, y, lift, color);
+}
+
+/// Whether a span of `spans` has a character from `a` up to `z`.
+fn hasSpan(spans: []const TextSpan, a: i64, z: i64) bool {
+    for (spans) |sp| if (sp.start < z and sp.end > a and sp.start < sp.end) return true;
+    return false;
+}
+
+/// The lines of text that can show in the clip of a Builder. A label with
+/// a long text in a view that scrolls has most of its lines outside, and
+/// a line that is not drawn is also not in the recording of the widget,
+/// so a replay is short too.
+const Shown = struct {
+    top: f32,
+    bottom: f32,
+    /// The room for ink outside the box of its line, and the room of one
+    /// more mark of a stack, in device pixels.
+    room: f32,
+    mark: f32,
+
+    /// Ink can leave the box of its line: a tall glyph of a fallback face,
+    /// or a `line-height` below the size of the font. So the room is four
+    /// times the larger of the two, and more for stacked marks.
+    fn of(b: *const scene.Builder, font: *const font_mod.Font, m: font_mod.Metrics) ?Shown {
+        // Each set of an animation needs the same quads (`App.paintStops`).
+        if (!b.cull) return null;
+        const em = @max(font.size, @as(f32, @floatFromInt(@max(m.line_height, m.ascent + m.descent)))) * b.scale;
+        return .{ .top = b.clip[1], .bottom = b.clip[1] + b.clip[3], .room = 4 * em, .mark = em };
+    }
+
+    /// True when no pixel of `line` can be in the clip. `y` is the top of
+    /// the line and `h` its height, in logical pixels.
+    fn misses(s: Shown, b: *const scene.Builder, line: []const u8, y: i32, h: i32) bool {
+        const y0 = @as(f32, @floatFromInt(y +| b.off.y)) * b.scale;
+        const y1 = y0 + @as(f32, @floatFromInt(h)) * b.scale;
+        const gap = @max(s.top - y1, y0 - s.bottom) - s.room;
+        if (gap <= 0) return false;
+        return gap > s.mark * @as(f32, @floatFromInt(shape.stackedMarks(line)));
+    }
+};
+
+/// `labelUnderline` for a caller that has the size of `text` (`textSize`).
+pub fn labelSized(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, text_size: geom.Size, style: *const Style, anchor: options.Anchor, justify: options.Justify, under: i64) !void {
+    return labelSpans(w, b, r, text, text_size, style, anchor, justify, under, &.{});
+}
+
+/// `labelUnderline` with the spans of `spans`. A line with a tab, or
+/// with no span, draws as a label with no spans does.
+pub fn labelSpans(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, text_size: geom.Size, style: *const Style, anchor: options.Anchor, justify: options.Justify, under: i64, spans: []const TextSpan) !void {
     const app = w.app;
     if (text.len == 0 or r.w <= 0 or r.h <= 0) return;
     const win_scale: f32 = b.scale;
     const mfont = measureFont(app, style.font) orelse return;
     const pfont = try app.fonts.get(style.font, win_scale);
     const m = font_mod.Fonts.metrics(mfont);
-    var size = textSize(app, text, style.font);
+    var size = text_size;
     // With `text-overflow: ellipsis`, a line wider than the box ends with
     // an ellipsis in the box. The block of the text then has the width of
     // its widest line as shown, so the anchor and the justification place
@@ -681,7 +920,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
     if (cut) {
         size.w = 0;
         var lines = std.mem.splitScalar(u8, text, '\n');
-        while (lines.next()) |whole| size.w = @max(size.w, shape.measure(&app.fonts, mfont, fitLine(app, mfont, whole, r.w, &buf)));
+        while (lines.next()) |whole| size.w = @max(size.w, lineAdvance(app, mfont, fitLine(app, mfont, whole, r.w, &buf)));
     }
     var bx: i32 = r.x;
     var by: i32 = r.y;
@@ -701,6 +940,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
         .sw, .s, .se => by += r.h - size.h,
         .nw, .n, .ne => {},
     }
+    const shown = Shown.of(b, mfont, m);
     var i: i32 = 0;
     // The index of the first character of the line, for `under`.
     var first_char: i64 = 0;
@@ -709,6 +949,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
         const line_chars: i64 = @intCast(std.unicode.utf8CountCodepoints(whole) catch whole.len);
         defer first_char += line_chars + 1;
         if (whole.len == 0) continue;
+        if (shown) |s| if (s.misses(b, whole, by +| i *| m.line_height, m.line_height)) continue;
         const line = if (cut) fitLine(app, mfont, whole, r.w, &buf) else whole;
         const lw = lineWidth(app, mfont, line);
         const lx = bx + switch (justify) {
@@ -716,19 +957,43 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
             .center => @divTrunc(size.w - lw, 2),
             .right => size.w - lw,
         };
-        if (under >= first_char and under < first_char + line_chars and std.mem.indexOfScalar(u8, line, '\t') == null) {
+        const tabbed = std.mem.indexOfScalar(u8, line, '\t') != null;
+        const base = by + i * m.line_height + m.ascent;
+        // The spans of the line, from the run of the whole line. Their
+        // backgrounds go under the mark of `-underline` and the lines of
+        // `text-decoration`.
+        var boxes: [max_span_boxes]SpanBox = undefined;
+        var n_boxes: usize = 0;
+        if (!tabbed and spans.len > 0 and hasSpan(spans, first_char, first_char + line_chars)) {
+            const rs = try shape.cached(&app.fonts, pfont, line);
+            const keep = if (line.ptr != whole.ptr) line.len - ellipsis.len else line.len;
+            n_boxes = spanBoxes(&rs, line, keep, first_char, spans, &boxes);
+            for (boxes[0..n_boxes]) |sb| {
+                const st = &sb.span.style;
+                if (st.background.a == 0) continue;
+                const bg: Style = .{ .background = st.background, .opacity = st.opacity };
+                try styledBox(b, .{ .x = lx + sb.x0, .y = base - m.ascent, .w = sb.x1 - sb.x0, .h = m.line_height }, &bg);
+            }
+        }
+        if (under >= first_char and under < first_char + line_chars and !tabbed) {
             if (charSpan(line, under - first_char)) |sp| {
                 const x0 = shape.measure(&app.fonts, mfont, line[0..sp[0]]);
                 const cw = shape.measure(&app.fonts, mfont, line[sp[0]..sp[1]]);
-                const y = by + i * m.line_height + m.ascent + 1 - @as(i32, @intFromFloat(@round(lift)));
+                const y = base + m.underline.y - @as(i32, @intFromFloat(@round(lift)));
                 const ln: Style = .{ .background = style.color, .opacity = style.opacity };
-                try styledBox(b, .{ .x = lx + x0, .y = y, .w = @max(cw, 1), .h = 1 }, &ln);
+                try styledBox(b, .{ .x = lx + x0, .y = y, .w = @max(cw, 1), .h = m.underline.h }, &ln);
             }
         }
-        try decorate(b, style, m, lx, by + i * m.line_height + m.ascent - @as(i32, @intFromFloat(@round(lift))), lw);
-        if (std.mem.indexOfScalar(u8, line, '\t') == null) {
+        try decorate(b, style, m, lx, base - @as(i32, @intFromFloat(@round(lift))), lw);
+        if (!tabbed) {
+            if (n_boxes > 0) {
+                // The run again: a measure since may have dropped it from the cache.
+                var rs = try shape.cached(&app.fonts, pfont, line);
+                try spanText(app, b, &rs, m, boxes[0..n_boxes], lx, base, lw, lift, style);
+                continue;
+            }
             var run = try shape.cached(&app.fonts, pfont, line);
-            try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, ink(style));
+            try b.textLifted(app.atlas, &run, lx, base, lift, ink(style));
             continue;
         }
         // The parts between tabs start at the tab stops.
@@ -741,7 +1006,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
             first = false;
             if (seg.len == 0) continue;
             var run = try shape.cached(&app.fonts, pfont, seg);
-            try b.textLifted(&app.atlas, &run, lx + x, by + i * m.line_height + m.ascent, lift, ink(style));
+            try b.textLifted(app.atlas, &run, lx + x, by + i * m.line_height + m.ascent, lift, ink(style));
             x += shape.measure(&app.fonts, mfont, seg);
         }
     }
@@ -749,15 +1014,14 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
 
 /// The lines of `text-decoration` across a line of text `w` wide, with
 /// its base line at `base`: one under the base line, and one through
-/// the middle of the lower case letters. Each is as thick as an
-/// underline of the font, one pixel or more (ztk#2411).
+/// the lower case letters, at the places and with the thickness that the
+/// face gives (`Metrics`).
 fn decorate(b: *scene.Builder, style: *const Style, m: font_mod.Metrics, x: i32, base: i32, w: i32) !void {
     const d = style.text_decoration;
     if (!d.underline and !d.line_through) return;
-    const t: i32 = @max(1, @divTrunc(m.line_height + 8, 16));
     const ln: Style = .{ .background = style.color, .opacity = style.opacity };
-    if (d.underline) try styledBox(b, .{ .x = x, .y = base + 1, .w = @max(w, 1), .h = t }, &ln);
-    if (d.line_through) try styledBox(b, .{ .x = x, .y = base - @divTrunc(m.ascent * 3, 10) - @divTrunc(t, 2), .w = @max(w, 1), .h = t }, &ln);
+    if (d.underline) try styledBox(b, .{ .x = x, .y = base + m.underline.y, .w = @max(w, 1), .h = m.underline.h }, &ln);
+    if (d.line_through) try styledBox(b, .{ .x = x, .y = base + m.strikeout.y, .w = @max(w, 1), .h = m.strikeout.h }, &ln);
 }
 
 /// The bytes of the character at index `k` of `line`, or null past its end.
@@ -834,8 +1098,8 @@ pub fn labelTurned(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []co
         const px = cx + x * cs + y * sn;
         const py = cy - x * sn + y * cs;
         var run = try shape.cached(&app.fonts, pfont, line);
-        if (!try b.textTurned(&app.atlas, &run, px * sc, py * sc, turn, ink(style))) {
-            try b.text(&app.atlas, &run, @as(i32, @intFromFloat(@round(px))) - b.off.x, @as(i32, @intFromFloat(@round(py))) - b.off.y, ink(style));
+        if (!try b.textTurned(app.atlas, &run, px * sc, py * sc, turn, ink(style))) {
+            try b.text(app.atlas, &run, @as(i32, @intFromFloat(@round(px))) - b.off.x, @as(i32, @intFromFloat(@round(py))) - b.off.y, ink(style));
         }
     }
 }
@@ -848,22 +1112,22 @@ fn ink(style: *const Style) geom.Color {
     return c;
 }
 
-/// The longest line that `fitLine` shortens; a longer line is clipped.
-const ellipsis_max = 1024;
-const ellipsis = "\u{2026}";
+/// The most bytes of a line that `fitLine` shortened, with the ellipsis.
+pub const ellipsis_max = 1024;
+pub const ellipsis = "\u{2026}";
 
 /// The line itself when it fits in `max_w`, else its longest start, at a
 /// character boundary and with no space at its end, followed by an
 /// ellipsis, that fits; only the ellipsis when no character fits. A line
-/// longer than `ellipsis_max` bytes is given back as it is, and the box
-/// clips it. The text goes into `buf`.
+/// longer than `ellipsis_max` bytes keeps at most that many. The text goes
+/// into `buf`.
 pub fn fitLine(app: *App, font: *font_mod.Font, line: []const u8, max_w: i32, buf: *[ellipsis_max]u8) []const u8 {
-    if (shape.measure(&app.fonts, font, line) <= max_w) return line;
-    if (line.len + ellipsis.len > buf.len) return line;
+    if (lineAdvance(app, font, line) <= max_w) return line;
     // A binary search over the byte ends, each moved back to the start of
     // its character: the width grows with the length of the start.
     var lo: usize = 0;
-    var hi: usize = line.len;
+    var hi: usize = @min(line.len, buf.len - ellipsis.len);
+    while (hi > 0 and hi < line.len and (line[hi] & 0xC0) == 0x80) hi -= 1;
     while (lo < hi) {
         var mid = lo + (hi - lo + 1) / 2;
         while (mid > 0 and mid < line.len and (line[mid] & 0xC0) == 0x80) mid -= 1;
@@ -872,7 +1136,7 @@ pub fn fitLine(app: *App, font: *font_mod.Font, line: []const u8, max_w: i32, bu
             break;
         }
         const t = withEllipsis(std.mem.trimEnd(u8, line[0..mid], " \t"), buf);
-        if (shape.measure(&app.fonts, font, t) <= max_w) lo = mid else hi = mid - 1;
+        if (lineAdvance(app, font, t) <= max_w) lo = mid else hi = mid - 1;
     }
     return withEllipsis(std.mem.trimEnd(u8, line[0..lo], " \t"), buf);
 }
@@ -936,11 +1200,11 @@ pub fn styledBox(b: *scene.Builder, r: geom.Rect, style: *const Style) !void {
     }
     try flares(b, r, style);
     if (style.outline_width > 0 and style.outline_color.a > 0) {
-        const grow: i32 = ceilPx(style.outline_offset + style.outline_width);
+        const grow = outlineGrow(style);
         var rr: [4]f32 = undefined;
-        for (rad, 0..) |v, i| rr[i] = v + @as(f32, @floatFromInt(grow));
+        for (rad, 0..) |v, i| rr[i] = @max(v + @as(f32, @floatFromInt(grow)), 0);
         const ow = style.outline_width;
-        try b.box(.{ .x = r.x - grow, .y = r.y - grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{ .border = .{ ow, ow, ow, ow }, .border_color = style.outline_color, .radii = rr, .opacity = style.opacity });
+        try b.box(.{ .x = r.x - grow, .y = r.y - grow, .w = r.w + 2 * grow, .h = r.h + 2 * grow }, .{ .border = .{ ow, ow, ow, ow }, .border_color = style.outline_color, .radii = rr, .opacity = style.opacity, .outside = true });
     }
 }
 
@@ -954,7 +1218,8 @@ pub const PartAnim = struct {
     /// The longest timing of the properties that move.
     spec: style_mod.TransSpec = .{},
     /// The computed style of the part, and the facts it came from: the
-    /// state bits, the style generation, and the style of the widget.
+    /// state bits, the style generation with the count of its changes of a
+    /// size, and the style of the widget.
     cache: ?struct { target: Style, state: u16, gen: u32, base: Style, classes: usize } = null,
 };
 
@@ -963,8 +1228,8 @@ pub const PartAnim = struct {
 pub fn partTarget(w: *Widget, part: []const u8, slot: *PartAnim) Style {
     const app = w.app;
     const bits: u16 = @bitCast(w.state);
-    const hit = if (slot.cache) |c| c.state == bits and c.gen == app.styles.generation and c.classes == w.classes.items.len and c.base.eql(&w.style) else false;
-    if (!hit) slot.cache = .{ .target = app.styles.compute(w, part, &w.style, app.env), .state = bits, .gen = app.styles.generation, .base = w.style, .classes = w.classes.items.len };
+    const hit = if (slot.cache) |c| c.state == bits and c.gen == app.styles.generation +% app.styles.size_gen and c.classes == w.classes.items.len and c.base.eql(&w.style) else false;
+    if (!hit) slot.cache = .{ .target = app.styles.compute(w, part, &w.style, app.env), .state = bits, .gen = app.styles.generation +% app.styles.size_gen, .base = w.style, .classes = w.classes.items.len };
     return slot.cache.?.target;
 }
 
@@ -1008,6 +1273,22 @@ pub fn partStyle(w: *Widget, part: []const u8, slot: *PartAnim) struct { style: 
 /// its own line. The lines are slices of `text`.
 pub fn wrapLines(app: *App, a: std.mem.Allocator, text: []const u8, desc: font_mod.FontDesc, max_w: i32) ![]const []const u8 {
     const font = measureFont(app, desc) orelse return &.{};
+    return wrapWith(a, text, FontWidths{ .fonts = &app.fonts, .font = font }, max_w);
+}
+
+/// The widths of `wrapLines`: text in one font.
+const FontWidths = struct {
+    fonts: *font_mod.Fonts,
+    font: *font_mod.Font,
+
+    pub fn width(m: FontWidths, line: []const u8) i32 {
+        return shape.measure(m.fonts, m.font, line);
+    }
+};
+
+/// `wrapLines` with the widths of `m.width(LINE)` in logical pixels, where
+/// LINE is a slice of `text`: a text of several fonts has its own.
+pub fn wrapWith(a: std.mem.Allocator, text: []const u8, m: anytype, max_w: i32) ![]const []const u8 {
     var out: std.ArrayListUnmanaged([]const u8) = .empty;
     var paras = std.mem.splitScalar(u8, text, '\n');
     while (paras.next()) |para| {
@@ -1025,7 +1306,7 @@ pub fn wrapLines(app: *App, a: std.mem.Allocator, text: []const u8, desc: font_m
             const ws = pos;
             while (pos < para.len and para[pos] != ' ') pos += 1;
             const we = pos;
-            if (line_end > line_start and shape.measure(&app.fonts, font, para[line_start..we]) > max_w) {
+            if (line_end > line_start and m.width(para[line_start..we]) > max_w) {
                 try out.append(a, para[line_start..line_end]);
                 line_start = ws;
                 first = false;
@@ -1033,12 +1314,12 @@ pub fn wrapLines(app: *App, a: std.mem.Allocator, text: []const u8, desc: font_m
             line_end = we;
             // A word wider than the line breaks between characters: each
             // line takes the most characters that fit, and one at least.
-            while (line_end - line_start > 0 and shape.measure(&app.fonts, font, para[line_start..line_end]) > max_w) {
+            while (line_end - line_start > 0 and m.width(para[line_start..line_end]) > max_w) {
                 var cut = line_start + (std.unicode.utf8ByteSequenceLength(para[line_start]) catch 1);
                 var k = cut;
                 while (k < line_end) {
                     const next = k + (std.unicode.utf8ByteSequenceLength(para[k]) catch 1);
-                    if (next > line_end or shape.measure(&app.fonts, font, para[line_start..next]) > max_w) break;
+                    if (next > line_end or m.width(para[line_start..next]) > max_w) break;
                     k = next;
                     cut = k;
                 }

@@ -84,6 +84,12 @@ fn contour(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Seg), pts: []con
 /// Appends the outlines of the glyphs of `run` with the pen at (ox, oy)
 /// of the run, in its device pixels, then through `m`.
 pub fn runSegs(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Seg), run: *const shape.Run, ox: f64, oy: f64, m: draw.Mat) !void {
+    if (run.parts.len == 0) return fontSegs(gpa, out, run, ox, oy, m);
+    // A line of several fonts: each piece has its own.
+    for (run.parts) |*p| try fontSegs(gpa, out, &p.run, ox, oy, m);
+}
+
+fn fontSegs(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Seg), run: *const shape.Run, ox: f64, oy: f64, m: draw.Mat) !void {
     for (run.glyphs) |g| {
         var font = run.font;
         var k = g.face;

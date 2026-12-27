@@ -186,7 +186,12 @@ fn initFailingAt(mode: @import("../render/thread.zig").Mode, root: ?[]const u8, 
     var checked: std.heap.DebugAllocator(.{ .stack_trace_frames = 0 }) = .init;
     var failing = std.testing.FailingAllocator.init(checked.allocator(), .{ .fail_index = index orelse std.math.maxInt(usize) });
     const made = App.init(failing.allocator(), &it, .{ .platform = head.platform(), .style_root = root, .io = t.io, .render_mode = mode });
-    if (made) |app| app.deinit() else |e| try t.expectEqual(error.OutOfMemory, e);
+    // An allocation that fails in a command of the start gives the script an
+    // error with this text, which `catch` can catch (ztcl#2616).
+    if (made) |app| app.deinit() else |e| if (e == error.TclError)
+        try t.expectEqualStrings("not enough memory", try it.str(it.result))
+    else
+        try t.expectEqual(error.OutOfMemory, e);
     try t.expect(checked.deinit() == .ok);
     if (index == null) try t.expect(made != error.OutOfMemory);
     return failing.alloc_index;

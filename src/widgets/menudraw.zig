@@ -45,6 +45,7 @@ const loop_mod = @import("../loop.zig");
 const style_mod = @import("../style.zig");
 const menu = @import("menu.zig");
 const menupop = @import("menupop.zig");
+const a11y = @import("../a11y.zig");
 const titlebar = @import("../titlebar.zig");
 const options = @import("../options.zig");
 const App = @import("../app.zig").App;
@@ -118,7 +119,7 @@ pub fn size(w: *Widget) geom.Size {
 }
 
 /// The toplevel that shows the chain.
-fn shownTop(w: *Widget) *Widget {
+pub fn shownTop(w: *Widget) *Widget {
     if (w.app.menu_top) |t| if (t.alive()) return t;
     return w.toplevel();
 }
@@ -139,6 +140,39 @@ pub fn rect(w: *Widget) geom.Rect {
     r.x = @max(r.x, edge);
     r.y = @max(r.y, edge);
     return r;
+}
+
+/// The box of a menu on the screen, for `winfo`: a menu is a window of its
+/// own in Tk. After the unpost it is the last box. Null for a menu bar, and
+/// for a posted menu that the system draws, whose place is not known.
+pub fn screenBox(w: *Widget) ?geom.Rect {
+    const d = menu.data(w);
+    if (d.is_bar) return null;
+    if (!d.posted) return d.last_box;
+    if (w.app.platform.hasNativeMenus()) return null;
+    const off = @import("../wm.zig").rootOffset(w.app, shownTop(w));
+    const r = rect(w);
+    return .{ .x = r.x +| off.x, .y = r.y +| off.y, .w = r.w, .h = r.h };
+}
+
+fn keepBox(w: *Widget) void {
+    if (menu.data(w).posted) if (screenBox(w)) |r| {
+        menu.data(w).last_box = r;
+    };
+}
+
+/// The posted menu at a point of the screen, or null. A cascade is over
+/// its parent.
+pub fn menuAtRoot(app: *App, x: i64, y: i64) ?*Widget {
+    var list: [max_depth]*Widget = undefined;
+    const open = chain(app, &list);
+    var n = open.len;
+    while (n > 0) {
+        n -= 1;
+        const r = screenBox(open[n]) orelse continue;
+        if (x >= r.x and y >= r.y and x < @as(i64, r.x) + r.w and y < @as(i64, r.y) + r.h) return open[n];
+    }
+    return null;
 }
 
 /// The menu of the open cascade of a menu, or null.
@@ -192,6 +226,19 @@ pub fn post(w: *Widget) void {
     app.grab = .{ .widget = w, .global = false };
     repaint(w);
     menupop.sync(app);
+    tellFocus(w);
+}
+
+/// The screen readers follow the keys: to the active line of the menu `w`,
+/// or to the menu while no line is active.
+pub fn tellFocus(w: *Widget) void {
+    const app = w.app;
+    // The system tells of its own menus.
+    if (app.platform.hasNativeMenus()) return;
+    const win = app.winOf(shownTop(w)) orelse return;
+    const d = menu.data(w);
+    const on = d.active >= 0 and d.active < d.entries.items.len;
+    app.platform.accessFocus(win, if (on) a11y.lineId(w, &d.entries.items[@intCast(d.active)]) else a11y.idFor(w));
 }
 
 /// Opens the cascade of an entry, or closes the open cascade when the
@@ -251,6 +298,8 @@ fn unpostChain(w: *Widget) void {
     }
     for (list[0..n]) |x| {
         const d = menu.data(x);
+        // `unpostAll` keeps the boxes itself, before it ends the chain.
+        if (w.app.menu_root != null) keepBox(x);
         d.posted = false;
         d.active = -1;
         d.cascade = -1;
@@ -264,10 +313,13 @@ pub fn unpost(w: *Widget) void {
     if (app.menu_root == w) return unpostAll(app);
     // A cascade in the chain: its parent menu loses the open cascade.
     var list: [max_depth]*Widget = undefined;
+    var from: ?*Widget = null;
     for (chain(app, &list)) |x| if (cascadeOf(x) == w) {
         menu.data(x).cascade = -1;
+        from = x;
     };
     unpostChain(w);
+    if (from) |x| tellFocus(x);
 }
 
 /// A menu of a closed chain during its close move.
@@ -328,6 +380,9 @@ fn startFade(app: *App) void {
 /// Unposts the chain and ends the grab.
 pub fn unpostAll(app: *App) void {
     if (app.menu_root == null) return;
+    var list: [max_depth]*Widget = undefined;
+    // Before the fade, which takes the popup windows with their places away.
+    for (chain(app, &list)) |x| keepBox(x);
     startFade(app);
     const r = app.menu_root orelse return;
     app.menu_root = null;
@@ -340,6 +395,10 @@ pub fn unpostAll(app: *App) void {
     if (app.grab.widget == r) app.grab.widget = null;
     if (r.alive()) unpostChain(r);
     menupop.sync(app);
+    // The keys go back to the widget with the focus.
+    if (app.focus.window_focused) if (app.focus.current) |c| if (c.alive()) {
+        if (app.winOf(c.toplevel())) |win| app.platform.accessFocus(win, a11y.idFor(c));
+    };
 }
 
 /// Removes a menu that is going away from the chain.
@@ -677,10 +736,12 @@ fn paintUnderline(w: *Widget, b: *scene.Builder, r: geom.Rect, en: *const menu.E
     if (at + len > text.len) return;
     const before = paint.textSize(app, text[0..at], st.font).w;
     const cw = paint.textSize(app, text[at .. at + len], st.font).w;
-    const line = paint.lineHeight(app, st.font);
-    const y = r.y + @divTrunc(r.h + line, 2) - 1;
+    // The baseline of `paint.label` with the anchor .w.
+    const m = paint.fontMetrics(app, st.font);
+    const lift = m.lift - paint.centerRest(r.h - m.line_height);
+    const y = r.y + @divTrunc(r.h - m.line_height, 2) + m.ascent - @as(i32, @intFromFloat(@round(lift))) + m.underline.y;
     const ln: Style = .{ .background = st.color, .opacity = st.opacity };
-    try paint.styledBox(b, .{ .x = r.x + before, .y = y, .w = @max(cw, 1), .h = 1 }, &ln);
+    try paint.styledBox(b, .{ .x = r.x + before, .y = y, .w = @max(cw, 1), .h = m.underline.h }, &ln);
 }
 
 /// The byte offset of the character at index `i`, or null.
@@ -753,13 +814,12 @@ fn paintMove(app: *App, w: *Widget, b: *scene.Builder, r: geom.Rect, active_entr
         app.anim_more = true;
         return;
     }
-    const gpa = app.gpa;
     const mark = fr.anim_quads.items.len;
-    try fr.anim_quads.appendSlice(gpa, quads.items[at + n .. at + 3 * n]);
+    try fr.anim_quads.appendSlice(b.gpa, quads.items[at + n .. at + 3 * n]);
     quads.shrinkRetainingCapacity(at + n);
     const off_at = fr.anim_offsets.items.len;
-    try fr.anim_offsets.appendSlice(gpa, &.{ 0, 1 });
-    try fr.anims.append(gpa, .{ .first = @intCast(at), .count = @intCast(n), .from = @intCast(mark), .stops = 2, .offsets = @intCast(off_at), .start_us = start_us, .delay_us = 0, .len_us = move_dur_us, .timing = easing.Timing.ease_out, .direction = if (closing) .reverse else .normal });
+    try fr.anim_offsets.appendSlice(b.gpa, &.{ 0, 1 });
+    try fr.anims.append(b.gpa, .{ .first = @intCast(at), .count = @intCast(n), .from = @intCast(mark), .stops = 2, .offsets = @intCast(off_at), .start_us = start_us, .delay_us = 0, .len_us = move_dur_us, .timing = easing.Timing.ease_out, .direction = if (closing) .reverse else .normal });
 }
 
 // ---- Input ----
@@ -822,6 +882,27 @@ fn choose(w: *Widget, index: i64) ztcl.Error!void {
     _ = try menu.invoke(w, index);
 }
 
+/// The press of a screen reader on an entry of the bar or of a posted
+/// menu of the window of `top`, as a click. On the bar, a press on the
+/// open entry closes its menu, and an entry with no menu runs its command,
+/// as a click does in Tk. False for an entry with no action.
+pub fn press(w: *Widget, top: *Widget, index: i64) ztcl.Error!bool {
+    const app = w.app;
+    const d = menu.data(w);
+    if (index < 0 or index >= d.entries.items.len or !d.entries.items[@intCast(index)].usable()) return false;
+    if (!d.is_bar or d.entries.items[@intCast(index)].kind != .cascade) {
+        try choose(w, index);
+        return true;
+    }
+    if (app.menu_root == w and d.active == index) {
+        unpostAll(app);
+        return true;
+    }
+    if (app.menu_root == w) try barSelect(w, index) else try startBar(w, top, index);
+    if (cascadeOf(w)) |sub| select(sub, firstUsable(sub, 0, 1));
+    return true;
+}
+
 /// The next usable entry from `from` in the direction `step`, with a wrap, or -1.
 fn firstUsable(w: *Widget, from: i64, step: i64) i64 {
     const items = menu.data(w).entries.items;
@@ -834,6 +915,18 @@ fn firstUsable(w: *Widget, from: i64, step: i64) i64 {
         i = @mod(i + step, n);
     }
     return -1;
+}
+
+/// True while the last cascade of the chain still opens.
+fn opening(app: *App) bool {
+    const w = deepest(app) orelse return false;
+    return w != app.menu_root and app.platform.nowUs() - menu.data(w).open_us < 150_000;
+}
+
+/// The time when the finger that is the pointer came down, or null with no finger.
+fn fingerStart(app: *App) ?u32 {
+    const g = &app.dispatch.gesture;
+    return if (g.mode == .none) null else g.start_ms;
 }
 
 const Action = enum { motion, press, release, up, down, left, right, @"return", escape, char, bar, alt };
@@ -888,20 +981,28 @@ fn cmdMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
         const w = app.find(try it.str(argv[2])) orelse return Value.empty;
         if (w.class != &menu.class) return Value.empty;
         const top = topWithBar(app, w) orelse return Value.empty;
-        const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
+        const off = @import("../wm.zig").rootOffset(app, top);
+        const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]) -| off.x, -1 << 24, 1 << 24));
         try startBar(w, top, barEntryAt(w, x));
         return Value.empty;
     }
     switch (act) {
         .motion, .press, .release => {
             if (argv.len < 5) return it.wrongArgs("::ztk::priv::menu action window x y");
-            const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
-            const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]), -1 << 24, 1 << 24));
+            // `%X` and `%Y` are places on the screen. The boxes of the menus are in the window.
+            const off = @import("../wm.zig").rootOffset(app, shownTop(app.menu_root.?));
+            const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]) -| off.x, -1 << 24, 1 << 24));
+            const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]) -| off.y, -1 << 24, 1 << 24));
             const hit = hitTest(app, x, y);
             // The release of the press of the post, near its point, picks nothing.
             if (app.menu_guard) |g| {
                 const near = @abs(x - g[0]) <= guard_px and @abs(y - g[1]) <= guard_px;
-                if (!near or act != .motion) app.menu_guard = null;
+                // The press of the finger or of the quick click that opened the
+                // cascade is of the entry that was there before it.
+                const finger = fingerStart(app);
+                const same = act == .press and near and
+                    (opening(app) or (finger != null and finger == app.menu_guard_finger));
+                if (!near or (act != .motion and !same)) app.menu_guard = null;
                 if (near and act == .release) return Value.empty;
             }
             switch (act) {
@@ -914,7 +1015,17 @@ fn cmdMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
                     // A pointer over a menu with an open cascade, off its entries, keeps the cascade.
                     if (h.entry < 0 and cascadeOf(h.menu) != null) return Value.empty;
                     select(h.menu, h.entry);
+                    const old = cascadeOf(h.menu);
                     try postCascade(h.menu, menu.data(h.menu).active);
+                    // With no room at a side, the cascade opens over its
+                    // parent, and under the finger that opened it.
+                    const sub = cascadeOf(h.menu) orelse return Value.empty;
+                    if (sub == old) return Value.empty;
+                    const over = hitTest(app, x, y) orelse return Value.empty;
+                    if (over.menu == sub) {
+                        app.menu_guard = .{ x, y };
+                        app.menu_guard_finger = fingerStart(app);
+                    }
                 },
                 .press => {
                     const h = hit orelse {

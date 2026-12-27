@@ -1,8 +1,8 @@
 //! An index of the installed fonts of the system, for the built-in text
 //! path. `readFaces` reads the faces of one font file: each face of a
 //! collection (`ttcf`), or the one face of a single font. It keeps only
-//! the faces that `ttf.Face.initIndex` reads, so a face with CFF outlines
-//! or variation tables is left out. For each face it reads the family
+//! the faces that `ttf.Face.initIndex` reads, so a face with variation
+//! tables is left out. For each face it reads the family
 //! and the subfamily from the `name` table (the typographic names 16 and
 //! 17 when the face has them, else the names 1 and 2), the weight class
 //! and the italic bit of `OS/2`, or the style bits of `head` without
@@ -24,6 +24,16 @@
 
 const std = @import("std");
 const ttf = @import("ttf.zig");
+const seg = @import("ztcl").text;
+
+/// True when a search for a face that has `cp` takes a face of outlines
+/// before a face of color images (ztk#630): a sign such as U+25D0 keeps
+/// the color of the text. A code point with Emoji_Presentation=Yes, such
+/// as U+1F600, has the color form by default, so a color face can come
+/// first for it.
+pub fn outlineFirst(cp: u21) bool {
+    return !seg.props(cp).epres;
+}
 
 /// A face that a `Finder` gives: an id that is the same for the same
 /// face, the bytes of the file, the index of the face in a collection,
@@ -42,13 +52,14 @@ pub const Finder = struct {
         /// The family names, sorted. The list stays valid until the finder ends.
         families: *const fn (ctx: *anyopaque) []const []const u8,
         /// A face that has a glyph for `cp`, for a code point that no face
-        /// of the text has, or null.
-        cover: ?*const fn (ctx: *anyopaque, cp: u21) ?Found = null,
+        /// of the text has, or null. With `color`, only a face whose glyph
+        /// can be a color image.
+        cover: ?*const fn (ctx: *anyopaque, cp: u21, color: bool) ?Found = null,
     };
 
-    pub fn cover(f: Finder, cp: u21) ?Found {
+    pub fn cover(f: Finder, cp: u21, color: bool) ?Found {
         const c = f.vtable.cover orelse return null;
-        return c(f.ctx, cp);
+        return c(f.ctx, cp, color);
     }
 
     pub fn find(f: Finder, family: []const u8, weight: u16, italic: bool) ?Found {
@@ -366,11 +377,13 @@ test "fontdir: the faces of a collection, and a cut file" {
     try std.testing.expectEqualStrings("Inter", infos[1].family());
     try std.testing.expectEqual(@as(u16, 700), infos[1].weight);
     _ = try ttf.Face.initIndex(ttc, 1);
-    // A cut file and a CFF font give no face.
+    // A cut file, and a file with no outlines, give no face.
     try std.testing.expectEqual(@as(usize, 0), readFaces(regular[0..4096], &infos));
     var otto = try gpa.dupe(u8, regular);
     defer gpa.free(otto);
     @memcpy(otto[0..4], "OTTO");
+    const glyf = std.mem.indexOf(u8, otto[0..512], "glyf").?;
+    @memcpy(otto[glyf..][0..4], "none");
     try std.testing.expectEqual(@as(usize, 0), readFaces(otto, &infos));
 }
 

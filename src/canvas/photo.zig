@@ -102,6 +102,9 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     sc.clear = colorF(st.background);
     var b = scene.Builder.init(gpa, &sc, 1);
     var pt: Painter = .{ .w = w, .b = &b, .xf = .{ .ox = -x0, .oy = -y0, .s = scale, .clip = b.clip }, .fg = st.color, .gpa = gpa };
+    for (d.artboards.map.values()) |ab| {
+        if (ab.visible and ab.hasBox()) if (ab.fill) |c| try pt.solidBox(ab.box, c);
+    }
     var oi4 = d.order.iterator();
     while (oi4.next()) |item| {
         if (effState(w, item) == .hidden) continue;
@@ -113,7 +116,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     }
     var full: @import("../render/renderer.zig").Image = .{ .width = wd, .height = ht, .pixels = try gpa.alloc(u8, @as(usize, wd) * ht * 4) };
     defer gpa.free(full.pixels);
-    @import("../render/cpu.zig").render(&sc, &app.atlas, &full);
+    @import("../render/cpu.zig").render(&sc, app.atlas, &full);
     // The subsample and the zoom.
     // As in Tk 9.1, the size is the whole part of the size times the
     // zoom over the subsample, and an empty size leaves the photo as is.

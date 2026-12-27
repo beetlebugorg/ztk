@@ -4,6 +4,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const menu_w = @import("widgets/menu.zig");
+const menudraw = @import("widgets/menudraw.zig");
 const std = @import("std");
 const ztcl = @import("ztcl");
 const app_mod = @import("app.zig");
@@ -44,15 +45,21 @@ pub fn register(app: *App) !void {
     try it.register("ztk::animate", @import("animate.zig").cmdAnimate);
     try it.register("grab", @import("grab.zig").cmdGrab);
     try it.register("ztk::wasm::run", @import("wasmapp.zig").cmdRun);
+    try it.register("ztk::wasm::worker", @import("wasmapp.zig").cmdWorker);
     try it.register("ztk::wasm::utf8", @import("wasmapp.zig").cmdUtf8);
     try it.register("bgerror", App.cmdBgerror);
     try it.register("ztk::priv::scroll_retry", @import("scroll.zig").cmdRetry);
+    try @import("wm.zig").watchWindowing(@import("app.zig").App.of(it));
     try it.register("ztk::tooltip", @import("grab.zig").cmdTooltip);
     // The cluster commands of Tk 9 with the segmentation of ztcl, as Tk
     // with ICU has them (cluster.test of Tk 9.1).
     if (it.tcl9()) {
         try it.register("::tk::startOfCluster", @import("cluster.zig").cmdStart);
         try it.register("::tk::endOfCluster", @import("cluster.zig").cmdEnd);
+        const words = @import("widgets/textwords.zig");
+        try it.register("::tk::startOfPreviousWord", words.cmdStartOfPrevious);
+        try it.register("::tk::endOfWord", words.cmdEnd);
+        try it.register("::tk::startOfNextWord", words.cmdStartOfNext);
     }
     try it.register("ztk::clock", @import("animate.zig").cmdClock);
     try it.register("ztk::game", @import("game/game.zig").cmdGame);
@@ -116,6 +123,7 @@ pub fn register(app: *App) !void {
     try it.register("bind", bind.cmdBind);
     try it.register("bindtags", bind.cmdBindtags);
     try it.register("event", dispatch.cmdEvent);
+    try bind.registerEvents(app);
     try focus.register(app);
     try @import("complete.zig").register(app);
     try button.register(app);
@@ -123,6 +131,7 @@ pub fn register(app: *App) !void {
     try @import("widgets/labelframe.zig").register(app);
     try @import("widgets/message.zig").register(app);
     try @import("widgets/badge.zig").register(app);
+    try @import("widgets/chart/chart.zig").register(app);
     try @import("widgets/scale.zig").register(app);
     try @import("widgets/scrollbar.zig").register(app);
     try @import("widgets/listbox.zig").register(app);
@@ -144,10 +153,12 @@ pub fn register(app: *App) !void {
     if (comptime features.on("treeview")) try @import("ttk/treeview.zig").register(app);
     try it.register("font", @import("fontcmd.zig").cmdFont);
     try it.register("option", @import("optiondb.zig").cmdOption);
+    try it.register("ztk::priv::optionset", @import("optiondb.zig").cmdOptionSet);
     try @import("fontcmd.zig").init(app);
     try it.register("clipboard", @import("clipboard.zig").command);
     try it.register("ztk::priv::sel::serial", @import("clipboard.zig").cmdSerial);
     try it.register("ztk::priv::sel::clipboardLost", @import("clipboard.zig").cmdLost);
+    try it.register("ztk::priv::appname", @import("wm.zig").cmdAppName);
     try it.register("ztk::priv::display", @import("clipboard.zig").cmdDisplay);
     if (comptime features.on("canvas")) {
         try @import("canvas/canvas.zig").register(app);
@@ -166,7 +177,7 @@ pub fn register(app: *App) !void {
     try toplevel.register(app);
     // The title of a window with no `wm title` is the name of the app, as
     // in wish.
-    const win = try app.platform.createWindow(.{ .dark = app.env.dark, .title = app.app_name });
+    const win = if (app.guest) |*g| &g.win else try app.platform.createWindow(.{ .dark = app.env.dark, .title = app.app_name });
     win.user = app.root;
     app.window = win;
     app.root.?.data = win;
@@ -405,6 +416,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             if (rest.len != 2) return it.wrongArgs("winfo containing ?-displayof window? rootX rootY");
             const rx = try it.int(rest[0]);
             const ry = try it.int(rest[1]);
+            if (menudraw.menuAtRoot(app, rx, ry)) |m| return .{ .str = try a0.dupe(u8, m.path) };
             const h = dispatch.widgetAtRoot(app, rx, ry) orelse return Value.empty;
             return .{ .str = try a0.dupe(u8, h.widget.path) };
         },
@@ -471,6 +483,21 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
     const app = w.app;
     const it = app.it;
     const a = it.alloc();
+    if (!w.alive()) switch (which) {
+        .manager => if (w.manager == null) return .{ .str = w.last.manager },
+        .ismapped => return .{ .int = @intFromBool(w.last.mapped) },
+        .viewable => return .{ .int = @intFromBool(w.last.viewable) },
+        else => {},
+    };
+    // A menu is a window of its own, at its place on the screen.
+    if (w.class == &menu_w.class) if (menudraw.screenBox(w)) |r| switch (which) {
+        .x, .rootx => return .{ .int = r.x },
+        .y, .rooty => return .{ .int = r.y },
+        .width => return .{ .int = r.w },
+        .height => return .{ .int = r.h },
+        .geometry => return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ r.w, r.h, r.x, r.y }) },
+        else => {},
+    };
     switch (which) {
         // Tk 9.1: 1 when the window shows the dark scheme.
         // On Windows the -appearance of the toplevel decides, and auto
@@ -480,15 +507,16 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
                 const top = w.toplevel();
                 return .{ .int = @intFromBool(std.mem.eql(u8, app.wmOf(top).prop("-appearance"), "dark")) };
             }
-            return .{ .int = @intFromBool(app.env.dark) };
+            return .{ .int = @intFromBool(w.dark()) };
         },
         // A widget of a live handle exists.
         .exists => return .{ .int = 1 },
         .rgb, .fpixels, .pixels, .containing, .interps, .atom, .atomname, .pathname, .visualsavailable => unreachable,
         .cells, .screencells => return .{ .int = 256 },
         .colormapfull => return .{ .int = 0 },
-        .depth => return .{ .int = if (frame.visualOf(w) == .true_color_32) 32 else 24 },
-        .screendepth => return .{ .int = 24 },
+        // Tk on Windows gives 32 bits and the visual 0x0 (ztk#2400).
+        .depth => return .{ .int = if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32") or frame.visualOf(w) == .true_color_32) 32 else 24 },
+        .screendepth => return .{ .int = if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) 32 else 24 },
         .id => {
             // `winfo id` makes the window, as in generic/tkCmds.c of Tk
             // 8.6.16 (#1105).
@@ -509,7 +537,7 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
         .server => return .{ .str = "ztk" },
         .screenvisual => return .{ .str = "truecolor" },
         .visual => return .{ .str = if (frame.directColor(w)) "directcolor" else "truecolor" },
-        .visualid => return .{ .str = switch (frame.visualOf(w)) {
+        .visualid => return .{ .str = if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) "0x0" else switch (frame.visualOf(w)) {
             .direct_color => "0x22",
             .true_color_32 => "0x23",
             else => "0x21",
@@ -731,6 +759,13 @@ const LazyTk = struct {
 const lazy_tk: LazyTk = blk: {
     @setEvalBranchQuota(50_000_000);
     const src = @embedFile("library/tk.tcl");
+    // The places after each `info body `, found once: a search of the
+    // whole text for each proc took 89 s of each compile (ztk#2506).
+    const reader = "info body ";
+    var readers: []const usize = &.{};
+    for (src, 0..) |c, at| {
+        if (c == reader[0] and std.mem.startsWith(u8, src[at..], reader)) readers = readers ++ .{at + reader.len};
+    }
     var out: []const u8 = "";
     var names: []const []const u8 = &.{};
     var texts: []const []const u8 = &.{};
@@ -738,11 +773,13 @@ const lazy_tk: LazyTk = blk: {
     var copied: usize = 0;
     while (i < src.len) {
         const at_line = i == 0 or src[i - 1] == '\n';
-        if (at_line and std.mem.startsWith(u8, src[i..], "proc ")) {
+        if (at_line and src[i] == 'p' and std.mem.startsWith(u8, src[i..], "proc ")) {
             const end = procEnd(src, i);
             const name_end = std.mem.indexOfScalarPos(u8, src, i + 5, ' ').?;
             const name = src[i + 5 .. name_end];
-            const eager = std.mem.indexOf(u8, src, "info body " ++ name) != null;
+            const eager = for (readers) |at| {
+                if (std.mem.startsWith(u8, src[at..], name)) break true;
+            } else false;
             if (!eager) {
                 out = out ++ src[copied..i] ++ "proc " ++ name ++ " args {::ztk::priv::define " ++ name ++ "; tailcall " ++ name ++ " {*}$args}";
                 names = names ++ .{name};

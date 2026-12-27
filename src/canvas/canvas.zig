@@ -45,9 +45,11 @@ const coords_mod = @import("coords.zig");
 const styles_mod = @import("styles.zig");
 const order_mod = @import("order.zig");
 const tagsets_mod = @import("tagsets.zig");
+const spans_mod = @import("spans.zig");
 const tagindex_mod = @import("tagindex.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const spatial_mod = @import("spatial.zig");
+const along_mod = @import("along.zig");
 const paints_mod = @import("paints.zig");
 const App = @import("../app.zig").App;
 const Spec = options.Spec;
@@ -61,6 +63,7 @@ const bitmapName = @import("extent.zig").bitmapName;
 const colorsOf = @import("painter.zig").colorsOf;
 const dropAnims = @import("anims.zig").dropAnims;
 pub const effState = @import("search.zig").effState;
+const guide = @import("guide.zig");
 const layers_mod = @import("layers.zig");
 const findBitmap = @import("create.zig").findBitmap;
 const findItemAnim = @import("anims.zig").findItemAnim;
@@ -78,9 +81,14 @@ const pick = @import("events.zig").pick;
 const reportViews = @import("view.zig").reportViews;
 const shownOrigin = @import("view.zig").shownOrigin;
 const changes_mod = @import("changes.zig");
-/// The subcommands, with `CANVAS changes` recording what they change.
+/// The subcommands, with `CANVAS changes` recording what they change. The
+/// work for the texts along a path counts against the compute limit.
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!?ztcl.Value {
-    return changes_mod.around(w, it, argv, @import("subcommands.zig").subcommand);
+    // A subcommand can change which item a -clip names (ztk#1257).
+    if (w.alive() and w.data != null) dataOf(w).clip_dirty = true;
+    const r = try changes_mod.around(w, it, argv, @import("subcommands.zig").subcommand);
+    if (w.alive() and w.data != null) try along_mod.charge(w, it);
+    return r;
 }
 const syncViews = @import("view.zig").syncViews;
 const textLayout = @import("extent.zig").textLayout;
@@ -157,19 +165,75 @@ pub const class: widget.Class = .{
 pub const TextCache = struct {
     scale: f32 = 0,
     runs: []shape.Run = &.{},
-    lines: []const []const u8 = &.{},
+    lines: [][]const u8 = &.{},
     /// The byte offset of each line in the text.
     starts: []usize = &.{},
     width: f64 = 0,
+    /// The ascent and the height of each line. In a text with spans they
+    /// are those of the first line, and `boxes` has each line.
     ascent: i32 = 0,
     line_h: i32 = 0,
+    /// The lines of the font of the item, from the baseline. A span has
+    /// its own in `looks`.
+    underline: font_mod.Metrics.Line = .{ .y = 1 },
+    strikeout: font_mod.Metrics.Line = .{ .y = 0 },
+    /// The layout at the scale of the paint, when that is not 1. The box
+    /// of an item needs the layout at 1, so a text in a zoomed view or on
+    /// a dense screen has both, and a change of one does not drop the
+    /// other (#2385).
+    device: ?*TextCache = null,
+    /// For a text with spans (`spans.zig`): the place of each line, and
+    /// the color and the underline of each span.
+    boxes: []spans_mod.LineBox = &.{},
+    looks: []spans_mod.Look = &.{},
+
+    /// The top of the line `li`, from the top of the item.
+    pub fn top(c: *const TextCache, li: usize) f64 {
+        if (c.boxes.len > 0) return @floatFromInt(c.boxes[li].top);
+        return @as(f64, @floatFromInt(c.line_h)) * @as(f64, @floatFromInt(li));
+    }
+
+    /// The height of the line `li`.
+    pub fn height(c: *const TextCache, li: usize) f64 {
+        return @floatFromInt(if (c.boxes.len > 0) c.boxes[li].height else c.line_h);
+    }
+
+    /// The base line of the line `li`, from the top of the line.
+    pub fn rise(c: *const TextCache, li: usize) f64 {
+        return @floatFromInt(if (c.boxes.len > 0) c.boxes[li].ascent else c.ascent);
+    }
+
+    /// The base line that the glyphs of `runs[li]` count from: with
+    /// spans, their `y` has the way from it to the base line of the line.
+    pub fn runBase(c: *const TextCache, li: usize) f64 {
+        return @as(f64, @floatFromInt(c.line_h)) * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(c.ascent));
+    }
+
+    /// The height of all lines.
+    pub fn total(c: *const TextCache) f64 {
+        return if (c.lines.len == 0) 0 else c.top(c.lines.len - 1) + c.height(c.lines.len - 1);
+    }
 
     pub fn free(c: *TextCache, gpa: std.mem.Allocator) void {
+        if (c.device) |n| {
+            n.free(gpa);
+            gpa.destroy(n);
+        }
         for (c.runs) |*r| r.deinit(gpa);
         gpa.free(c.runs);
         gpa.free(c.lines);
         gpa.free(c.starts);
+        gpa.free(c.boxes);
+        gpa.free(c.looks);
         c.* = .{};
+    }
+
+    /// Points the lines at TEXT, a copy of the text that they were made
+    /// from.
+    pub fn retext(c: *TextCache, text: []const u8) void {
+        // A layout that failed can have starts and no lines.
+        for (c.lines, 0..) |*l, i| l.* = text[c.starts[i]..][0..l.len];
+        if (c.device) |n| n.retext(text);
     }
 };
 
@@ -216,6 +280,9 @@ pub const Extra = struct {
     /// The allocator of the canvas. It owns the fields above, so that
     /// `pathSegs` needs none from its caller, which often has an arena.
     gpa: std.mem.Allocator,
+    /// The group of a text with `-along` (`along.zig`), from its first
+    /// layout.
+    along: ?*along_mod.Cache = null,
 };
 
 const no_extra: Extra = .{ .gpa = std.mem.Allocator.failing };
@@ -274,6 +341,7 @@ pub const ItemT = struct {
                 c.free(gpa);
                 gpa.destroy(c);
             }
+            if (e.along) |c| gpa.destroy(c);
             gpa.free(e.segs);
             gpa.destroy(e);
         }
@@ -427,12 +495,29 @@ pub const Data = struct {
     /// The boxes of the items, for the paint, `pick`, and `find`
     /// (`spatial.zig`).
     spatial: spatial_mod.State(ItemT) = .{},
+    /// The texts along a path, and their base items (`along.zig`).
+    along: along_mod.State = .{},
     /// The named paints of `CANVAS paint` (`paints.zig`), by name. The
     /// map owns each name and each paint.
     paints: std.StringArrayHashMapUnmanaged(*paints_mod.Paint) = .empty,
+    /// The artboards, which draw under the items (`artboard.zig`).
+    artboards: @import("artboard.zig").Set = .{},
+    /// The guides, which are targets of `snap` (`guide.zig`).
+    guides: guide.Set = .{},
     /// Counts up at each change of a paint, so the cached paint of a shape
     /// with paint layers is made again.
     paint_epoch: u32 = 0,
+    /// The items that a -clip of another item names (ztk#1257): they do
+    /// not draw. `clip_dirty` asks the next paint to find them again.
+    clip_targets: std.AutoHashMapUnmanaged(*ItemT, void) = .empty,
+    clip_dirty: bool = true,
+    /// True when an item had a -clip at the last paint: then a change of
+    /// tags can change the picture.
+    clip_named: bool = false,
+    /// The cut of each item with a -clip, from the last paint, and the
+    /// clock of the paints, which tells the cut used longest ago.
+    kept_cuts: std.AutoHashMapUnmanaged(*ItemT, @import("clipcut.zig").Kept) = .empty,
+    cut_clock: u64 = 0,
     next_id: u32 = 1,
     bindings: bind.Table,
     /// The tag expressions that `bind` has a binding for, in the order of
@@ -563,7 +648,7 @@ fn isLoose(item: *const ItemT) bool {
 /// node, and it paints with new glyphs at rest: a pinch rasterizes no
 /// glyph at each frame (ztk#2385).
 fn keepsSize(item: *const ItemT) bool {
-    return isLoose(item) and !(item.type == .text and item.style.attr.angle == 0);
+    return isLoose(item) and !(item.type == .text and (item.style.attr.angle == 0 or along_mod.on(item)));
 }
 
 /// Notes a change of the zoom: the retained paint draws scaled until the
@@ -618,13 +703,20 @@ pub fn deinit(w: *Widget) void {
         it.free(gpa);
     }
     d.order.deinit(gpa);
+    d.clip_targets.deinit(gpa);
+    var kc = d.kept_cuts.valueIterator();
+    while (kc.next()) |k| k.deinit(gpa);
+    d.kept_cuts.deinit(gpa);
     d.store.deinit(gpa);
     d.coords.deinit(gpa);
+    d.artboards.deinit(gpa);
+    d.guides.deinit(gpa);
     d.arc_chords.deinit(gpa);
     d.styles.deinit(gpa);
     d.tagsets.deinit(gpa);
     d.tag_index.deinit(gpa);
     d.spatial.deinit(gpa);
+    d.along.deinit(gpa);
     for (d.paints.keys(), d.paints.values()) |k, v| {
         v.deinit(gpa);
         gpa.destroy(v);
@@ -881,14 +973,13 @@ pub fn textLines(w: *Widget, item: *ItemT) !struct { lines: []TextLine } {
     const tc = try textLayout(w, item, 1);
     _ = itemBox(w, item);
     const e = item.ex().extent;
-    const lh: f64 = @floatFromInt(tc.line_h);
     const out = try w.app.it.alloc().alloc(TextLine, tc.runs.len);
     for (tc.runs, 0..) |run, li| {
         out[li] = .{
             .text = tc.lines[li],
             .x = e[0] + lineShift(item, tc, li),
-            .width = @as(f64, @floatFromInt(run.width)) / tc.scale,
-            .baseline = e[1] + lh * @as(f64, @floatFromInt(li)) + @as(f64, @floatFromInt(tc.ascent)),
+            .width = @as(f64, @floatFromInt(run.width)),
+            .baseline = e[1] + tc.top(li) + tc.rise(li),
         };
     }
     return .{ .lines = out };
@@ -925,11 +1016,18 @@ fn paintScreen(w: *Widget, b: *scene.Builder, fg: geom.Color, clip: [4]f32) !voi
     if (!layers_mod.anyScreen(w)) return;
     const d = dataOf(w);
     var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = @floatFromInt(b.off.x), .oy = @floatFromInt(b.off.y), .s = b.scale, .clip = clip }, .fg = fg, .gpa = w.app.gpa };
+    // The guides draw at the bottom of their layer.
+    var guides = guide.paintLayer(w);
     var oi = d.order.iterator();
     while (oi.next()) |item| {
         if (!layers_mod.onScreen(w, item) or effState(w, item) == .hidden) continue;
+        if (guides) |id| if (layers_mod.rankOf(w, item.pos.layer) >= layers_mod.rankOf(w, id)) {
+            try guide.draw(w, &pt);
+            guides = null;
+        };
         try pt.item(item);
     }
+    if (guides != null) try guide.draw(w, &pt);
 }
 
 fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
@@ -988,18 +1086,18 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
             const at_pt: u32 = @intCast(b.scene.mesh_pts.items.len);
             const at_idx: u32 = @intCast(b.scene.mesh_idx.items.len);
             if (k == 1) {
-                try b.scene.quads.appendSlice(app.gpa, ret.quads.items);
+                try b.scene.quads.appendSlice(b.gpa, ret.quads.items);
             } else {
                 // The items that keep their size paint below, at the zoom.
                 var from: u32 = 0;
                 for (ret.loose.items) |r| {
-                    try b.scene.quads.appendSlice(app.gpa, ret.quads.items[from..r[0]]);
+                    try b.scene.quads.appendSlice(b.gpa, ret.quads.items[from..r[0]]);
                     from = r[1];
                 }
-                try b.scene.quads.appendSlice(app.gpa, ret.quads.items[from..]);
+                try b.scene.quads.appendSlice(b.gpa, ret.quads.items[from..]);
             }
-            try b.scene.mesh_pts.appendSlice(app.gpa, ret.pts.items);
-            try b.scene.mesh_idx.ensureUnusedCapacity(app.gpa, ret.idx.items.len);
+            try b.scene.mesh_pts.appendSlice(b.gpa, ret.pts.items);
+            try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, ret.idx.items.len);
             for (b.scene.mesh_idx.addManyAsSliceAssumeCapacity(ret.idx.items.len), ret.idx.items) |*slot, x| slot.* = at_pt + x;
             for (b.scene.quads.items[at_q..]) |*q| {
                 if (q.kind == @backingInt(scene.Kind.mesh)) q.mesh[0] += at_idx;
@@ -1039,8 +1137,11 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const idx_first = b.scene.mesh_idx.items.len;
     if (retain) _ = try b.pushNode(0, 0, world_clip);
     ret.loose.clearRetainingCapacity();
-    b.clip = item_clip;
+    const old_clips = b.setClip(item_clip);
     var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa };
+    for (d.artboards.map.values()) |ab| {
+        if (ab.visible and ab.hasBox()) if (ab.fill) |c| try pt.solidBox(ab.box, c);
+    }
     const fr = app.anim_frame;
     const now = if (fr) |f| f.time_us else 0;
     const can_anim = fr != null and app.paint_override == null and !app.part_end and app.part_move != .blocked and !anim.reduced(app);
@@ -1076,7 +1177,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         }
     }
     if (cands == null) d.spatial.want = in_view * 8 < d.order.count;
-    b.clip = world_clip;
+    b.restoreClips(old_clips);
     if (retain) {
         b.popNode();
         ret.paints +%= 1;
@@ -1145,6 +1246,7 @@ pub fn register(app: *App) !void {
         \\bind Canvas <Shift-MouseWheel> {if {[%W cget -scrollregion] ne ""} {%W xview scroll [expr {-%D / 60.0}] units}}
         \\bind Canvas <TouchpadScroll> {if {[%W cget -scrollregion] ne ""} {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}}
     );
+    _ = try it.eval(@import("viewcmd.zig").bindings);
 }
 
 /// The views that a finger drags (`gesture.zig`): none with no

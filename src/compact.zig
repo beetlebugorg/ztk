@@ -171,6 +171,11 @@ pub fn maybe(app: *App) bool {
     if (used < app.compact_base + app.compact_threshold) return false;
     // After a refusal or a failure, the next check waits for the next step of growth.
     app.compact_base = used;
+    // The flag of the windowing system is ztk's own: off during the
+    // check and the compact, which keeps no trace, and on again after.
+    const wm = @import("wm.zig");
+    wm.unwatchWindowing(app);
+    defer wm.watchWindowing(app) catch {};
     if (!safe(app) or !pinPrecision(it)) return false;
     const script_name = app.gpa.dupe(u8, it.script_name) catch return false;
     defer app.gpa.free(script_name);

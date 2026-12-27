@@ -461,6 +461,45 @@ pub fn nearest(w: *Widget, x: i64, y: i64) Pos {
     return tl.posAt(line, para.starts, tl.charAtX(w, para.lines[k], px, a));
 }
 
+/// A place between two characters, and the side on which the pointer is.
+pub const Gap = struct { pos: Pos, after: bool };
+
+/// The place between two characters that is nearest to a point, as
+/// TextClosestGap of text.tcl: a point on the far half of a character gives
+/// the place after it, with `after`. A point right of the text of a
+/// display line gives the end of that line, where Tk gives the start of the
+/// next line (docs/differences.md). A `drag` takes the last letter of a line
+/// that wraps inside a word: the place after it is the start of the next line.
+pub fn closestGap(w: *Widget, x: i64, y: i64, drag: bool) Gap {
+    const p = nearest(w, x, y);
+    const at: Gap = .{ .pos = p, .after = false };
+    const d = text.data(w);
+    const c = text.content(w);
+    if (y < c.y or p.line >= d.buf.lineCount() or p.ch >= d.buf.lineChars(p.line)) return at;
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const pl = place(w, p, a) orelse return at;
+    const next = d.buf.nextCluster(p);
+    const end = pl.ch + (next.ch -| p.ch);
+    if (next.line != p.line) return at;
+    if (end >= pl.dl.c1 and pl.dl.c1 < pl.dl.n and (!drag or ztcl.ucd.isSpace(d.buf.charAt(p)))) return at;
+    const xoff: i64 = @intFromFloat(@round(d.vx.pos));
+    const px = x - c.x + xoff;
+    // The cursor places before and after the character. The one after it is
+    // at its left in a run from right to left.
+    const x0 = pl.x;
+    const rtl = tl.rtlAt(pl.dl, pl.ch);
+    var x1 = tl.xOf(w, pl.dl, end, a);
+    if (tl.boxOf(w, pl.dl, pl.ch, a)) |bx| if (rtl) {
+        x1 = bx.x;
+    } else if (end == pl.ch + 1) {
+        x1 = bx.x + bx.w;
+    };
+    const far = if (rtl) px < x1 + @divTrunc(x0 - x1, 2) else px - x0 >= @divTrunc(x1 - x0, 2);
+    return if (far) .{ .pos = next, .after = true } else at;
+}
+
 /// True when the character at `p` is in a run from right to left, so
 /// the arrow keys move against the order of the text (ztk#1036).
 pub fn rtlAt(w: *Widget, p: Pos) bool {
@@ -1055,15 +1094,17 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
                     if (pc.emb) |e| {
                         if (e.kind == .image) if (app.images.find(e.image)) |ph| {
                             const r = textembed.box(w, e, dl, pc);
-                            try label.drawImage(b, &w.app.atlas, ph, c.x + r.x - xoff, top + r.y, 1, st.color);
+                            try label.drawImage(b, w.app.atlas, ph, c.x + r.x - xoff, top + r.y, 1, st.color);
                         };
                         continue;
                     }
                     const fg = pc.attrs.fg orelse st.color;
                     const by = base_y - pc.attrs.offset;
                     try paint.textAtFrac(app, b, x, pc.fx, by, s[pc.b0..pc.b1], pc.attrs.font, fg);
-                    if (pc.attrs.underline) try b.box(.{ .x = x, .y = by + 1, .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.underline_fg orelse fg });
-                    if (pc.attrs.overstrike) try b.box(.{ .x = x, .y = by - @divTrunc(pc.ascent * 3, 10), .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.overstrike_fg orelse fg });
+                    if (!pc.attrs.underline and !pc.attrs.overstrike) continue;
+                    const m = paint.fontMetrics(app, pc.attrs.font);
+                    if (pc.attrs.underline) try b.box(.{ .x = x, .y = by + m.underline.y, .w = pc.w, .h = m.underline.h }, .{ .fill = pc.attrs.underline_fg orelse fg });
+                    if (pc.attrs.overstrike) try b.box(.{ .x = x, .y = by + m.strikeout.y, .w = pc.w, .h = m.strikeout.h }, .{ .fill = pc.attrs.overstrike_fg orelse fg });
                 }
             }
             if (spell_on) if (d.spell.?.ranges(spell.language(w), s)) |list| {
@@ -1144,6 +1185,7 @@ pub fn displayEdge(w: *Widget, p: Pos, end: bool) Pos {
 /// the x offset `goal`.
 pub fn moveLines(w: *Widget, p: Pos, n: i32, goal: i32) Pos {
     const d = text.data(w);
+    if (d.buf.lineCount() <= d.buf.first) return d.buf.start();
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -1157,7 +1199,7 @@ pub fn moveLines(w: *Widget, p: Pos, n: i32, goal: i32) Pos {
         if (left < 0) {
             if (k > 0) {
                 k -= 1;
-            } else if (line > 0) {
+            } else if (line > d.buf.first) {
                 line = tl.headOf(w, line - 1);
                 para = layoutLine(w, line, a) catch return p;
                 k = @as(i64, @intCast(para.lines.len)) - 1;
@@ -1186,10 +1228,4 @@ pub fn moveLines(w: *Widget, p: Pos, n: i32, goal: i32) Pos {
     // The end of a wrapped display line is before its last character.
     if (@as(usize, @intCast(k)) + 1 < para.lines.len and ch >= dl.c1 and dl.c1 > dl.c0) ch = dl.c1 - 1;
     return tl.posAt(line, para.starts, ch);
-}
-
-/// The count of display lines that fill the window.
-pub fn pageLines(w: *Widget) i32 {
-    const c = text.content(w);
-    return @max(@divTrunc(c.h, text.lineH(w)) - 1, 1);
 }

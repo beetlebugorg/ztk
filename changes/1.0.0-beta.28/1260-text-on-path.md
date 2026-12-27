@@ -1,0 +1,2 @@
+<!-- area: Canvas -->
+- **Canvas text along a path** (ztk#1260): a text item with `-along TAGORID` follows a path, a line, a polygon, an arc, an oval, or a rectangle, and moves with it. `-alongoffset` sets the place on the path as a distance or in percent, `-alongalign none` keeps the glyphs upright, and `-alongnormal` moves the text off the path. `bbox`, `find`, `index`, the selection, `-spans`, `move`, the history, `path fromtext`, and the exports to SVG, PDF, and PostScript follow the glyphs.

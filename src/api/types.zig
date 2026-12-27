@@ -254,6 +254,35 @@ pub const CanvasSnap = struct {
     unlocked: ?bool = null,
     box: ?[]const u8 = null,
 };
+/// An artboard of a canvas (`artboard create` and `configure`): its name,
+/// and its box as "X0 Y0 X1 Y1", or a paper size such as "A4" or "W H" at
+/// the origin "X Y". The orientation is
+/// "portrait", "landscape", or "" to keep a size as given.
+pub const CanvasArtboard = struct {
+    name: []const u8,
+    box: ?[]const u8 = null,
+    size: ?[]const u8 = null,
+    origin: ?[]const u8 = null,
+    orientation: ?[]const u8 = null,
+    fill: ?[]const u8 = null,
+    visible: ?bool = null,
+};
+/// A guide of a canvas (`guide create`): at an x, at a y, or at an angle in
+/// degrees counterclockwise through the point "X Y".
+pub const CanvasGuide = struct {
+    x: ?f64 = null,
+    y: ?f64 = null,
+    angle: ?f64 = null,
+    through: ?[]const u8 = null,
+};
+/// The new place of a guide of a canvas (`guide configure`).
+pub const CanvasSetGuide = struct {
+    name: []const u8,
+    x: ?f64 = null,
+    y: ?f64 = null,
+    angle: ?f64 = null,
+    through: ?[]const u8 = null,
+};
 /// A picture of the drawing API drawn into a photo (`ztk::draw render`).
 pub const DrawRender = struct { name: []const u8, photo: []const u8, width: i32, height: i32, scale: ?i32 = null };
 /// A picture of the drawing API and the size of its page.
@@ -338,6 +367,9 @@ pub const WasmRun = struct { file: []const u8, in: ?[]const u8 = null, compute: 
 pub const WasmId = struct { id: []const u8, in: ?[]const u8 = null };
 /// A name of a setting, such as a theme, a scheme, or a style class.
 pub const Name = struct { name: []const u8 };
+/// A CSS property, such as "background-color", or a variable, such as
+/// "--accent" (`ztk::style get`).
+pub const Property = struct { property: []const u8 };
 /// An option of a style of ttk and its value, such as "TButton",
 /// "-foreground", and "red" (`ttk::style configure`).
 pub const TtkConfigure = struct { style: []const u8, option: []const u8, value: []const u8 };
@@ -509,6 +541,9 @@ pub const Scaling = struct { factor: f64 };
 
 /// A time in milliseconds (`ztk::clock set`).
 pub const Ms = struct { ms: i64 };
+/// The format of the file of `ztk::snapshot -format`.
+pub const SnapshotFormat = enum { png, webp, pdf };
+pub const SnapshotAs = struct { format: SnapshotFormat };
 /// A count, as the badge of `ztk::taskbar badge`.
 pub const Count = struct { count: i64 };
 /// The options of `ztk::lamplight`, the light that follows the focus.
@@ -1090,6 +1125,10 @@ pub const ItemTag = struct { item: []const u8, tagname: []const u8 };
 pub const ItemIndex = struct { item: []const u8, index: []const u8 };
 /// Text to put at an index of an item.
 pub const ItemInsert = struct { item: []const u8, index: []const u8, text: []const u8 };
+/// An item, and the largest distance of a line from its curve.
+pub const ItemTolerance = struct { item: []const u8, tolerance: f64 };
+/// An item, and a fraction of its length, from 0 to 1.
+pub const ItemFraction = struct { item: []const u8, fraction: f64 };
 /// An item and a point of the canvas.
 pub const ItemPoint = struct { item: []const u8, x: f64, y: f64 };
 /// An item, an index of its coordinates, and a new point there.

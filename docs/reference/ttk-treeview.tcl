@@ -690,7 +690,7 @@ command ttk::treeview {
         tcl 9.1
         synopsis {PATHNAME cellfocus ?CELL?}
         summary {Gives or sets the focus cell.}
-        description {With no CELL, gives the focus cell, or an empty string. With CELL, sets the focus item and the focus cell, and an empty string clears them. A change sends `<<TreeviewFocus>>` with the cell as its data. `focus` clears the focus cell.}
+        description {With no CELL, gives the focus cell, or an empty string. With CELL, sets the focus cell, and an empty string clears it. While a cell has the focus, `focus` gives an empty string. A change sends `<<TreeviewFocus>>` with the cell as its data. `focus` clears the focus cell.}
         returns {A cell, or an empty string.}
         see {{ttk::treeview focus} {ttk::treeview cellselection}}
         example {
@@ -698,7 +698,7 @@ command ttk::treeview {
             .ttvcf9 insert {} end -id a
             .ttvcf9 cellfocus {a #1}
             list [.ttvcf9 cellfocus] [.ttvcf9 focus]
-        } {{a x} a}
+        } {{a x} {}}
         error {ttk::treeview .ttvcf10; .ttvcf10 insert {} end -id a; .ttvcf10 detach a; .ttvcf10 cellfocus {a #0}} {detached item} NONE
     }
     subcommand search {

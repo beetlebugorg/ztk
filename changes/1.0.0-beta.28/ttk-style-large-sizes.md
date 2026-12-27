@@ -1,0 +1,1 @@
+- **`ttk::style` cuts large sizes to the range of pixels**. A `-font`, `-borderwidth`, or `-padding` of a style and the `-padding`, `-width`, and `-height` of an image element stopped the program at sizes near 2,000,000,000.

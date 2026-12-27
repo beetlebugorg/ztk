@@ -1,0 +1,1 @@
+- **`tk appname NAME` changes the title of the main window** (#2559), until the program sets a title with `wm title`.

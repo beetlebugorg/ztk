@@ -229,10 +229,17 @@ const Pop = struct {
     /// The margin of the surface around the window geometry, and the margin of the parent.
     margin: geom.Insets,
     parent_margin: geom.Insets,
+    /// The popup that this one opened from. A popup of a toplevel has none.
+    parent: ?*Pop = null,
+    /// True with the grab of the seat. The popup of a popup may ask for a
+    /// grab only when its parent has it.
+    grabbed: bool = false,
     configured: bool = false,
     frame_cb: u32 = 0,
     bufs: [3]?*Buf = .{ null, null, null },
     atlas: Atlas,
+    /// The title of a toplevel, for the screen readers.
+    title: atspi.Title = .{},
 };
 
 /// An offer of data from another client: its MIME type of text, if any.
@@ -364,8 +371,7 @@ pub const Wayland = struct {
     access_hook: ?plat.AccessTree = null,
     a11y_watch: bool = false,
     /// The title of the main window, for the screen readers.
-    title: [255]u8 = undefined,
-    title_len: usize = 0,
+    title: atspi.Title = .{},
     /// True while a surface of the app has the keyboard.
     has_keyboard: bool = false,
     /// The tray icons (StatusNotifierItem), after the first `trayCreate`.
@@ -538,11 +544,7 @@ pub const Wayland = struct {
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*Wayland {
         const conn = wire.Conn.connect(gpa, opts.runtime_dir, opts.display) catch return error.NoWaylandDisplay;
-        const w = gpa.create(Wayland) catch |e| {
-            conn.deinit();
-            return e;
-        };
-        w.* = .{ .gpa = gpa, .conn = conn, .opts = opts, .atlas = Atlas.init(gpa), .dmabuf_formats = .init(gpa) };
+        const w = try make(gpa, conn, opts);
         errdefer w.deinit();
         w.registry = try w.new(I.registry, .main, 0);
         try w.conn.send(1, 1, .{w.registry});
@@ -550,6 +552,19 @@ pub const Wayland = struct {
         if (w.compositor == 0 or w.wm_base == 0 or w.shm == 0) return error.MissingGlobals;
         try w.roundtrip();
         try w.startGpu();
+        return w;
+    }
+
+    /// The backend on an open connection, with the pipe that wakes the UI
+    /// thread. The pipe does not wait for a pointer: `vWake` of another
+    /// thread needs it on a machine with a touch screen alone too.
+    fn make(gpa: std.mem.Allocator, conn: *wire.Conn, opts: Options) !*Wayland {
+        const w = gpa.create(Wayland) catch |e| {
+            conn.deinit();
+            return e;
+        };
+        w.* = .{ .gpa = gpa, .conn = conn, .opts = opts, .atlas = Atlas.init(gpa), .dmabuf_formats = .init(gpa) };
+        w.wake_ui = makePipe();
         return w;
     }
 
@@ -661,6 +676,7 @@ pub const Wayland = struct {
         .attention = vAttention,
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
+        .accessChanged = vAccessChanged,
         .announce = vAnnounce,
         .hotkeyAdd = vHotkeyAdd,
         .hotkeyRemove = vHotkeyRemove,
@@ -701,7 +717,7 @@ pub const Wayland = struct {
         return @ptrCast(@alignCast(ptr));
     }
 
-    fn push(w: *Wayland, e: Event) void {
+    pub fn push(w: *Wayland, e: Event) void {
         w.lock.lock();
         w.events.append(w.gpa, e) catch {};
         w.lock.unlock();
@@ -749,7 +765,8 @@ pub const Wayland = struct {
             _ = try w.readWait(100);
             if (!told and nowUs() - start >= 5_000_000) {
                 told = true;
-                std.debug.print("ztk: waits for the Wayland compositor, which does not answer\n", .{});
+                // The test of this waits 5.5 s on purpose, and a test writes nothing.
+                if (!@import("builtin").is_test) std.debug.print("ztk: waits for the Wayland compositor, which does not answer\n", .{});
             }
         }
     }
@@ -761,7 +778,7 @@ pub const Wayland = struct {
             .{ .fd = w.conn.fd, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = w.wake_ui[0], .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = -1, .events = linux.POLL.IN, .revents = 0 },
-            .{ .fd = if (w.a11y) |b| b.conn.fd else -1, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = if (w.a11y) |b| b.pollFd() else -1, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = -1, .events = linux.POLL.IN, .revents = 0 },
         };
         // The session bus, when the backend reads its SettingChanged signals.
@@ -778,7 +795,15 @@ pub const Wayland = struct {
         if (@as(isize, @bitCast(r)) <= 0) return false;
         drainFd(w.wake_ui[0]);
         if (pfd[2].fd >= 0 and pfd[2].revents != 0) w.onBus();
-        if (pfd[3].fd >= 0 and pfd[3].revents != 0) if (w.a11y) |b| b.onReadable();
+        if (pfd[3].fd >= 0 and pfd[3].revents != 0) if (w.a11y) |b| {
+            // The press of a screen reader has no serial of an input. A menu
+            // that it posts asks for no grab: with the serial of an old key,
+            // the compositor closes the menu at once. So a click into another
+            // program does not close the menu, and that is on purpose.
+            const serial = @atomicRmw(u32, &w.press_serial, .Xchg, 0, .acq_rel);
+            defer _ = @cmpxchgStrong(u32, &w.press_serial, 0, serial, .acq_rel, .acquire);
+            b.onReadable();
+        };
         if (pfd[4].fd >= 0 and pfd[4].revents != 0) w.onShortcuts(true);
         if (pfd[0].revents & (linux.POLL.IN | linux.POLL.HUP | linux.POLL.ERR) == 0) return false;
         const got = try w.conn.read();
@@ -840,8 +865,7 @@ pub const Wayland = struct {
     /// stay on the queue of the UI thread.
     fn startInput(w: *Wayland) void {
         if (w.opts.no_input_thread) return;
-        w.wake_ui = makePipe();
-        w.wake_input = makePipe();
+        if (w.wake_input[0] < 0) w.wake_input = makePipe();
         if (w.wake_ui[0] < 0 or w.wake_input[0] < 0) return;
         w.conn.setQueue(w.pointer, .input);
         if (w.pinch != 0) w.conn.setQueue(w.pinch, .input);
@@ -1248,6 +1272,7 @@ pub const Wayland = struct {
     fn vDestroyWindow(ptr: *anyopaque, win: *Window) void {
         const w = self(ptr);
         if (popOf(win)) |p| return w.destroyPopup(p);
+        if (w.a11y) |b| b.closed(win);
         w.lock.lock();
         if (w.window == win) w.window = null;
         w.lock.unlock();
@@ -1292,10 +1317,8 @@ pub const Wayland = struct {
         while (end > 0 and end < title.len and title[end] & 0xc0 == 0x80) end -= 1;
         const top = if (popOf(win)) |p| (if (p.top) p.popup else return) else w.toplevel;
         w.req(top, 2, .{wire.Str{ .s = title[0..end] }});
-        if (top == w.toplevel) {
-            @memcpy(w.title[0..end], title[0..end]);
-            w.title_len = end;
-        }
+        (if (popOf(win)) |p| &p.title else &w.title).set(title[0..end]);
+        if (w.a11y) |b| b.changed(win);
         w.flush();
     }
 
@@ -1357,6 +1380,13 @@ pub const Wayland = struct {
     fn vRequestSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
         const w = self(ptr);
         if (win.size.w == size.w and win.size.h == size.h) return;
+        // The compositor sets the size of a maximized or full screen window,
+        // and Weston ends a client that commits another one. The size is for
+        // the window after that state.
+        if (popOf(win) == null and (w.maximized or w.fullscreen_now)) {
+            w.normal_size = size;
+            return;
+        }
         win.size = size;
         if (popOf(win)) |p| {
             const m = p.margin;
@@ -1489,12 +1519,6 @@ pub const Wayland = struct {
         return s;
     }
 
-    test "wayland: the first size inside the bounds" {
-        const t = std.testing;
-        try t.expectEqual(geom.Size{ .w = 800, .h = 600 }, clampBounds(.{ .w = 1000, .h = 600 }, .{ .w = 800, .h = 700 }));
-        try t.expectEqual(geom.Size{ .w = 1000, .h = 600 }, clampBounds(.{ .w = 1000, .h = 600 }, .{}));
-    }
-
     fn vRequestFrame(ptr: *anyopaque, win: *Window) void {
         const w = self(ptr);
         if (popOf(win)) |p| {
@@ -1527,6 +1551,9 @@ pub const Wayland = struct {
             const left = @max(w.repeat_at_us - nowUs(), 0);
             limit = if (limit) |l| @min(l, left) else left;
         }
+        if (w.a11y) |b| if (b.leftUs()) |left| {
+            limit = if (limit) |l| @min(l, left) else left;
+        };
         w.flush();
         const ms: i32 = if (limit) |l| @intCast(@min(@divFloor(l +| 999, 1000), std.math.maxInt(i32))) else -1;
         _ = w.readWait(ms) catch w.lost();
@@ -1547,9 +1574,11 @@ pub const Wayland = struct {
         // A read that does not block gets events that wait on the socket.
         _ = w.readWait(0) catch w.lost();
         w.dispatchMain();
+        if (w.a11y) |b| b.update();
         w.runRepeat();
         w.lock.lock();
         defer w.lock.unlock();
+        if (w.a11y) |b| b.sawEvents(w.events.items);
         try out.appendSlice(gpa, w.events.items);
         w.events.clearRetainingCapacity();
     }
@@ -1945,7 +1974,7 @@ pub const Wayland = struct {
                 const win = w.topOfSurface(a.uint()) orelse return;
                 w.key_win = if (win == w.window) null else win;
                 w.push(.{ .focus = .{ .window = win, .focused = true } });
-                if (win == w.window) if (w.a11y) |b| b.activate(win, true);
+                if (w.a11y) |b| b.activate(win, true);
             },
             2 => {
                 w.repeat_key = null;
@@ -1956,7 +1985,7 @@ pub const Wayland = struct {
                 _ = a.uint();
                 const win = w.topOfSurface(a.uint()) orelse return;
                 w.push(.{ .focus = .{ .window = win, .focused = false } });
-                if (win == w.window) if (w.a11y) |b| b.activate(win, false);
+                if (w.a11y) |b| b.activate(win, false);
             },
             3 => {
                 const serial = a.uint();
@@ -2770,7 +2799,7 @@ pub const Wayland = struct {
                 return;
             }
         }
-        if (w.tray) |*t| w.onTray(bus, t);
+        if (w.tray) |*t| t.give(bus, w.window, w);
         // A screen reader that starts turns the bridge on.
         var j: usize = 0;
         while (j < bus.pending.items.len) {
@@ -2856,6 +2885,10 @@ pub const Wayland = struct {
         if (w.a11y) |b| b.focus(win, id);
     }
 
+    fn vAccessChanged(ptr: *anyopaque, win: *Window) void {
+        if (self(ptr).a11y) |b| b.changed(win);
+    }
+
     fn vAnnounce(ptr: *anyopaque, win: *Window, text: []const u8, politeness: plat.Politeness) void {
         const w = self(ptr);
         if (w.a11y) |b| b.announce(win, text, politeness);
@@ -2882,19 +2915,21 @@ pub const Wayland = struct {
         };
     }
 
-    fn a11yTitle(ctx: *anyopaque, _: *Window) []const u8 {
+    fn a11yTitle(ctx: *anyopaque, win: *Window) []const u8 {
         const w: *Wayland = @ptrCast(@alignCast(ctx));
-        return w.title[0..w.title_len];
+        return (if (popOf(win)) |p| &p.title else &w.title).text();
     }
 
     fn a11yActive(ctx: *anyopaque) ?*Window {
         const w: *Wayland = @ptrCast(@alignCast(ctx));
-        return if (w.has_keyboard) w.window else null;
+        return if (w.has_keyboard) w.key_win orelse w.window else null;
     }
 
     fn a11yWindows(ctx: *anyopaque, out: *std.ArrayListUnmanaged(*Window), gpa: std.mem.Allocator) void {
         const w: *Wayland = @ptrCast(@alignCast(ctx));
         if (w.window) |win| out.append(gpa, win) catch {};
+        // A popup is a part of its toplevel, whose tree has the menu.
+        for (w.pops.items) |p| if (p.top) out.append(gpa, p.win) catch {};
     }
 
     // ---- Tray icons ----
@@ -2941,31 +2976,6 @@ pub const Wayland = struct {
         const w = self(ptr);
         const bus = w.bus orelse return;
         if (w.tray) |*t| t.drop(bus, id);
-    }
-
-    /// After a read of the bus: registers the icons with a new watcher,
-    /// and gives the actions of the host as `tray` events.
-    fn onTray(w: *Wayland, bus: *dbus.Conn, t: *sni.Tray) void {
-        var k: usize = 0;
-        while (k < bus.pending.items.len) {
-            const m = bus.pending.items[k];
-            if (!std.mem.eql(u8, m.member, "NameOwnerChanged")) {
-                k += 1;
-                continue;
-            }
-            _ = bus.pending.orderedRemove(k);
-            defer m.deinit(w.gpa);
-            if (sni.watcherCame(&m)) t.registerAll(bus);
-        }
-        const win = w.window orelse {
-            t.actions.clearRetainingCapacity();
-            t.menus.actions.clearRetainingCapacity();
-            return;
-        };
-        for (t.actions.items) |a| w.push(.{ .tray = .{ .window = win, .id = a.id, .action = a.action } });
-        t.actions.clearRetainingCapacity();
-        for (t.menus.actions.items) |a| w.push(.{ .menu = .{ .window = win, .menu = a.menu, .entry = a.entry, .action = a.action } });
-        t.menus.actions.clearRetainingCapacity();
     }
 
     /// The color scheme, the accent color, the contrast, and the size of
@@ -3336,19 +3346,10 @@ pub const Wayland = struct {
         }
     }
 
-    fn sceneHash(scene: *const Scene, atlas: *const Atlas) u64 {
-        var h = std.hash.Wyhash.init(0);
-        h.update(std.mem.sliceAsBytes(scene.quads.items));
-        h.update(std.mem.sliceAsBytes(scene.nodes.items));
-        h.update(std.mem.asBytes(&scene.clear));
-        h.update(std.mem.asBytes(&[4]u32{ scene.width, scene.height, atlas.generation, atlas.images.generation }));
-        return h.final();
-    }
-
     /// Draws one frame with Vulkan into a dma-buf and commits it. A scene
     /// that equals the last one commits no buffer.
     fn drawGpu(w: *Wayland, v: *vulkan.Vulkan, win: *Window, scene: *const Scene) !void {
-        const h = sceneHash(scene, &w.atlas);
+        const h = renderer.frameHash(scene, &w.atlas);
         if (h == w.scene_hash and w.ack_serial == 0) return;
         const b = try w.gpuBufferFor(v, scene.width, scene.height);
         v.setTarget(b.target);
@@ -3378,6 +3379,59 @@ pub const Wayland = struct {
             if (v == id) return p;
         }
         return null;
+    }
+
+    /// How far to move a popup, so that its box is in the window. weston
+    /// does not flip or slide a popup, whatever the positioner asks for. A
+    /// client does not know its place on the screen, but a window that fills
+    /// the screen has the same edges, so ztk does it there. `box` is the
+    /// place that `side` gives, and `flipped` the one at the other side of
+    /// the anchor, both in the window.
+    fn keepInside(side: plat.Popup.Side, box: geom.Rect, flipped: geom.Point, area: geom.Size) geom.Point {
+        var at: geom.Point = .{ .x = box.x, .y = box.y };
+        switch (side) {
+            .right, .left => if ((box.x < 0 or box.x + box.w > area.w) and flipped.x >= 0 and flipped.x + box.w <= area.w) {
+                at.x = flipped.x;
+            },
+            .below, .above => if ((box.y < 0 or box.y + box.h > area.h) and flipped.y >= 0 and flipped.y + box.h <= area.h) {
+                at.y = flipped.y;
+            },
+        }
+        at.x = @max(@min(at.x, area.w - box.w), 0);
+        at.y = @max(@min(at.y, area.h - box.h), 0);
+        return .{ .x = at.x - box.x, .y = at.y - box.y };
+    }
+
+    /// `keepInside` for a popup of the box `bw` by `bh`, or no move when
+    /// its toplevel does not fill the screen.
+    fn insideMove(w: *Wayland, opt: plat.Popup, bw: i32, bh: i32) geom.Point {
+        var area: geom.Size = if (w.window) |x| x.size else return .{};
+        var big = w.maximized or w.fullscreen_now;
+        // The place of the parent surface in its toplevel.
+        var o: geom.Point = .{};
+        var up = popOf(opt.parent);
+        while (up) |p| : (up = p.parent) {
+            if (p.top) {
+                area = p.win.size;
+                big = p.csd.states.maximized or p.csd.states.fullscreen;
+                break;
+            }
+            o.x += p.win.pos.x;
+            o.y += p.win.pos.y;
+        }
+        if (!big) return .{};
+        const a: geom.Rect = .{ .x = o.x + opt.anchor.x, .y = o.y + opt.anchor.y, .w = @max(opt.anchor.w, 1), .h = @max(opt.anchor.h, 1) };
+        const right = a.x + a.w + opt.offset.x;
+        const left = a.x - bw + opt.offset.x;
+        const below = a.y + a.h + opt.offset.y;
+        const above = a.y - bh + opt.offset.y;
+        const x, const y, const fx, const fy = switch (opt.side) {
+            .right => .{ right, a.y + opt.offset.y, left - 2 * opt.offset.x, 0 },
+            .left => .{ left, a.y + opt.offset.y, right - 2 * opt.offset.x, 0 },
+            .below => .{ a.x + opt.offset.x, below, 0, above - 2 * opt.offset.y },
+            .above => .{ a.x + opt.offset.x, above, 0, below - 2 * opt.offset.y },
+        };
+        return keepInside(opt.side, .{ .x = x, .y = y, .w = bw, .h = bh }, .{ .x = fx, .y = fy }, area);
     }
 
     fn createPopup(w: *Wayland, size: geom.Size, opt: plat.Popup) !*Window {
@@ -3412,7 +3466,9 @@ pub const Wayland = struct {
         w.req(pos, 3, .{anchor});
         w.req(pos, 4, .{gravity});
         w.req(pos, 5, .{adjust});
-        w.req(pos, 6, .{ opt.offset.x, opt.offset.y });
+        const move = w.insideMove(opt, bw, bh);
+        const off: geom.Point = .{ .x = opt.offset.x + move.x, .y = opt.offset.y + move.y };
+        w.req(pos, 6, .{ off.x, off.y });
         const surface = try w.new(I.surface, .main, 0);
         w.req(w.compositor, 0, .{surface});
         const xs = try w.new(I.xdg_surface, .main, 0);
@@ -3420,16 +3476,19 @@ pub const Wayland = struct {
         const xp = try w.new(I.popup, .main, 0);
         w.req(xs, 2, .{ xp, parent_xdg, pos });
         w.destroy(pos, 0);
-        p.* = .{ .owner = w, .win = win, .surface = surface, .xdg_surface = xs, .popup = xp, .margin = m, .parent_margin = pm, .atlas = Atlas.init(w.gpa) };
+        p.* = .{ .owner = w, .win = win, .surface = surface, .xdg_surface = xs, .popup = xp, .margin = m, .parent_margin = pm, .parent = popOf(opt.parent), .atlas = Atlas.init(w.gpa) };
         // The place before the configure: the box below or right of the anchor.
         win.pos = switch (opt.side) {
-            .below, .left => .{ .x = a.x + opt.offset.x - m.left, .y = a.y + a.h + opt.offset.y - m.top },
-            .right, .above => .{ .x = a.x + a.w + opt.offset.x - m.left, .y = a.y + opt.offset.y - m.top },
+            .below, .left => .{ .x = a.x + off.x - m.left, .y = a.y + a.h + off.y - m.top },
+            .right, .above => .{ .x = a.x + a.w + off.x - m.left, .y = a.y + off.y - m.top },
         };
         win.impl = p;
         w.req(xs, 3, .{ m.left, m.top, bw, bh });
         const serial = @atomicLoad(u32, &w.press_serial, .acquire);
-        if (opt.grab and serial != 0 and w.seat != 0) w.req(xp, 1, .{ w.seat, serial });
+        if (opt.grab and serial != 0 and w.seat != 0 and (p.parent == null or p.parent.?.grabbed)) {
+            w.req(xp, 1, .{ w.seat, serial });
+            p.grabbed = true;
+        }
         if (w.viewporter != 0) {
             p.viewport = try w.new(I.viewport, .main, 0);
             w.req(w.viewporter, 1, .{ p.viewport, surface });
@@ -3484,6 +3543,7 @@ pub const Wayland = struct {
         p.* = .{ .owner = w, .win = win, .surface = surface, .xdg_surface = xs, .popup = xt, .top = true, .margin = .{}, .parent_margin = .{}, .atlas = Atlas.init(w.gpa) };
         win.impl = p;
         w.req(xt, 2, .{wire.Str{ .s = if (opts.title.len > 0) opts.title else "ztk" }});
+        p.title.set(if (opts.title.len > 0) opts.title else "ztk");
         p.csd.deco = try w.askDecorations(xt);
         if (w.viewporter != 0) {
             p.viewport = try w.new(I.viewport, .main, 0);
@@ -3517,7 +3577,24 @@ pub const Wayland = struct {
         w.flush();
     }
 
+    /// Drops the events of a window that goes. The end of a finger stays,
+    /// as a cancel in the main window: its gesture is still open.
+    fn dropEvents(w: *Wayland, list: *std.ArrayListUnmanaged(Event), win: *Window) void {
+        var i: usize = 0;
+        while (i < list.items.len) {
+            const ev = &list.items[i];
+            if (ev.window() != win) {
+                i += 1;
+            } else if (ev.* == .touch and (ev.touch.phase == .ended or ev.touch.phase == .cancelled) and w.window != null) {
+                ev.touch.window = w.window.?;
+                ev.touch.phase = .cancelled;
+                i += 1;
+            } else _ = list.orderedRemove(i);
+        }
+    }
+
     fn destroyPopup(w: *Wayland, p: *Pop) void {
+        if (p.top) if (w.a11y) |b| b.closed(p.win);
         w.lock.lock();
         for (w.pops.items, 0..) |x, i| if (x == p) {
             _ = w.pops.orderedRemove(i);
@@ -3525,18 +3602,18 @@ pub const Wayland = struct {
         };
         if (w.ptr_win == p.win) w.ptr_win = null;
         if (w.key_win == p.win) w.key_win = null;
-        for (&w.fingers) |*f| if (f.win == p.win) {
-            f.win = null;
-        };
-        var j: usize = 0;
-        while (j < w.touch_frame.items.len) {
-            if (w.touch_frame.items[j].window() == p.win) _ = w.touch_frame.orderedRemove(j) else j += 1;
-        }
         // The queued events of the popup go away with it.
-        var i: usize = 0;
-        while (i < w.events.items.len) {
-            if (w.events.items[i].window() == p.win) _ = w.events.orderedRemove(i) else i += 1;
-        }
+        w.dropEvents(&w.touch_frame, p.win);
+        w.dropEvents(&w.events, p.win);
+        // A finger on the popup gives no more events here. Its gesture ends
+        // in the main window, or the next finger would do nothing.
+        for (&w.fingers) |*f| if (f.id != null and f.win == p.win) {
+            f.win = w.window;
+            w.queueFinger(f, .cancelled, timeMs());
+            if (w.lead == f.id) w.lead = null;
+            f.* = .{};
+            w.flushFrame();
+        };
         w.lock.unlock();
         w.freePopup(p);
     }
@@ -3603,6 +3680,21 @@ test {
     _ = xkb;
     _ = decor;
     _ = dmabuf_mod;
+}
+
+test "wayland: a popup at an edge flips to the other side, or slides into the window" {
+    const t = std.testing;
+    const area: geom.Size = .{ .w = 720, .h = 1280 };
+    const move = Wayland.keepInside;
+    // With room, nothing moves.
+    try t.expectEqual(geom.Point{}, move(.right, .{ .x = 500, .y = 100, .w = 200, .h = 90 }, .{ .x = 90, .y = 0 }, area));
+    // A submenu goes to the left of its menu, and one with no room there slides.
+    try t.expectEqual(geom.Point{ .x = -410 }, move(.right, .{ .x = 600, .y = 100, .w = 200, .h = 90 }, .{ .x = 190, .y = 0 }, area));
+    try t.expectEqual(geom.Point{ .x = -80 }, move(.right, .{ .x = 600, .y = 100, .w = 200, .h = 90 }, .{ .x = -20, .y = 0 }, area));
+    // A menu goes above its point, and slides at the side.
+    try t.expectEqual(geom.Point{ .x = -80, .y = -91 }, move(.below, .{ .x = 600, .y = 1201, .w = 200, .h = 90 }, .{ .x = 0, .y = 1110 }, area));
+    // A menu that is larger than the window shows its start.
+    try t.expectEqual(geom.Point{ .x = -5, .y = -5 }, move(.below, .{ .x = 5, .y = 5, .w = 900, .h = 1300 }, .{ .x = 0, .y = -1300 }, area));
 }
 
 test "wayland: a uri-list gives the paths of its file URIs" {
@@ -3755,6 +3847,29 @@ test "wayland: a failed import of the probe is no protocol error, and a created 
     try std.testing.expect(try w.probeImport(ok, 16, 16));
     try std.testing.expect(!conn.failed);
     try std.testing.expectEqual(@as(u32, 0), w.probe_buffer);
+}
+
+test "wayland: another thread ends the wait on a machine with no pointer" {
+    const gpa = std.testing.allocator;
+    var fds: [2]i32 = undefined;
+    if (@as(isize, @bitCast(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds))) != 0) return error.SkipZigTest;
+    defer _ = linux.close(fds[1]);
+    const conn = try wire.Conn.fromFd(gpa, fds[0]);
+    const w = try Wayland.make(gpa, conn, .{});
+    defer {
+        for (w.wake_ui) |fd| _ = linux.close(fd);
+        w.atlas.deinit();
+        w.dmabuf_formats.deinit();
+        conn.deinit();
+        gpa.destroy(w);
+    }
+    // No seat came, so there is no input thread.
+    try std.testing.expect(w.input_thread == null);
+    const th = try std.Thread.spawn(.{}, Wayland.vWake, .{@as(*anyopaque, w)});
+    defer th.join();
+    const start = Wayland.nowUs();
+    try std.testing.expect(!try w.readWait(5000));
+    try std.testing.expect(Wayland.nowUs() - start < 4_000_000);
 }
 
 test "wayland: the events of a pinch give its steps and its scale (ztk#2422)" {
@@ -3975,4 +4090,10 @@ test "wayland: a compositor that answers after more than 5 s keeps its client, a
     try p.w.roundtrip();
     _ = linux.shutdown(p.server, linux.SHUT.RDWR);
     try t.expect(std.meta.isError(p.w.roundtrip()));
+}
+
+test "wayland: the first size inside the bounds" {
+    const t = std.testing;
+    try t.expectEqual(geom.Size{ .w = 800, .h = 600 }, Wayland.clampBounds(.{ .w = 1000, .h = 600 }, .{ .w = 800, .h = 700 }));
+    try t.expectEqual(geom.Size{ .w = 1000, .h = 600 }, Wayland.clampBounds(.{ .w = 1000, .h = 600 }, .{}));
 }

@@ -12,7 +12,7 @@ set root [file dirname [file dirname [file normalize [info script]]]]
 set out [expr {[llength $argv] ? [lindex $argv 0] : [file join $root docs site shots]}]
 file mkdir $out
 
-ztk::keyboard configure -mode on -languages {en-US}
+ztk::keyboard configure -mode on -languages {en-US de}
 label .title -text "Message" -font {TkDefaultFont 16 bold}
 entry .msg
 pack .title -side top -pady 12

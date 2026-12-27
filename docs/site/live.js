@@ -635,6 +635,15 @@ class Demo {
     this.panel.className = "ld-inspect";
     this.panel.hidden = true;
     this.panel.setAttribute("role", "dialog");
+    // A click on a text of the panel gives it the keyboard, so Escape
+    // works from each part of the panel.
+    this.panel.tabIndex = -1;
+    this.panel.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.pick(null);
+    });
     this.fig.appendChild(this.panel);
     const again = () => this.place();
     addEventListener("scroll", again, { passive: true });
@@ -748,7 +757,7 @@ class Demo {
     frame.appendChild(this.layer);
     this.layer.addEventListener("pointermove", (e) => this.hover(e));
     this.layer.addEventListener("pointerleave", () => { this.hot = null; this.overlay(); });
-    this.layer.addEventListener("click", (e) => { this.hover(e); this.pick(this.hot); });
+    this.layer.addEventListener("click", (e) => { this.hover(e); this.pick(this.hot, true); });
     if (this.picked && !h.eval(`winfo exists ${this.picked}`).result.startsWith("1")) this.picked = null;
     this.pick(this.picked);
   }
@@ -813,10 +822,21 @@ class Demo {
   // geometry chain (ztk::debug geometry), the scripts and procs behind
   // the widget, and the trace records of the widget. The panel has one
   // fixed height, so a change of tab moves no other part of the page.
-  pick(path) {
+  // `focus` is true for a pick of the user: the selected tab gets the
+  // keyboard. A new panel for the same widget, after a run or a command
+  // of the console, keeps the focus where it is. When the panel closes
+  // while it has the focus, the focus goes back to where it was.
+  pick(path, focus = false) {
+    const active = document.activeElement;
+    const inside = !this.panel.hidden && this.panel.contains(active);
     this.picked = path;
     this.overlay();
-    if (!path || !this.h) { this.panel.hidden = true; return; }
+    if (!path || !this.h) {
+      this.panel.hidden = true;
+      if (inside) this.leave();
+      return;
+    }
+    if (focus && !inside) this.back = active;
     const ev = (s) => this.h.eval(s);
     const cls = ev(`winfo class ${path}`).result;
     const mgr = ev(`winfo manager ${path}`).result || "none";
@@ -890,6 +910,21 @@ class Demo {
     show(this.tab);
     this.panel.hidden = false;
     this.place(true);
+    if (!focus && !inside) return;
+    // The new panel has the same field when the widget is the same.
+    const label = !focus && active.tagName === "INPUT" && active.getAttribute("aria-label");
+    const field = label && [...scroll.querySelectorAll("input")].find((x) => x.getAttribute("aria-label") === label);
+    (field || tabs.querySelector('[aria-selected="true"]')).focus({ preventScroll: true });
+  }
+
+  // The focus after the panel closed: the element that had it before the
+  // panel opened, else the button Inspect, else the button of the menu
+  // that holds it.
+  leave() {
+    const shown = (el) => el && el !== document.body && el.isConnected && el.getClientRects().length > 0;
+    const to = [this.back, this.fig.querySelector('[data-act="inspect"]'), this.fig.querySelector(".ld-more-btn")].find(shown);
+    this.back = null;
+    to?.focus({ preventScroll: true });
   }
 
   // A short text for the source of an option: "default", "theme line 71",
@@ -939,6 +974,9 @@ class Demo {
       // The line of the code that set the value, before the change of the panel replaces the record.
       const line = d && (d.source === "create" || d.source === "configure") ? Number(d.fileline) || (d.proc ? 0 : Number(d.line)) : 0;
       const apply = () => {
+        // A field that loses the focus because the panel closed sends a
+        // change event too. Its value was not entered, so it is not set.
+        if (this.picked !== path) return;
         const r = ev(`${path} configure ${opt} ${quote(input.value)}`);
         input.classList.toggle("bad", !r.ok);
         input.title = r.ok ? "" : r.result;

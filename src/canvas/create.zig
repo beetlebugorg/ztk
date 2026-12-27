@@ -14,11 +14,13 @@ const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
+const spans = @import("spans.zig");
 const bitmaps = @import("bitmaps.zig");
 const App = @import("../app.zig").App;
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const canvas = @import("canvas.zig");
+const along = @import("along.zig");
 const ItemT = @import("canvas.zig").ItemT;
 const changed = @import("canvas.zig").changed;
 const dataOf = @import("canvas.zig").dataOf;
@@ -155,9 +157,12 @@ pub fn reparse(w: *Widget, item: *ItemT) void {
 /// parsed one by one: it skips the parse of the other options, which
 /// costs most of a change of one option, such as the -fill of an item at
 /// each frame. A Debug build checks that the result equals a full parse.
-fn restyle(w: *Widget, item: *ItemT) void {
+/// With SHAPED, no changed option is one of the shapes of the text, so a
+/// text item keeps its shaped lines: a turn of a text at each frame shapes
+/// nothing (#2385).
+fn restyle(w: *Widget, item: *ItemT, shaped: bool) void {
     @import("extent.zig").markStale(w, item);
-    if (item.ex().text_cache) |c| c.free(w.app.gpa);
+    if (!shaped) if (item.ex().text_cache) |c| c.free(w.app.gpa);
     const s = item.style;
     std.debug.assert(!s.interned and s.refs == 1);
     if (std.debug.runtime_safety) {
@@ -167,6 +172,16 @@ fn restyle(w: *Widget, item: *ItemT) void {
     }
     themeFlags(s, w.app.it.tcl9());
     item.style = dataOf(w).styles.intern(w.app.gpa, s);
+    // The lines are parts of the text of the style, which has moved.
+    if (shaped) if (item.ex().text_cache) |c| c.retext(item.style.attr.text);
+}
+
+/// True when a change of the option F keeps the shaped lines of a text.
+fn keepsShape(f: items.Field) bool {
+    return switch (f) {
+        .angle, .fill, .anchor => true,
+        else => false,
+    };
 }
 
 /// Sets the flags of the options that take the color of the theme: an
@@ -382,6 +397,8 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
     // Check each value first.
     var probe = item.style.attr;
     var styled = false;
+    var shaped = true;
+    var along_changed = false;
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {
         const name = try it.str(pairs[k]);
@@ -389,6 +406,8 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
         if (k + 1 >= pairs.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const text = try it.str(pairs[k + 1]);
         if (items.parse(&probe, opts[i].field, text, w.app.scaling, nc.names(), &buf)) |m| return failAttr(it, opts[i].field, text, m);
+        // A tag expression with an error fails here, as in `find withtag`.
+        if (opts[i].field == .along and probe.along.len > 0) _ = try @import("search.zig").search(w, it, .{ .str = probe.along });
     }
     k = 0;
     while (k < pairs.len) : (k += 2) {
@@ -408,7 +427,9 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
             // The segments of the item hold the data, not the style.
             const new = try parsePath(gpa, it, text);
             errdefer gpa.free(new);
-            if (new.len == 0) return it.fail("bad path data \"{s}\": no point", .{text});
+            // Only the history gives a path with no point: `dchars` can
+            // leave one, and an undo brings it back (ztk#1249).
+            if (new.len == 0 and !dataOf(w).history.busy) return it.fail("bad path data \"{s}\": no point", .{text});
             const pts = try it.alloc().alloc(f64, 2 * pathdata.pointCount(new));
             pathdata.points(new, pts);
             try setCoords(w, item, pts);
@@ -416,21 +437,71 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
             item.exm().segs = new;
             continue;
         }
+        if (opts[i].field == .spans) {
+            // An empty list changes nothing in an item with no spans, whose
+            // style other items can share.
+            const had = item.style.attr.spans.len > 0;
+            try setSpans(w, it, item, text);
+            if (had or item.style.attr.spans.len > 0) {
+                styled = true;
+                shaped = false;
+            }
+            continue;
+        }
+        // A new text has no spans.
+        if (opts[i].field == .text) try dropSpans(w, item);
         var one = item.style.attr;
         _ = items.parse(&one, opts[i].field, text, w.app.scaling, nc.names(), &buf);
         const vals = try ownVals(w, item);
         // Tk 9.1 gives back the text of a -dashoffset, and 8.6 the pixels.
         const as_given = opts[i].field == .dash_offset and it.tcl9();
-        const keep = (if (as_given) null else try items.canonical(gpa, opts[i].field, &one)) orelse try gpa.dupe(u8, text);
+        const index: ?[]const u8 = if (opts[i].field == .underline and it.tcl9()) try options.Index9.parse(text).?.text(gpa) else null;
+        const keep = index orelse (if (as_given) null else try items.canonical(gpa, opts[i].field, &one)) orelse try gpa.dupe(u8, text);
         if (vals[i]) |old| gpa.free(old);
         vals[i] = @constCast(keep);
         // The private style has the parse of its other options: only this
         // one changes, from the text that the style now owns.
         _ = items.parse(&item.style.attr, opts[i].field, keep, w.app.scaling, nc.names(), &buf);
+        if (opts[i].field == .along) along_changed = true;
         styled = true;
+        if (!keepsShape(opts[i].field)) shaped = false;
     }
-    if (styled) restyle(w, item) else reparse(w, item);
+    if (along_changed) along.refChanged(w, item);
+    if (styled) restyle(w, item, shaped) else reparse(w, item);
     if (item.type == .text) item.exm().insert = @min(item.ex().insert, charLen(item.style.attr.text));
+}
+
+/// Sets `-spans` of a text item, and `-text` to the joined text. An empty
+/// list drops the spans and keeps the text.
+fn setSpans(w: *Widget, it: *ztcl.Interp, item: *ItemT, text: []const u8) ztcl.Error!void {
+    const gpa = w.app.gpa;
+    var msg: []const u8 = "bad spans";
+    var buf: [256]u8 = undefined;
+    // `configureItem` checked the list.
+    const list = spans.compact(spans.parse(it.alloc(), text, w.app.scaling, &msg, &buf) catch return it.fail("{s}", .{msg}));
+    if (list.len == 0) return dropSpans(w, item);
+    const form = try gpa.dupe(u8, try spans.format(it.alloc(), list));
+    errdefer gpa.free(form);
+    const all = try spans.join(gpa, list);
+    errdefer gpa.free(all);
+    const vals = try ownVals(w, item);
+    inline for (.{ .text, .spans }, .{ all, form }) |field, new| {
+        const i = item.optIndex(field).?;
+        if (vals[i]) |old| gpa.free(old);
+        vals[i] = new;
+    }
+    item.style.attr.text = all;
+    item.style.attr.spans = form;
+}
+
+/// Drops the spans of a text item: the option is then not set.
+fn dropSpans(w: *Widget, item: *ItemT) !void {
+    if (item.style.attr.spans.len == 0) return;
+    const vals = try ownVals(w, item);
+    const i = item.optIndex(.spans).?;
+    if (vals[i]) |old| w.app.gpa.free(old);
+    vals[i] = null;
+    item.style.attr.spans = "";
 }
 
 /// Gives `item` the tags of `names`. A name can be in the list twice.
@@ -442,6 +513,8 @@ pub fn setTags(w: *Widget, item: *ItemT, names: []const []const u8) !void {
     try d.tag_index.change(gpa, item, item.tagNames(), names);
     d.tagsets.release(gpa, item.tags);
     item.tags = new;
+    if (d.clip_named) @import("canvas.zig").changed(w);
+    along.retagged(w, item);
 }
 
 pub fn findOpt(it: *ztcl.Interp, opts: []const items.Opt, name: []const u8) ztcl.Error!usize {
@@ -483,8 +556,9 @@ pub fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]
         return pathdata.format(it.alloc(), segs) catch return error.OutOfMemory;
     }
     if (item.style.vals[i]) |v| return v;
-    // An angle of an arc reads as a double, as in Tk: 0.0, not 0.
-    if (o.field == .start or o.field == .extent) {
+    // An angle of an arc reads as a double, as in Tk: 0.0, not 0. Its
+    // style reads as pieslice.
+    if (o.field == .start or o.field == .extent or o.field == .arc_style) {
         if (try items.canonical(it.alloc(), o.field, &item.style.attr)) |t| return t;
     }
     return defaultText(item.type, o, it.tcl9());
@@ -658,7 +732,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (t == .path) {
         if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} create path pathData ?arg ...?\"", .{w.path});
         segs = try parsePath(gpa, it, try it.str(argv[3]));
-        if (segs.len == 0) return it.fail("bad path data \"\": no point", .{});
+        if (segs.len == 0 and !dataOf(w).history.busy) return it.fail("bad path data \"\": no point", .{});
         end = 4;
         try cs.resize(it.alloc(), 2 * pathdata.pointCount(segs));
         pathdata.points(segs, cs.items);
@@ -666,7 +740,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         try checkCoordWords(it, t, argv[3..end]);
         try readCoords(w, it, argv[3..end], &cs);
     }
-    try expectCoords(it, t, cs.items.len);
+    if (t != .path or segs.len > 0) try expectCoords(it, t, cs.items.len);
     // Before the item has coordinates in the pool: a script can delete
     // other items, and the pool then moves.
     var files: BitmapFiles = .{};
@@ -680,6 +754,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     errdefer {
         // The canvas lets go of the window that `-window` gave it.
         if (item.ex().win) |c| unmanage(c);
+        along.gone(w, item);
         dropCoords(w, item);
         d.styles.release(gpa, item.style);
         d.tag_index.removeItem(gpa, item, item.tagNames());
@@ -711,6 +786,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     try @import("layers.zig").placeNew(w, item);
     try d.store.bind(gpa, item);
     if (item.type == .window) d.windows += 1;
+    along.placed(w, item);
     canvas.testDamage(w, item);
     changed(w);
     return .{ .int = item.id };
@@ -736,9 +812,14 @@ pub fn keepChord(w: *Widget, it: *ztcl.Interp, item: *ItemT) !void {
 pub fn deleteItem(w: *Widget, item: *ItemT) void {
     const d = dataOf(w);
     _ = d.arc_chords.remove(item.id);
+    if (d.kept_cuts.fetchRemove(item)) |kv| {
+        var k = kv.value;
+        k.deinit(w.app.gpa);
+    }
     if (item.type == .image) image_mod.testUse(w.app, item.style.attr.image, "free");
     canvas.testDamage(w, item);
     const gpa = w.app.gpa;
+    along.gone(w, item);
     if (d.current == item) d.current = null;
     if (d.focus_item == item) d.focus_item = null;
     if (d.sel_item == item) d.sel_item = null;
@@ -819,6 +900,7 @@ fn failAttr(it: *ztcl.Interp, field: items.Field, text: []const u8, m: []const u
         const bad = m[head.len .. m.len - 1];
         const code8: ?[]const u8 = switch (field) {
             .width, .active_width, .disabled_width => if (items.parseDist(text, 1) != null) "TK VALUE PIXELS" else "TK VALUE FRACTIONAL_PIXELS",
+            .along_offset, .along_normal => "TK VALUE PIXELS",
             else => null,
         };
         return options.failPixels(it, code8, bad, false);

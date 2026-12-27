@@ -871,6 +871,9 @@ func TestSystemCalls(t *testing.T) {
 	if png, _ := l.Snapshot(); !strings.HasPrefix(png, "iVBORw0KGgo") {
 		t.Fatalf("snapshot %.20q", png)
 	}
+	if pdf, _ := l.SnapshotAs(SnapshotFormatPdf); !strings.HasPrefix(pdf, "JVBERi") {
+		t.Fatalf("PDF snapshot %.20q", pdf)
+	}
 	if r, _ := u.LimitCompute(1000, "expr {2 + 2}"); r != "4" {
 		t.Fatalf("limit gave %q", r)
 	}

@@ -16,6 +16,7 @@ const flex = @import("flex.zig");
 const num = @import("base/num.zig");
 const ztcl = @import("ztcl");
 const bind = @import("bind.zig");
+const focus_mod = @import("focus.zig");
 const grab = @import("grab.zig");
 const event = @import("base/event.zig");
 const keysym = @import("base/keysym.zig");
@@ -51,6 +52,9 @@ pub const State = struct {
     cursor_win: ?*const anyopaque = null,
     /// The last position of the pointer, in the coordinates of its toplevel.
     pointer: struct { x: i32 = 0, y: i32 = 0 } = .{},
+    /// The toplevel whose window got the input that runs now. A grab or a
+    /// posted menu can send it to a widget of another toplevel.
+    input_top: ?*Widget = null,
     /// The place of the pointer on the screen, for the Leave and Enter
     /// of the idle time: after a warp, after the hovered window is
     /// deleted, and after a toplevel maps or unmaps under the pointer.
@@ -74,27 +78,63 @@ pub const State = struct {
 
     /// The first finger: the pointer, a tap, or a scroll (`gesture.zig`).
     gesture: @import("gesture.zig").State = .{},
+    /// The fingers that move a view of their own beside the first finger.
+    sides: @import("gesture.zig").Sides = .{ .{}, .{} },
+
+    /// The fingers after the first one that hold a control of their own
+    /// (`gesture.zig`, `holdBegin`).
+    holds: [9]Hold = @splat(.{}),
 
     pub const Finger = struct { id: u32 = 0, widget: ?*Widget = null };
+
+    /// A finger after the first one on a control: the control has the
+    /// press of button 1 of this finger until the finger ends, as the
+    /// widget of a press has the pointer of a mouse. `inside` is true
+    /// while the finger is over the control. `ending` is true while the
+    /// release of the finger runs: the script of the release can wait, and
+    /// a new finger with the same number is then not this hold.
+    pub const Hold = struct { id: u32 = 0, widget: ?*Widget = null, top: ?*Widget = null, inside: bool = false, ending: bool = false, last: [2]f32 = .{ 0, 0 } };
 
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
         s.gesture.forget(w);
+        for (&s.sides) |*sd| if (sd.target == w or sd.top == w) {
+            sd.* = .{};
+        };
         if (s.hover == w) s.hover = null;
         if (s.grab == w) s.grab = null;
+        if (s.input_top == w) s.input_top = null;
         if (s.thumb) |t| if (t.w == w) {
             s.thumb = null;
         };
         for (&s.fingers) |*f| if (f.widget == w) {
-            f.widget = null;
+            f.widget = heir(w);
         };
+        for (&s.holds) |*h| if (h.widget == w or h.top == w) {
+            h.* = .{};
+        };
+    }
+
+    /// The widget that gets the rest of a finger when `w` is deleted under
+    /// it: the nearest one above that stays, as the release of a mouse
+    /// button goes on to the window under the pointer. So the end of each
+    /// finger arrives (ztk#2538). Null when the window of the finger goes.
+    fn heir(w: *const Widget) ?*Widget {
+        var cur = w;
+        while (!cur.isToplevel()) {
+            const p = cur.parent orelse return null;
+            if (p.alive()) return p;
+            cur = p;
+        }
+        return null;
     }
 };
 
 /// Sends the virtual event of one finger to the widget where the finger
 /// began: `<<TouchBegan>>`, `<<TouchMoved>>`, or `<<TouchEnded>>` (also
 /// for a cancel), with `%x` and `%y` in that widget and `%d` the ID of the
-/// finger. Each finger gives them, the first one too, beside its pointer
+/// finger. When that widget is deleted, the nearest one above it that
+/// stays gets the rest. Each finger gives them, the first one too, beside its pointer
 /// events. At most 10 fingers at a time.
 pub fn touchFinger(app: *App, t: @FieldType(event.Event, "touch"), top: *Widget) void {
     const s = &app.dispatch;
@@ -189,13 +229,22 @@ fn setPressed(w: *Widget, on: bool) void {
     w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
 }
 
-fn pointerEvent(app: *App, t: bind.EventType, w: *Widget, x: f32, y: f32, mods: event.Mods, time_ms: u32) WidgetEvent {
+fn pointerEvent(app: *App, kind: bind.EventType, w: *Widget, x: f32, y: f32, mods: event.Mods, time_ms: u32) WidgetEvent {
     const o = rootOrigin(w);
-    const ix: i32 = num.pxFloor(x);
-    const iy: i32 = num.pxFloor(y);
+    var ix: i32 = num.pxFloor(x);
+    var iy: i32 = num.pxFloor(y);
+    // The place is in the window that got the input. A widget of another
+    // toplevel has it in its own window.
+    if (app.dispatch.input_top) |t| if (t != w.toplevel()) {
+        const wm = @import("wm.zig");
+        const from = wm.rootOffset(app, t);
+        const to = wm.rootOffset(app, w);
+        ix = ix +| from.x -| to.x;
+        iy = iy +| from.y -| to.y;
+    };
     app.dispatch.pointer = .{ .x = ix, .y = iy };
     return .{
-        .type = t,
+        .type = kind,
         .widget = w,
         .x = num.px(@as(i64, ix) - o.x),
         .y = num.px(@as(i64, iy) - o.y),
@@ -205,6 +254,92 @@ fn pointerEvent(app: *App, t: bind.EventType, w: *Widget, x: f32, y: f32, mods: 
         .time_ms = time_ms,
         .serial = nextSerial(app),
     };
+}
+
+/// Gives one pointer event of a finger after the first one to the control
+/// that it holds. The place of the pointer of the app stays the one of the
+/// first finger or the mouse.
+fn holdEvent(app: *App, kind: bind.EventType, h: *const State.Hold, x: f32, y: f32, mods: event.Mods, time_ms: u32) void {
+    const w = h.widget orelse return;
+    const top = h.top orelse return;
+    if (!w.alive() or !top.alive()) return;
+    const d = &app.dispatch;
+    const outer = d.input_top;
+    const was = d.pointer;
+    d.input_top = top;
+    var e = pointerEvent(app, kind, w, x, y, mods, time_ms);
+    if (kind == .button_press or kind == .button_release) e.button = 1;
+    d.pointer = was;
+    bind.deliver(app, &e);
+    d.input_top = if (outer) |t| (if (t.alive()) t else null) else null;
+}
+
+/// The hold with the finger `id`, or null.
+pub fn holdOf(app: *App, id: u32) ?*State.Hold {
+    for (&app.dispatch.holds) |*h| if (h.widget != null and !h.ending and h.id == id) return h;
+    return null;
+}
+
+/// True when a finger after the first one holds `w`.
+pub fn held(app: *App, w: *const Widget) bool {
+    for (&app.dispatch.holds) |*h| if (h.widget == w) return true;
+    return false;
+}
+
+/// A finger after the first one comes down on the control `w` of `top`:
+/// the control gets Enter and the press of button 1. False when nine
+/// such fingers hold controls already.
+pub fn holdBegin(app: *App, id: u32, w: *Widget, top: *Widget, x: f32, y: f32, time_ms: u32) bool {
+    const slot = for (&app.dispatch.holds) |*h| {
+        if (h.widget == null) break h;
+    } else return false;
+    slot.* = .{ .id = id, .widget = w, .top = top, .inside = true, .last = .{ x, y } };
+    setHover(app, w, true);
+    holdEvent(app, .enter, slot, x, y, .{}, time_ms);
+    if (holdOf(app, id) == null) return true;
+    setPressed(w, true);
+    holdEvent(app, .button_press, slot, x, y, .{}, time_ms);
+    return true;
+}
+
+/// The finger of a hold moves: the control gets Leave and Enter as the
+/// finger leaves it and comes back, and the drag of button 1.
+pub fn holdMove(app: *App, id: u32, x: f32, y: f32, time_ms: u32) void {
+    const h = holdOf(app, id) orelse return;
+    const w = h.widget.?;
+    const top = h.top.?;
+    h.last = .{ x, y };
+    const mods: event.Mods = .{ .button1 = true };
+    const inside = top.alive() and widgetAt(top, num.pxFloor(x), num.pxFloor(y)) == w;
+    if (inside != h.inside) {
+        h.inside = inside;
+        setHover(app, w, inside);
+        setPressed(w, inside);
+        holdEvent(app, if (inside) .enter else .leave, h, x, y, mods, time_ms);
+        if (holdOf(app, id) == null) return;
+    }
+    holdEvent(app, .motion, h, x, y, mods, time_ms);
+}
+
+/// The finger of a hold ends: the control gets the release of button 1,
+/// and Leave when the finger was over it.
+pub fn holdEnd(app: *App, id: u32, x: f32, y: f32, time_ms: u32) void {
+    const h = holdOf(app, id) orelse return;
+    const w = h.widget.?;
+    const mods: event.Mods = .{ .button1 = true };
+    setPressed(w, false);
+    // The slot stays taken while the release runs, so `forget` still
+    // finds it, and no finger with the same number is this hold.
+    h.ending = true;
+    holdEvent(app, .button_release, h, x, y, mods, time_ms);
+    // The script of the release can destroy the control and wait: `forget`
+    // then freed the slot, and a new finger can have it by now.
+    if (h.widget != w or !h.ending) return;
+    const was = h.*;
+    h.* = .{};
+    if (!w.alive()) return;
+    setHover(app, w, false);
+    if (was.inside) holdEvent(app, .leave, &was, x, y, .{}, time_ms);
 }
 
 /// A widget and a place in the coordinates of its toplevel.
@@ -511,6 +646,10 @@ fn fireRehover(ctx: ?*anyopaque) void {
             d.pointer = .{ .x = d.root_ptr.x -| o.x, .y = d.root_ptr.y -| o.y };
         }
     };
+    // `x` and `y` are in the window of `under`.
+    const outer = d.input_top;
+    d.input_top = if (under) |u| u.toplevel() else null;
+    defer d.input_top = if (outer) |t| (if (t.alive()) t else null) else null;
     if (lost and d.hover == null) {
         moveHover(app, .{ .from = lostParent(app), .gone = true }, under, x, y, .{}, 0);
         return;
@@ -562,6 +701,21 @@ fn countEvent(app: *App, ev: *WidgetEvent) void {
     const any: u8 = if (near) @min(c.any + 1, 4) else 1;
     if (button) ev.count_any = any;
     c.* = .{ .win = ev.widget.serial, .detail = detail, .x = ev.root_x, .y = ev.root_y, .time_ms = ev.time_ms, .count = ev.count, .any = any };
+}
+
+/// True when a button is down after the release of `button`: the mods of
+/// the release have the buttons before it.
+pub fn buttonsLeft(m: event.Mods, button: u8) bool {
+    var rest = m;
+    switch (button) {
+        1 => rest.button1 = false,
+        2 => rest.button2 = false,
+        3 => rest.button3 = false,
+        4 => rest.button4 = false,
+        5 => rest.button5 = false,
+        else => {},
+    }
+    return buttonsDown(rest);
 }
 
 fn buttonsDown(m: event.Mods) bool {
@@ -669,6 +823,17 @@ fn notePhase(app: *App, phase: event.ScrollPhase) void {
     }
 }
 
+/// Runs the bindings of a wheel event of the system. With no binding, a
+/// flex container with `overflow` scrolls.
+fn deliverWheel(app: *App, e: *const WidgetEvent, step: flex.Step) void {
+    if (!bind.bound(app, e) and flex.wheel(e.widget, step.axis, step.px, step.fine)) return;
+    const saved = .{ app.wheel_step, app.wheel_alone };
+    app.wheel_step = step;
+    app.wheel_alone = !bind.boundBeside(app, e, "TNotebook");
+    defer app.wheel_step, app.wheel_alone = saved;
+    bind.deliver(app, e);
+}
+
 pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
     // The splash takes the input while it shows: a press of a key, a
     // button, or a finger starts its fade (`splash.zig`).
@@ -686,6 +851,11 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
         else => {},
     };
     const d = &app.dispatch;
+    const outer = d.input_top;
+    d.input_top = root;
+    // A binding can run the loop, and an input in it comes back here. The
+    // toplevel of the outer one can be gone then.
+    defer d.input_top = if (outer) |t| (if (t.alive()) t else null) else null;
     // The title bar that the core draws and its resize edges take the
     // pointer first, unless a widget or a posted menu holds the pointer.
     if ((ev == .motion or ev == .button or ev == .leave) and d.grab == null and app.menu_root == null) {
@@ -743,6 +913,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
         },
         .button => |b| {
             if (b.pressed) {
+                focus_mod.pointerInput(app);
                 grab.press(app);
                 // The mods have the buttons that were down before this press.
                 dropStaleGrab(app, b.mods);
@@ -835,6 +1006,9 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                     if (px[0] != 0 or px[1] != 0) {
                         app.in_touchpad = true;
                         defer app.in_touchpad = false;
+                        const alone = app.wheel_alone;
+                        app.wheel_alone = !bind.boundBeside(app, &e, "TNotebook");
+                        defer app.wheel_alone = alone;
                         bind.deliver(app, &e);
                     }
                     return;
@@ -846,9 +1020,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                     var w = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
                     if (i == 1) w.mods.shift = true;
                     w.delta = -s * 120 / 100;
-                    // With no binding, a flex container with `overflow` scrolls.
-                    if (!bind.bound(app, &w) and flex.wheel(target, if (i == 1) 0 else 1, s, true)) continue;
-                    bind.deliver(app, &w);
+                    deliverWheel(app, &w, .{ .axis = if (i == 1) 0 else 1, .px = s, .fine = true });
                 }
                 return;
             }
@@ -858,8 +1030,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 var e = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
                 if (i == 1) e.mods.shift = true;
                 e.delta = -s * 120;
-                if (!bind.bound(app, &e) and flex.wheel(target, if (i == 1 or sc.mods.shift) 0 else 1, @as(f64, s) * flex.wheelStep(app.platform.wheelLines()), s != @trunc(s))) continue;
-                bind.deliver(app, &e);
+                deliverWheel(app, &e, .{ .axis = if (i == 1 or sc.mods.shift) 0 else 1, .px = @as(f64, s) * flex.wheelStep(app.platform.wheelLines()), .fine = s != @trunc(s) });
             }
         },
         .leave => {
@@ -867,6 +1038,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
             updateHover(app, null, 0, 0, .{}, 0);
         },
         .key => |k| {
+            if (k.pressed) focus_mod.keyInput(app, k.keysym, k.mods);
             const target = app.keyTarget() orelse root;
             var e: WidgetEvent = .{
                 .type = if (k.pressed) .key_press else .key_release,
@@ -980,7 +1152,13 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
             }
         } else {
             const name = try virtualName(it, try it.str(args[0]));
-            for (list.items) |d| if (std.mem.eql(u8, d.name, name)) try out.append(a, .{ .str = try a.dupe(u8, d.text) });
+            for (list.items) |d| if (std.mem.eql(u8, d.name, name)) {
+                // In the form of `bind`, as in wish: <1> is <Button-1>.
+                var buf: [128]u8 = undefined;
+                var p = d.pattern;
+                p.tcl9 = it.tcl9();
+                try out.append(a, .{ .str = try a.dupe(u8, bind.formatPattern(p, &buf)) });
+            };
         }
         return ztcl.value.wrapList(a, out.items);
     }
@@ -996,11 +1174,9 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
             if (hit and args.len > 1) {
                 hit = false;
                 for (args[1..]) |v| {
-                    var buf: [128]u8 = undefined;
                     const pat = try bind.parsePattern(it, try it.str(v));
                     if (pat.type == .virtual) return it.fail("virtual event not allowed in definition of another virtual event", .{});
-                    const text = bind.formatPattern(pat, &buf);
-                    if (std.mem.eql(u8, text, d.text)) hit = true;
+                    if (pat.eql(d.pattern)) hit = true;
                 }
             }
             if (hit) {
@@ -1012,23 +1188,18 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
     }
     if (args.len < 2) return it.wrongArgs("event add virtual sequence ?sequence ...?");
     for (args[1..]) |v| {
-        // `event info` gives each sequence in the form of `bind`, as in wish: <1> is <Button-1>.
         const pat = try bind.parsePattern(it, try it.str(v));
-        var buf: [128]u8 = undefined;
-        const text = bind.formatPattern(pat, &buf);
         if (pat.type == .virtual) return it.fail("virtual event not allowed in definition of another virtual event", .{});
         var dup = false;
-        for (list.items) |d| if (std.mem.eql(u8, d.name, name) and std.mem.eql(u8, d.text, text)) {
+        for (list.items) |d| if (std.mem.eql(u8, d.name, name) and pat.eql(d.pattern)) {
             dup = true;
         };
         if (dup) continue;
         const n = try gpa.dupe(u8, name);
         errdefer gpa.free(n);
-        const t = try gpa.dupe(u8, text);
-        errdefer gpa.free(t);
         const p = try pat.dupe(gpa);
         errdefer p.free(gpa);
-        try list.append(gpa, .{ .name = n, .pattern = p, .text = t });
+        try list.append(gpa, .{ .name = n, .pattern = p });
     }
     return Value.empty;
 }
@@ -1067,7 +1238,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     var ev: WidgetEvent = .{ .type = pat.type, .widget = w, .mods = pat.mods, .virtual = pat.virtual, .serial = nextSerial(app) };
     if (pat.type == .key_press or pat.type == .key_release) ev.keysym = pat.detail;
     if (pat.type == .button_press or pat.type == .button_release) ev.button = std.math.cast(u8, pat.detail) orelse 0;
-    var state_bits: ?u16 = null;
+    var state_bits: ?u32 = null;
     // The place on the screen of -rootx and -rooty, and the axes of -x and -y.
     var root: [2]?i32 = .{ null, null };
     var given: [2]bool = .{ false, false };
@@ -1107,7 +1278,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             if (pat.type == .visibility) {
                 const names = [_][]const u8{ "VisibilityUnobscured", "VisibilityPartiallyObscured", "VisibilityFullyObscured" };
                 ev.state_name = try oneOf(it, &names, val) orelse return it.fail("bad -state value \"{s}\": must be VisibilityUnobscured, VisibilityPartiallyObscured, or VisibilityFullyObscured", .{val});
-            } else state_bits = @intCast(std.math.clamp(try it.int(argv[i]), 0, 0xffff));
+            } else state_bits = @truncate(@as(u64, @bitCast(@as(i64, try it.int(argv[i])))));
         } else if (std.mem.eql(u8, opt, "-time")) {
             // The time is an unsigned number of 32 bits: -100 wraps, as in Tk.
             ev.time_ms = if (std.mem.eql(u8, val, "current")) @truncate(@as(u64, @intCast(@max(app.loop.clock.now(app.loop.clock.ctx), 0))) / 1000) else @truncate(@as(u64, @bitCast(@as(i64, try it.int(argv[i])))));
@@ -1184,17 +1355,34 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         try queueGenerate(app, argv, when);
         return Value.empty;
     }
+    const is_key = ev.type == .key_press or ev.type == .key_release;
+    const lower = ev.keysym >= 'a' and ev.keysym <= 'z';
+    const upper = ev.keysym >= 'A' and ev.keysym <= 'Z';
     if (state_bits) |s| {
-        const add: event.Mods = @bitCast(s);
-        ev.mods = @bitCast(@as(u16, @bitCast(add)) | @as(u16, @bitCast(ev.mods)));
+        // `-state` is the whole state, also without the modifiers of the
+        // pattern. The Alt and the Meta of Tk are Mod1 here.
+        ev.mods = @bitCast(@as(u16, @truncate(s)));
+        if (s & (3 << 16) != 0) ev.mods.mod1 = true;
+        ev.state = s;
+    } else {
+        // An upper case letter is on the shifted level of its key: Tk sets
+        // Shift in the state of the event, as the key gives it.
+        if (is_key and upper) ev.mods.shift = true;
+        ev.state = bind.stateBits(ev.mods, pat.own_mods);
     }
-    // An upper case letter is on the shifted level of its key: Tk sets
-    // Shift in the state of the event, as the key gives it.
-    if ((ev.type == .key_press or ev.type == .key_release) and ev.keysym >= 'A' and ev.keysym <= 'Z') ev.mods.shift = true;
+    // The state gives the case of a letter: Shift or Lock gives the upper
+    // case, and the two together the lower case.
+    if (is_key and (lower or upper)) {
+        ev.keysym = if (ev.mods.shift != ev.mods.lock) ev.keysym & ~@as(u32, 0x20) else ev.keysym | 0x20;
+    }
     if ((ev.type == .key_press or ev.type == .key_release) and ev.keysym >= 0x20 and ev.keysym < 0x7f) {
         const ch = try it.alloc().alloc(u8, 1);
         ch[0] = @intCast(ev.keysym);
-        ev.text = ch;
+        // A key with Control gives its control character, as the keyboard
+        // map of X11 does: 0x1a for Control-z.
+        if (ev.mods.control and ch[0] >= '@' and ch[0] != 0x7f) ch[0] &= 0x1f;
+        // Control-space is the character 0, which ends the text.
+        ev.text = if (ev.mods.control and ch[0] == ' ') "" else ch;
     }
     countEvent(app, &ev);
     // A key for a toplevel embedded in a container of another app, while
@@ -1212,12 +1400,18 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             return Value.empty;
         };
     }
+    // An event of a script stands for an input, as in a test of an app. One
+    // that a binding makes while it handles an input does not: a button
+    // that types a key into an entry stays a click.
+    const alone = app.input == 0 and app.synthetic == 0;
+    if (alone and ev.type == .button_press) focus_mod.pointerInput(app);
     // As in Tk, a key goes to the focus widget of the app, and to no
     // widget while the app has no focus widget (#1105).
     if (ev.type == .key_press or ev.type == .key_release) {
         const menu: ?*Widget = if (app.menu_root) |m| (if (m.alive()) m else null) else null;
         ev.widget = menu orelse app.focus.current orelse return Value.empty;
         if (!ev.widget.alive()) return Value.empty;
+        if (alone and ev.type == .key_press) focus_mod.keyInput(app, ev.keysym, ev.mods);
         // Tk computes %x and %y of a key from its place on the screen, for
         // the window with the focus.
         const from = @import("wm.zig").rootOffset(app, ev.widget);

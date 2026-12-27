@@ -10,7 +10,8 @@ const std = @import("std");
 const scene_mod = @import("../scene.zig");
 const cpu = @import("../render/cpu.zig");
 const Atlas = @import("../text/atlas.zig").Atlas;
-const Image = @import("../render/renderer.zig").Image;
+const renderer = @import("../render/renderer.zig");
+const Image = renderer.Image;
 const t = std.testing;
 
 const fw = 1920;
@@ -25,7 +26,7 @@ fn texel(x: usize, y: usize) [4]u8 {
 fn moveAll(gpa: std.mem.Allocator, ui: *Atlas, rs: *Atlas, seen: *u32) !usize {
     var patches: std.ArrayListUnmanaged(scene_mod.AtlasPatch) = .empty;
     defer {
-        for (patches.items) |p| gpa.free(p.bytes);
+        for (patches.items) |p| p.deinit(gpa);
         patches.deinit(gpa);
     }
     try ui.takePatchesFor(gpa, &patches, seen);
@@ -112,4 +113,54 @@ test "external image: a surface that missed a take gets the whole frame" {
     _ = try moveAll(gpa, &ui, &two, &seen_two);
     try t.expectEqual(@as(usize, 1), two.ext.images.items.len);
     try t.expectEqualSlices(u8, &frame, two.ext.images.items[0].pixels);
+}
+
+test "external image: no window and no menu keeps a texture that it does not show" {
+    const testing_h = @import("../testing.zig");
+    const Texture = @import("../text/external.zig").Texture;
+    const Nothing = struct {
+        fn destroy(_: *Texture) void {}
+    };
+    var a: Texture = .init(2, 2, .{ .metal = @ptrFromInt(16) }, Nothing.destroy);
+    var b: Texture = .init(2, 2, .{ .metal = @ptrFromInt(16) }, Nothing.destroy);
+    var h: testing_h.Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const ext = &h.app.atlas.ext;
+    try ext.show(h.app.gpa, 5, &a);
+    _ = try h.eval("label .l -text one; pack .l; toplevel .t; label .t.l -text two; pack .t.l; menu .m; .m add command -label Cut; update; .m post 10 10; update");
+    // One use of the program, and one of the list of images.
+    try t.expectEqual(@as(u32, 2), a.uses.load(.acquire));
+    try ext.show(h.app.gpa, 5, &b);
+    _ = try h.eval(".l configure -text three; update");
+    // The second window and the menu drew nothing new.
+    try t.expect(a.idle());
+    try t.expectEqual(@as(u32, 2), b.uses.load(.acquire));
+    try ext.drop(h.app.gpa, 5);
+}
+
+test "external image: a frame with new pixels of an image alone is a new frame" {
+    const gpa = t.allocator;
+    var frame: [8 * 4 * 4]u8 = @splat(255);
+    var ui = Atlas.init(gpa);
+    defer ui.deinit();
+    var rs = Atlas.init(gpa);
+    defer rs.deinit();
+    var seen: u32 = Atlas.seen_none;
+    var s: scene_mod.Scene = .{};
+    defer s.deinit(gpa);
+    s.reset(8, 4);
+    var b = scene_mod.Builder.init(gpa, &s, 1);
+    try b.external(.{ .x = 0, .y = 0, .w = 8, .h = 4 }, 3, 8, 4, 1);
+    try ui.ext.set(gpa, 3, 8, 4, &frame);
+    _ = try moveAll(gpa, &ui, &rs, &seen);
+    const first = renderer.frameHash(&s, &rs);
+    // Nothing new: the same frame.
+    _ = try moveAll(gpa, &ui, &rs, &seen);
+    try t.expectEqual(first, renderer.frameHash(&s, &rs));
+    // New pixels in the same place: the scene is the same, the frame is not.
+    frame[0] = 0;
+    try ui.ext.mark(gpa, 3, .{ 0, 0, 1, 1 });
+    _ = try moveAll(gpa, &ui, &rs, &seen);
+    try t.expect(first != renderer.frameHash(&s, &rs));
 }

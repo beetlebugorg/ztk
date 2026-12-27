@@ -41,13 +41,31 @@ check(tk.Scale(f1, to=4), "to", 4.0)
 check(ttk.Scale(f1, to=4), "to", 4)
 check(tk.Button(f1, borderwidth=2.5), "borderwidth", 2.5)
 check(tk.Checkbutton(f1, offvalue=2.5), "offvalue", 2.5)
+check(tk.Checkbutton(f1, onvalue=3), "onvalue", 3)
+check(ttk.Label(f1, width=402), "width", 402)
+check(ttk.Label(f1, padding=0), "padding", (0,))
+check(ttk.Combobox(f1, height=5), "height", 5)
+check(ttk.Label(f1, wraplength=403.4), "wraplength", 403.4)
+check(ttk.Label(f1, wraplength="10c"), "wraplength", "10c")
 # The text of a program stays a str, also when it looks like a number.
-check(tk.Checkbutton(f1, onvalue="3"), "onvalue", "3")
+check(tk.Checkbutton(f1, onvalue="on"), "onvalue", "on")
 check(tk.Button(f1, text="7"), "text", "7")
 check(ttk.Label(f1, text="7"), "text", "7")
 check(ttk.Combobox(f1, values=["a", "b", "c"]), "values", ("a", "b", "c"))
 check(tv, "columns", ("a", "b"))
 check(tk.Canvas(f1, width=30), "width", "30")
+# So do the id and the text of a row, the text of a heading, and the label
+# of a menu entry: a program finds its own strings again.
+t2 = ttk.Treeview(f2, columns=("a",))
+t2.insert("", "end", iid="1", text="7")
+t2.selection_set("1")
+t2.heading("a", text="9")
+menu = tk.Menu(root, tearoff=0)
+menu.add_command(label="3")
+got = (t2.selection(), t2.get_children(), t2.item("1")["text"], t2.item("1", "text"),
+       t2.heading("a", "text"), t2.next("1"), menu.entrycget(0, "label"))
+want = (("1",), ("1",), "7", "7", "9", "", "3")
+assert got == want, f"the texts of a program: {got!r}, not {want!r}"
 print("types ok", file=sys.stderr)
 if "--exit" in sys.argv:
     root.destroy()

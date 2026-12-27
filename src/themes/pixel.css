@@ -91,7 +91,7 @@ Button, TButton, Menubutton, TMenubutton { padding: 6px 12px; border: 2px solid 
 TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton { margin: 0; }
 Button:hover, Menubutton:hover, TMenubutton:hover { background-color: var(--surface); border-color: var(--accent); }
 Button:active, Menubutton:active, TMenubutton:active { background-color: var(--control); box-shadow: none; }
-Button:focus, Menubutton:focus, TMenubutton:focus { outline-color: var(--focus); }
+Button:focus-visible, Menubutton:focus-visible, TMenubutton:focus-visible { outline-color: var(--focus); }
 Button:disabled, Menubutton:disabled, TMenubutton:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); box-shadow: none; }
 Button.primary, Button:default { background-color: var(--accent); color: var(--accent-fg); border-color: var(--line); }
 Button.primary:hover, Button:default:hover { background-color: var(--accent); border-color: var(--focus); }
@@ -104,8 +104,8 @@ Menubutton::indicator, TMenubutton::indicator { color: var(--fg); }
 /* Fields: a sunken white well with the same line. */
 Entry, Spinbox, TCombobox { padding: 6px 8px; border: 2px solid var(--line); border-radius: 4px; background-color: var(--field); color: var(--fg); box-shadow: inset 2px 2px 0 0 var(--track); caret-color: var(--fg); outline: 2px solid transparent; outline-offset: 2px; }
 Entry:hover, Spinbox:hover, TCombobox:hover { border-color: var(--accent); }
-Entry:focus, Spinbox:focus, TCombobox:focus { border-color: var(--line); outline-color: var(--focus); }
-Entry:invalid, Spinbox:invalid { border-color: var(--danger); outline-color: var(--danger); }
+Entry:focus, Spinbox:focus, TCombobox:focus { border-color: var(--focus); outline-color: transparent; }
+Entry:invalid, Spinbox:invalid { border-color: var(--danger); outline-color: transparent; }
 Entry:disabled, Spinbox:disabled, TCombobox:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); box-shadow: none; }
 Entry::selection, Spinbox::selection, Text::selection, Terminal::selection { background-color: var(--accent); color: var(--accent-fg); }
 TCombobox::arrow { color: var(--fg); background-color: transparent; }
@@ -126,7 +126,7 @@ Checkbutton.switch::indicator { background-color: var(--track); color: var(--lin
 Checkbutton.switch:checked::indicator { background-color: var(--accent); color: var(--accent-fg); }
 Checkbutton.switch:disabled::indicator { background-color: var(--off-bg); color: var(--off-line); border-color: var(--off-line); }
 Checkbutton, TCheckbutton, Radiobutton, TRadiobutton { background-color: transparent; outline: 2px solid transparent; }
-Checkbutton:focus, Radiobutton:focus { outline-color: var(--focus); }
+Checkbutton:focus-visible, Radiobutton:focus-visible { outline-color: var(--focus); }
 Radiobutton.segmented, Frame Radiobutton.segmented { padding: 6px 12px; border: 2px solid var(--line); border-radius: 0; background-color: var(--control); color: var(--fg); box-shadow: none; }
 Radiobutton.segmented:hover { background-color: var(--surface); }
 Radiobutton.segmented:checked { background-color: var(--accent); color: var(--accent-fg); border-color: var(--line); }
@@ -137,7 +137,7 @@ Scale::trough, TScale::trough { background-color: var(--track); border: 2px soli
 Scale::fill, TScale::fill { background-color: var(--accent); border-radius: 0; }
 Scale::slider, TScale::slider { background-color: var(--control); border: 2px solid var(--line); border-radius: 2px; box-shadow: none; }
 Scale:hover::slider, Scale:active::slider { border-color: var(--accent); }
-Scale:focus { outline-color: var(--focus); }
+Scale:focus-visible { outline-color: var(--focus); }
 TProgressbar::trough { background-color: var(--track); border: 2px solid var(--line); border-radius: 0; }
 TProgressbar::bar { background-color: var(--accent); border-radius: 0; }
 Scrollbar::trough { background-color: var(--track); border: 2px solid var(--line); border-radius: 0; }

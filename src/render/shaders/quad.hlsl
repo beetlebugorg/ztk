@@ -36,6 +36,8 @@ cbuffer Push : register(b0) {
     // kind 7, whose texels are at t2 in place of the image page.
     uint ext_w;
     uint ext_h;
+    // The rows of the image page, which grows with its images.
+    uint image_rows;
 };
 
 StructuredBuffer<Quad> quads : register(t0);
@@ -279,7 +281,7 @@ float4 ps_main(VOut i) : SV_Target {
             c = imageAt(t);
         } else {
             // The bilinear filter of the CPU renderer, on four texels of the image page.
-            float2 u = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, 0.0, 1022.0);
+            float2 u = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, 0.0, float2(float(page_size), float(image_rows)) - 2.0);
             float2 f = u - floor(u);
             int2 t = int2(floor(u));
             c = lerp(lerp(imageAt(t), imageAt(t + int2(1, 0)), f.x),

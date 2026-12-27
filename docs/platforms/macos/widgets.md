@@ -90,7 +90,7 @@ bind .l <Button-3> {puts "a right click on row [.l nearest %y]"}
 
 ## The keyboard focus
 
-Tab and Shift-Tab move the focus between the widgets that take it. The widget with the focus shows the focus ring of macOS. A `ttk::button` with `-default active` has the accent fill of the default button of a Mac dialog.
+Tab and Shift-Tab move the focus between the widgets that take it. The widget with the focus shows the focus ring of macOS. A click on a button shows no ring, as in AppKit. A text field shows the ring for a click too. A `ttk::button` with `-default active` has the accent fill of the default button of a Mac dialog.
 
 <!-- figure: macos-gallery-focus | The gallery on macOS with the focus ring of the accent color around the entry | The focus in the entry: `ztk examples/platform-gallery.tcl focus=entry`. -->
 

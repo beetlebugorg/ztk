@@ -122,7 +122,9 @@ pub const Event = union(enum) {
         mods: Mods,
         time_ms: u32,
     },
-    focus: struct { window: *Window, focused: bool },
+    /// A window gets or loses the keyboard. With `grab`, another program
+    /// grabs a key or ends its grab (X11), and the person is still here.
+    focus: struct { window: *Window, focused: bool, grab: bool = false },
     /// `by_bar`: the system changed the client area for its menu bar,
     /// which wrapped to more or fewer rows. The next `wm geometry` gives
     /// the window its requested size again, as in Tk.

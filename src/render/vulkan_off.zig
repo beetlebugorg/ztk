@@ -48,6 +48,7 @@ pub const Vulkan = struct {
     pub fn turns(_: *const Vulkan) u32 {
         return 0;
     }
+    pub fn syncExternals(_: *Vulkan, _: anytype) void {}
     pub fn present(_: *Vulkan, _: anytype, _: anytype) !void {
         return error.NoVulkan;
     }

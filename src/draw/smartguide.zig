@@ -50,6 +50,11 @@ pub const Query = struct {
     kinds: Kinds,
     /// The angles of `angle`, in degrees.
     angles: []const f64 = &.{ 0, 45, 90 },
+    /// The axes to look at. With one axis, no angle counts.
+    axes: [2]bool = .{ true, true },
+    /// The count of boxes at the end of the list that only `edge` and
+    /// `center` use: a page of a drawing is no shape of a row.
+    pages: usize = 0,
 };
 
 pub const Result = struct {
@@ -83,7 +88,7 @@ fn consider(best: *?AxisHit, h: AxisHit, r: f64) void {
 
 /// A line across axis `ax` at the coordinate `at` of that axis, from lo
 /// to hi on the other axis.
-fn across(ax: usize, at: f64, lo: f64, hi: f64) Guide {
+pub fn across(ax: usize, at: f64, lo: f64, hi: f64) Guide {
     return if (ax == 0) .{ at, lo, at, hi } else .{ lo, at, hi, at };
 }
 
@@ -103,6 +108,7 @@ fn axis(gpa: std.mem.Allocator, ax: usize, boxes: []const [4]f64, qr: Query) !?A
     var best: ?AxisHit = null;
     const lo, const hi = if (qr.box) |b| .{ b[ax], b[ax + 2] } else .{ qr.q[ax], qr.q[ax] };
     const mid = (lo + hi) / 2;
+    const shapes = boxes[0 .. boxes.len - @min(qr.pages, boxes.len)];
     for (boxes, 0..) |tb, i| {
         const ti: u32 = @intCast(i);
         if (qr.kinds.contains(.edge)) for ([_]f64{ tb[ax], tb[ax + 2] }) |v| {
@@ -113,7 +119,7 @@ fn axis(gpa: std.mem.Allocator, ax: usize, boxes: []const [4]f64, qr: Query) !?A
             const v = (tb[ax] + tb[ax + 2]) / 2;
             consider(&best, .{ .delta = v - mid, .kind = .center, .target = ti, .value = v }, qr.r);
         }
-        if (qr.kinds.contains(.size) and qr.box == null) if (qr.from) |f| {
+        if (qr.kinds.contains(.size) and qr.box == null and i < shapes.len) if (qr.from) |f| {
             const tw = tb[ax + 2] - tb[ax];
             if (tw > 0) {
                 const sign: f64 = if (qr.q[ax] >= f[ax]) 1 else -1;
@@ -129,7 +135,7 @@ fn axis(gpa: std.mem.Allocator, ax: usize, boxes: []const [4]f64, qr: Query) !?A
         // The row: the targets that overlap the box on the other axis.
         var row: std.ArrayListUnmanaged(u32) = .empty;
         defer row.deinit(gpa);
-        for (boxes, 0..) |tb, i| if (tb[o] < b[o + 2] and tb[o + 2] > b[o]) try row.append(gpa, @intCast(i));
+        for (shapes, 0..) |tb, i| if (tb[o] < b[o + 2] and tb[o + 2] > b[o]) try row.append(gpa, @intCast(i));
         const S = struct {
             bs: []const [4]f64,
             ax: usize,
@@ -185,11 +191,11 @@ fn axis(gpa: std.mem.Allocator, ax: usize, boxes: []const [4]f64, qr: Query) !?A
 /// The best smart snap of the query to the target boxes, or null. The
 /// guides are in `gpa`; the caller frees them.
 pub fn solve(gpa: std.mem.Allocator, boxes: []const [4]f64, qr: Query) !?Result {
-    const hx = try axis(gpa, 0, boxes, qr);
-    const hy = try axis(gpa, 1, boxes, qr);
+    const hx = if (qr.axes[0]) try axis(gpa, 0, boxes, qr) else null;
+    const hy = if (qr.axes[1]) try axis(gpa, 1, boxes, qr) else null;
     // The best angle.
     var ang: ?struct { p: P, dist: f64 } = null;
-    if (qr.kinds.contains(.angle) and qr.box == null) if (qr.from) |f| for (qr.angles) |deg| {
+    if (qr.kinds.contains(.angle) and qr.box == null and qr.axes[0] and qr.axes[1]) if (qr.from) |f| for (qr.angles) |deg| {
         const rad = std.math.degreesToRadians(deg);
         const dir: P = .{ @cos(rad), -@sin(rad) };
         const v: P = .{ qr.q[0] - f[0], qr.q[1] - f[1] };

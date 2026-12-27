@@ -1,0 +1,1 @@
+- **`ztk::snapshot PATH -format pdf` gives a PDF file of one page with the picture of a widget** (ztk#181): the page has 0.75 point for each logical pixel, as `CANVAS pdf`, and the pixels are those of the PNG. The new call `snapshot_as` gives a PNG, a WebP, or a PDF in Zig, C, Go, and Rust.

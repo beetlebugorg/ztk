@@ -88,3 +88,11 @@ The calls of the geometry managers and of the canvas items got typed paths too (
 ## Not measured yet
 
 The frame rate on a real display, and the GPU path on a window. On Wayland the Vulkan renderer draws the window into dma-bufs.
+
+## The sizes in a layout: `update geometry`
+
+`update idletasks` gives a script the sizes of its widgets, and it draws and shows the window, as in Tk. A script that says "Working ..." and then blocks needs that picture. A layout that only asks how high a text is does not, and on a slow computer each picture can cost 50 ms or more.
+
+`update geometry` is `update idletasks` with no picture. It runs the idle entries, the style, the layout, and the paint, with the scroll commands and the other scripts of a redisplay. After it, `winfo width`, `winfo reqheight`, and the count of a text are right. The loop draws the picture one time, when the script ends. So a layout can ask for sizes as often as it needs.
+
+A script that must also run on Tk can ask: `if {[catch {update geometry}]} { update idletasks }`.

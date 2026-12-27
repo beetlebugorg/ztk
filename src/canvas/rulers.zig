@@ -73,7 +73,7 @@ pub fn viewMoved(w: *Widget) void {
     const d = canvas.dataOf(w);
     const r = d.rulers orelse return;
     const o = view.origin(w);
-    const now: [6]f64 = .{ o[0], o[1], view.zoom(w), @floatFromInt(w.geom.w), @floatFromInt(w.geom.h), @floatFromInt(@intFromBool(w.app.env.dark)) };
+    const now: [6]f64 = .{ o[0], o[1], view.zoom(w), @floatFromInt(w.geom.w), @floatFromInt(w.geom.h), @floatFromInt(@intFromBool(w.dark())) };
     if (std.mem.eql(f64, &now, &r.seen) or r.pending) return;
     r.pending = true;
     const a = w.app.it.alloc();
@@ -97,7 +97,7 @@ fn draw(w: *Widget, it: *ztcl.Interp, r: *Rulers) ztcl.Error!void {
     const z = view.zoom(w);
     const ww: f64 = @floatFromInt(w.geom.w);
     const wh: f64 = @floatFromInt(w.geom.h);
-    const dark = w.app.env.dark;
+    const dark = w.dark();
     r.seen = .{ o[0], o[1], z, ww, wh, @floatFromInt(@intFromBool(dark)) };
     _ = try quiet(w, it, &.{ s(w.path), s("delete"), s(ruler_tag) });
     if (!try layerExists(w, it)) {

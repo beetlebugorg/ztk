@@ -317,17 +317,23 @@ proc check::rule::align {body} {
 }
 
 # From geom.tcl: the colors that ztk computed for each state equal the
-# roles of the rules of the spec (a state rule over the rest rule).
+# roles of the rules of the spec (the rules of the state over the rest rule).
+# A state can have more than one rule, such as :focus and :focus-visible of a
+# list, and all of them hold at the same time.
 proc check::rule::drawn {body} {
     if {[catch {::check::measured geom.tcl} geo]} { return [list $geo] }
     set fields {background-color background color color border-color border-color}
     set bad {}
     foreach id $::spec::widgets {
         set rest {}
+        set states {}
         foreach {st part sel props} [dict get $::spec::w($id) rules] {
             if {$part ne ""} continue
             if {$st eq "rest"} { set rest $props }
-            set want [dict merge $rest $props]
+            set of [expr {[dict exists $states $st] ? [dict get $states $st] : $rest}]
+            dict set states $st [dict merge $of $props]
+        }
+        dict for {st want} $states {
             foreach scheme {light dark} {
                 set key $id-$scheme-$st
                 if {![dict exists $geo $key tstyle]} continue

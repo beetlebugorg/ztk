@@ -512,6 +512,11 @@ pub fn debugExplain(w: Widget) Error![]const u8 {
 pub fn debugExplainOption(w: Widget, option: []const u8) Error![]const u8 {
     return w.run(calls.debug_explain_option, types.OptionName{ .option = option });
 }
+/// What a screen reader gets for the widget and all below it, as a list
+/// of dicts (`ztk::debug access`).
+pub fn debugAccess(w: Widget) Error![]const u8 {
+    return w.run(calls.debug_access, .{});
+}
 /// The size and the place of the widget and why (`ztk::debug geometry`).
 pub fn debugGeometry(w: Widget) Error![]const u8 {
     return w.run(calls.debug_geometry, .{});
@@ -552,6 +557,11 @@ pub fn sceneInfo(w: Widget) Error![]const u8 {
 /// (`ztk::snapshot`).
 pub fn snapshot(w: Widget) Error![]const u8 {
     return w.run(calls.snapshot, .{});
+}
+/// The file of the widget in the last frame of its toplevel, as base64
+/// (`ztk::snapshot -format`).
+pub fn snapshotAs(w: Widget, format: types.SnapshotFormat) Error![]const u8 {
+    return w.run(calls.snapshot_as, .{ .format = format });
 }
 /// The widget and each widget under it, as a Tcl list (`ztk::tree`).
 pub fn tree(w: Widget) Error![]const u8 {
@@ -645,6 +655,22 @@ pub fn classNames(w: Widget) Error![]const u8 {
 
 /// The old name of `classNames`, for one release.
 pub const classes = classNames;
+/// The value that the style of the widget gives a CSS property, such as
+/// "background-color", or a variable, such as "--accent" (`ztk::style get`).
+pub fn styleGet(w: Widget, property: []const u8) Error![]const u8 {
+    return w.run(calls.style_get, types.Property{ .property = property });
+}
+/// The color scheme that the window of the widget shows: "light" or
+/// "dark" (`ztk::style scheme`).
+pub fn styleGetWindowScheme(w: Widget) Error![]const u8 {
+    return w.run(calls.style_get_window_scheme, .{});
+}
+/// Gives a window a color scheme of its own: "light", "dark", or
+/// "inherit", which follows its parent window or the app again
+/// (`ztk::style scheme`).
+pub fn styleSetWindowScheme(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.style_set_window_scheme, types.Name{ .name = name });
+}
 /// Adds the style class `name`, so the selector `.name` matches the
 /// widget (`ztk::class add`).
 pub fn classAdd(w: Widget, name: []const u8) Error!void {
@@ -898,6 +924,43 @@ pub fn canvasPick(w: Widget, opts: types.CanvasPick) Error![]const u8 {
 /// The best snap of a point to the items near it, as a dict (`snap`).
 pub fn canvasSnap(w: Widget, opts: types.CanvasSnap) Error![]const u8 {
     return w.run(calls.canvas_snap, opts);
+}
+/// Makes a named artboard of a canvas (`artboard create`).
+pub fn canvasArtboardCreate(w: Widget, opts: types.CanvasArtboard) Error!void {
+    return w.run(calls.canvas_artboard_create, opts);
+}
+/// Changes the given options of an artboard (`artboard configure`).
+pub fn canvasSetArtboard(w: Widget, opts: types.CanvasArtboard) Error!void {
+    return w.run(calls.canvas_set_artboard, opts);
+}
+/// Makes a guide of a canvas and gives its name (`guide create`).
+pub fn canvasGuideCreate(w: Widget, opts: types.CanvasGuide) Error![]const u8 {
+    return w.run(calls.canvas_guide_create, opts);
+}
+/// Moves a guide of a canvas (`guide configure`).
+pub fn canvasSetGuide(w: Widget, opts: types.CanvasSetGuide) Error!void {
+    return w.run(calls.canvas_set_guide, opts);
+}
+/// Deletes a guide of a canvas (`guide delete`).
+pub fn canvasGuideDelete(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.canvas_guide_delete, .{ .name = name });
+}
+/// The names of the guides of a canvas, as a Tcl list (`guide names`).
+pub fn canvasGuideNames(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_guide_names, .{});
+}
+/// Names the layer with `-space screen` that the guides of a canvas draw
+/// in, or none for an empty name (`guide layer`).
+pub fn canvasSetGuideLayer(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.canvas_set_guide_layer, .{ .name = name });
+}
+/// Deletes an artboard of a canvas (`artboard delete`).
+pub fn canvasArtboardDelete(w: Widget, name: []const u8) Error!void {
+    return w.run(calls.canvas_artboard_delete, .{ .name = name });
+}
+/// The names of the artboards of a canvas, as a Tcl list (`artboard names`).
+pub fn canvasArtboardNames(w: Widget) Error![]const u8 {
+    return w.run(calls.canvas_artboard_names, .{});
 }
 
 /// Calls a function of the page of a web view, such as "app.update", and
@@ -1501,6 +1564,51 @@ pub fn canvasImage(w: Widget, name: []const u8) Error!void {
 /// The SVG path data of an item (path data).
 pub fn canvasPathData(w: Widget, item: []const u8) Error![]const u8 {
     return w.run(calls.canvas_path_data, types.Item{ .item = item });
+}
+
+/// The SVG path data of an item with lines only, at most tolerance from its curves (path flatten).
+pub fn canvasPathFlatten(w: Widget, item: []const u8, tolerance: f64) Error![]const u8 {
+    return w.run(calls.canvas_path_flatten, types.ItemTolerance{ .item = item, .tolerance = tolerance });
+}
+
+/// Turns each path, line, and polygon of the items the other way (path reverse).
+pub fn canvasPathReverse(w: Widget, item: []const u8) Error!void {
+    return w.run(calls.canvas_path_reverse, types.Item{ .item = item });
+}
+
+/// The point at a fraction of the length of an item, from 0 to 1, as a list x y angle with the angle in degrees (path point).
+pub fn canvasPathPoint(w: Widget, item: []const u8, fraction: f64) Error![]const u8 {
+    return w.run(calls.canvas_path_point, types.ItemFraction{ .item = item, .fraction = fraction });
+}
+
+/// Makes a path item of the stroke of each item, and gives the list of their ids (path outline).
+pub fn canvasPathOutline(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_outline, types.Item{ .item = item });
+}
+
+/// Makes a path item of the letters of each text item, and gives the list of their ids (path fromtext).
+pub fn canvasPathFromtext(w: Widget, item: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_fromtext, types.Item{ .item = item });
+}
+
+/// Replaces the items with one path item of all their regions, and gives its id (path unite).
+pub fn canvasPathUnite(w: Widget, ids: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_unite, types.Ids{ .ids = ids });
+}
+
+/// Replaces the items with one path item of the region of the lowest item without the others, and gives its id, or an empty text when no area is left (path subtract).
+pub fn canvasPathSubtract(w: Widget, ids: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_subtract, types.Ids{ .ids = ids });
+}
+
+/// Replaces the items with one path item of the region that is in each of them, and gives its id, or an empty text when no area is left (path intersect).
+pub fn canvasPathIntersect(w: Widget, ids: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_intersect, types.Ids{ .ids = ids });
+}
+
+/// Replaces the items with one path item of the regions that are in an odd count of them, and gives its id, or an empty text when no area is left (path exclude).
+pub fn canvasPathExclude(w: Widget, ids: []const u8) Error![]const u8 {
+    return w.run(calls.canvas_path_exclude, types.Ids{ .ids = ids });
 }
 
 /// Makes a named paint of the canvas (paint create).

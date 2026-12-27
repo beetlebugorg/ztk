@@ -30,7 +30,9 @@ done
 out="$("$ztk" --nosuchflag 2>&1 >/dev/null)"; code=$?
 check "unknown flag status" "$code" "2"
 check "unknown flag first line" "$(printf '%s\n' "$out" | head -1)" "ztk: unknown flag --nosuchflag"
-case "$out" in *"usage: ztk [flags] script.tcl"*) echo "ok: an unknown flag prints the usage" ;; *) echo "FAIL: an unknown flag prints no usage: $out"; fail=1 ;; esac
+check "unknown flag prints no usage" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "2"
+check "a mistyped flag names the flag" "$("$ztk" --headles 2>&1 | head -1)" "ztk: unknown flag --headles: did you mean --headless?"
+check "a flag with = and a value" "$("$ztk" --scale=2 2>&1 | head -1)" "ztk: unknown flag --scale=2: did you mean --scale 2?"
 out="$("$ztk" bundle --nosuchflag 2>&1 >/dev/null)"; code=$?
 check "bundle unknown flag status" "$code" "2"
 check "bundle unknown flag first line" "$(printf '%s\n' "$out" | head -1)" "ztk bundle: unknown flag --nosuchflag"

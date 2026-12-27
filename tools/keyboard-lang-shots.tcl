@@ -13,7 +13,7 @@ set root [file dirname [file dirname [file normalize [info script]]]]
 set out [expr {[llength $argv] ? [lindex $argv 0] : [file join $root docs site shots]}]
 file mkdir $out
 
-ztk::keyboard configure -mode on
+ztk::keyboard configure -mode on -languages {en-US de}
 wm geometry . 390x844
 entry .name -font {TkDefaultFont 18}
 place .name -x 16 -y 24 -width 358

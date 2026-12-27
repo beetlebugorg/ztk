@@ -268,12 +268,12 @@ test "ztk run builds no extension without --build-extensions" {
     // A Cargo.toml alone names no extension, and the run builds nothing.
     try tmp.dir.writeFile(io, .{ .sub_path = "main.tcl", .data = "puts hi\n" });
     try tmp.dir.writeFile(io, .{ .sub_path = "Cargo.toml", .data = "[package]\nname = \"x\"\n" });
-    try tmp.dir.writeFile(io, .{ .sub_path = "ztcl.project", .data = "format 1\nkind app\nmain main.tcl\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "ztcl.project", .data = "format 1\nkind app\nname x\nmain main.tcl\n" });
     var buf: [512]u8 = undefined;
     var err: Io.Writer = .fixed(&buf);
     try std.testing.expect(try prepare(io, a, tmp.dir, &env, false, &err) != null);
     // The key names one: the run stops before the build.
-    try tmp.dir.writeFile(io, .{ .sub_path = "ztcl.project", .data = "format 1\nkind app\nmain main.tcl\nextensions {{path .}}\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "ztcl.project", .data = "format 1\nkind app\nname x\nmain main.tcl\nextensions {{path .}}\n" });
     err = .fixed(&buf);
     try std.testing.expect(try prepare(io, a, tmp.dir, &env, false, &err) == null);
     try std.testing.expect(std.mem.indexOf(u8, err.buffered(), "--build-extensions") != null);

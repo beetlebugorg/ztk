@@ -312,6 +312,37 @@ test "menu: a drawn menu stays in the window and a cascade opens on its right" {
     try t.expect(h.app.menu_root == null);
 }
 
+test "menu: the tap that opens a cascade over its parent picks no entry of it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\menu .m -tearoff 0; menu .m.c -tearoff 0; set log {}
+        \\.m add cascade -label "A cascade with a long name" -menu .m.c
+        \\.m.c add command -label "The first entry of the cascade" -command {lappend log first}
+        \\.m.c add command -label Second -command {lappend log second}
+        \\wm geometry . 260x300; update; tk_popup .m 0 20
+    );
+    try h.update();
+    const md = @import("../widgets/menudraw.zig");
+    const c = h.app.find(".m.c").?;
+    const tap = "ztk::inject . touch down 1 130 32; ztk::inject . touch up 1 130 32";
+    _ = try h.eval(tap);
+    try h.update();
+    try t.expect(md.cascadeOf(h.app.find(".m").?) == c);
+    const r = md.rect(c);
+    try t.expect(r.x < 130 and r.x + r.w > 130 and r.y < 32);
+    try t.expectEqualStrings("", try h.eval("set log"));
+    // The next tap is of an entry that the person saw.
+    _ = try h.eval(tap);
+    try t.expectEqualStrings("first", try h.eval("set log"));
+
+    // A finger that stays for a while presses only when it lifts.
+    _ = try h.eval("set log {}; tk_popup .m 0 20; update; ztk::inject . touch down 1 130 32; after 300; update; ztk::inject . touch up 1 130 32");
+    try t.expect(md.cascadeOf(h.app.find(".m").?) == c);
+    try t.expectEqualStrings("", try h.eval("set log"));
+}
+
 test "menu: a drawn menu fades in" {
     var h: Harness = undefined;
     try h.initAnimated();
@@ -582,6 +613,59 @@ test "menu: the events of a popup window go to its menu" {
     try t.expectEqual(@as(usize, 0), h.app.menu_pops.n);
 }
 
+// A popup gave the events of the mouse to its menu, and dropped those of a
+// finger. So a tap on an entry did nothing on Wayland.
+test "menu: a tap in the popup of a menu picks the entry under the finger" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup);
+    _ = try h.eval("wm geometry . 400x300");
+    try h.update();
+    _ = try h.eval(".m post 20 30");
+    try h.update();
+    const pw = h.app.menu_pops.live[0].win;
+    const r = @import("../widgets/menudraw.zig").rect(h.app.find(".m").?);
+    const y1 = try std.fmt.parseInt(i32, try h.eval(".m yposition 1"), 10);
+    const x: f32 = @floatFromInt(r.x - pw.pos.x + 20);
+    const y: f32 = @floatFromInt(r.y - pw.pos.y + y1 + 4);
+    h.head.touch(pw, 0, .began, x, y);
+    h.head.touch(pw, 0, .ended, x, y);
+    try h.update();
+    try expectEval(&h, "set log", "open");
+    try t.expect(h.app.menu_root == null);
+    try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+}
+
+// The down and the up of a tap can come in one batch. When the menu closes at
+// the down, the up is for a window that is gone, or for the picture that fades.
+test "menu: a menu that closes at the down of a finger lets the next tap work" {
+    for ([_]bool{ false, true }) |fades| for ([_]bool{ false, true }) |late| {
+        var h: Harness = undefined;
+        if (fades) try h.initAnimated() else try h.init();
+        defer h.deinit();
+        _ = try h.eval(setup);
+        _ = try h.eval("wm geometry . 400x300; set log {}; button .hit -command {lappend log hit}; place .hit -x 200 -y 200 -width 100 -height 50");
+        _ = try h.eval("bind all <<TouchBegan>> {.m unpost}; .m post 20 30");
+        h.head.advance(400);
+        try h.update();
+        const pw = h.app.menu_pops.live[0].win;
+        h.head.touch(pw, 0, .began, 30, 30);
+        if (late and fades) {
+            try h.update();
+            h.head.advance(20);
+        }
+        h.head.touch(pw, 0, .ended, 30, 30);
+        try h.update();
+        try t.expect(h.app.menu_root == null);
+        try t.expectEqual(.none, h.app.dispatch.gesture.mode);
+        h.head.touch(h.win, 1, .began, 250, 225);
+        h.head.touch(h.win, 1, .ended, 250, 225);
+        try h.update();
+        try expectEval(&h, "set log", "hit");
+    };
+}
+
 test "menu: a menu bar cascade opens in a popup below its entry" {
     var h: Harness = undefined;
     try h.init();
@@ -814,4 +898,326 @@ test "menu: a cascade of a clone to a menu above it is refused, not cloned witho
     // From menuDraw-16.8 of Tk 9.1.0, and wish 9.1.0.
     try expectEval(&h, "menu .mbar; menu .mbar.edit; .mbar.edit add cascade -label C -menu .foo; .mbar add cascade -label D -menu .mbar.edit; . configure -menu .mbar; update; winfo exists .#mbar.#mbar#edit", "1");
     try expectError(&h, ".#mbar.#mbar#edit entryconfigure last -menu .mbar", "cannot add recursive cascade menu \".mbar\"");
+}
+
+fn labels(h: *Harness, path: []const u8) ![]const u8 {
+    var buf: [300]u8 = undefined;
+    return h.eval(try std.fmt.bufPrint(&buf, "set o {{}}; for {{set i [{0s} cget -tearoff]}} {{$i <= [{0s} index last]}} {{incr i}} {{lappend o [{0s} entrycget $i -label]}}; set o", .{path}));
+}
+
+test "menu: insert past the end adds the entry last, and an index of no entry is an error (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        // The places of wish 8.6.16 and 9.1.0.
+        const cases = [_][3][]const u8{
+            .{ "0", "99", "a b X" }, .{ "0", "2", "a b X" }, .{ "0", "3", "a b X" }, .{ "0", "1", "a X b" }, .{ "0", "1 ", "a X b" }, .{ "0", "last", "a b X" },
+            .{ "1", "99", "a b X" }, .{ "1", "0", "X a b" }, .{ "1", "1", "X a b" }, .{ "1", "2", "a X b" },
+        };
+        var buf: [200]u8 = undefined;
+        const nines = [_][3][]const u8{
+            .{ "0", "end-0", "a b X" }, .{ "0", "end-1", "a X b" }, .{ "0", "end-2", "X a b" }, .{ "1", "end-1", "a X b" }, .{ "0", " 1", "a X b" }, .{ "0", "+1", "a X b" },
+        };
+        for (cases ++ nines, 0..) |c, k| {
+            if (k >= cases.len and !nine) {
+                // A number after a space or a sign is no index in 8.6.
+                _ = try h.eval("menu .m -tearoff 0; .m add command -label a");
+                try expectError(&h, try std.fmt.bufPrint(&buf, ".m insert {{{s}}} command -label X", .{c[1]}), try std.fmt.bufPrint(buf[100..], "bad menu entry index \"{s}\"", .{c[1]}));
+                _ = try h.eval("destroy .m");
+                continue;
+            }
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "menu .m -tearoff {s}; .m add command -label a; .m add command -label b; .m insert {{{s}}} command -label X", .{ c[0], c[1] }));
+            t.expectEqualStrings(c[2], try labels(&h, ".m")) catch |e| {
+                std.debug.print("tearoff {s} index {s}\n", .{ c[0], c[1] });
+                return e;
+            };
+            _ = try h.eval("destroy .m");
+        }
+        _ = try h.eval("menu .m -tearoff 0; .m insert 99 command -label a");
+        for ([_][]const u8{ "none", "active", "", "@9999" }) |x| {
+            var want: [100]u8 = undefined;
+            const head = if (nine) "bad menu entry index" else "bad index";
+            try expectError(&h, try std.fmt.bufPrint(&buf, ".m insert {{{s}}} command -label X", .{x}), try std.fmt.bufPrint(&want, "{s} \"{s}\"", .{ head, x }));
+        }
+        try t.expectEqualStrings("a", try labels(&h, ".m"));
+    }
+}
+
+test "menu: the open submenu follows its entry, and closes with it (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\menu .m -tearoff 0; menu .m.s -tearoff 0; .m.s add command -label s
+        \\foreach l {d c e} {.m add cascade -label $l}; .m entryconfigure 1 -menu .m.s
+        \\proc open i {.m post 20 20; update; .m postcascade $i; update; winfo ismapped .m.s}
+        \\proc ? {} {update; list [winfo ismapped .m.s] [winfo ismapped .m]}
+    );
+    // The steps of wish.
+    try expectEval(&h, "open 1", "1");
+    try expectEval(&h, ".m delete 0; ?", "1 1");
+    try expectEval(&h, ".m unpost; ?", "0 0");
+    try expectEval(&h, "open 0", "1");
+    try expectEval(&h, ".m insert 0 command -label new; ?", "1 1");
+    try expectEval(&h, ".m unpost; ?", "0 0");
+    try expectEval(&h, "open 1", "1");
+    try expectEval(&h, ".m delete 1; ?", "0 1");
+    try expectEval(&h, ".m unpost; ?", "0 0");
+}
+
+test "menu: entryconfigure with a bad pair changes nothing (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("menu .m -tearoff 0; .m add command -label x -command old");
+    const bad = [_][2][]const u8{
+        .{ "-underline zz", "expected integer but got \"zz\"" },
+        .{ "-state bad", "bad state \"bad\": must be active, normal, or disabled" },
+        .{ "-nosuch 1", "unknown option \"-nosuch\"" },
+        .{ "-foreground nocolor", "unknown color name \"nocolor\"" },
+        .{ "-foreground", "value for \"-foreground\" missing" },
+    };
+    var buf: [200]u8 = undefined;
+    for (bad) |c| {
+        try expectError(&h, try std.fmt.bufPrint(&buf, ".m entryconfigure 0 -label y -command new -state active {s}", .{c[0]}), c[1]);
+        try expectEval(&h, "list [.m entrycget 0 -label] [.m entrycget 0 -command] [.m index active]", "x old none");
+    }
+}
+
+test "menu: a radio entry and entryconfigure set an unset variable (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        // The values of wish 8.6.16 and 9.1.0.
+        _ = try h.eval("menu .m -tearoff 0; .m add radiobutton -label r1 -variable r; .m add checkbutton -label c1 -variable c1");
+        try expectEval(&h, "list $r $c1", "{} 0");
+        try expectEval(&h, ".m entryconfigure 1 -offvalue zz -variable q; set q", "zz");
+        try expectEval(&h, ".m entryconfigure 0 -variable r9; list [info exists r9] $r9", "1 {}");
+        try expectEval(&h, "unset q; .m entryconfigure 1 -label other; set q", "zz");
+        try expectEval(&h, "set k 5; .m entryconfigure 1 -variable k; set k", "5");
+        try expectEval(&h, ".m add radiobutton -label R; list $selectedButton", "{}");
+        try expectEval(&h, "unset k; info exists k", "0");
+        // An error of a trace does not end the subcommand, and a trace can
+        // delete the entry or the menu.
+        _ = try h.eval("trace add variable t1 write {error boom; list}");
+        try expectEval(&h, ".m entryconfigure 1 -variable t1; .m add radiobutton -label z -variable t1; .m index end", "3");
+        _ = try h.eval("trace add variable t2 write {.m delete 0 end; list}; .m entryconfigure 1 -variable t2");
+        _ = try h.eval(".m add checkbutton -label a; trace add variable t3 write {destroy .m; list}; .m entryconfigure 0 -variable t3");
+        try expectEval(&h, "winfo exists .m", "0");
+    }
+}
+
+test "menu: at 9.1 a cascade that leads back to its menu is an error (#2503)" {
+    {
+        // wish 8.6 takes each of them.
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try expectEval(&h, "menu .a -tearoff 0; menu .b -tearoff 0; .a add cascade -menu .b; .b add cascade -menu .a; .a add cascade -menu .a; .a index end", "1");
+    }
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("foreach m {.a .b .c .d} {menu $m}; .a add cascade -menu .b; .b add cascade -menu .c; .d add cascade -menu .late");
+    try expectError(&h, ".c add cascade -menu .a", "cannot add recursive cascade menu \".a\"");
+    try expectError(&h, ".c insert 0 cascade -menu .b", "cannot add recursive cascade menu \".b\"");
+    try expectError(&h, ".c add cascade -label x -menu .c", "cannot add recursive cascade menu \".c\"");
+    try expectEval(&h, "set errorCode", "TK MENU RECURSION");
+    try expectEval(&h, ".c index end", "");
+    // A menu that comes later, and a clone.
+    try expectError(&h, "menu .late; .late add cascade -menu .d", "cannot add recursive cascade menu \".d\"");
+    try expectError(&h, ".a clone .k; .c add cascade -menu .k", "cannot add recursive cascade menu \".k\"");
+    _ = try h.eval(".c add cascade -label old; .c add command -label ok");
+    try expectError(&h, ".c entryconfigure 0 -label new -menu .a", "cannot add recursive cascade menu \".a\"");
+    try expectEval(&h, "list [.c entrycget 0 -label] [.c entrycget 0 -menu]", "old {}");
+    // Two entries with the same menu are no cycle.
+    try expectEval(&h, ".a add cascade -menu .c; .a index end", "1");
+}
+
+test "menu: an index with a space or a sign (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval(
+            \\menu .m -tearoff 0; foreach l {a b c} {.m add command -label $l}
+            \\proc e {i} {
+            \\    set bad "bad menu entry index \"$i\""
+            \\    set o [list [catch {.m index $i} m] [expr {$m eq $bad ? "bad" : $m}]]
+            \\    if {[catch {.m insert $i command -label X} m]} {lappend o [expr {$m eq $bad ? "bad" : $m}]} else {
+            \\        foreach k {0 1 2 3} {if {[.m entrycget $k -label] eq "X"} {lappend o at$k; .m delete $k; break}}
+            \\    }
+            \\    return $o
+            \\}
+        );
+        // Each index with the results of wish 8.6.16 and of wish 9.1.0:
+        // `index`, and the place of `insert`.
+        const cases = [_][3][]const u8{
+            .{ "{ end}", "1 bad bad", "1 bad bad" },
+            .{ "{end }", "1 bad bad", "1 bad bad" },
+            .{ "{ end-1}", "1 bad bad", "1 bad bad" },
+            .{ "{end-1 }", "1 bad bad", "0 1 at2" },
+            .{ "{ 1}", "1 bad bad", "0 1 at1" },
+            .{ "{1 }", "0 1 at1", "0 1 at1" },
+            .{ "\"1\\t\"", "0 1 at1", "0 1 at1" },
+            .{ "{ 1+1}", "1 bad bad", "0 2 at2" },
+            .{ "{ }", "1 bad bad", "1 bad bad" },
+            .{ "\"\\t\"", "1 bad bad", "1 bad bad" },
+            .{ "-0", "1 bad bad", "0 0 at0" },
+            .{ "+0", "1 bad bad", "0 0 at0" },
+            .{ "-1", "1 bad bad", "1 bad bad" },
+            .{ "-99999999999999999999", "1 bad bad", "1 bad bad" },
+            .{ "{ -1}", "1 bad bad", "0 {} bad" },
+        };
+        var buf: [100]u8 = undefined;
+        for (cases) |c| try expectEval(&h, try std.fmt.bufPrint(&buf, "e {s}", .{c[0]}), if (nine) c[2] else c[1]);
+        // A minus sign can start a label pattern.
+        try expectEval(&h, ".m add command -label -1; .m index -1", "3");
+    }
+}
+
+test "menu: insert at the active entry leaves no active entry (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        const none = if (nine) "" else "none";
+        _ = try h.eval("proc i {at} {destroy .m; menu .m -tearoff 0; foreach l {a b c} {.m add command -label $l}; .m activate 1; .m insert $at command -label X; .m index active}");
+        try expectEval(&h, "i active", none);
+        try expectEval(&h, "i 1", none);
+        try expectEval(&h, "i 2", "1");
+        // The entry stays active. The index of wish names the entry before
+        // it (docs/differences.md).
+        try expectEval(&h, "i 0", "2");
+        try expectEval(&h, ".m entrycget active -label", "b");
+    }
+}
+
+test "menu: winfo gives the place of a posted menu, as in wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300+100+80");
+    _ = try h.eval(setup);
+    _ = try h.eval(".m configure -tearoff 0; .m.c add command -label Deep; update");
+    try expectEval(&h, "list [winfo rootx .m] [winfo rooty .m] [winfo geometry .m]", "0 0 1x1+0+0");
+    // The post is at a point of the screen, and the window is at 100,80.
+    _ = try h.eval(".m post 150 120; update");
+    try expectEval(&h, "list [winfo rootx .m] [winfo rooty .m] [winfo x .m] [winfo y .m]", "150 120 150 120");
+    try expectEval(&h, "expr {[winfo width .m] == [winfo reqwidth .m] && [winfo height .m] == [winfo reqheight .m]}", "1");
+    try expectEval(&h, "string equal [winfo geometry .m] [winfo width .m]x[winfo height .m]+150+120", "1");
+    try expectEval(&h, "list [winfo containing 155 125] [winfo containing 149 120]", ".m .");
+    // The cascade is over the right edge of its parent, and its place is its own.
+    _ = try h.eval(".m postcascade end; update");
+    try expectEval(&h, "expr {[winfo rootx .m.c] > 150 && [winfo rooty .m.c] > 120}", "1");
+    try expectEval(&h, "winfo containing [expr {[winfo rootx .m.c] + 1}] [expr {[winfo rooty .m.c] + 1}]", ".m.c");
+    // A click at the place that winfo gives takes the entry.
+    _ = try h.eval("set log {}; set x [expr {[winfo rootx .m] - 100 + 20}]; set y [expr {[winfo rooty .m] - 80 + [.m yposition 0] + 8}]");
+    _ = try h.eval("ztk::inject . motion $x $y; ztk::inject . press 1 $x $y; ztk::inject . release 1 $x $y; update");
+    try expectEval(&h, "set log", "open");
+    // After the unpost it keeps its last box, and it covers nothing.
+    try expectEval(&h, "list [winfo ismapped .m] [winfo rootx .m] [winfo rooty .m] [expr {[winfo rootx .m.c] > 150}]", "0 150 120 1");
+    try expectEval(&h, "winfo containing 155 125", ".");
+}
+
+test "menu: winfo keeps the place of a menu that did not fit at its point" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup);
+    _ = try h.eval("wm geometry . 200x200+100+80; update; .m post 5000 5000; update; set open [winfo geometry .m]");
+    try expectEval(&h, "expr {[winfo rootx .m] < 5000 && [winfo rooty .m] < 5000}", "1");
+    // The fade of the menu takes its popup window away.
+    try expectEval(&h, ".m unpost; string equal $open [winfo geometry .m]", "1");
+}
+
+test "menu: with two toplevels, a click takes the entry under the pointer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200+100+80; toplevel .t; wm geometry .t 200x200+420+330
+        \\set log {}
+        \\foreach m {.m .t.m} {
+        \\    menu $m -tearoff 0
+        \\    foreach e {one two three} { $m add command -label $e -command [list lappend log $m $e] }
+        \\}
+        \\update
+        \\proc click {m top} {
+        \\    set win [winfo toplevel $m]
+        \\    $m post [expr {[winfo rootx $top] + 10}] [expr {[winfo rooty $top] + 10}]; update
+        \\    set x [expr {[winfo rootx $m] - [winfo rootx $win] + 10}]
+        \\    set y [expr {[winfo rooty $m] - [winfo rooty $win] + [$m yposition 1] + 8}]
+        \\    ztk::inject $win motion $x $y; ztk::inject $win press 1 $x $y; ztk::inject $win release 1 $x $y; update
+        \\}
+    );
+    // Each menu over each window.
+    try expectEval(&h, "foreach m {.m .t.m} { foreach top {. .t} { click $m $top } }; set log", ".m two .m two .t.m two .t.m two");
+    // The same place in the other window is not on the menu: no entry lights
+    // up, and a click there closes the menu and runs nothing.
+    try expectEval(&h, "set log {}; .m post 110 90; update; set y [expr {10 + [.m yposition 1] + 8}]; ztk::inject .t motion 20 $y; .m index active", "none");
+    try expectEval(&h, "ztk::inject .t press 1 20 $y; ztk::inject .t release 1 20 $y; update; list $log [winfo ismapped .m]", "{} 0");
+}
+
+test "menu: an event that a grab takes from another toplevel has the place of the pointer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200+100+80; toplevel .t; wm geometry .t 200x200+420+330
+        \\frame .f -width 200 -height 200; pack .f; update
+        \\set log {}; bind .f <Motion> {lappend log %x %y %X %Y}; grab .f
+        \\ztk::inject .t motion 20 48
+    );
+    try expectEval(&h, "set log", "340 298 440 378");
+    try expectEval(&h, "winfo pointerxy .", "440 378");
+}
+
+test "menu: a click picks the entry under the pointer when the window is not at 0,0" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300+100+80");
+    _ = try h.eval(setup);
+    _ = try h.eval(".m configure -tearoff 0; set log {}; update; .m post 150 120; update");
+    const y: i32 = 40 + try std.fmt.parseInt(i32, try h.eval(".m yposition 0"), 10) + 8;
+    h.head.pointerMove(h.win, 70, @floatFromInt(y));
+    try h.update();
+    try expectEval(&h, ".m index active", "0");
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try expectEval(&h, "set log", "open");
+    // A click on the menu bar opens the menu under the pointer.
+    _ = try h.eval("menu .bar -tearoff 0; .bar add cascade -label A -menu .m; .bar add cascade -label B -menu .m2; menu .m2 -tearoff 0; .m2 add command -label Two; . configure -menu .bar; update");
+    const bar = h.app.find(".bar").?;
+    h.head.click(h.win, @floatFromInt(@import("../widgets/menudraw.zig").barX(bar, 1) + 4), 5);
+    try h.update();
+    try expectEval(&h, "list [winfo ismapped .m] [winfo ismapped .m2]", "0 1");
+}
+
+test "menu: an item that a proc adds leaves its global variable (#2555)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\menu .m; set wrap 1; set color red; set size 12; set opt(grid) 1
+        \\proc build {} {
+        \\    # A variable of the proc with the name is another one.
+        \\    set local 7
+        \\    .m add checkbutton -variable wrap
+        \\    .m add checkbutton -variable opt(grid)
+        \\    .m add radiobutton -variable color -value red
+        \\    .m add checkbutton -variable local -offvalue off
+        \\    tk_optionMenu .size size 10 12 14
+        \\    set local
+        \\}
+    );
+    try expectEval(&h, "build", "7");
+    try expectEval(&h, "list $wrap $opt(grid) $color $size $local", "1 1 red 12 off");
 }

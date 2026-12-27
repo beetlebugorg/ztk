@@ -225,18 +225,18 @@ test "anim2: the layers of two windows keep their own images" {
     const gpa = h.app.gpa;
     var cache: layers.Cache = .{};
     defer cache.deinit(gpa);
-    defer layers.release(gpa, &h.app.atlas, &cache, 2);
+    defer layers.release(gpa, h.app.atlas, &cache, 2);
     for ([_]usize{ 1, 2 }) |owner| {
         var s: @import("../scene.zig").Scene = .{};
         defer s.deinit(gpa);
         try scene_tests.buildTurned(gpa, &s, 10, 1);
-        try layers.bake(gpa, &s, &h.app.atlas, &cache, owner);
+        try layers.bake(gpa, &s, h.app.atlas, &cache, owner);
     }
     var n: [3]usize = .{ 0, 0, 0 };
     for (cache.owner) |o| n[o] += 1;
     try t.expectEqual(@as(usize, 1), n[1]);
     try t.expectEqual(@as(usize, 1), n[2]);
-    layers.release(gpa, &h.app.atlas, &cache, 1);
+    layers.release(gpa, h.app.atlas, &cache, 1);
     n = .{ 0, 0, 0 };
     for (cache.owner) |o| n[o] += 1;
     try t.expectEqual(@as(usize, 0), n[1]);
@@ -359,6 +359,35 @@ test "anim2: an animation that waits or changes nothing asks for the next frame 
     try h.update();
     try t.expectEqualStrings("b c", try h.eval("set log"));
     try t.expectEqualStrings("", try h.eval("ztk::animate info"));
+}
+
+test "anim2: two frames in the same microsecond of a clock that runs: the animation in its delay still gets its next frame (ztk#2588)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("set log {}; canvas .c -width 200 -height 100; pack .c; .c create rectangle 0 20 10 30 -tags b; update");
+    // The clock of `ztk --headless` runs. Two frames that draw nothing
+    // can come so fast that both read the same microsecond.
+    h.head.clock_runs = true;
+    _ = try h.eval("ztk::animate {.c b} -coords {20 20 30 30} -duration 100 -delay 1000 -command {lappend log b}");
+    const top = h.app.root.?;
+    _ = try h.app.frame(top);
+    for (0..3) |_| {
+        h.app.frame_requested = false;
+        const n = h.head.frames_requested;
+        _ = try h.app.frame(top);
+        try t.expect(h.head.frames_requested > n);
+    }
+    // A clock that stands asks for no frame at the same time, so it does not loop.
+    h.head.clock_runs = null;
+    h.app.frame_requested = false;
+    const n = h.head.frames_requested;
+    _ = try h.app.frame(top);
+    try t.expectEqual(n, h.head.frames_requested);
+    h.head.advance(1200);
+    try h.update();
+    try h.update();
+    try t.expectEqualStrings("b", try h.eval("set log"));
 }
 
 test "anim2: reduced motion gives the end state in the next frame" {
@@ -507,4 +536,196 @@ test "anim2: a widget transition of min-width starts no move for a change of bac
     );
     try t.expect(anim.transitionOf(h.app, h.app.find(".f").?) == null);
     try t.expectEqual(@as(u8, 255), h.app.find(".f").?.style.background.r);
+}
+
+test "anim2: a script that a value of an animation runs can cancel and start animations" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set v 0; set log {}
+        \\ttk::progressbar .p -variable v -maximum 100; label .l -text X; pack .p .l; update
+        \\trace add variable v write {ztk::animate cancel $id;#}
+        \\set id [ztk::animate .p -value 50 -maximum 200 -duration 1 -command {lappend log p}]
+        \\set other [ztk::animate .l -padx 50 -duration 5000]
+    );
+    h.head.advance(30);
+    try h.update();
+    // The canceled animation writes no more options, and the other one stays.
+    try t.expectEqualStrings("100", try h.eval("expr {int([.p cget -maximum])}"));
+    try t.expectEqualStrings("1 {}", try h.eval("list [expr {[ztk::animate info] eq $other}] $log"));
+    // The list of the animations grows and moves in the walk.
+    _ = try h.eval(
+        \\trace remove variable v write {ztk::animate cancel $id;#}
+        \\proc more args {
+        \\  trace remove variable ::v write more
+        \\  for {set i 0} {$i < 40} {incr i} { label .m$i -text x; ztk::animate .m$i -padx 9 -duration 1 }
+        \\}
+        \\trace add variable v write more
+        \\ztk::animate .p -value 70 -maximum 200 -duration 1
+    );
+    h.head.advance(30);
+    try h.update();
+    h.head.advance(30);
+    try h.update();
+    try t.expectEqualStrings("200 1", try h.eval("list [expr {int([.p cget -maximum])}] [expr {[ztk::animate info] eq $other}]"));
+    try t.expectEqualStrings("9", try h.eval(".m39 cget -padx"));
+}
+
+test "anim2: the animations of a widget end with it" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .f; label .f.l -text X; label .k -text X; pack .f .f.l .k; update
+        \\ztk::animate .f.l -padx 50 -duration 5000
+        \\set id [ztk::animate .k -padx 50 -duration 5000]
+        \\ztk::animate pause [ztk::animate .f.l -pady 50 -duration 5000]
+    );
+    // The memory of the widget is free after the command.
+    _ = try h.eval("destroy .f");
+    try t.expectEqualStrings("1", try h.eval("expr {[ztk::animate info] eq $id}"));
+    h.head.advance(30);
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval("expr {[ztk::animate info] eq $id}"));
+}
+
+test "ztk::animate next runs a script one time at the next frame, with the time of the frame" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 40 -height 40; place .f -x 0 -y 0; update; ztk::clock set 1000; update");
+    // Nothing runs before the frame, and one call is one run.
+    _ = try h.eval("set got {}; set id [ztk::animate next {lappend got}]");
+    try t.expectEqualStrings("anim#", (try h.eval("set id"))[0..5]);
+    try t.expectEqualStrings("1 {-target {} -state waiting -elapsed 0}", try h.eval("list [expr {$id in [ztk::animate info]}] [ztk::animate info $id]"));
+    try t.expectEqualStrings("", try h.eval("set got"));
+    try t.expectEqualStrings("1000", try h.eval("update; set got"));
+    try t.expectEqualStrings("1000 {}", try h.eval("ztk::clock set 1016; update; list $got [ztk::animate info]"));
+    // What the script places is in the picture of the same frame, and a
+    // script that asks again runs once for each frame of the clock.
+    _ = try h.eval(
+        \\set got {}
+        \\proc step {t} {
+        \\    lappend ::got $t
+        \\    place .f -x [expr {($t - 2000) / 2}] -y 0
+        \\    if {$t < 2032} { set ::id [ztk::animate next step] }
+        \\}
+        \\ztk::clock set 2000
+        \\ztk::animate next step
+        \\update
+    );
+    try t.expectEqualStrings("2000 0", try h.eval("list $got [winfo x .f]"));
+    // The clock stands: an update makes no second run.
+    try t.expectEqualStrings("2000", try h.eval("update; update; set got"));
+    try t.expectEqualStrings("2000 2016 8", try h.eval("ztk::clock set 2016; update; list {*}$got [winfo x .f]"));
+    try t.expectEqualStrings("2000 2016 2032 16", try h.eval("ztk::clock set 2032; update; list {*}$got [winfo x .f]"));
+    try t.expectEqualStrings("2000 2016 2032", try h.eval("ztk::clock set 2048; update; set got"));
+    // Cancel before the frame, and from a script of the same frame.
+    _ = try h.eval("set got {}; set a [ztk::animate next {lappend got a}]; ztk::animate cancel $a; ztk::clock set 3000; update");
+    try t.expectEqualStrings("", try h.eval("set got"));
+    _ = try h.eval("set b [ztk::animate next {ztk::animate cancel $c; lappend got b}]; set c [ztk::animate next {lappend got c}]; ztk::clock set 3016; update");
+    try t.expectEqualStrings("b 3016", try h.eval("set got"));
+    // An error goes to bgerror, and the next script still runs.
+    _ = try h.eval("set got {}; set err {}; interp bgerror {} {apply {{m o} {lappend ::err $m}}}; ztk::animate next {error boom;#}; ztk::animate next {lappend got ok}; ztk::clock set 3032; update");
+    try t.expectEqualStrings("ok 3032 boom", try h.eval("update; list {*}$got {*}$err"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::animate next script\"", try h.evalError("ztk::animate next"));
+    // A script that waits when the app ends is freed (the test allocator checks).
+    _ = try h.eval("ztk::animate next {lappend got never}");
+}
+
+test "ztk::animate next: an update inside of a script leaves the frame outside as it was" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 40 -height 40; place .f -x 0 -y 0; update; ztk::clock set 1000; update");
+    // With a clock that stands: the call after the `update` waits for the
+    // next frame, as the one before it, and the cancel finds its call.
+    _ = try h.eval(
+        \\set got {}
+        \\proc A {ms} {
+        \\    lappend ::got A$ms
+        \\    ztk::animate next {apply {ms {lappend ::got B$ms}}}
+        \\    update
+        \\    ztk::animate cancel $::d
+        \\    ztk::animate next {apply {ms {lappend ::got C$ms}}}
+        \\}
+        \\ztk::animate next A
+        \\set d [ztk::animate next {apply {ms {lappend ::got D$ms}}}]
+        \\update
+    );
+    try t.expectEqualStrings("A1000", try h.eval("set got"));
+    try t.expectEqualStrings("A1000 B1016 C1016", try h.eval("ztk::clock set 1016; update; set got"));
+    // The clock goes on before the `update`: the frame inside runs the
+    // call that waits, and the cancel outside still finds its call. No
+    // D shows that the cancel worked, where it gave an error before.
+    _ = try h.eval(
+        \\set got {}
+        \\proc A {ms} {
+        \\    lappend ::got A$ms
+        \\    ztk::animate next {apply {ms {lappend ::got B$ms}}}
+        \\    ztk::clock set 2001
+        \\    update
+        \\    ztk::animate cancel $::d
+        \\    ztk::animate next {apply {ms {lappend ::got C$ms}}}
+        \\}
+        \\ztk::clock set 2000
+        \\ztk::animate next A
+        \\set d [ztk::animate next {apply {ms {lappend ::got D$ms}}}]
+        \\update
+    );
+    // The time is another one after the script, so the same `update` has
+    // a next frame, and the last call runs in it.
+    try t.expectEqualStrings("{A2000 B2001 C2001} {}", try h.eval("list $got [ztk::animate info]"));
+}
+
+test "ztk::animate next: with more than one window a script that asks again runs one time for each round of frames" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    // Each toplevel has a frame of its own. On a clock that runs, the frame of
+    // the second window ran the call that the script made in the frame of the
+    // first one, so a motion had two steps for each picture with two windows.
+    for ([_]usize{ 1, 3 }) |more| {
+        for (0..more) |k| {
+            const make = try std.fmt.allocPrint(t.allocator, "toplevel .t{d}{d}", .{ more, k });
+            defer t.allocator.free(make);
+            _ = try h.eval(make);
+        }
+        _ = try h.eval("update; set n 0; proc step {ms} { incr ::n; ztk::animate next step }");
+        h.head.clock_runs = true;
+        defer h.head.clock_runs = null;
+        _ = try h.eval("set id [ztk::animate next step]");
+        for (0..10) |_| _ = h.app.frameAll();
+        try t.expectEqualStrings("10", try h.eval("set n"));
+        // The toplevel of the frame that asked goes away: the next frame of
+        // another one runs the call, and it does not wait with no end.
+        _ = try h.eval("ztk::animate cancel [lindex [ztk::animate info] 0]; set n 0; ztk::animate next step");
+        _ = try h.app.frame(h.app.tops.items[0]);
+        try t.expectEqualStrings("1", try h.eval("set n"));
+        _ = try h.app.frame(h.app.root.?);
+        try t.expectEqualStrings("1", try h.eval("set n"));
+        _ = try h.eval("ztk::animate cancel [lindex [ztk::animate info] 0]; proc step {ms} { incr ::n }; ztk::animate next {ztk::animate next step; list}");
+        _ = try h.app.frame(h.app.tops.items[0]);
+        _ = try h.eval("foreach w [winfo children .] { destroy $w }");
+        _ = try h.app.frame(h.app.root.?);
+        try t.expectEqualStrings("2", try h.eval("set n"));
+        try t.expectEqualStrings("", try h.eval("ztk::animate info"));
+    }
+}
+
+test "ztk::animate next: a script goes on when the window of its frame has no more frames" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("toplevel .t; update; ztk::clock set 1000; update; set n 0; proc step {ms} { incr ::n; ztk::animate next step }; ztk::animate next step");
+    // The dialog runs the first step. Then only the main window has frames.
+    _ = try h.app.frame(h.app.tops.items[0]);
+    for (0..60) |k| {
+        const c = try std.fmt.allocPrint(t.allocator, "ztk::clock set {d}", .{1016 + k * 16});
+        defer t.allocator.free(c);
+        _ = try h.eval(c);
+        _ = try h.app.frame(h.app.root.?);
+    }
+    try t.expectEqualStrings("55", try h.eval("set n"));
 }

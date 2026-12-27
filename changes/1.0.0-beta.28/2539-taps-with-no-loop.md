@@ -1,0 +1,1 @@
+- **A finger is no longer dropped after taps made while no game loop runs** (#2539). Five taps filled the 10 places of `ztk::game pointers`, and the next finger was never in the list. It now takes the place of a pointer that is up.

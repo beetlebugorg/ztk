@@ -1,0 +1,1 @@
+- **A label shows spans of its text in the look of a CSS part** (#631): `-spans {START END PART ...}` of `label` and `ttk::label` draws those characters with the color, the background, and the `text-decoration` of the rule `Label::PART`, as the matched letters of a search. The size of the label stays the same.

@@ -44,7 +44,6 @@ pub const Ctx = struct {
     /// The display forms: `n` display lines from `p`, or the start or the
     /// end of the display line of `p`.
     display: ?*const fn (ptr: *anyopaque, op: Display, p: Pos, n: i64) Pos = null,
-    /// True when the character at `p` does not count in a move by
     /// True for a character that a move by `skip` does not count.
     hidden: ?*const fn (ptr: *anyopaque, p: Pos, skip: Skip) bool = null,
     /// False when the text has no embed: a move by `any chars` then
@@ -57,22 +56,27 @@ pub const Ctx = struct {
 /// for `display chars`. `chars` and `indices` count each character.
 pub const Skip = enum { embeds, elided, both };
 
-/// Moves `n` characters that count from `p`, forwards for a positive
-/// `n`: past each character that `hidden` leaves out.
-fn displayStep(c: Ctx, p0: Pos, n: i64, skip: Skip) Pos {
+/// Moves `n` characters that count from `p0`, to the start with `back`:
+/// past each character that `hidden` leaves out.
+fn displayStep(c: Ctx, p0: Pos, n: u64, back: bool, skip: Skip) Pos {
     const buf = c.buf;
     var p = p0;
-    var k: u64 = @abs(n);
-    if (n >= 0) {
+    var k = n;
+    if (!back) {
         while (k > 0 and p.lt(buf.end())) {
             if (!c.hidden.?(c.ptr, p, skip)) k -= 1;
             p = buf.forward(p, 1);
         }
-        // A display index forward lands on a character that shows, as in
-        // Tk: `1.0 + 0 displaychars` of an elided 1.0 is the first shown
-        // character (textDisp-32.2).
-        if (skip != .embeds) {
-            while (p.lt(buf.end()) and c.hidden.?(c.ptr, p, .elided)) p = buf.forward(p, 1);
+        // The move lands on a character that counts, as in Tk:
+        // `1.0 + 0 display chars` of an elided 1.0 is the first shown
+        // character (textDisp-32.2), and `1.0 + 1 any chars` is after an
+        // embed at 1.1.
+        while (p.lt(buf.end()) and c.hidden.?(c.ptr, p, skip)) p = buf.forward(p, 1);
+    } else if (n == 0) {
+        // `- 0 display chars` leaves a run of characters that do not
+        // count at its start.
+        if (p.lt(buf.end()) and c.hidden.?(c.ptr, p, skip)) {
+            while (buf.start().lt(p) and c.hidden.?(c.ptr, buf.backward(p, 1), skip)) p = buf.backward(p, 1);
         }
     } else {
         while (k > 0 and buf.start().lt(p)) {
@@ -244,7 +248,7 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
             const count: i64 = if (neg) -n.v else n.v;
             const is_chars = prefixOf(unit, "chars", 1);
             if (c.hidden != null and (disp or (any and is_chars and c.embeds)) and (is_chars or prefixOf(unit, "indices", 1))) {
-                p = displayStep(c, p, count, if (!disp) .embeds else if (is_chars) .both else .elided);
+                p = displayStep(c, p, @abs(count), count < 0 or (neg and count == 0), if (!disp) .embeds else if (is_chars) .both else .elided);
             } else if (prefixOf(unit, "chars", 1) or prefixOf(unit, "indices", 1)) {
                 p = if (count >= 0) buf.forward(p, @intCast(count)) else buf.backward(p, @abs(count));
             } else if (prefixOf(unit, "graphemes", 1)) {
@@ -279,7 +283,9 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
                 w = w[7..];
             }
             if (disp and c.display != null and (prefixOf(w, "linestart", 5) or prefixOf(w, "lineend", 5))) {
-                if (p.line < buf.lineCount()) p = c.display.?(c.ptr, if (prefixOf(w, "linestart", 5)) .linestart else .lineend, p, 0);
+                // The end of a view with `-endline` is the start of a line that
+                // the view does not show: it stays.
+                if (p.line < buf.lineCount() or buf.stop == null) p = c.display.?(c.ptr, if (prefixOf(w, "linestart", 5)) .linestart else .lineend, p, 0);
             } else if (prefixOf(w, "linestart", 5)) {
                 if (p.line < buf.lineCount()) p.ch = 0;
             } else if (prefixOf(w, "lineend", 5)) {
@@ -293,25 +299,43 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
     }
 }
 
+/// The character of an embedded window or image.
+const embed_char = 0xFFFC;
+
 /// The start of the word at `p`: the first character of the run of word
-/// characters in its line, or `p` at a character of no word.
+/// characters in its line, or the character itself when it is in no word.
+/// As in Tk, an embed does not end a word, and the search at an embed
+/// goes on with the character before it.
 pub fn wordStart(buf: *const Buffer, p: Pos) Pos {
     if (p.line >= buf.lineCount()) return p;
-    if (!isWordChar(buf.charAt(p))) return p;
     var q = p;
-    while (q.ch > 0 and isWordChar(buf.charAt(.{ .line = q.line, .ch = q.ch - 1 }))) q.ch -= 1;
-    return q;
+    var in_word = false;
+    while (true) {
+        const c = buf.charAt(q);
+        if (c != embed_char) {
+            if (!isWordChar(c)) {
+                if (in_word) q.ch += 1;
+                return q;
+            }
+            in_word = true;
+        }
+        if (q.ch == 0) return q;
+        q.ch -= 1;
+    }
 }
 
 /// The position after the word at `p`, or the next character at a
-/// character of no word.
+/// character of no word. As in Tk, an embed does not end a word.
 pub fn wordEnd(buf: *const Buffer, p: Pos) Pos {
     if (p.line >= buf.lineCount()) return p;
-    if (!isWordChar(buf.charAt(p))) return buf.forward(p, 1);
     var q = p;
-    const n = buf.lineChars(q.line);
-    while (q.ch < n and isWordChar(buf.charAt(q))) q.ch += 1;
-    return q;
+    var in_word = false;
+    while (true) : (q.ch += 1) {
+        const c = buf.charAt(q);
+        if (c == embed_char) continue;
+        if (!isWordChar(c)) return if (in_word) q else buf.forward(q, 1);
+        in_word = true;
+    }
 }
 
 /// The text of a position: `line.char` with the line from 1, in the view

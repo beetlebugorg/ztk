@@ -438,13 +438,18 @@ pub fn decodePpm(gpa: std.mem.Allocator, bytes: []const u8) PpmError!Image {
     const avail = bytes.len - pos;
     // The size of the samples, checked before the limit, as Tk reads the
     // file before it fails for memory.
-    const need = std.math.mul(usize, @intCast(hd.width), @intCast(hd.height)) catch std.math.maxInt(usize);
+    const need = std.math.mul(u64, @intCast(hd.width), @intCast(hd.height)) catch std.math.maxInt(u64);
     if (need > avail / (chans * per)) return error.PpmShort;
     if (hd.width > 16384 or hd.height > 16384) return error.PpmLarge;
     const w: u32 = @intCast(hd.width);
     const h: u32 = @intCast(hd.height);
     const count = @as(usize, w) * h;
     const pixels = try gpa.alloc(u8, count * 4);
+    // Three bytes a pixel, as most PPM files have.
+    if (hd.color and max == 255) {
+        for (0..count) |i| pixels[i * 4 ..][0..4].* = bytes[pos + i * 3 ..][0..3].* ++ .{255};
+        return .{ .width = w, .height = h, .pixels = pixels };
+    }
     for (0..count) |i| {
         const src = bytes[pos + i * chans * per ..];
         for (0..3) |c| {

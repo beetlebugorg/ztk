@@ -71,7 +71,7 @@ The facts come from ztk `origin/main` at 164c4dc5 (2026-12-05). The paths are in
 | Culling | A test of the box of each item at each paint | The loop of `paintCanvas` visits each item (`canvas.zig:3126`). |
 | Cache of a shape | Yes, for each item | `ShapeCache` keeps the quads of the last paint by a hash of the inputs (`canvas.zig:140`, `Painter.item` at `canvas.zig:2413`). The hash runs for each item at each paint. |
 | Tiles, cache of a layer | Absent | |
-| Level of detail | Absent | |
+| Level of detail | An item under one device pixel is one box quad (ztk#1269). | |
 | Spatial index | Absent | `pick` (`canvas.zig:1910`), `closest` (`canvas.zig:812`), and `overlaps` (`canvas.zig:834`) test each item. |
 | Display order | An array of pointers | `raise` and `lower` rebuild the list (`restack` at `canvas.zig:1479`), or move the items between two places for one item (`restackOne` at `canvas.zig:1519`). `indexOf` is a linear search (`canvas.zig:740`). `delete` removes from the array with a linear search (`canvas.zig:669`). |
 | Tags | A list of strings in each item | `hasTag` compares each string (`canvas.zig:187`). A tag search visits each item (`matching` at `canvas.zig:713`). An id search uses the hash map. |
@@ -356,6 +356,8 @@ The boolean operations keep the curves. The algorithm:
 
 The code is new. `docs/references/` gets the papers that the implementer reads.
 
+The implementation (C3 and C4, ztk#1250 and ztk#1251) finds the crossings on chords of the curves, not on the curves. `src/draw/crossings.zig` puts the chords on a grid of whole numbers and splits them until they meet only at their ends, so each later test is exact and the pieces always join. A chord keeps its curve and its range of the parameter. `src/draw/boolean.zig` finds the winding number of each path at both sides of a piece, joins the pieces with two different answers into contours, and turns the pieces of one curve in a row back into one part of that curve. A step of Newton then gives the exact crossing of two curves. The chords of a curve are within 0.002% of the geometric mean of the size of that curve and the size of the drawing. An item that the grid loses gives an error. A long sliver thinner than that, between two curves with nearly the same course, goes away, and a whole subpath of an item stays. The first winding numbers of each connected part come from one ray, and a walk around each vertex gives the others. The pairs, the cuts, and the sides count for the compute limit. The new item is in the space of the bottom item and keeps its `-transform`. A result with no area gives no item.
+
 Renderer: the path flattens to lines at a tolerance of a quarter of a device pixel after the transform, then goes to `path.fill`. Ticket C1 adds the even-odd rule to `path.zig` (it has nonzero only, `path.zig:4`).
 
 Cost: none for a canvas with no path item. A polygon keeps the nonzero rule of today.
@@ -468,7 +470,7 @@ The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview
 
 `-yorigin bottom` changes the sign of y between canvas units and the window. `canvasy`, `view map`, and the paint follow it. A text, an image, and a bitmap stay upright.
 
-**Artboards.** `CANVAS artboard create NAME -box {X0 Y0 X1 Y1}` or `-size A4|A3|A5|Letter|Legal|{W H} ?-origin {X Y}? ?-orientation portrait|landscape?`, with `-fill`, `-clip BOOL`, and `-visible BOOL`. `configure`, `cget`, `names`, `delete`, and `at X Y` (the artboard under a point). An artboard draws under the layers. It has no id, and `find` never gives it. The export commands take `-artboard NAME`.
+**Artboards.** `CANVAS artboard create NAME -box {X0 Y0 X1 Y1}` or `-size A4|A3|A5|Letter|Legal|{W H} ?-origin {X Y}? ?-orientation portrait|landscape?`, with `-fill` and `-visible BOOL` (no `-clip`: an item belongs to no artboard). `configure`, `cget`, `names`, `delete`, and `at X Y` (the artboard under a point). An artboard draws under the layers. It has no id, and `find` never gives it. The export commands take `-artboard NAME`.
 
 **Zoom levels.** A zoom of the view tessellates at a level, as the zoom of a chart or a map does, and scales between paints (ztk#1265, `paintCanvas` in `src/canvas/canvas.zig`):
 
@@ -481,6 +483,16 @@ The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview
 7. The width of a stroke of an odd width in logical pixels moves by half a logical pixel, as in Tk: at a zoom, half a pixel of the window.
 
 `bench/canvas-pan.tcl` with 100,000 items (half polylines, half polygons) on a Raspberry Pi 5, ReleaseFast, `ztk --headless` (the CPU renderer), 2026-12-08: a step of 5% of `view zoom` takes a median of 4.9 ms a frame (8.2 ms with a gradient fill), where a step of `scale all` takes 95 ms (99 ms); the frame at rest takes 9.1 ms (12.5 ms).
+
+**Level of detail.** At a zoom below 1, an item whose box (`bbox`) is under one device pixel on both sides paints one box quad, with no mesh and no shaped text (ztk#1269, `Painter.speck` and `src/canvas/lod.zig`):
+
+1. The quad is the whole device pixel at the center of the box. A quad of the size of the item does not work: the renderers give a box under one pixel more coverage than its area (13 times for a side of 1/8 of a pixel).
+2. A rectangle and an oval have the color of their outline, or of the fill when they have no outline: the paint of their outline is at least one device pixel wide, so it covers the fill. The outline of a polygon, an arc, and a path gets thin with the zoom, so their color is a mix of the fill and the outline by the area of each. The alpha is the alpha of the color times the area that the item covers, at most the area of the box. The box alone gives a thin diagonal line far too much color.
+3. The area of a rectangle and an oval is the shape with its outline, also with no fill, because the paint of their outline is at least one device pixel wide. A polygon, an arc, and a path have the area inside their points, and the outer half of their outline. A line, and another shape with no fill, has its length times its width.
+4. A text has a sixth of its box, the share that glyphs cover.
+5. An image, a bitmap, a picture, a window, and an item with a stipple, `-fills`, or `-strokes` paint as at any size.
+
+`bench/canvas-lod.tcl` times the frames of such a view.
 
 **The tile cache.** The paint of a layer with `-cache on` goes through tiles. The default is `off`, so a script turns the cache on for each layer:
 
@@ -505,7 +517,7 @@ Cost: none for a canvas with `-zoom 1`, `-yorigin top`, and no layer with `-cach
 |---|---|
 | `-radius PX` | In window pixels at each zoom. Default 8. |
 | `-targets LIST` | `point`, `midpoint`, `nearest`, `crossing`, `center`, `corner`, `edgecenter`, `grid`, `guide`, `artboard`, `baseline`. Default: each of them. |
-| `-smart LIST` | `edge`, `center`, `gap`, `size`, `angle`. Default: none. Built in ztk#1273 (`src/draw/smartguide.zig`): each axis takes its smallest move, and a target on an item other than `nearest` wins over a smart guide. |
+| `-smart LIST` | `edge`, `center`, `gap`, `size`, `angle`. Default: none. Built in ztk#1273 (`src/draw/smartguide.zig`): each axis takes its smallest move, and a target on an item other than `nearest` wins over a smart guide. `edge` and `center` also use the artboards (ztk#1274). |
 | `-angles LIST` | The angles of `-smart angle`, in degrees counterclockwise. Default `{0 45 90}`. |
 | `-from {X Y}` | The start point of a drag or a segment, for `angle`. |
 | `-box {X0 Y0 X1 Y1}` | Snap a moving box: each corner, each edge center, and the center try each target, and the best one wins. The result has `dx` and `dy`. |
@@ -516,7 +528,9 @@ Cost: none for a canvas with `-zoom 1`, `-yorigin top`, and no layer with `-cach
 
 The query reads the spatial index in the box of the radius divided by the zoom, so its time depends on the items near the point.
 
-**Guides.** `CANVAS guide create -x X` or `-y Y` (or `-angle A -through {X Y}`), `names`, `delete`, and `configure`. A guide draws in a layer with `-space screen` that the script names with `CANVAS guide layer NAME`.
+**Guides.** `CANVAS guide create -x X` or `-y Y` (or `-angle A -through {X Y}`), `names`, `delete`, and `configure`. A guide draws in a layer with `-space screen` that the script names with `CANVAS guide layer NAME`. `create` gives the name, `guide1`, `guide2`, and so on, and `cget` gives one option.
+
+Built in ztk#1274 (`src/canvas/guide.zig`, `src/draw/lineguide.zig`). The rank of the targets of `snap`: the points of items and of artboards by distance (corners, edge centers, the center), then the lines (the guides and the edges of the artboards), then the smart guides, the grid, and `nearest`. The nearest line counts first, and its crossing with another line in the radius wins over a point of one line. A vertical or horizontal line leaves the other axis to the nearest line within the radius on that axis, then to the smart guides, then to the grid; no such move goes past the end of an edge. An edge puts its line in `guides` for the feedback of a drag. A guide does not, as it is a line of its own. The result has an empty `item` and the key `name`. The look of a guide: one logical pixel at each zoom, in the text color of the widget at 90/256 of its alpha, under the items of its layer. A canvas has at most 1,000 guides.
 
 **Helpers.** The command `ztk::canvas` (`src/canvas/editor.zig`, Zig as each `ztk::` command) has `select` (the selection, the handles, and the marquee, ztk#1277) and `selection`. Ticket F8 adds `rulers` and `drag CANVAS TAGORID ?-snap OPTIONS? ?-nosnapkey Alt?`. They use only the public subcommands, so the app of the issue can use them or replace them.
 
@@ -669,9 +683,13 @@ A8 (ztk#1238) is a loose quadtree (`src/canvas/spatial.zig`). The canvas builds 
 
 B1 (ztk#1241) keeps the transform as the option `-transform` of the shared style of the item (`src/canvas/xform.zig`, `src/canvas/transformcmd.zig`), so an item with no transform pays nothing. The painter draws a shape with a transform through `path.zig` with its points mapped, and a stroke with the width times the scale of the matrix. B2 (ztk#1242) paints text, image, and bitmap items under the transform. Text goes through the turned text of `-angle`, with one matrix for the angle and the transform: a transform that is a turn alone keeps the glyphs that the atlas turns, and any other transform samples each glyph, bilinear. An image or a bitmap samples its pixels under the matrix, bilinear with the color premultiplied, as runs of box quads of one color.
 
-C1 and C5 (ztk#1252) came together: the path item, the even-odd and nonzero rules in `path.zig` (the rule `union` of a stroke stays the default), and `CANVAS path data`, `flatten`, `reverse`, `point`, and `outline` (`src/canvas/pathdata.zig`, `src/canvas/pathitem.zig`, `src/canvas/pathcmd.zig`). The PostScript of a path is C2.
+D3 (ztk#1259) keeps the value of `-spans` and the joined text as two option texts of the shared style (`src/canvas/spans.zig`), so an item with no spans pays nothing and has the lists of Tk. The run of a line has the glyphs of all its pieces for the caret, the index, and the selection, and `Run.parts` (`src/text/shape.zig`) has a run for each piece, in its font, for the paint and the outlines. Each span is shaped alone, so no kerning and no bidirectional run crosses a span. Each export writes one text for each span of a line. `CANVAS path fromtext` gives one path in the `-fill` of the item. A new `-text` drops the spans.
+
+C1 and C5 (ztk#1252) came together: the path item, the even-odd and nonzero rules in `path.zig` (the rule `union` of a stroke stays the default), and `CANVAS path data`, `flatten`, `reverse`, `point`, and `outline` (`src/canvas/pathdata.zig`, `src/canvas/pathitem.zig`, `src/canvas/pathcmd.zig`). The PostScript of a path came with G5 (ztk#1282).
 
 C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage of `path.zig` as box quads of at most 16 pixels (linear) or 4 pixels (radial, conic), each with the color of its two ends in `fill` and `fill2`. The box quad has that level gradient in each renderer, so no renderer changed. C6 can replace it with the quad kind `paint`. The `blend` of a layer (B7) and the `align` of a stroke (C9) are stored and draw as `normal` and `center`.
+
+D4 (ztk#1260) places the text (`src/canvas/along.zig`), paints it (`src/canvas/alongpaint.zig`), and exports it (`src/canvas/alongexport.zig`). It has `-along`, `-alongoffset`, `-alongalign`, and `-alongnormal`; D5 has the modes, the spacing, and the profile. The rules follow `textPath` of SVG 2: a glyph is at the point of its middle, a glyph with its middle off the path does not show, and a path of one closed subpath has no end. The horizontal part of `-anchor` is the edge of the text at the offset: `w` is `text-anchor` `start` for text from left to right, and `end` for text from right to left. Three cases are choices of ztk: no text on a path of the length 0, one length for several subpaths, and the lines of a text on the normal. The sources of the rules are in `docs/references/rendering.md`. A text keeps its base line as a list of short spans with their directions, and a point is a binary search. The texts with one value of `-along` are a group with one base line, and the canvas finds a group by its value and by its base item. A change of the box of a base item marks its texts. A new item, new tags, or a new place in the order asks only for the groups of the ID and the tags of the item, and for each group with a tag expression, and marks a group only when its first match changes. A new order of the layers marks each group that names a tag. The visits of texts and groups count against the compute limit. A canvas with no such text pays one test of a count. An animation of colors of the text or of its base item runs in the render thread. An animation that changes the shape or the place of one of them paints both at each tick of the animation clock, because the quads of the text do not go straight from the first paint to the last. The export to SVG writes `direction="rtl"` for a line whose first strong letter runs from right to left, and exchanges `start` and `end` of `text-anchor`. A text with `-spans` keeps the style of each span on the path: a cluster gets the font, the color, and the base line of its piece from `Run.parts`. The paint joins the underline boxes of the clusters of a piece to one shape. SVG gets one `textPath` for each piece, and its underline as a box for each cluster. A glyph turns in the atlas in 1,024 steps. `move` of a text and its base line in one command keeps the offset.
 
 ### B. The drawing model
 
@@ -716,9 +734,9 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 
 | Ticket | Work | After | Minutes |
 |---|---|---|---|
-| E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. The zoom levels: the scale of a node in each renderer, the paint at the level, text at the zoom. Done: the scale of a node (ztk#1734); `-zoom`, `view zoom|box|center|map|unmap`, the old commands with a zoom, and the zoom levels (ztk#1265). Left: `-yorigin` and `view bind`. | A8 | 300 |
+| E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. The zoom levels: the scale of a node in each renderer, the paint at the level, text at the zoom. Done: the scale of a node (ztk#1734); `-zoom`, `view zoom|box|center|map|unmap`, the old commands with a zoom, and the zoom levels (ztk#1265). `view bind` too. Left: `-yorigin`. | A8 | 300 |
 | E2 | `-space screen` of a layer, `-strokescale`. | E1, B5 | 90 |
-| E3 | `CANVAS artboard` with the DIN A sizes, Letter, Legal, and a free size. | E1 | 120 |
+| E3 | `CANVAS artboard` with the DIN A sizes, Letter, Legal, and a free size. Done: `create`, `configure`, `cget`, `names`, `delete`, `at`, and the paint under the items (ztk#1267). `svg` and `pdf` take `-artboard NAME`. No `-clip`: an item belongs to no artboard, so the screen does not cut items, and an export of an artboard always cuts at its box. | E1 | 120 |
 | E4 | The tile cache of a layer, with the counts of each renderer in this page. | A8, B5, B6 | 240 |
 | E5 | The level of detail for leaves under one device pixel. | E4 | 90 |
 | E6 | Scaled tiles during a zoom gesture, new tiles at rest. | E4 | 90 |
@@ -730,7 +748,7 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 | F1 | `CANVAS pick` with `-group`, `-all`, the lock, the clip, and the true shape. | B4, B5 | 120 |
 | F2 | Snap 1: `CANVAS snap` with the targets on items (points, middles, nearest, crossings, centers, corners, edge centers, base lines). | A8, C5 | 180 |
 | F3 | Snap 2: the smart guides (edges, centers, gaps, sizes, angles) and the `guides` of the result. | F2 | 180 |
-| F4 | Snap 3: `-grid`, `CANVAS guide`, the artboards as targets. | F2, E3 | 90 |
+| F4 | Snap 3: `-grid`, `CANVAS guide`, the artboards as targets. Done (ztk#1274). | F2, E3 | 90 |
 | F5 | `CANVAS history`. | B5 | 180 |
 | F6 | `CANVAS changes` and `<<CanvasChanged>>`. | A4 | 90 |
 | F7 | `src/library/canvas.tcl` 1: selection, handles, marquee. | F1 | 150 |
@@ -747,6 +765,8 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 | G5 | `postscript` of the new functions. | C8, B7 | 120 |
 | G6 | `CANVAS image` with `-box` and `-zoom`. | E1 | 60 |
 | G7 | The design of the SVG DOM view on the web (`docs/dev/`), after ztcl#1272 and ztcl#1278. | G3 | 60 |
+
+G5 (ztk#1282): `src/canvas/psitem.zig` puts an item that Tk does not have into a picture of the drawing API, as `CANVAS svg` does, and `src/draw/ps.zig` writes the operators of that picture for both forms of the page. The CPU renderer draws the items that PostScript has no operators for: an opacity, a pattern, a conic gradient, and a text or an image in a picture item. Left: the opacity and the blend mode of a group and of a layer, which need B3 (ztk#1243) and B7 (ztk#1247), the `align` of a stroke (C9), and `-clip` and `-mask` (D1).
 
 ### H. Checks and the app
 

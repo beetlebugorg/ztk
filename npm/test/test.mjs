@@ -53,7 +53,7 @@ let ex;
 // and the calls "ztcl" of the threads of ztcl (ztk#2262).
 // With no grant, these commands do not exist, so no call comes.
 const instance = await WebAssembly.instantiate(module, {
-  env: { ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_share: () => 1, ztk_text_open: () => -1, ztk_text_metrics: () => {}, ztk_text_glyph: () => 0, ztk_text_advance: () => 0, ztk_text_shape: () => 0, ztk_text_glyphs: () => {}, ztk_text_raster: () => {}, ztk_text_color: () => 0, ztk_text_pixels: () => {}, ztk_webview: () => {}, ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
+  env: { ztk_font_wait: () => {}, ztk_part_wait: () => 0, ztk_pick: () => 0, ztk_share: () => 1, ztk_js_call: () => 1, ztk_js_drop: () => {}, ztk_text_open: () => -1, ztk_text_metrics: () => {}, ztk_text_glyph: () => 0, ztk_text_advance: () => 0, ztk_text_shape: () => 0, ztk_text_glyphs: () => {}, ztk_text_raster: () => {}, ztk_text_color: () => 0, ztk_text_pixels: () => {}, ztk_webview: () => {}, ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: (p, n) => (printed += dec.decode(new Uint8Array(ex.memory.buffer, p, n))) },
   ztcl_host: { dom: () => -1, web: () => -1 }, ztcl: { thread_create: () => {}, thread_send: () => {}, thread_end: () => {} },
 });
 ex = instance.exports;
@@ -88,7 +88,7 @@ for (let i = 0; i < px.length; i += 4) colors.add((px[i] << 16) | (px[i + 1] << 
 check(w > 0 && h > 0 && colors.size > 10, "the CPU renderer draws the window");
 const a11yLen = ex.ztk_a11y();
 const a11y = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_a11y_ptr(), a11yLen)));
-check(a11y.map((n) => n.role).join() === "button,label", "accessible roles");
+check(a11y.map((n) => n.kind).join() === "window,button,label", "accessible roles");
 
 // Interp in Node.js: with no grant the command dom does not exist. Node.js
 // has no DOM, so the grant dom with no domRoot gives a clear error.

@@ -57,7 +57,7 @@ The model has two aims: `main` stays correct, and the work goes in at a steady p
 3. The coordinator merges them on `main` in one test tree and runs the gate of the repository on that tree.
 4. If the gate fails, the coordinator finds the PR that causes the failure, removes it from the tree, and tells its worker.
 5. The coordinator checks that the head of each PR did not move during the test.
-6. Each change lands with `tclsh tools/land.tcl BRANCH` or a branch `land/NAME`: the lander rebases it on `main`, runs the checks, pushes it, and comments on its issues.
+6. Each change lands with `tclsh tools/land.tcl BRANCH` or a branch `land/NAME`: the lander merges it into `main`, runs the checks, lets GitHub make and sign that merge, and comments on its issues. Each commit stays as its author signed it.
 7. The workers continue to push during steps 2 to 6. A PR that arrives during a test goes into the next tree.
 
 One test tree for several PRs is the key step. The gate runs one time for the set, and it also tests the PRs together.

@@ -17,7 +17,7 @@ These parts of Tk and ztk do not work on Linux, or work in a smaller form. Each 
 ## The look
 
 - On X11, and on a desktop with no Settings portal, the window does not follow the dark mode or the accent color of the desktop. Use `ztk --dark`.
-- ztk draws an installed font only when it has TrueType outlines and no variations. A family of CFF fonts (as in many `.otf` files) or of variable fonts selects Inter. Install the TrueType files of the family, or use a family of TrueType fonts ([Text and fonts](widgets.md#text-and-fonts)).
+- ztk draws an installed font only when it has no variations. A family of variable fonts selects Inter. Install the static files of the family, or use another family ([Text and fonts](widgets.md#text-and-fonts)).
 - ztk reads no configuration of fontconfig: an alias such as `Helvetica` for `Liberation Sans` has no effect. Name the installed family.
 - Subpixel glyphs (`Xft.rgba`) show only in the windows of the X11 client. A Wayland session with `font-antialiasing` set to `rgba` gets gray glyphs. Turned text, the text of a canvas, a color font, and a window with alpha get gray glyphs. ztk has no interpreter of the hint programs of TrueType fonts, so a hint style moves the edges of the outline with the autohinter of ztk. Turned text and slanted fonts get less hinting.
 - The menus do not show the `-image` of an entry.
@@ -28,7 +28,7 @@ A drop from another app, also from another ztk app, is always a copy, on X11 and
 
 After the release of the button, a drag out of a window waits 10 seconds for a target that gives no answer, and 60 seconds in all. The app runs in that time.
 
-The X11 client has no menus outside the window, no input method, no tray, and no file dialog of the desktop. Use a Wayland session for these parts.
+The X11 client has no menus outside the window, no input method, and no file dialog of the desktop. Use a Wayland session for these parts.
 
 ## The direct backend
 
@@ -36,6 +36,6 @@ The X11 client has no menus outside the window, no input method, no tray, and no
 
 ## Accessibility
 
-On Wayland a screen reader such as Orca reads the widgets of each window ([Screen readers](features.md#screen-readers)). It cannot edit the text of an entry or move a scale, and the place of a widget is in the coordinates of its window, because Wayland gives no place of a window on the screen. On X11 a screen reader does not see the widgets.
+A screen reader such as Orca reads the widgets of each window ([Screen readers](features.md#screen-readers)). It cannot edit the text of an entry or move a scale, and the place of a widget is in the coordinates of its window, because Wayland gives no place of a window on the screen. The place is the same on X11. When the bus of the screen readers ends while a program runs, the program is silent until you start it again.
 
 The [macOS](../macos/README.md) section has the native backend of the Mac, and the [Windows](../windows/README.md) section has the backend of Windows.

@@ -143,6 +143,12 @@ pub const Flex = struct {
     height: i32 = -1,
     max_width: i32 = -1,
     max_height: i32 = -1,
+    /// `aspect-ratio`: the width and the height. Two zeros are `auto`.
+    ratio: [2]f32 = .{ 0, 0 },
+    /// `container-type`, and `container-name`: the names with one space
+    /// between them, or none. A rule of `@container` asks about them.
+    container: css_value.ContainerType = .normal,
+    container_name: []const u8 = "",
     /// `overflow-x` and `overflow-y` (docs/flex.md). A flex container
     /// with `scroll` or `auto` on an axis scrolls its items on it.
     overflow: [2]Overflow = .{ .visible, .visible },
@@ -183,7 +189,8 @@ pub const Pct = struct {
     max_width: f32 = -1,
     max_height: f32 = -1,
     basis: f32 = -1,
-    margin: [4]f32 = .{ -1, -1, -1, -1 },
+    /// Null for a margin that is not in percent: a margin can be negative.
+    margin: [4]?f32 = @splat(null),
     /// The padding of each side, top, right, bottom, left, in percent of
     /// the width of the container, as a margin (ztk#2281).
     padding: [4]f32 = .{ -1, -1, -1, -1 },
@@ -348,14 +355,16 @@ pub const Style = struct {
     }
 };
 
-/// A width condition of a media query: `min-width` holds from `v` on, and
-/// `max-width` up to `v`.
-pub const WidthCond = struct {
+/// A size condition of a media query on the width or the height of the
+/// toplevel: a minimum holds from `v` on, and a maximum up to `v`.
+pub const SizeCond = struct {
+    height: bool,
     min: bool,
     v: f32,
 
-    pub fn holds(c: WidthCond, width: f32) bool {
-        return if (c.min) width >= c.v else width <= c.v;
+    pub fn holds(c: SizeCond, size: [2]f32) bool {
+        const x = size[@intFromBool(c.height)];
+        return if (c.min) x >= c.v else x <= c.v;
     }
 };
 
@@ -366,6 +375,8 @@ pub const Env = struct {
     /// The width of the toplevel of the widget, in logical pixels. The
     /// style set fills it from the widget (`forWidget`).
     width: f32 = 0,
+    /// Its height.
+    height: f32 = 0,
     platform: []const u8 = "linux",
     root_font_size: f32 = 13,
     /// The size of text of the system (Dynamic Type, the font scale of
@@ -380,6 +391,9 @@ pub const Env = struct {
     more_contrast: bool = false,
     less_transparency: bool = false,
     less_motion: bool = false,
+    /// The style is the one from which a new widget starts: the rules of
+    /// `@starting-style` count too.
+    starting: bool = false,
 };
 
 const Sheet = struct {
@@ -532,6 +546,13 @@ fn copyFlex(f: *Flex, src: *const Flex, prop: css_parse.Prop) void {
             f.pct.basis = src.pct.basis;
         },
         .order => f.order = src.order,
+        .aspect_ratio => f.ratio = src.ratio,
+        .container_type => f.container = src.container,
+        .container_name => f.container_name = src.container_name,
+        .container => {
+            f.container = src.container;
+            f.container_name = src.container_name;
+        },
         .margin => {
             f.margin = src.margin;
             f.pct.margin = src.pct.margin;
@@ -645,9 +666,28 @@ pub const StyleSet = struct {
     has_combinators: bool = false,
     /// True when a selector has an id, so the name of the widget changes the match.
     has_ids: bool = false,
-    /// The width conditions of the media of the sheets, with no repeats:
-    /// the widths where the matched rules can change.
-    width_conds: std.ArrayListUnmanaged(WidthCond) = .empty,
+    /// The size conditions of the media of the sheets, with no repeats:
+    /// the sizes where the matched rules can change.
+    size_conds: std.ArrayListUnmanaged(SizeCond) = .empty,
+    /// A sheet has a rule in `@starting-style`.
+    has_starting: bool = false,
+    /// The compounds of the selectors that an ancestor matches, such as
+    /// `.wide` of `.wide Label`, with a class or a state. They point
+    /// into the sheets (`reach`).
+    outer: std.ArrayListUnmanaged(*const css_parse.Compound) = .empty,
+    /// The conditions of the `@container` rules of the sheets, with no
+    /// repeats. With none, the layout and the cascade do no work for
+    /// container queries.
+    container_conds: std.ArrayListUnmanaged(css_parse.Container) = .empty,
+    /// The widgets with a `container-type` other than `normal`, and the
+    /// signature of the size of each at its last check
+    /// (`containerSignature`), null before the first.
+    queries: std.AutoHashMapUnmanaged(*Widget, ?u64) = .empty,
+    /// Counts the changes of the size of a window or of a container that
+    /// change the matched rules: the style of a part is then stale.
+    size_gen: u32 = 0,
+    /// The count of tests of a condition of `@container`, for the tests.
+    container_tests: u64 = 0,
 
     pub fn init(gpa: std.mem.Allocator) StyleSet {
         return .{ .gpa = gpa, .extra = std.heap.ArenaAllocator.init(gpa) };
@@ -667,7 +707,10 @@ pub const StyleSet = struct {
         s.freeVars();
         s.vars.deinit(s.gpa);
         s.cache.deinit(s.gpa);
-        s.width_conds.deinit(s.gpa);
+        s.outer.deinit(s.gpa);
+        s.size_conds.deinit(s.gpa);
+        s.container_conds.deinit(s.gpa);
+        s.queries.deinit(s.gpa);
     }
 
     pub fn clearCache(s: *StyleSet) void {
@@ -680,42 +723,142 @@ pub const StyleSet = struct {
         s.cache.clearRetainingCapacity();
         s.has_combinators = false;
         s.has_ids = false;
-        s.width_conds.clearRetainingCapacity();
+        s.size_conds.clearRetainingCapacity();
+        s.outer.clearRetainingCapacity();
+        s.has_starting = false;
+        s.container_conds.clearRetainingCapacity();
+        for (s.sheets.items) |sh| for (sh.sheet.rules) |rule| for (rule.containers) |*c| {
+            for (s.container_conds.items) |*x| {
+                if (x.eql(c)) break;
+            } else s.container_conds.append(s.gpa, c.*) catch {};
+        };
         for (s.sheets.items) |sh| for (sh.sheet.rules) |rule| {
-            if (rule.media.min_width) |v| s.addWidthCond(.{ .min = true, .v = v });
-            if (rule.media.max_width) |v| s.addWidthCond(.{ .min = false, .v = v });
+            if (rule.media.starting) s.has_starting = true;
+            const m = &rule.media;
+            for ([4]?f32{ m.min_width, m.max_width, m.min_height, m.max_height }, 0..) |lim, k| {
+                if (lim) |v| s.addSizeCond(.{ .height = k >= 2, .min = k % 2 == 0, .v = v });
+            }
         };
         for (s.sheets.items) |sh| for (sh.sheet.rules) |rule| for (rule.selectors) |sel| {
             if (sel.compounds.len > 1) s.has_combinators = true;
+            for (sel.compounds[0 .. sel.compounds.len - 1]) |*c| {
+                // The type and the id of a widget do not change.
+                if (c.classes.len + c.pseudos.len + c.states.len > 0) s.outer.append(s.gpa, c) catch {};
+            }
             for (sel.compounds) |c| if (c.id != null) {
                 s.has_ids = true;
             };
         };
     }
 
-    fn addWidthCond(s: *StyleSet, c: WidthCond) void {
-        for (s.width_conds.items) |x| if (x.min == c.min and x.v == c.v) return;
-        // With no memory, a condition gets no bit of the signature: the
-        // cache can then keep a stale match until the sheets change.
-        s.width_conds.append(s.gpa, c) catch {};
+    /// A number for the rules that `w` opens to the widgets inside it:
+    /// when it changes, a class or a state of `w` changed a match below.
+    pub fn reach(s: *const StyleSet, w: *const Widget) u64 {
+        var h: u64 = 0;
+        for (s.outer.items, 1..) |c, i| if (select.compoundMatches(c, w)) {
+            h = std.hash.int(h ^ i);
+        };
+        return h;
     }
 
-    /// The results of the first 64 width conditions at `width`: two
-    /// widths with the same signature match the same rules.
-    pub fn widthSignature(s: *const StyleSet, width: f32) u64 {
+    fn sameVars(a: ?*const Vars, b: ?*const Vars) bool {
+        const x = a orelse return b == null;
+        const y = b orelse return false;
+        if (x.count() != y.count()) return false;
+        var it = x.iterator();
+        // The values point into the sheets, and `freeVars` runs when a sheet goes away.
+        while (it.next()) |e| {
+            const v = y.get(e.key_ptr.*) orelse return false;
+            if (v.ptr != e.value_ptr.*.ptr or v.len != e.value_ptr.*.len) return false;
+        }
+        return true;
+    }
+
+    fn addSizeCond(s: *StyleSet, c: SizeCond) void {
+        for (s.size_conds.items) |x| if (std.meta.eql(x, c)) return;
+        // With no memory, a condition gets no bit of the signature: the
+        // cache can then keep a stale match until the sheets change.
+        s.size_conds.append(s.gpa, c) catch {};
+    }
+
+    /// The results of the first 64 size conditions at `size`: two sizes
+    /// with the same signature match the same rules.
+    pub fn sizeSignature(s: *const StyleSet, size: [2]f32) u64 {
         var sig: u64 = 0;
-        for (s.width_conds.items[0..@min(64, s.width_conds.items.len)], 0..) |c, i| {
-            if (c.holds(width)) sig |= @as(u64, 1) << @intCast(i);
+        for (s.size_conds.items[0..@min(64, s.size_conds.items.len)], 0..) |c, i| {
+            if (c.holds(size)) sig |= @as(u64, 1) << @intCast(i);
         }
         return sig;
     }
 
-    /// `env` with the width of the toplevel of `w`.
+    /// The size of the content box of a widget at the last layout.
+    fn contentSize(w: *const Widget) [2]f32 {
+        const i = @import("paint.zig").insets(&w.style);
+        return .{ @floatFromInt(@max(w.geom.w - i.left - i.right, 0)), @floatFromInt(@max(w.geom.h - i.top - i.bottom, 0)) };
+    }
+
+    /// The result of a condition for the container `w`, or null when `w`
+    /// is not a container for it: another name, or a `container-type`
+    /// with no query of an axis of the condition.
+    fn containerResult(c: *const css_parse.Container, w: *const Widget) ?bool {
+        const f = &w.style.flex;
+        if ((c.min_width != null or c.max_width != null) and f.container == .normal) return null;
+        if ((c.min_height != null or c.max_height != null) and f.container != .size) return null;
+        if (c.name) |n| {
+            var it = std.mem.splitScalar(u8, f.container_name, ' ');
+            while (it.next()) |x| {
+                if (std.mem.eql(u8, x, n)) break;
+            } else return null;
+        }
+        const size = contentSize(w);
+        if (c.min_width) |v| if (size[0] < v) return false;
+        if (c.max_width) |v| if (size[0] > v) return false;
+        if (c.min_height) |v| if (size[1] < v) return false;
+        if (c.max_height) |v| if (size[1] > v) return false;
+        return true;
+    }
+
+    /// True when the condition holds for `w`: the nearest ancestor in the
+    /// window that is a container for it decides, and with no such
+    /// ancestor it is false. A part of a widget starts at the widget
+    /// (CSS Conditional Rules Level 5, sections 5 and 5.4).
+    fn containerHolds(c: *const css_parse.Container, w: *const Widget, part: ?[]const u8) bool {
+        var x = w;
+        if (part == null) {
+            if (w.isToplevel()) return false;
+            x = w.parent orelse return false;
+        }
+        while (true) {
+            if (containerResult(c, x)) |ok| return ok;
+            if (x.isToplevel()) return false;
+            x = x.parent orelse return false;
+        }
+    }
+
+    fn containersOk(rule: *const css_parse.Rule, w: *const Widget, part: ?[]const u8) bool {
+        for (rule.containers) |*c| if (!containerHolds(c, w, part)) return false;
+        return true;
+    }
+
+    /// The results of the conditions for the container `w`: with the same
+    /// signature, the widgets in it match the same rules.
+    pub fn containerSignature(s: *const StyleSet, w: *const Widget) u64 {
+        var hash = std.hash.Wyhash.init(0);
+        for (s.container_conds.items) |*c| {
+            const r = containerResult(c, w);
+            hash.update(&.{if (r) |ok| @as(u8, 1) + @intFromBool(ok) else 0});
+        }
+        return hash.final();
+    }
+
+    /// `env` with the size of the toplevel of `w` and its color scheme.
     pub fn forWidget(env: Env, w: *const Widget) Env {
         var e = env;
         var x = w;
         while (!x.isToplevel()) x = x.parent orelse break;
         e.width = @floatFromInt(@max(x.geom.w, 0));
+        e.height = @floatFromInt(@max(x.geom.h, 0));
+        e.dark = w.schemeOr(env.dark);
         return e;
     }
 
@@ -730,7 +873,8 @@ pub const StyleSet = struct {
         const bits: u16 = @bitCast(w.state);
         try out.appendSlice(buf, std.mem.asBytes(&bits));
         try out.append(buf, w.ttk_user);
-        try out.append(buf, if (w.parent == null) 1 else 0);
+        const own: u8 = if (w.own_dark) |d| (if (d) 4 else 2) else 0;
+        try out.append(buf, @as(u8, if (w.parent == null) 1 else 0) | own);
         if (s.has_ids) try out.appendSlice(buf, w.name());
         try out.append(buf, 0);
         for (w.classes.items) |cl| {
@@ -750,12 +894,15 @@ pub const StyleSet = struct {
     /// same key match the same rules.
     fn matchKey(s: *const StyleSet, w: *const Widget, part: ?[]const u8, env: Env, out: *std.ArrayListUnmanaged(u8), buf: std.mem.Allocator) !void {
         try out.append(buf, @as(u8, @intFromBool(env.dark)) | @as(u8, @intFromBool(env.coarse)) << 1 | @as(u8, @intFromBool(env.legacy_scrollbars)) << 2 |
-            @as(u8, @intFromBool(env.more_contrast)) << 3 | @as(u8, @intFromBool(env.less_transparency)) << 4 | @as(u8, @intFromBool(env.less_motion)) << 5);
-        if (s.width_conds.items.len > 0) {
+            @as(u8, @intFromBool(env.more_contrast)) << 3 | @as(u8, @intFromBool(env.less_transparency)) << 4 | @as(u8, @intFromBool(env.less_motion)) << 5 | @as(u8, @intFromBool(env.starting)) << 6 |
+            // The scheme of an ancestor above a window with a scheme of its own.
+            @as(u8, @intFromBool(w.app.env.dark)) << 7);
+        if (s.size_conds.items.len > 0) {
             var sig: [8]u8 = undefined;
-            std.mem.writeInt(u64, &sig, s.widthSignature(env.width), .little);
+            std.mem.writeInt(u64, &sig, s.sizeSignature(.{ env.width, env.height }), .little);
             try out.appendSlice(buf, &sig);
         }
+        for (s.container_conds.items) |*c| try out.append(buf, @intFromBool(containerHolds(c, w, part)));
         try out.appendSlice(buf, env.platform);
         try out.append(buf, 0);
         if (part) |p| try out.appendSlice(buf, p);
@@ -777,7 +924,8 @@ pub const StyleSet = struct {
     }
 
     /// Forgets the data of a widget that is deleted.
-    pub fn forget(s: *StyleSet, w: *const Widget) void {
+    pub fn forget(s: *StyleSet, w: *Widget) void {
+        _ = s.queries.remove(w);
         if (s.vars.fetchRemove(w)) |kv| {
             kv.value.deinit(s.gpa);
             s.gpa.destroy(kv.value);
@@ -944,6 +1092,16 @@ pub const StyleSet = struct {
         };
     }
 
+    /// Adds a diagnostic to the sheet of `m` for a declaration whose var()
+    /// reads more than `max_var_tokens`.
+    fn noteVarLimit(s: *StyleSet, m: Match, d: css_parse.Decl) void {
+        const id = s.sheets.items[m.sheet_index].id;
+        var buf: [256]u8 = undefined;
+        const msg = std.fmt.bufPrint(&buf, "{s}: var() reads more than {d} tokens", .{ d.name, max_var_tokens }) catch return;
+        for (s.diagnostics(id)) |dg| if (dg.line == d.line and std.mem.eql(u8, dg.message, msg)) return;
+        s.addDiagnostic(id, d.line, msg) catch {};
+    }
+
     /// True when the sheet `id` has a diagnostic of the property `name` on
     /// `line`.
     fn hasDiagnostic(s: *const StyleSet, id: u32, line: u32, name: []const u8) bool {
@@ -988,7 +1146,7 @@ pub const StyleSet = struct {
         var best_key: Match = undefined;
         for (s.sheets.items, 0..) |sh, si| {
             for (sh.sheet.rules) |rule| {
-                if (!mediaOk(rule.media, env)) continue;
+                if (!mediaOk(rule.media, env) or !containersOk(&rule, w, null)) continue;
                 var spec: ?u32 = null;
                 for (rule.selectors) |*sel| {
                     if (sel.part == null and select.matches(sel, w, null)) {
@@ -1009,7 +1167,27 @@ pub const StyleSet = struct {
         return best;
     }
 
+    /// The value of the variable `name` (with its `--`) for `w`, with each
+    /// `var()` replaced. A color is `#rrggbb` or `#rrggbbaa`; another value
+    /// is the text of the sheet. Null when `w` sees no valid value. The
+    /// styles of `w` and its ancestors must be valid.
+    pub fn variable(s: *StyleSet, a: std.mem.Allocator, w: *const Widget, env: Env, name: []const u8) !?[]const u8 {
+        const c: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = null, .parent_font_size = 0 };
+        const tokens = c.lookupVar(name) orelse return null;
+        return c.valueText(tokens);
+    }
+
+    /// The text of the declaration of `prop` that wins for `w`, with each
+    /// `var()` replaced, or null with no valid declaration.
+    pub fn declared(s: *StyleSet, a: std.mem.Allocator, w: *const Widget, env: Env, prop: css_parse.Prop) !?[]const u8 {
+        const e = s.explain(w, env, &.{prop}) orelse return null;
+        const c: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = null, .parent_font_size = 0 };
+        const text = try c.valueText(e.decl.value) orelse return null;
+        return if (std.ascii.eqlIgnoreCase(text, "initial")) null else text;
+    }
+
     fn mediaOk(m: css_parse.Media, env: Env) bool {
+        if (m.starting and !env.starting) return false;
         if (m.dark) |d| if (d != env.dark) return false;
         if (m.coarse) |c| if (c != env.coarse) return false;
         if (m.legacy_scrollbars) |v| if (v != env.legacy_scrollbars) return false;
@@ -1018,6 +1196,8 @@ pub const StyleSet = struct {
         if (m.less_motion) |v| if (v != env.less_motion) return false;
         if (m.min_width) |v| if (env.width < v) return false;
         if (m.max_width) |v| if (env.width > v) return false;
+        if (m.min_height) |v| if (env.height < v) return false;
+        if (m.max_height) |v| if (env.height > v) return false;
         if (m.platform) |p| if (!std.mem.eql(u8, p, env.platform)) return false;
         return true;
     }
@@ -1035,6 +1215,7 @@ pub const StyleSet = struct {
     fn computeRaw(s: *StyleSet, w: *const Widget, part: ?[]const u8, parent: ?*const Style, env0: Env) Style {
         const env = forWidget(env0, w);
         s.compute_calls += 1;
+        s.container_tests += s.container_conds.items.len;
         var arena = std.heap.ArenaAllocator.init(s.gpa);
         defer arena.deinit();
         const a = arena.allocator();
@@ -1054,7 +1235,7 @@ pub const StyleSet = struct {
             var matches: std.ArrayListUnmanaged(Match) = .empty;
             for (s.sheets.items, 0..) |sh, si| {
                 for (sh.sheet.rules) |rule| {
-                    if (!mediaOk(rule.media, env)) continue;
+                    if (!mediaOk(rule.media, env) or !containersOk(&rule, w, part)) continue;
                     var best: ?u32 = null;
                     for (rule.selectors) |*sel| {
                         if (select.matches(sel, w, part)) {
@@ -1111,12 +1292,12 @@ pub const StyleSet = struct {
             own.?.put(s.gpa, d.name, d.value) catch {};
         };
         if (part == null) {
+            // The same variables again leave the widgets below as they are.
+            if (!sameVars(s.vars.get(w), own)) s.vars_gen +%= 1;
             if (s.vars.fetchRemove(w)) |kv| {
                 kv.value.deinit(s.gpa);
                 s.gpa.destroy(kv.value);
-                s.vars_gen +%= 1;
             }
-            if (own != null) s.vars_gen +%= 1;
             if (own) |o| s.vars.put(s.gpa, w, o) catch {
                 o.deinit(s.gpa);
                 s.gpa.destroy(o);
@@ -1156,7 +1337,8 @@ pub const StyleSet = struct {
             st.caret_color = p.caret_color;
         }
         const parent_font_size = st.font.size;
-        const ctx: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = parent, .parent_font_size = parent_font_size };
+        var past = false;
+        const ctx: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = parent, .parent_font_size = parent_font_size, .over = &past };
 
         // Pass 1: the font. Pass 2: the other properties.
         for ([2]u8{ 0, 1 }) |pass| {
@@ -1165,6 +1347,8 @@ pub const StyleSet = struct {
                 if (d.prop == .custom) continue;
                 if (is_font != (pass == 0)) continue;
                 ctx.apply(&st, d);
+                if (past) s.noteVarLimit(m, d);
+                past = false;
                 if (d.prop == .color) st.color_named = m.origin > @backingInt(Origin.platform);
             };
         }
@@ -1365,6 +1549,10 @@ fn highlightSpace(w: *const Widget, st: *Style) void {
         if (std.mem.eql(u8, sp.name, "-highlightthickness")) {
             def = @max(options.parsePixels(sp.default, 1) orelse 0, 0);
             if (slot.set and slot.value == .pixels) hl = @max(slot.value.pixels, 0);
+            // An option with no value of the script has the default of the
+            // widget: on Windows it can differ from the one of X11 that
+            // the stylesheet counts.
+            if (hl == null) hl = @max(options.parsePixels(options.widgetDefault(@constCast(w), sp, w.app.it), 1) orelse def, 0);
         } else if (std.mem.eql(u8, sp.name, "-padx")) {
             padx = slot.set and slot.value == .pixels;
         } else if (std.mem.eql(u8, sp.name, "-pady")) {
@@ -1449,6 +1637,11 @@ fn tokensText(a: std.mem.Allocator, tokens: []const Token) ![]const u8 {
     return out.items;
 }
 
+/// The most tokens that the var() of one declaration can read. Each
+/// level of variables can repeat the level below it, so a short sheet
+/// can ask for a value of any size (CSS Variables, section 3.3).
+const max_var_tokens = 65536;
+
 const Ctx = struct {
     s: *StyleSet,
     /// Null for the check of a sheet, which looks up no variable.
@@ -1457,6 +1650,8 @@ const Ctx = struct {
     env: Env,
     parent: ?*const Style,
     parent_font_size: f32,
+    /// Set to true when a declaration reads more than `max_var_tokens`.
+    over: ?*bool = null,
 
     /// The value of a custom property: the widget, then its ancestors.
     fn lookupVar(c: Ctx, name: []const u8) ?[]const Token {
@@ -1467,9 +1662,28 @@ const Ctx = struct {
         return null;
     }
 
+    /// The text of a value with each var() replaced, or null when the
+    /// value is invalid. A color has the form of Tk with an alpha.
+    fn valueText(c: Ctx, tokens: []const Token) !?[]const u8 {
+        var out: std.ArrayListUnmanaged(Token) = .empty;
+        var left: usize = max_var_tokens;
+        c.expand(tokens, 0, &left, &out) orelse return null;
+        const v = trim(out.items);
+        if (css_value.parseColor(v)) |col| {
+            var buf: [9]u8 = undefined;
+            return try c.a.dupe(u8, col.formatTkAlpha(&buf));
+        }
+        return try tokensText(c.a, v);
+    }
+
     /// Replaces each var() in the tokens. Null means the value is invalid.
-    fn expand(c: Ctx, tokens: []const Token, depth: u32, out: *std.ArrayListUnmanaged(Token)) ?void {
+    /// `left` is the count of tokens that the declaration can still read.
+    /// At 0 each call fails, also the call for a fallback, so the time has
+    /// the same limit as the size.
+    fn expand(c: Ctx, tokens: []const Token, depth: u32, left: *usize, out: *std.ArrayListUnmanaged(Token)) ?void {
         if (depth > 16) return null;
+        left.* -|= tokens.len + 1;
+        if (left.* == 0) return null;
         var i: usize = 0;
         while (i < tokens.len) : (i += 1) {
             const t = tokens[i];
@@ -1502,7 +1716,7 @@ const Ctx = struct {
                 }
                 if (c.lookupVar(name)) |v| {
                     var tmp: std.ArrayListUnmanaged(Token) = .empty;
-                    if (c.expand(v, depth + 1, &tmp) != null) {
+                    if (c.expand(v, depth + 1, left, &tmp) != null) {
                         for (trim(tmp.items)) |x| out.append(c.a, x) catch return null;
                         i = j;
                         continue;
@@ -1510,7 +1724,7 @@ const Ctx = struct {
                 }
                 if (fallback) |fb| {
                     var tmp: std.ArrayListUnmanaged(Token) = .empty;
-                    c.expand(trim(fb), depth + 1, &tmp) orelse return null;
+                    c.expand(trim(fb), depth + 1, left, &tmp) orelse return null;
                     for (tmp.items) |x| out.append(c.a, x) catch return null;
                     i = j;
                     continue;
@@ -1573,7 +1787,13 @@ const Ctx = struct {
 
     fn apply(c: Ctx, st: *Style, d: css_parse.Decl) void {
         var buf: std.ArrayListUnmanaged(Token) = .empty;
-        if (c.expand(d.value, 0, &buf) == null) return;
+        var left: usize = max_var_tokens;
+        if (c.expand(d.value, 0, &left, &buf) == null) {
+            if (left == 0) if (c.over) |o| {
+                o.* = true;
+            };
+            return;
+        }
         const v = trim(buf.items);
         if (v.len == 0) return;
         const em = st.font.size;
@@ -1666,7 +1886,7 @@ const Ctx = struct {
                 .backdrop_filter => st.backdrop = src.backdrop,
                 .letter_spacing => st.font.tracking = src.font.tracking,
                 .line_height => st.font.leading = src.font.leading,
-                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area, .grid_auto_flow, .justify_items, .justify_self => copyFlex(&st.flex, &src.flex, d.prop),
+                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area, .grid_auto_flow, .justify_items, .justify_self, .aspect_ratio, .container_type, .container_name, .container => copyFlex(&st.flex, &src.flex, d.prop),
                 .custom => {},
             }
             return;
@@ -1916,7 +2136,7 @@ const Ctx = struct {
                     st.font.tracking = 0;
                 } else if (t[0] == .number and t[0].number == 0) {
                     st.font.tracking = 0;
-                } else if (percent(t[0])) |p| {
+                } else if (signedPercent(t[0])) |p| {
                     st.font.tracking = p * st.font.size;
                 } else if (css_value.parseLength(t[0])) |l| {
                     st.font.tracking = c.lengthPx(l, em);
@@ -1942,9 +2162,27 @@ const Ctx = struct {
                     },
                 }
             },
-            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area, .grid_auto_flow, .justify_items, .justify_self => c.applyFlex(&st.flex, d.prop, v, em),
+            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area, .grid_auto_flow, .justify_items, .justify_self, .aspect_ratio, .container_type, .container_name, .container => c.applyFlex(&st.flex, d.prop, v, em),
             .custom => {},
         }
+    }
+
+    /// The names of `container-name` with one space between them, or an
+    /// empty text for `none`.
+    fn containerName(c: Ctx, v: []const Token) ?[]const u8 {
+        const t = trim(v);
+        if (isKeyword(t, "none")) return "";
+        var out: std.ArrayListUnmanaged(u8) = .empty;
+        for (t) |tk| switch (tk) {
+            .whitespace => {},
+            .ident => |n| {
+                if (!css_parse.nameOk(n)) return null;
+                if (out.items.len > 0) out.append(c.a, ' ') catch return null;
+                out.appendSlice(c.a, n) catch return null;
+            },
+            else => return null,
+        };
+        return if (out.items.len == 0) null else c.s.intern(out.items);
     }
 
     fn ident(v: []const Token) ?[]const u8 {
@@ -2015,6 +2253,24 @@ const Ctx = struct {
             },
             .grid_area => if (css_value.parseGridArea(v)) |h| {
                 f.area = h;
+            },
+            .container_type => if (css_value.parseContainerType(v)) |x| {
+                f.container = x;
+            },
+            .container_name => if (c.containerName(v)) |n| {
+                f.container_name = n;
+            },
+            // `NAME / TYPE`. With no type, it is `normal`.
+            .container => {
+                const cut = for (v, 0..) |t, i| {
+                    if (t == .delim and t.delim == '/') break i;
+                } else v.len;
+                const kind = if (cut < v.len) css_value.parseContainerType(v[cut + 1 ..]) orelse return else .normal;
+                f.container_name = c.containerName(v[0..cut]) orelse return;
+                f.container = kind;
+            },
+            .aspect_ratio => if (css_value.parseRatio(v)) |r| {
+                f.ratio = r;
             },
             .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => if (css_value.parseGridEdge(v)) |e| {
                 const a: usize = if (prop == .grid_column_start or prop == .grid_column_end) 0 else 1;
@@ -2111,7 +2367,7 @@ const Ctx = struct {
                 const sides = css_value.parseSides(v) orelse return;
                 var m: [4]i32 = undefined;
                 for (sides, &m, &f.pct.margin) |l, *o, *pc| {
-                    pc.* = if (l.unit == .percent) l.value / 100 else -1;
+                    pc.* = if (l.unit == .percent) l.value / 100 else null;
                     o.* = if (l.unit == .percent) 0 else num.pxRound(c.lengthPx(l, em));
                 }
                 f.margin = .{ .top = m[0], .right = m[1], .bottom = m[2], .left = m[3] };
@@ -2119,8 +2375,8 @@ const Ctx = struct {
             .margin_top, .margin_right, .margin_bottom, .margin_left => {
                 const t = trim(v);
                 if (t.len != 1) return;
-                const pc = percent(t[0]) orelse -1;
-                const n = if (pc >= 0) 0 else c.flexLength(t[0], em) orelse return;
+                const pc = signedPercent(t[0]);
+                const n = if (pc != null) 0 else c.flexLength(t[0], em) orelse return;
                 const side: usize = switch (prop) {
                     .margin_top => 0,
                     .margin_right => 1,
@@ -2310,9 +2566,15 @@ const Ctx = struct {
 
     /// The fraction of a token in percent, 0 or more, or null.
     fn percent(tk: Token) ?f32 {
+        return @max(signedPercent(tk) orelse return null, 0);
+    }
+
+    /// The fraction of a token in percent, or null: for a property that
+    /// can be negative.
+    fn signedPercent(tk: Token) ?f32 {
         return switch (tk) {
-            .percentage => |p| @max(p / 100, 0),
-            .dimension => |d| if (std.mem.eql(u8, d.unit, "%")) @max(d.value / 100, 0) else null,
+            .percentage => |p| p / 100,
+            .dimension => |d| if (std.mem.eql(u8, d.unit, "%")) d.value / 100 else null,
             else => null,
         };
     }
@@ -3007,7 +3269,7 @@ const Ctx = struct {
 /// a property of an item.
 fn noEffectWhat(d: css_parse.Decl) ?[]const u8 {
     switch (d.prop) {
-        .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .align_self, .justify_self, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_area => return "the value",
+        .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .align_self, .justify_self, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_area, .aspect_ratio => return "the value",
         .width, .height, .min_width, .min_height, .max_width, .max_height, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left => {
             for (d.value) |tk| if (tk == .percentage) return "a percent";
             return null;
@@ -3259,6 +3521,22 @@ pub fn styleSetScheme(app: *App, name: []const u8) ztcl.Error!void {
     app.setScheme(dark);
 }
 
+/// `ztk::style scheme PATH`: the scheme that the window of `w` shows.
+pub fn styleGetWindowScheme(w: *Widget) ztcl.Error![]const u8 {
+    return if (w.dark()) "dark" else "light";
+}
+
+/// `ztk::style scheme PATH light|dark|inherit`: the scheme of the window
+/// `w` and of the windows below it, over the scheme of the app.
+pub fn styleSetWindowScheme(w: *Widget, name: []const u8) ztcl.Error!void {
+    const app = w.app;
+    const own: ?bool = if (std.mem.eql(u8, name, "dark")) true else if (std.mem.eql(u8, name, "light")) false else if (std.mem.eql(u8, name, "inherit")) null else return app.it.fail("bad scheme \"{s}\": must be dark, inherit, or light", .{name});
+    if (!w.isToplevel()) return app.it.fail("window \"{s}\" isn't a top-level window", .{w.path});
+    const gen0 = app.styles.generation;
+    defer redrawAfter(app, gen0);
+    app.setWindowScheme(w, own);
+}
+
 /// The dict of `ztk::style system`: the settings of the system that the
 /// styles follow, with the values of the media features of CSS.
 fn systemList(app: *App) ztcl.Error!ztcl.Value {
@@ -3286,7 +3564,7 @@ fn stringResult(it: *ztcl.Interp, text: []const u8) ztcl.Error!ztcl.Value {
     return .{ .str = try it.alloc().dupe(u8, text) };
 }
 
-/// `ztk::style add|load|remove|diagnostics|scheme|theme`
+/// `ztk::style add|load|remove|diagnostics|get|scheme|theme`
 pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     const app = App.of(it);
     app.enter();
@@ -3300,6 +3578,12 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
     if (std.mem.eql(u8, sub, "load")) {
         if (argv.len != 3) return it.wrongArgs("ztk::style load fileName");
         return stringResult(it, try styleLoad(app, try it.str(argv[2])));
+    }
+    if (std.mem.eql(u8, sub, "get")) {
+        if (argv.len != 4) return it.wrongArgs("ztk::style get pathName property");
+        const path = try it.str(argv[2]);
+        const w = app.lookup(path) orelse return options.badWindow(it, path);
+        return stringResult(it, try @import("styleget.zig").styleGet(w, try it.str(argv[3])));
     }
     if (std.mem.eql(u8, sub, "remove") or std.mem.eql(u8, sub, "diagnostics")) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::style {s} id\"", .{sub});
@@ -3325,6 +3609,14 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         return ztcl.Value.empty;
     }
     if (std.mem.eql(u8, sub, "scheme")) {
+        const path = if (argv.len > 2) try it.str(argv[2]) else "";
+        if (path.len > 0 and path[0] == '.') {
+            if (argv.len > 4) return it.wrongArgs("ztk::style scheme pathName ?light|dark|inherit?");
+            const w = app.lookup(path) orelse return options.badWindow(it, path);
+            if (argv.len == 3) return stringResult(it, try styleGetWindowScheme(w));
+            try styleSetWindowScheme(w, try it.str(argv[3]));
+            return ztcl.Value.empty;
+        }
         if (argv.len > 3) return it.wrongArgs("ztk::style scheme ?light|dark|system?");
         if (argv.len == 2) return stringResult(it, try styleGetScheme(app));
         try styleSetScheme(app, try it.str(argv[2]));
@@ -3334,7 +3626,7 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         if (argv.len != 2) return it.wrongArgs("ztk::style system");
         return systemList(app);
     }
-    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, system, theme, or themes", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, cursors, diagnostics, get, load, remove, scheme, system, theme, or themes", .{sub});
 }
 
 /// `ztk::class path ?add|remove|set? ?name ...?`
@@ -3372,7 +3664,16 @@ const ClassEdit = enum { add, remove, set };
 fn classEdit(w: *Widget, sub: ClassEdit, names: []const []const u8) ztcl.Error!void {
     const gpa = w.app.gpa;
     const had_segmented = w.hasClass("segmented");
-    if (sub == .set) {
+    const segment_was = [2]bool{ w.segment_auto, w.segment_off };
+    // A `set` to the list that the widget has changes nothing.
+    var changed = false;
+    if (sub == .set) same: {
+        if (names.len == w.classes.items.len) {
+            for (names, w.classes.items) |n, cl| {
+                if (!std.mem.eql(u8, n, cl)) break;
+            } else break :same;
+        }
+        changed = true;
         for (w.classes.items) |cl| gpa.free(cl);
         w.classes.clearRetainingCapacity();
     }
@@ -3387,14 +3688,23 @@ fn classEdit(w: *Widget, sub: ClassEdit, names: []const []const u8) ztcl.Error!v
             w.segment_off = sub == .remove;
         }
         if (sub == .remove) {
-            if (idx) |i| gpa.free(w.classes.orderedRemove(i));
-        } else if (idx == null) try appendClass(w, name);
+            if (idx) |i| {
+                gpa.free(w.classes.orderedRemove(i));
+                changed = true;
+            }
+        } else if (idx == null) {
+            try appendClass(w, name);
+            changed = true;
+        }
     }
     // `set` with no class `segmented` turns the class off like `remove`.
     if (sub == .set and had_segmented and !w.hasClass("segmented")) {
         w.segment_auto = false;
         w.segment_off = true;
     }
+    // A class that the widget has, or one that it does not have, changes no
+    // style: no frame comes for it.
+    if (!changed and segment_was[0] == w.segment_auto and segment_was[1] == w.segment_off) return;
     w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
 }
 

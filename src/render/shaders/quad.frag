@@ -234,9 +234,9 @@ void main() {
         // with f_params.x 1, the one texel under the pixel (nearest).
         vec4 c;
         if (f_params.x > 0.5) {
-            c = texelFetch(images, ivec2(clamp(floor(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw)), 0.0, 1023.0)), 0);
+            c = texelFetch(images, ivec2(clamp(floor(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw)), vec2(0.0), vec2(textureSize(images, 0)) - 1.0)), 0);
         } else {
-            vec2 u = clamp(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw) - 0.5, 0.0, 1022.0);
+            vec2 u = clamp(f_uv.xy + (p - f_rect.xy) * (f_uv.zw / f_rect.zw) - 0.5, vec2(0.0), vec2(textureSize(images, 0)) - 2.0);
             vec2 f = u - floor(u);
             ivec2 i = ivec2(floor(u));
             c = mix(mix(texelFetch(images, i, 0), texelFetch(images, i + ivec2(1, 0), 0), f.x),

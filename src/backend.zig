@@ -26,6 +26,10 @@ pub const Env = struct {
     /// ZTK_RENDERER: cpu, vulkan, or auto on Linux; cpu, d3d12, or warp
     /// on Windows.
     renderer: ?[]const u8 = null,
+    /// The name of the program for the desktop, on Linux: the app id of Wayland
+    /// and the WM_CLASS of X11. The desktop finds NAME.desktop with it, and so
+    /// the icon in the task bar. It must live as long as the backend.
+    app_id: []const u8 = "ztk",
 
     pub fn fromMap(m: *const std.process.Environ.Map) Env {
         return .{
@@ -98,13 +102,14 @@ pub fn open(gpa: std.mem.Allocator, env: Env, real_clock: bool) Error!Backend {
                 .runtime_dir = env.runtime_dir,
                 .display = env.wayland_display,
                 .bus_address = env.bus_address,
+                .app_id = env.app_id,
                 .renderer = if (env.renderer) |r| std.meta.stringToEnum(ztk.wayland.Renderer, r) orelse .auto else .auto,
             }) catch return error.BackendFailed };
         }
         if (env.display) |d| {
             var auth_buf: [4096]u8 = undefined;
             const authority = env.xauthority orelse if (env.home) |h| std.fmt.bufPrint(&auth_buf, "{s}/.Xauthority", .{h}) catch null else null;
-            return .{ .x11 = ztk.x11.X11.init(gpa, .{ .display = d, .authority = authority, .bus_address = env.bus_address }) catch return error.BackendFailed };
+            return .{ .x11 = ztk.x11.X11.init(gpa, .{ .display = d, .authority = authority, .app_id = env.app_id, .bus_address = env.bus_address }) catch return error.BackendFailed };
         }
     }
     return error.NoDisplay;

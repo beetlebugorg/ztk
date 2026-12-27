@@ -99,6 +99,7 @@ pub const class: widget.Class = .{
     .command = "listbox",
     .tk_class = "Listbox",
     .role = "listbox",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -292,6 +293,41 @@ fn sync(w: *Widget) void {
     // and in the window. The largest offset is the same.
     const it = itemStyle(w);
     d.vx.setSize(@floatFromInt(maxWidth(w)), @floatFromInt(@max(c.w - it.padding.left - it.padding.right, 0)));
+}
+
+/// The rows in view and the active row.
+fn access(w: *Widget, a: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    sync(w);
+    const b = data(w);
+    const m = mode(w);
+    d.multiselect = m == .multiple or m == .extended;
+    const n = count(w);
+    const rh = rowH(w);
+    const c = content(w);
+    const top: i64 = @intFromFloat(@round(b.vy.pos));
+    const first = std.math.clamp(@divFloor(top, rh), 0, n);
+    const last = std.math.clamp(@divFloor(top + c.h - 1, rh) + 1, first, n);
+    const act = std.math.clamp(b.active, 0, @max(n - 1, 0));
+    if (act < first) try accessRow(w, a, d, act, c, rh, top);
+    var i = first;
+    while (i < last) : (i += 1) try accessRow(w, a, d, i, c, rh, top);
+    if (act >= last and act < n) try accessRow(w, a, d, act, c, rh, top);
+}
+
+fn accessRow(w: *Widget, a: std.mem.Allocator, d: *@import("../a11y.zig").Detail, i: i64, c: geom.Rect, rh: i32, top: i64) !void {
+    const b = data(w);
+    const item = &b.items.items[@intCast(i)];
+    if (i == b.active) d.active = d.items.items.len;
+    const y = std.math.clamp(@as(i64, c.y) + i * rh - top, std.math.minInt(i32), std.math.maxInt(i32));
+    try d.items.append(a, .{
+        .key = try std.fmt.allocPrint(a, "{d}", .{i}),
+        .role = "option",
+        .name = item.text,
+        .rect = .{ .x = c.x, .y = @intCast(y), .w = c.w, .h = rh },
+        .selected = item.sel,
+        .pos = @intCast(i + 1),
+        .size = b.items.items.len,
+    });
 }
 
 fn report(w: *Widget) void {
@@ -684,12 +720,20 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const c = content(w);
         const rh = rowH(w);
         const y = c.y + @as(i32, @intCast(i)) * rh - num.pxRound(d.vy.pos);
-        if (y + rh <= c.y or y >= c.y + c.h) return Value.empty;
+        // Before its first layout the widget has one pixel, so the first row
+        // shows, as in Tk.
+        if (y + rh <= c.y or y >= c.y + @max(c.h, 1)) return Value.empty;
         const ist = itemStyle(w);
         const tw = paint.textSize(w.app, d.items.items[@intCast(i)].text, w.style.font).w;
         const x = textX(w, c, ist, tw, num.pxRound(d.vx.pos));
         const sbw: i32 = @intCast(int(w, "-selectborderwidth"));
-        return .{ .str = try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ x, y + textTop(w, ist, sbw), tw, paint.lineHeight(w.app, w.style.font) }) };
+        // The box has the height of the row less a border of one pixel, as
+        // in Tk, also where the theme gives the row more room: a script
+        // finds the row N at N times the height (tkinter test_nearest).
+        const th = paint.lineHeight(w.app, w.style.font);
+        const h = @max(rh - 2 * sbw - 2, th);
+        const top = if (h == th) textTop(w, ist, sbw) else sbw + 1;
+        return .{ .str = try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ x, y + top, tw, h }) };
     }
     if (std.mem.eql(u8, sub, "curselection")) {
         if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} curselection\"", .{w.path});
@@ -1117,7 +1161,7 @@ fn paintListbox(w: *Widget, b: *scene.Builder) anyerror!void {
             const style_word: u8 = if (as == .word) as.word else 0;
             if (style_word == 2) {
                 try b.box(.{ .x = tx, .y = ty + lh - 1, .w = tw, .h = 1 }, .{ .fill = fg });
-            } else if (style_word == 0) {
+            } else if (style_word == 0 and focus.marksInside(w)) {
                 const act = paint.partStyle(w, "active", &d.active_anim).style;
                 var box = row;
                 if (moving_hl and d.active == d.hl_row) box.y = hl_y;
@@ -1159,6 +1203,13 @@ fn beginSelect(w: *Widget, el: i64, take_focus: bool) !void {
     }
     fireSelect(w);
     if (take_focus and w.alive() and !disabled(w)) focus.set(w.app, w);
+}
+
+/// The press of a screen reader on a row: the selection changes as with
+/// button 1, by the rule of `-selectmode`.
+pub fn pressRow(w: *Widget, el: i64) !void {
+    if (el < 0 or el >= count(w)) return;
+    try beginSelect(w, el, false);
 }
 
 /// The pointer moves to the row `el` with button 1 down.
@@ -1397,8 +1448,6 @@ pub fn register(app: *App) !void {
     try app.classes.put(app.gpa, "listbox", &class);
     try it.register("ztk::priv::listbox", cmdListbox);
     try it.register("ztk::priv::listboxvar", cmdListboxvar);
-    // ztk has no `event add`, so the keys of the virtual events of Tk
-    // send them with `event generate`.
     _ = try it.eval(
         \\bind Listbox <Button-1> {if {[winfo exists %W]} {::ztk::priv::listbox press %W %x %y}}
         \\bind Listbox <B1-Motion> {::ztk::priv::listbox motion %W %x %y}
@@ -1417,19 +1466,6 @@ pub fn register(app: *App) !void {
         \\bind Listbox <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
         \\bind Listbox <Shift-MouseWheel> {%W xview scroll [expr {-%D / 30.0}] units}
         \\bind Listbox <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
-        \\bind Listbox <Key-Up> {event generate %W <<PrevLine>>}
-        \\bind Listbox <Key-Down> {event generate %W <<NextLine>>}
-        \\bind Listbox <Shift-Key-Up> {event generate %W <<SelectPrevLine>>}
-        \\bind Listbox <Shift-Key-Down> {event generate %W <<SelectNextLine>>}
-        \\bind Listbox <Key-Left> {event generate %W <<PrevChar>>}
-        \\bind Listbox <Key-Right> {event generate %W <<NextChar>>}
-        \\bind Listbox <Control-Key-Left> {event generate %W <<PrevWord>>}
-        \\bind Listbox <Control-Key-Right> {event generate %W <<NextWord>>}
-        \\bind Listbox <Key-Home> {event generate %W <<LineStart>>}
-        \\bind Listbox <Key-End> {event generate %W <<LineEnd>>}
-        \\bind Listbox <Control-Key-slash> {event generate %W <<SelectAll>>}
-        \\bind Listbox <Control-Key-backslash> {event generate %W <<SelectNone>>}
-        \\bind Listbox <Control-Key-c> {event generate %W <<Copy>>}
         \\bind Listbox <<PrevLine>> {::ztk::priv::listbox updown %W -1}
         \\bind Listbox <<NextLine>> {::ztk::priv::listbox updown %W 1}
         \\bind Listbox <<SelectPrevLine>> {::ztk::priv::listbox extend %W -1}

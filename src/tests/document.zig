@@ -380,6 +380,10 @@ test "document: autosave writes a recovery file, and recover opens it" {
         .{ set_dir, dir },
         .{
             \\set ::text {}
+            \\# No other program writes the file, so no question comes. With
+            \\# the real dialog, a wrong question waits for ever (ztk#2475).
+            \\set ::asked {}
+            \\proc tk_messageBox args { lappend ::asked [dict get $args -message]; return no }
             \\proc wr {path} { set c [open $path w]; puts -nonewline $c $::text; close $c }
             \\proc rd {path} { set c [open $path]; set ::text [read $c]; close $c; lappend ::reads $path }
             \\proc wait {ms} { after $ms {set ::tick 1}; vwait ::tick }
@@ -422,6 +426,46 @@ test "document: autosave writes a recovery file, and recover opens it" {
         .{ "set ::text {}; set d [ztk::documents recover [dict get [lindex $l 0] file]]; list $d $::text [expr {[$d path] eq $::f}] [$d modified]", "doc3 crash 1 1" },
         .{ "ztk::documents recover", "" },
         .{ "doc3 save; list [files] [ztk::documents recover]", "{} {}" },
+        .{ "set ::asked", "" },
+    });
+}
+
+test "document: a late event of an own save asks nothing (ztk#2475)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
+    h.it.fs.host = true;
+    h.app.io = t.io;
+    if (@import("builtin").os.tag == .macos) h.head.real_clock = true;
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [std.fs.max_path_bytes]u8 = undefined;
+    const n = try tmp.dir.realPath(t.io, &buf);
+    const a = t.allocator;
+    const set_dir = try std.fmt.allocPrint(a, "set ::dir {{{s}}}", .{buf[0..n]});
+    defer a.free(set_dir);
+    try expectEvals(&h, &.{
+        .{ set_dir, buf[0..n] },
+        .{
+            \\set ::f [file join $::dir note.txt]
+            \\proc put {text} { set c [open $::f w]; puts -nonewline $c $text; close $c }
+            \\proc rd {path} { set c [open $path]; set ::text [read $c]; close $c }
+            \\proc wait {ms} { after $ms {set ::tick 1}; vwait ::tick }
+            \\set ::asked {}
+            \\proc tk_messageBox args { lappend ::asked [dict get $args -message]; return yes }
+            \\put one
+            \\ztk::document create doc -window {} -read rd -write put
+            \\doc open $::f
+            ,
+            "1",
+        },
+        // Events that name the file, long after its last write: it is the
+        // same file as before.
+        .{ "wait 4000; file rename $::f $::f.x; file rename $::f.x $::f; wait 2500; list $::text $::asked", "one {}" },
+        // A write of the same size in the same second is a change.
+        .{ "put two; wait 2500; list $::text [llength $::asked]", "two 1" },
     });
 }
 

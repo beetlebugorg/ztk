@@ -94,6 +94,9 @@ pub const Pattern = struct {
     /// The modifier Extended of Tk on Windows, for a key of the extended
     /// keyboard. No backend reports it, so the pattern fits no event.
     extended: bool = false,
+    /// The bits `ModName.own` of its modifiers, for `event generate`. They
+    /// do not count in a match.
+    own_mods: u32 = 0,
     /// The modifiers Button6 to Button9 of Tk 9, bit 0 for Button6. No
     /// backend reports them, so the pattern fits no event.
     xbuttons: u4 = 0,
@@ -101,7 +104,7 @@ pub const Pattern = struct {
     /// of keys and the order of the matches follow Tk 9.1.
     tcl9: bool = false,
 
-    fn eql(a: Pattern, b: Pattern) bool {
+    pub fn eql(a: Pattern, b: Pattern) bool {
         if (a.prefix.len != b.prefix.len) return false;
         for (a.prefix, b.prefix) |x, y| if (!x.eql(y)) return false;
         return a.type == b.type and @as(u16, @bitCast(a.mods)) == @as(u16, @bitCast(b.mods)) and
@@ -299,6 +302,9 @@ pub const WidgetEvent = struct {
     keycode: u32 = 0,
     text: []const u8 = "",
     mods: event.Mods = .{},
+    /// The state of a generated event as `%s` gives it, with the bits of
+    /// Tk past the 16 of X11. Null is `mods`.
+    state: ?u32 = null,
     time_ms: u32 = 0,
     width: i32 = 0,
     height: i32 = 0,
@@ -383,6 +389,9 @@ const ModName = struct {
     name: []const u8,
     set: *const fn (*event.Mods, *u8) void,
     mod1: ?Mod1Name = null,
+    /// The bit of Tk for the name itself in the state of a generated event:
+    /// `event generate . <Alt-a>` gives 131072 and not Mod1.
+    own: u32 = 0,
     /// A bit of `Pattern.xbuttons`: Button6 to Button9 of Tk 9.
     xbutton: u4 = 0,
     /// A name of Tk 9 only: B6 to B9, Num, and Fn.
@@ -437,15 +446,23 @@ fn setTriple(_: *event.Mods, c: *u8) void {
 fn setQuad(_: *event.Mods, c: *u8) void {
     c.* = @max(c.*, 4);
 }
+/// The state of a generated event with no `-state`: the bits of X11, with
+/// the bit of Tk for Alt or Meta in place of Mod1 (`Pattern.own_mods`).
+pub fn stateBits(mods: event.Mods, own: u32) u32 {
+    var m = mods;
+    if (own & (3 << 16) != 0) m.mod1 = false;
+    return @as(u16, @bitCast(m)) | own;
+}
+
 fn setNone(_: *event.Mods, _: *u8) void {}
 
 const mod_names = [_]ModName{
     .{ .name = "Control", .set = setControl },
     .{ .name = "Shift", .set = setShift },
     .{ .name = "Lock", .set = setLock },
-    .{ .name = "Alt", .set = setMod1, .mod1 = .alt },
-    .{ .name = "Meta", .set = setMod1, .mod1 = .meta },
-    .{ .name = "M", .set = setMod1, .mod1 = .meta },
+    .{ .name = "Alt", .set = setMod1, .mod1 = .alt, .own = 1 << 17 },
+    .{ .name = "Meta", .set = setMod1, .mod1 = .meta, .own = 1 << 16 },
+    .{ .name = "M", .set = setMod1, .mod1 = .meta, .own = 1 << 16 },
     .{ .name = "Mod1", .set = setMod1, .mod1 = .mod1 },
     .{ .name = "M1", .set = setMod1, .mod1 = .mod1 },
     // The names of Tk on macOS: Command is Mod1 and Option is Mod2.
@@ -618,7 +635,11 @@ fn parseOne(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
                 if (i == n - 1 and !open_end) return it.failCode("TK EVENT KEYSYM", "bad event type or keysym \"{s}\"", .{tok});
                 m.set(&p.mods, &count);
                 if (m.mod1) |name| p.mod1_name = name;
-                if (std.mem.eql(u8, m.name, "Extended")) p.extended = true;
+                if (std.mem.eql(u8, m.name, "Extended")) {
+                    p.extended = true;
+                    p.own_mods |= 1 << 18;
+                }
+                p.own_mods |= m.own;
                 p.xbuttons |= m.xbutton;
                 continue;
             };
@@ -757,6 +778,9 @@ const Entry = struct {
     parts: ?[]Value = null,
     /// The state of a pattern with a prefix.
     seq: Seq = .{},
+    /// True for a class binding that works only at the level 9.1 of the
+    /// app, checked at each event (`Table.onlyNine`).
+    nine: bool = false,
 };
 
 pub const Table = struct {
@@ -820,7 +844,7 @@ pub const Table = struct {
         for (src.items) |e| {
             const script = try t.gpa.dupe(u8, e.script);
             errdefer t.gpa.free(script);
-            l.appendAssumeCapacity(.{ .pattern = try e.pattern.dupe(t.gpa), .script = script, .has_percent = e.has_percent });
+            l.appendAssumeCapacity(.{ .pattern = try e.pattern.dupe(t.gpa), .script = script, .has_percent = e.has_percent, .nine = e.nine });
         }
         const key = try t.gpa.dupe(u8, tag);
         errdefer t.gpa.free(key);
@@ -873,9 +897,36 @@ pub const Table = struct {
     fn sameList(a: []const Entry, b: []const Entry) bool {
         if (a.len != b.len) return false;
         for (a, b) |x, y| {
-            if (!x.pattern.eql(y.pattern) or !std.mem.eql(u8, x.script, y.script)) return false;
+            if (x.nine != y.nine or !x.pattern.eql(y.pattern) or !std.mem.eql(u8, x.script, y.script)) return false;
         }
         return true;
+    }
+
+    /// Marks the bindings of `tag` for the event types `types`: they work
+    /// only at the level 9.1.
+    pub fn onlyNine(t: *Table, tag: []const u8, types: []const EventType) void {
+        const l = t.tags.getPtr(tag) orelse return;
+        for (l.items) |*e| {
+            if (std.mem.indexOfScalar(EventType, types, e.pattern.type) != null) e.nine = true;
+        }
+    }
+
+    /// Deletes the bindings of `tag` that work only at the level 9.1: a
+    /// script of the level 8.6 reads or changes the tag.
+    fn dropNine(t: *Table, tag: []const u8) !void {
+        const shown = t.listOf(tag) orelse return;
+        for (shown.items) |e| {
+            if (e.nine) break;
+        } else return;
+        try t.ownTag(tag);
+        const l = t.tags.getPtr(tag).?;
+        var i = l.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (!l.items[i].nine) continue;
+            t.freeEntry(&l.items[i]);
+            _ = l.orderedRemove(i);
+        }
     }
 
     fn entryOf(t: *Table, tag: []const u8, p: Pattern) ?*Entry {
@@ -998,7 +1049,7 @@ pub const Table = struct {
             // As in wish 8.6.16, a sequence of more than one event runs
             // no binding of its virtual event.
             if (d.pattern.prefix.len > 0) continue;
-            if (!std.mem.eql(u8, d.name, p.virtual) or !fits(d.pattern, ev)) continue;
+            if (!fits(d.pattern, ev) or !std.mem.eql(u8, d.name, p.virtual)) continue;
             const r = rank(d.pattern) & ~@as(u64, 1);
             if (best == null or r > best.?) best = r;
         }
@@ -1045,6 +1096,7 @@ pub const Table = struct {
         var best: ?*Entry = null;
         var best_rank: u64 = 0;
         for (l.items) |*e| {
+            if (e.nine and !ev.widget.app.it.tcl9()) continue;
             if (e.pattern.prefix.len > 0) {
                 var q = e.seq;
                 q.follow(e.pattern, ev.widget.app);
@@ -1156,10 +1208,11 @@ fn substituteAs(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetEve
             'K' => if (is_key and ev.keysym == 0) try out.appendSlice(gpa, "??") else if (is_key) {
                 var name_buf: [12]u8 = undefined;
                 const name = if (ev.widget.app.it.tcl9()) keysym.toName9(ev.keysym, &name_buf) else keysym.toName(ev.keysym);
-                if (name) |n| try out.appendSlice(gpa, n) else try out.print(gpa, "{d}", .{ev.keysym});
+                // In Tcl 9, the name of a key can be its character, such as `{`.
+                if (name) |n| try field(gpa, &out, raw, n) else try out.print(gpa, "{d}", .{ev.keysym});
             } else try out.appendSlice(gpa, "??"),
             'A' => if (is_key) try field(gpa, &out, raw, ev.text) else try out.appendSlice(gpa, "??"),
-            's' => if (ev.state_name.len > 0) try out.appendSlice(gpa, ev.state_name) else if (has_state) try out.print(gpa, "{d}", .{@as(u16, @bitCast(ev.mods))}) else try out.appendSlice(gpa, "??"),
+            's' => if (ev.state_name.len > 0) try out.appendSlice(gpa, ev.state_name) else if (has_state) try out.print(gpa, "{d}", .{ev.state orelse @as(u16, @bitCast(ev.mods))}) else try out.appendSlice(gpa, "??"),
             't' => if (has_state or ev.type == .property) try out.print(gpa, "{d}", .{ev.time_ms}) else try out.appendSlice(gpa, "??"),
             'T' => try out.print(gpa, "{d}", .{@backingInt(ev.type)}),
             'h' => if (has_size) try out.print(gpa, "{d}", .{ev.height}) else try out.appendSlice(gpa, "??"),
@@ -1202,7 +1255,20 @@ fn field(gpa: std.mem.Allocator, out: *std.ArrayList(u8), raw: bool, v: []const 
 
 const Code = enum { ok, brk, cont, err };
 
+/// True for Control with b, f, n, or p, the keys of Emacs that move the
+/// insert cursor, when the app binds the key too: `bind . <Control-n>` for
+/// a new window then does not also move the cursor (ztk#2503).
+fn leftToApp(app: *App, tag: []const u8, e: *const Entry, ev: *const WidgetEvent) bool {
+    if (ev.type != .key_press or e.pattern.type != .virtual or !ev.mods.control or ev.mods.mod1) return false;
+    if (ev.keysym > 0x7f or std.mem.indexOfScalar(u8, "bfnp", @intCast(ev.keysym)) == null or !std.mem.eql(u8, tag, ev.widget.tk_class)) return false;
+    for ([_][]const u8{ "PrevChar", "NextChar", "PrevLine", "NextLine" }) |n| {
+        if (std.mem.eql(u8, n, e.pattern.virtual)) return appBindsKey(app, ev, &.{tag});
+    }
+    return false;
+}
+
 fn runEntry(app: *App, e: *Entry, ev: *const WidgetEvent) Code {
+    app.hub.scripts +%= 1;
     if (e.parts) |pp| return runParts(app, pp, ev);
     const it = app.it;
     const saved_frame = it.frame;
@@ -1350,6 +1416,15 @@ pub fn appBindsKey(app: *App, ev: *const WidgetEvent, classes: []const []const u
     return false;
 }
 
+/// True when a tag of the widget other than `skip` binds the event.
+pub fn boundBeside(app: *App, ev: *const WidgetEvent, skip: []const u8) bool {
+    var buf: [4][]const u8 = undefined;
+    for (tagsOf(ev.widget, &buf)) |tag| {
+        if (!std.mem.eql(u8, tag, skip) and app.bindings.matchEntry(tag, ev) != null) return true;
+    }
+    return false;
+}
+
 /// The form that a scroll of a trackpad takes (ztk#2426): the first tag
 /// of the widget that binds `<TouchpadScroll>` (`touch`) or `<MouseWheel>`
 /// (`wheel`) decides, so a `<MouseWheel>` binding of the widget comes
@@ -1408,6 +1483,7 @@ pub fn deliver(app: *App, ev: *const WidgetEvent) void {
         // Only the Destroy event reaches a widget that is not alive.
         if (!w.alive() and ev.type != .destroy) return;
         const e = app.bindings.matchEntry(tag, ev) orelse continue;
+        if (leftToApp(app, tag, e, ev)) continue;
         if (app.dbg.trace.mask != 0) debug.binding(app, w, tag, e.pattern, e.script);
         app.bind_matched = matched;
         matched += 1;
@@ -1444,12 +1520,122 @@ pub fn runTags(app: *App, table: *Table, tags: []const []const u8, ev: *const Wi
 // ---- The commands ----
 
 /// A sequence of a virtual event from `event add`.
-pub const VirtualDef = struct { name: []u8, pattern: Pattern, text: []u8 };
+pub const VirtualDef = struct { name: []u8, pattern: Pattern };
 
 pub fn freeVirtual(gpa: std.mem.Allocator, d: VirtualDef) void {
     gpa.free(d.name);
-    gpa.free(d.text);
     d.pattern.free(gpa);
+}
+
+/// The keys of the standard virtual events of Tk (ztk#2557). The classes
+/// bind the events, so `event delete` takes a key from each of them.
+const standard_events =
+    \\event add <<Cut>> <Control-Key-x> <Control-Lock-Key-X>
+    \\event add <<Copy>> <Control-Key-c> <Control-Lock-Key-C>
+    \\event add <<Paste>> <Control-Key-v> <Control-Lock-Key-V>
+    \\event add <<Undo>> <Control-Key-z> <Control-Lock-Key-Z>
+    \\event add <<Redo>> <Control-Key-Z> <Control-Lock-Key-z> <Control-Key-y> <Control-Lock-Key-Y>
+    \\event add <<SelectAll>> <Control-Key-slash>
+    \\event add <<SelectNone>> <Control-Key-backslash>
+    \\event add <<PrevChar>> <Key-Left>
+    \\event add <<NextChar>> <Key-Right>
+    \\event add <<SelectPrevChar>> <Shift-Key-Left>
+    \\event add <<SelectNextChar>> <Shift-Key-Right>
+    \\event add <<PrevWord>> <Control-Key-Left>
+    \\event add <<NextWord>> <Control-Key-Right>
+    \\event add <<SelectPrevWord>> <Control-Shift-Key-Left>
+    \\event add <<SelectNextWord>> <Control-Shift-Key-Right>
+    \\event add <<LineStart>> <Key-Home>
+    \\event add <<LineEnd>> <Key-End> <Control-Key-e> <Control-Lock-Key-E>
+    \\event add <<SelectLineStart>> <Shift-Key-Home>
+    \\event add <<SelectLineEnd>> <Shift-Key-End>
+    \\event add <<PrevLine>> <Key-Up>
+    \\event add <<NextLine>> <Key-Down>
+    \\event add <<SelectPrevLine>> <Shift-Key-Up>
+    \\event add <<SelectNextLine>> <Shift-Key-Down>
+    \\event add <<NextWindow>> <Key-Tab>
+    \\event add <<PrevWindow>> <Shift-Key-Tab> <Key-ISO_Left_Tab>
+    \\event add <<ContextMenu>> <Button-3>
+;
+
+/// Those of Linux and Windows.
+const pc_events =
+    \\event add <<Cut>> <Shift-Key-Delete>
+    \\event add <<Copy>> <Control-Key-Insert>
+    \\event add <<Paste>> <Shift-Key-Insert>
+    \\event add <<PrevPara>> <Control-Key-Up>
+    \\event add <<NextPara>> <Control-Key-Down>
+    \\event add <<SelectPrevPara>> <Control-Shift-Key-Up>
+    \\event add <<SelectNextPara>> <Control-Shift-Key-Down>
+    \\event add <<ToggleSelection>> <Control-Button-1>
+;
+
+/// Those of Tk on X11. The keys that ztk leaves out are Control-w and
+/// Meta-w, and Control-y, which is Redo.
+const linux_events =
+    \\event add <<Cut>> <Key-F20>
+    \\event add <<Copy>> <Key-F16>
+    \\event add <<Paste>> <Key-F18>
+    \\event add <<PasteSelection>> <ButtonRelease-2>
+    \\event add <<PrevChar>> <Control-Key-b> <Control-Lock-Key-B>
+    \\event add <<NextChar>> <Control-Key-f> <Control-Lock-Key-F>
+    \\event add <<SelectPrevChar>> <Control-Key-B> <Control-Lock-Key-b>
+    \\event add <<SelectNextChar>> <Control-Key-F> <Control-Lock-Key-f>
+    \\event add <<LineStart>> <Control-Key-a> <Control-Lock-Key-A>
+    \\event add <<SelectLineStart>> <Control-Key-A> <Control-Lock-Key-a>
+    \\event add <<SelectLineEnd>> <Control-Key-E> <Control-Lock-Key-e>
+    \\event add <<PrevLine>> <Control-Key-p> <Control-Lock-Key-P>
+    \\event add <<NextLine>> <Control-Key-n> <Control-Lock-Key-N>
+    \\event add <<SelectPrevLine>> <Control-Key-P> <Control-Lock-Key-p>
+    \\event add <<SelectNextLine>> <Control-Key-N> <Control-Lock-Key-n>
+;
+
+/// Control-a selects all in the Windows look.
+const win_events =
+    \\event add <<SelectAll>> <Control-Key-a> <Control-Lock-Key-A>
+;
+
+/// The keys of the text system of Cocoa: Command is Mod1 and Option Mod2.
+const mac_events =
+    \\event add <<Cut>> <Command-Key-x>
+    \\event add <<Copy>> <Command-Key-c>
+    \\event add <<Paste>> <Command-Key-v>
+    \\event add <<Undo>> <Command-Key-z>
+    \\event add <<Redo>> <Command-Key-Z>
+    \\event add <<SelectAll>> <Command-Key-a>
+    \\event add <<PrevChar>> <Control-Key-b>
+    \\event add <<NextChar>> <Control-Key-f>
+    \\event add <<PrevWord>> <Option-Key-Left>
+    \\event add <<NextWord>> <Option-Key-Right>
+    \\event add <<SelectPrevWord>> <Option-Shift-Key-Left>
+    \\event add <<SelectNextWord>> <Option-Shift-Key-Right>
+    \\event add <<LineStart>> <Command-Key-Left> <Control-Key-a>
+    \\event add <<LineEnd>> <Command-Key-Right>
+    \\event add <<SelectLineStart>> <Command-Shift-Key-Left>
+    \\event add <<SelectLineEnd>> <Command-Shift-Key-Right>
+    \\event add <<PrevLine>> <Control-Key-p> <Control-Key-Up>
+    \\event add <<NextLine>> <Control-Key-n> <Control-Key-Down>
+    \\event add <<SelectPrevLine>> <Control-Shift-Key-Up>
+    \\event add <<SelectNextLine>> <Control-Shift-Key-Down>
+    \\event add <<PrevPara>> <Option-Key-Up>
+    \\event add <<NextPara>> <Option-Key-Down>
+    \\event add <<SelectPrevPara>> <Option-Shift-Key-Up>
+    \\event add <<SelectNextPara>> <Option-Shift-Key-Down>
+    \\event add <<ToggleSelection>> <Command-Button-1>
+;
+
+/// Defines the standard virtual events with the keys of the look.
+pub fn registerEvents(app: *App) !void {
+    const look = app.platform.nativeLook() orelse "";
+    const lists: [3][]const u8 = if (std.mem.eql(u8, look, "windows"))
+        .{ standard_events, pc_events, win_events }
+    else if (std.mem.eql(u8, look, "macos") or app.host_mac)
+        .{ standard_events, mac_events, "" }
+    else
+        .{ standard_events, pc_events, linux_events };
+    for (lists) |l| if (l.len > 0) {
+        _ = try app.it.eval(l);
+    };
 }
 
 pub fn cmdBind(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -1463,6 +1649,7 @@ pub fn cmdBind(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (tag.len > 0 and tag[0] == '.' and app.lookup(tag) == null)
         return options.failCode(it, "TK LOOKUP WINDOW", tag, "bad window path name \"{s}\"", .{tag});
     const a = it.alloc();
+    if (!it.tcl9()) app.bindings.dropNine(tag) catch return error.OutOfMemory;
     if (argv.len == 2) {
         const pats = try app.bindings.list(tag, a);
         const items = try a.alloc(Value, pats.len);

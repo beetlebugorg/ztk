@@ -18,6 +18,7 @@ const scene = @import("../scene.zig");
 const path = @import("../path.zig");
 const atlas_mod = @import("../text/atlas.zig");
 const raster = @import("../text/raster.zig");
+const Line = @import("../text/font.zig").Metrics.Line;
 const raster_lib = @import("raster");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
@@ -25,11 +26,56 @@ const xform = @import("xform.zig");
 const pathdata = @import("../draw/pathdata.zig");
 const draw = @import("../draw/draw.zig");
 const pathitem = @import("pathitem.zig");
+const lod = @import("lod.zig");
 const paintlist = @import("paintlist.zig");
 const paints_mod = @import("paints.zig");
+const spans_mod = @import("spans.zig");
+const shape_mod = @import("../text/shape.zig");
 const bitmaps = @import("bitmaps.zig");
 const Widget = widget.Widget;
 const ItemT = @import("canvas.zig").ItemT;
+const TextCache = @import("canvas.zig").TextCache;
+const clipcut = @import("clipcut.zig");
+
+/// Finds again the items that a -clip names (ztk#1257).
+fn findClipTargets(w: *Widget) !void {
+    const d = @import("canvas.zig").dataOf(w);
+    d.clip_targets.clearRetainingCapacity();
+    d.clip_dirty = false;
+    d.clip_named = false;
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    var oi = d.order.iterator();
+    while (oi.next()) |item| {
+        if (item.style.attr.clip.len == 0) continue;
+        d.clip_named = true;
+        const t = try @import("search.zig").firstIn(w, arena.allocator(), item.style.attr.clip) orelse continue;
+        if (t != item) try d.clip_targets.put(w.app.gpa, t, {});
+    }
+}
+
+/// What `-clip` does to an item.
+pub const Clipped = union(enum) {
+    none,
+    /// Another item names this one as its clip: it does not draw.
+    clip,
+    /// This item clips it.
+    by: *ItemT,
+};
+
+pub fn clipOf(w: *Widget, it: *const ItemT) !Clipped {
+    const d = @import("canvas.zig").dataOf(w);
+    if (d.clip_dirty) try findClipTargets(w);
+    if (d.clip_targets.count() == 0) return .none;
+    if (d.clip_targets.contains(@constCast(it))) return .clip;
+    const name = it.style.attr.clip;
+    if (name.len == 0) return .none;
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const target = try @import("search.zig").firstIn(w, arena.allocator(), name) orelse return .none;
+    return if (target == it) .none else .{ .by = target };
+}
+
 const canvas = @import("canvas.zig");
 const bitmapName = @import("extent.zig").bitmapName;
 const byteOf = @import("create.zig").byteOf;
@@ -148,6 +194,8 @@ pub const Colors = struct {
     /// The stipples of the fill and of the outline, after the state.
     fill_mask: ?path.Mask = null,
     outline_mask: ?path.Mask = null,
+    /// `-miterlimit`: the longest miter of the stroke, in line widths.
+    miter_limit: f64 = items.miter_limit_default,
 };
 
 fn alphaTimes(a: u8, k: f64) u8 {
@@ -196,7 +244,30 @@ pub fn colorsOf(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
         .dash_offset = a.dash_offset,
         .fill_mask = stippleMask(w, item, stipple, a.offset),
         .outline_mask = stippleMask(w, item, outline_stipple, a.outline_offset),
+        .miter_limit = a.miter_limit,
     };
+}
+
+/// The color of a span of a text item: the `fill` of the span, with the
+/// opacity of the item, else the color of the item `col`. An `-activefill`
+/// or a `-disabledfill` that shows has the place of each fill.
+pub fn spanColor(w: *Widget, item: *const ItemT, col: Colors, look: spans_mod.Look) ?geom.Color {
+    if (!ownFill(w, item, look)) return col.fill;
+    const a = &item.style.attr;
+    var c = look.fill orelse return null;
+    const fo = a.opacity * a.fill_opacity;
+    if (fo < 1) c.a = alphaTimes(c.a, fo);
+    return c;
+}
+
+/// True when the `fill` of a span shows: the span has one, and no
+/// `-activefill` or `-disabledfill` has its place.
+pub fn ownFill(w: *Widget, item: *const ItemT, look: spans_mod.Look) bool {
+    if (!look.has_fill) return false;
+    const a = &item.style.attr;
+    const st = effState(w, item);
+    if (st == .disabled) return a.disabled_fill == null;
+    return !(st == .normal and dataOf(w).current == item and a.active_fill != null);
 }
 
 /// The mask of the stipple `name` of an item, with its origin in canvas
@@ -271,7 +342,8 @@ fn dashPieces(gpa: std.mem.Allocator, pts: []const path.Pt, d: items.Dash, scale
 }
 
 /// Adds a stroke of a polyline to a shape: the segments, the joints, and the caps.
-pub fn strokeInto(gpa: std.mem.Allocator, s: *path.Shape, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, closed: bool) !void {
+/// A miter longer than `limit` times the width is a bevel.
+pub fn strokeInto(gpa: std.mem.Allocator, s: *path.Shape, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, limit: f64, closed: bool) !void {
     if (pts.len == 0) return;
     var p = pts;
     var ext: std.ArrayListUnmanaged(path.Pt) = .empty;
@@ -305,15 +377,37 @@ pub fn strokeInto(gpa: std.mem.Allocator, s: *path.Shape, pts: []const path.Pt, 
                 const n2 = normal(p[i], b, h);
                 try s.contour(gpa, &.{ p[i], .{ .x = p[i].x + n1.x, .y = p[i].y + n1.y }, .{ .x = p[i].x + n2.x, .y = p[i].y + n2.y } });
                 try s.contour(gpa, &.{ p[i], .{ .x = p[i].x - n2.x, .y = p[i].y - n2.y }, .{ .x = p[i].x - n1.x, .y = p[i].y - n1.y } });
+                if (join == .miter) try miterPiece(gpa, s, a, p[i], b, h, limit);
             }
         } else if (cap == .round) try s.ellipse(gpa, p[i].x, p[i].y, h, h);
     }
 }
 
+/// Adds the tip of the miter at the joint `p` of the segments from `a` and
+/// to `b`, over its bevel, when the limit allows it.
+fn miterPiece(gpa: std.mem.Allocator, s: *path.Shape, a: path.Pt, p: path.Pt, b: path.Pt, h: f32, limit: f64) !void {
+    const la = @sqrt((a.x - p.x) * (a.x - p.x) + (a.y - p.y) * (a.y - p.y));
+    const lb = @sqrt((b.x - p.x) * (b.x - p.x) + (b.y - p.y) * (b.y - p.y));
+    if (la == 0 or lb == 0) return;
+    const u: [2]f64 = .{ (a.x - p.x) / la, (a.y - p.y) / la };
+    const v: [2]f64 = .{ (b.x - p.x) / lb, (b.y - p.y) / lb };
+    const tip = items.miterTip(.{ p.x, p.y }, u, v, h, limit) orelse return;
+    // The outer side of the turn.
+    const k: f32 = if (u[0] * v[1] - u[1] * v[0] > 0) 1 else -1;
+    const n1 = normal(a, p, h);
+    const n2 = normal(p, b, h);
+    try s.contour(gpa, &.{
+        p,
+        .{ .x = p.x + k * n1.x, .y = p.y + k * n1.y },
+        .{ .x = @floatCast(tip[0]), .y = @floatCast(tip[1]) },
+        .{ .x = p.x + k * n2.x, .y = p.y + k * n2.y },
+    });
+}
+
 /// Appends the triangles of the stroke of `pts` (device pixels) to `mesh`.
-/// A projecting cap is a square cap. The miter limit is 10, about the
-/// angle of 11 degrees at which X11 and Tk draw a bevel.
-pub fn strokeMesh(gpa: std.mem.Allocator, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, closed: bool, mesh: *draw.Mesh) !void {
+/// A projecting cap is a square cap. A miter longer than `limit` times the
+/// width is a bevel.
+pub fn strokeMesh(gpa: std.mem.Allocator, pts: []const path.Pt, wd: f32, cap: items.Cap, join: items.Join, limit: f64, closed: bool, mesh: *draw.Mesh) !void {
     var line: std.ArrayListUnmanaged(draw.strokes.Point) = .empty;
     defer line.deinit(gpa);
     try line.ensureTotalCapacity(gpa, pts.len);
@@ -331,7 +425,7 @@ pub fn strokeMesh(gpa: std.mem.Allocator, pts: []const path.Pt, wd: f32, cap: it
             .miter => .miter,
             .round => .round,
         },
-        .miter_limit = 10,
+        .miter_limit = @floatCast(limit),
         .closed = closed,
     }, &mesh.verts, &mesh.indices);
 }
@@ -404,13 +498,13 @@ pub const Painter = struct {
 
     fn add(p: *Painter, q: scene.Quad) !void {
         if (!visibleClip(q.rect, p.xf.clip)) return;
-        try p.b.scene.quads.append(p.gpa, q);
+        try p.b.scene.quads.append(p.b.gpa, q);
     }
 
     /// A mask with its origin moved from canvas units, or from the
     /// logical pixels of the window for `#x,y`, to device pixels; a cell
     /// of the pattern is one pixel of the canvas.
-    fn deviceMask(p: *Painter, mask: path.Mask) path.Mask {
+    pub fn deviceMask(p: *Painter, mask: path.Mask) path.Mask {
         var m = mask;
         // A window point is in logical pixels, which the zoom does not scale.
         const s: f32 = p.b.scale;
@@ -421,7 +515,7 @@ pub const Painter = struct {
         return m;
     }
 
-    fn fillShape(p: *Painter, s: *const path.Shape, c: geom.Color, mask: ?path.Mask) !void {
+    pub fn fillShape(p: *Painter, s: *const path.Shape, c: geom.Color, mask: ?path.Mask) !void {
         const mk = mask orelse return p.meshFill(s, colorF(c));
         const m = p.deviceMask(mk);
         if (try p.stippleMesh(s, colorF(c), m)) return;
@@ -441,7 +535,7 @@ pub const Painter = struct {
         h.update(std.mem.asBytes(&m.w));
         h.update(std.mem.asBytes(&m.h));
         const key = h.final();
-        const atlas = &p.w.app.atlas;
+        const atlas = p.w.app.atlas;
         const place = atlas.imageAt(key) orelse blk: {
             const px = try p.gpa.alloc(u8, @as(usize, m.w) * m.h * 4);
             defer p.gpa.free(px);
@@ -517,7 +611,7 @@ pub const Painter = struct {
         h.update(std.mem.asBytes(&ph.width));
         h.update(std.mem.asBytes(&ph.height));
         const key = h.final();
-        const atlas = &p.w.app.atlas;
+        const atlas = p.w.app.atlas;
         const place = atlas.imageAt(key) orelse
             ((try atlas.image(key, ph.width, ph.height, ph.pixels[0 .. @as(usize, ph.width) * ph.height * 4])) orelse return false);
         // A tile is -size in the space of the paint, or the photo in
@@ -596,8 +690,8 @@ pub const Painter = struct {
                 try all.appendSlice(p.gpa, pts);
                 if (closed) try all.append(p.gpa, pts[0]);
                 try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, col.dash_offset, &pieces);
-                for (pieces.items) |x| try strokeMesh(p.gpa, x, wd, cap, join, false, &mesh);
-            } else try strokeMesh(p.gpa, pts, wd, cap, join, closed, &mesh);
+                for (pieces.items) |x| try strokeMesh(p.gpa, x, wd, cap, join, col.miter_limit, false, &mesh);
+            } else try strokeMesh(p.gpa, pts, wd, cap, join, col.miter_limit, closed, &mesh);
             try p.b.meshDevice(&mesh, colorF(c), 1, wd / 2, p.xf.clip);
             return;
         }
@@ -614,8 +708,8 @@ pub const Painter = struct {
             try all.appendSlice(p.gpa, pts);
             if (closed) try all.append(p.gpa, pts[0]);
             try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, col.dash_offset, &pieces);
-            for (pieces.items) |x| try strokeInto(p.gpa, &s, x, wd, cap, join, false);
-        } else try strokeInto(p.gpa, &s, pts, wd, cap, join, closed);
+            for (pieces.items) |x| try strokeInto(p.gpa, &s, x, wd, cap, join, col.miter_limit, false);
+        } else try strokeInto(p.gpa, &s, pts, wd, cap, join, col.miter_limit, closed);
         try p.fillShape(&s, c, col.outline_mask);
     }
 
@@ -663,7 +757,11 @@ pub const Painter = struct {
         };
         const rule: path.Rule = if (it.type == .path) (if (a.fill_rule == .evenodd) .evenodd else .nonzero) else .@"union";
         const cap: items.Cap = if (it.type == .path) a.cap else .butt;
-        const join: items.Join = if (it.type == .path or it.type == .polygon) a.join else .miter;
+        const join: items.Join = switch (it.type) {
+            .path, .polygon => a.join,
+            .arc => .bevel,
+            else => .miter,
+        };
         var arena = std.heap.ArenaAllocator.init(p.gpa);
         defer arena.deinit();
         const ar = arena.allocator();
@@ -688,6 +786,7 @@ pub const Painter = struct {
                 var lc = sc;
                 if (l.width) |wd| lc.width = wd * xform.scaleOf(m);
                 if (l.dash) |dsh| lc.dash = dsh;
+                if (l.miterlimit) |ml| lc.miter_limit = ml;
                 if (l.dash != null or l.dashoffset != 0) lc.dash_offset = @floatCast(l.dashoffset);
                 if (!(lc.width > 0)) continue;
                 var sh: path.Shape = .{};
@@ -782,8 +881,8 @@ pub const Painter = struct {
             try all.appendSlice(p.gpa, pts);
             if (closed) try all.append(p.gpa, pts[0]);
             try dashPieces(p.gpa, all.items, col.dash, @floatCast(p.xf.s), wd, col.dash_offset, &pieces);
-            for (pieces.items) |x| try strokeInto(p.gpa, sh, x, wd, cap, join, false);
-        } else try strokeInto(p.gpa, sh, pts, wd, cap, join, closed);
+            for (pieces.items) |x| try strokeInto(p.gpa, sh, x, wd, cap, join, col.miter_limit, false);
+        } else try strokeInto(p.gpa, sh, pts, wd, cap, join, col.miter_limit, closed);
     }
 
     /// The zoom of the view: canvas units to logical pixels.
@@ -799,7 +898,113 @@ pub const Painter = struct {
         while (i + 1 < c.len) : (i += 2) try out.append(p.gpa, .{ .x = p.xf.x(c[i] + off), .y = p.xf.y(c[i + 1] + off) });
     }
 
+    /// Paints an item whose box is under one device pixel on both sides as
+    /// one box quad (`lod.zig`). False for a larger item, or for one that
+    /// has to paint in full. The quad is the whole pixel at the center of
+    /// the box, with the alpha times the area that the item covers: a quad
+    /// of the size of the item gets more coverage from the renderers than
+    /// its area.
+    fn speck(p: *Painter, it: *ItemT) !bool {
+        // The sides of a box are whole canvas units, so with a unit of one
+        // pixel or more no item is under a pixel.
+        const s = p.xf.s;
+        if (s >= 1) return false;
+        const bx = itemBox(p.w, it) orelse return false;
+        const wd = (@as(f64, @floatFromInt(bx[2])) - @as(f64, @floatFromInt(bx[0]))) * s;
+        const ht = (@as(f64, @floatFromInt(bx[3])) - @as(f64, @floatFromInt(bx[1]))) * s;
+        if (wd >= 1 or ht >= 1) return false;
+        const ink = (try lod.ink(p.gpa, it, colorsOf(p.w, it, p.fg))) orelse return false;
+        const area = @min(ink.area * s * s, wd * ht);
+        const c = ink.color orelse return true;
+        if (!(area > 0)) return true;
+        var cf = colorF(c);
+        cf[3] *= @floatCast(area);
+        const x = @floor(p.xf.x((@as(f64, @floatFromInt(bx[0])) + @as(f64, @floatFromInt(bx[2]))) / 2));
+        const y = @floor(p.xf.y((@as(f64, @floatFromInt(bx[1])) + @as(f64, @floatFromInt(bx[3]))) / 2));
+        try p.add(quad(.{ x, y, 1, 1 }, p.xf.clip, cf));
+        return true;
+    }
+
+    /// Paints an item that no -clip cuts and that cuts no other item. A
+    /// clip needs the true shapes, so those items have no box quad.
+    fn itemFree(p: *Painter, it: *ItemT) !void {
+        if (!try p.speck(it)) try p.itemOwn(it);
+    }
+
+    /// A solid box in canvas units, such as an artboard.
+    pub fn solidBox(p: *Painter, box: [4]f64, c: geom.Color) !void {
+        const x0 = p.xf.x(box[0]);
+        const y0 = p.xf.y(box[1]);
+        const r: [4]f32 = .{ x0, y0, p.xf.x(box[2]) - x0, p.xf.y(box[3]) - y0 };
+        if (!visibleClip(r, p.xf.clip)) return;
+        try p.add(quad(r, p.xf.clip, colorF(c)));
+    }
+
+    /// A solid box in device pixels, such as a guide.
+    pub fn deviceBox(p: *Painter, r: [4]f32, c: geom.Color) !void {
+        try p.add(quad(r, p.xf.clip, colorF(c)));
+    }
+
+    /// A line between two points in device pixels, `wd` pixels wide.
+    pub fn deviceLine(p: *Painter, a: [2]f32, b: [2]f32, wd: f32, c: geom.Color) !void {
+        var mesh: draw.Mesh = .{};
+        defer mesh.deinit(p.gpa);
+        const pts = [2]path.Pt{ .{ .x = a[0], .y = a[1] }, .{ .x = b[0], .y = b[1] } };
+        try strokeMesh(p.gpa, &pts, wd, .butt, .miter, items.miter_limit_default, false, &mesh);
+        try p.b.meshDevice(&mesh, colorF(c), 1, wd / 2, p.xf.clip);
+    }
+
+    /// Paints an item with its -clip (ztk#1257, `clipcut.zig`). An item
+    /// that a -clip names does not draw.
     pub fn item(p: *Painter, it: *ItemT) !void {
+        const d = @import("canvas.zig").dataOf(p.w);
+        const target = switch (try clipOf(p.w, it)) {
+            .none => return p.itemFree(it),
+            .clip => return,
+            .by => |t| t,
+        };
+        // A widget recording does not see the cut.
+        if (p.b.record) |r| r.broken = true;
+        const sc = p.b.scene;
+        const q0 = sc.quads.items.len;
+        const p0 = sc.mesh_pts.items.len;
+        const ix0 = sc.mesh_idx.items.len;
+        // The paint of both, with no color, is the key of the kept cut: a
+        // change of the colors of the item recolors the kept cut, and a
+        // change of a shape, a move, or a zoom cuts again.
+        try p.itemOwn(target);
+        var key: std.ArrayListUnmanaged(u8) = .empty;
+        defer key.deinit(p.gpa);
+        try clipcut.shapeBytes(p.gpa, sc, q0, p0, ix0, &key);
+        const q1 = sc.quads.items.len;
+        const p1 = sc.mesh_pts.items.len;
+        const ix1 = sc.mesh_idx.items.len;
+        try p.itemOwn(it);
+        try clipcut.shapeBytes(p.gpa, sc, q1, p1, ix1, &key);
+        const now = colorWords(colorsOf(p.w, it, p.fg));
+        if (d.kept_cuts.getPtr(it)) |k| {
+            if (k.same(key.items) and recolorQuads(k.quads, k.colors, now)) {
+                k.colors = now;
+                d.cut_clock +%= 1;
+                k.used = d.cut_clock;
+                const frame = if (sc.quads.items.len > q1) sc.quads.items[q1].clip else [4]f32{ 0, 0, 0, 0 };
+                return clipcut.put(p.gpa, sc, q0, p0, ix0, k, frame);
+            }
+        }
+        sc.quads.shrinkRetainingCapacity(q0);
+        sc.mesh_pts.shrinkRetainingCapacity(p0);
+        sc.mesh_idx.shrinkRetainingCapacity(ix0);
+        try p.itemOwn(target);
+        var clip = (try clipcut.take(p.gpa, sc, q0, p0, ix0)) orelse return;
+        defer clip.deinit(p.gpa);
+        const q2 = sc.quads.items.len;
+        try p.itemOwn(it);
+        try clipcut.cut(p.gpa, sc, q2, &clip);
+        d.cut_clock +%= 1;
+        try clipcut.keep(p.gpa, &d.kept_cuts, it, key.items, now, d.cut_clock, clip.box, sc, q0, p0, ix0);
+    }
+
+    pub fn itemOwn(p: *Painter, it: *ItemT) !void {
         switch (it.type) {
             .rectangle, .oval, .polygon, .line, .arc, .path => {},
             else => return p.itemPaint(it),
@@ -953,7 +1158,14 @@ pub const Painter = struct {
     /// (an opacity, a tint, a gradient), or an old fill equal to the old
     /// outline with new colors that differ: the item paints again.
     fn recolor(it: *ItemT, now: [2]u64) bool {
-        const was = it.shapeColors();
+        if (!recolorQuads(it.shapeQuads(), it.shapeColors(), now)) return false;
+        it.setShapeColors(now);
+        return true;
+    }
+
+    /// `recolor` on the quads QS, painted with the color words WAS: false,
+    /// with QS kept, when a quad has a color that is neither.
+    fn recolorQuads(qs: []scene.Quad, was: [2]u64, now: [2]u64) bool {
         if (was[0] == now[0] and was[1] == now[1]) return true;
         // The key has whether each color is there, so both words are not 0.
         if (was[0] == was[1] and now[0] != now[1]) return false;
@@ -967,7 +1179,6 @@ pub const Painter = struct {
         };
         const box_kind = @backingInt(scene.Kind.box);
         const mesh_kind = @backingInt(scene.Kind.mesh);
-        const qs = it.shapeQuads();
         for (qs) |q| {
             if (q.kind != box_kind and q.kind != mesh_kind) return false;
             if (Pick.of(q.fill, old) == null) return false;
@@ -985,7 +1196,6 @@ pub const Painter = struct {
                 if (Pick.of(q.border_color, old)) |b| q.border_color = new[b];
             }
         }
-        it.setShapeColors(now);
         return true;
     }
 
@@ -1050,7 +1260,7 @@ pub const Painter = struct {
             h.update(std.mem.sliceAsBytes(&s.color));
         }
         const key = h.final();
-        const atlas = &p.w.app.atlas;
+        const atlas = p.w.app.atlas;
         if (atlas.imageAt(key)) |uv| return uv;
         var px: [ramp_texels * 4]u8 = undefined;
         for (0..ramp_texels) |i| {
@@ -1240,11 +1450,14 @@ pub const Painter = struct {
         const c = it.coords();
         const col = colorsOf(w, it, p.fg);
         const layered = it.style.attr.fills.len > 0 or it.style.attr.strokes.len > 0;
-        if (layered and (it.type == .rectangle or it.type == .oval) and it.style.attr.transform == null and try p.boxFills(it, col, null)) return;
+        // The miter of a corner of 90 degrees is 1.41 times the width. A box
+        // has no bevel, so a rectangle with a smaller limit is a stroke.
+        const cut = it.type == .rectangle and col.outline != null and col.width > 0 and col.miter_limit <= std.math.sqrt2;
+        if (layered and !cut and (it.type == .rectangle or it.type == .oval) and it.style.attr.transform == null and try p.boxFills(it, col, null)) return;
         if (it.type == .path and it.style.attr.transform == null) if (try p.roundRectOf(it)) |sh| {
             if (try p.boxFills(it, col, sh)) return;
         };
-        if (it.type == .path or (layered and it.type != .text)) return p.vector(it, col, it.style.attr.transform orelse xform.identity);
+        if (it.type == .path or cut or (layered and it.type != .text)) return p.vector(it, col, it.style.attr.transform orelse xform.identity);
         if (it.style.attr.transform) |m| switch (it.type) {
             .rectangle, .oval, .arc, .line, .polygon => return p.vector(it, col, m),
             else => {},
@@ -1333,7 +1546,9 @@ pub const Painter = struct {
                     try sh.contour(p.gpa, pts.items);
                     try p.fillShape(&sh, f, col.fill_mask);
                 };
-                try p.stroke(pts.items, col, .butt, .miter, it.style.attr.arc_style != .arc);
+                // A bevel at the ends of a chord and of a slice, as in wish: a
+                // miter would leave the box of Tk (ztk#2486).
+                try p.stroke(pts.items, col, .butt, .bevel, it.style.attr.arc_style != .arc);
             },
             .line, .polygon => {
                 if (c.len < 4) return;
@@ -1342,7 +1557,7 @@ pub const Painter = struct {
                 defer tmp.deinit(p.gpa);
                 var pts: std.ArrayListUnmanaged(path.Pt) = .empty;
                 defer pts.deinit(p.gpa);
-                const lcol: Colors = if (it.type == .line) .{ .fill = null, .outline = col.fill, .width = col.width, .dash = col.dash, .dash_offset = col.dash_offset, .outline_mask = col.fill_mask } else col;
+                const lcol: Colors = if (it.type == .line) .{ .fill = null, .outline = col.fill, .width = col.width, .dash = col.dash, .dash_offset = col.dash_offset, .outline_mask = col.fill_mask, .miter_limit = col.miter_limit } else col;
                 // The arrowheads shorten the line.
                 var heads: [2]?items.ArrowPoly = .{ null, null };
                 if (it.type == .line and it.style.attr.arrow != .none) {
@@ -1479,7 +1694,7 @@ pub const Painter = struct {
     /// The pixels go in the page once for each key. False when the page
     /// cannot hold the image: the caller draws the runs of boxes.
     fn pixImage(p: *Painter, key: u64, wd: u32, ht: u32, density: u8, src: PixSrc, o: [2]f64) !bool {
-        const atlas = &p.w.app.atlas;
+        const atlas = p.w.app.atlas;
         if (wd == 0 or ht == 0) return true;
         const s: f32 = @as(f32, @floatCast(p.xf.s)) / @as(f32, @floatFromInt(density));
         const rect = [4]f32{ @round(p.xf.x(o[0])), @round(p.xf.y(o[1])), @as(f32, @floatFromInt(wd)) * s, @as(f32, @floatFromInt(ht)) * s };
@@ -1514,7 +1729,8 @@ pub const Painter = struct {
 
     /// The quads of an image at the origin, from the cache: one for each run of equal pixels in a row.
     /// `density` is the count of source pixels in one logical pixel along
-    /// each side.
+    /// each side. The edges are at whole device pixels (`pixEdge`), so no
+    /// quad has a soft edge that lets the background through (ztk#2573).
     fn pixQuads(p: *Painter, key: u64, wd: u32, ht: u32, density: u8, src: PixSrc) ![]const scene.Quad {
         const d = dataOf(p.w);
         const scale: f32 = @floatCast(p.xf.s);
@@ -1525,14 +1741,20 @@ pub const Painter = struct {
         errdefer out.deinit(p.gpa);
         var y: u32 = 0;
         while (y < ht) : (y += 1) {
+            const y0 = pixEdge(y, ht, s);
+            const y1 = pixEdge(y + 1, ht, s);
+            // At a scale below 1, no device pixel shows some of the rows.
+            if (!(y1 > y0)) continue;
             var x: u32 = 0;
             while (x < wd) {
                 const px = src.at(x, y);
                 var e = x + 1;
                 while (e < wd and std.mem.eql(u8, &src.at(e, y), &px)) e += 1;
-                if (px[3] > 0) {
+                const x0 = pixEdge(x, wd, s);
+                const x1 = pixEdge(e, wd, s);
+                if (px[3] > 0 and x1 > x0) {
                     const f: [4]f32 = .{ @as(f32, @floatFromInt(px[0])) / 255, @as(f32, @floatFromInt(px[1])) / 255, @as(f32, @floatFromInt(px[2])) / 255, @as(f32, @floatFromInt(px[3])) / 255 };
-                    try out.append(p.gpa, quad(.{ @as(f32, @floatFromInt(x)) * s, @as(f32, @floatFromInt(y)) * s, @as(f32, @floatFromInt(e - x)) * s, s }, .{ 0, 0, 0, 0 }, f));
+                    try out.append(p.gpa, quad(.{ x0, y0, x1 - x0, y1 - y0 }, .{ 0, 0, 0, 0 }, f));
                 }
                 x = e;
             }
@@ -1540,6 +1762,18 @@ pub const Painter = struct {
         const qs = try out.toOwnedSlice(p.gpa);
         try d.pix_cache.append(p.gpa, .{ .key = key, .scale = scale, .quads = qs });
         return qs;
+    }
+
+    /// The place of the edge before texel `i` of `n` at `s` device pixels
+    /// for each texel: the first device pixel whose center is in the texel
+    /// or after it, so a pixel shows the texel that `pixImage` shows. The
+    /// last edge is after each pixel that the image touches, as an image
+    /// quad draws it, so no line is open between two images side by side.
+    fn pixEdge(i: u32, n: u32, s: f32) f32 {
+        // Less than a rounding error of `n * s` touches no pixel.
+        const end = @max(@ceil(@as(f32, @floatFromInt(n)) * s - 1.0 / 1024.0), 1);
+        if (i >= n) return end;
+        return @min(@ceil(@as(f32, @floatFromInt(i)) * s - 0.5), end);
     }
 
     fn blit(p: *Painter, qs: []const scene.Quad, o: [2]f64) !void {
@@ -1566,15 +1800,18 @@ pub const Painter = struct {
         const tc = try textLayout(w, it, scale);
         _ = itemBox(w, it);
         const e = it.ex().extent;
-        const color = col.fill orelse return;
+        // Each span can have a color of its own.
+        const color = col.fill orelse if (tc.looks.len > 0) geom.Color{ .r = 0, .g = 0, .b = 0, .a = 0 } else return;
         const d = dataOf(w);
         const t = Turn.of(p, it) orelse return;
-        const lh: f64 = @floatFromInt(tc.line_h);
         const mask = if (col.fill_mask) |m| p.deviceMask(m) else null;
         for (tc.runs, 0..) |*run, li| {
+            const lh = tc.height(li);
             const lx = e[0] + lineShift(it, tc, li);
-            const top = e[1] + lh * @as(f64, @floatFromInt(li));
-            const base = top + @as(f64, @floatFromInt(tc.ascent));
+            const top = e[1] + tc.top(li);
+            const base = top + tc.rise(li);
+            // The glyphs count from here.
+            const pen = if (run.parts.len > 0) e[1] + tc.runBase(li) else base;
             const line = tc.lines[li];
             const start = tc.starts[li];
             if (d.sel_item == it) {
@@ -1597,38 +1834,31 @@ pub const Painter = struct {
                 }
             }
             const ox: f64 = p.xf.x(lx);
-            const oy: f64 = p.xf.y(base);
+            const oy: f64 = p.xf.y(pen);
             // Glyph quads of glyphs turned in the atlas, at the turned
             // pens. A stipple, a font of the system, or a color glyph
             // keeps the pixels of the level glyphs, turned one by one.
-            const turned = mask == null and t.rigid and blk: {
-                const o = t.to(ox, oy);
-                const saved = p.b.clip;
-                defer p.b.clip = saved;
-                p.b.clip = p.xf.clip;
-                break :blk try p.b.textTurned(&app.atlas, run, o.x, o.y, scene.Builder.turnOf(t.cs, -t.sn), color);
-            };
-            if (!turned) for (run.glyphs) |g| {
-                var font = run.font;
-                var k = g.face;
-                while (k > 0) : (k -= 1) font = font.fallback orelse break;
-                const gx = ox + g.x;
-                const whole = @floor(gx);
-                const bm = atlas_mod.Atlas.glyphBitmap(p.gpa, font, g.id, @floatCast(gx - whole)) catch continue;
-                defer bm.deinit(p.gpa);
-                if (bm.width == 0 or bm.height == 0) continue;
-                // The level image: its top-left device point and its size.
-                const ix = whole + @as(f64, @floatFromInt(bm.left));
-                const iy = @round(oy) + g.y + @as(f64, @floatFromInt(bm.top));
-                try p.turnedImage(t, bm, ix, iy, color, mask);
-            };
+            if (run.parts.len == 0) try p.turnedRun(t, run, ox, oy, color, mask);
+            if (run.parts.len == 0 and run.width > 0) {
+                const fl = @import("../fontcmd.zig").linesOf(app, it.style.attr.font);
+                const lw: f64 = @floatFromInt(run.width);
+                if (fl[0]) try p.turnedLine(t, lx, base, lw, tc.underline, color, col.fill_mask);
+                if (fl[1]) try p.turnedLine(t, lx, base, lw, tc.strikeout, color, col.fill_mask);
+            }
+            for (run.parts) |*part| {
+                const look = tc.looks[part.look];
+                const c = spanColor(w, it, col, look) orelse continue;
+                try p.turnedRun(t, &part.run, ox, oy, c, mask);
+                if (look.underline) try p.turnedLine(t, lx + part.x / scale, base - part.up, @max((part.run.end_x - part.x) / scale, 1), look.line, c, col.fill_mask);
+            }
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
                 if (ub >= start and ub < start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start)));
                     const nb = byteOf(it.style.attr.text, @as(usize, @intCast(it.style.attr.underline)) + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len))));
-                    try p.turnedBox(t, lx + x0, base + 1, @max(x1 - x0, 1), @max(1, 1 / p.xf.s), color, col.fill_mask);
+                    const ink = p.inkAt(it, col, tc, li, ub - start, color);
+                    try p.turnedLine(t, lx + x0, base - ink.up, @max(x1 - x0, 1), ink.line, ink.color, col.fill_mask);
                 }
             }
             if (d.focus_item == it and w.state.focus) {
@@ -1644,13 +1874,74 @@ pub const Painter = struct {
         }
     }
 
+    /// The glyphs of a run of a text at an angle: glyph quads turned in
+    /// the atlas, or each level glyph image turned.
+    fn turnedRun(p: *Painter, t: Turn, run: *const shape_mod.Run, ox: f64, oy: f64, color: geom.Color, mask: ?path.Mask) !void {
+        const turned = mask == null and t.rigid and blk: {
+            const o = t.to(ox, oy);
+            const saved = p.b.clip;
+            defer p.b.clip = saved;
+            p.b.clip = p.xf.clip;
+            break :blk try p.b.textTurned(p.w.app.atlas, run, o.x, o.y, scene.Builder.turnOf(t.cs, -t.sn), color);
+        };
+        if (!turned) for (run.glyphs) |g| {
+            var font = run.font;
+            var k = g.face;
+            while (k > 0) : (k -= 1) font = font.fallback orelse break;
+            const gx = ox + g.x;
+            const whole = @floor(gx);
+            const bm = atlas_mod.Atlas.glyphBitmap(p.gpa, font, g.id, @floatCast(gx - whole)) catch continue;
+            defer bm.deinit(p.gpa);
+            if (bm.width == 0 or bm.height == 0) continue;
+            // The level image: its top-left device point and its size.
+            const ix = whole + @as(f64, @floatFromInt(bm.left));
+            const iy = @round(oy) + g.y + @as(f64, @floatFromInt(bm.top));
+            try p.turnedImage(t, bm, ix, iy, color, mask);
+        };
+    }
+
+    /// The color, the move up of the base line, and the underline of the
+    /// character at the byte `at` of a line: those of its span, or
+    /// `color`, 0, and the underline of the font of the item.
+    fn inkAt(p: *Painter, it: *const ItemT, col: Colors, tc: *const TextCache, li: usize, at: usize, color: geom.Color) struct { color: geom.Color, up: f64, line: Line } {
+        for (tc.runs[li].parts) |part| {
+            if (at < part.start or at >= part.start + part.len) continue;
+            const none: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+            return .{ .color = spanColor(p.w, it, col, tc.looks[part.look]) orelse none, .up = part.up, .line = tc.looks[part.look].line };
+        }
+        return .{ .color = color, .up = 0, .line = tc.underline };
+    }
+
+    /// A line of the font along a turned text, as `underline`.
+    fn turnedLine(p: *Painter, t: Turn, x: f64, base: f64, wd: f64, line: Line, color: geom.Color, mask: ?path.Mask) !void {
+        try p.turnedBox(t, x, base + @as(f64, @floatFromInt(line.y)), wd, @max(@as(f64, @floatFromInt(line.h)), 1 / p.xf.s), color, mask);
+    }
+
+    /// The line under a level text, from x0 to x1 in canvas points, at
+    /// the place and with the height of `line` of the font (ztk#1043). It
+    /// keeps the stipple of the text, as in Tk.
+    fn underline(p: *Painter, x0: f64, x1: f64, base: f64, line: Line, color: geom.Color, mask: ?path.Mask) !void {
+        const y = base + @as(f64, @floatFromInt(line.y));
+        const ur: [4]f32 = .{ p.xf.x(x0), p.xf.y(y), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(@as(f64, @floatFromInt(line.h)) * p.xf.s, 1)) };
+        if (mask != null) {
+            var sh: path.Shape = .{};
+            defer sh.deinit(p.gpa);
+            try sh.contour(p.gpa, &.{ .{ .x = ur[0], .y = ur[1] }, .{ .x = ur[0] + ur[2], .y = ur[1] }, .{ .x = ur[0] + ur[2], .y = ur[1] + ur[3] }, .{ .x = ur[0], .y = ur[1] + ur[3] } });
+            try p.fillShape(&sh, color, mask);
+        } else try p.add(quad(ur, p.xf.clip, colorF(color)));
+    }
+
+    /// The map of canvas points to device pixels, as a matrix.
+    fn toDevice(p: *const Painter) xform.Mat {
+        const sc = p.xf.s;
+        return .{ sc, 0, 0, sc, p.xf.ox * sc, p.xf.oy * sc };
+    }
+
     /// The transform T of canvas points as a map of device pixels: to the
     /// canvas, then T, then back to the device.
     fn deviceOf(p: *const Painter, t: xform.Mat) xform.Mat {
-        const sc = p.xf.s;
-        const dev: xform.Mat = .{ sc, 0, 0, sc, p.xf.ox * sc, p.xf.oy * sc };
-        const undev: xform.Mat = .{ 1 / sc, 0, 0, 1 / sc, -p.xf.ox, -p.xf.oy };
-        return xform.mul(dev, xform.mul(t, undev));
+        const undev: xform.Mat = .{ 1 / p.xf.s, 0, 0, 1 / p.xf.s, -p.xf.ox, -p.xf.oy };
+        return xform.mul(p.toDevice(), xform.mul(t, undev));
     }
 
     /// The pixels of an image or a bitmap under the transform of its item
@@ -1662,7 +1953,8 @@ pub const Painter = struct {
     fn mappedPixels(p: *Painter, t: xform.Mat, src: PixSrc, pw: u32, ph: u32, density: u32, origin: [2]f64) !void {
         const den: f64 = @floatFromInt(@max(density, 1));
         const img: xform.Mat = .{ 1 / den, 0, 0, 1 / den, origin[0], origin[1] };
-        const m = xform.mul(p.deviceOf(t), img);
+        // IMG gives canvas points, so T comes next and then the device.
+        const m = xform.mul(p.toDevice(), xform.mul(t, img));
         const inv = xform.invert(m) orelse return;
         const fw: f64 = @floatFromInt(pw);
         const fh: f64 = @floatFromInt(ph);
@@ -1722,7 +2014,7 @@ pub const Painter = struct {
     /// text, turned: each device pixel of the turned box samples the image
     /// at its center (bilinear), and a run of pixels of one coverage in a
     /// row is one quad.
-    fn turnedImage(p: *Painter, t: Turn, bm: raster.Bitmap, ix: f64, iy: f64, c: geom.Color, mask: ?path.Mask) !void {
+    pub fn turnedImage(p: *Painter, t: Turn, bm: raster.Bitmap, ix: f64, iy: f64, c: geom.Color, mask: ?path.Mask) !void {
         const bw: f64 = @floatFromInt(bm.width);
         const bh: f64 = @floatFromInt(bm.height);
         var x0: f64 = std.math.inf(f64);
@@ -1773,6 +2065,7 @@ pub const Painter = struct {
     }
 
     fn text(p: *Painter, it: *ItemT, col: Colors) !void {
+        if (it.style.attr.along.len > 0) return @import("alongpaint.zig").text(p, it, col);
         const w = p.w;
         const app = w.app;
         const c = it.coords();
@@ -1782,16 +2075,19 @@ pub const Painter = struct {
         const tc = try textLayout(w, it, scale);
         _ = itemBox(w, it);
         const e = it.ex().extent;
-        const color = col.fill orelse return;
+        // Each span can have a color of its own.
+        const color = col.fill orelse if (tc.looks.len > 0) geom.Color{ .r = 0, .g = 0, .b = 0, .a = 0 } else return;
         const d = dataOf(w);
-        const lh: f64 = @floatFromInt(tc.line_h);
         for (tc.runs, 0..) |*run, li| {
+            const lh = tc.height(li);
             const lx = e[0] + lineShift(it, tc, li);
-            const top = e[1] + lh * @as(f64, @floatFromInt(li));
-            const base = top + @as(f64, @floatFromInt(tc.ascent));
+            const top = e[1] + tc.top(li);
+            const base = top + tc.rise(li);
+            // The glyphs count from here.
+            const pen = if (run.parts.len > 0) e[1] + tc.runBase(li) else base;
             // The builder adds its offset, so the position is in logical pixels of the widget.
             const bx = num.pxRound(lx + p.xf.ox - @as(f64, @floatFromInt(p.b.off.x)));
-            const by = num.pxRound(base + p.xf.oy - @as(f64, @floatFromInt(p.b.off.y)));
+            const by = num.pxRound(pen + p.xf.oy - @as(f64, @floatFromInt(p.b.off.y)));
             const line = tc.lines[li];
             const start = tc.starts[li];
             // The selection, behind the text.
@@ -1815,29 +2111,41 @@ pub const Painter = struct {
             p.b.pushClip(.{ .x = -100000, .y = -100000, .w = 200000, .h = 200000 });
             p.b.clip = p.xf.clip;
             const glyphs_at = p.b.scene.quads.items.len;
-            if (scale == p.b.scale) {
-                try p.b.text(&app.atlas, run, bx, by, color);
-            } else {
-                // At a zoom the run is laid out at the device size, and
-                // it goes on whole device pixels.
-                try p.b.textDevice(&app.atlas, run, @round(p.xf.x(lx)), @round(p.xf.y(base)), color);
+            for (0..@max(run.parts.len, 1)) |k| {
+                const one = if (run.parts.len > 0) &run.parts[k].run else run;
+                const c1 = if (run.parts.len > 0) spanColor(w, it, col, tc.looks[run.parts[k].look]) orelse continue else color;
+                if (scale == p.b.scale) {
+                    try p.b.text(app.atlas, one, bx, by, c1);
+                } else {
+                    // At a zoom the run is laid out at the device size, and
+                    // it goes on whole device pixels.
+                    try p.b.textDevice(app.atlas, one, @round(p.xf.x(lx)), @round(p.xf.y(pen)), c1);
+                }
             }
             if (col.fill_mask) |m| try p.stippleGlyphs(glyphs_at, p.deviceMask(m));
             p.b.popClip();
+            for (run.parts) |part| {
+                const look = tc.looks[part.look];
+                if (!look.underline) continue;
+                const c1 = spanColor(w, it, col, look) orelse continue;
+                try p.underline(lx + part.x / scale, lx + part.run.end_x / scale, base - part.up, look.line, c1, col.fill_mask);
+            }
+            // The underline and the overstrike of the font of the item, as a
+            // label draws them (ztk#2490). A span has its own `underline`.
+            if (run.parts.len == 0 and run.width > 0) {
+                const fl = @import("../fontcmd.zig").linesOf(app, it.style.attr.font);
+                const x1 = lx + @as(f64, @floatFromInt(run.width));
+                if (fl[0]) try p.underline(lx, x1, base, tc.underline, color, col.fill_mask);
+                if (fl[1]) try p.underline(lx, x1, base, tc.strikeout, color, col.fill_mask);
+            }
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
                 if (ub >= start and ub < start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start)));
                     const nb = byteOf(it.style.attr.text, @as(usize, @intCast(it.style.attr.underline)) + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len))));
-                    const ur: [4]f32 = .{ p.xf.x(lx + x0), p.xf.y(base + 1), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(p.xf.s, 1)) };
-                    if (col.fill_mask != null) {
-                        // The underline keeps the stipple of the text, as in Tk.
-                        var sh: path.Shape = .{};
-                        defer sh.deinit(p.gpa);
-                        try sh.contour(p.gpa, &.{ .{ .x = ur[0], .y = ur[1] }, .{ .x = ur[0] + ur[2], .y = ur[1] }, .{ .x = ur[0] + ur[2], .y = ur[1] + ur[3] }, .{ .x = ur[0], .y = ur[1] + ur[3] } });
-                        try p.fillShape(&sh, color, col.fill_mask);
-                    } else try p.add(quad(ur, p.xf.clip, colorF(color)));
+                    const ink = p.inkAt(it, col, tc, li, ub - start, color);
+                    try p.underline(lx + x0, lx + x1, base - ink.up, ink.line, ink.color, col.fill_mask);
                 }
             }
             // The insert cursor of the focus item, while the canvas has the focus.
@@ -1859,7 +2167,7 @@ pub const Painter = struct {
 
 /// The state of a text item at an angle while it paints: the anchor in
 /// device pixels and the turn.
-const Turn = struct {
+pub const Turn = struct {
     /// Device points of the level text to device points of the screen,
     /// and back.
     m: xform.Mat,

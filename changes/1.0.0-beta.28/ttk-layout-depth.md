@@ -1,0 +1,1 @@
+- **`ttk::style layout` has a limit of 100 levels of `-children`**. A layout past it gives the error "Invalid -children value: more than 100 levels". Before, a layout with thousands of levels, or with tens of thousands of elements in one list, stopped the program.

@@ -16,12 +16,18 @@ const options = @import("../options.zig");
 const widget = @import("../widget.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
+const pathdata = @import("../draw/pathdata.zig");
+const alongexport = @import("alongexport.zig");
 const canvas = @import("canvas.zig");
+const spans = @import("spans.zig");
+const painter = @import("painter.zig");
+const font_mod = @import("../text/font.zig");
+const psitem = @import("psitem.zig");
 
 const Widget = widget.Widget;
 const ItemT = canvas.ItemT;
 
-const Mode = enum { color, gray, mono };
+const Mode = @import("../draw/ps.zig").Mode;
 
 pub const Opts = struct {
     channel: ?[]const u8 = null,
@@ -111,7 +117,7 @@ fn parseOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Parse
             } else return it.failCode("TK CANVAS PS COLORMODE", "bad color mode \"{s}\": must be monochrome, gray, or color", .{v});
         } else if (std.mem.eql(u8, name, "-pageanchor")) {
             o.anchor = std.meta.stringToEnum(options.Anchor, v) orelse return if (it.tcl9())
-                options.failCode(it, "TCL LOOKUP INDEX anchor", v, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v})
+                options.failAnchor(it, v)
             else
                 it.failCode("TK VALUE ANCHOR", "bad anchor position \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v});
         } else if (std.mem.eql(u8, name, "-rotate")) {
@@ -209,6 +215,8 @@ const Out = struct {
     gpa: std.mem.Allocator,
     buf: std.ArrayListUnmanaged(u8) = .empty,
     fonts: std.ArrayListUnmanaged([]const u8) = .empty,
+    /// An item has an operator of the level 3 of PostScript.
+    level3: bool = false,
 
     fn print(o: *Out, comptime fmt: []const u8, args: anytype) !void {
         try o.buf.print(o.gpa, fmt, args);
@@ -326,6 +334,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     try dateLine(&doc, std.fmt.parseInt(i64, try it.str(now), 10) catch 0);
     try doc.print("%%BoundingBox: {d} {d} {d} {d}\n", .{ page.box[0], page.box[1], page.box[2], page.box[3] });
     try doc.put("%%Pages: 1\n%%DocumentData: Clean7Bit\n");
+    if (body.level3) try doc.put("%%LanguageLevel: 3\n");
     try doc.print("%%Orientation: {s}\n", .{if (o.rotate) "Landscape" else "Portrait"});
     for (body.fonts.items, 0..) |f, i| try doc.print("{s} font {s}\n", .{ if (i == 0) "%%DocumentNeededResources:" else "%%+", f });
     try doc.put("%%EndComments\n");
@@ -411,9 +420,78 @@ fn drawPage(w: *Widget, it: *ztcl.Interp, o: Opts, page: Page, out: *Out) !void 
         const b = canvas.itemBox(w, item) orelse continue;
         const bx: [4]f64 = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
         if (bx[2] < area[0] or bx[0] > area[2] or bx[3] < area[1] or bx[1] > area[3]) continue;
+        if (psitem.flat(item)) continue;
+        const cut = try psitem.cutOf(w, item);
+        if (cut == .clip) continue;
         try out.print("% item {d}\n", .{item.id});
-        try pen.draw(item);
+        if (cut == .path) {
+            try out.put("gsave\n");
+            try psitem.beginCut(w, item, cut.path, null, &out.buf);
+        }
+        draw: {
+            if (psitem.needed(w, item, cut)) {
+                if (try psitem.write(w, it, o, item, cut, area, null, &out.buf)) out.level3 = true;
+                break :draw;
+            }
+            // An item with -transform draws under it (ztk#1282): the page is
+            // in canvas units here, so the matrix goes in as it is.
+            if (item.style.attr.transform) |t| {
+                try out.put("gsave [");
+                for (t, 0..) |v, i| try out.print("{s}{d}", .{ if (i > 0) " " else "", v });
+                try out.put("] concat\n");
+            }
+            try pen.draw(item);
+            if (item.style.attr.transform != null) try out.put("grestore\n");
+        }
+        if (cut == .path) try out.put("grestore\n");
     }
+}
+
+/// The segments of a path as `moveto`, `lineto`, `curveto`, and
+/// `closepath` (ztk#1249). `pen` has `pt`, which writes a canvas point. A
+/// quadratic curve is the cubic with its controls at two thirds of the
+/// way to the one control, and an arc is up to four cubics.
+pub fn pathOps(pen: anytype, segs: []const pathdata.Seg) !void {
+    var cur: pathdata.P = .{ 0, 0 };
+    var begin: pathdata.P = cur;
+    for (segs) |s| {
+        switch (s) {
+            .move => |q| {
+                begin = q;
+                try pen.pt(q[0], q[1]);
+                try pen.out.put("moveto\n");
+            },
+            .line => |q| {
+                try pen.pt(q[0], q[1]);
+                try pen.out.put("lineto\n");
+            },
+            .cubic => |c| try curveOp(pen, c),
+            .quad => |q| {
+                var c: [3]pathdata.P = .{ undefined, undefined, q[1] };
+                for (0..2) |i| {
+                    c[0][i] = cur[i] + (q[0][i] - cur[i]) * 2 / 3;
+                    c[1][i] = q[1][i] + (q[0][i] - q[1][i]) * 2 / 3;
+                }
+                try curveOp(pen, c);
+            },
+            .arc => |arc| {
+                var cs: [4][3]pathdata.P = undefined;
+                const n = pathdata.arcCubics(cur, arc, &cs);
+                for (cs[0..n]) |c| try curveOp(pen, c);
+                if (n == 0) {
+                    try pen.pt(arc.to[0], arc.to[1]);
+                    try pen.out.put("lineto\n");
+                }
+            },
+            .close => try pen.out.put("closepath\n"),
+        }
+        cur = s.end() orelse begin;
+    }
+}
+
+fn curveOp(pen: anytype, c: [3]pathdata.P) !void {
+    for (c) |q| try pen.pt(q[0], q[1]);
+    try pen.out.put("curveto\n");
 }
 
 const Pen = struct {
@@ -422,6 +500,10 @@ const Pen = struct {
     o: Opts,
     out: *Out,
     fg: geom.Color,
+
+    fn pt(p: *Pen, x: f64, y: f64) !void {
+        try p.out.pt(x, y);
+    }
 
     /// Sets the color: from the array of `-colormap` for the name of the
     /// option, else from the mode.
@@ -591,15 +673,18 @@ const Pen = struct {
                     try p.out.put("fill\n");
                 };
             },
-            .text => try p.text(item_, col.fill orelse return),
+            .text => try p.text(item_, col),
             .image => {
                 const ph = w.app.images.find(canvas.imageNameOf(w, item_)) orelse return;
                 if (c.len < 2 or ph.width == 0 or ph.height == 0) return;
-                const lw: f64 = @floatFromInt(ph.logicalWidth());
-                const lh: f64 = @floatFromInt(ph.logicalHeight());
+                // Only the part of -crop (ztk#1264), at its size.
+                const cb = items.cropBox(a.crop, ph.width, ph.height);
+                const den = @max(ph.density, 1);
+                const lw: f64 = @floatFromInt((cb[2] + den - 1) / den);
+                const lh: f64 = @floatFromInt((cb[3] + den - 1) / den);
                 const o = items.anchorPixel(a.anchor, c[0], c[1], lw, lh);
-                const px = 1 / @as(f64, @floatFromInt(@max(ph.density, 1)));
-                try p.pixels(o, px, ph.width, ph.height, .{ .photo = ph });
+                const px = 1 / @as(f64, @floatFromInt(den));
+                try p.pixels(o, px, cb[2], cb[3], .{ .photo = .{ .ph = ph, .x = cb[0], .y = cb[1] } });
             },
             .bitmap => {
                 const bm = canvas.bitmapOf(w, item_) orelse return;
@@ -608,22 +693,37 @@ const Pen = struct {
                 const fgc = if (item_.style.fill_theme) p.fg else a.foreground orelse p.fg;
                 try p.pixels(o, 1, bm.w, bm.h, .{ .bits = .{ .bits = bm.bits, .w = bm.w, .fg = fgc, .bg = a.background } });
             },
+            .path => {
+                const segs = item_.pathSegs();
+                if (segs.len == 0) return;
+                try p.out.put("newpath\n");
+                try pathOps(p, segs);
+                if (col.fill) |f| {
+                    try p.color(f, p.optText(item_, "-fill"));
+                    try p.fill(a.fill_rule == .evenodd);
+                }
+                if (col.outline) |ol| if (col.width > 0) {
+                    try p.color(ol, p.optText(item_, "-outline"));
+                    try p.out.n(a.miter_limit);
+                    try p.out.put(" setmiterlimit ");
+                    try p.stroke(item_, col.width, col.dash, a.cap, a.join);
+                };
+            },
             // A window shows its own pixels on the screen; the page has
             // no part of it.
-            // The PostScript of a path is ticket C2 (ztk#1249).
-            .window, .path, .picture => {},
+            .window, .picture => {},
         }
     }
 
     const Src = union(enum) {
-        photo: *const image_mod.Photo,
+        photo: struct { ph: *const image_mod.Photo, x: u32, y: u32 },
         bits: struct { bits: []const u8, w: u32, fg: geom.Color, bg: ?geom.Color },
 
         fn at(src: Src, x: u32, y: u32) ?geom.Color {
             switch (src) {
-                .photo => |ph| {
-                    const i = (@as(usize, y) * ph.width + x) * 4;
-                    const q = ph.pixels[i..][0..4];
+                .photo => |k| {
+                    const i = (@as(usize, y + k.y) * k.ph.width + x + k.x) * 4;
+                    const q = k.ph.pixels[i..][0..4];
                     if (q[3] < 128) return null;
                     return .{ .r = q[0], .g = q[1], .b = q[2], .a = 255 };
                 },
@@ -663,29 +763,49 @@ const Pen = struct {
 
     /// A text item: each line of the layout of ztk, in a PostScript font
     /// at the size of the font in pixels, placed by the justification.
-    fn text(p: *Pen, item_: *ItemT, fill_color: geom.Color) !void {
+    fn text(p: *Pen, item_: *ItemT, col: painter.Colors) !void {
         const w = p.w;
         const a = &item_.style.attr;
         const c = item_.coords();
         if (c.len < 2 or a.text.len == 0) return;
-        const lay = try canvas.textLines(w, item_);
-        const fd = canvas.itemFontDesc(w, item_);
-        var ps_name: []const u8 = guessFontOf(w.app, fd);
-        var size: f64 = fd.size;
-        if (p.o.fontmap) |var_name| {
-            const key = try std.fmt.allocPrint(p.it.alloc(), "{s}({s})", .{ var_name, a.font });
-            if (p.it.getVarQuiet(key) catch null) |v| {
-                const l = try p.it.list(v);
-                if (l.len == 2) {
-                    ps_name = try p.it.alloc().dupe(u8, try p.it.str(l[0]));
-                    size = (std.fmt.parseFloat(f64, try p.it.str(l[1])) catch size / w.app.scaling) * w.app.scaling;
-                }
-            }
+        const styled = a.spans.len > 0;
+        if (col.fill == null and !styled) return;
+        if (!styled) {
+            try p.font(canvas.itemFontDesc(w, item_), a.font, col.fill.?, p.optText(item_, "-fill"));
         }
-        try p.out.noteFont(ps_name);
-        try p.color(fill_color, p.optText(item_, "-fill"));
-        try p.out.n(size);
-        try p.out.print(" /{s} ztkFont\n", .{ps_name});
+        if (a.along.len > 0) {
+            // Each cluster in its own space on the path (ztk#1260), in the
+            // font and the color of its span.
+            var us = (try alongexport.Units.init(w, item_, col)) orelse return;
+            defer us.deinit(w.app.gpa);
+            var last: ?*const spans.Piece = null;
+            while (try us.next(w.app.gpa)) |u| {
+                if (u.piece) |s| if (last != s) {
+                    last = s;
+                    const fd = @import("../fontcmd.zig").parse(w.app, s.font, w.style.font) orelse w.style.font;
+                    try p.font(fd, s.font, u.color, s.fill orelse p.optText(item_, "-fill"));
+                };
+                try p.out.put("gsave [");
+                for (u.m) |v| {
+                    try p.out.n(v);
+                    try p.out.put(" ");
+                }
+                try p.out.put("] concat ");
+                if (u.str.len > 0) {
+                    try p.out.str(u.str);
+                    try p.out.put(" ");
+                    try p.out.pt(0, u.y);
+                    try p.out.put("0.5 ztkShow ");
+                }
+                if (u.underline) {
+                    try p.out.pt(-u.half, u.y + 1);
+                    try p.out.pt(2 * u.half, 1);
+                    try p.out.put("rectfill ");
+                }
+                try p.out.put("grestore\n");
+            }
+            return;
+        }
         const turned = a.angle != 0;
         if (turned) {
             try p.out.put("gsave ");
@@ -701,7 +821,23 @@ const Pen = struct {
             .center => 0.5,
             .right => 1,
         };
-        for (lay.lines) |ln| {
+        if (styled) {
+            for (try spans.pieces(w, item_)) |s| {
+                // Each span of each line, at its left edge.
+                const c1 = painter.spanColor(w, item_, col, s.look) orelse continue;
+                const fd = @import("../fontcmd.zig").parse(w.app, s.font, w.style.font) orelse w.style.font;
+                try p.font(fd, s.font, c1, s.fill orelse p.optText(item_, "-fill"));
+                try p.out.str(s.text);
+                try p.out.put(" ");
+                try p.out.pt(s.x, s.baseline);
+                try p.out.put("0 ztkShow\n");
+                if (s.look.underline) {
+                    try p.out.pt(s.x, s.baseline + 1);
+                    try p.out.pt(s.width, 1);
+                    try p.out.put("rectfill\n");
+                }
+            }
+        } else for ((try canvas.textLines(w, item_)).lines) |ln| {
             try p.out.str(ln.text);
             try p.out.put(" ");
             try p.out.pt(ln.x + ln.width * part, ln.baseline);
@@ -709,6 +845,27 @@ const Pen = struct {
             try p.out.put(" ztkShow\n");
         }
         if (turned) try p.out.put("grestore\n");
+    }
+
+    /// Sets the font of a text, by `-fontmap` or by a guess, and its color.
+    fn font(p: *Pen, fd: font_mod.FontDesc, name: []const u8, c: geom.Color, c_text: ?[]const u8) !void {
+        const w = p.w;
+        var ps_name: []const u8 = guessFontOf(w.app, fd);
+        var size: f64 = fd.size;
+        if (p.o.fontmap) |var_name| {
+            const key = try std.fmt.allocPrint(p.it.alloc(), "{s}({s})", .{ var_name, name });
+            if (p.it.getVarQuiet(key) catch null) |v| {
+                const l = try p.it.list(v);
+                if (l.len == 2) {
+                    ps_name = try p.it.alloc().dupe(u8, try p.it.str(l[0]));
+                    size = (std.fmt.parseFloat(f64, try p.it.str(l[1])) catch size / w.app.scaling) * w.app.scaling;
+                }
+            }
+        }
+        try p.out.noteFont(ps_name);
+        try p.color(c, c_text);
+        try p.out.n(size);
+        try p.out.print(" /{s} ztkFont\n", .{ps_name});
     }
 };
 

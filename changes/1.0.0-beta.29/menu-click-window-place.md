@@ -1,0 +1,1 @@
+- **A click on a menu that ztk draws takes the entry under the pointer, wherever the window is on the screen.** In a window that was not in the top left corner of the screen, the menu lit and took a lower entry, or none.

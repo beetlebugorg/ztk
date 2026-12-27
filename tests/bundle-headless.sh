@@ -68,6 +68,41 @@ w=1" ]; then
         exit 1
     fi
 done
+# The key exec_env of the project: a program of exec gets the variables
+# of the list and no other, in a program file, in an app folder, and with
+# ztk run (ztk#2477). Without the key it gets each variable.
+mkdir "$dir/ee"
+cat > "$dir/ee/main.tcl" <<'TCL'
+set names {}
+foreach line [split [exec /usr/bin/env] \n] {
+    set name [lindex [split $line =] 0]
+    if {$name in {PATH ZTK_KEPT ZTK_SECRET}} { lappend names $name }
+}
+puts [lsort $names]
+exit
+TCL
+child_env() {
+    env -u WAYLAND_DISPLAY -u DISPLAY ZTK_HEADLESS=1 ZTK_KEPT=1 ZTK_SECRET=1 timeout 60 "$@" | tr -d '\r'
+}
+for key in 'exec_env {PATH ZTK_KEPT}' 'exec_env {}' ''; do
+    case "$key" in *KEPT*) want='PATH ZTK_KEPT' ;; '') want='PATH ZTK_KEPT ZTK_SECRET' ;; *) want='' ;; esac
+    printf 'format 1\nkind app\nname ee\nversion 0.1.0\nmain main.tcl\nallow exec\n%s\n' "$key" > "$dir/ee/ztcl.project"
+    (cd "$dir/ee" && "$ztk" bundle -o "$dir/eeapp" 2>/dev/null)
+    cp "$dir/ee/main.tcl" "$mac/Resources/app/main.tcl"
+    printf 'main=main.tcl\nallow=exec\n' > "$mac/Resources/ztk.conf"
+    case "$key" in *KEPT*) echo 'exec_env=PATH ZTK_KEPT' ;; '') ;; *) echo 'exec_env=' ;; esac >> "$mac/Resources/ztk.conf"
+    for how in file folder run; do
+        case $how in
+            file) out="$(child_env "$dir/eeapp")" ;;
+            folder) out="$(child_env "$mac/MacOS/a")" ;;
+            run) out="$(cd "$dir/ee" && child_env "$ztk" run --allow exec)" ;;
+        esac
+        if [ "$out" != "$want" ]; then
+            printf 'bundle-headless: %s with "%s": a child got "%s", want "%s"\n' "$how" "$key" "$out" "$want" >&2
+            exit 1
+        fi
+    done
+done
 # --threads goes to the program: with --threads 10, ten threads start
 # and the 11th fails with the name of the flag (ztk#791).
 cat > "$dir/threads.tcl" <<'TCL'
@@ -88,7 +123,9 @@ if [ "$out" != "$want" ]; then
     exit 1
 fi
 # --desktop writes the desktop entry with the name of the program file.
-case "$("$ztk" bundle --help 2>&1)" in *--desktop*)
+# It is for a Linux target, and the target is this host: the help names
+# the flag on each system, so the check asks for the system (ztk#681).
+case "$(uname -s)" in Linux)
     "$ztk" bundle -o "$dir/notes" --desktop --name "My Notes" "$dir/app.tcl" 2>/dev/null
     grep -qx 'Exec=notes' "$dir/notes.desktop" && grep -qx 'Name=My Notes' "$dir/notes.desktop" || {
         echo "bundle-headless: notes.desktop is missing or wrong" >&2

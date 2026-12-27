@@ -122,6 +122,36 @@ test "photo: a rectangle far past the photo fills only the photo, in a short tim
     try t.expectEqualStrings("", h.err.items);
 }
 
+test "photo: -data with a byte array gives the pixels and the value of the same text" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The byte array and its text, which `append` makes: a PPM, a PGM, a
+    // PPM of 16 bits, a PNG, and base64 text as bytes.
+    _ = try h.eval(
+        \\set png [binary decode base64 iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAEklEQVR4nGP4zwAE/4GQ4X8DABpzBH0Cun2NAAAAAElFTkSuQmCC]
+        \\set all [list [binary format a*H* "P6 2 1 255\n" ff00800180fe] [binary format a*H* "P5 2 1 255\n" 80ff] \
+        \\    [binary format a*H* "P6 1 1 65535\n" ffff80000000] $png [binary format a* [binary encode base64 $png]]]
+        \\proc same {b} {
+        \\    set t $b; append t ""; set t [string cat $t ""]
+        \\    image create photo x -data $b; image create photo y -data $t
+        \\    image create photo u; u put $b; image create photo v; v put $t
+        \\    set r [list [expr {[x data] eq [y data]}] [expr {[u data] eq [v data]}] [expr {[x cget -data] eq $t}] [expr {[image width x] > 0}]]
+        \\    # The next load reads the held bytes.
+        \\    x blank; x configure -format {}; lappend r [expr {[x data] eq [y data]}]
+        \\    image delete x y u v
+        \\    return $r
+        \\}
+    );
+    try expectAll(&h, &.{
+        .{ "lmap b $all {same $b}", "{1 1 1 1 1} {1 1 1 1 1} {1 1 1 1 1} {1 1 1 1 1} {1 1 1 1 1}" },
+        .{ "image create photo p -data [lindex $all 0]; list [p get 0 0] [p get 1 0]", "{255 0 128} {1 128 254}" },
+        // Text after bytes, and a file that is too short.
+        .{ "p configure -data \"P6 1 1 255\\nabc\"; list [p cget -data] [p get 0 0]", "{P6 1 1 255\nabc} {97 98 99}" },
+        .{ "list [catch {p configure -data [binary format a*H* \"P6 2 1 255\\n\" ff]} m] $m", "1 {truncated PPM data}" },
+    });
+}
+
 test "photo: data and write give the colors, the PPM, and the PNG of wish 8.6 (#968)" {
     var h: Harness = undefined;
     try h.init();
@@ -966,4 +996,142 @@ test "photo: an overlay copy of two half-clear pixels is the exact over (#2502)"
         .{ "image create photo s -data {{{222 49 52 164}}}; image create photo d -data {{{114 224 86 40}}}; d copy s; d get 0 0 -withalpha", "213 63 54 178" },
         .{ "d copy s -compositingrule set; d get 0 0 -withalpha", "222 49 52 164" },
     });
+}
+
+test "photo: an image that the read of its file deletes stays allocated until the command ends (ztk#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The read deletes the image and makes another one, as a trace on
+    // `open` can. The new image keeps its size of 0 by 0.
+    _ = try h.eval(
+        \\set ppm "P6\n9 9\n255\n[string repeat x 243]"
+        \\proc ::ztk::priv::readbinary args {image delete i; image create photo z; return $::ppm}
+        \\image create photo i -width 4 -height 4
+    );
+    _ = try h.eval("i configure -file f");
+    try t.expectEqualStrings("0 0 0", try h.eval("list [image width z] [image height z] [expr {{i} in [image names]}]"));
+    _ = try h.eval("image create photo i; i read f");
+    try t.expectEqualStrings("0 0 0", try h.eval("list [image width z] [image height z] [expr {{i} in [image names]}]"));
+    // The same for a bitmap, for `rename`, and for a read that sets -file
+    // of its image.
+    _ = try h.eval(
+        \\set xbm "#define a_width 8\n#define a_height 1\nstatic char a_bits\[\] = {0xff};"
+        \\proc ::ztk::priv::readbinary args {rename b {}; image create photo z; return $::xbm}
+        \\image create bitmap b
+        \\b configure -file f
+    );
+    try t.expectEqualStrings("0 0 0", try h.eval("list [image width z] [image height z] [expr {{b} in [image names]}]"));
+    try t.expectEqualStrings("couldn't recognize data in image file \"first\"", try h.evalError(
+        \\proc ::ztk::priv::readbinary args {
+        \\    proc ::ztk::priv::readbinary args {return $::ppm}
+        \\    i configure -file [string repeat other 40]
+        \\    return bad
+        \\}
+        \\image create photo i
+        \\i configure -file first
+    ));
+}
+
+test "photo: a read that makes an image with the name of the new one leaves one image (ztk#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set ppm "P6\n9 9\n255\n[string repeat x 243]"
+        \\proc ::ztk::priv::readbinary args {image create photo zz -width 2 -height 2; return $::ppm}
+        \\image create photo zz -file f
+    );
+    try t.expectEqualStrings("zz 9 9", try h.eval("list [lsearch -all -inline [image names] zz] [image width zz] [image height zz]"));
+}
+
+test "photo: a photo of more than 8192 pixels on a side keeps its size and its pixels" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const wide =
+        \\set ppm "P6\n10000 2\n255\n[string repeat \x01\x02\x03 20000]"
+        \\proc ::ztk::priv::readbinary args {return $::ppm}
+        \\image create photo dot -width 1 -height 1
+        \\dot put red
+        \\set out {}
+        \\foreach cmd {
+        \\    {p put red -to 0 0 1 1}
+        \\    {p put red -to 0 0 9 3}
+        \\    {p put {{red green} {red green}}}
+        \\    {p put "P6\n1 1\n255\nabc"}
+        \\    {p copy dot}
+        \\    {p copy dot -to 3 3 6 6}
+        \\} {
+        \\    image create photo p -file f
+        \\    eval $cmd
+        \\    lappend out [image width p] [p get 9999 1]
+        \\}
+        \\image delete p
+        \\set out
+    ;
+    const want = "10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3}";
+    try t.expectEqualStrings(want, try h.eval(wide));
+    // The picture fits also in an empty photo, by copy, read, and put.
+    const whole =
+        \\image create photo p -file f
+        \\set out {}
+        \\foreach cmd {{q copy p} {q copy p -shrink} {q read f} {q read f -shrink} {q put $ppm}} {
+        \\    image create photo q
+        \\    eval $cmd
+        \\    lappend out [image width q] [q get 9999 1]
+        \\}
+        \\set out
+    ;
+    const want2 = "10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3}";
+    try t.expectEqualStrings(want2, try h.eval(whole));
+    // A part that does not fit is an error, and the photo stays as it is.
+    const full = "not enough free memory for image buffer: this photo grows to at most 10000 by 8192 pixels";
+    _ = try h.eval("image create photo q");
+    for ([_][]const u8{ "q copy p -to 1 0", "q copy p -zoom 2", "q read f -to 1 0", "q put $ppm -to 1 0" }) |c| {
+        try t.expectEqualStrings(full, try h.evalError(c));
+        try t.expectEqualStrings("0 0", try h.eval("list [image width q] [image height q]"));
+    }
+    // A photo of a set size takes the part that is inside it.
+    try t.expectEqualStrings("5 1 {1 2 3}", try h.eval("q configure -width 5 -height 1; q copy p -zoom 2; list [image width q] [image height q] [q get 4 0]"));
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings(want, try h.eval(wide));
+    try t.expectEqualStrings(want2, try h.eval(whole));
+    try t.expectEqualStrings(full, try h.evalError("image create photo q; q put $ppm -to 1 0"));
+    // An empty region of -to grows no photo.
+    try t.expectEqualStrings("0", try h.eval("q put red -to 5 5 5 5; image width q"));
+}
+
+test "photo: a widget shows an image whose name has a space" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The -image of a Tk widget is one name. The -image of a ttk widget
+    // and of a tab is a list whose first element is the name.
+    _ = try h.eval(
+        \\image create photo {my img} -width 40 -height 30
+        \\image create photo {odd\{img} -width 20 -height 10
+        \\label .a -image {my img} -borderwidth 0 -padx 0 -pady 0 -highlightthickness 0
+        \\ttk::label .b -image {{my img}} -padding 0
+        \\ttk::label .c -image [list {my img} disabled {my img}] -padding 0
+        \\ttk::label .d -image [list {odd\{img}] -padding 0
+        \\ttk::notebook .n
+        \\frame .n.f
+        \\.n add .n.f -image {{my img}}
+        \\ttk::notebook .m
+        \\frame .m.f
+        \\.m add .m.f
+        \\pack .a .b .c .d .n .m
+        \\update
+    );
+    try t.expectEqualStrings("{40 30} {40 30} {40 30} {20 10}", try h.eval("lmap w {.a .b .c .d} {list [winfo reqwidth $w] [winfo reqheight $w]}"));
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo reqheight .n] >= [winfo reqheight .m] + 10}"));
+    try t.expectEqualStrings("1", try h.eval("image inuse {my img}"));
+    // A new size of the image reaches the widgets.
+    _ = try h.eval("{my img} configure -width 60; update");
+    try t.expectEqualStrings("60 60", try h.eval("list [winfo reqwidth .a] [winfo reqwidth .b]"));
+    // The words of a Tk widget are one name, and a bad list is an error.
+    try t.expectEqualStrings("image \"my img x\" doesn't exist", try h.evalError("label .x -image {my img x}"));
+    try t.expectEqualStrings("image \"my\" doesn't exist", try h.evalError("ttk::label .x -image {my img}"));
+    try t.expectEqualStrings("unmatched open brace in list", try h.evalError("ttk::label .x -image \\{"));
 }

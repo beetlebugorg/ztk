@@ -1,0 +1,1 @@
+- **`text` `edit undo` and `edit redo`** (ztk#2503): the step edits the range that the edit had when it was made, as in Tk, so an undo after `window create` no longer panics or leaves text.

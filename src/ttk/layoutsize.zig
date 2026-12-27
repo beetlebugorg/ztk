@@ -7,6 +7,11 @@
 //! errors. A `-children` list with no element is "Invalid -children
 //! value".
 //!
+//! `text` writes the nodes in the form of Tk: the side or `-expand 1`, the
+//! sticky edges in the order n, s, w, e, `-border 1`, `-unit 1`, and the
+//! children. `ttk::style layout NAME` gives this form, and it reads back as
+//! the same nodes.
+//!
 //! `sizeOf` follows Ttk_NodeListSize and Ttk_NodeSize of the same file.
 //! A node is the larger of its element and its children plus the padding
 //! of its element. A list adds the widths of its nodes with -side left or
@@ -24,6 +29,7 @@
 const std = @import("std");
 const ztcl = @import("ztcl");
 const geom = @import("../base/geom.zig");
+const num = @import("../base/num.zig");
 const options = @import("../options.zig");
 const Value = ztcl.Value;
 
@@ -34,15 +40,28 @@ pub const Node = struct {
     side: ?Side = null,
     /// The value of -sticky, or null for the default `nswe`.
     sticky: ?[]const u8 = null,
+    expand: bool = false,
+    border: bool = false,
+    unit: bool = false,
     children: []const Node = &.{},
 };
 
 const opt_names = [_][]const u8{ "-side", "-sticky", "-expand", "-border", "-unit", "-children" };
 const side_names = [_][]const u8{ "left", "right", "top", "bottom" };
 
+/// The most levels of -children in a layout. The functions on a layout
+/// call themselves for each level.
+const max_depth = 100;
+
 /// The nodes of the layout SPEC, or an error with the message of Tk.
 /// `pick` is the lookup of a word in a list with its error.
 pub fn parse(it: *ztcl.Interp, spec: Value, pick: anytype) ztcl.Error![]const Node {
+    var deep = false;
+    return parseAt(it, spec, pick, 0, &deep);
+}
+
+/// `deep` gets true at the limit, and its error passes each level.
+fn parseAt(it: *ztcl.Interp, spec: Value, pick: anytype, depth: u32, deep: *bool) ztcl.Error![]const Node {
     const a = it.alloc();
     const words = try it.list(spec);
     var out: std.ArrayListUnmanaged(Node) = .empty;
@@ -66,9 +85,21 @@ pub fn parse(it: *ztcl.Interp, spec: Value, pick: anytype) ztcl.Error![]const No
                     };
                     n.sticky = v;
                 },
-                2, 3, 4 => _ = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v}),
+                2, 3, 4 => {
+                    const on = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v});
+                    // A value of 0 leaves a flag that is set, as in Tk.
+                    if (on) switch (which) {
+                        2 => n.expand = true,
+                        3 => n.border = true,
+                        else => n.unit = true,
+                    };
+                },
                 5 => {
-                    const kids = parse(it, words[i], pick) catch return it.fail("Invalid -children value", .{});
+                    if (depth == max_depth) {
+                        deep.* = true;
+                        return it.fail("Invalid -children value: more than {d} levels", .{max_depth});
+                    }
+                    const kids = parseAt(it, words[i], pick, depth + 1, deep) catch |e| return if (deep.*) e else it.fail("Invalid -children value", .{});
                     if (kids.len == 0) return it.fail("Invalid -children value", .{});
                     n.children = kids;
                 },
@@ -81,6 +112,26 @@ pub fn parse(it: *ztcl.Interp, spec: Value, pick: anytype) ztcl.Error![]const No
     return out.items;
 }
 
+/// The nodes in the form in which Tk gives a layout back. A node with
+/// -expand has no side, since it takes the full parcel.
+pub fn text(a: std.mem.Allocator, nodes: []const Node) error{OutOfMemory}![]const u8 {
+    var out: std.ArrayList(Value) = .empty;
+    for (nodes) |n| {
+        try out.append(a, .{ .str = n.name });
+        if (n.expand) {
+            try out.appendSlice(a, &.{ .{ .str = "-expand" }, .{ .str = "1" } });
+        } else if (n.side) |s| try out.appendSlice(a, &.{ .{ .str = "-side" }, .{ .str = @tagName(s) } });
+        var edges: std.ArrayList(u8) = .empty;
+        const set = n.sticky orelse "nswe";
+        for ("nswe") |c| if (std.mem.indexOfScalar(u8, set, c) != null) try edges.append(a, c);
+        try out.appendSlice(a, &.{ .{ .str = "-sticky" }, .{ .str = edges.items } });
+        if (n.border) try out.appendSlice(a, &.{ .{ .str = "-border" }, .{ .str = "1" } });
+        if (n.unit) try out.appendSlice(a, &.{ .{ .str = "-unit" }, .{ .str = "1" } });
+        if (n.children.len > 0) try out.appendSlice(a, &.{ .{ .str = "-children" }, .{ .str = try text(a, n.children) } });
+    }
+    return (try ztcl.value.newList(a, out.items)).toStr(a);
+}
+
 /// The size and the inner padding (left + right, top + bottom) of one
 /// element, or null when ztk does not know its size. `elem` gives the
 /// size of a named element of the script, such as an image element.
@@ -89,19 +140,25 @@ pub const ElementSize = struct { w: i32 = 0, h: i32 = 0, pad_w: i32 = 0, pad_h: 
 /// The requested size of the nodes, or null when an element has no known
 /// size.
 pub fn sizeOf(nodes: []const Node, ctx: anytype) ?geom.Size {
-    if (nodes.len == 0) return .{};
-    const n = nodes[0];
-    const e: ElementSize = ctx.element(n.name) orelse return null;
-    const sub = sizeOf(n.children, ctx) orelse return null;
-    const w = @max(e.w, sub.w + e.pad_w);
-    const h = @max(e.h, sub.h + e.pad_h);
-    const rest = sizeOf(nodes[1..], ctx) orelse return null;
-    const horizontal = n.side == .left or n.side == .right;
-    const vertical = n.side == .top or n.side == .bottom;
-    return .{
-        .w = if (horizontal) w + rest.w else @max(w, rest.w),
-        .h = if (vertical) h + rest.h else @max(h, rest.h),
-    };
+    // From the last node to the first: `rest` is the size of the nodes
+    // after `n`.
+    var rest: geom.Size = .{};
+    var i = nodes.len;
+    while (i > 0) {
+        i -= 1;
+        const n = nodes[i];
+        const e: ElementSize = ctx.element(n.name) orelse return null;
+        const sub = sizeOf(n.children, ctx) orelse return null;
+        const w = @max(e.w, num.add(sub.w, e.pad_w));
+        const h = @max(e.h, num.add(sub.h, e.pad_h));
+        const horizontal = n.side == .left or n.side == .right;
+        const vertical = n.side == .top or n.side == .bottom;
+        rest = .{
+            .w = if (horizontal) num.add(w, rest.w) else @max(w, rest.w),
+            .h = if (vertical) num.add(h, rest.h) else @max(h, rest.h),
+        };
+    }
+    return rest;
 }
 
 /// The last part of an element name: `Button.border` gives `border`.

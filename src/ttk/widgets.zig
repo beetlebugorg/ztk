@@ -45,8 +45,15 @@ pub fn s(comptime name: []const u8, comptime db: []const u8, comptime cls: []con
     return .{ .name = name, .db_name = db, .db_class = cls, .type = ty, .default = def, .allow_empty = true };
 }
 
+/// `sp` with an error for the empty text, as each number of Tk has.
+pub fn noEmpty(comptime sp: Spec) Spec {
+    var x = sp;
+    x.allow_empty = false;
+    return x;
+}
+
 /// The default of -underline is -1, and "" in Tk 9.1 (TK_OPTION_INDEX).
-pub const underline: Spec = .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1", .default9 = "", .allow_empty = true };
+pub const underline: Spec = .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1", .default9 = "", .allow_empty9 = true };
 
 pub const takefocus = s("-takefocus", "takeFocus", "TakeFocus", .string, "ttk::takefocus");
 pub const takefocus_none = s("-takefocus", "takeFocus", "TakeFocus", .string, "");
@@ -111,6 +118,7 @@ const label_specs = options.withHidden(&([_]Spec{
     takefocus_none,
     // Tk 9.1: the turn of the text in degrees, or empty for none.
     .{ .name = "-textangle", .db_name = "textangle", .db_class = "Angle", .type = .string, .default = "", .allow_empty = true, .check = checkAngle, .extra = true, .listed9 = true },
+    .{ .name = "-spans", .db_name = "spans", .db_class = "Spans", .type = .string, .allow_empty = true, .extra = true, .check = label.checkSpans },
 } ++ text_specs ++ tail), &label.specs);
 
 /// A `-textangle` of a ttk widget: a floating-point number; the empty
@@ -125,8 +133,8 @@ const frame_common = [_]Spec{
     s("-borderwidth", "borderWidth", "BorderWidth", .pixels, ""),
     s("-padding", "padding", "Pad", .string, ""),
     s("-relief", "relief", "Relief", .relief, ""),
-    s("-width", "width", "Width", .pixels, "0"),
-    s("-height", "height", "Height", .pixels, "0"),
+    noEmpty(s("-width", "width", "Width", .pixels, "0")),
+    noEmpty(s("-height", "height", "Height", .pixels, "0")),
     takefocus_none,
 } ++ tail;
 
@@ -224,6 +232,10 @@ pub fn derive9(comptime base: widget.Class, comptime cmd: []const u8, comptime t
     return c;
 }
 
+fn separatorAccess(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    d.vertical = @import("../a11y.zig").isVertical(w);
+}
+
 fn hasMargin(comptime tk: []const u8) bool {
     for ([_][]const u8{ "TButton", "TCheckbutton", "TRadiobutton", "TMenubutton" }) |n| if (std.mem.eql(u8, n, tk)) return true;
     return false;
@@ -268,7 +280,7 @@ pub const label_class = ordered9(derive(label.class, "ttk::label", "TLabel", lab
 pub const frame_class = derive(frame.class, "ttk::frame", "TFrame", frame_specs, &label_subs, "border");
 pub const labelframe_class = derive(labelframe.class, "ttk::labelframe", "TLabelframe", labelframe_specs, &label_subs, "border");
 pub const entry_class = ordered9(derive(entry.class, "ttk::entry", "TEntry", entry_specs, &entry_subs, "textarea"), &.{ "-exportselection", "-font", "-invalidcommand", "-justify", "-locale", "-placeholder", "-show", "-state", "-textvariable", "-validate", "-validatecommand", "-width", "-xscrollcommand", "-background", "-foreground", "-placeholderforeground", "-takefocus", "-cursor", "-style", "-class" });
-pub const separator_class = derive(.{ .command = "", .tk_class = "", .role = "separator", .measure = measureSeparator, .paint = paintBox }, "ttk::separator", "TSeparator", &separator_specs, &plain_subs, "separator");
+pub const separator_class = derive(.{ .command = "", .tk_class = "", .role = "separator", .access = separatorAccess, .measure = measureSeparator, .paint = paintBox }, "ttk::separator", "TSeparator", &separator_specs, &plain_subs, "separator");
 pub const sizegrip_class = derive(.{ .command = "", .tk_class = "", .role = "", .measure = measureSizegrip, .paint = paintSizegrip }, "ttk::sizegrip", "TSizegrip", &sizegrip_specs, &plain_subs, "sizegrip");
 
 /// The -labelanchor of ttk::labelframe in Tcl 8.6 mode: ttk 8.6 reads it
@@ -326,7 +338,10 @@ fn Created(comptime base: ?*const fn (w: *Widget) ztcl.Error!void, comptime curs
         fn created(w: *Widget) ztcl.Error!void {
             if (base) |f| try f(w);
             if (cursor.len == 0 or w.life == .dead or options.get(w, "-cursor").set) return;
-            const pair = [_]Value{ .{ .str = "-cursor" }, .{ .str = cursor } };
+            // Tk on Windows gives the cursors of Windows (ztk#2400).
+            const win = std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32");
+            const shown = if (!win) cursor else if (std.mem.eql(u8, cursor, "xterm")) "ibeam" else if (std.mem.eql(u8, cursor, "bottom_right_corner")) "size_nw_se" else cursor;
+            const pair = [_]Value{ .{ .str = "-cursor" }, .{ .str = shown } };
             try options.apply(w, w.app.it, &pair);
         }
     };
@@ -352,13 +367,21 @@ fn setBits(w: *Widget, b: u16) void {
     w.state.hover = on(b, 0) or on(b, 9);
     w.state.active_only = on(b, 0) and !on(b, 9);
     w.state.disabled = on(b, 1);
+    // A script that sets the state `focus` shows the widget with its ring.
+    // Any other state keeps the ring as it is.
+    const kept = w.state.focus == on(b, 2);
+    w.state.focus_visible = on(b, 2) and (w.state.focus_visible or !w.state.focus);
     w.state.focus = on(b, 2);
     w.state.pressed = on(b, 3);
     w.state.selected = on(b, 4);
     w.state.background = on(b, 5);
     w.state.alternate = on(b, 6);
     w.state.invalid = on(b, 7);
-    w.state.readonly = on(b, 8);
+    const readonly = on(b, 8);
+    if (w.state.readonly != readonly) {
+        w.state.readonly = readonly;
+        if (kept) @import("../focus.zig").refresh(w);
+    }
     w.ttk_user = @intCast(b >> 10);
 }
 
@@ -378,7 +401,7 @@ fn stateCmd(w: *Widget, it: *ztcl.Interp, argv: []const Value, instate: bool) zt
     var out: std.ArrayListUnmanaged(Value) = .empty;
     if (argv.len == 2) {
         for (ttk_style.state_names, 0..) |n, i| if (now & (@as(u16, 1) << @intCast(i)) != 0) try out.append(a, .{ .str = n });
-        return ztcl.value.newList(a, out.items);
+        return stateText(a, out.items);
     }
     const sp = try ttk_style.parseSpec(it, argv[2]);
     var next = (now | sp.on) & ~sp.off;
@@ -393,7 +416,13 @@ fn stateCmd(w: *Widget, it: *ztcl.Interp, argv: []const Value, instate: bool) zt
     }
     setBits(w, next);
     w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
-    return ztcl.value.newList(a, out.items);
+    return stateText(a, out.items);
+}
+
+/// The names of states as one text. Tk has an object of the type StateSpec
+/// here, which is no list, and tkinter reads its text (ztk#2515).
+fn stateText(a: std.mem.Allocator, names: []const Value) ztcl.Error!Value {
+    return .{ .str = try ztcl.value.listToString(a, names) };
 }
 
 /// `path identify ?element? x y`: the element at a point, from the box of the widget.

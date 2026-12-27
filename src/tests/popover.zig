@@ -46,6 +46,26 @@ test "popover: the list of a combobox is a popup past the window, and a click on
     try t.expect(h.app.popovers.items[@backingInt(popover.Kind.list)] == null);
 }
 
+test "popover: a tap in the popup of a list selects the row under the finger" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.platform.popovers = true;
+    h.head.screen = .{ .x = -100, .y = -100, .w = 1000, .h = 1000 };
+    _ = try h.eval("wm geometry . 200x60; ttk::combobox .cb -values {alpha beta gamma} -height 3 -state readonly; place .cb -x 10 -y 20; update");
+    const cb = h.app.find(".cb").?;
+    h.head.click(h.win, @floatFromInt(cb.geom.x + cb.geom.w - 6), @floatFromInt(cb.geom.y + 6));
+    try h.update();
+    const p = h.app.popovers.items[@backingInt(popover.Kind.list)] orelse return error.NoPopup;
+    const box = popover.boxOf(h.app, .list).?;
+    const x: f32 = @floatFromInt(box.x - p.win.pos.x + @divTrunc(box.w, 2));
+    const y: f32 = @floatFromInt(box.y - p.win.pos.y + @divTrunc(box.h, 2));
+    h.head.touch(p.win, 0, .began, x, y);
+    h.head.touch(p.win, 0, .ended, x, y);
+    try h.update();
+    try t.expectEqualStrings("beta", try h.eval(".cb get"));
+}
+
 test "popover: a press dismissed by the system closes the list" {
     var h: Harness = undefined;
     try h.init();

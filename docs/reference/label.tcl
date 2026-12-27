@@ -18,7 +18,6 @@ command label {
     }
     returns {PATHNAME.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
-    difference {The built-in bitmaps of `-bitmap`, such as `info`, draw no pixel yet, and `-underline` draws no line (ztk#744).}
     see {button {label configure}}
     example {
         label .name -text Name
@@ -41,7 +40,7 @@ command label {
         dbclass Foreground
         summary {The background color of the active state, in the look of Tk on X11.}
         description {
-            The background of the label while `-state` is `active`. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. The modern theme shows it in place of the color of the theme, and over a `-background` of the script, as Tk does.
+            The background of the label while `-state` is `active`. A color is a name such as `red`, or `#RGB`, `#RRGGBB`, or `#RRRRGGGGBBBB`. The modern theme shows it in place of the color of the theme, and over a `-background` of the script, as Tk does. A value equal to the default draws no ring, unless the script also sets `-highlightbackground` or `-highlightcolor` to a color other than the default.
         }
         example {
             label .ab -activebackground #ff0000
@@ -291,12 +290,12 @@ command label {
         dbclass HighlightThickness
         summary {The width of the focus ring, in the look of Tk on X11.}
         description {
-            The width of the ring around the label that shows the focus. The modern theme draws the focus with the stylesheet, so it stores the value with no effect on the size.
+            The width of the ring around the label that shows the focus. The modern theme draws the focus of the default with the stylesheet. A value that the script sets, other than the default, draws a ring of that width outside the box, in `-highlightcolor` with the focus and in `-highlightbackground` without it, and adds the ring to the size, as Tk does.
         }
         example {
             label .ht -text Save
             label .ht5 -text Save -highlightthickness 5
-            expr {[winfo reqwidth .ht5] == [winfo reqwidth .ht]}
+            expr {[winfo reqwidth .ht5] > [winfo reqwidth .ht]}
         } 1
         error {label .ht2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {label .ht2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
@@ -394,6 +393,23 @@ command label {
             .re cget -relief
         } groove
         error {label .re2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+    }
+    option -spans {
+        value LIST
+        type {span list}
+        default {}
+        dbname spans
+        dbclass Spans
+        summary {Parts of the text in the look of a CSS part, as the matched letters of a search.}
+        description {
+            LIST has groups of three words: START, END, and PART. The characters from index START up to END, not including END, take the color, the background, and the `text-decoration` of the CSS part PART of the label, as `Label::PART` or `.myclass::PART` in `ztk::style add`. LIST is a Tcl list. The indexes count code points from 0 across the lines, as `-underline` counts, and follow a wrap of `-wraplength`. A span starts and ends at the edges of whole grapheme clusters, and a span in text from right to left covers the places of its characters. The spans stay when the text changes. A span with an end at or before its start draws nothing, a span past the end of the text is cut at the end, a span stops before the ellipsis of `text-overflow: ellipsis`, and spans past the first 64 draw nothing. A part with no rule draws in the style of the label. A font in the rule has no effect, so the size of the label stays the same. A later span draws over an earlier one where they overlap. A line with a tab draws no span, and neither does a label with a `-textangle`. A disabled label keeps the colors of its spans: a rule as `Label::hit:disabled` gives them another look. Tk lacks this option: ztk adds it.
+        }
+        example {
+            ztk::style add {Label::hit {color: #b91c1c; background: #fef08a}}
+            label .sp -text "Find the match" -spans {9 14 hit}
+            .sp cget -spans
+        } {9 14 hit}
+        error {label .sp2 -spans {0 4}} {bad span list "0 4": must be start end part ?start end part ...?} {TK VALUE SPANS}
     }
     option -state {
         look {normal disabled} -with {-text Name}
@@ -532,7 +548,7 @@ command label {
         dbclass WrapLength
         summary {The longest line of the text before it breaks into a new line.}
         description {
-            A text longer than this distance breaks at a space into more lines. 0 breaks no line, so the text is one line long unless it has newlines.
+            A text longer than this distance breaks at a space into more lines. A word that is wider than the distance breaks after a hyphen of it, or at a zero-width space (U+200B), and else at a letter. 0 breaks no line, so the text is one line long unless it has newlines.
         }
         example {
             label .wr -text "one two three four five six"

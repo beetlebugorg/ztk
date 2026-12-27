@@ -611,5 +611,5 @@ test "pack: a binding of <Unmap> that packs the container again gets each event 
     try h.init();
     defer h.deinit();
     _ = try h.eval("frame .h; button .h.b -text x; pack .h .h.b; update; set log {}; bind .h.b <Unmap> {lappend log Ub; pack .h; update}; bind .h.b <Map> {lappend log Mb}; bind .h <Unmap> {lappend log Uh}; bind .h <Map> {lappend log Mh}");
-    try t.expectEqualStrings("Ub Mb Uh Mh 1 1", try h.eval("pack forget .h; update; update; list {*}$log [winfo ismapped .h] [winfo ismapped .h.b]"));
+    try t.expectEqualStrings("Ub Mh Mb Uh 1 1", try h.eval("pack forget .h; update; update; list {*}$log [winfo ismapped .h] [winfo ismapped .h.b]"));
 }

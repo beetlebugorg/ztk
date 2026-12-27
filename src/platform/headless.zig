@@ -94,6 +94,9 @@ pub const Headless = struct {
     set_us: ?i64 = null,
     /// True: the clock is the clock of the system, and `wait` sleeps.
     real_clock: bool = false,
+    /// A test says here that the clock runs, while it still sets the time:
+    /// so two frames get the same microsecond (ztk#2588).
+    clock_runs: ?bool = null,
     /// The time between two frames of a window with `real_clock`: 60 Hz.
     frame_us: i64 = 16_667,
     /// The window fills a screen of one size, as in the direct backend:
@@ -173,6 +176,10 @@ pub const Headless = struct {
     orientation: plat.Orientation = .any,
     /// The factor of the last `setZoom`.
     zoom: f32 = 1,
+    /// The host of `setZoom` in the web build. The page gives the size and
+    /// the scale of the window at a zoom of 1, so `web.zig` sets the size
+    /// and the scale of a zoom. Null: the rule of `vSetZoom`.
+    zoom_host: ?*const fn (w: *Window, factor: f32) void = null,
     /// The last call of `textContext`, and the count of the calls.
     ctx_before: std.ArrayListUnmanaged(u8) = .empty,
     ctx_after: std.ArrayListUnmanaged(u8) = .empty,
@@ -405,6 +412,7 @@ pub const Headless = struct {
         .setTitle = vSetTitle,
         .setVisible = vSetVisible,
         .requestSize = vRequestSize,
+        .popupArea = vPopupArea,
         .setMinSize = vSetMinSize,
         .setMaxSize = vSetMaxSize,
         .requestFrame = vRequestFrame,
@@ -416,6 +424,7 @@ pub const Headless = struct {
         .target = vTarget,
         .external_images = true,
         .setTimeUs = vSetTime,
+        .clockRuns = vClockRuns,
         .timerUs = vTimerUs,
         .setCursor = vSetCursor,
         .clipboardSet = vClipboardSet,
@@ -692,6 +701,13 @@ pub const Headless = struct {
         return .{ .w = w.size.w, .h = w.size.h };
     }
 
+    fn vPopupArea(ptr: *anyopaque, w: *Window, _: geom.Point) ?geom.Rect {
+        const h: *Headless = @ptrCast(@alignCast(ptr));
+        const base = h.absPos(w);
+        const s = h.screenOf(w);
+        return .{ .x = s.x - base.x, .y = s.y - base.y, .w = s.w, .h = s.h };
+    }
+
     /// The place of a new popup in its parent: at its anchor, flipped
     /// and slid into the screen.
     fn place(h: *Headless, p: plat.Popup, surface: geom.Size) geom.Point {
@@ -848,6 +864,7 @@ pub const Headless = struct {
     /// divides by the factor.
     fn vSetZoom(ptr: *anyopaque, w: *Window, f: f32) void {
         const h = self(ptr);
+        if (h.zoom_host) |set| return set(w, f);
         const k = h.zoom / f;
         h.zoom = f;
         w.scale = f;
@@ -947,6 +964,11 @@ pub const Headless = struct {
     fn vSetTime(ptr: *anyopaque, us: i64) void {
         const h = self(ptr);
         h.set_us = us;
+    }
+
+    fn vClockRuns(ptr: *anyopaque) bool {
+        const h = self(ptr);
+        return h.clock_runs orelse (h.real_clock and h.set_us == null);
     }
 
     fn vTimerUs(ptr: *anyopaque) i64 {

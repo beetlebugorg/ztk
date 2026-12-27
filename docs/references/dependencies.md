@@ -2,6 +2,8 @@
 
 The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. Section 6 of [the plan](../dev/plan.md) has the table for each platform. The owner approved one exception on 2026-11-29: the decoders of JPEG and WebP, libjpeg-turbo and libwebp, compiled from source into each native build and linked statically ([Image decoders](#image-decoders-pinned-packages)). A program of ztk opens no library of them at run time. On 2026-11-29 the owner also allowed libheif and libde265, the decoders of HEIC, as an opt-in that is off by default: only a build with `-Dheif` has them ([HEIC with -Dheif](#heic-with--dheif-pinned-packages-opt-in)). The license names of the system libraries are from the package data of the development machine on 2026-11-23. A task that first links a library checks the license file and adds its text to `licenses/`.
 
+`ci/bloat.txt` has a row for each package of `build.zig.zon` with its license, and a row for each dynamic library that a program of a release loads or names. `tools/bloat.tcl` fails when one is not there (ztk#180).
+
 ## Linked into ztk
 
 | Library | Use | License | Stage |
@@ -33,6 +35,7 @@ The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and t
 | JetBrains Mono 2.304 (in `assets/fonts/`) | The fallback font of `monospace` and `TkFixedFont`, and of the terminal | SIL Open Font License 1.1 | 1 |
 | Press Start 2P (in `assets/fonts/`) | The pixel font of the theme Pixel | SIL Open Font License 1.1 | 1 |
 | Liberation 2.1.5 (`assets/fonts/`) | The fonts of Courier, Helvetica, and Times in the Tk themes | SIL Open Font License 1.1 | 1 |
+| ztk Symbols (`assets/fonts/ztkSymbols-Regular.ttf`), a subset of Noto Sans Symbols 2, Noto Sans Symbols, and Noto Sans Math | The first fallback face: arrows, technical signs, shapes, symbols, and dingbats (ztk#630) | SIL Open Font License 1.1 | 1 |
 
 The license of Inter was read in `LICENSE.txt` of its release archive 4.1, and the file is `assets/fonts/LICENSE-Inter.txt`. The files `Inter-Regular.ttf` and `Inter-Bold.ttf` come from `extras/ttf/` of that archive. The file `InterVariable.ttf` comes from the root of that archive, with no change (SHA-256 `4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf`). The program has `InterVariable.ttf`, and only the tests read the two static faces, to compare (docs/dev/variable-fonts.md). https://github.com/rsms/inter
 
@@ -50,6 +53,37 @@ The license of Liberation was read in `LICENSE` of its release archive 2.1.5, an
 | `LiberationSans-Bold.ttf` | `788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173` |
 | `LiberationSerif-Regular.ttf` | `058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74` |
 | `LiberationSerif-Bold.ttf` | `d754ba427cfe0bca54ae052384baa8f842da5bd6550ad4da024ac441e7a7d5ce` |
+
+Two small fonts serve only the tests of the CFF outlines (`src/tests/cff.zig`). fontTools 4.69.1 made each one as a subset, and the license of both is `src/tests/LICENSE-cff-fonts.txt` (SIL Open Font License 1.1). `cff-cid.otf` has 12 characters of the first face of `NotoSansCJK-Regular.ttc` (https://github.com/notofonts/noto-cjk). `cff-plain.otf` has 13 characters of `Inter-Regular.otf`, version 4.000 (https://github.com/rsms/inter). Both sources come from packages of Debian and Ubuntu, not from a release archive of the project:
+
+| Package | Path in the package | SHA-256 of the source |
+|---|---|---|
+| `fonts-noto-cjk_20230817+repack1-3_all.deb` | `usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc` | `b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a` |
+| `fonts-inter_4.0+ds-1_all.deb` | `usr/share/fonts/opentype/inter/Inter-Regular.otf` | `be6d709dcb730ddaf050cbdae6fe89bd56d5d14dc66885639bbf6f06bd03521b` |
+
+These commands make the subsets:
+
+```sh
+OPTS="--hinting --layout-features= --name-IDs=0,1,2,13,14 --name-languages=0x409 --notdef-outline --drop-tables+=GSUB,GPOS,GDEF,BASE,VORG,vhea,vmtx,DSIG,kern"
+pyftsubset NotoSansCJK-Regular.ttc --font-number=0 --text='Ag&你好永龍あカ한글。' $OPTS --output-file=cff-cid.otf
+pyftsubset Inter-Regular.otf --text='ABQRgaes&@%8é' $OPTS --output-file=cff-plain.otf
+```
+
+Then the family name (name 1 of `name`, and `FamilyName` and `FullName` of the Top DICT) and the font name of the CFF table change to `Ztk Test CJK` and `Ztk Test Plain`. The charstrings and the metrics of the glyphs are the output of the commands with no change.
+
+| File | SHA-256 |
+|---|---|
+| `cff-cid.otf` | `11e7052b2fe8fb57b065185a5ac5d917cc2282109a5b23ed037448e4edfab614` |
+| `cff-plain.otf` | `2cb047c38dab461b7332de787d47e46ce325244d8d82ac69f714d82a64f3cb3b` |
+
+The license of the Noto fonts was read in `ofl/notosanssymbols2/OFL.txt` of the repository of Google Fonts (https://github.com/google/fonts) at commit `ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9`, on 2026-12-22, and the file is `assets/fonts/LICENSE-NotoSymbols.txt`. It names no Reserved Font Name. `ztkSymbols-Regular.ttf` (167 KB, 1,246 code points) is a changed font: the glyphs of the blocks Arrows (U+2190 to U+21FF), Miscellaneous Technical (U+2300 to U+23FF), Geometric Shapes (U+25A0 to U+25FF), Miscellaneous Symbols (U+2600 to U+26FF), Dingbats (U+2700 to U+27BF), Supplemental Arrows-A and B (U+27F0 to U+27FF, U+2900 to U+297F), and Miscellaneous Symbols and Arrows (U+2B00 to U+2BFF), with no code point of Emoji_Presentation=Yes (`emoji-data.txt` of Unicode 18.0.0), from `NotoSansSymbols2-Regular.ttf`, then the ones it lacks from `NotoSansSymbols[wght].ttf` at weight 400, then from `NotoSansMath-Regular.ttf`, all of `ofl/` of Google Fonts at that commit. The glyphs have no hints and no layout tables, and the face has the name "ztk Symbols". `docs/dev/630/subset.py` makes it with fontTools 4.69.1: it checks the SHA-256 of each source and their units per em, and it gives the same bytes on each run. The authors are the Noto Project Authors.
+
+| File | SHA-256 |
+|---|---|
+| `NotoSansSymbols2-Regular.ttf` (source) | `7d5fb73b7ca67a6798101741f5d280a3d016a56a197afcd4199dbb57b4b82a21` |
+| `NotoSansSymbols[wght].ttf` (source) | `f7e7e04b4a24b6c78893d50cbfd2b2f6cae49617ab047bfef668d252adb128f7` |
+| `NotoSansMath-Regular.ttf` (source) | `3f495fe933c06786e4d5f6d86b8ee70b6753a68ee3b9d87528726de0f6e2c47d` |
+| `ztkSymbols-Regular.ttf` | `85ae63339e7c7d7813437ecac60aed8c69f63a896166273c9dc403aa09455f1d` |
 
 ## The firmware of the Raspberry Pi (downloaded, not shipped)
 
@@ -90,7 +124,7 @@ Each native target has the C library that they need. The WebAssembly build for t
 
 The license texts are in `licenses/`, unchanged from the packages: `libjpeg-turbo-LICENSE.md` and `libjpeg-turbo-README.ijg` (the IJG License), and `libwebp-COPYING` and `libwebp-PATENTS`. The licenses ask that a binary that has the code gives the notices in its documentation: a program of ztk, and each app of `ztk bundle`, has the code of both. The IJG License asks for the line "this software is based in part on the work of the Independent JPEG Group".
 
-The unit tests of `src/imagefile.zig` decode `src/base/codecs/testdata/red-blue.jpg`, which `sips` of macOS made from a PNG of ztk, and `test.webp`, a copy of `examples/test.webp` of libwebp 1.6.0 (BSD-3-Clause).
+The unit tests of `src/imagefile.zig` decode `src/base/codecs/testdata/red-blue.jpg`, which `sips` of macOS made from a PNG of ztk, `progressive.jpg`, a gray image that Pillow made, and `test.webp`, a copy of `examples/test.webp` of libwebp 1.6.0 (BSD-3-Clause).
 
 ## HEIC with -Dheif (pinned packages, opt-in)
 

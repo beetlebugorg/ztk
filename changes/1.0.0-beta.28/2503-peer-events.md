@@ -1,0 +1,1 @@
+- **`text` `<<Modified>>` and `<<UndoStack>>`** (ztk#2503): the newest peer gets the event first, as in Tk.

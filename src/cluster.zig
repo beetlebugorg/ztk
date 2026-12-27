@@ -15,7 +15,7 @@ const seg = ztcl.text;
 /// The index of a cluster command: a number, end, or end-N, as a
 /// character index of a string of `len` characters. Null for an empty
 /// index.
-fn indexOf(it: *ztcl.Interp, word: []const u8, len: usize) ztcl.Error!?i64 {
+pub fn indexOf(it: *ztcl.Interp, word: []const u8, len: usize) ztcl.Error!?i64 {
     if (word.len == 0) return null;
     const last: i64 = @as(i64, @intCast(len)) - 1;
     if (std.mem.eql(u8, word, "end")) return last;

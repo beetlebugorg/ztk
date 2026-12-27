@@ -26,17 +26,48 @@ ztk::class .go add big
 | `Button.primary` | A style class on a classic widget gives the same look as a `ttk` style: `ztk::class .b add primary` on a `button` looks the same as `-style Primary.TButton` on a `ttk::button`, because the rules of `Button` also match `TButton`. |
 | `A B`, `A > B` | A descendant and a child in the widget tree. |
 | `:hover`, `:active`, `:focus`, `:disabled`, `:checked`, `:read-only`, `:invalid`, `:indeterminate`, `:placeholder-shown`, `:scrolling` | The states of the widget. |
+| `:focus-visible` | The widget has the focus and shows it: the last input before the focus was a key, or the widget takes typed text. See [The focus ring](#the-focus-ring). |
 | `:default` | A button with `-default active`, of Tk or of ttk: the default button of a dialog. The themes draw it as `Button.primary`. |
+| `:scheme(dark)`, `:scheme(light)` | The color scheme that the window of the widget shows. `:root:scheme(dark) { --bg: #101418; }` sets a variable for the dark scheme with no `@media` block. |
 | `:state(user1)`, `:state(!hover)` | Any state flag of Tk, and its negation. |
 | `::indicator`, `::thumb`, `::trough`, `::slider`, `::tooltip`, `::placeholder` | A part of a widget. Each widget page names its parts. |
-| `--name` and `var(--name)` | Variables. They inherit down the tree. |
-| `@media (prefers-color-scheme: dark)` | The dark scheme. |
+| `--name` and `var(--name)` | Variables. They inherit down the tree. The variables of one declaration can have up to 65,536 tokens in all: a longer value is not valid, and gives a line in `ztk::style diagnostics`. |
+| `@media (prefers-color-scheme: dark)` | The dark scheme. It is the scheme of the window of the widget ([`ztk::style scheme PATH`](commands/style.md#a-window-with-a-scheme-of-its-own)). |
 | `@media (max-width: 600px)`, `(min-width: 601px)` | The width of the toplevel of the widget, in logical pixels. A resize of the window applies the rules again. Only `px` is a unit. |
+| `@media (max-height: 480px)`, `(min-height: 481px)` | The height of the toplevel of the widget, in the same way: a phone on its side, or a low window. |
+| `@container (min-width: 300px)`, `@container NAME (max-height: 200px)` | The size of a container around the widget ([Container queries](#container-queries)). |
 | `@media (pointer: coarse)`, `(pointer: fine)` | A touch screen (`tk touchscreen`), or a mouse. |
+| `@media … { @media … { } }` | Both conditions. Blocks can be 32 levels deep. A deeper block is left out, with a line in `ztk::style diagnostics`. |
 | `@media (prefers-contrast: more)`, `(prefers-contrast: no-preference)` | The setting of more contrast of the system: Increase contrast on macOS, Increase contrast (Darker colors) on iOS, High contrast on Linux (the key `contrast` of the settings portal), and a contrast theme on Windows. The macOS theme gives the text full strength and makes the strokes and separators stronger. On Windows the variables `--system-canvas`, `--system-canvas-text`, `--system-highlight`, `--system-highlight-text`, `--system-link-text`, `--system-gray-text`, `--system-button-face`, and `--system-button-text` hold the colors of the contrast theme, and the Fluent theme draws with them: the text, the strokes, the dividers, the focus ring, and the thumbs in the color of the text. |
 | `@media (prefers-reduced-transparency: reduce)`, `(… no-preference)` | The setting Reduce transparency of macOS and iOS, and Transparency effects off on Windows. |
 | `@media (prefers-reduced-motion: reduce)`, `(… no-preference)` | The setting of less motion of the system. It follows the system after `ztk::animate reduce` too, which changes only the animations. |
 | `@media (-ztk-scrollbars: always)`, `(-ztk-scrollbars: overlay)` | The scroll bars of the system always show, or show only while a view scrolls. On macOS it follows the setting "Show scroll bars" (`NSScroller.preferredScrollerStyle`), and it changes at once when the setting changes or a mouse comes or goes. The other systems give `overlay`. |
+
+## Container queries
+
+`@media` asks about the window. `@container` asks about the nearest container around the widget, so one card or one panel can change its look at its own width in each place of the window.
+
+```tcl
+ztk::style add {
+    Frame.card { container-type: inline-size; }
+    Frame.card > Frame { display: flex; flex-direction: column; }
+    @container (min-width: 320px) {
+        Frame.card > Frame { flex-direction: row; }
+    }
+}
+```
+
+| Property | Values |
+|---|---|
+| `container-type` | `normal` (no container), `inline-size` (a query of the width), or `size` (a query of the width and of the height) |
+| `container-name` | `none`, or one or more names |
+| `container` | `NAME / TYPE`, such as `card / inline-size` |
+
+- The condition is `(min-width: N)`, `(max-width: N)`, `(min-height: N)`, `(max-height: N)`, or several of them with `and`. N is in `px`. `@container card (min-width: 320px)` asks the nearest container with the name `card`, and `@container card` alone asks if there is one. `not`, `or`, a list with commas, and `style()` give a diagnostic.
+- The size is the content box of the container: its size less its border and its padding. A rule never applies to the container itself, only to the widgets and the parts below it. The search ends at the toplevel.
+- The content of a container does not give it a width, and with `size` no height. Its requested size is `-width` and `-height`, or the size of an empty frame, so the container needs a size from its layout, such as `-fill x` or `flex: 1`. This rule of CSS keeps a query from a change of the size that it asks about.
+- A layout around the container can still make a loop, such as a column that wraps by the height of the container. ztk stops after 8 passes in one update and keeps the last layout.
+- A resize applies the rules again only when the size of a container crosses a limit. With no `@container` rule, the layout does no work for containers.
 
 ## Fonts of the app
 
@@ -57,11 +88,13 @@ The rule reads the first url of `src` that loads: a TrueType or OpenType file, o
 
 ## Properties
 
-`color`, `background` (a color or a `linear-gradient` of up to 8 colors, with stop positions in percent; a position in another unit counts as no position, and gives a diagnostic), `border`, `border-radius`, `corner-shape` (`round`; `squircle`: a superellipse of degree 4 in place of the arc, with the same radius, and a pill or a circle stays round; `step ?LENGTH?`: stairs of LENGTH logical pixels, 2 by default, on the arc of the radius. Ember sets `squircle` on each widget. A step is a whole count of device pixels, and each radius becomes a whole count of steps, so each pixel of a corner is full or empty), `border-style` (`solid`, `dashed`, `dotted`, `double`, `none`, `hidden`, `inset`, `outset`, `groove`, `ridge`, and the Tk names `raised` and `sunken`; a box with round corners draws `dashed`, `dotted`, and `double` solid), `padding`, `font-family`, `font-size`, `font-weight` (a number from 100 to 900, `normal`, or `bold`), `font-style` (`normal`, `italic`, or `oblique`), `font-variant-numeric`, `width-hold`, and `layout-animation` (see below), `opacity`, `box-shadow` (with `inset`: the shadow falls inward from the inside edge and follows the round corners), `outline`, `corner-flare` (a ztk property, `R ?OFFSET?`: the bottom corners flare outward with a concave curve of radius R into the surface below, as a folder tab joins its page; the ring of a spread `box-shadow` and the side border follow the same curve), `min-width`, `min-height`, `translate` (`none`, `X`, or `X Y` in lengths), `scale` (`none`, `S`, or `SX SY`, numbers or percents), `rotate` (`none` or an angle in `deg`, `rad`, `grad`, or `turn`), `transform` (`none` or a list of `translate()`, `translateX()`, `translateY()`, `scale()`, `scaleX()`, `scaleY()`, `rotate()`, `skew()`, `skewX()`, `skewY()`, and `matrix()`), and `transform-origin` (the center by default; keywords, lengths, and percents). These five move the paint of the widget and its children, in the order of CSS: the translate, then about the origin the rotate, the scale, and the functions of `transform`. The layout, `winfo`, and the hit tests keep the place and the box of the geometry manager. A percentage in a translate, and the 3D functions, are not supported (see [Animation](animation.md)), `caret-color`, `cursor`, `text-align`, `text-overflow` (`clip`, the default, or `ellipsis`: a line of the text of a label, a button, a menu entry, a tab, or a cell that is wider than its box ends with an ellipsis in the box, at a character), `text-decoration` (`none`, `underline`, `line-through`, or both: a line under the text of a label, a button, a menu entry, a tab, or a cell, or through it, in the color of the text; a Tk font with `underline` or `overstrike` draws the same lines; it does not inherit), `backdrop`, `backdrop-filter` (see below), `letter-spacing` (`normal` or a length: the space after each character; it inherits), `line-height` (`normal`, a number that is a factor of the font size, a length, or a percent of the font size: the height of each line of a text, with the rest of the height half above and half below the glyphs; it inherits, and a number stays a factor in a child with another font size), `transition`, and `animation`. `display: flex`, `display: grid`, and their properties lay out the children of a container, and `overflow` scrolls them ([Flex layout](flex.md)). `display: none` hides a widget under each geometry manager: `pack`, `grid`, `place`, and a flex or grid container. The widget is not mapped and gets no space, and it shows again when the rule no longer matches. Lengths in percent are supported in `font-size`, `border-radius`, `opacity`, `letter-spacing`, `line-height`, and the sizes, the margins, and the gaps of the flex and the grid layout. `ztk::style diagnostics` names each value that ztk does not support, and each value that has an effect only on an item of a flex or grid container when it matches a widget that is not one: a length in percent of a size or a margin, and a property of an item such as `flex-grow`, `order`, or `grid-column`.
+`color`, `background` (a color or a `linear-gradient` of up to 8 colors, with stop positions in percent; a position in another unit counts as no position, and gives a diagnostic), `border`, `border-radius`, `corner-shape` (`round`; `squircle`: a superellipse of degree 4 in place of the arc, with the same radius, and a pill or a circle stays round; `step ?LENGTH?`: stairs of LENGTH logical pixels, 2 by default, on the arc of the radius. Ember sets `squircle` on each widget. A step is a whole count of device pixels, and each radius becomes a whole count of steps, so each pixel of a corner is full or empty), `border-style` (`solid`, `dashed`, `dotted`, `double`, `none`, `hidden`, `inset`, `outset`, `groove`, `ridge`, and the Tk names `raised` and `sunken`; a box with round corners draws `dashed`, `dotted`, and `double` solid), `padding`, `font-family`, `font-size`, `font-weight` (a number from 100 to 900, `normal`, or `bold`), `font-style` (`normal`, `italic`, or `oblique`), `font-variant-numeric`, `width-hold`, and `layout-animation` (see below), `opacity`, `box-shadow` (with `inset`: the shadow falls inward from the inside edge and follows the round corners), `outline`, `corner-flare` (a ztk property, `R ?OFFSET?`: the bottom corners flare outward with a concave curve of radius R into the surface below, as a folder tab joins its page; the ring of a spread `box-shadow` and the side border follow the same curve), `min-width`, `min-height`, `translate` (`none`, `X`, or `X Y` in lengths), `scale` (`none`, `S`, or `SX SY`, numbers or percents), `rotate` (`none` or an angle in `deg`, `rad`, `grad`, or `turn`), `transform` (`none` or a list of `translate()`, `translateX()`, `translateY()`, `scale()`, `scaleX()`, `scaleY()`, `rotate()`, `skew()`, `skewX()`, `skewY()`, and `matrix()`), and `transform-origin` (the center by default; keywords, lengths, and percents). These five move the paint of the widget and its children, in the order of CSS: the translate, then about the origin the rotate, the scale, and the functions of `transform`. The layout, `winfo`, and the hit tests keep the place and the box of the geometry manager. A percentage in a translate, and the 3D functions, are not supported (see [Animation](animation.md)), `caret-color`, `cursor`, `text-align`, `text-overflow` (`clip`, the default, or `ellipsis`: a line of the text of a label, a button, a menu entry, a tab, or a cell that is wider than its box ends with an ellipsis in the box, at a character), `text-decoration` (`none`, `underline`, `line-through`, or both: a line under the text of a label, a button, a menu entry, a tab, or a cell, or through it, in the color of the text; a Tk font with `underline` or `overstrike` draws the same lines; it does not inherit), `backdrop`, `backdrop-filter` (see below), `letter-spacing` (`normal`, a length, or a percent of the font size: the space after each character; it inherits), `line-height` (`normal`, a number that is a factor of the font size, a length, or a percent of the font size: the height of each line of a text, with the rest of the height half above and half below the glyphs; it inherits, and a number stays a factor in a child with another font size), `transition`, `aspect-ratio` ([The ratio of an item](flex.md#the-ratio-of-an-item)), and `animation`. `display: flex`, `display: grid`, and their properties lay out the children of a container, and `overflow` scrolls them ([Flex layout](flex.md)). `display: none` hides a widget under each geometry manager: `pack`, `grid`, `place`, and a flex or grid container. The widget is not mapped and gets no space, and it shows again when the rule no longer matches. Lengths in percent are supported in `font-size`, `border-radius`, `opacity`, `letter-spacing`, `line-height`, and the sizes, the margins, and the gaps of the flex and the grid layout. `ztk::style diagnostics` names each value that ztk does not support, and each value that has an effect only on an item of a flex or grid container when it matches a widget that is not one: a length in percent of a size or a margin, and a property of an item such as `flex-grow`, `order`, or `grid-column`.
 
 `font-variant-numeric` sets the width of the digits 0 to 9. With `tabular-nums`, each digit has the width of the widest digit, so a number of one length has one width and the text after it does not move. `proportional-nums` (or `normal`) keeps the width of each digit of the font. `auto`, the default, gives tabular digits to text that changes: the text of a `-textvariable`, a `-text` that the script changes after the widget shows, and the value of a progress bar, a spinbox, or a scale. A count, a timer, or a percentage needs no code in the app to keep its width. ztk gives each digit the width of the widest digit of the face and centers it in that width, so a font with no `tnum` feature gets tabular digits too. The property inherits.
 
 `width-hold` keeps a width that changes back and forth. When the text of a widget changes (by the same rule as `auto` above) and its width shrinks less than 1 second after the last change of its width, the geometry managers (`pack`, `grid`, `place`, flex, and a notebook) keep the wider width. The width shrinks 1 second after the changes stop. So a number that goes 9, 10, 9 does not move the widgets next to it back and forth. A wider width shows at once. `winfo reqwidth` gives the measured width, as in Tk. `width-hold: none` turns the hold off, and `auto`, the default, turns it on. The property does not inherit.
+
+`@starting-style { ... }` gives a new widget the style from which it starts. The rules in the block count only for the first frame of a widget, and its `transition` then moves it to its true style: `Label { transition: opacity 150ms } @starting-style { Label { opacity: 0 } }` fades each new label in. When an app opens, each widget is new, so a rule for a whole class such as `Label` also fades the first window in: a class of its own for the rows that come later, such as `.row`, is the better choice. A widget with no `transition` has its true style at once, and so has each widget with less motion (`ztk::animate reduce`). The block takes no condition; it can stand inside `@media`. A widget that the program hid and shows again, after `grid remove`, `pack forget`, or another tab of a notebook, and with each widget in it, starts from the block once more. A window in a `text` or a `canvas` that scrolls out of the view and in again does not, and neither does a window that comes back from an icon. A widget that goes away has no transition yet.
 
 `layout-animation` moves a widget to its new place. When `pack`, `grid`, `place`, flex, or a notebook moves a widget that the last frame painted, the widget and its children go from the old place to the new place over 120 ms with an ease-out curve. `winfo` and the clicks see the new place at once. A new widget, a change of size, and a resize of the window by the user take effect at once. `ZTK_NO_ANIMATION=1` and the setting of the system for less motion (`ztk::animate reduce`) turn the moves off. `layout-animation: none` turns them off for a widget, and `auto`, the default, turns them on. The property does not inherit.
 
@@ -84,6 +117,8 @@ The border, the corners (`border-radius`), and the children of the widget draw o
 
 The modern theme sets the variables `--bg`, `--fg`, `--muted`, `--accent`, `--accent-fg`, `--accent-hover`, `--border`, `--field-bg`, `--radius`, and `--shadow`. Set them on `:root` to change the colors of each widget at once.
 
+[`ztk::style get`](commands/style.md#the-value-of-a-property) gives a script the value of a property or a variable for a widget, so a canvas can draw with the colors of the stylesheet: `ztk::style get .chart --accent`.
+
 ## The order of the rules
 
 From the lowest to the highest:
@@ -97,6 +132,32 @@ Inside one level, the specificity and then the order decide, as in CSS.
 
 A `-background` of the script with no text color of the script keeps text that can be read on it. When the `color` comes from the theme (level 1) and has less than 4.5 to 1 on that fill, ztk draws the text black or white, whichever has more contrast: 3 to 1 for a disabled widget, and 4.5 to 1 for the placeholder of an entry. A `color` of levels 2 to 4, or an `-foreground`, stays as it is ([Differences from Tk](differences.md)).
 
+## The focus ring
+
+`:focus` matches the widget with the focus. `:focus-visible` matches it only while it shows the focus, as in a browser:
+
+| The last input | `:focus-visible` |
+|---|---|
+| A key: Tab, an arrow in a group, a mnemonic, or a key after a click | It matches. |
+| A button of the mouse, or a tap | It does not match. |
+| None yet | It matches. On a touch screen it does not. |
+
+- `focus .w` of a script follows the last input. A dialog that a click opens shows no ring on its first button, and one that a key opens shows it.
+- A modifier key alone and a shortcut such as Control-S do not show the ring where the focus is.
+- An entry, a spinbox, a combobox, a text, and a terminal always match. A readonly combobox is a button, so it follows the last input.
+- `ttk` has the one state `focus` for both. A script that sets it on a widget with no focus (`.b state focus`) shows the ring.
+
+A ring that fades has its place and its size at rest, and only its color changes. With `outline` only in the rule `:focus-visible`, the transition also moves its width:
+
+```css
+Button { outline: 2px solid transparent; outline-offset: 1px; transition: outline-color 120ms ease; }
+Button:focus-visible { outline-color: #588af5; }
+```
+
+A negative `outline-offset` puts the ring inside the box, so a field shows its focus and keeps its size: `Entry { outline: 2px solid transparent; outline-offset: -2px; }`.
+
+The themes `classic`, `default`, `clam`, and `alt` show each focus, as Tk does.
+
 ## Themes
 
 ```tcl
@@ -105,6 +166,7 @@ ttk::style theme use classic  ;# the same for the ttk names
 ztk::style themes             ;# ember modern classic pixel mono phosphor blueprint deck
 ztk::style scheme             ;# light or dark
 ztk::style scheme dark        ;# set it; system follows the system again
+ztk::style scheme . light     ;# the scheme of one window and the windows below it
 ztk::style system             ;# scheme light contrast more transparency no-preference ...
 ```
 
@@ -197,7 +259,7 @@ The classic widgets take their space from the same scale, and `cget` gives the v
 |---|---|---|---|---|
 | `button` | `Button { padding: var(--space-2) var(--space-4) }` | 12 | 4 | 2, the focus ring |
 | `label` | no padding | 0 | 0 | 0 |
-| `entry` | `Entry { padding: var(--space-2) var(--space-3) }` | | | 2, the focus ring |
+| `entry` | `Entry { padding: var(--space-2) var(--space-3) }` | | | 2, the focus line inside the border |
 | `checkbutton`, `radiobutton` | `Checkbutton { padding: var(--space-1) }` | 2 | 2 | 2, the focus ring |
 | `labelframe` | `Labelframe { padding: var(--space-3) var(--space-4) }` | 12 | 8 | 0 |
 

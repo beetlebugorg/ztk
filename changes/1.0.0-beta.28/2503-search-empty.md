@@ -1,0 +1,1 @@
+- **`text` `search -all -regexp`** (ztk#2503): an empty match at the start of a line counts, also when the match before ends there, as in Tk.

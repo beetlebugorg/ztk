@@ -1,0 +1,1 @@
+- **`text` `<<WidgetViewSync>>`** (ztk#2503): `update` returns when a binding of the event inserts text, and a loop of `update` until `pendingsync` is 0 ends, also after an insert of thousands of lines. Neither ended.

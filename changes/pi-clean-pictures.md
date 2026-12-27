@@ -1,0 +1,1 @@
+- **Pictures cost less on a Raspberry Pi with no operating system.** Before each picture, the program wrote the whole image page of 4 MB from the cache to the memory. It writes only the pixels of the picture now.

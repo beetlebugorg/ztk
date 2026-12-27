@@ -1,0 +1,1 @@
+- **`text` `<<UndoStack>>`** (ztk#2503): a change of `-undo` sends no event, as in Tk.

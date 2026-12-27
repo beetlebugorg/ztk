@@ -193,6 +193,48 @@ test "css: width and pointer media" {
     try t.expectEqual(@as(usize, 2), s.diagnostics.len);
 }
 
+test "css: height media (#835)" {
+    var s = try parse.parse(t.allocator,
+        \\@media (min-height: 300px) and (max-height: 480px) and (min-width: 0) { Label { color: red } }
+        \\@media (max-height: 10em) { Label { color: blue } }
+        \\@media (min-height: 50%) { Label { color: blue } }
+    );
+    defer s.deinit();
+    try t.expectEqual(@as(usize, 1), s.rules.len);
+    try t.expectEqual(@as(?f32, 300), s.rules[0].media.min_height);
+    try t.expectEqual(@as(?f32, 480), s.rules[0].media.max_height);
+    try t.expectEqual(@as(?f32, 0), s.rules[0].media.min_width);
+    try t.expectEqual(@as(usize, 2), s.diagnostics.len);
+}
+
+test "css: container queries (#835)" {
+    var s = try parse.parse(t.allocator,
+        \\@container (min-width: 300px) { Label { color: red } }
+        \\@container side (max-width: 200px) and (min-height: 0) { Label { color: red } @container (max-height: 9px) { Label { color: blue } } }
+        \\Label { color: green }
+        \\@media (min-width: 5px) { @container side { Label { color: red } } }
+        \\@container (min-width: 3em) { Label { color: red } }
+        \\@container not (min-width: 3px) { Label { color: red } }
+        \\@container (min-width: 3px) or (min-height: 3px) { Label { color: red } }
+        \\@container style(--x: 1) { Label { color: red } }
+        \\@container { Label { color: red } }
+    );
+    defer s.deinit();
+    try t.expectEqual(@as(usize, 5), s.rules.len);
+    try t.expectEqual(@as(?f32, 300), s.rules[0].containers[0].min_width);
+    try t.expect(s.rules[0].containers[0].name == null);
+    try t.expectEqualStrings("side", s.rules[1].containers[0].name.?);
+    try t.expectEqual(@as(?f32, 0), s.rules[1].containers[0].min_height);
+    // A rule in two blocks has the two conditions.
+    try t.expectEqual(@as(usize, 2), s.rules[2].containers.len);
+    try t.expectEqual(@as(?f32, 9), s.rules[2].containers[1].max_height);
+    try t.expectEqual(@as(usize, 0), s.rules[3].containers.len);
+    try t.expectEqual(@as(?f32, 5), s.rules[4].media.min_width);
+    try t.expectEqualStrings("side", s.rules[4].containers[0].name.?);
+    try t.expectEqual(@as(usize, 5), s.diagnostics.len);
+    for (s.diagnostics) |d| try t.expectEqualStrings("unsupported container condition", d.message);
+}
+
 test "css: an at-rule is dropped" {
     var s = try parse.parse(t.allocator, "@import \"x.css\"; Label { color: red }");
     defer s.deinit();
@@ -331,10 +373,12 @@ test "css: unsupported values give a diagnostic and keep the declaration" {
 
 test "css: supported values give no diagnostic" {
     const rows = [_][]const u8{
-        "display: flex",      "display: block",      "display: none",   "width: 50px",     "width: auto",             "width: 2em",       "max-width: none",
-        "font-size: 120%",    "border-radius: 50%",  "opacity: 50%",    "width: var(--w)", "width: inherit",          "margin: 0 auto",   "row-gap: normal",
-        "padding: calc(4px)", "min-height: initial", "display: grid",   "width: 50%",      "height: 10%",             "max-width: 80%",   "min-width: 50%",
-        "margin-left: 5%",    "gap: 5%",             "flex-basis: 30%", "overflow: auto",  "overflow: hidden scroll", "overflow-y: clip", "grid-template-columns: repeat(2, 1fr) 30% 20px auto",
+        "display: flex",                 "display: block",      "display: none",         "width: 50px",          "width: auto",                 "width: 2em",           "max-width: none",
+        "font-size: 120%",               "border-radius: 50%",  "opacity: 50%",          "width: var(--w)",      "width: inherit",              "margin: 0 auto",       "row-gap: normal",
+        "padding: calc(4px)",            "min-height: initial", "display: grid",         "width: 50%",           "height: 10%",                 "max-width: 80%",       "min-width: 50%",
+        "margin-left: 5%",               "gap: 5%",             "flex-basis: 30%",       "overflow: auto",       "overflow: hidden scroll",     "overflow-y: clip",     "grid-template-columns: repeat(2, 1fr) 30% 20px auto",
+        "aspect-ratio: 16 / 9",          "aspect-ratio: auto",  "aspect-ratio: inherit", "container-type: size", "container-type: inline-size", "container-name: none", "container-name: a b",
+        "container: card / inline-size", "container: none",
     };
     for (rows) |r| {
         const src = try std.fmt.allocPrint(t.allocator, "Frame {{ {s} }}", .{r});
@@ -373,4 +417,25 @@ test "css: gradient stops give a diagnostic" {
         if (want == 1) try t.expect(std.mem.indexOf(u8, s.diagnostics[0].message, r[1]) != null);
         try t.expectEqual(@as(usize, 1), s.rules[0].decls.len);
     }
+}
+
+test "css: @media blocks past the depth limit give a diagnostic" {
+    const open = "@media (pointer: fine) { ";
+    var src: std.ArrayListUnmanaged(u8) = .empty;
+    defer src.deinit(t.allocator);
+    for (0..40_032) |i| {
+        if (i == 32) try src.appendSlice(t.allocator, "A { color: red } ");
+        try src.appendSlice(t.allocator, open);
+    }
+    try src.appendSlice(t.allocator, "B { color: red } ");
+    for (0..40_032) |_| try src.appendSlice(t.allocator, "} ");
+    try src.appendSlice(t.allocator, "C { color: red }");
+    var s = try parse.parse(t.allocator, src.items);
+    defer s.deinit();
+    try t.expectEqual(@as(usize, 2), s.rules.len);
+    try t.expectEqualStrings("A", s.rules[0].selectors[0].compounds[0].type_name.?);
+    try t.expectEqualStrings("C", s.rules[1].selectors[0].compounds[0].type_name.?);
+    try t.expectEqual(@as(?bool, null), s.rules[1].media.coarse);
+    try t.expectEqual(@as(usize, 1), s.diagnostics.len);
+    try t.expectEqualStrings("@media blocks are nested more than 32 levels deep", s.diagnostics[0].message);
 }

@@ -11,6 +11,7 @@ const ztcl = @import("ztcl");
 const geom = @import("base/geom.zig");
 const plat = @import("platform/platform.zig");
 const options = @import("options.zig");
+const kinds = @import("kinds.zig");
 const app_mod = @import("app.zig");
 const App = app_mod.App;
 const Value = ztcl.Value;
@@ -64,8 +65,8 @@ pub const State = struct {
     last_req: geom.Size = .{},
     /// The size of -width and -height at the last window size check.
     last_opt: geom.Size = .{},
-    /// The width signature of the style set at the last layout
-    /// (`StyleSet.widthSignature`): a change restyles the window.
+    /// The size signature of the style set at the last layout
+    /// (`StyleSet.sizeSignature`): a change restyles the window.
     media_sig: ?u64 = null,
     /// On a phone: the backend heard that the background of the window
     /// is dark, for the icons of the system bars over it.
@@ -177,8 +178,8 @@ fn findName(list: []const []const u8, text: []const u8) ?[]const u8 {
     return found;
 }
 
-fn sizeText(a: std.mem.Allocator, w: i32, h: i32) ![]const u8 {
-    return std.fmt.allocPrint(a, "{d} {d}", .{ w, h });
+fn pairOf(a: std.mem.Allocator, x: i64, y: i64) !Value {
+    return ztcl.value.newList(a, &.{ .{ .int = x }, .{ .int = y } });
 }
 
 /// Reads `WxH`, `WxH+X+Y`, or `WxH-X-Y`. The position is ignored.
@@ -260,7 +261,8 @@ fn gridValue(app: *App, it: *ztcl.Interp, top: *Widget) ztcl.Error!Value {
     const st = app.wmOf(top);
     const held = try heldGrid(app, it, top);
     if ((try it.str(held)).len > 0) return if (st.grid_hidden) Value.empty else held;
-    return .{ .str = try it.alloc().dupe(u8, st.prop("grid")) };
+    const t = try it.alloc().dupe(u8, st.prop("grid"));
+    return if (t.len == 0) Value.empty else options.numberList(it, .pixels, t);
 }
 
 /// The grid of a toplevel: the base counts and the increments
@@ -292,8 +294,31 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     };
     if (argv.len < 3) return it.wrongArgs("wm option window ?arg ...?");
     const path = try it.str(argv[2]);
-    const w = app.find(path) orelse return options.badWindow(it, path);
+    const w = app.find(path) orelse blk: {
+        // In a <Destroy> binding, a toplevel still answers and takes a
+        // title, as in Tk. The other changes need a living window.
+        const asks = argv.len == 3 and !for ([_][]const u8{ "deiconify", "forget", "iconify", "manage", "withdraw" }) |n| {
+            if (eq(name, n)) break true;
+        } else false;
+        if (asks or eq(name, "title")) if (app.lookup(path)) |x| break :blk x;
+        return options.badWindow(it, path);
+    };
     return wmOn(w, name, argv[3..]);
+}
+
+/// `::ztk::priv::appname NAME`: the name of the app after `tk appname`. It
+/// is the title of the main window until the program sets one.
+pub fn cmdAppName(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 2) return it.wrongArgs("::ztk::priv::appname name");
+    const app = App.of(it);
+    const copy = try app.gpa.dupe(u8, try it.str(argv[1]));
+    app.gpa.free(app.app_name);
+    app.app_name = copy;
+    const w = app.root orelse return Value.empty;
+    if (app.wmOf(w).title_set) return Value.empty;
+    if (app.winOf(w)) |win| app.platform.setTitle(win, copy);
+    w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+    return Value.empty;
 }
 
 /// `wm NAME W ARGS...` with the full name of the subcommand: the core of
@@ -338,7 +363,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         app.gpa.free(st.title);
         st.title = copy;
         st.title_set = true;
-        if (app.winOf(w)) |win| app.platform.vtable.setTitle(app.platform.ptr, win, copy);
+        if (app.winOf(w)) |win| app.platform.setTitle(win, copy);
         // A drawn title bar shows the title.
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
@@ -431,9 +456,9 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         const cur = if (is_min) &st.minsize else &st.maxsize;
         if (args.len == 0 and !is_min and !st.maxsize_set) {
             const s = @import("cmds.zig").screenSize(app);
-            return .{ .str = try sizeText(a, s.w, s.h) };
+            return pairOf(a, s.w, s.h);
         }
-        if (args.len == 0) return .{ .str = try sizeText(a, cur.w, cur.h) };
+        if (args.len == 0) return pairOf(a, cur.w, cur.h);
         if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm {s} window ?width height?\"", .{name});
         // Tk 9 reads a screen distance, and names it in the message.
         const what = if (it.tcl9()) "screen distance" else "integer";
@@ -446,7 +471,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "resizable")) {
-        if (args.len == 0) return .{ .str = try std.fmt.allocPrint(a, "{d} {d}", .{ @intFromBool(st.resizable[0]), @intFromBool(st.resizable[1]) }) };
+        if (args.len == 0) return pairOf(a, @intFromBool(st.resizable[0]), @intFromBool(st.resizable[1]));
         if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm resizable window ?width height?\"", .{});
         for (args, 0..) |v, i| {
             const t = try it.str(v);
@@ -669,7 +694,12 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return ztcl.value.newList(a, keep.items);
     }
     if (eq(name, "colormapwindows")) st.colormaps_set = true;
-    if (args.len == 0) return .{ .str = try a.dupe(u8, st.prop(key)) };
+    if (args.len == 0) {
+        const t = try a.dupe(u8, st.prop(key));
+        // Tk gives a list of integers here (ztk#2515).
+        if (t.len > 0 and (eq(name, "aspect") or eq(name, "iconposition"))) return options.numberList(it, .pixels, t);
+        return .{ .str = t };
+    }
     // Empty values take the value away, as in Tk.
     if (eq(name, "aspect") or eq(name, "iconposition")) {
         var empty = true;
@@ -1009,6 +1039,13 @@ fn attrValue(st: *const State, at: Attr) []const u8 {
     return if (v.len > 0) v else at.default;
 }
 
+/// The value of an attribute as Tk gives it: an int for 0 and 1, a
+/// double for -alpha, and else text (ztk#2515).
+fn attrNumber(it: *ztcl.Interp, stored: []const u8) ztcl.Error!Value {
+    const text = try it.alloc().dupe(u8, stored);
+    return kinds.intOf(text) orelse try kinds.doubleOf(it, text) orelse .{ .str = text };
+}
+
 /// `wm attributes window ?option? ?value option value ...?`: the
 /// attributes of Tk for the windowing system (`tkAttrs`) and of ztk,
 /// stored for the window. -alpha is from 0 to 1, and -transparentcolor
@@ -1026,14 +1063,14 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
         var out = try a.alloc(Value, set.len * 2);
         for (set, 0..) |at, i| {
             out[2 * i] = .{ .str = at.name };
-            out[2 * i + 1] = .{ .str = try a.dupe(u8, attrValue(st, at)) };
+            out[2 * i + 1] = try attrNumber(it, attrValue(st, at));
         }
         return ztcl.value.wrapList(a, out);
     }
     if (args.len == 1) {
         const k = try it.str(args[0]);
         const at = findAttr(app, k) orelse return badAttr(app, k);
-        return .{ .str = try a.dupe(u8, attrValue(st, at)) };
+        return attrNumber(it, attrValue(st, at));
     }
     if (args.len % 2 != 0) {
         if (isWin32(app) and it.tcl9()) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm attributes window ?-alpha ?double?? ?-appearance ?light|dark?? ?-transparentcolor ?color?? ?-disabled ?bool?? ?-fullscreen ?bool?? ?-toolwindow ?bool?? ?-topmost ?bool??\"", .{});
@@ -1236,6 +1273,7 @@ fn geometryPlace(app: *App, w: *Widget) geom.Point {
 pub fn placeWindow(app: *App, w: *Widget) void {
     const st = app.wmOf(w);
     const win = app.winOf(w) orelse return;
+    if (win.guest != null) return;
     if (!st.corner[0] and !st.corner[1]) {
         app.platform.moveWindow(win, st.pos);
         return;
@@ -1312,8 +1350,41 @@ fn isWin32(app: *App) bool {
 }
 
 pub fn windowingOf(app: *App) []const u8 {
-    const v = (app.it.getVarQuiet("::ztk::priv::windowingsystem") catch null) orelse return windowingSystem();
-    return app.it.str(v) catch windowingSystem();
+    if (app.ws_flag.on) {
+        // Written or unset since the last answer: read it again, and set
+        // the flag again (an unset can end its trace).
+        app.windowing = null;
+        app.ws_flag.on = false;
+        ztcl.trace.removeFlag(app.it, ws_var, &app.ws_flag);
+        ztcl.trace.addFlag(app.it, ws_var, &app.ws_flag) catch {};
+    }
+    if (app.windowing) |w| switch (w) {
+        .x11 => return "x11",
+        .win32 => return "win32",
+        .aqua => return "aqua",
+        .other => {},
+    };
+    const v = app.it.getVarQuiet(ws_var) catch null;
+    const s = if (v) |x| (app.it.str(x) catch windowingSystem()) else windowingSystem();
+    app.windowing = if (eq(s, "x11")) .x11 else if (eq(s, "win32")) .win32 else if (eq(s, "aqua")) .aqua else .other;
+    return s;
+}
+
+const ws_var = "::ztk::priv::windowingsystem";
+
+/// Sets the flag of a write or an unset of ::ztk::priv::windowingsystem,
+/// so windowingOf keeps its answer until then. A flag runs no script, so
+/// the interp still compacts.
+pub fn watchWindowing(app: *App) ztcl.Error!void {
+    try ztcl.trace.addFlag(app.it, ws_var, &app.ws_flag);
+}
+
+/// Takes the flag off, and forgets the answer: no write is seen until
+/// watchWindowing.
+pub fn unwatchWindowing(app: *App) void {
+    ztcl.trace.removeFlag(app.it, ws_var, &app.ws_flag);
+    app.windowing = null;
+    app.ws_flag.on = false;
 }
 
 /// The operating system of the build for `ztk::platform os`: linux,

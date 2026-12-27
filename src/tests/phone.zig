@@ -1,6 +1,8 @@
 //! Tests of the commands of ztk for a phone: the events of each finger
 //! (<<TouchBegan>>, <<TouchMoved>>, <<TouchEnded>>), `tk touchscreen`,
-//! `tk appdata`, and `wm attributes -orientation` and `-zoom`.
+//! `tk appdata`, and `wm attributes -orientation` and `-zoom`, with the
+//! zoom host of the web build and the pixels that a window keeps at each
+//! zoom.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -55,6 +57,60 @@ test "phone: wm attributes -zoom divides the logical size of the window by the f
     try t.expectEqualStrings("2 400 200", try h.eval("list [wm attributes . -zoom] [winfo width .] [winfo height .]"));
     try t.expectEqualStrings("bad zoom \"9\": must be from 0.25 to 8", try h.evalError("wm attributes . -zoom 9"));
     try t.expectEqualStrings("expected floating-point number but got \"big\"", try h.evalError("wm attributes . -zoom big"));
+}
+
+/// The factor that `zoomHost` got.
+var host_zoom: f32 = 0;
+
+/// A zoom host that keeps the window at its size and doubles its scale,
+/// as no rule of the backend does.
+fn zoomHost(w: *@import("../platform/platform.zig").Window, factor: f32) void {
+    host_zoom = factor;
+    w.scale = 2;
+}
+
+test "phone: the zoom host of the headless backend gets the zoom in place of the backend" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 300 -height 200; pack .f; update");
+    host_zoom = 0;
+    h.head.zoom_host = zoomHost;
+    _ = try h.eval("wm attributes . -zoom 2; update");
+    try t.expect(host_zoom == 2);
+    // The backend did not divide the size, and did not set the scale of its rule.
+    try t.expect(h.head.zoom == 1);
+    try t.expect(h.win.scale == 2);
+    try t.expectEqualStrings("2 300 200", try h.eval("list [wm attributes . -zoom] [winfo width .] [winfo height .]"));
+}
+
+test "phone: a frame has the pixels that its window keeps for the size of the toplevel" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // A page of 413 by 839 pixels and a zoom of 2: the size rounds up to
+    // 207 by 420, and that size times the scale is 414 by 840 pixels.
+    _ = try h.eval("wm geometry . 207x420; update");
+    h.head.setScale(h.win, 2);
+    try h.update();
+    try t.expectEqual(@as(u32, 414), h.app.lastScene().width);
+    try t.expectEqual(@as(u32, 840), h.app.lastScene().height);
+    // The window keeps 413 by 839 pixels: the frame is cut.
+    h.win.pixels = .{ .size = .{ .w = 207, .h = 420 }, .px = .{ 413, 839 } };
+    _ = try h.eval(". configure -background #123456; update");
+    try t.expectEqual(@as(u32, 413), h.app.lastScene().width);
+    try t.expectEqual(@as(u32, 839), h.app.lastScene().height);
+    // The window keeps 415 by 841 pixels: the frame has them, and the
+    // last pixel of each row and of each column shows the background.
+    h.win.pixels = .{ .size = .{ .w = 207, .h = 420 }, .px = .{ 415, 841 } };
+    _ = try h.eval(". configure -background #654321; update");
+    try t.expectEqual(@as(u32, 415), h.app.lastScene().width);
+    try t.expectEqual(@as(u32, 841), h.app.lastScene().height);
+    // The pixels are for one size: a toplevel of another size has its
+    // size times the scale.
+    _ = try h.eval("wm geometry . 100x50; update");
+    try t.expectEqual(@as(u32, 200), h.app.lastScene().width);
+    try t.expectEqual(@as(u32, 100), h.app.lastScene().height);
 }
 
 test "phone: tk touchscreen and tk appdata give what the backend has" {

@@ -101,11 +101,27 @@ pub const class: widget.Class = .{
     .traced_var = tracedVar,
     .measure = entry.measure,
     .paint = entry.class.paint,
+    .pan = entry.class.pan,
     .cursor = entry.buttonCursor,
+    .access = access,
     .subcommand = subcommand,
     .bad_option_list = "bbox, cget, configure, delete, get, icursor, identify, index, insert, invoke, scan, selection, set, validate, or xview",
     .drag_items = @import("../dragimage.zig").entry,
 };
+
+/// The text as an entry has it, and the number with the range of
+/// `-from` and `-to`. A spinbox with `-values` has no range.
+fn access(w: *Widget, a: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    try entry.access(w, a, d);
+    if (options.get(w, "-values").text.len > 0) return;
+    const from = std.fmt.parseFloat(f64, options.get(w, "-from").text) catch 0;
+    const to = std.fmt.parseFloat(f64, options.get(w, "-to").text) catch 0;
+    if (from < to) {
+        d.min = from;
+        d.max = to;
+    }
+    d.now = std.fmt.parseFloat(f64, std.mem.trim(u8, entry.dataOf(w).edit.text(), " ")) catch null;
+}
 
 fn tracedVar(w: *const Widget) []const u8 {
     return entry.dataOf(w).var_name;
@@ -281,6 +297,16 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     }
 }
 
+/// The arrow of the pointer. A `ttk::spinbox` sends `<<Increment>>` or
+/// `<<Decrement>>`, whose class binding steps the value, as in Tk, so a
+/// script can bind to them or stop the step with `break`.
+fn click(w: *Widget, elem: Elem) ztcl.Error!void {
+    if (!w.class.ttk) return invoke(w, elem);
+    if (w.state.disabled) return;
+    const it = w.app.it;
+    _ = try it.callWords(&.{ .{ .str = "event" }, .{ .str = "generate" }, .{ .str = try it.alloc().dupe(u8, w.path) }, .{ .str = if (elem == .buttonup) "<<Increment>>" else "<<Decrement>>" } });
+}
+
 /// `invoke`: steps the value up or down and runs `-command` with `%d` up or down.
 pub fn invoke(w: *Widget, elem: Elem) ztcl.Error!void {
     if (elem != .buttonup and elem != .buttondown) return;
@@ -315,7 +341,9 @@ pub fn invoke(w: *Widget, elem: Elem) ztcl.Error!void {
         }
         d.e_index = i;
         entry.valueChanged(w, try it.str(list[i]));
-    } else if (d.from != d.to) {
+    } else if (d.from != d.to or w.class.ttk) {
+        // A ttk::spinbox with no range steps to its one value, 0 with no
+        // `-from`, as in Tk.
         const incr = dbl(w, "-increment");
         var v: f64 = d.from;
         if (scanDouble(d.edit.text())) |x| {
@@ -335,7 +363,9 @@ pub fn invoke(w: *Widget, elem: Elem) ztcl.Error!void {
     if (w.life == .dead) return;
     const cmd = options.get(w, "-command");
     if (cmd.text.len > 0 and (w.class.ttk or cmd.held != null)) {
-        w.app.callbackWith(options.scriptOf(cmd), "");
+        // A ttk::spinbox has no `%` fields.
+        const script = if (w.class.ttk) options.scriptOf(cmd) else try entry.scriptOf(w, it.alloc(), cmd, if (up) "up" else "down", "", 0, .button);
+        w.app.callbackWith(script, "");
     } else if (cmd.text.len > 0) {
         const script = try entry.expand(w, it.alloc(), cmd.text, if (up) "up" else "down", "", 0, .button);
         w.app.callback(script);
@@ -505,7 +535,7 @@ fn repeatFire(ctx: ?*anyopaque) void {
     d.repeat = null;
     if (d.pressed == .none) return;
     if (!d.outside) {
-        invoke(w, d.pressed) catch |e| w.app.backgroundError(e);
+        click(w, d.pressed) catch |e| w.app.backgroundError(e);
         if (w.life == .dead) return;
         d.repeated += 1;
     }
@@ -542,7 +572,7 @@ pub fn pointer(w: *Widget, press: bool, drag: bool, release: bool, x: i32, y: i3
     cancelRepeat(w);
     const elem = d.pressed;
     d.pressed = .none;
-    if (d.repeated == 0) try invoke(w, elem);
+    if (d.repeated == 0) try click(w, elem);
     if (w.life == .dead) return true;
     d.sel_elem = .none;
     entry.changed(w);

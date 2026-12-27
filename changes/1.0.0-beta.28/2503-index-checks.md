@@ -1,0 +1,1 @@
+- **`text` `tag nextrange`, `tag prevrange`, and `delete`** (ztk#2503): a bad index gives no error with a tag that does not exist, or in a disabled text, as in Tk.

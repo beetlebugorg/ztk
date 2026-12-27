@@ -3,7 +3,7 @@ name: Main check
 # The check of main after each land: one build, and the fast checks of
 # the repo, the reference, and the page of the program. It is the minimal
 # CI of a push to main: one build and the docs check. The full set of
-# ci.yml runs each hour. When a check fails, the job comments on each
+# ci.yml runs each night. When a check fails, the job comments on each
 # issue that the message of the commit names. `tclsh tools/land.tcl`
 # runs these checks and more before each land, so a failure here is a
 # push outside that path, or two lands that pass alone and break
@@ -11,6 +11,9 @@ name: Main check
 on:
   push:
     branches: [main]
+  # The workflow Land starts it after its push: a push of the token of a
+  # job starts no workflow.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -55,6 +58,7 @@ jobs:
           step() { name=$1; shift; echo "::group::$name"; "$@"; rc=$?; echo "::endgroup::"; [ $rc -eq 0 ] || fails="$fails $name"; }
           z=zig-out/bin/ztk
           step repo tclsh tools/check-repo.tcl
+          step bloat sh -c "tclsh tools/bloat.tcl deps && tclsh tools/bloat.tcl libs $z && tclsh tools/bloat.tcl start debug $z"
           step cli-doc sh -c "sh tools/cli-doc.sh $z > /dev/null"
           step refcheck sh tools/ref-check.sh
           step commands $z --headless --allow file,channels,exec tools/check-commands.tcl $z

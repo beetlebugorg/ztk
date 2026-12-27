@@ -102,6 +102,9 @@ Button {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-2) var(--space-4);
+  /* The ring has its place and its size at rest, so only its color fades. */
+  outline: 2px solid transparent;
+  outline-offset: 1px;
   transition: all 120ms ease;
 }
 
@@ -115,9 +118,9 @@ Button:active {
   border-color: var(--accent);
 }
 
-Button:focus {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+/* The ring shows for a focus of the keyboard. A click shows none. */
+Button:focus-visible {
+  outline-color: var(--focus-ring);
 }
 
 Button:disabled {
@@ -150,12 +153,15 @@ Entry, Spinbox {
   padding: var(--space-2) var(--space-3);
   caret-color: var(--fg);
   cursor: text;
+  /* A field shows its focus on its border, inside its box: it keeps its
+     size for the pointer and for the keyboard. */
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
 
 Entry:focus, Spinbox:focus {
   border-color: var(--accent);
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 0px;
+  outline-color: var(--focus-ring);
 }
 
 Entry:disabled, Spinbox:disabled {
@@ -239,11 +245,12 @@ Checkbutton, Radiobutton {
   background-color: var(--bg);
   padding: var(--space-1);
   border-radius: var(--radius);
+  outline: 2px solid transparent;
+  outline-offset: 0px;
 }
 
-Checkbutton:focus, Radiobutton:focus {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 0px;
+Checkbutton:focus-visible, Radiobutton:focus-visible {
+  outline-color: var(--focus-ring);
 }
 
 Checkbutton:disabled, Radiobutton:disabled {
@@ -442,11 +449,12 @@ Scale {
   background-color: var(--bg);
   padding: 2px;
   border-radius: var(--radius);
+  outline: 2px solid transparent;
+  outline-offset: 0px;
 }
 
-Scale:focus {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 0px;
+Scale:focus-visible {
+  outline-color: var(--focus-ring);
 }
 
 Scale::trough {
@@ -547,6 +555,12 @@ TNotebook::tab-disabled {
   opacity: 0.5;
 }
 
+/* The ring of the keyboard, inside the selected tab. */
+TNotebook:focus-visible::tab-selected {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -4px;
+}
+
 TNotebook::indicator {
   background-color: var(--accent);
   border-radius: 1px;
@@ -561,12 +575,13 @@ Text {
   padding: 4px;
   caret-color: var(--fg);
   cursor: text;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
 
 Text:focus {
   border-color: var(--accent);
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 0px;
+  outline-color: var(--focus-ring);
 }
 
 Text:disabled {
@@ -587,12 +602,16 @@ Listbox {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 4px;
+  outline: 2px solid transparent;
+  outline-offset: 0px;
 }
 
 Listbox:focus {
   border-color: var(--accent);
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 0px;
+}
+
+Listbox:focus-visible {
+  outline-color: var(--focus-ring);
 }
 
 Listbox:disabled {
@@ -624,7 +643,7 @@ Listbox.sidebar {
   padding: 6px;
 }
 
-Listbox.sidebar:focus {
+Listbox.sidebar:focus-visible {
   outline: 0px solid transparent;
 }
 
@@ -642,12 +661,16 @@ Treeview {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 2px;
+  outline: 2px solid transparent;
+  outline-offset: 0px;
 }
 
 Treeview:focus {
   border-color: var(--accent);
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 0px;
+}
+
+Treeview:focus-visible {
+  outline-color: var(--focus-ring);
 }
 
 Treeview:disabled {
@@ -695,7 +718,7 @@ Treeview.sidebar {
   padding: 6px;
 }
 
-Treeview.sidebar:focus {
+Treeview.sidebar:focus-visible {
   outline: 0px solid transparent;
 }
 
@@ -951,6 +974,8 @@ Menubutton {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 6px 28px 6px 12px;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
   transition: all 120ms ease;
 }
 
@@ -958,9 +983,8 @@ Menubutton:hover {
   border-color: var(--accent);
 }
 
-Menubutton:focus {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+Menubutton:focus-visible {
+  outline-color: var(--focus-ring);
 }
 
 Menubutton:disabled {

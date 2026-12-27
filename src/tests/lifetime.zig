@@ -392,6 +392,43 @@ test "compact M-F: a top-level vwait compacts, and its memory stays flat" {
     try t.expectEqualStrings("", try h.eval("trace info variable ::done"));
 }
 
+// ztcl compiles a loop at the top of a script, and its body then has no level
+// of its own. So a `vwait` in it passed for one of the script itself, which
+// waits after its command: the loop went on, and the wait never came.
+test "compact: vwait in a loop of a script waits in place" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.app.runScript(
+        \\set log {}
+        \\proc in {} { set ::v 0; after 5 {set ::v 1} }
+        \\foreach i {1 2} { in; vwait ::v; lappend log foreach$v }
+        \\for {set i 0} {$i < 1} {incr i} { in; vwait ::v; lappend log for$v }
+        \\set i 1
+        \\while {$i} { set i 0; in; vwait ::v; lappend log while$v }
+        \\lmap i 1 { in; tkwait variable ::v; lappend log lmap$v }
+        \\if 1 { in; vwait ::v; lappend log if$v }
+        \\foreach i {1 2} { toplevel .d; after 5 {destroy .d}; tkwait window .d; lappend log window[winfo exists .d] }
+        \\in; vwait ::v; lappend log top$v
+    );
+    try t.expectEqualStrings("foreach1 foreach1 for1 while1 lmap1 if1 window0 window0 top1", try h.eval("set log"));
+}
+
+// The main script does not run through `Interp.evalTop`, which sets the forms
+// of the release. So 010 was eight there, and ten in each callback.
+test "the main script reads a number as a callback does" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    try h.app.runScript(
+        \\set log [list [expr {010 + 0}] [expr {08 + 1}]]
+        \\after 0 {lappend log [expr {010 + 0}] [expr {08 + 1}]; set ::done 1}
+        \\vwait ::done
+    );
+    try t.expectEqualStrings("10 9 10 9", try h.eval("set log"));
+}
+
 test "compact: vwait in a body or a proc still waits in place" {
     var h: Harness = undefined;
     try h.init();
@@ -649,4 +686,99 @@ test "destroy: a delete trace runs subcommands of the widget (#2502)" {
         try t.expectEqualStrings("1 0 {}", try h.eval("list $n [winfo exists .w] [info commands .w]"));
         try h.update();
     }
+}
+
+/// The handles that the App has, with the ones that wait for a widget.
+fn handleCount(h: *Harness) usize {
+    var n: usize = 0;
+    var at = h.app.handles;
+    while (at) |x| : (at = x.next) n += 1;
+    return n;
+}
+
+test "destroy: a new widget takes the memory of the handle of a gone one (#2532)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const before = handleCount(&h);
+    for ([_][]const u8{ "destroy .f", "rename .f {}", "rename .f g; destroy .f", "interp hide {} .f; destroy .f" }) |end| {
+        var buf: [160]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "for {{set i 0}} {{$i < 50}} {{incr i}} {{frame .f; pack .f; {s}}}; update", .{end}));
+        try t.expectEqualStrings("0", try h.eval("winfo exists .f"));
+        try t.expect(handleCount(&h) <= before + 1);
+    }
+}
+
+test "destroy: the command of a gone widget does not reach the widget with its handle (#2532)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The trace runs inside the call of .f, and .g takes the handle of .f.
+    _ = try h.eval("frame .f -width 3; trace add execution .f enter {apply {{a b} {destroy .f; frame .g -width 7}}}");
+    try t.expectEqualStrings("invalid command name \".f\"", try h.evalError(".f configure -width 5"));
+    try t.expectEqualStrings("7", try h.eval(".g cget -width"));
+    // The key of an import, with a new widget before the keys go away.
+    _ = try h.eval("frame .k -width 3; namespace eval n {namespace export g}; rename .k ::n::g; namespace eval m {namespace import ::n::g}");
+    _ = try h.eval("after 0 {destroy .k; frame .l -width 8; catch {::m::g configure -width 5} ::r}; update");
+    try t.expectEqualStrings("{invalid command name \"::m::g\"} 8 {} {}", try h.eval("list $r [.l cget -width] [info commands ::m::g] [info commands ::n::g]"));
+}
+
+test "destroy: a handle of the C ABI does not reach a later widget (#2532)" {
+    const abi = @import("../abi.zig");
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var c = abi.Ui.init(t.allocator, h.app);
+    defer c.deinit();
+    _ = try h.eval("frame .f");
+    const old = try c.handle(".f");
+    const memory = h.app.find(".f").?.handle;
+    _ = try h.eval("destroy .f; frame .f");
+    try t.expectEqual(memory, h.app.find(".f").?.handle);
+    try t.expectError(error.Destroyed, c.widget(old));
+    try t.expect(try c.handle(".f") != old);
+}
+
+/// The memory maps of this process.
+fn mapCount(io: std.Io) !usize {
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, "/proc/self/maps", t.allocator, .limited(16 << 20));
+    defer t.allocator.free(text);
+    return std.mem.countScalar(u8, text, '\n');
+}
+
+test "destroy: 2,000 widgets leave the count of the memory maps flat (#2532)" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cycle = "for {set i 0} {$i < 1000} {incr i} {[lindex {frame entry} [expr {$i % 2}]] .f; pack .f; update; destroy .f}";
+    // The caches and the tables of the App fill first.
+    _ = try h.eval(cycle);
+    const before = try mapCount(t.io);
+    _ = try h.eval(cycle);
+    _ = try h.eval(cycle);
+    try t.expect(try mapCount(t.io) < before + 200);
+}
+
+test "destroy: a Destroy binding can ask about its window (#2558)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each answer is the one of wish 8.6.14.
+    _ = try h.eval(
+        \\proc ask {w args} {foreach c $args {lappend ::got [catch [string map [list W $w] $c] r] $r}}
+        \\frame .f -width 30 -height 20; frame .f.c -width 12 -height 10; pack .f; grid .f.c; update
+        \\bind .f.c <Destroy> {ask %W {winfo manager W} {winfo ismapped W} {winfo viewable W}}
+        \\bind .f <Destroy> {ask %W {winfo manager W} {winfo ismapped W} {winfo exists W} {grab W} {grab status W} {grab current W} {grab release W} {pack slaves W} {grid size W} {place slaves W} {pack forget W} {grid info W} {focus -lastfor W}}
+        \\destroy .f
+    );
+    try t.expectEqualStrings("0 grid 0 1 0 1 0 pack 0 1 0 0 0 {} 0 local 0 .f 0 {} 0 {} 0 {0 0} 0 {} 0 {} 0 {} 0 .", try h.eval("set got"));
+    // A grab that the binding makes goes with the window.
+    try t.expectEqualStrings("", try h.eval("frame .g; bind .g <Destroy> {grab .g}; destroy .g; grab current"));
+    _ = try h.eval(
+        \\set got {}; toplevel .t; wm title .t Hello; update
+        \\bind .t <Destroy> {ask %W {wm title W} {wm state W} {wm title W new} {wm title W} {winfo manager W} {wm withdraw W}}
+        \\destroy .t
+    );
+    try t.expectEqualStrings("0 Hello 0 normal 0 {} 0 new 0 wm 1 {bad window path name \".t\"}", try h.eval("set got"));
 }

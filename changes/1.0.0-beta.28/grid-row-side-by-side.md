@@ -1,0 +1,1 @@
+- **Items of a `display: grid` with only `grid-row` go side by side when the columns are full**. The grid adds columns, as in CSS. Before, such items lay on each other in the last column. The items with only `grid-column` in `grid-auto-flow: column` do the same in rows.

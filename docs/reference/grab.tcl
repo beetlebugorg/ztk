@@ -59,6 +59,9 @@ command grab {
             grab current
         } .s
         example {
+            .s configure -width 40 -height 40
+            pack .s
+            update
             grab set -global .s
             grab status .s
         } global

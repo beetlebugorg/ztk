@@ -1,0 +1,2 @@
+<!-- area: Fixes -->
+- **Fix an endless recursion in the web build, which ended the app** (ztk#2479): a proc that calls itself with no end gives the error `too many nested evaluations`, as in the desktop program, and the app goes on. Before, the module stopped with "memory access out of bounds", and each later call failed too. It holds for a script that JavaScript runs from inside another script as well.

@@ -478,6 +478,10 @@ test "api: ztk::clock, snapshot, tree, hotkey, and limit" {
     try t.expectEqual(@as(i64, 1000), try ui.clockGet());
     const png = try ui.arena.allocator().dupe(u8, try l.widget.snapshot());
     try t.expect(std.mem.startsWith(u8, png, "iVBORw0KGgo"));
+    try t.expectEqualStrings(png, try l.widget.snapshotAs(.png));
+    // The base64 of "RIFF" and of "%PDF-".
+    try t.expect(std.mem.startsWith(u8, try l.widget.snapshotAs(.webp), "UklGR"));
+    try t.expect(std.mem.startsWith(u8, try l.widget.snapshotAs(.pdf), "JVBERi"));
     try t.expect(std.mem.indexOf(u8, try root.tree(), l.widget.path) != null);
     try t.expectEqualStrings("", try ui.hotkeyNames());
     // A shortcut of the system needs the grant of the embedder.
@@ -678,6 +682,47 @@ test "api: the ttk, button, field, scale, pane, and treeview calls of calls.zig"
     try eq("", try pw.panedwindowPanes());
 
     try t.expect((try ui.ttkStyleElementNames()).len > 0);
+}
+
+test "api: the path calls of a canvas give what Tcl gives (ztk#2487)" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const eq = t.expectEqualStrings;
+    const c = (try api.Canvas.create(&ui, ui.root(), .{})).widget;
+    const a = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "0 0 20 20" });
+    const b = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "10 0 30 20" });
+    const l = try c.canvasCreateItem(.{ .kind = "line", .coords = "0 50 10 50 10 60" });
+    try eq("M 0 50 L 10 50 L 10 60", try c.canvasPathFlatten(l, 0.5));
+    try eq("10.0 50.0 0.0", try c.canvasPathPoint(l, 0.5));
+    try c.canvasPathReverse(l);
+    try eq("M 10 60 L 10 50 L 0 50", try c.canvasPathData(l));
+    // The new items: a path of the stroke, and one of the letters.
+    try eq("path", try c.canvasType(try c.canvasPathOutline(l)));
+    const text = try c.canvasCreateItem(.{ .kind = "text", .coords = "50 50", .text = "a" });
+    try eq("path", try c.canvasType(try c.canvasPathFromtext(text)));
+    // An operation gives its new item, takes the items away, and can
+    // have an empty result.
+    const both = try std.fmt.allocPrint(t.allocator, "{s} {s}", .{ a, b });
+    defer t.allocator.free(both);
+    const mid = try c.canvasPathIntersect(both);
+    try eq("M 10 0 L 20 0 L 20 20 L 10 20 Z", try c.canvasPathData(mid));
+    try eq("", try c.canvasType(a));
+    try c.canvasAddtag("two", "withtag", mid);
+    const far = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "15 0 40 20", .tags = "two" });
+    try eq("M 10 0 L 40 0 L 40 20 L 10 20 Z", try c.canvasPathData(try c.canvasPathUnite("two")));
+    try eq("", try c.canvasType(far));
+    _ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "0 0 1 1", .tags = "apart" });
+    _ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "5 5 6 6", .tags = "apart" });
+    try eq("", try c.canvasPathIntersect("apart"));
+    _ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "0 0 20 20", .tags = "ab" });
+    _ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "10 0 30 20", .tags = "ab" });
+    const rest = try c.canvasPathSubtract("ab");
+    try eq("M 0 0 L 10 0 L 10 20 L 0 20 Z", try c.canvasPathData(rest));
+    try c.canvasAddtag("one", "withtag", rest);
+    _ = try c.canvasCreateItem(.{ .kind = "rectangle", .coords = "0 0 10 20", .tags = "one" });
+    try eq("", try c.canvasPathExclude("one"));
+    try t.expectError(error.Refused, c.canvasPathFlatten(l, 0));
 }
 
 test "api: the canvas, text, listbox, and menu calls of calls.zig" {
@@ -1285,4 +1330,52 @@ test "api: a call of a native command of the C ABI looks up no command" {
     defer _ = ui.it.eval("rename bindtags {}; rename tk_bindtags bindtags") catch {};
     const exp = @import("../abi_export.zig");
     try t.expectEqualStrings(".f Frame . all", try exp.CallOf(api.call_decls.bindtags_get).run(&c, .{f}));
+}
+
+test "api: the series of a chart from Zig and from Tcl" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const c = try api.Chart.create(&ui, ui.root(), .{});
+    try c.addSeries(.{ .name = "open", .values = "3 5 {} 6" });
+    try c.addSeries(.{ .name = "avg", .kind = .line, .values = "2 3.5", .label = "Average", .dash = 1 });
+    try t.expectEqual(@as(usize, 2), try c.seriesCount());
+    try t.expectEqualStrings("avg", try c.seriesName(1));
+    var buf: [128]u8 = undefined;
+    const ev = struct {
+        fn f(u: *api.Ui, b: []u8, comptime fmt: []const u8, path: []const u8) ![]const u8 {
+            return u.it.str(try u.it.eval(try std.fmt.bufPrint(b, fmt, .{path})));
+        }
+    }.f;
+    const p = c.widget.path;
+    try t.expectEqualStrings("3 5 {} 6", try ev(&ui, &buf, "{s} series cget open -values", p));
+    try t.expectEqualStrings("line", try ev(&ui, &buf, "{s} series cget avg -kind", p));
+    try t.expectEqualStrings("1", try ev(&ui, &buf, "{s} series cget avg -dash", p));
+    try c.setSeries(.{ .name = "open", .values = "1 2", .color = "#102030" });
+    try t.expectEqualStrings("1 2", try ev(&ui, &buf, "{s} series cget open -values", p));
+    try t.expectEqualStrings("#102030", try ev(&ui, &buf, "{s} series cget open -color", p));
+    // Tcl adds a series, and Zig sees it.
+    _ = try ev(&ui, &buf, "{s} series add done -values {{4 4}}", p);
+    try t.expectEqualStrings("open avg done", try ev(&ui, &buf, "{s} series names", p));
+    // A value comes back with all of its digits, and very large and very
+    // small values draw.
+    try c.setSeries(.{ .name = "open", .values = "0.123456789 1e100 -1e308 1e308 1e-9 1e15" });
+    try t.expectEqualStrings("0.123456789 1e+100 -1e+308 1e+308 1e-9 1000000000000000.0", try ev(&ui, &buf, "{s} series cget open -values", p));
+    try ui.update();
+    _ = try ev(&ui, &buf, "{s} configure -ymin 10", p);
+    try c.setSeries(.{ .name = "open", .values = "1 2" });
+    try ui.update();
+    _ = try ev(&ui, &buf, "{s} configure -ymin 5 -ymax 1", p);
+    try ui.update();
+    _ = try ev(&ui, &buf, "{s} configure -ymin {{}} -ymax {{}}", p);
+    try t.expectError(error.BadValue, c.setSeries(.{ .name = "open", .values = "1 inf" }));
+    try t.expectError(error.BadValue, c.setSeries(.{ .name = "open", .values = "nan" }));
+    try c.setSeries(.{ .name = "open", .values = "1 2" });
+    try c.deleteSeries("avg");
+    try t.expectEqual(@as(usize, 2), try c.seriesCount());
+    try t.expectError(error.NoSeries, c.deleteSeries("avg"));
+    try t.expectError(error.SeriesExists, c.addSeries(.{ .name = "open" }));
+    try t.expectError(error.BadValue, c.addSeries(.{ .name = "bad", .values = "1 x" }));
+    try t.expectError(error.NoSeries, c.seriesName(5));
+    try ui.update();
 }

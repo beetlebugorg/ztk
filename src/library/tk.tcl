@@ -38,18 +38,14 @@ if {![info exists ::tk_strictMotif]} { set ::tk_strictMotif 0 }
 
 namespace eval ::tk {}
 
-# The word and cluster commands of Tk 9 (library/tk.tcl and
-# generic/tkIcu.c of Tk 9.1.0): the entry and the spinbox bindings call
-# them. Tk without ICU defines the word commands as procs, as here: a word
-# boundary comes from the tcl_* word procs. An index below 0 is -1, and a
-# result below 0 is the empty string. The cluster commands are built in
-# (src/cluster.zig), as with ICU.
+# The word breaks of Tk 9.1: the same places as the tcl_* word procs. An
+# index below 0 is -1, and a result below 0 is the empty string. The other
+# word commands (src/widgets/textwords.zig) and the cluster commands
+# (src/cluster.zig) are built in, as in Tk with ICU.
 if {[string match 9.* [info tclversion]]} {
     # The base_icon array of `wm iconbadge` on X11 lives here, as in Tk 9.
     namespace eval ::tk::icons {}
     foreach {name base} {
-        endOfWord tcl_endOfWord startOfNextWord tcl_startOfNextWord
-        startOfPreviousWord tcl_startOfPreviousWord
         wordBreakBefore tcl_wordBreakBefore wordBreakAfter tcl_wordBreakAfter
     } {
         proc ::tk::$name {str start {locale {}}} [string map [list BASE $base] {
@@ -473,7 +469,9 @@ proc ::tk::TextScrollPages {w count} {
     set bbox [$w bbox insert]
     $w yview scroll $count pages
     if {$bbox eq ""} {return [$w index @[expr {[winfo height $w] / 2}],0]}
-    return [$w index @[lindex $bbox 0],[lindex $bbox 1]]
+    # The left edge of a character can be between two pixels: the next pixel
+    # is in the character.
+    return [$w index @[expr {[lindex $bbox 0] + 1}],[lindex $bbox 1]]
 }
 
 # Swaps the two characters before the insert mark, or around it.
@@ -490,9 +488,12 @@ proc ::tk::TextTranspose {w} {
     if {$sep} {$w edit separator; $w configure -autoseparators $sep}
 }
 
-# The end of the word at or after START; on Windows, the start of the
-# next word.
+# The end of the word at or after START; on Windows and in Tk 9, the
+# start of the next word.
 proc ::tk::TextNextWord {w start} {
+    if {[string match 9.* [info tclversion]]} {
+        return [TextNextPos $w [TextNextPos $w $start tk::endOfWord] tk::startOfNextWord]
+    }
     if {[tk windowingsystem] eq "win32"} {
         return [TextNextPos $w [TextNextPos $w $start tcl_endOfWord] tcl_startOfNextWord]
     }
@@ -506,7 +507,7 @@ proc ::tk::TextNextPos {w start op} {
     while {[$w compare $cur < end]} {
         append text [$w get -displaychars $cur "$cur lineend + 1c"]
         set pos [$op $text 0]
-        if {$pos >= 0} {return [$w index "$start + $pos display chars"]}
+        if {$pos ne "" && $pos >= 0} {return [$w index "$start + $pos display chars"]}
         set cur [$w index "$cur lineend +1c"]
     }
     return end
@@ -519,7 +520,7 @@ proc ::tk::TextPrevPos {w start op} {
     while {[$w compare $cur > 0.0]} {
         set text [$w get -displaychars "$cur linestart - 1c" $cur]$text
         set pos [$op $text end]
-        if {$pos >= 0} {return [$w index "$cur linestart - 1c + $pos display chars"]}
+        if {$pos ne "" && $pos >= 0} {return [$w index "$cur linestart - 1c + $pos display chars"]}
         set cur [$w index "$cur linestart - 1c"]
     }
     return 0.0
@@ -685,14 +686,16 @@ proc ::ztk::priv::tk_unknown {ens sub args} {
 }
 
 # `tk systray` and `tk sysnotify` of Tk 9 (ztk#1065). They check their
-# arguments and keep the options as Tk does, so a script of Tk 9 runs.
-# The backends have no tray icon and no notification yet: create shows
-# nothing, and sysnotify shows nothing. The messages are those of wish
-# 9.1, from the Tk library file systray.tcl (docs/references/tk.md).
+# arguments and keep the options as Tk does. `ztk::tray` shows the icon
+# and `ztcl::notify` the notification. With no tray or no service for
+# notifications, they show nothing, and a script of Tk 9 still runs. The
+# messages are those of wish 9.1, from the Tk library file systray.tcl
+# (docs/references/tk.md).
 if {[string match 9.* [info tclversion]]} {
     namespace eval ::tk::systray {
         variable created 0
         variable current {}
+        variable icon {}
         namespace export create configure destroy exists
         namespace ensemble create
     }
@@ -712,6 +715,28 @@ if {[string match 9.* [info tclversion]]} {
             return -code error -errorcode [list TK LOOKUP IMAGE [dict get $words -image]] "image \"[dict get $words -image]\" does not exist"
         }
     }
+    # Sends the options to the tray of the system.
+    proc ::tk::systray::Show {} {
+        variable current
+        variable icon
+        set o [list -image [dict get $current -image] -tooltip [dict get $current -text]]
+        if {$icon ne ""} {
+            ::ztk::tray configure $icon {*}$o
+        } elseif {[::ztk::has tray]} {
+            # A desktop with no session bus gives an error.
+            catch {set icon [::ztk::tray create {*}$o -command {::tk::systray::Click %a}]}
+        }
+    }
+    # The second click of a double click is a press of button 1 of its
+    # own on macOS. On Linux `double` is the middle button.
+    proc ::tk::systray::Click {action} {
+        variable current
+        if {$action eq "click" || ($action eq "double" && [tk windowingsystem] eq "aqua")} {
+            uplevel #0 [dict get $current -button1]
+        } elseif {$action eq "menu"} {
+            uplevel #0 [dict get $current -button3]
+        }
+    }
     proc ::tk::systray::create {args} {
         variable created
         variable current
@@ -725,6 +750,7 @@ if {[string match 9.* [info tclversion]]} {
         Image $args
         set current [dict merge {-image "" -text "" -button1 "" -button3 ""} $args]
         set created 1
+        Show
         return
     }
     proc ::tk::systray::configure {args} {
@@ -738,16 +764,20 @@ if {[string match 9.* [info tclversion]]} {
         if {[llength $args] == 1} { return [dict get $current [lindex $args 0]] }
         Image $args
         set current [dict merge $current $args]
+        Show
         return
     }
     proc ::tk::systray::destroy {} {
         variable created
         variable current
+        variable icon
         if {!$created} {
             return -code error -errorcode {TK SYSTRAY DESTROY} "systray not created"
         }
+        if {$icon ne ""} {::ztk::tray destroy $icon}
         set created 0
         set current {}
+        set icon {}
         return
     }
     proc ::tk::systray::exists {} {
@@ -760,6 +790,10 @@ if {[string match 9.* [info tclversion]]} {
         if {[tk windowingsystem] eq "win32" && !$::tk::systray::created} {
             return -code error "must create a system tray icon with the \"tk systray\" command first"
         }
+        # A notification needs a title, and has room for 256 bytes of it
+        # and 4096 of the message. As in Tk, a refusal is no error.
+        if {$title eq ""} {set title [tk appname]}
+        catch {ztcl::notify [string range $title 0 63] -body [string range $message 0 1023]}
         return
     }
     namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] {systray ::tk::systray sysnotify ::tk::Sysnotify attribtable ::ztk::priv::attribtable}]
@@ -777,6 +811,7 @@ proc ::ztk::priv::tk_appname {args} {
         # app has it, as in Tk.
         if {[::ztk::priv::display on]} {set name [::ztk::priv::display register $name]}
         set tkstate(appname) $name
+        ::ztk::priv::appname $name
         if {[info commands ::send] eq ""} {::ztk::priv::sendDefine}
         ::ztk::priv::sendTrace
     }
@@ -1788,10 +1823,20 @@ proc ::ztk::priv::sel::textFetch {w offset max} {
 }
 
 # The loss of PRIMARY removes sel of the text, as in Tk on X11. On
-# macOS and Windows the text keeps sel (text-21.2 of Tk, ztk#1851).
+# macOS and Windows the text keeps sel (text-21.2 of Tk, ztk#1851). A
+# text with an empty sel gets <<Selection>> too, as in Tk (ztk#2503).
 proc ::ztk::priv::sel::textLost {w} {
     if {[tk windowingsystem] in {aqua win32}} return
-    if {[winfo exists $w] && [$w cget -exportselection]} {$w tag remove sel 1.0 end}
+    if {![winfo exists $w] || ![$w cget -exportselection]} return
+    if {[$w tag ranges sel] eq ""} {
+        after idle [list ::ztk::priv::sel::textEvent $w]
+    } else {
+        $w tag remove sel 1.0 end
+    }
+}
+
+proc ::ztk::priv::sel::textEvent {w} {
+    if {[winfo exists $w]} {event generate $w <<Selection>>}
 }
 
 # The PRIMARY selection of a listbox with -exportselection: the selected
@@ -1979,83 +2024,81 @@ proc ::ztk::priv::wmgrid {w} {
 }
 
 # tk_setPalette and tk_bisque of palette.n. With one argument, the
-# argument is the background, and the other colors come from it: the
-# foreground is black on a light background and white on a dark one,
-# the active and trough colors are the background 10 percent lighter or
-# darker, and the disabled foreground is between the two. Each color
-# goes in the option database, and each widget that has the option
-# gets it.
-proc ::ztk::priv::shade {color pct} {
-    lassign [winfo rgb . $color] r g b
-    set out "#"
-    foreach c [list $r $g $b] {
-        set c [expr {$c / 257}]
-        if {$pct >= 0} {
-            set c [expr {$c + (255 - $c) * $pct / 100}]
-        } else {
-            set c [expr {$c * (100 + $pct) / 100}]
-        }
-        append out [format %02x [expr {max(0, min(255, int($c)))}]]
+# argument is the background, and the other colors come from it with the
+# rule that the colors of wish 8.6.14 and 9.1.0 follow: the foreground is
+# black or white by the sum r + 1.5 g + 0.5 b, the disabled foreground is
+# a quarter of the way from the background to the foreground, the trough
+# and the selection are 10 percent darker, and the active background is
+# 15 percent of each channel lighter, or a third of the way to white when
+# that is more. The colors go in ::tk::Palette, in the option database at
+# widgetDefault, and in each widget that has the option.
+proc ::ztk::priv::palette {given} {
+    array set p $given
+    if {![info exists p(background)]} {
+        return -code error -level 2 "must specify a background color"
     }
-    return $out
+    set bg $p(background)
+    set back [winfo rgb . $bg]
+    lassign $back r g b
+    set light [expr {$r + 1.5 * $g + 0.5 * $b > 100000}]
+    set nine [expr {[info tclversion] >= 9}]
+    if {![info exists p(foreground)]} { set p(foreground) [expr {$light ? "black" : "white"}] }
+    set fg $p(foreground)
+    set active "#"
+    set trough "#"
+    set disabled "#"
+    foreach c $back f [winfo rgb . $fg] {
+        set c8 [expr {$c >> 8}]
+        append active [format %02x [expr {min(255, $c8 + max(int(0.15 * $c8), (255 - $c8) / 3))}]]
+        append trough [format %02x [expr {int(0.9 * $c) >> 8}]]
+        append disabled [format %02x [expr {(3 * $c + $f) / 4 >> 8}]]
+    }
+    set made [list activeBackground $active activeForeground $fg disabledForeground $disabled \
+        highlightBackground $bg highlightColor $fg insertBackground $fg \
+        selectBackground $trough selectForeground $fg troughColor $trough]
+    if {$nine} { lappend made buttonBackground $bg selectColor [expr {$light ? "white" : "black"}] }
+    foreach {name value} $made {
+        if {![info exists p($name)]} { set p($name) $value }
+    }
+    return [array get p]
 }
 
 proc ::tk_setPalette {args} {
-    if {[llength $args] == 1} {
-        set bg [lindex $args 0]
-        set new [list background $bg]
-    } elseif {[llength $args] % 2 == 0 && [llength $args] > 0} {
-        set new $args
-    } else {
-        return -code error "wrong # args: should be \"tk_setPalette ?option value ...?\""
+    if {[llength $args] == 1} { set args [list background [lindex $args 0]] }
+    if {[llength $args] % 2} {
+        return -code error -errorcode {TCL ARGUMENT FORMAT} "list must have an even number of elements"
     }
-    array set p $new
-    if {![info exists p(background)]} {
-        return -code error "must specify a background color"
-    }
-    lassign [winfo rgb . $p(background)] r g b
-    set light [expr {0.299 * $r + 0.587 * $g + 0.114 * $b > 32768}]
-    if {![info exists p(foreground)]} {
-        set p(foreground) [expr {$light ? "#000000" : "#ffffff"}]
-    }
-    set step [expr {$light ? -10 : 10}]
-    foreach {name value} [list \
-            activeBackground [::ztk::priv::shade $p(background) [expr {-$step}]] \
-            activeForeground $p(foreground) \
-            highlightBackground $p(background) \
-            highlightColor $p(foreground) \
-            insertBackground $p(foreground) \
-            selectColor [::ztk::priv::shade $p(background) [expr {2 * $step}]] \
-            selectBackground [::ztk::priv::shade $p(background) [expr {2 * $step}]] \
-            selectForeground $p(foreground) \
-            troughColor [::ztk::priv::shade $p(background) $step] \
-            disabledForeground [::ztk::priv::shade $p(foreground) [expr {$light ? 60 : -40}]]] {
-        if {![info exists p($name)]} {set p($name) $value}
-    }
-    foreach name [array names p] {
-        option add *$name $p($name) widgetDefault
-    }
-    ::ztk::priv::paletteApply . p
+    set colors [::ztk::priv::palette $args]
+    ::ztk::priv::paletteApply . $colors [expr {[info tclversion] >= 9}]
+    foreach {name value} $colors { option add *$name $value widgetDefault }
+    array set ::tk::Palette $colors
     return
 }
 
-proc ::ztk::priv::paletteApply {w pVar} {
-    upvar 1 $pVar p
-    foreach name [array names p] {
-        catch {$w configure -$name $p($name)}
+# Tk 9.1 sets each option. Tk 8.6 keeps a color that the script gave: it
+# sets an option only when the option still has the value of the option
+# database, or its default when the database has none.
+proc ::ztk::priv::paletteApply {w colors all} {
+    foreach {name value} $colors {
+        set opt -[string tolower $name]
+        if {[catch {$w configure $opt} conf] || [llength $conf] != 5} { continue }
+        lassign $conf - db class default now
+        if {!$all && [::ztk::priv::optionset $w $opt]} {
+            set old [option get $w $db $class]
+            if {$old eq ""} { set old $default }
+            if {[catch {expr {[winfo rgb . $old] eq [winfo rgb . $now]}} same] || !$same} { continue }
+        }
+        catch {$w configure $opt $value}
     }
-    foreach c [winfo children $w] {
-        ::ztk::priv::paletteApply $c p
-    }
+    foreach c [winfo children $w] { ::ztk::priv::paletteApply $c $colors $all }
 }
 
 proc ::tk_bisque {} {
     tk_setPalette activeBackground #e6ceb1 activeForeground black \
         background #ffe4c4 disabledForeground #b0b0b0 foreground black \
         highlightBackground #ffe4c4 highlightColor black \
-        insertBackground black selectColor #b03060 \
-        selectBackground #e6ceb1 selectForeground black \
-        troughColor #cdb79e
+        insertBackground black selectBackground #e6ceb1 \
+        selectForeground black troughColor #cdb79e
 }
 
 # ::tk::TraverseToMenu posts the cascade of the menu bar of the
@@ -2326,37 +2369,28 @@ if {[string match 9.* [info tclversion]]} {
                 lappend undoMarks $mark
             }
         }
-        set nUndoMarks [llength $undoMarks]
-        set n [expr {$nUndoMarks / 2}]
+        # A script that watches the widget sees the calls of Tk. With many
+        # marks the last one goes first: each other order moves the marks
+        # after it, which takes the square of their number.
+        set last [lreverse $undoMarks]
+        set n [expr {[llength $undoMarks] / 2}]
         set undoMarks [lsort -dictionary $undoMarks]
-        set Lmarks [expr {$n > 0 ? [lrange $undoMarks 0 [expr {$n - 1}]] : {}}]
-        set Rmarks [lrange $undoMarks $n end]
-        foreach Lmark $Lmarks Rmark $Rmarks {
-            lappend indices [$w index $Lmark] [$w index $Rmark]
-            $w mark unset $Lmark $Rmark
+        foreach L [lrange $undoMarks 0 $n-1] R [lrange $undoMarks $n end] {
+            lappend indices [$w index $L] [$w index $R]
+            if {$n <= 100} {$w mark unset $L $R}
         }
-        set ind [lsort -dictionary -stride 2 $indices]
-        set indices {}
-        for {set i 0} {$i < $nUndoMarks} {incr i 2} {
-            set il1 [lindex $ind $i]
-            set ir1 [lindex $ind [expr {$i + 1}]]
-            lappend indices $il1 $ir1
-            for {set j [expr {$i + 2}]} {$j < $nUndoMarks} {incr j 2} {
-                set il2 [lindex $ind $j]
-                set ir2 [lindex $ind [expr {$j + 1}]]
-                if {[$w compare $il2 > $ir1]} {
-                    set j $nUndoMarks
-                } else {
-                    if {[$w compare $ir2 > $ir1]} {
-                        set indices [lreplace $indices end-1 end]
-                        lappend indices $il1 $ir2
-                    }
-                    set ind [lreplace $ind $j [expr {$j + 1}]]
-                    incr j -2
-                    incr nUndoMarks -2
-                }
-            }
+        if {$n > 100} {$w mark unset {*}$last}
+        # One walk over the sorted ranges: a range that starts in the first
+        # range of a group belongs to it, and the last one of them that ends
+        # after it gives the end of the group.
+        set out {}
+        set limit {}
+        foreach {l r} [lsort -dictionary -stride 2 $indices] {
+            if {$limit eq {} || [$w compare $l > $limit]} {
+                lappend out $l $r
+                set limit $r
+            } elseif {[$w compare $r > $limit]} {lset out end $r}
         }
-        return $indices
+        return $out
     }
 }

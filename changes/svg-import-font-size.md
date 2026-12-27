@@ -1,0 +1,1 @@
+- **`CANVAS svg import` reads a text with a very large `font-size`.** A size such as `1e19` stopped a debug build, and gave an error for the font in a release build. The size now stops at the largest size of a font.

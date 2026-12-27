@@ -289,12 +289,11 @@ fn externalImages(w: *const Widget) bool {
 /// Gives a new frame to the external image of the view: the part that
 /// changed, or all of it (`text/external.zig`).
 fn giveFrame(w: *Widget, d: *Data, dirty: ?[4]u32) void {
-    const gpa = w.app.gpa;
     const ext = &w.app.atlas.ext;
     if (d.pw > @import("../text/external.zig").max_side or d.ph > @import("../text/external.zig").max_side) return;
     if (d.ext == 0) d.ext = newExtId();
-    ext.set(gpa, d.ext, d.pw, d.ph, d.pixels.items) catch return;
-    ext.mark(gpa, d.ext, dirty orelse .{ 0, 0, d.pw, d.ph }) catch {};
+    ext.set(w.app.atlas.gpa, d.ext, d.pw, d.ph, d.pixels.items) catch return;
+    ext.mark(w.app.atlas.gpa, d.ext, dirty orelse .{ 0, 0, d.pw, d.ph }) catch {};
 }
 
 fn deinit(w: *Widget) void {
@@ -302,7 +301,7 @@ fn deinit(w: *Widget) void {
     const gpa = w.app.gpa;
     d.url.deinit(gpa);
     d.title.deinit(gpa);
-    if (d.ext != 0) w.app.atlas.ext.drop(gpa, d.ext) catch {};
+    if (d.ext != 0) w.app.atlas.ext.drop(w.app.atlas.gpa, d.ext) catch {};
     d.pixels.deinit(gpa);
     freeMap(gpa, &d.binds);
     freeMap(gpa, &d.ons);
@@ -529,7 +528,7 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
     defer if (!exact) b.popClip();
     if (d.ext != 0 and externalImages(w)) return b.external(fr, d.ext, d.pw, d.ph, st.opacity);
     const key = std.hash.Wyhash.hash(0x77656276, std.mem.asBytes(&[2]u32{ d.id, d.version }));
-    _ = try b.imageTiles(&w.app.atlas, .{ .key = key, .width = d.pw, .height = d.ph, .rgba = d.pixels.items }, b.deviceRect(fr), st.opacity, false);
+    _ = try b.imageTiles(w.app.atlas, .{ .key = key, .width = d.pw, .height = d.ph, .rgba = d.pixels.items }, b.deviceRect(fr), st.opacity, false);
 }
 
 /// The most common color of 64 samples, a grid of 8 by 8 over an RGBA

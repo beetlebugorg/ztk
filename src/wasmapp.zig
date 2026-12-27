@@ -39,7 +39,16 @@ const scripts = [_][]const u8{
     @embedFile("library/wasm/tk.tcl"),
     @embedFile("library/wasm/native-glue.tcl"),
     @embedFile("library/wasm/native.tcl"),
+    @embedFile("library/wasm/wit.tcl"),
 };
+
+/// `ztk::wasm::worker`: the script that makes a thread a host of modules with no
+/// window.
+pub fn cmdWorker(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 1) return it.wrongArgs("ztk::wasm::worker");
+    return .{ .str = worker };
+}
+const worker = @embedFile("library/wasm/host.tcl") ++ @embedFile("library/wasm/wit.tcl") ++ @embedFile("library/wasm/worker.tcl");
 
 /// The script of `ztk FILE.wasm`: `argv0` is the file.
 pub const launch_script = "ztk::wasm::run $argv0\n";
@@ -129,7 +138,10 @@ const sandbox_script =
     \\    tk_getOpenFile tk_getSaveFile tk_chooseDirectory
     \\    ztk::hotkey ztk::tray ztk::recent ztk::taskbar ztk::dnd ztk::toast
     \\    ztk::terminal ztk::webview ztk::inject ztk::snapshot ztk::debug
+    \\    chan close eof fblocked fconfigure fcopy fileevent flush gets read seek tell
+    \\    encoding foreachLine readFile writeFile pid auto_execok
     \\} { catch {rename $ztk_c {}} }
+    \\unset -nocomplain ::env ::argv ::argv0
     \\foreach ztk_c [concat [info commands ::ztk::mac::*] [info commands ::ztk::win::*] [info commands ::ztcl::*]] {
     \\    if {$ztk_c ne "::ztcl::wasm"} { catch {rename $ztk_c {}} }
     \\}
@@ -156,14 +168,31 @@ const sandbox_script =
     \\
 ;
 
-/// Makes the interpreter the sandbox of an app from a URL. The runner
-/// gave it no capability of ztcl. This removes the commands of
-/// `sandbox_script`, keeps the clipboard of the system away, and sets a
-/// memory limit when the embedder set none.
+/// A guest has its place in the window of its host, so it opens no other window. A wait
+/// inside of it would hold a call of the host.
+const guest_script =
+    \\foreach ztk_c {toplevel tk_messageBox tk_dialog tk_chooseColor vwait tkwait} { catch {rename $ztk_c {}} }
+    \\unset ztk_c
+    \\
+;
+
+/// The capabilities that reach nothing outside the interpreter. ztk has its own `after`
+/// and `update` in the place of those of `event`, so `deny` must not remove them.
+const harmless = @backingInt(ztcl.interp.Capability.event) | @backingInt(ztcl.interp.Capability.clock);
+
+/// Makes the interpreter the sandbox of a stranger: an app from a URL, or a plugin in a
+/// child of a program. A child has the capabilities of its parent, so they go here, and
+/// no caller can forget it. Then the commands of `sandbox_script` go, and the clipboard
+/// of the system, and a memory limit comes when the embedder set none.
 pub fn sandbox(it: *ztcl.Interp) ztcl.Error!void {
-    @import("app.zig").App.of(it).sandboxed = true;
+    const app = @import("app.zig").App.of(it);
+    app.sandboxed = true;
+    try it.deny(it.capabilities & ~@as(u64, harmless));
+    // A hidden command has its capability while it runs.
+    if (it.capabilities & ~@as(u64, harmless) != 0 or it.hidden.count() != 0) return it.fail("the sandbox has a capability", .{});
     if (it.mem_limit > remote_mem_limit) it.mem_limit = remote_mem_limit;
     _ = try it.eval(sandbox_script);
+    if (app.guest != null) _ = try it.eval(guest_script);
 }
 
 /// `ztk::wasm::utf8 decode BYTES` gives the text of UTF-8 bytes, and
@@ -182,14 +211,18 @@ pub fn cmdUtf8(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     return .{ .str = try std.fmt.allocPrint(it.alloc(), "{f}", .{std.unicode.fmtUtf8(bytes)}) };
 }
 
-/// `ztk::wasm::run ?-in FRAME? ?-compute UNITS? FILE`, and
+/// `ztk::wasm::run ?-in FRAME? ?-compute UNITS? ?-interface {WIT PREFIX}?
+/// ?-sandbox BOOL? FILE`, the same with `-data BYTES` in place of the file, and
 /// `ztk::wasm::run -remote` for the module of `remote`, which runs in the
 /// sandbox.
 pub fn cmdRun(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    const usage = "ztk::wasm::run ?-in frame? ?-compute units? file";
+    const usage = "ztk::wasm::run ?-in frame? ?-compute units? ?-interface {{wit prefix}}? ?-sandbox boolean? file|-data bytes";
     var frame: ?[]const u8 = null;
     var compute: ?Value = null;
     var file: ?Value = null;
+    var data: ?Value = null;
+    var interfaces: std.ArrayListUnmanaged(Value) = .empty;
+    var is_sandbox = false;
     // The options come before or after the file, as the Zig API gives them.
     var i: usize = 1;
     while (i < argv.len) : (i += 1) {
@@ -208,9 +241,21 @@ pub fn cmdRun(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
             const n = try it.int(argv[i]);
             if (n <= 0) return it.fail("expected a positive count of compute units but got \"{s}\"", .{try it.str(argv[i])});
             compute = argv[i];
-        } else return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -in or -compute", .{o});
+        } else if (std.mem.eql(u8, o, "-data")) {
+            data = argv[i];
+        } else if (std.mem.eql(u8, o, "-sandbox")) {
+            const on = try it.str(argv[i]);
+            is_sandbox = options.parseBool(on) orelse return it.fail("expected boolean value but got \"{s}\"", .{on});
+        } else if (std.mem.eql(u8, o, "-interface")) {
+            const pair = try it.list(argv[i]);
+            if (pair.len != 2) return it.fail("expected the text of a WIT file and a command prefix for -interface", .{});
+            try interfaces.appendSlice(it.alloc(), pair);
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -in, -compute, -data, -interface, or -sandbox", .{o});
     }
-    const path = file orelse return it.wrongArgs(usage);
+    if ((file == null) == (data == null)) return it.wrongArgs(usage);
+    // The sandbox is the interpreter, so an app in a frame of a program has none.
+    if (is_sandbox and frame != null) return it.fail("-sandbox is for the whole interpreter: run the module in an interpreter of its own, and not with -in", .{});
+    const path = file orelse Value{ .str = "" };
     if (it.findCommand("ztk::wasm::start") == null) {
         for (scripts) |text| _ = try it.eval(text);
     }
@@ -222,6 +267,12 @@ pub fn cmdRun(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     }
     const ns = if (frame == null or std.mem.eql(u8, frame.?, ".")) "ztk::wasm" else try addApp(it, frame.?);
     if (compute) |c| _ = try it.callWords(&.{ .{ .str = "set" }, .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}::compute", .{ns}) }, c });
+    if (interfaces.items.len > 0) {
+        try interfaces.insertSlice(it.alloc(), 0, &.{ .{ .str = "lappend" }, .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}::interfaces", .{ns}) } });
+        _ = try it.callWords(interfaces.items);
+    }
+    if (is_sandbox) try sandbox(it);
+    if (data) |d| return it.callWords(&.{ .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}::boot", .{ns}) }, d });
     return it.callWords(&.{ .{ .str = try std.fmt.allocPrint(it.alloc(), "{s}::start", .{ns}) }, path });
 }
 

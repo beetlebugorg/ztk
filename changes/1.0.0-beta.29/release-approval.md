@@ -1,0 +1,2 @@
+<!-- area: Docs -->
+- **A release waits for the approval of the owner**: after the draft is made, the run of `release.yml` waits. `tools/release-sign.tcl VERSION` signs the draft and publishes nothing. After the owner approves the run, `tools/release-publish.tcl` checks the attestations and the signatures and publishes the draft. `release.yml` then starts `npm.yml`. The files of a public release do not change in a second run.

@@ -1,0 +1,1 @@
+- **Three more answers of Tk on Windows** (#1851): a widget takes the stock fonts of Windows by name, so a label in `systemfixed` is monospace; `configure -use` of a toplevel names a window that does not exist, as Tk 8.6 does; and the box of a rectangle or an oval with no outline is 1 pixel larger at each side.

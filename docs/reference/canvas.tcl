@@ -30,7 +30,7 @@ command canvas {
 
         ### Indices
 
-        A text item has an index for each character, and a line or a polygon has one for each coordinate. An index is a number from 0, `end` (after the last), `insert` (the insertion cursor of a text), `sel.first` and `sel.last` (the selection of a text), or `@X,Y` (the character or the coordinate nearest to that point of the canvas). With Tcl 9.1 an index of a text can also be an expression such as `end-1` or `2+3`. `index`, `insert`, `dchars`, `rchars`, `icursor`, and `select` take an index.
+        A text item has an index for each character, and a line, a polygon, or a `path` has one for each coordinate. An index is a number from 0, `end` (after the last), `insert` (the insertion cursor of a text), `sel.first` and `sel.last` (the selection of a text), or `@X,Y` (the character or the coordinate nearest to that point of the canvas). With Tcl 9.1 an index of a text can also be an expression such as `end-1` or `2+3`. `index`, `insert`, `dchars`, `rchars`, `icursor`, and `select` take an index.
 
         ### Dash patterns
 
@@ -757,10 +757,23 @@ command canvas {
             - `image`: one point. `-image` and `-anchor`.
             - `bitmap`: one point. `-bitmap`, `-foreground`, `-background`, and `-anchor`.
             - `window`: one point. `-window` for a child widget of the canvas, `-width`, `-height`, and `-anchor`.
-            - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data, and `itemcget -d` gives the data after a `move` or a `scale`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
+            - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data: the control points and the end points of its curves, and only the end point of an arc. `itemcget -d` gives the data after a `move`, a `scale`, a `rotate`, or an `insert`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
             - `picture`, a type of ztk: one point. `-picture`, the name of a picture of `ztk::draw`. The picture draws with its point 0 0 at the point of the item. The picture keeps its triangles, so a move, a scroll, or a `-transform` of the item makes no new triangles. The box of the item is the box of the picture. A change of the picture shows at the next frame.
 
-            Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
+            Each type but a window has the options of ztk `-transform` (see `transform`) and `-clip TAGORID`: the shape of the first item that matches clips the item, and that item does not draw while it is a clip; with no match the item draws whole. The clip has two limits for now: its edge has no band of anti-aliasing, and a text, an image, or a bitmap is cut by the box of the clip only. A clip does not cut `find` or the bindings yet. Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`, a number of 1 or more, default 10: a corner with the join `miter` whose point is longer than this number times the width of the outline is cut off, as with `bevel`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity`, `-fillopacity`, and `-spans`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
+
+            `-spans LIST`, an option of ztk of a text item (since 1.0.0-beta.28), gives parts of the text a style. Each element of LIST is one span: its text (in braces of its own when it has a space), then any of `font FONT`, `fill COLOR`, `underline BOOLEAN`, and `baseline DISTANCE`, which moves the text up by DISTANCE, or down for a negative one. A span with no `font` or `fill` has the `-font` or the `-fill` of the item, and an empty `fill` draws no text. `-text` then gives the joined text, and `index`, `insert`, `dchars`, `select`, and `icursor` count its characters. An insert gets the style of the character before it, and an insert at the start the style of the first span. A span with no text goes away, but when the item has no text at all, the first span stays for the next insert. The height of each line holds the fonts and the base lines of its spans. An `-activefill` or `-disabledfill` that shows replaces the `fill` of each span. A new `-text` or an empty LIST drops the spans.
+
+            A text item draws along the path of another item with the options of ztk `-along`, `-alongoffset`, `-alongalign`, and `-alongnormal` (since 1.0.0-beta.28):
+
+            - `-along TAGORID`: the first item of TAGORID is the base line, with its `-transform`. It is a `path`, a `line`, a `polygon`, an `arc`, an `oval`, or a `rectangle`, and it can be hidden. A change of its shape, or of the item that TAGORID finds, moves the text. An empty value, the default, turns it off. With the tag `current`, give the text `-state disabled`: else the text can take the pointer from its own base line. With no such item, the text does not draw and has no `bbox`. When `ztk::animate` moves the base line, the text follows at each tick of the animation clock and not in the render thread. A path of the length 0 does the same, which is a choice of ztk: the rules of SVG that ztk follows do not name this case.
+            - `-alongoffset D`: the place of the text on the path, as a distance from the start of the path, or as `N%` of its length. 0 by default. The value can be negative or larger than the length, such as `150%`. The horizontal part of `-anchor` tells which part of the text is there: the start with `w`, the middle with `center`, and the end with `e`. For text from right to left, `w` is still the left edge, which is the end of the text. A text with the default anchor and the offset 0 thus shows its second half; use `-anchor w`, or `-alongoffset 50%`.
+            - `-alongalign tangent` turns each glyph to the direction of the path, the default. `-alongalign none` keeps each glyph upright.
+            - `-alongnormal D` moves the base line of the text off the path, to the side of the tops of the glyphs, or to the other side with a negative D.
+
+            `move` slides the text on its path. `moveto` slides it by the distance from the corner of its box to the point, so the text does not end at the point.
+
+            A glyph shows when its middle is on the path. On a closed path, such as an oval, the text goes on past the end, for at most one turn. An item of several subpaths is one path with the sum of their lengths, and the text does not go on past its end. The text reads in the direction of the path, and `path reverse` turns a path the other way. Each next line of a text is one line height under the line before it. The item keeps its coordinates, and `-angle` has no effect. `bbox`, `find`, `index @x,y`, the selection, and the insert cursor follow the glyphs. A text with `-spans` keeps the font, the fill, the underline, and the base line of each span on the path. `svg` writes a `textPath` for each line, or for each span of a line, and `pdf` and `postscript` write each glyph at its place.
 
             Each type has `-tags` and `-state` (`normal`, `disabled`, or `hidden`). The types with colors also have `-active` and `-disabled` forms of their options, such as `-activefill`, for the active and the disabled states. `itemconfigure` lists the full options of an item.
         }
@@ -783,6 +796,24 @@ command canvas {
             .cr7 create picture 10 10 -picture cr7pic -tags p
             .cr7 bbox p
         } {9 14 52 41}
+        example {
+            canvas .cr8
+            .cr8 create text 20 20 -anchor nw -spans {{{Total: }} {42 font {Helvetica 18 bold} fill red}}
+            .cr8 insert 1 end 0
+            .cr8 itemcget 1 -text
+        } {Total: 420}
+        example {.cr8 itemcget 1 -spans} {{{Total: }} {420 font {Helvetica 18 bold} fill red}}
+        error {canvas .cr9; .cr9 create text 0 0 -spans {{a size 3}}} {bad span option "size": must be baseline, fill, font, or underline} {NONE}
+        example {
+            canvas .cr11
+            .cr11 create line 0 50 200 50 -tags base
+            .cr11 create text 0 0 -text "On the line" -along base -alongoffset 50% -tags label
+            set box [.cr11 bbox label]
+            .cr11 move base 0 30
+            list [expr {[lindex [.cr11 bbox label] 1] - [lindex $box 1]}] [.cr11 coords label]
+        } {30 {0.0 0.0}}
+        error {canvas .cr12; .cr12 create text 0 0 -alongoffset x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .cr13; .cr13 create text 0 0 -alongalign up} {bad alignment "up": must be none or tangent} {NONE}
         error {canvas .cr3; .cr3 create bogus 1 2} {unknown or ambiguous item type "bogus"} {TK LOOKUP CANVAS_ITEM_TYPE bogus}
         error {canvas .cr4; .cr4 create rectangle 1 2} {wrong # coordinates: expected 0 or 4, got 2} {TK CANVAS COORDS RECTANGLE}
         error {canvas .cr5; .cr5 create line 0 0 10 10 -arrow sideways} {bad arrow spec "sideways": must be none, first, last, or both} {TK CANVAS ARROW}
@@ -791,9 +822,11 @@ command canvas {
 
     subcommand dchars {
         synopsis {PATHNAME dchars TAGORID FIRST ?LAST?}
-        summary {Deletes characters of a text item, or points of a line or a polygon.}
+        summary {Deletes characters of a text item, or points of a line, a polygon, or a path.}
         description {
             For a text item, deletes the characters from the index FIRST to the index LAST, both included. For a line or a polygon, deletes the coordinates from FIRST to LAST, where each number is one coordinate. With no LAST, deletes one character or one coordinate.
+
+            For a `path`, FIRST and LAST name points as for a polygon. A segment that loses its end point goes away. A cubic curve that loses one control point becomes a quadratic curve, and a curve that loses each control point becomes a line. A subpath that loses its start begins at the end of its next segment.
         }
         returns {An empty string.}
         see {{canvas insert} {canvas index}}
@@ -994,7 +1027,8 @@ command canvas {
         synopsis {PATHNAME path point TAGORID FRACTION ?-canvas?}
         synopsis {PATHNAME path outline TAGORID}
         synopsis {PATHNAME path fromtext TAGORID}
-        summary {Gives the path data of an item, a point along it, or a new path of its outline or of its text.}
+        synopsis {PATHNAME path unite|subtract|intersect|exclude TAGORID ?-keep? ?OPTION VALUE ...?}
+        summary {Gives the path data of an item, a point along it, a new path of its outline or of its text, or a new path of the regions of several items.}
         description {
             Works on the path data of a `path` item, and on the outline of a `line`, `polygon`, `rectangle`, `oval`, or `arc` item as path data.
 
@@ -1003,7 +1037,12 @@ command canvas {
             - `reverse` turns each path, line, and polygon of TAGORID the other way. A path keeps its curves.
             - `point` gives the point and the direction, in degrees from the x axis, at the FRACTION of the length of the first item: 0 is its start and 1 its end. With `-canvas`, the point is in canvas space.
             - `outline` makes a new path item for each item of TAGORID with a stroke: the shape of the stroke, filled with its color, and gives the new IDs. The dashes of the stroke are not in it.
-            - `fromtext` makes a new path item for each text item of TAGORID: the outlines of its glyphs in canvas space, at the places of the paint, turned by `-angle` and by `-transform`, filled with the `-fill` of the text. It gives the new IDs. The text item stays. A text with no fill, and a glyph of a font of the system, which has no outline, give no path.
+            - `fromtext` makes a new path item for each text item of TAGORID: the outlines of its glyphs in canvas space, at the places of the paint, turned by `-angle` and by `-transform`, or along the path of `-along`, filled with the `-fill` of the text. It gives the new IDs. The text item stays. A text with no fill, and a glyph of a font of the system, which has no outline, give no path.
+            - `unite`, `subtract`, `intersect`, and `exclude` make one new path item from the regions of the items of TAGORID, give its ID, and delete the items. `unite` has the points in any item, `subtract` the points of the bottom item that are in no other item, `intersect` the points in each item, and `exclude` the points in an odd count of items. With `-keep`, the items stay. Here TAGORID can also be a list of IDs and tags, such as `[list $a $b]`.
+
+            The regions of a boolean operation follow the `-fillrule` and the `-transform` of each item. An open path, a line, and an arc have the region that a line from the end to the start closes. The width of an outline is not in the region: use `outline` first. The curves stay curves. The new item is at the top of the display order. It has the options of the bottom item that a path has, with its `-tags` and its `-transform`, and then each OPTION but `-d`. From a line at the bottom, it has the `-fill` and no outline. A bottom item with a `-transform` that has no inverse gives an error. When the result has no area, there is no new item and the command gives an empty string. A text, an image, a bitmap, a window, and an item with one point stay out of the operation and are not deleted.
+
+            A crossing of two curves is exact to the last digits. Two curves that nearly touch count as crossing or not within 0.002% of the size of the drawing, and less for small curves. A long sliver thinner than that between them is not in the result. Points closer than a ten-millionth of the size of the drawing count as one point: a part of an item smaller than that is not in the result, and a whole item that small gives an error. The work counts for the compute limit (`ztk::limit -compute`). An error changes no item.
 
             A text, an image, a bitmap, or a window item has no path data: `data`, `flatten`, and `point` give an empty string.
         }
@@ -1025,11 +1064,29 @@ command canvas {
             set id [.pd5 path fromtext 1]
             list [.pd5 type $id] [.pd5 itemcget $id -fill]
         } {path blue}
+        example {
+            canvas .pd6
+            .pd6 create rectangle 0 0 10 10 -fill red
+            .pd6 create rectangle 5 5 15 15 -fill blue
+            set id [.pd6 path subtract all -keep -outline {}]
+            list [.pd6 path data $id] [.pd6 itemcget $id -fill]
+        } {{M 0 0 L 10 0 L 10 5 L 5 5 L 5 10 L 0 10 Z} red}
+        example {
+            canvas .pd7
+            .pd7 create oval 0 0 20 20
+            .pd7 create rectangle 0 10 20 20
+            .pd7 path data [.pd7 path intersect all]
+        } {M 20 10 A 10 10 0 0 1 0 10 Z}
         error {canvas .pd3; .pd3 create path {L 1 1}} {bad path data "L 1 1"} {NONE}
-        error {canvas .pd4; .pd4 path spin 1} {bad path command "spin": must be data, flatten, fromtext, outline, point, or reverse} {NONE}
+        error {canvas .pd4; .pd4 path spin 1} {bad path command "spin": must be data, exclude, flatten, fromtext, intersect, outline, point, reverse, subtract, or unite} {NONE}
         option -canvas {
             type {flag}
             summary {Gives the data in canvas space.}
+        }
+        option -keep {
+            since 1.0.0-beta.28
+            type {flag}
+            summary {Keeps the items of a boolean operation.}
         }
     }
 
@@ -1042,7 +1099,7 @@ command canvas {
         synopsis {PATHNAME paint delete ?NAME ...?}
         summary {Makes and changes the named paints of the canvas: gradients and patterns.}
         description {
-            A paint fills or strokes an item through the item options `-fills` and `-strokes`. Each of them is a list of layers from the bottom, and each layer is a dictionary. A fill layer has `paint`, a color or the name of a paint; `opacity`; and `blend`. A stroke layer also has `width`, `cap`, `join`, `miterlimit`, `dash`, `dashoffset`, and `align`. A layer with no `paint`, or with a paint that was deleted, uses the color of the item.
+            A paint fills or strokes an item through the item options `-fills` and `-strokes`. Each of them is a list of layers from the bottom, and each layer is a dictionary. A fill layer has `paint`, a color or the name of a paint; `opacity`; and `blend`. A stroke layer also has `width`, `cap`, `join`, `miterlimit`, `dash`, `dashoffset`, and `align`. A layer with no `paint`, or with a paint that was deleted, uses the color of the item. A stroke layer with no `width`, `cap`, `join`, `miterlimit`, or `dash` uses the one of the item.
 
             The options of a paint:
 
@@ -1070,15 +1127,15 @@ command canvas {
     }
 
     subcommand svg {
-        synopsis {PATHNAME svg ?-x X? ?-y Y? ?-width W? ?-height H?}
+        synopsis {PATHNAME svg ?-artboard NAME? ?-x X? ?-y Y? ?-width W? ?-height H?}
         synopsis {PATHNAME svg import DATA ?-tags TAGS?}
         summary {Gives the items as an SVG document of vectors, or reads an SVG document into items.}
         description {
-            Gives an SVG document of the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw svg` writes it.
+            Gives an SVG document of the items in the area that starts at X Y, W by H canvas units. The area is the box of the artboard NAME with `-artboard` (see `artboard`), else the scroll region, or the box of all items when the canvas has no scroll region; `-x`, `-y`, `-width`, and `-height` replace a part of it. The artboards draw under the items. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw svg` writes it.
 
-            A shape is a path with its fill and its outline: the width, the dashes, the caps, the joins, and the arrows of a line. A text is one `<text>` for each line, with its font and `-angle`. An image is its photo as PNG. A picture item is its picture. The `-transform` of an item is a group. Each layer of `-fills` and `-strokes` is a path of its own. A linear or radial paint of `canvas paint` is a `linearGradient` or a `radialGradient`; a conic paint and a pattern use a color. A path keeps its `-fillrule`. A hidden item, a window item, and a bitmap item are left out. An item with the default color is black, as `itemcget` gives it, and not the color of the theme.
+            A shape is a path with its fill and its outline: the width, the dashes, the caps, the joins, and the arrows of a line. A text is one `<text>` for each line, with its font and `-angle`. With `-along` each line, or each span of a line, is a `<textPath>`, or a `<text>` for each glyph with `-alongalign none` and for a line longer than its closed path. An image is its photo as PNG. A picture item is its picture. The `-transform` of an item is a group. An item with `-clip` is in a group with a `clipPath` of the path of its clip, without the outline of the clip, and the clip is left out. Each layer of `-fills` and `-strokes` is a path of its own. A linear or radial paint of `canvas paint` is a `linearGradient` or a `radialGradient`; a conic paint and a pattern use a color. A path keeps its `-fillrule`. A hidden item, a window item, and a bitmap item are left out. An item with the default color is black, as `itemcget` gives it, and not the color of the theme.
 
-            `svg import` reads the SVG document DATA and makes a `path` item for each shape, a `text` item for each text, and an `image` item for each image, from the bottom to the top, with the tags TAGS, and gives the new IDs. A unit of the document is a canvas unit. The shapes keep their curves: `path`, `rect` with its corners, `circle`, `ellipse`, `line`, `polyline`, and `polygon`. Each item gets the fill, the stroke, the width, the caps, the joins, the fill rule, and the opacities of its shape. The transforms of the shape, of its groups, and of the `viewBox` of the root become its `-transform`. A `text` gives the characters of its body and of its `tspan` elements, with the white space collapsed, its font family, size, weight, and style, its fill, and its `text-anchor`; its `y` is the baseline. An `image` gives a new photo, scaled to the box of the element: of a `data:` URI in base64, or of a file through `image create photo -file`, with its errors and the root of the file commands; a relative path starts at the current folder. With no file capability, an image of a file is left out. A fill or a stroke of `url(#id)` that names a `linearGradient` or a `radialGradient` gives a new paint of `canvas paint` with the first free name `svgN`: the ends or the circle and the focus, the stops (or the stops of the gradient of its `href`), the units, `spreadMethod`, and `gradientTransform`, as a layer of `-fills` or `-strokes`. The opacity of a stop is left out. A `use` gives the items of the element of its `href`, or of the children of a `symbol`, with its style, its transform, and a move by its `x` and `y`. The items of a layer of Inkscape (a `g` with `inkscape:groupmode="layer"`) go to the canvas layer of its `inkscape:label`, made at the top when the canvas has none of that name, and the current layer stays. Clips and masks are left out, and a paint of another kind is no paint.
+            `svg import` reads the SVG document DATA and makes a `path` item for each shape, a `text` item for each text, and an `image` item for each image, from the bottom to the top, with the tags TAGS, and gives the new IDs. A unit of the document is a canvas unit. The shapes keep their curves: `path`, `rect` with its corners, `circle`, `ellipse`, `line`, `polyline`, and `polygon`. Each item gets the fill, the stroke, the width, the caps, the joins, the miter limit, the fill rule, and the opacities of its shape. The transforms of the shape, of its groups, and of the `viewBox` of the root become its `-transform`. A `text` gives the characters of its body and of its `tspan` elements, with the white space collapsed, its font family, size, weight, and style, its fill, and its `text-anchor`; its `y` is the baseline. An `image` gives a new photo, scaled to the box of the element: of a `data:` URI in base64, or of a file through `image create photo -file`, with its errors and the root of the file commands; a relative path starts at the current folder. With no file capability, an image of a file is left out. A fill or a stroke of `url(#id)` that names a `linearGradient` or a `radialGradient` gives a new paint of `canvas paint` with the first free name `svgN`: the ends or the circle and the focus, the stops (or the stops of the gradient of its `href`), the units, `spreadMethod`, and `gradientTransform`, as a layer of `-fills` or `-strokes`. The opacity of a stop is left out. A `use` gives the items of the element of its `href`, or of the children of a `symbol`, with its style, its transform, and a move by its `x` and `y`. The items of a layer of Inkscape (a `g` with `inkscape:groupmode="layer"`) go to the canvas layer of its `inkscape:label`, made at the top when the canvas has none of that name, and the current layer stays. Clips and masks are left out, and a paint of another kind is no paint.
         }
         returns {The SVG document.}
         see {{canvas postscript} {canvas transform}}
@@ -1094,7 +1151,13 @@ command canvas {
         } {{1 2} #ff0000 #0000ff {4 4 16 16}}
         error {canvas .sv2; .sv2 svg} {the area is empty} {NONE}
         error {canvas .sv4; .sv4 svg import {<p>no</p>}} {the data is not an SVG document} {NONE}
-        error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
+        error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -artboard, -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
+        option -artboard {
+            since 1.0.0-beta.28
+            type {name}
+            value NAME
+            summary {Takes the box of the artboard NAME as the area, as the export of a page.}
+        }
         option -x {
             type {number}
             summary {Sets the left edge of the area in canvas units.}
@@ -1163,16 +1226,16 @@ command canvas {
         synopsis {PATHNAME history quiet SCRIPT}
         summary {Records the changes of the items, and undoes and redoes them in steps.}
         description {
-            With `history on`, the canvas records each change of its items: `create`, `delete`, `coords`, `move`, `moveto`, `scale`, `rotate`, `itemconfigure`, `addtag`, `dtag`, `raise`, `lower`, the text subcommands, the setters of `transform`, `path reverse`, and `bulk`. The record is off by default. A boolean word of Tcl, such as 1 or false, also turns it on or off. With no argument, the command gives 1 or 0.
+            With `history on`, the canvas records each change of its items: `create`, `delete`, `coords`, `move`, `moveto`, `scale`, `rotate`, `itemconfigure`, `addtag`, `dtag`, `raise`, `lower`, the text subcommands, the setters of `transform`, `path reverse`, `path fromtext`, `path outline`, `svg import`, and `bulk`. It also records each `layer` command that changes a layer or puts an item in one. `layer current` changes no layer, so it is no step. The record is off by default. A boolean word of Tcl, such as 1 or false, also turns it on or off. With no argument, the command gives 1 or 0.
 
             - `mark ?LABEL?` closes the open step: the changes after the last mark are one step.
             - `undo` puts the items of the last step back, and `redo` does the step again. Each gives 1, or 0 when there is no step to undo or redo. Changes after the last mark become a step first.
             - `steps` gives a list of two elements: the labels of the steps, and the count of the steps that are done. The steps after that count are the steps to redo. A new change after an undo drops them.
-            - `get STEP` gives the records of the step STEP, from 0: `{create ID TYPE COORDS OPTIONS}`, `{delete ID TYPE COORDS OPTIONS}`, `{coords ID OLD NEW}`, `{config ID OPTION OLD NEW}`, and `{order ID OLDBELOW NEWBELOW}`, where BELOW is the id of the item below, or 0 at the bottom.
+            - `get STEP` gives the records of the step STEP, from 0: `{create ID TYPE COORDS OPTIONS}`, `{delete ID TYPE COORDS OPTIONS}`, `{coords ID OLD NEW}`, `{config ID OPTION OLD NEW}`, `{order ID OLDBELOW NEWBELOW}`, where BELOW is the id of the item below, or 0 at the bottom, and `{layer ID OLD NEW}` with the names of the layers. A step that changes the layers starts with `{layers OLD NEW}`: each is a list of the names and the options of the layers from the bottom.
             - `quiet SCRIPT` runs SCRIPT, and its changes of the items are no record and send no `<<CanvasChanged>>`, as the handles of `ztk::canvas` are. Use it for the marks of an editor: the outline of a shape that the user draws, or the guides of a snap. It gives the result of SCRIPT.
             - `on -limit N` keeps at most N steps (0 for no limit). `off` stops the record and drops the steps. `clear` drops the steps.
 
-            An undo and a redo use the commands of the canvas, so `changes` and `<<CanvasChanged>>` see their changes. An item that an undo brings back keeps its id. The coordinates of a path are its path data.
+            An undo and a redo use the commands of the canvas, so `changes` and `<<CanvasChanged>>` see their changes. An item that an undo brings back keeps its id, its layer, and its place. A paint that `svg import` made stays after an undo. The coordinates of a path are its path data.
         }
         returns {1 or 0 for `undo`, `redo`, and no argument; a list for `steps` and `get`; else an empty result.}
         see {{canvas changes} {canvas bulk}}
@@ -1194,6 +1257,17 @@ command canvas {
             .hq history mark Draw
             list [.hq history steps] [llength [.hq find all]]
         } {{Draw 1} 2}
+        example {
+            canvas .hl
+            .hl history on
+            .hl create rectangle 0 0 10 10
+            .hl history mark Draw
+            .hl layer create Notes
+            .hl layer set 1 Notes
+            .hl history mark Move
+            .hl history undo
+            list [.hl layer names] [.hl layer of 1] [.hl history steps]
+        } {default default {{Draw Move} 1}}
         error {canvas .hi2; .hi2 history get 0} {bad step "0": must be from 0 to the count of steps less 1} {NONE}
         error {canvas .hi3; .hi3 history spin} {bad option "spin": must be clear, get, mark, off, on, quiet, redo, steps, or undo} {TCL LOOKUP INDEX option spin}
         option -limit {
@@ -1214,8 +1288,9 @@ command canvas {
 
             - `create` and `delete`.
             - `coords`: the points or the transform changed, by `coords`, `move`, `moveto`, `scale`, `rotate`, `transform`, or `path reverse`.
-            - `config`: `itemconfigure` with a value, `addtag`, `dtag`, or a change of the text of a text item.
+            - `config`: `itemconfigure` with a value, `addtag`, `dtag`, or a change of the text of a text item. A `move` or `moveto` of a text on its `-along` path gives this kind too, because it changes `-alongoffset`. A text that moves together with its base line changes no value and gives no record.
             - `order`: `raise` or `lower`.
+            - `layer`: `layer set`, or `layer delete` with `-into`.
 
             The handles and the selection of `ztk::canvas` are not recorded.
         }
@@ -1239,7 +1314,7 @@ command canvas {
     }
     subcommand imove {
         synopsis {PATHNAME imove TAGORID INDEX X Y}
-        summary {Moves one point of a line or a polygon.}
+        summary {Moves one point of a line, a polygon, or a path.}
         description {
             Moves one point of each item of TAGORID to X,Y. INDEX counts the coordinates, as in `index`, and the point that holds the coordinate at INDEX moves. The other points stay.
         }
@@ -1256,9 +1331,9 @@ command canvas {
 
     subcommand index {
         synopsis {PATHNAME index TAGORID INDEX}
-        summary {Gives the number of a place in a text item, or of a coordinate of a line or a polygon.}
+        summary {Gives the number of a place in a text item, or of a coordinate of a line, a polygon, or a path.}
         description {
-            For a text item, INDEX is a number, `end`, `insert`, `sel.first`, `sel.last`, or `@X,Y`. For a line or a polygon, the index counts the coordinates, and `end` is the count of the coordinates.
+            For a text item, INDEX is a number, `end`, `insert`, `sel.first`, `sel.last`, or `@X,Y`. For a line, a polygon, or a `path`, the index counts the coordinates, and `end` is the count of the coordinates.
         }
         returns {An integer.}
         see {{canvas icursor} {canvas dchars}}
@@ -1273,9 +1348,11 @@ command canvas {
 
     subcommand insert {
         synopsis {PATHNAME insert TAGORID INDEX TEXT}
-        summary {Inserts text into a text item, or points into a line or a polygon.}
+        summary {Inserts text into a text item, or points into a line, a polygon, or a path.}
         description {
             For a text item, puts TEXT before the character at INDEX. For a line or a polygon, TEXT is a list of coordinates, and the coordinates go before the coordinate at INDEX.
+
+            For a `path`, each new point is the end of a line. The lines go before the segment that has the point at INDEX, so a point in the middle of a curve puts them before the curve. At the start of a subpath, the first new point is the new start. At `end`, the lines go before the last close of the path.
         }
         returns {An empty string.}
         see {{canvas dchars} {canvas rchars}}
@@ -1361,7 +1438,7 @@ command canvas {
         synopsis {PATHNAME move TAGORID DX DY}
         summary {Moves the items by a distance.}
         description {
-            Adds DX to each x coordinate and DY to each y coordinate of each item of TAGORID.
+            Adds DX to each x coordinate and DY to each y coordinate of each item of TAGORID. A text with `-along` slides on its path: its `-alongoffset` changes by the part of DX DY along the path, and its coordinates stay. When its base line is in TAGORID too, the text moves with it and keeps its offset.
         }
         returns {An empty string.}
         see {{canvas moveto} {canvas coords}}
@@ -1395,10 +1472,10 @@ command canvas {
 
     subcommand pdf {
         since 1.0.0-beta.17
-        synopsis {PATHNAME pdf ?-file FILE? ?-x X? ?-y Y? ?-width W? ?-height H?}
+        synopsis {PATHNAME pdf ?-artboard NAME? ?-file FILE? ?-x X? ?-y Y? ?-width W? ?-height H?}
         summary {Gives the items as a PDF file of one page of vectors.}
         description {
-            Gives a PDF file of one page with the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. A canvas unit is 0.75 point on the page, as in `postscript`. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw pdf` writes it.
+            Gives a PDF file of one page with the items in the area that starts at X Y, W by H canvas units. The area is the box of the artboard NAME with `-artboard` (see `artboard`), else the scroll region, or the box of all items when the canvas has no scroll region; `-x`, `-y`, `-width`, and `-height` replace a part of it. The artboards draw under the items. A canvas unit is 0.75 point on the page, as in `postscript`. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw pdf` writes it.
 
             The shapes are vectors with their fills and outlines, and with each layer of `-fills` and `-strokes`. A fill with a linear or radial paint of `canvas paint` is a shading of the PDF; a conic paint, a pattern, and a stroke with a paint use a color. A path keeps its `-fillrule`. A text is text with an embedded subset of its TrueType font, so a reader can copy and search it. A text in a variable font, such as the built-in font, uses the default instance of the font. An image is its photo. A hidden item, a window item, and a bitmap item are left out.
 
@@ -1412,10 +1489,16 @@ command canvas {
             string range [.pf pdf] 0 4
         } {%PDF-}
         error {canvas .pf2; .pf2 pdf} {the area is empty} {NONE}
-        error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -file, -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
+        error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -artboard, -file, -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
         option -file {
             type {string}
             summary {Writes the PDF to this file.}
+        }
+        option -artboard {
+            since 1.0.0-beta.28
+            type {name}
+            value NAME
+            summary {Takes the box of the artboard NAME as the area, as the export of a page.}
         }
         option -x {
             type {number}
@@ -1487,10 +1570,12 @@ command canvas {
             - `crossing`: the crossings of the outlines of two items. `nearest`: the nearest point of an outline.
             - `baseline`: the nearest point of the base line of a line of a text.
             - `grid`: with the canvas option `-grid`, the nearest point of the grid, at any distance. It has an empty `item`.
+            - `guide`: the nearest guide of `guide`, or two guides that are each within the radius.
+            - `artboard`: the corners, the middles of the edges, the center, and the edges of a visible artboard.
 
-            The best target is the nearest one of a kind other than `nearest` and `grid`; with none of them, a smart guide, then the grid, then the nearest point of an outline. The result is a dictionary with `x`, `y`, `item`, `kind`, `distance`, and `guides`, or an empty string with no target. Shapes use their `-transform`.
+            The best target is the nearest point of an item or of an artboard. With none, it is a guide or an edge of an artboard, then a smart guide, then the grid, then the nearest point of an outline (`nearest`). A vertical or horizontal guide or edge moves one axis. The nearest other guide or edge within the radius moves the other axis; with none, a smart guide, then the grid, moves it, but never past the end of an edge. The result is a dictionary with `x`, `y`, `item`, `kind`, `distance`, and `guides`, or an empty string with no target. For a guide or an artboard, `item` is empty and the dictionary also has `name`. For an edge of an artboard, `guides` has the line of the edge through the point or the box. A guide is a line of its own, so it adds no line to `guides`. Shapes use their `-transform`.
 
-            `-exclude` takes items away, and `-tags` keeps only the items that match. Hidden items and disabled items are no target, unless `-visible 0` or `-unlocked 0`. The handles of `ztk::canvas` are never a target. With `-box`, the corners, the middles of the edges, and the center of a moving box look for the targets, and the result also has `dx` and `dy`, the move that snaps the box. `-all` gives each candidate in the order of the best, as a list of dictionaries.
+            `-exclude` takes items away, and `-tags` keeps only the items that match. Hidden items and disabled items are no target, unless `-visible 0` or `-unlocked 0`. `-visible 0` also takes the hidden artboards and the guides of a hidden layer. `-exclude` and `-tags` do not change the guides, the artboards, and the grid; `-targets` leaves them out. The handles of `ztk::canvas` are never a target. With `-box`, the corners, the middles of the edges, and the center of a moving box look for the targets, and the result also has `dx` and `dy`, the move that snaps the box. `-all` gives each candidate in the order of the best, as a list of dictionaries.
 
             `-smart` turns on the smart guides, which line up the point or the box with the boxes of the items in the window, on each axis apart. Each axis takes the smallest move within the radius:
 
@@ -1499,10 +1584,12 @@ command canvas {
             - `size`, with `-from`: the distance from the point of `-from` equals the width or the height of an item, as for the corner of a new rectangle.
             - `angle`, with `-from`: the point goes on a line through the point of `-from` at one of the angles of `-angles`, in degrees counterclockwise (default `{0 45 90}`). An angle wins when it is no farther than the move of an axis.
 
-            A target of the kinds of `-targets` other than `nearest` wins over a smart guide, and a smart guide wins over `nearest`. The result of a smart guide has the kind of the smaller move, its item (empty for an angle), and in `guides` the lines to draw for the feedback, each as `x0 y0 x1 y1` in canvas units: the line of an edge or a center through the item and the point, the two equal spaces of a gap, the two sizes, or the line of an angle.
+            With `artboard` in `-targets`, `edge` and `center` line up with the visible artboards too.
+
+            A target of the kinds of `-targets` other than `nearest` and `grid` wins over a smart guide, and a smart guide wins over `nearest`. The result of a smart guide has the kind of the smaller move, its item (empty for an angle and for an artboard), and in `guides` the lines to draw for the feedback, each as `x0 y0 x1 y1` in canvas units: the line of an edge or a center through the item and the point, the two equal spaces of a gap, the two sizes, or the line of an angle.
         }
         returns {A dictionary, a list of dictionaries with `-all`, or an empty string.}
-        see {{canvas pick} {ztk::canvas}}
+        see {{canvas pick} {canvas guide} {canvas artboard} {ztk::canvas}}
         example {
             canvas .sn
             .sn create rectangle 10 10 50 50
@@ -1516,7 +1603,13 @@ command canvas {
             set s [.sg snap 0 0 -box {352 20 402 50} -smart gap]
             list [dict get $s kind] [dict get $s dx] [dict get $s guides]
         } {gap -2.0 {{110.0 35.0 200.0 35.0} {260.0 35.0 350.0 35.0}}}
-        error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, or grid} NONE
+        example {
+            canvas .sp
+            .sp artboard create page -box {0 0 300 200}
+            set s [.sp snap 297 77]
+            list [dict get $s x] [dict get $s y] [dict get $s kind] [dict get $s name] [dict get $s guides]
+        } {300.0 77.0 artboard page {{300.0 0.0 300.0 200.0}}}
+        error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, grid, guide, or artboard} NONE
         error {canvas .sn3; .sn3 snap 1 1 -size 2} {bad option "-size": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible} {TCL LOOKUP INDEX option -size}
         error {canvas .sn4; .sn4 snap 1 1 -smart corner} {bad smart guide "corner": must be edge, center, gap, size, or angle} NONE
         option -radius {
@@ -1565,6 +1658,114 @@ command canvas {
         }
     }
 
+    subcommand artboard {
+        since 1.0.0-beta.28
+        synopsis {PATHNAME artboard create NAME ?OPTION VALUE ...?}
+        synopsis {PATHNAME artboard configure NAME ?OPTION? ?VALUE OPTION VALUE ...?}
+        synopsis {PATHNAME artboard cget NAME OPTION}
+        synopsis {PATHNAME artboard names}
+        synopsis {PATHNAME artboard delete ?NAME ...?}
+        synopsis {PATHNAME artboard at X Y}
+        summary {Makes named boxes, such as the pages of a document, that draw under the items.}
+        description {
+            An artboard is a named box in canvas units, such as a page. It is no item: it has no id and no tags, and `find` never gives it. The artboards draw under the items, in the order of their creation, with their `-fill`.
+
+            - `create` makes an artboard. `-box` gives its corners. `-size` gives a paper size: `A3`, `A4`, `A5`, `Letter`, `Legal`, or a list of a width and a height in canvas units. A canvas unit is a pixel of 96 to the inch, 0.75 point on a page of `pdf`, so A4 is 793.7 by 1122.5 units and Letter 816 by 1056, and the export of the artboard is a page of the paper size. The box of a size starts at `-origin`, by default `{0 0}`; `-orientation portrait` puts the short side across, and `landscape` the long side. With no `-orientation`, or an empty one, a paper stands upright and a list of a width and a height stays as given. A later `-box` replaces the size, and a later `-size`, `-origin`, or `-orientation` makes the box of the size again. A box needs a finite width and height above 0. An artboard with no `-box` and no `-size` has the box `0 0 0 0`: it draws nothing, `at` never gives it, and an export of it gives `the area is empty`.
+            - `-fill` is the color of the box, white by default; an empty value draws nothing. `-visible 0` hides the artboard and keeps it from `at`. An item belongs to no artboard, so the screen never cuts the items at an artboard; `svg -artboard NAME` and `pdf -artboard NAME` export the box of the artboard, with the parts of the items in it.
+            - `configure` gives the options as a list of pairs, gives one option, or sets options. `cget` gives one option; `-box` gives the box after a size.
+            - `names` gives the artboards in the order of their creation. `delete` deletes each artboard of the names, and a name with no artboard is no error. `at` gives the name of the last visible artboard whose box holds the point, or an empty string.
+
+            `history` and `changes` do not record the changes of the artboards, and `postscript` does not draw them. `image` draws them.
+        }
+        returns {The name for `create`; a list for `names` and `configure` with no option; a value for `cget`; a name or an empty string for `at`; else an empty result.}
+        see {{canvas layer} {canvas pdf} {canvas svg}}
+        example {
+            canvas .ab
+            .ab artboard create page -size A4 -orientation landscape -origin {10 10}
+            .ab artboard cget page -box
+        } {10 10 1132.51968503937 803.7007874015748}
+        example {
+            canvas .ab7
+            .ab7 artboard create slide -size {800 600}
+            .ab7 artboard cget slide -box
+        } {0 0 800 600}
+        example {
+            canvas .ab2
+            .ab2 artboard create a -box {0 0 100 100}
+            .ab2 artboard create b -box {50 50 150 150}
+            list [.ab2 artboard at 75 75] [.ab2 artboard at 10 10] [.ab2 artboard at 200 200]
+        } {b a {}}
+        error {canvas .ab3; .ab3 artboard create p -size B5} {bad size "B5": must be A3, A4, A5, Letter, Legal, or a list of a width and a height} {NONE}
+        error {canvas .ab6; .ab6 artboard create p -box {5 5 5 9}} {the box of an artboard needs a finite width and height above 0} {NONE}
+        error {canvas .ab4; .ab4 artboard cget p -box} {artboard "p" does not exist} {TK LOOKUP ARTBOARD p}
+        error {canvas .ab5; .ab5 artboard create p -fill nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+    }
+    subcommand guide {
+        since 1.0.0-beta.28
+        synopsis {PATHNAME guide create -x X}
+        synopsis {PATHNAME guide create -y Y}
+        synopsis {PATHNAME guide create -angle ANGLE -through {X Y}}
+        synopsis {PATHNAME guide configure NAME ?OPTION? ?VALUE OPTION VALUE ...?}
+        synopsis {PATHNAME guide cget NAME OPTION}
+        synopsis {PATHNAME guide names}
+        synopsis {PATHNAME guide delete ?NAME ...?}
+        synopsis {PATHNAME guide layer ?LAYER?}
+        summary {Makes guides, lines that points and boxes snap to.}
+        description {
+            A guide is a line with no end in canvas units. It is no item: it has no id and no tags, and `find` never gives it. `snap` and the drags of `ztk::canvas` with `-snap` take the guides as targets.
+
+            - `create` makes a guide and gives its name, such as `guide1`. `-x` gives a vertical guide, `-y` a horizontal one, and `-angle` with `-through` a guide through a point at an angle in degrees counterclockwise. A canvas has at most 1,000 guides.
+            - `configure` gives the options as a list of pairs, gives one option, or moves the guide. `-x`, `-y`, or `-angle` with `-through` can also change the kind of the guide. `cget` gives one option, which is empty when the kind of the guide does not have it.
+            - `names` gives the guides in the order of their creation. `delete` deletes each guide of the names, and a name with no guide is no error.
+            - `layer` names the layer that the guides draw in, which must have `-space screen`. With no word it gives the name, or an empty string, and with an empty word the guides stop drawing. The guides draw only with such a layer: as thin lines in the text color of the canvas at about a third of its strength, one pixel wide at each zoom, over the items of the canvas and under the items of the layer. While the layer is hidden, the guides are no target. A layer that is back at `-space canvas` does not draw the guides, and its `-visible` changes nothing for them. A locked layer changes nothing for them.
+
+            `history` and `changes` do not record the guides, and `image`, `svg`, `pdf`, and `postscript` do not draw them.
+        }
+        returns {The name for `create`; a list for `names` and `configure` with no option; a value for `cget`; the name of the layer for `layer`; else an empty result.}
+        see {{canvas snap} {canvas layer} {canvas artboard} {ztk::canvas}}
+        example {
+            canvas .gu
+            .gu guide create -x 100
+            .gu guide create -y 50
+            set s [.gu snap 103 49]
+            list [.gu guide names] [dict get $s x] [dict get $s y] [dict get $s kind] [dict get $s name]
+        } {{guide1 guide2} 100.0 50.0 guide guide2}
+        example {
+            canvas .gu6 -grid 30
+            .gu6 guide create -x 100
+            .gu6 guide create -y 50
+            set s [.gu6 snap 93 43]
+            list [dict get $s x] [dict get $s y] [dict get $s guides]
+        } {100.0 50.0 {}}
+        example {
+            canvas .gu2
+            .gu2 layer create marks -space screen
+            .gu2 guide layer marks
+            .gu2 guide create -angle 45 -through {0 100}
+            .gu2 guide configure guide1 -angle 30
+            list [.gu2 guide configure guide1] [.gu2 guide layer]
+        } {{{-angle 30.0} {-through {0.0 100.0}} {-x {}} {-y {}}} marks}
+        error {canvas .gu3; .gu3 guide create -angle 45} {a guide needs one of -x, -y, or -angle with -through} {NONE}
+        error {canvas .gu4; .gu4 guide cget g -x} {guide "g" does not exist} {TK LOOKUP GUIDE g}
+        error {canvas .gu5; .gu5 guide layer default} {the layer "default" of the guides needs -space screen} {NONE}
+        option -x {
+            type {number}
+            summary {Puts a vertical guide at this x in canvas units.}
+        }
+        option -y {
+            type {number}
+            summary {Puts a horizontal guide at this y in canvas units.}
+        }
+        option -angle {
+            type {number}
+            summary {Sets the angle of the guide in degrees counterclockwise.}
+        }
+        option -through {
+            type {list}
+            summary {Sets a point of the guide with an angle.}
+        }
+    }
+
     subcommand layer {
         since 1.0.0-beta.17
         synopsis {PATHNAME layer create NAME ?-above LAYER? ?-below LAYER? ?-visible BOOLEAN? ?-locked BOOLEAN? ?-space canvas|screen?}
@@ -1589,7 +1790,7 @@ command canvas {
             - `rename` gives a layer a new name. `delete` deletes a layer and its items, or with `-into` moves its items to the top of OTHER in their order. The last layer can't go.
             - `of` gives the layer of the first item that matches, or an empty string. `items` gives the items of a layer in display order. `set` moves each item that matches to the top of a layer, in their display order.
 
-            `raise` and `lower` with no reference move an item to the top or the bottom of its own layer. With a reference in another layer, the item moves into the layer of the reference. A canvas uses no memory for layers until the first `layer` command that changes one. `history` does not record the changes of the layers.
+            `raise` and `lower` with no reference move an item to the top or the bottom of its own layer. With a reference in another layer, the item moves into the layer of the reference. A canvas uses no memory for layers until the first `layer` command that changes one. `history` records each change of the layers.
         }
         returns {A list for `names`, `items`, and `configure` with no option; a name for `current` and `of`; a value for `cget`; else an empty result.}
         see {{canvas pick} {canvas raise} {canvas lower}}
@@ -1661,6 +1862,8 @@ command canvas {
             With `-file`, the page goes to a new file; with `-channel`, to an open channel. A bad distance on the page gives the message as the result, as in Tk 8.6.16.
 
             `-dialect` gives the form of the page. With `tk`, the default in the themes of Tk, the page has the prolog of the canvas of Tk and, for each item, the procedures, the words, and the digits that wish writes, such as `/Courier-Oblique findfont 12 scalefont ISOEncode setfont` and `DrawText` for a text. With `ztk`, the default in the other themes, the page has ztk's own prolog and drawing.
+
+            The items and options that Tk does not have print in both forms. A path is `moveto`, `lineto`, `curveto`, and `closepath`, with `fill` or `eofill` by its `-fillrule`. A linear or a radial gradient of `canvas paint` is a `shfill`, so the page needs a printer of PostScript level 3 and has the comment `%%LanguageLevel: 3`. A `-transform`, and each `ztk::draw push` of a picture item, is a `concat`. PostScript has no opacity: an item with an opacity, a pattern, or a conic gradient, and a picture item with a text or an image, prints as an image with the items below it, at 2 pixels for each canvas unit. The image covers only the pixels that the item changes. The items below it show there in the colors of the screen, also with a `-colormap`. An item with `-clip` prints inside the shape of its clip, and the clip does not print; with a clip that has an outline or layers of paint, the item prints as an image.
         }
         returns {The PostScript, or an empty string with `-file` or `-channel`.}
         see {{canvas create} {tk scaling}}
@@ -1710,9 +1913,9 @@ command canvas {
 
     subcommand rchars {
         synopsis {PATHNAME rchars TAGORID FIRST LAST TEXT}
-        summary {Replaces characters of a text item, or coordinates of a line or a polygon.}
+        summary {Replaces characters of a text item, or coordinates of a line, a polygon, or a path.}
         description {
-            Replaces the characters or the coordinates from FIRST to LAST, both included, with TEXT. For a line or a polygon, TEXT is a list of coordinates.
+            Replaces the characters or the coordinates from FIRST to LAST, both included, with TEXT. For a line, a polygon, or a `path`, TEXT is a list of coordinates.
         }
         returns {An empty string.}
         see {{canvas dchars} {canvas insert}}
@@ -1835,6 +2038,7 @@ command canvas {
         synopsis {PATHNAME view center X Y}
         synopsis {PATHNAME view map X Y}
         synopsis {PATHNAME view unmap X Y}
+        synopsis {PATHNAME view bind ?-wheel BOOLEAN? ?-pinch BOOLEAN? ?-drag BUTTON?}
         summary {Zooms the view, and maps between the window and the canvas.}
         description {
             Window points are in logical pixels from the top-left corner of the window, as `%x` and `%y` of an event. Canvas points are in canvas units.
@@ -1843,18 +2047,38 @@ command canvas {
             - `box`: gives the part of the canvas in the window. With a box, sets the zoom that shows all of it and puts its center at the center of the window.
             - `center`: puts the canvas point X Y at the center of the window.
             - `map`: the canvas point of the window point X Y. `unmap`: the window point of the canvas point X Y.
+            - `bind`: turns the ready bindings of the view on or off. `-wheel 1` zooms with the wheel around the pointer, in place of the scroll. With Shift the wheel still scrolls. `-pinch 1` zooms with two fingers around the point between them, and the view follows that point. With `-drag 1` too, one finger moves the view and two zoom. `-drag BUTTON` moves the view with that button, from 1 to 5, and 0 turns it off. An option that is not given stays as it is. With no option, gives the three of them.
+
+            The bindings of `bind` are on tags of their own in `bindtags`, before the class of the canvas. A binding of the canvas itself runs first, and its `break` stops them. A `-drag` with a button that also moves items moves both, so take a button that the items leave free.
 
             With a `-scrollregion`, the view stays inside the region.
         }
-        returns {The zoom for `zoom`, a list of 4 numbers for `box` with no box, a list of 2 numbers for `map` and `unmap`, or an empty string.}
+        returns {The zoom for `zoom`, a list of 4 numbers for `box` with no box, a list of 2 numbers for `map` and `unmap`, a list of options and values for `bind` with no option, or an empty string.}
         see {{canvas canvasx} {canvas xview}}
         example {
             canvas .vw -width 400 -height 300 -highlightthickness 0 -borderwidth 0
             .vw view zoom 2 100 100
             .vw view map 100 100
         } {100.0 100.0}
+        example {
+            canvas .vb
+            .vb view bind -wheel 1 -pinch 1 -drag 2
+            .vb view bind
+        } {-wheel 1 -pinch 1 -drag 2}
         error {canvas .vw2; .vw2 view zoom 0} {bad zoom factor "0": must be above 0} {NONE}
-        error {canvas .vw3; .vw3 view spin} {bad view option "spin": must be zoom, box, center, map, or unmap} {NONE}
+        error {canvas .vw3; .vw3 view spin} {bad view option "spin": must be zoom, box, center, map, unmap, or bind} {NONE}
+        option -wheel {
+            type {boolean}
+            summary {With `bind`: the wheel zooms around the pointer.}
+        }
+        option -pinch {
+            type {boolean}
+            summary {With `bind`: two fingers zoom around the point between them.}
+        }
+        option -drag {
+            type {integer}
+            summary {With `bind`: the mouse button that moves the view, or 0.}
+        }
     }
 
     subcommand xview {

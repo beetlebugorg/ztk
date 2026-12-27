@@ -4,7 +4,7 @@ ztk is a replacement for Tk, written in Zig, on the Tcl interpreter ztcl. This p
 
 - `ztk.wasm` has the interpreter, the widgets, the layout, the style sheets, and the CPU renderer.
 - `fonts/` has the fonts, Inter and JetBrains Mono. `ztk.js` fetches the regular font before the script starts, and the others at their first use.
-- The page side handles the input, the input methods (IME), the HiDPI scale, the color scheme, and ARIA roles for the widgets.
+- The page side handles the input, the input methods (IME), the HiDPI scale, the color scheme, and a tree of elements with ARIA roles and the focus, for a screen reader.
 - It has types for TypeScript.
 
 The docs are at [beetlebug.org/ztk](https://beetlebug.org/ztk/web/). The source is at [github.com/beetlebugorg/ztk](https://github.com/beetlebugorg/ztk).
@@ -33,6 +33,16 @@ app.destroy();
 ```
 
 `mount` adds a canvas to the element, runs the script, and draws the first frame. A script error rejects the promise with the error text, and the element is empty again.
+
+## Call Tcl commands
+
+```js
+app.tcl.label(".foo", "-text", "Hello World");
+app.tcl.button(".close", "-text", "Close", "-command", () => app.destroy());
+app.tcl.pack(".foo", ".close");
+```
+
+Each argument is one word of the command, so a value with spaces, brackets, or `$` is not run as code. The page [On the web](https://beetlebug.org/ztk/web/#call-tcl-commands-from-javascript) has the rules.
 
 ## In a page with no build step
 

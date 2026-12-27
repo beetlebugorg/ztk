@@ -113,7 +113,7 @@ set spec::roles {
     field     "The inside of a field where you type."
     accent    "Focus, checks, selection, and the hover line."
     accent-fg "Text on the accent."
-    focus     "The ring of the control that has the keyboard."
+    focus     "The ring of the control that has the keyboard, and the line of a field with the focus."
     ring      "The quiet ring around panels. A control has no ring at rest."
     warn      "Badges that ask for attention."
     danger    "Errors and actions that delete."
@@ -191,7 +191,7 @@ spec::widget button name Button cmd ttk::button \
     rules {
         rest  {} Button {background-color control color fg border-color line outline-color transparent box-shadow {rest shade}}
         hover {} Button:hover {border-color accent}
-        focus {} Button:focus {outline-color focus}
+        focus {} Button:focus-visible {outline-color focus}
         pressed {} Button:active {background-color control color fg border-color line box-shadow {press shade-press}}
         disabled {} Button:disabled {background-color off-bg color off-fg border-color off-line box-shadow none}
     } \
@@ -199,7 +199,7 @@ spec::widget button name Button cmd ttk::button \
     measure {padx 12 pady 4} \
     behavior {
         "Click or Space runs the command. Return runs the default button of the view."
-        "Hover: the line turns accent. At rest a button has its 1 px line and no ring; the keyboard focus gives it an accent ring of 2 px."
+        "Hover: the line turns accent. At rest a button has its 1 px line and no ring; the keyboard focus gives it an accent ring of 2 px, and a click gives none."
         "Press: the shade moves to the top edge; the fill stays."
         "Disabled: no shade, no ring color, text off-fg; it takes no focus."
     }
@@ -210,7 +210,7 @@ spec::widget primary name "Primary button" cmd {ttk::button -default active} \
     rules {
         rest  {} {Button.primary, Button:default} {background-color safe color safe-fg border-color line box-shadow {rest shade-safe}}
         hover {} {Button.primary:hover, Button:default:hover} {background-color safe border-color line}
-        focus {} {Button.primary:focus, Button:default:focus} {outline-color focus}
+        focus {} {Button.primary:focus-visible, Button:default:focus-visible} {outline-color focus}
         pressed {} {Button.primary:active, Button:default:active} {background-color safe color safe-fg border-color line box-shadow {press shade-safe-press}}
         disabled {} {Button.primary:disabled, Button:default:disabled} {background-color off-bg color off-fg border-color off-line box-shadow none}
     } \
@@ -227,7 +227,7 @@ spec::widget danger name "Danger button" cmd {ttk::button, class danger} \
     rules {
         rest  {} Button.danger {background-color danger color danger-fg border-color line box-shadow {rest shade-danger}}
         hover {} Button.danger:hover {background-color danger border-color line}
-        focus {} Button.danger:focus {outline-color focus}
+        focus {} Button.danger:focus-visible {outline-color focus}
         pressed {} Button.danger:active {background-color danger color danger-fg border-color line box-shadow {press shade-danger-press}}
         disabled {} Button.danger:disabled {background-color off-bg color off-fg border-color off-line box-shadow none}
     } \
@@ -252,7 +252,7 @@ spec::widget entry name Entry cmd ttk::entry \
     measure {padx 12 pady 4} \
     behavior {
         "Click puts the caret; drag selects. Tab moves focus and selects all."
-        "Focus: the line and a 1 px ring turn accent. The shade stays in at all times."
+        "Focus: the line turns accent, with 1 px more inside it. The field keeps its size. The shade stays in at all times."
         "Invalid: the line and ring turn danger; the hint under the field says why."
     }
 
@@ -347,7 +347,7 @@ spec::widget scale name Scale cmd ttk::scale \
         rest {knob} Scale::slider {background-color surface border-color line box-shadow {rest shade}}
         hover {knob} Scale:hover::slider {border-color accent}
         pressed {knob} Scale:active::slider {border-color accent box-shadow {press shade-press}}
-        focus {} Scale:focus {outline-color focus}
+        focus {} Scale:focus-visible {outline-color focus}
     } \
     parts {{"fill" color.accent 0.3 0.5 t} {"knob" color.surface 0.6 0.5 b}} \
     measure {} \
@@ -394,7 +394,8 @@ spec::widget tree name Treeview cmd ttk::treeview \
         rest {rule} Treeview::separator {background-color rule}
         selected {row} Treeview::selection {background-color accent color accent-fg}
         hover {row} Treeview::hover {background-color track}
-        focus {} Treeview:focus {border-color focus outline-color focus}
+        focus {} Treeview:focus {border-color focus}
+        focus {} Treeview:focus-visible {outline-color focus}
     } \
     parts {{"heading" type.heading 0.03 0.1 l} {"selection" color.accent 0.5 0.45 r}} \
     measure {} \
@@ -406,7 +407,8 @@ spec::widget listbox name Listbox cmd listbox \
     rules {
         rest {} Listbox {background-color field color fg border-color line}
         selected {row} Listbox::selection {background-color accent color accent-fg}
-        focus {} Listbox:focus {border-color focus outline-color focus}
+        focus {} Listbox:focus {border-color focus}
+        focus {} Listbox:focus-visible {outline-color focus}
         disabled {} Listbox:disabled {color off-fg}
     } \
     parts {} measure {} \
@@ -511,7 +513,7 @@ spec::widget menubutton name Menubutton cmd {menubutton, ttk::menubutton} \
     rules {
         rest {} {Menubutton, TMenubutton} {background-color surface color fg border-color line outline-color transparent box-shadow {rest shade}}
         hover {} {Menubutton:hover, TMenubutton:hover} {border-color accent}
-        focus {} {Menubutton:focus, TMenubutton:focus} {outline-color focus}
+        focus {} {Menubutton:focus-visible, TMenubutton:focus-visible} {outline-color focus}
         pressed {} {Menubutton:active, TMenubutton:active} {background-color surface color fg border-color line box-shadow {press shade-press}}
         disabled {} {Menubutton:disabled, TMenubutton:disabled} {background-color off-bg color off-fg border-color off-line box-shadow none}
         rest {arrow} {Menubutton::indicator, TMenubutton::indicator} {color muted}

@@ -716,6 +716,21 @@ fn settle(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
 
 // ---- The watch of the file ----
 
+/// The time of the last write of the file of `d` in nanoseconds, where the
+/// file commands give host paths and the file system keeps the part below
+/// the second. Else null.
+fn exactTime(d: *Document, it: *ztcl.Interp) ?i96 {
+    if (comptime !ztcl.fsroot.supported) return null;
+    const io = d.app.io orelse return null;
+    if (!it.fs.host) return null;
+    const saved = it.result;
+    defer it.result = saved;
+    const full = ztcl.fsroot.need(it, d.path) catch return null;
+    const st = std.Io.Dir.cwd().statFile(io, full, .{}) catch return null;
+    const ns: i96 = st.mtime.nanoseconds;
+    return if (@mod(ns, std.time.ns_per_s) == 0) null else ns;
+}
+
 /// The stamp of the file of `d`, or an empty string with no file.
 fn fileStamp(d: *Document, it: *ztcl.Interp) []const u8 {
     if (d.path.len == 0) return "";
@@ -725,7 +740,9 @@ fn fileStamp(d: *Document, it: *ztcl.Interp) []const u8 {
     _ = it.callWords(&.{ .{ .str = "file" }, .{ .str = "stat" }, .{ .str = d.path }, .{ .str = "::ztk::priv::document_stat" } }) catch return "";
     defer _ = it.eval("unset -nocomplain ::ztk::priv::document_stat") catch {};
     const s = it.eval("concat $::ztk::priv::document_stat(mtime) $::ztk::priv::document_stat(size) $::ztk::priv::document_stat(ino)") catch return "";
-    return a.dupe(u8, it.str(s) catch return "") catch "";
+    const text = it.str(s) catch return "";
+    if (exactTime(d, it)) |ns| return std.fmt.allocPrint(a, "{s} {d}", .{ text, ns }) catch "";
+    return a.dupe(u8, text) catch "";
 }
 
 fn canWatch(it: *ztcl.Interp) bool {
@@ -817,10 +834,12 @@ fn checkFile(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
     if (event and !try watchSaysChanged(d, it)) return;
     const now = fileStamp(d, it);
     if (std.mem.eql(u8, now, d.stamp)) {
-        // The stamp has whole seconds: a write of the same size in the
+        // With the time in nanoseconds, an equal stamp is the same file:
+        // the event is a late one of an own save, or of new permissions.
+        if (!event or now.len == 0 or exactTime(d, it) != null) return;
+        // A stamp of whole seconds: a write of the same size in the
         // second of the stamp keeps it. An event says a change, unless it
         // can be a late event of an own save (FSEvents has a latency).
-        if (!event or now.len == 0) return;
         const age = d.app.loop.clock.now(d.app.loop.clock.ctx) - d.stamped_at;
         if (age < 3 * std.time.us_per_s) return;
     }

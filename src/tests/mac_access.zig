@@ -37,7 +37,7 @@ fn resolveTest(view: Id) ?access.Ctx {
     return .{ .win = h.win, .hook = .{ .ctx = h.app, .call = collect }, .gpa = std.heap.c_allocator };
 }
 
-const Element = struct { role: []const u8, label: []const u8, enabled: bool };
+const Element = struct { role: []const u8, label: []const u8, help: []const u8, enabled: bool };
 
 /// The element of the node of `path` in the list of the view, or null.
 fn elementOf(list: Id, path: []const u8) ?Element {
@@ -48,9 +48,11 @@ fn elementOf(list: Id, path: []const u8) ?Element {
         if (@intFromPtr(objc.getData(e)) != want) continue;
         const r = objc.call(fn (Id, Sel) callconv(.c) ?Id, e, "accessibilityRole", .{});
         const l = objc.call(fn (Id, Sel) callconv(.c) ?Id, e, "accessibilityLabel", .{});
+        const d = objc.call(fn (Id, Sel) callconv(.c) ?Id, e, "accessibilityHelp", .{});
         return .{
             .role = if (r) |s| objc.utf8(s) else "",
             .label = if (l) |s| objc.utf8(s) else "",
+            .help = if (d) |s| objc.utf8(s) else "",
             .enabled = objc.call(fn (Id, Sel) callconv(.c) bool, e, "isAccessibilityEnabled", .{}),
         };
     }
@@ -167,4 +169,10 @@ test "mac access: each widget has its role, its label, and its enabled state" {
         try t.expect(!e.enabled);
     }
     try t.expect(elementOf(list, ".w1").?.enabled);
+
+    // The description of `ztk::accessible` is the help text.
+    _ = try h.eval("ztk::accessible .w1 -description {Not connected}; update");
+    list = access.children(view) orelse return error.NoList;
+    try t.expectEqualStrings("Not connected", elementOf(list, ".w1").?.help);
+    try t.expectEqualStrings("", elementOf(list, ".w2").?.help);
 }

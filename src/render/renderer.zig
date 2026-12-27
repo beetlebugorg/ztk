@@ -46,6 +46,8 @@ pub const boxCoverage = raster.boxCoverage;
 pub const shadowCoverage = raster.shadowCoverage;
 pub const gradientT = raster.gradientT;
 
+/// The rows `first` to `last` of an image, with `last` outside: the rows
+/// 3 and 4 are `.{ .first = 3, .last = 5 }`.
 pub const RowRange = struct { first: u32, last: u32 };
 
 /// A rectangle of device pixels: x0, y0, x1, y1, with x1 and y1 outside.
@@ -425,6 +427,18 @@ pub fn changedRows(prev: Image, cur: Image, out: []RowRange) []RowRange {
         n += 1;
     }
     return out[0..n];
+}
+
+/// The hash of a frame: the scene, and each page and external image of the
+/// atlas by its generation. A backend that draws no frame twice compares it,
+/// so each thing that a frame shows must be in it.
+pub fn frameHash(s: *const scene.Scene, atlas: *const Atlas) u64 {
+    var h = std.hash.Wyhash.init(0);
+    h.update(std.mem.sliceAsBytes(s.quads.items));
+    h.update(std.mem.sliceAsBytes(s.nodes.items));
+    h.update(std.mem.asBytes(&s.clear));
+    h.update(std.mem.asBytes(&[5]u32{ s.width, s.height, atlas.generation, atlas.images.generation, atlas.ext.generation }));
+    return h.final();
 }
 
 /// What a render target of a GPU holds, for its damage: the flat quads

@@ -28,6 +28,11 @@ and goes up; finger 1 goes down at (120, 100) and the compositor
 cancels it. Then the seat loses the touch
 screen. The JSON is then an object with the key "touch": the count of
 each request of the client on its wl_touch ("get" and "release").
+A title "finger ACTION WHERE X Y" sends one finger too: ACTION is down,
+up, or tap, WHERE is top for the toplevel or popup for the last
+xdg_popup, and the point is in the window geometry of that surface. The
+server configures each popup at the place and the size of its
+positioner, answers its frame callbacks, and gives its buffers back.
 
 With RESIZE set to sizes such as "400x300,420x310", the server acts as
 a compositor during a drag of the window edge: after each commit of the
@@ -108,6 +113,11 @@ class Server:
         self.seat = None
         self.scroll = {"get": 0}
         self.touch = {"get": 0, "release": 0}
+        # TOUCH: the size and the place of each xdg_positioner, and the
+        # last xdg_popup with a role, by its surfaces.
+        self.positioners = {}
+        self.popup = None
+        self.touch_ms = 5000
         # RESIZE: the configures sent, the serial of the last ack, the
         # window geometry, and the buffer attached to the toplevel.
         self.resize = []
@@ -176,6 +186,65 @@ class Server:
         frame()
         self.send(t, 4)
         self.send(self.seat, 0, struct.pack("<I", 0))
+
+    def finger(self, action, where, x, y):
+        """Sends one finger to the toplevel or to the last popup."""
+        t = next(o for o, i in self.objects.items() if i == "wl_touch")
+        surface, geo = (self.toplevel_surface, (0, 0)) if where == "top" else (self.popup["surface"], self.popup["geometry"])
+        self.serial += 1
+        self.touch_ms += 100
+        if action != "up":
+            at = struct.pack("<ii", int((float(x) + geo[0]) * 256), int((float(y) + geo[1]) * 256))
+            self.send(t, 0, struct.pack("<IIIi", self.serial, self.touch_ms, surface, 0) + at)
+            self.send(t, 3)
+        if action != "down":
+            self.send(t, 1, struct.pack("<IIi", self.serial, self.touch_ms + 50, 0))
+            self.send(t, 3)
+
+    def popup_request(self, obj, iface, op, body):
+        """The requests of an xdg_popup. True when it answered."""
+        u = lambda i: struct.unpack_from("<I", body, 4 * i)[0]
+        if iface == "xdg_wm_base" and op == 1:
+            self.objects[u(0)] = "xdg_positioner"
+            self.positioners[u(0)] = {"size": (1, 1), "rect": (0, 0, 0, 0)}
+            return True
+        if iface == "xdg_positioner":
+            if op == 1:
+                self.positioners[obj]["size"] = struct.unpack_from("<2i", body)
+            elif op == 2:
+                self.positioners[obj]["rect"] = struct.unpack_from("<4i", body)
+            return True
+        if iface == "xdg_surface" and op == 2:
+            self.objects[u(0)] = "xdg_popup"
+            self.popup = {"id": u(0), "xdg": obj, "surface": self.xdg_surface_of[obj], "at": self.positioners[u(2)], "geometry": (0, 0), "fresh": 0, "shown": 0, "cbs": [], "configured": False}
+            return True
+        p = self.popup
+        if p is None or obj not in (p["xdg"], p["surface"]):
+            return False
+        if iface == "xdg_surface" and op == 3:
+            p["geometry"] = struct.unpack_from("<2i", body)
+        elif iface == "wl_surface" and op == 1:
+            p["fresh"] = u(0)
+        elif iface == "wl_surface" and op == 3:
+            self.objects[u(0)] = "wl_callback"
+            p["cbs"].append(u(0))
+        elif iface == "wl_surface" and op == 6 and not p["configured"]:
+            p["configured"] = True
+            self.serial += 1
+            self.send(p["id"], 0, struct.pack("<4i", *p["at"]["rect"][:2], *p["at"]["size"]))
+            self.send(p["xdg"], 0, struct.pack("<I", self.serial))
+        elif iface == "wl_surface" and op == 6:
+            if p["fresh"]:
+                if p["shown"] and p["shown"] != p["fresh"]:
+                    self.send(p["shown"], 0)
+                p["shown"], p["fresh"] = p["fresh"], 0
+            for cb in p["cbs"]:
+                self.send(cb, 0, struct.pack("<I", 0))
+                self.send(1, 1, struct.pack("<I", cb))
+            p["cbs"] = []
+        else:
+            return False
+        return True
 
     def resized(self):
         """Records a commit after the ack of a resize, answers the frame callbacks, and sends the next size."""
@@ -283,6 +352,8 @@ class Server:
         i32 = lambda i: struct.unpack_from("<i", body, 4 * i)[0]
         if XDG and self.xdg_request(obj, iface, op, body):
             return None
+        if TOUCH and self.popup_request(obj, iface, op, body):
+            return None
         if iface == "wl_display" and op == 0:
             cb = u(0)
             self.send(cb, 0, struct.pack("<I", 0))
@@ -320,6 +391,8 @@ class Server:
             length = u(0)
             if body[4 : 4 + length - 1] == b"touch" and self.toplevel_surface is not None:
                 self.touches()
+            if TOUCH and body[4:11] == b"finger ":
+                self.finger(*body[11 : 4 + length - 1].decode().split())
             if body[4 : 4 + length - 1] == b"scroll" and self.toplevel_surface is not None:
                 self.scrolls()
         elif iface == "wl_compositor" and op == 0:

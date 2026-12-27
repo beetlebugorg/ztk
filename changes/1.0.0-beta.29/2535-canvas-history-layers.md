@@ -1,0 +1,2 @@
+<!-- area: Canvas -->
+- **The history of a canvas knows the layers** (ztk#2535): each `layer` command that changes a layer is a part of a step, so an undo gives back the layers, their options, and the items of each one. `svg import`, `path fromtext`, and `path outline` are in the history and in `changes` too. An undo of a `raise`, `lower`, or `delete` of several items gives back their order, and an outline with no color set keeps the color of the theme.

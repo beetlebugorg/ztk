@@ -55,6 +55,7 @@ zig-out/bin/ztk bundle -o Hello.apk --target aarch64-linux-android \
 |---|---|
 | `-o Name.apk` | Writes an APK. |
 | `--target T` | `aarch64-linux-android` for a phone or a tablet, and `x86_64-linux-android` for the emulator on an x86-64 computer. An APK has the runtime of one target. |
+| `--runner FILE` | The runtime of the APK in place of the one of ztk: the `libztk.so` of a package with its own native commands, for the same target (see [Native commands of a Zig package](#native-commands-of-a-zig-package)). |
 | `--id ID` | The package name. The default is `org.ztk.` and the letters of the name. |
 | `--name NAME` | The label under the icon. |
 | `--icon FILE` | The icon of the app, from a square PNG of 192 pixels or more, or an SVG drawn at each size: the legacy icon of each density, and the adaptive icon of Android 8 and later, with the image at 72 dp of the layer of 108 dp on white. The launcher gives it the shape of the device, such as a circle, so the corners of the image can go. With no `--icon`, the app has the default icon of Android. |
@@ -84,6 +85,54 @@ adb install Hello.apk
 A person can also install the APK from a file, after they allow apps from that source in the settings of the phone.
 
 The next page, [Widgets](widgets.md), shows the widgets on an Android phone.
+
+## Native commands of a Zig package
+
+A Zig package that depends on ztk builds its own runtime, `libztk.so`, with its native commands inside, as for the [web](../../web.md#native-commands-of-a-zig-package). The root of the module of the commands has one function:
+
+```zig
+const std = @import("std");
+const ztcl = @import("ztcl");
+
+pub fn register(it: *ztcl.Interp) !void {
+    try it.register("demo::twice", cmdTwice);
+}
+
+fn cmdTwice(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return it.wrongArgs("demo::twice n");
+    const n = try it.int(argv[1]);
+    return .{ .str = try std.fmt.allocPrint(it.alloc(), "{d}", .{n * 2}) };
+}
+```
+
+The `build.zig` of the package makes the dependency on ztk for an Android target, the module with its `ztcl`, and the runtime:
+
+```zig
+const ztk = @import("ztk");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+    const android = ztk.androidBase(b.dependency("ztk", .{ .target = target, .optimize = optimize }));
+    const ext = b.createModule(.{
+        .root_source_file = b.path("src/demo.zig"),
+        .target = android.target,
+        .optimize = android.optimize,
+        .imports = &.{.{ .name = "ztcl", .module = android.ztcl }},
+    });
+    const lib = ztk.androidRuntime(b, android, .{ .extensions = ext });
+    b.getInstallStep().dependOn(ztk.installAndroid(b, android, lib));
+}
+```
+
+`zig build -Dtarget=aarch64-linux-android -Doptimize=ReleaseFast` writes `zig-out/lib/ztk/runtime/aarch64-linux-android/libztk.so`, with the NDK in `ANDROID_NDK_HOME`, and `ztk bundle -o Name.apk --target aarch64-linux-android --runner` with that file puts it into the APK. With no extensions module, `androidRuntime` gives the same file as `zig build android` of ztk.
+
+- **When `register` runs:** after the files of the app are in their folder on the device and the App starts, and before the main script. It runs on the thread of ztk, where the scripts and the commands run too. The callbacks of the activity run on the main thread of Android, beside it.
+- **The folder of the app:** the script names it `/`, as the root of its file commands. With the capability `file` or `channels`, which `ztk bundle` gives by default, `it.fs.path` is that folder on the device, so a command joins it with a path that the script gives, and `register` can open the files there.
+- **C code:** a module with `.link_libc = true` and its C files compiles them against the C library of the NDK, as ztk itself.
+- **The capabilities:** the commands get none of their own, and none hold for them: they are native code of the app. The capabilities of the bundle hold for its scripts.
+
+[`examples/web-extension/`](../../../examples/web-extension/) is the complete package, with a command in C, and `tests/android-extension.sh` checks it on the emulator.
 
 ## An app in Rust or Go
 

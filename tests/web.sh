@@ -348,13 +348,19 @@ sys.exit(fail)
 PY
 # The memory of the module after 60 evals of a script of 1.5 MB (ztk#2379).
 node "$root/tests/web-memory.mjs" "$root/zig-out/web/ztk.wasm" || fail=1
+# A browser has 984 KB. The test gets less, so that a rest stays. V8 on x86-64
+# needs less for the same frames (700 KB, and 920 on ARM), so it gets 740: with
+# more, a limit that ends the module on ARM would pass there.
+stack=940
+case "$(uname -m)" in x86_64|amd64) stack=740 ;; esac
+node --stack-size=$stack "$root/tests/web-recursion.mjs" "$root/zig-out/web/ztk.wasm" || fail=1
 # The frame time of the module in V8 (node), with real time: the gallery and 200 frames of pointer motion.
 node - "$root/zig-out/web/ztk.wasm" "$root/examples/gallery.tcl" "$root/examples/gallery.css" <<'JS' || fail=1
 const fs = require("fs");
 const [wasmPath, tclPath, cssPath] = process.argv.slice(2);
 let ex;
 const dec = new TextDecoder(), enc = new TextEncoder();
-const imports = { ztcl_host: { dom: () => -1, web: () => -1 }, env: { ztk_now_ms: () => performance.now(), ztk_wait: () => performance.now(), ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: () => {}, ztk_font_wait: () => {} } };
+const imports = { ztcl_host: { dom: () => -1, web: () => -1 }, env: { ztk_now_ms: () => performance.now(), ztk_wait: () => performance.now(), ztk_image_decode: () => 3, ztk_image_pixels: () => {}, ztk_print: () => {}, ztk_font_wait: () => {}, ztk_part_wait: () => 0 } };
 // Each other import of the module, such as the threads of ztcl, does nothing here.
 const mod = new WebAssembly.Module(fs.readFileSync(wasmPath));
 for (const i of WebAssembly.Module.imports(mod)) if (i.kind === "function") (imports[i.module] ??= {})[i.name] ??= () => 0;
@@ -407,6 +413,8 @@ PY
 timeout 260 node "$root/tests/web-dialogs.mjs" "$browser" "$work/profile-dialogs" "http://127.0.0.1:$port"
 rc=$?
 [ "$rc" -eq 0 ] || [ "$rc" -eq 77 ] || fail=1
+# The commands of Tk as methods of JavaScript (tests/web-call.mjs).
+timeout 90 node "$root/tests/web-call.mjs" "$browser" "$work/profile-call" "http://127.0.0.1:$port" || fail=1
 # A window larger than its place: a screenshot of the canvas equals
 # its backing store at the ratios 1 to 2 (tests/web-pixels.mjs, ztk#2349).
 for r in webgl2 cpu; do

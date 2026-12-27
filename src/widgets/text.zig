@@ -119,6 +119,7 @@ pub const class: widget.Class = .{
     .clips_children = true,
     .extra_insets = padInsets,
     .role = "text area",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -138,7 +139,13 @@ pub const class: widget.Class = .{
 pub const Shared = struct {
     buf: buffer.Buffer,
     undo: undo_mod.Stack = .{},
-    modified: bool = false,
+    /// The count of edits since `edit modified 0`: an undo takes its edits
+    /// off. The text is modified when it is not 0.
+    dirty: i64 = 0,
+    /// The text stays modified until `edit modified 0`: after `edit
+    /// modified 1`, and after a new edit of a text that an undo took back
+    /// past the last `edit modified 0`.
+    dirty_fixed: bool = false,
     /// The `-undo` of the peer that set it last: Tk records the edits of
     /// each peer by it, and `cget` gives the option of each peer.
     undo_on: bool = false,
@@ -150,6 +157,10 @@ pub const Shared = struct {
     /// marks and `sel` are in the buffer.
     peers: std.ArrayListUnmanaged(*Widget) = .empty,
     active: ?*Widget = null,
+
+    fn modified(sh: *const Shared) bool {
+        return sh.dirty_fixed or sh.dirty != 0;
+    }
 };
 
 pub const Data = struct {
@@ -184,6 +195,7 @@ pub const Data = struct {
     /// true while an undo or a redo edits the text.
     undo: *undo_mod.Stack,
     replaying: bool = false,
+    replay_redo: bool = false,
     /// True while a typed text replaces the selection, so the delete and
     /// the insert are one compound action.
     compound: bool = false,
@@ -200,10 +212,11 @@ pub const Data = struct {
     create_idle: ?u64 = null,
     /// The state of `sync` and `pendingsync`.
     sync: textsync.State = .{},
-    /// The counts of `<<Modified>>` and `<<UndoStack>>` that the idle call
-    /// `events_idle` sends.
-    idle_events: [2]u8 = .{ 0, 0 },
-    events_idle: ?u64 = null,
+    /// The idle calls that send `<<Modified>>` and `<<UndoStack>>`, in
+    /// their order.
+    idle_events: std.ArrayListUnmanaged(QueuedEvent) = .empty,
+    /// The index of the first event of `idle_events` that is not sent.
+    idle_sent: usize = 0,
     /// The script gave a line to `-startline` and to `-endline`, and the
     /// lines of the view when the options last showed them.
     lines_set: [2]bool = .{ false, false },
@@ -312,10 +325,11 @@ fn setLines(w: *Widget) ztcl.Error!void {
             return @intCast(std.math.clamp(v, 1, @as(i64, total) + 1) - 1);
         }
     }.f;
-    // A line past the line after the last newline is no line: Tk drops
-    // the value, and `cget` gives an empty string (ztk#1461).
-    const s_on = sv == .int and sv.int <= @as(i64, n) + 1;
-    const e_on = ev == .int and ev.int <= @as(i64, n) + 1;
+    // A line before the first line, or past the line after the last
+    // newline, is no line: Tk drops the value, and `cget` gives an empty
+    // string (ztk#1461, ztk#2516).
+    const s_on = sv == .int and sv.int >= 1 and sv.int <= @as(i64, n) + 1;
+    const e_on = ev == .int and ev.int >= 1 and ev.int <= @as(i64, n) + 1;
     const l: Lines = .{
         .first = if (s_on) lineOf(sv.int, n) else 0,
         .stop = if (e_on) lineOf(ev.int, n) else null,
@@ -498,7 +512,8 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
             for (peers(w)) |p| if (p != w) options.store(p, i, s.text, s.value) catch return error.OutOfMemory;
         }
     }
-    if (std.mem.indexOfScalar(usize, changed_opts, undo_i) != null) undoStackChanged(w);
+    const max = maxUndo(w);
+    if (max > 0) rawData(w).undo.trim(w.app.gpa, max);
     // A negative space of `-spacing1`, `-spacing2`, or `-spacing3` is 0,
     // as in Tk.
     inline for (.{ "-spacing1", "-spacing2", "-spacing3" }) |name| {
@@ -507,6 +522,15 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
             const v = options.get(w, name).value;
             if (v == .pixels and v.pixels < 0) options.store(w, i, "0", .{ .pixels = 0 }) catch return error.OutOfMemory;
         }
+    }
+    // A size below 1 is 1, as in Tk. At the level 9.1, `-height` keeps 0.
+    inline for (.{ "-width", "-height" }) |name| {
+        const i = options.index(w, name);
+        if (std.mem.indexOfScalar(usize, changed_opts, i) != null) switch (options.get(w, name).value) {
+            .int => |v| if (v < 1) options.store(w, i, "1", .{ .int = 1 }) catch return error.OutOfMemory,
+            .pixels => |v| if (v < 1 and !w.app.it.tcl9()) options.store(w, i, "1", .{ .pixels = 1 }) catch return error.OutOfMemory,
+            else => {},
+        };
     }
     // `-exportselection 1` with a selection makes the text the owner of
     // PRIMARY (text.test 14.15).
@@ -553,8 +577,10 @@ fn deinit(w: *Widget) void {
     d.trace.deinit(w);
     textembed.deinit(w, sh.peers.items.len == 1);
     textsync.deinit(w);
-    if (d.events_idle) |id| _ = w.app.loop.cancel(id);
-    d.events_idle = null;
+    for (d.idle_events.items[d.idle_sent..]) |q| _ = w.app.loop.cancel(q.id);
+    d.idle_events.deinit(gpa);
+    d.idle_events = .empty;
+    d.idle_sent = 0;
     if (d.pick_idle) |id| _ = w.app.loop.cancel(id);
     d.pick_idle = null;
     if (std.mem.indexOfScalar(*Widget, sh.peers.items, w)) |i| _ = sh.peers.orderedRemove(i);
@@ -582,6 +608,73 @@ pub fn int(w: *const Widget, comptime name: []const u8) i32 {
     const v = options.get(w, name).value;
     const x: i64 = if (v == .int) v.int else if (v == .pixels) v.pixels else 0;
     return @intCast(std.math.clamp(x, -(1 << 20), 1 << 20));
+}
+
+/// The most lines and characters of a text that a screen reader gets at
+/// a time.
+const access_lines = 200;
+const access_chars = 32 * 1024;
+
+/// The lines around the insert cursor, or from the top of the view for a
+/// text without the focus. The start moves in steps of half of the part,
+/// so most moves of the cursor keep the part. A part of a long line starts
+/// inside the line, so the insert cursor is always in the part.
+fn access(w: *Widget, a: std.mem.Allocator, out: *@import("../a11y.zig").Detail) anyerror!void {
+    const d = data(w);
+    const b = d.buf;
+    const ins: Pos = b.clamp(if (b.getMark("insert")) |m| m.pos else b.start());
+    const lines = access_lines / 2;
+    const chars = access_chars / 2;
+    const at: Pos = if (w.app.focus.current == w) ins else b.clamp(.{ .line = d.top, .ch = 0 });
+    var from: Pos = .{ .line = b.first + (at.line - b.first -| lines / 2) / lines * lines, .ch = 0 };
+    if (b.charsBetween(from, at) > chars) from = .{ .line = at.line, .ch = (at.ch -| chars / 2) / chars * chars };
+    var text: std.ArrayList(u8) = .empty;
+    var line = from.line;
+    var room: u32 = access_chars;
+    while (line < b.lineCount() and line - from.line < access_lines and room > 0) : (line += 1) {
+        const first = if (line == from.line) from.ch else 0;
+        const n = @min(b.lineChars(line) - first, room);
+        const t = b.lineText(line);
+        try text.appendSlice(a, t[b.byteAt(.{ .line = line, .ch = first })..b.byteAt(.{ .line = line, .ch = first + n })]);
+        room -= n;
+        // The newline after the last line is not part of the text.
+        if (room > 0 and line + 1 < b.lineCount()) {
+            try text.append(a, '\n');
+            room -= 1;
+        }
+    }
+    const len: u64 = access_chars - room;
+    const Off = struct {
+        fn of(bf: *const buffer.Buffer, a0: Pos, p: Pos, n: u64) usize {
+            return if (p.lt(a0)) 0 else @intCast(@min(bf.charsBetween(a0, p), n));
+        }
+    };
+    var t: @import("../a11y.zig").Text = .{ .text = text.items, .caret = Off.of(b, from, ins, len), .from = b.charsBetween(b.start(), from) };
+    t.first = t.caret;
+    t.last = t.caret;
+    if (b.tags.find("sel")) |sel| if (sel.ranges.items.len > 0) {
+        t.first = Off.of(b, from, sel.ranges.items[0].a, len);
+        t.last = Off.of(b, from, sel.ranges.items[sel.ranges.items.len - 1].z, len);
+    };
+    out.text = t;
+    out.readonly = w.state.readonly;
+}
+
+/// The index of the character `n` of the text, as `line.char`, in memory
+/// of `a`.
+pub fn indexOf(w: *Widget, a: std.mem.Allocator, n: u64) ![]const u8 {
+    const b = data(w).buf;
+    const p = b.forward(b.start(), n);
+    return std.fmt.allocPrint(a, "{d}.{d}", .{ p.line - b.first + 1, p.ch });
+}
+
+/// The text from the character `first` to `last`, in memory of `a`.
+pub fn part(w: *Widget, a: std.mem.Allocator, first: u64, last: u64) ![]const u8 {
+    const b = data(w).buf;
+    var out: std.ArrayList(u8) = .empty;
+    const p = b.forward(b.start(), first);
+    try b.get(p, b.forward(p, last - first), &out, a);
+    return out.items;
 }
 
 pub fn disabled(w: *const Widget) bool {
@@ -742,7 +835,7 @@ fn hiddenAt(ptr: *anyopaque, p: Pos, skip: index.Skip) bool {
 
 /// True when a move or a count by `skip` leaves out the character at `p`:
 /// an embed for `any chars`, an elided character for `display indices`.
-fn hidden(w: *Widget, p: Pos, skip: index.Skip) bool {
+pub fn hidden(w: *Widget, p: Pos, skip: index.Skip) bool {
     if (skip != .elided and textembed.isEmbed(w, p)) return true;
     return skip != .embeds and data(w).buf.tags.elided(p);
 }
@@ -754,9 +847,12 @@ fn displayMove(ptr: *anyopaque, op: index.Display, p: Pos, n: i64) Pos {
     const d = data(w);
     return switch (op) {
         .linestart => textview.displayEdge(w, p, false),
-        .lineend => textview.displayEdge(w, p, true),
+        // `end` is on the last display line, as in Tk.
+        .lineend => if (p.line >= d.buf.lineCount()) d.buf.last() else textview.displayEdge(w, p, true),
         .lines => blk: {
             if (n == 0) break :blk p;
+            // A view with no line has only its start.
+            if (d.buf.lineCount() <= d.buf.first) break :blk d.buf.start();
             const m: i32 = @intCast(std.math.clamp(n, -(1 << 30), 1 << 30));
             // `end` is at x 0 of a display line after the last one.
             if (p.line >= d.buf.lineCount()) {
@@ -799,8 +895,9 @@ fn posValue(w: *Widget, it: *ztcl.Interp, p: Pos) ztcl.Error!Value {
 
 // ---- Edits ----
 
-/// Inserts the chars arguments of `insert` and `replace` at a position.
-fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.Error!void {
+/// Inserts the chars arguments of `insert` and `replace` at a position,
+/// and gives the end of the new text.
+fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.Error!Pos {
     const d = data(w);
     var p = at;
     if (p.line >= d.buf.lineCount()) p = d.buf.last();
@@ -808,13 +905,15 @@ fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const s = try it.str(args[i]);
-        if (s.len == 0) continue;
         const from = p;
-        p = try insertText(w, p, s);
-        // With a tag list, the new text has the tags of the list only.
+        // An empty text in a selection sends `<<Selection>>` too, as in Tk.
+        if (s.len > 0) p = try insertText(w, p, s) else insertedInSel(w, p);
+        // With a tag list, the new text has the tags of the list only: it
+        // is in the selection of no other peer.
         if (i + 1 < args.len) {
             const names = try it.list(args[i + 1]);
             for (d.buf.tags.order.items) |tag| try tag.remove(gpa, from, p);
+            for (peers(w)) |o| if (o != w) try tags_mod.rangesRemove(&rawData(o).parked.sel, gpa, from, p);
             for (names) |n| {
                 const tag = try d.buf.tags.ensure(gpa, try it.str(n));
                 try tag.add(gpa, from, p);
@@ -822,6 +921,7 @@ fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.
         }
     }
     changed(w);
+    return p;
 }
 
 /// Deletes a range with the rule of `text.n` for the last newline.
@@ -841,11 +941,17 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
         for (d.buf.tags.order.items) |t| t.remove(w.app.gpa, z, d.buf.end()) catch {};
     }
     if (!a.lt(z)) return;
+    // Tk also sends the event when the selection starts at the end of the
+    // range. The event goes to `w`, also for the selection of another peer.
+    for (peers(w)) |o| if (selAt(o, a, z)) {
+        textbind.selectionEvent(w);
+        break;
+    };
     if (recording(w)) {
         var out: std.ArrayList(u8) = .empty;
         defer out.deinit(w.app.gpa);
         textembed.getText(w, a, z, &out, w.app.gpa) catch {};
-        d.undo.record(w.app.gpa, .delete, a, out.items, autoSep(w), maxUndo(w)) catch {};
+        d.undo.record(w.app.gpa, .delete, a, z, out.items, autoSep(w), maxUndo(w)) catch {};
         w.app.historyChanged(w);
         undoStackChanged(w);
     }
@@ -871,7 +977,7 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
     textview.noteTextEdit(w, a.line, z.line - a.line + 1, 1);
     for (tops, ps[0..tops.len]) |t, p| if (t) |tp| textview.setTop(p, tp);
     _ = data(w);
-    setModified(w, true);
+    countEdit(w);
     // The windows go last: a Destroy binding can change the text, or
     // destroy the next window, so each one is found by its path first.
     const paths = app.gpa.alloc([]const u8, gone.items.len) catch return;
@@ -890,15 +996,50 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
 pub fn insertText(w: *Widget, p: Pos, s: []const u8) ztcl.Error!Pos {
     const d = data(w);
     if (recording(w)) {
-        d.undo.record(w.app.gpa, .insert, p, s, autoSep(w), maxUndo(w)) catch return error.OutOfMemory;
+        d.undo.record(w.app.gpa, .insert, p, textEnd(p, s), s, autoSep(w), maxUndo(w)) catch return error.OutOfMemory;
         w.app.historyChanged(w);
         undoStackChanged(w);
     }
-    return insertRaw(w, p, s);
+    const gen = d.buf.gen;
+    const e = try insertRaw(w, p, s);
+    if (d.buf.gen == gen) return e;
+    // As in Tk, the undo of a delete that had only embeds inserts an
+    // empty text, which is no edit.
+    if (s.len > 0) countEdit(w);
+    insertedInSel(w, p);
+    return e;
+}
+
+/// Sends `<<Selection>>` to each peer, the newest first, whose selection
+/// has the text that an insert at `p` made: the selection is longer.
+fn insertedInSel(w: *Widget, p: Pos) void {
+    const ps = peers(w);
+    for (0..ps.len) |i| {
+        const o = ps[ps.len - 1 - i];
+        if (o == w) {
+            if (selAt(o, p, p)) textbind.selectionChanged(w);
+        } else if (selAt(o, p, p)) textbind.selectionEvent(o);
+    }
+}
+
+/// True when the selection of a peer has a character from `a` to `z`, with
+/// the one at `z`.
+fn selAt(o: *Widget, a: Pos, z: Pos) bool {
+    const d = rawData(o);
+    const sel = if (d.sh.active == o) d.buf.tags.find("sel").?.ranges.items else d.parked.sel.items;
+    for (sel) |r| if (!z.lt(r.a) and a.lt(r.z)) return true;
+    return false;
+}
+
+/// The position after a text at `p`.
+fn textEnd(p: Pos, s: []const u8) Pos {
+    const nl = std.mem.lastIndexOfScalar(u8, s, '\n') orelse return .{ .line = p.line, .ch = p.ch + buffer.countChars(s) };
+    return .{ .line = p.line + @as(u32, @intCast(std.mem.count(u8, s, "\n"))), .ch = buffer.countChars(s[nl + 1 ..]) };
 }
 
 /// Inserts a text with no undo record: the edit, the move of the embeds,
-/// the heights, and the flag of `edit modified`.
+/// and the heights. As in Tk, the character of an embed does not change
+/// the flag of `edit modified`.
 pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
     const d = data(w);
     // A position past the last line inserts before the last newline, as
@@ -938,10 +1079,7 @@ pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
         };
     }
     _ = data(w);
-    // A text inside the selection makes the selection longer.
-    const in_sel = if (d.buf.tags.find("sel")) |t| t.has(p) and !p.eql(d.buf.start()) and t.has(d.buf.backward(p, 1)) else false;
     const e = d.buf.insert(p, s) catch return error.OutOfMemory;
-    if (in_sel) textbind.selectionChanged(w);
     textembed.shiftInsert(w, p, e);
     textview.noteTextEdit(w, p.line, 1, e.line - p.line + 1);
     for (tops, ps[0..tops.len]) |t, v| if (t) |tp| {
@@ -949,7 +1087,6 @@ pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
         textview.setTop(v, n);
     };
     _ = data(w);
-    setModified(w, true);
     return e;
 }
 
@@ -978,39 +1115,65 @@ fn maxUndo(w: *Widget) i64 {
 
 /// Sets the flag of `edit modified`. A change sends `<<Modified>>` as
 /// an idle callback.
-pub fn setModified(w: *Widget, on: bool) void {
+fn setModified(w: *Widget, on: bool) void {
+    const sh = data(w).sh;
+    const was = sh.modified();
+    sh.dirty = 0;
+    sh.dirty_fixed = on;
+    if (was != on) idleEvent(w, .modified);
+}
+
+/// Counts one insert or delete of text for `edit modified`.
+fn countEdit(w: *Widget) void {
     const d = data(w);
-    if (d.sh.modified == on) return;
-    d.sh.modified = on;
-    idleEvent(w, .modified);
+    const sh = d.sh;
+    if (sh.dirty_fixed) return;
+    const was = sh.modified();
+    if (d.replaying) {
+        sh.dirty += if (d.replay_redo) 1 else -1;
+    } else if (sh.dirty < 0) {
+        // No undo or redo gives the text of the last save again.
+        sh.dirty_fixed = true;
+    } else sh.dirty += 1;
+    if (was != sh.modified()) idleEvent(w, .modified);
 }
 
 const IdleEvent = enum { modified, undo_stack };
+const QueuedEvent = struct { id: u64, ev: IdleEvent };
 
-/// Sends `<<Modified>>` or `<<UndoStack>>` to each peer of `w` from an
-/// idle call of the peer, which its destroy cancels.
+/// Sends `<<Modified>>` or `<<UndoStack>>` to each peer of `w`, the
+/// newest first as in Tk, from an idle call of the peer, which its destroy
+/// cancels.
 fn idleEvent(w: *Widget, ev: IdleEvent) void {
-    for (peers(w)) |p| {
+    const ps = peers(w);
+    for (0..ps.len) |i| {
+        const p = ps[ps.len - 1 - i];
         // Tk makes the window of each peer before it sends <<Modified>>
         // or <<UndoStack>> (generic/tkText.c of Tk 8.6.16, #1105).
         p.has_window = true;
         const d = rawData(p);
-        d.idle_events[@backingInt(ev)] +|= 1;
-        if (d.events_idle == null) d.events_idle = w.app.loop.addNativeIdle(sendIdleEvents, p) catch null;
+        d.idle_events.ensureUnusedCapacity(w.app.gpa, 1) catch return;
+        const id = w.app.loop.addNativeIdle(sendIdleEvent, p) catch return;
+        d.idle_events.appendAssumeCapacity(.{ .id = id, .ev = ev });
     }
 }
 
-fn sendIdleEvents(ctx: ?*anyopaque) void {
+/// Sends the first event of the queue: the idle calls run in the order
+/// in which they were added.
+fn sendIdleEvent(ctx: ?*anyopaque) void {
     const w: *Widget = @ptrCast(@alignCast(ctx.?));
     const d = rawData(w);
-    d.events_idle = null;
-    const counts = d.idle_events;
-    d.idle_events = .{ 0, 0 };
-    const names = [_][]const u8{ "Modified", "UndoStack" };
-    for (counts, names) |c, name| for (0..c) |_| {
-        if (!w.alive()) return;
-        w.app.virtualEvent(w, name);
-    };
+    const list = &d.idle_events;
+    if (d.idle_sent == list.items.len) return;
+    const q = list.items[d.idle_sent];
+    d.idle_sent += 1;
+    // The sent events go when they are half of the list, so a queue of
+    // many events costs no move of the list for each one.
+    if (d.idle_sent * 2 >= list.items.len) {
+        list.replaceRangeAssumeCapacity(0, d.idle_sent, &.{});
+        d.idle_sent = 0;
+    }
+    w.app.virtualEvent(w, if (q.ev == .modified) "Modified" else "UndoStack");
 }
 
 /// The position of the undo stack of `w`, for a document (undo.zig).
@@ -1018,11 +1181,12 @@ pub fn historyPosition(w: *Widget) u64 {
     return data(w).undo.position();
 }
 
-/// Sends `<<UndoStack>>` when `edit canundo` or `edit canredo` changes.
+/// Sends `<<UndoStack>>` when the undo stack or the redo stack gets its
+/// first step or loses its last one. As in Tk, a change of `-undo` sends
+/// no event.
 pub fn undoStackChanged(w: *Widget) void {
     const d = data(w);
-    const on = recordingOn(w);
-    const now: u2 = @as(u2, @intFromBool(on and d.undo.canUndo())) | (@as(u2, @intFromBool(on and d.undo.canRedo())) << 1);
+    const now: u2 = @as(u2, @intFromBool(d.undo.canUndo())) | (@as(u2, @intFromBool(d.undo.canRedo())) << 1);
     if (now == d.sh.undo_state) return;
     d.sh.undo_state = now;
     idleEvent(w, .undo_stack);
@@ -1036,7 +1200,11 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     const from = if (redo) &u.redo else &u.undo;
     const to = if (redo) &u.undo else &u.redo;
     const has = if (redo) u.canRedo() else u.canUndo();
-    if (!has) return false;
+    if (!has) {
+        // As in Tk, a redo with no step ends the compound action.
+        if (redo and recordingOn(w)) u.separator(gpa) catch return error.OutOfMemory;
+        return false;
+    }
     const group = undo_mod.Stack.pop(from, gpa) catch return error.OutOfMemory;
     var moved = false;
     defer {
@@ -1053,7 +1221,7 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     moved = true;
     for (group) |act| to.append(gpa, act) catch gpa.free(act.text);
     to.append(gpa, .{ .kind = .sep }) catch {};
-    d.undo.last = .sep;
+    if (!redo and autoSep(w)) d.undo.separator(gpa) catch {};
     if (at.line < d.buf.first) at = d.buf.start();
     if (at.line >= d.buf.lineCount()) at = d.buf.last();
     at.ch = @min(at.ch, d.buf.lineChars(at.line));
@@ -1068,6 +1236,10 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
 /// Edits the text with the actions of a compound action. Gives the place
 /// after the last edit, or null when a wrapped command destroyed `w`.
 ///
+/// A delete goes from the start to the end that the action had when it
+/// was made, as in Tk, also when an edit with no undo record, such as
+/// `window create`, changed the text after it.
+///
 /// The undo edits the whole text, also out of the view of the peer
 /// (text.test 8.25). The view waits in `keep`, a parked state on the
 /// stack that the edits move, and each way out of the function takes it
@@ -1077,6 +1249,7 @@ fn replay(w: *Widget, group: []const undo_mod.Action, redo: bool) ztcl.Error!?Po
     const d = data(w);
     const was = d.replaying;
     d.replaying = true;
+    d.replay_redo = redo;
     const view = viewLines(w);
     var keep: buffer.Parked = .{ .first = view.first, .stop = view.stop };
     d.buf.parked.append(w.app.gpa, &keep) catch {
@@ -1100,16 +1273,20 @@ fn replay(w: *Widget, group: []const undo_mod.Action, redo: bool) ztcl.Error!?Po
         if (widget.commandWrapped(w)) {
             // A wrapped command sees each edit of the undo, with the move
             // of the insert cursor and `see`, as in Tk (text.test 8.22).
-            at = try replayVia(w, ins, act.pos, act.text);
+            at = try replayVia(w, ins, act);
             if (!w.live()) return null;
         } else {
             // A wrapped command can make the text shorter and end its
             // own wrapping.
             const p = data(w).buf.clamp(act.pos);
-            if (ins) {
-                at = try insertText(w, p, act.text);
+            if (disabled(w)) {
+                // Tk moves the step to the other stack and keeps the text.
+                at = if (ins) act.end else p;
+            } else if (ins) {
+                _ = try insertText(w, p, act.text);
+                at = act.end;
             } else {
-                deleteRange(w, p, data(w).buf.forward(p, buffer.countChars(act.text)));
+                deleteRange(w, p, act.end);
                 at = p;
             }
         }
@@ -1130,21 +1307,10 @@ fn undoMarks(w: *Widget, act: undo_mod.Action) ztcl.Error!void {
     const it = w.app.it;
     const a = it.alloc();
     const d = data(w);
-    // The end follows from the text, on the lines of the edit.
-    var end = act.pos;
-    var k: usize = 0;
-    while (k < act.text.len) {
-        const len = std.unicode.utf8ByteSequenceLength(act.text[k]) catch 1;
-        if (act.text[k] == '\n') {
-            end.line += 1;
-            end.ch = 0;
-        } else end.ch += 1;
-        k += len;
-    }
     const first: i64 = d.buf.first;
     const idx = [2][]const u8{
         try std.fmt.allocPrint(a, "{d}.{d}", .{ @as(i64, act.pos.line) - first + 1, act.pos.ch }),
-        try std.fmt.allocPrint(a, "{d}.{d}", .{ @as(i64, end.line) - first + 1, end.ch }),
+        try std.fmt.allocPrint(a, "{d}.{d}", .{ @as(i64, act.end.line) - first + 1, act.end.ch }),
     };
     const names = [2][]const u8{
         try std.fmt.allocPrint(a, "tk::undoMarkL{d}", .{act.id}),
@@ -1169,7 +1335,7 @@ fn undoMarks(w: *Widget, act: undo_mod.Action) ztcl.Error!void {
 }
 
 /// The ranges of the last undo or redo with Tcl 9, from its marks.
-fn undoRanges(w: *Widget) ztcl.Error!Value {
+pub fn undoRanges(w: *Widget) ztcl.Error!Value {
     const it = w.app.it;
     return it.evalTopWords(&.{ .{ .str = "::tk::TextUndoRedoProcessMarks" }, .{ .str = w.path } }) catch Value.empty;
 }
@@ -1177,21 +1343,22 @@ fn undoRanges(w: *Widget) ztcl.Error!Value {
 /// Runs one edit of an undo through the command of the widget: `insert`
 /// or `delete`, then `mark set insert` and `see insert`. Gives the place
 /// of the insert cursor.
-fn replayVia(w: *Widget, ins: bool, p: Pos, s: []const u8) ztcl.Error!Pos {
+fn replayVia(w: *Widget, ins: bool, act: undo_mod.Action) ztcl.Error!Pos {
+    const p = act.pos;
+    const s = act.text;
     const it = w.app.it;
     const a = it.alloc();
     const d = data(w);
     var b1: [48]u8 = undefined;
     var b2: [48]u8 = undefined;
     const at = try a.dupe(u8, index.format(&b1, d.buf, p));
-    const e = if (ins) p else d.buf.forward(p, buffer.countChars(s));
     const words: []const Value = if (ins)
         &.{ .{ .str = w.path }, .{ .str = "insert" }, .{ .str = at }, .{ .str = s } }
     else
-        &.{ .{ .str = w.path }, .{ .str = "delete" }, .{ .str = at }, .{ .str = try a.dupe(u8, index.format(&b2, d.buf, e)) } };
+        &.{ .{ .str = w.path }, .{ .str = "delete" }, .{ .str = at }, .{ .str = try a.dupe(u8, index.format(&b2, d.buf, act.end)) } };
     _ = try it.eval(try it.str(try ztcl.value.newList(a, words)));
     if (!w.alive()) return p;
-    const to = if (ins) data(w).buf.forward(p, buffer.countChars(s)) else p;
+    const to = if (ins) act.end else p;
     const mark: []const Value = &.{ .{ .str = w.path }, .{ .str = "mark" }, .{ .str = "set" }, .{ .str = "insert" }, .{ .str = try a.dupe(u8, index.format(&b1, data(w).buf, to)) } };
     _ = try it.eval(try it.str(try ztcl.value.newList(a, mark)));
     if (!w.alive()) return to;
@@ -1234,6 +1401,8 @@ fn rangeLess(_: void, x: Range, y: Range) bool {
 
 fn cmdDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} delete index1 ?index2 ...?\"", .{w.path});
+    // As in Tk, a disabled text reads no index.
+    if (disabled(w)) return Value.empty;
     const d = data(w);
     const a = it.alloc();
     var ranges: std.ArrayList(Range) = .empty;
@@ -1243,7 +1412,6 @@ fn cmdDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
         const z = if (i + 1 < argv.len) try getIndex(w, it, argv[i + 1]) else d.buf.forward(p, 1);
         if (p.lt(z)) try ranges.append(a, .{ .a = p, .z = z });
     }
-    if (disabled(w)) return Value.empty;
     std.mem.sort(Range, ranges.items, {}, rangeLess);
     // Merge the ranges that overlap, then delete from the last range, so
     // that the positions of the earlier ranges stay valid.
@@ -1326,7 +1494,7 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         1 => return .{ .int = @intFromBool(recordingOn(w) and d.undo.canRedo()) },
         2 => {
             if (argv.len > 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} edit modified ?boolean?\"", .{w.path});
-            if (argv.len == 3) return .{ .int = @intFromBool(d.sh.modified) };
+            if (argv.len == 3) return .{ .int = @intFromBool(d.sh.modified()) };
             const t = try it.str(argv[3]);
             const b = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
             // A set sends `<<Modified>>` only when the flag changes.
@@ -1500,7 +1668,10 @@ fn cmdMark(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             const m = d.buf.marks.getPtr(name) orelse return it.fail("there is no mark named \"{s}\"", .{name});
             if (argv.len == 4) return .{ .str = if (m.gravity == .left) "left" else "right" };
             const g = try it.str(argv[4]);
-            if (prefix(g, "left")) m.gravity = .left else if (prefix(g, "right")) m.gravity = .right else return it.fail("bad mark gravity \"{s}\": must be left or right", .{g});
+            const gravity: buffer.Gravity = if (prefix(g, "left")) .left else if (prefix(g, "right")) .right else return it.fail("bad mark gravity \"{s}\": must be left or right", .{g});
+            // As in Tk, the mark is set again: it goes before the other
+            // marks at its index.
+            d.buf.setMark(name, m.pos, gravity) catch return error.OutOfMemory;
             return Value.empty;
         },
         1 => {
@@ -1559,7 +1730,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index chars ?tagList chars tagList ...?\"", .{w.path});
         const p = try getIndex(w, it, argv[2]);
         if (disabled(w)) return Value.empty;
-        try insertChars(w, p, argv[3..], it);
+        _ = try insertChars(w, p, argv[3..], it);
         return Value.empty;
     }
     if (eq(u8, sub, "mark")) return try cmdMark(w, it, argv);
@@ -1571,17 +1742,31 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (z.lt(p)) return it.fail("index \"{s}\" before \"{s}\" in the text", .{ try it.str(argv[3]), try it.str(argv[2]) });
         if (disabled(w)) return Value.empty;
         // The delete and the insert are one action of the undo stack, with
-        // the separators of `-autoseparators` around it (text.test 8.24).
+        // a separator before it (text.test 8.24). As in Tk, a `replace`
+        // after a `replace` has no separator, so an undo takes both.
         const d = data(w);
-        const sep = autoSep(w);
-        if (sep) d.undo.separator(w.app.gpa) catch {};
+        if (recording(w) and autoSep(w) and d.undo.last != .replace) d.undo.separator(w.app.gpa) catch {};
+        const was = d.compound;
         d.compound = true;
         defer {
-            d.compound = false;
-            if (sep) d.undo.separator(w.app.gpa) catch {};
+            d.compound = was;
+            if (recording(w)) d.undo.last = .replace;
         }
+        // An insert cursor inside the range keeps its count of characters
+        // from the start, at most to the end of the new text, as in Tk.
+        const ins = d.buf.getMark("insert").?.pos;
+        // The characters of embeds do not count.
+        const keep: ?u64 = if (p.lt(ins) and ins.lt(z)) @intCast(countOne(w, 0, p, ins)) else null;
         deleteRange(w, p, z);
-        try insertChars(w, d.buf.clamp(p), argv[4..], it);
+        const c = d.buf.clamp(p);
+        const from = if (c.line >= d.buf.lineCount()) d.buf.last() else c;
+        const end = try insertChars(w, from, argv[4..], it);
+        if (keep) |n| {
+            // The count is from the index of the command, also when a
+            // delete up to the end moved the new text one line up.
+            const at = d.buf.forward(p, @min(n, d.buf.charsBetween(from, end)));
+            d.buf.setMark("insert", at, null) catch return error.OutOfMemory;
+        }
         return Value.empty;
     }
     if (eq(u8, sub, "xview") or eq(u8, sub, "yview")) return try textview.cmdView(w, it, argv, if (sub[0] == 'x') 0 else 1);

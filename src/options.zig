@@ -16,10 +16,12 @@ const std = @import("std");
 const num = @import("base/num.zig");
 const ztcl = @import("ztcl");
 const Value = ztcl.Value;
+const bind = @import("bind.zig");
 const geom = @import("base/geom.zig");
 const widget_mod = @import("widget.zig");
 const Widget = widget_mod.Widget;
 const debug = @import("debug.zig");
+const kinds = @import("kinds.zig");
 
 pub const Type = enum {
     string,
@@ -100,9 +102,6 @@ pub const Spec = struct {
     keep_text: bool = false,
     /// The option can be set only when the widget is made.
     create_only: bool = false,
-    /// Read-only after the create in Tcl 8.6 mode alone, as `-orient` of
-    /// `ttk::panedwindow`, which Tk 9 can change.
-    create_only8: bool = false,
     /// A bad relief gives "bad relief", never "ambiguous relief", as
     /// `Tk_GetRelief` of a widget with a `Tk_ConfigSpec` table (the
     /// canvas) does in Tk 8.6. Tk 9.1 says "ambiguous" there too.
@@ -220,14 +219,15 @@ pub fn scriptOf(s: *const Slot) Value {
     return commandOf(s) orelse .{ .str = s.text };
 }
 
-/// Keeps a value of a slot. A number has no memory in the interp.
+/// Keeps a value of a slot. A number has no memory in the interp, so it
+/// needs no hold.
 fn holdValue(it: *ztcl.Interp, v: Value) !void {
-    if (v != .double) try it.hold(v);
+    if (v != .double and v != .int) try it.hold(v);
 }
 
 fn releaseHeld(w: *Widget, s: *const Slot) void {
     const v = s.held orelse return;
-    if (v != .double) w.app.it.release(v);
+    if (v != .double and v != .int) w.app.it.release(v);
 }
 
 /// True for an option that Tk reads as a list, so its object is a list,
@@ -244,13 +244,44 @@ fn isList(w: *const Widget, it: *const ztcl.Interp, sp: Spec) bool {
     return matchExact(sp.name, names) != null;
 }
 
-/// `text` as a list, when the list has the same string form. The empty
-/// text is a list only for `-columns` of Tk 9.1, as in `wish`.
+/// The type of the items of a list option that Tk reads as numbers, or
+/// null: screen distances, and the numbers of columns.
+fn numbersOf(sp: Spec) ?Type {
+    if (std.mem.eql(u8, sp.name, "-padding") or std.mem.eql(u8, sp.name, "-tabs")) return .pixels;
+    if (std.mem.eql(u8, sp.name, "-displaycolumns")) return .int;
+    return null;
+}
+
+/// `text` as a list whose items are numbers where they are numbers of
+/// type `t`: `10 2c` is the int 10 and the text `2c`, as in Tk. The empty
+/// text and a text that is no list stay text, but an empty list of
+/// columns is a list in Tk 9.1.
+pub fn numberList(it: *ztcl.Interp, t: Type, text: []const u8) ztcl.Error!Value {
+    if (text.len == 0) return if (t == .int and it.tcl9()) try ztcl.value.newList(it.alloc(), &.{}) else Value.empty;
+    const items = it.list(.{ .str = text }) catch |e| return if (e == error.TclError) .{ .str = text } else e;
+    const out = try it.alloc().alloc(Value, items.len);
+    for (items, out) |x, *o| {
+        const s = try it.str(x);
+        o.* = try typed(it, t, s) orelse .{ .str = s };
+    }
+    return kinds.withText(it, out, text);
+}
+
+/// `text` as a list with the string form `text`. The empty text is a
+/// list only for `-columns` of Tk 9.1, as in `wish`.
 fn listOf(it: *ztcl.Interp, sp: Spec, text: []const u8) ztcl.Error!?Value {
-    const a = it.alloc();
-    if (text.len == 0) return if (it.tcl9() and std.mem.eql(u8, sp.name, "-columns")) try ztcl.value.newList(a, &.{}) else null;
-    const v = try ztcl.value.newList(a, it.list(.{ .str = text }) catch |e| return if (e == error.TclError) null else e);
-    return if (std.mem.eql(u8, try v.toStr(a), text)) v else null;
+    if (text.len == 0) return if (it.tcl9() and std.mem.eql(u8, sp.name, "-columns")) try ztcl.value.newList(it.alloc(), &.{}) else null;
+    return kinds.listOf(it, text);
+}
+
+/// True for an option of `keepsValue` that gives an int back for an int.
+/// ztcl reads the literal `3` of a script as an int, and so the string "3"
+/// of a C caller when each word of its command is a string. So `-text`,
+/// `-label`, and the other options of text stay text, because
+/// `widget["text"]` of tkinter must give the string of the program. An
+/// option for a value gives an int, as in Tk (docs/differences.md).
+fn keepsInt(sp: Spec) bool {
+    return matchExact(sp.name, &.{ "-height", "-offvalue", "-onvalue", "-tristatevalue", "-value" }) != null;
 }
 
 /// True for an option where Tk keeps the object of the script, so `cget`
@@ -495,7 +526,10 @@ fn effectiveText(w: *const Widget, pending: []const Pending, name: []const u8) ?
 /// before any is stored. With an image or a bitmap the size is a screen
 /// distance, else an integer, and each configure checks it again. Follows
 /// ConfigureButton in generic/tkButton.c of Tk 8.6.16 (docs/references/tk.md).
-fn checkButtonSize(w: *Widget, it: *ztcl.Interp, pending: []const Pending) ztcl.Error!void {
+///
+/// At the level 9.1, a size below 0 becomes 0, also one that an earlier
+/// configure stored.
+fn checkButtonSize(w: *Widget, it: *ztcl.Interp, pending: []Pending) ztcl.Error!void {
     var touched = false;
     for (pending) |p| {
         const n = w.class.specs[p.index].name;
@@ -510,9 +544,14 @@ fn checkButtonSize(w: *Widget, it: *ztcl.Interp, pending: []const Pending) ztcl.
     }
     for ([_][]const u8{ "-width", "-height" }) |n| {
         const t = effectiveText(w, pending, n) orelse continue;
-        if (t.len == 0) continue;
-        const ok = if (pic) parsePixels(t, w.app.scaling) != null else if (std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0)) |_| true else |_| false;
-        if (ok) continue;
+        const v: ?i64 = if (pic) (if (parsePixels(t, w.app.scaling)) |px| px else null) else std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch null;
+        if (v) |size| {
+            if (size < 0 and it.tcl9()) for (pending) |*p| if (std.mem.eql(u8, w.class.specs[p.index].name, n)) {
+                p.text = "0";
+                p.parsed = .{ .int = 0 };
+            };
+            continue;
+        }
         const r = if (pic)
             failPixels(it, "TK VALUE PIXELS", t, false)
         else
@@ -522,6 +561,14 @@ fn checkButtonSize(w: *Widget, it: *ztcl.Interp, pending: []const Pending) ztcl.
         if (it.tcl9()) it.startContext("\n    (processing \"{s}\" option)", .{n}) else it.startContext("\n    (processing {s} option)", .{n});
         return r;
     }
+}
+
+/// True for a widget that keeps a shortened word in full: `-orient v` reads
+/// back as `vertical`. In Tk 8.6 a ttk widget keeps the text of the script,
+/// apart from an entry, whose words are numbers in its record.
+fn fullWord(w: *const Widget, it: *const ztcl.Interp) bool {
+    if (!w.class.ttk or it.tcl9()) return true;
+    return matchExact(w.class.tk_class, &.{ "TEntry", "TCombobox", "TSpinbox" }) != null;
 }
 
 /// Parses the text of one option. On a bad value it sets the message of
@@ -534,11 +581,14 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
     norm.* = text;
     if (text.len == 0 and (spec.allow_empty or (spec.allow_empty9 and it.tcl9())) and spec.type != .synonym) return .{ .text = text };
     if (spec.check) |f| try f(w, it, text);
-    if (spec.int8 and !it.tcl9()) {
+    // An integer of Tk 8.6 that its record keeps as a number, so `+3`
+    // reads back as 3.
+    const underline8 = !w.class.ttk and spec.type == .int and std.mem.eql(u8, spec.name, "-underline");
+    if ((spec.int8 or underline8) and !it.tcl9()) {
         const v = intArg(it, .{ .str = text }) catch |e| return e;
         if (v > std.math.maxInt(i32) or v < std.math.minInt(i32)) return overflow(it);
         norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
-        return .{ .pixels = @intCast(v) };
+        return if (underline8) .{ .int = v } else .{ .pixels = @intCast(v) };
     }
     switch (spec.type) {
         .string, .variable, .script => return .{ .text = text },
@@ -577,6 +627,14 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
             return .{ .text = norm.* };
         },
         .int => {
+            // -underline of Tk 9 is an index (TK_OPTION_INDEX of
+            // generic/tkConfig.c at core-9-1-0). A ttk widget keeps the
+            // text of the script, and the others have the form of `Index9`.
+            if (it.tcl9() and std.mem.eql(u8, spec.name, "-underline")) {
+                const x = Index9.parse(text) orelse return it.fail("bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text});
+                if (!w.class.ttk) norm.* = try x.text(it.alloc());
+                return .{ .int = x.fromStart() };
+            }
             // The size of a button with a picture is in screen distances.
             // `checkButtonSize` fails a distance with no picture, once all
             // pairs of the call are read.
@@ -586,12 +644,6 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
                 // A bad text fails in `checkButtonSize`, with the message of
                 // the case: integer, or screen distance.
                 return .{ .int = 0 };
-            }
-            // -underline of Tk 9 is an index (TK_OPTION_INDEX of
-            // generic/tkConfig.c at core-9-1-0).
-            if (it.tcl9() and std.mem.eql(u8, spec.name, "-underline")) {
-                const v = index9(text, -1) orelse return it.fail("bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text});
-                return .{ .int = v };
             }
             const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch
                 return notInt(it, text);
@@ -628,8 +680,9 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
                 norm.* = "0";
                 return .{ .pixels = 0 };
             }
-            // The option table of these classes keeps the text of the script.
-            if (!spec.keep_text and !optionTable(w)) norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
+            // The option table of these classes and of each ttk class keeps
+            // the text of the script: `403.4` and `10c` stay (ztk#2515).
+            if (!spec.keep_text and !optionTable(w) and !w.class.ttk) norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
             return .{ .pixels = v };
         },
         .color => {
@@ -645,13 +698,15 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
             // That table takes only 0, 1, and the words.
             const old = !it.tcl9() and oldConfig(w);
             const b = (if (old) boolWord(text) else parseBool(text)) orelse return failCode(it, if (old) "TCL VALUE BOOLEAN" else "TCL VALUE NUMBER", null, "expected boolean value{s} but got \"{s}\"", .{ emptyNote(it, w, spec), text });
-            if (!w.class.ttk) norm.* = if (b) "1" else "0";
+            // A ttk widget has 0 or 1 for -exportselection and -striped, and
+            // the text of the script for the -wrap of a spinbox.
+            if (!w.class.ttk or !std.mem.eql(u8, spec.name, "-wrap")) norm.* = if (b) "1" else "0";
             return .{ .boolean = b };
         },
         .anchor => {
             const i = anchorIndex(text) orelse
                 return failCode(it, "TCL LOOKUP INDEX anchor", text, "{s} anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, {s}", .{ badWord(text, &.{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" }), text, if (emptyNote(it, w, spec).len > 0) "center, or \"\"" else "or center" });
-            if (!w.class.ttk) norm.* = anchor_words[i];
+            if (fullWord(w, it)) norm.* = anchor_words[i];
             return .{ .anchor = @fromBackingInt(@intCast(i)) };
         },
         .relief => {
@@ -662,13 +717,13 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
                 // Tk 9 names the empty value of an option that takes it.
                 return failCode(it, "TCL LOOKUP INDEX relief", text, "{s} relief \"{s}\": must be flat, groove, raised, ridge, solid, {s}sunken{s}", .{ if (spec.bad_relief_only and !it.tcl9()) "bad" else badWord(text, &relief_words), text, if (it.tcl9() and spec.allow_empty) "" else "or ", if (it.tcl9() and spec.allow_empty) ", or \"\"" else "" });
             };
-            if (!w.class.ttk) norm.* = relief_words[i];
+            if (fullWord(w, it)) norm.* = relief_words[i];
             return .{ .relief = @fromBackingInt(@intCast(i)) };
         },
         .justify => {
             const i = matchWord(text, &justify_words) orelse
                 return failCode(it, "TCL LOOKUP INDEX justification", text, "{s} justification \"{s}\": must be left, right, {s}", .{ badWord(text, &justify_words), text, if (emptyNote(it, w, spec).len > 0) "center, or \"\"" else "or center" });
-            if (!w.class.ttk) norm.* = justify_words[i];
+            if (fullWord(w, it)) norm.* = justify_words[i];
             return .{ .justify = @fromBackingInt(@intCast(if (i == 1) 2 else if (i == 2) 1 else i)) };
         },
         .word => {
@@ -688,7 +743,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
                 const code = try std.fmt.allocPrint(it.alloc(), "TCL LOOKUP INDEX {s}", .{what});
                 return failCode(it, code, text, "{s} {s} \"{s}\": must be {s}", .{ badWord(text, listed), what, text, words });
             };
-            if (!w.class.ttk) norm.* = spec.words[i];
+            if (fullWord(w, it)) norm.* = spec.words[i];
             return .{ .word = @intCast(i) };
         },
         .double => {
@@ -700,19 +755,35 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
             return .{ .double = v };
         },
         .image => {
-            const first = std.mem.trim(u8, text, " ");
-            const end = std.mem.indexOfScalar(u8, first, ' ') orelse first.len;
-            @import("tkicons.zig").ensure(w.app, first[0..end]);
-            if (w.app.images.find(first[0..end]) == null) return failCode(it, "TK LOOKUP IMAGE", first[0..end], "image \"{s}\" {s}", .{ first[0..end], notExist(it) });
+            if (w.class.ttk) _ = try it.list(.{ .str = text });
+            const name = imageName(w, text);
+            @import("tkicons.zig").ensure(w.app, name);
+            if (w.app.images.find(name) == null) return failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" {s}", .{ name, notExist(it) });
             return .{ .text = text };
         },
         .state => {
             const i = matchWord(text, spec.words) orelse
                 return failCode(it, "TCL LOOKUP INDEX state", text, "{s} state \"{s}\": must be {s}", .{ badWord(text, spec.words), text, try joinWords(it, spec.words) });
-            if (!w.class.ttk) norm.* = spec.words[i];
+            if (fullWord(w, it)) norm.* = spec.words[i];
             return .{ .word = @intCast(i) };
         },
     }
+}
+
+/// The name of the image in `text`, the value of an image option of `w`.
+/// A `ttk` widget has a list there: the name, then pairs of a state and a
+/// name. The value of a Tk widget is one name, also with a space in it.
+pub fn imageName(w: *const Widget, text: []const u8) []const u8 {
+    return if (w.class.ttk) firstElement(w.app.it, text) else text;
+}
+
+/// The first element of the list `text`, or the empty text for no element
+/// and for a bad list.
+pub fn firstElement(it: *ztcl.Interp, text: []const u8) []const u8 {
+    const e = (ztcl.value.nextElement(text, 0, null) catch return "") orelse return "";
+    if (!e.escaped) return text[e.start..e.end];
+    const words = it.list(.{ .str = text[0..e.next] }) catch return "";
+    return it.str(words[0]) catch "";
 }
 
 /// An error with the message and the `-errorcode` of `wish`. The code
@@ -858,6 +929,66 @@ pub fn index9(t: []const u8, last: i64) ?i64 {
     return if (v < 0) -1 else v;
 }
 
+/// The value of an index option of Tk 9, such as `-underline`, in the form
+/// that `cget` gives: the integer of a sum, `end-N`, `end+1` for each index
+/// past the end or of 2147483647 and more, and the empty text for an index
+/// before the start. `5+2` is 7. A number past 64 bits counts as the
+/// largest one.
+pub const Index9 = struct {
+    base: enum { none, start, end },
+    n: i64 = 0,
+
+    const most = std.math.maxInt(i32);
+
+    /// Null for a text that is no index.
+    pub fn parse(t: []const u8) ?Index9 {
+        const s = std.mem.trim(u8, t, " \t\n\r\x0b\x0c");
+        if (s.len == 0) return if (t.len == 0) .{ .base = .none } else null;
+        if (std.mem.startsWith(u8, t, "end")) {
+            const v = if (t.len == 3) 0 else offset(t[3..]) orelse return null;
+            if (v <= -most) return .{ .base = .none };
+            return .{ .base = .end, .n = @min(v, 1) };
+        }
+        var i: usize = 1;
+        while (i < s.len and s[i] != '+' and s[i] != '-') i += 1;
+        var v = number(s[0..i]) orelse return null;
+        if (i < s.len) v +|= offset(s[i..]) orelse return null;
+        if (v < 0) return .{ .base = .none };
+        return if (v >= most) .{ .base = .end, .n = 1 } else .{ .base = .start, .n = v };
+    }
+
+    /// `+N` or `-N`, where N can have a sign of its own.
+    fn offset(s: []const u8) ?i64 {
+        const v = number(s[1..]) orelse return null;
+        return switch (s[0]) {
+            '+' => v,
+            '-' => 0 -| v,
+            else => null,
+        };
+    }
+
+    fn number(s: []const u8) ?i64 {
+        return std.fmt.parseInt(i64, s, 0) catch |e| switch (e) {
+            error.Overflow => if (s[0] == '-') -std.math.maxInt(i64) else std.math.maxInt(i64),
+            error.InvalidCharacter => null,
+        };
+    }
+
+    pub fn text(x: Index9, gpa: std.mem.Allocator) error{OutOfMemory}![]u8 {
+        return switch (x.base) {
+            .none => gpa.dupe(u8, ""),
+            .start => std.fmt.allocPrint(gpa, "{d}", .{x.n}),
+            .end => if (x.n == 0) gpa.dupe(u8, "end") else std.fmt.allocPrint(gpa, "end{c}{d}", .{ @as(u8, if (x.n > 0) '+' else '-'), @abs(x.n) }),
+        };
+    }
+
+    /// The index from the start, or -1 for none and for one from the end,
+    /// whose place depends on the text of the widget.
+    pub fn fromStart(x: Index9) i64 {
+        return if (x.base == .start) x.n else -1;
+    }
+};
+
 /// An index of a managed window at the level 9.1, as TkGetIntForIndex
 /// reads it for Ttk_GetContentIndexFromObj: the forms of `index9`, and an
 /// integer too large for 64 bits is past the end. Null for another word.
@@ -948,6 +1079,23 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
     if (s.set) return s.text;
     const sp = w.class.specs[i];
     if (sp.now9) |n| if (it.tcl9()) return n;
+    // With win32 the default of Tk on Windows comes before the one of
+    // the classic widgets of X11.
+    if (winDefault(w, sp)) |d| {
+        // The name of a color of the system of Windows counts only while
+        // the style paints that color; else the painted color.
+        // A scrollbar paints -background on its thumb and its arrows, and
+        // the trough on the widget, so its own background is no check.
+        if (sp.from_style and sp.style_prop == .background and !std.mem.eql(u8, w.class.command, "scrollbar")) if (geom.Color.parseTk(d)) |c| {
+            w.app.ensureStyle(w);
+            const b = w.style.background;
+            if (b.r != c.r or b.g != c.g or b.b != c.b) {
+                var buf: [7]u8 = undefined;
+                return try it.alloc().dupe(u8, b.formatTk(&buf));
+            }
+        };
+        return d;
+    }
     if (classicOf(w, sp)) |d| {
         if (!it.tcl9()) if (sp.classic_now8) |n| return n;
         return d;
@@ -958,7 +1106,7 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
         switch (sp.style_prop) {
             .background => {
                 var buf: [7]u8 = undefined;
-                return try it.alloc().dupe(u8, w.style.background.formatTk(&buf));
+                return try it.alloc().dupe(u8, shownBackground(w).formatTk(&buf));
             },
             .border_width => return try std.fmt.allocPrint(it.alloc(), "{d}", .{@as(i32, @intFromFloat(@round(w.style.border_width[0])))}),
             .padx => return try std.fmt.allocPrint(it.alloc(), "{d}", .{w.style.padding.left}),
@@ -967,13 +1115,66 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
                 // The style of the widget with the focus, as a probe.
                 var probe = w.*;
                 probe.state.focus = true;
+                probe.state.focus_visible = true;
                 const st = w.app.styles.compute(&probe, null, null, w.app.env);
                 return try std.fmt.allocPrint(it.alloc(), "{d}", .{@as(i32, @intFromFloat(@ceil(st.outline_width)))});
             },
             .none => {},
         }
     }
-    return defaultOf(sp, it);
+    return widgetDefault(w, sp, it);
+}
+
+/// Whether the script set option `name` to a value other than the one
+/// that `cget` gives with no value of the script: the default of the
+/// class, or the computed style. A widget draws a look of Tk, such as the
+/// ring of -highlightthickness, only for such a value, so that setting
+/// the default again changes no pixel (#744). Compares by value, with no
+/// allocation, so the paint can call it.
+pub fn differsFromDefault(w: *const Widget, name: []const u8) bool {
+    const i = for (w.class.specs, 0..) |sp, k| {
+        if (std.mem.eql(u8, sp.name, name)) break k;
+    } else return false;
+    const s = &w.opts[i];
+    if (!s.set) return false;
+    const sp = w.class.specs[i];
+    const it = w.app.it;
+    var text: ?[]const u8 = null;
+    if (sp.now9) |n| if (it.tcl9()) {
+        text = n;
+    };
+    if (text == null) if (classicOf(w, sp)) |d| {
+        text = if (!it.tcl9()) sp.classic_now8 orelse d else d;
+    };
+    switch (s.value) {
+        .pixels => |px| {
+            const d: i32 = if (text) |t| parsePixels(t, w.app.scaling) orelse return true else if (sp.from_style and sp.style_prop == .focus_ring) blk: {
+                // As `textOf`: the style of the widget with the focus.
+                var probe = w.*;
+                probe.state.focus = true;
+                probe.state.focus_visible = true;
+                const st = w.app.styles.compute(&probe, null, null, w.app.env);
+                break :blk @intFromFloat(@ceil(st.outline_width));
+            } else parsePixels(defaultOf(sp, it), w.app.scaling) orelse return true;
+            return px != d;
+        },
+        .color => |c| {
+            const d = geom.Color.parseTk(text orelse defaultOf(sp, it)) orelse return true;
+            return !std.meta.eql(c, d);
+        },
+        else => return !std.mem.eql(u8, s.text, text orelse defaultOf(sp, it)),
+    }
+}
+
+/// The background of a widget as a color of Tk, which has no alpha. The
+/// theme gives a label a clear background, so the answer is the color of
+/// the windows behind it, and a program can put it back.
+fn shownBackground(w: *Widget) geom.Color {
+    w.app.ensureStyle(w);
+    const own = w.style.background;
+    if (own.a == 255) return own;
+    const behind: geom.Color = if (w.parent) |p| shownBackground(p) else .{ .r = 255, .g = 255, .b = 255 };
+    return @import("style.zig").over(own, behind);
 }
 
 /// The default of Tk for a classic widget under the classic look.
@@ -988,6 +1189,20 @@ pub fn defaultOf(sp: Spec, it: *const ztcl.Interp) []const u8 {
     return sp.default;
 }
 
+/// The default of Tk on Windows of an option of a classic widget, with the
+/// classic theme and the windowing system win32, or null.
+fn winDefault(w: *Widget, sp: Spec) ?[]const u8 {
+    if (w.class.ttk or !w.app.classic_look) return null;
+    if (!std.mem.eql(u8, @import("wm.zig").windowingOf(w.app), "win32")) return null;
+    return @import("widgets/windefaults.zig").find(w.class.command, sp.name);
+}
+
+/// The default of an option of widget `w`: that of Windows, else
+/// `defaultOf`.
+pub fn widgetDefault(w: *Widget, sp: Spec, it: *const ztcl.Interp) []const u8 {
+    return winDefault(w, sp) orelse defaultOf(sp, it);
+}
+
 fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
     const a = it.alloc();
     const sp = w.class.specs[i];
@@ -995,7 +1210,7 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
         const to = if (w.class.synonym_db_name) w.class.specs[try resolve(it, w.class.specs, i)].db_name else sp.target;
         return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = to } });
     }
-    const default = sp.listed_default orelse classicOf(w, sp) orelse defaultOf(sp, it);
+    const default = sp.listed_default orelse winDefault(w, sp) orelse classicOf(w, sp) orelse defaultOf(sp, it);
     return ztcl.value.newList(a, &.{
         .{ .str = sp.name },
         .{ .str = sp.db_name },
@@ -1009,7 +1224,7 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
 /// give it. Its string form is `textOf`, and its type is the type of the
 /// object of Tk, so that an embedder that reads the type (`_tkinter` of
 /// Python) gets a number for a number (ztk#885).
-fn valueOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error!Value {
+pub fn valueOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error!Value {
     const sp = w.class.specs[i];
     if (w.class.cget_value) |f| if (f(w, sp.name)) |v| return v;
     const text = try textOf(w, it, i);
@@ -1025,7 +1240,12 @@ fn valueOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error!Value {
 /// `text` lives as long as the result.
 fn ofText(w: *const Widget, it: *ztcl.Interp, sp: Spec, text: []const u8) ztcl.Error!Value {
     if (isText(w, it, sp)) return .{ .str = text };
+    if (numbersOf(sp)) |t| if (isList(w, it, sp)) return numberList(it, t, text);
     if (isList(w, it, sp)) return try listOf(it, sp, text) orelse .{ .str = text };
+    // The -width of a ttk button or label is an object that Tk reads as an
+    // integer, so a string of the script becomes a number (ztk#2515).
+    if (w.class.ttk and sp.type == .string and std.mem.eql(u8, sp.name, "-width"))
+        return try typed(it, if (it.tcl9()) .int else .pixels, text) orelse .{ .str = text };
     return try typed(it, sp.type, text) orelse .{ .str = text };
 }
 
@@ -1035,6 +1255,30 @@ fn isAll(it: *ztcl.Interp, specs: []const Spec, arg: ztcl.Value) ztcl.Error!bool
     if (!std.mem.eql(u8, try it.str(arg), "-all")) return false;
     for (specs) |sp| if (std.mem.startsWith(u8, sp.name, "-all")) return false;
     return true;
+}
+
+/// The values of the options that move the content of `w` in its window: the
+/// border, the highlight ring, and the padding. Null when `args` names none
+/// of them. A change of one gives a mapped widget a `<Configure>` at once
+/// with its size of now, as Tk tells the managers of the content (ztk#2518).
+/// Measured in wish 8.6.14 and 9.1.0 on each class: a canvas, a menu, and
+/// most ttk widgets send none.
+fn insetOf(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Error!?[]const u8 {
+    const eq = std.mem.eql;
+    const cmd = w.class.command;
+    const holder = eq(u8, cmd, "frame") or eq(u8, cmd, "labelframe") or eq(u8, cmd, "toplevel");
+    const ttk_holder = eq(u8, cmd, "ttk::frame") or eq(u8, cmd, "ttk::labelframe");
+    if (eq(u8, cmd, "canvas") or eq(u8, cmd, "menu") or (w.class.ttk and !ttk_holder)) return null;
+    const names: []const []const u8 = if (ttk_holder) &.{ "-borderwidth", "-padding" } else if (holder or eq(u8, cmd, "text")) &.{ "-borderwidth", "-highlightthickness", "-padx", "-pady" } else &.{ "-borderwidth", "-highlightthickness" };
+    var out: ?[]const u8 = null;
+    var k: usize = 0;
+    while (k + 1 < args.len) : (k += 2) {
+        const i = try resolve(it, w.class.specs, find(it, w.class.specs, try it.str(args[k])) catch return null);
+        for (names) |n| if (eq(u8, n, w.class.specs[i].name)) {
+            out = try std.mem.concat(it.alloc(), u8, &.{ out orelse "", try textOf(w, it, i), " " });
+        };
+    }
+    return out;
 }
 
 /// `path configure ?option? ?value option value ...?`
@@ -1065,7 +1309,16 @@ pub fn configure(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Er
         const i = try find(it, specs, try it.str(args[0]));
         return item(it, w, try resolve(it, specs, i));
     }
+    const inset = if (w.cfg_mapped) try insetOf(w, it, args) else null;
     try apply(w, it, args);
+    if (inset) |old| if (w.alive()) {
+        const now = try insetOf(w, it, args) orelse old;
+        if (!std.mem.eql(u8, old, now)) {
+            const g = w.cfg_geom;
+            var ev: bind.WidgetEvent = .{ .type = .configure, .widget = w, .x = g.x, .y = g.y, .width = g.w, .height = g.h };
+            bind.deliver(w.app, &ev);
+        }
+    };
     return ztcl.Value.empty;
 }
 
@@ -1112,6 +1365,7 @@ fn isTextDefault(w: *const Widget, it: *const ztcl.Interp, sp: Spec) bool {
 fn joinEmpty(it: *ztcl.Interp, words: []const []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     for (words) |wd| {
+        if (wd.len == 0) continue;
         try out.appendSlice(it.alloc(), wd);
         try out.appendSlice(it.alloc(), ", ");
     }
@@ -1119,7 +1373,20 @@ fn joinEmpty(it: *ztcl.Interp, words: []const []const u8) ![]const u8 {
     return out.items;
 }
 
-fn badWord(text: []const u8, words: []const []const u8) []const u8 {
+/// The error of a word that is no word of a list, as Tcl_GetIndexFromObj
+/// gives it: `bad KIND "TEXT": must be MUST`, or `ambiguous` when the text
+/// starts two or more words, as an empty text does. Use it for the values
+/// that no option table reads, such as the ones of `grid` and `place`.
+pub fn failWord(it: *ztcl.Interp, comptime kind: []const u8, text: []const u8, words: []const []const u8, must: []const u8) ztcl.Error {
+    return failCode(it, "TCL LOOKUP INDEX " ++ kind, text, "{s} " ++ kind ++ " \"{s}\": must be {s}", .{ badWord(text, words), text, must });
+}
+
+/// The error of a text that is no anchor.
+pub fn failAnchor(it: *ztcl.Interp, text: []const u8) ztcl.Error {
+    return failWord(it, "anchor", text, std.meta.fieldNames(Anchor), "n, ne, e, se, s, sw, w, nw, or center");
+}
+
+pub fn badWord(text: []const u8, words: []const []const u8) []const u8 {
     var n: usize = 0;
     for (words) |wd| {
         if (std.mem.startsWith(u8, wd, text)) n += 1;
@@ -1133,31 +1400,17 @@ fn badWord(text: []const u8, words: []const []const u8) []const u8 {
 /// that the number gives back with no change is a number, so the string
 /// form stays the same: `5` is an int, `1c` and `1.50` stay text. A
 /// boolean is the int 0 or 1, as Tk keeps it.
-fn typed(it: *ztcl.Interp, t: Type, text: []const u8) ztcl.Error!?Value {
+pub fn typed(it: *ztcl.Interp, t: Type, text: []const u8) ztcl.Error!?Value {
     switch (t) {
         .boolean => return if (text.len == 1 and (text[0] == '0' or text[0] == '1')) .{ .int = text[0] - '0' } else null,
-        .int => return intOf(text),
+        .int => return kinds.intOf(text),
         // A fractional distance is a double, as `-padx 2.5` in Tk.
-        .pixels => return intOf(text) orelse try doubleOf(it, text),
+        .pixels => return kinds.intOf(text) orelse try kinds.doubleOf(it, text),
         // A `ttk` widget keeps the text of the script, which can be an
         // integer, and so do the defaults of Tk 8.6.
-        .double => return try doubleOf(it, text) orelse intOf(text),
+        .double => return try kinds.doubleOf(it, text) orelse kinds.intOf(text),
         else => return null,
     }
-}
-
-/// `text` as an int, when the int has the same string form.
-fn intOf(text: []const u8) ?Value {
-    const n = std.fmt.parseInt(i64, text, 10) catch return null;
-    var buf: [24]u8 = undefined;
-    const back = std.fmt.bufPrint(&buf, "{d}", .{n}) catch return null;
-    return if (std.mem.eql(u8, back, text)) .{ .int = n } else null;
-}
-
-/// `text` as a double, when the double has the same string form.
-fn doubleOf(it: *ztcl.Interp, text: []const u8) error{OutOfMemory}!?Value {
-    const v: Value = .{ .double = std.fmt.parseFloat(f64, text) catch return null };
-    return if (std.mem.eql(u8, try v.toStr(it.alloc()), text)) v else null;
 }
 
 pub fn apply(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value) ztcl.Error!void {
@@ -1196,13 +1449,19 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         const name = try it.str(pairs[k]);
         const i = try findFor(w, it, name);
         if (k + 1 >= pairs.len) return failCode(it, "TK VALUE_MISSING", null, "value for \"{s}\" missing", .{name});
-        if ((specs[i].create_only or (specs[i].create_only8 and !it.tcl9())) and !creating) {
-            if (w.class.ttk) return it.fail("attempt to change read-only option", .{});
+        if (specs[i].create_only and !creating) {
+            if (w.class.ttk) {
+                // Tk reads the value first, so a bad one has its own error.
+                var given: []const u8 = undefined;
+                _ = try parseValue(w, it, specs[i], try it.str(pairs[k + 1]), &given);
+                return it.fail("attempt to change read-only option", .{});
+            }
             // frame, labelframe, and toplevel give the code of wish.
             const c = w.class.command;
-            // Tk 9.1 on Windows looks for the window of -use of a
-            // toplevel first (frame-2.8).
-            if (it.tcl9() and std.mem.eql(u8, c, "toplevel") and std.mem.eql(u8, specs[i].name, "-use") and
+            // Tk on Windows looks for the window of -use of a toplevel
+            // first (frame-2.8): 8.6 says "doesn't exist", 9.1 "does not
+            // exist".
+            if (std.mem.eql(u8, c, "toplevel") and std.mem.eql(u8, specs[i].name, "-use") and
                 std.mem.eql(u8, @import("wm.zig").windowingOf(w.app), "win32"))
             {
                 const v = try it.str(pairs[k + 1]);
@@ -1211,7 +1470,10 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
                 if (std.mem.trim(u8, v, " \t\n").len == 0) continue;
                 const frame = @import("widgets/frame.zig");
                 const id = frame.parseTclInt(std.mem.trim(u8, v, " \t\n")) orelse return it.failCode("TCL VALUE NUMBER", "expected integer but got \"{s}\"", .{v});
-                const target = frame.windowOfId(w, id) orelse return it.failCode("TK EMBED EXIST", "window \"{s}\" does not exist", .{v});
+                const target = frame.windowOfId(w, id) orelse return if (it.tcl9())
+                    it.failCode("TK EMBED EXIST", "window \"{s}\" does not exist", .{v})
+                else
+                    it.failCode("TK EMBED EXIST", "window \"{s}\" doesn't exist", .{v});
                 if (!frame.isContainer(target)) return it.failCode("TK EMBED CONTAINER", "the window to use is not a Tk container", .{});
             }
             if (std.mem.eql(u8, c, "frame") or std.mem.eql(u8, c, "labelframe") or std.mem.eql(u8, c, "toplevel"))
@@ -1241,11 +1503,9 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         const given = pairs[k + 1];
         const command = specs[i].type == .script and it.holdsCommandValue(given);
         const keep = command or switch (given) {
-            // An int can be the text of the script: ztcl reads the literal
-            // `3` as an int, and so the string "3" of a C caller, where
-            // `widget["text"]` of tkinter must stay a string.
-            .double => keepsValue(w, it, specs[i]),
-            .list => keepsValue(w, it, specs[i]) or isList(w, it, specs[i]),
+            .int => keepsInt(specs[i]) and keepsValue(w, it, specs[i]),
+            .double, .bytes => keepsValue(w, it, specs[i]),
+            .list => keepsValue(w, it, specs[i]) or (numbersOf(specs[i]) == null and isList(w, it, specs[i])),
             else => false,
         };
         pending.appendAssumeCapacity(.{ .index = i, .text = norm, .parsed = parsed, .held = if (keep) given else null, .command = command });
@@ -1410,13 +1670,23 @@ pub fn initSlots(w: *Widget, it: *ztcl.Interp) !void {
     const gpa = w.app.gpa;
     w.opts = try gpa.alloc(Slot, specs.len);
     for (w.opts) |*s| s.* = .{};
-    for (specs, w.opts) |sp, *s| {
-        const def = defaultOf(sp, it);
-        if (sp.type == .synonym or def.len == 0) continue;
-        var norm: []const u8 = undefined;
-        s.value = parseValue(w, it, sp, def, &norm) catch .none;
-        if (s.value == .text) s.value = .{ .text = def };
-    }
+    for (specs, w.opts) |sp, *s| defaultSlot(w, it, sp, s);
+}
+
+fn defaultSlot(w: *Widget, it: *ztcl.Interp, sp: Spec, s: *Slot) void {
+    const def = widgetDefault(w, sp, it);
+    if (sp.type == .synonym or def.len == 0) return;
+    var norm: []const u8 = undefined;
+    s.value = parseValue(w, it, sp, def, &norm) catch .none;
+    if (s.value == .text) s.value = .{ .text = def };
+}
+
+/// Gives each option that no script set the default of the look of now:
+/// with win32 the defaults of Windows count only under the classic look,
+/// so a widget made before a change of the look takes them at the change,
+/// as `cget` does.
+pub fn refreshDefaults(w: *Widget, it: *ztcl.Interp) void {
+    for (w.class.specs, w.opts) |sp, *s| if (!s.set) defaultSlot(w, it, sp, s);
 }
 
 pub fn freeSlots(w: *Widget) void {

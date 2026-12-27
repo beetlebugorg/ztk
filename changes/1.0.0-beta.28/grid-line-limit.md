@@ -1,0 +1,1 @@
+- **A `display: grid` item that ends past line 1,000 is cut at that line**, as in CSS. Before, `grid-column: 1000 / span 2` stopped the program, or the layout did not end.

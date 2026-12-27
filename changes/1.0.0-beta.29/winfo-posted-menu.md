@@ -1,0 +1,1 @@
+- **`winfo rootx`, `rooty`, `x`, `y`, `width`, `height`, and `geometry` of a posted menu give its place and its size on the screen, and `winfo containing` finds it.** They gave the corner of the main window and 1 by 1, so a script could not tell where a menu is. On macOS and in the menus that a system draws, the place is still not known.

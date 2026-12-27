@@ -49,6 +49,18 @@ test "select: a type rule sets the background" {
     try expectBg(&h, ".f", "#112233");
 }
 
+test "select: @media (-ztk-platform) follows the windowing system of Tk (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {@media (-ztk-platform: windows) { Frame { background-color: #000001 } } @media (-ztk-platform: macos) { Frame { background-color: #000002 } } @media (-ztk-platform: linux) { Frame { background-color: #000003 } }}");
+    for ([_][2][]const u8{ .{ "win32", "#000001" }, .{ "aqua", "#000002" }, .{ "x11", "#000003" } }) |c| {
+        var buf: [128]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "destroy {{*}}[winfo children .]; set ::ztk::priv::windowingsystem {s}; frame .f", .{c[0]}));
+        try expectBg(&h, ".f", c[1]);
+    }
+}
+
 test "select: the specificity and the order decide" {
     var h: Harness = undefined;
     try h.init();
@@ -189,6 +201,68 @@ test "style: a width media query follows a resize of the window" {
     _ = try h.eval("wm geometry . 400x200; wm geometry .t 200x100; update");
     try expectBg(&h, ".f", "#111111");
     try expectBg(&h, ".t.f", "#111111");
+}
+
+test "style: a width media query lays the window out at the same resize" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {@media (max-width: 300px) { .wide { display: none } .small { font-size: 40px } }}
+        \\frame .a -width 400 -height 10
+        \\label .b -text wide; ztk::class .b add wide
+        \\label .c -text small; ztk::class .c add small
+        \\frame .f; label .f.l -text wide; ztk::class .f.l add wide; pack .f.l
+        \\pack .a .b .c .f
+        \\update
+        \\proc say {} { list [winfo width .] [winfo ismapped .b] [winfo ismapped .f.l] [expr {[winfo height .c] > 40}] }
+    );
+    // The window starts with the width that its widgets ask for.
+    try t.expectEqualStrings("400 1 1 0", try h.eval("say"));
+    try t.expectEqualStrings("280 0 0 1", try h.eval("wm geometry . 280x300; update; say"));
+    try t.expectEqualStrings("500 1 1 0", try h.eval("wm geometry . 500x300; update; say"));
+    try t.expectEqualStrings("300 0 0 1", try h.eval("wm geometry . 300x300; update; say"));
+    try t.expectEqualStrings("400 1 1 0", try h.eval("wm geometry . {}; update; say"));
+}
+
+test "style: a width media query that changes the width of the window comes to an end" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // At 400 the rule hides the wide frame, and with no wide frame the
+    // window has 100 and the rule does not match.
+    _ = try h.eval(
+        \\ztk::style add {@media (min-width: 300px) { .wide { display: none } }}
+        \\frame .a -width 100 -height 10; frame .b -width 400 -height 10; ztk::class .b add wide
+        \\pack .a .b; update; update
+    );
+    try t.expectEqualStrings("1 1", try h.eval("list [winfo ismapped .a] [expr {[winfo width .] in {100 400}}]"));
+}
+
+test "style: a height media query follows a resize of the window (#835)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  @media (max-height: 200px) { Frame { background-color: #111111 } }
+        \\  @media (min-height: 201px) { Frame { background-color: #222222 } }
+        \\  @media (min-height: 201px) and (max-width: 300px) { Frame { background-color: #333333 } }
+        \\}
+        \\frame .f; pack .f
+        \\toplevel .t; frame .t.f; pack .t.f
+        \\wm geometry . 400x200; wm geometry .t 400x300; update
+    );
+    try expectBg(&h, ".f", "#111111");
+    try expectBg(&h, ".t.f", "#222222");
+    // The width stays, and only the height crosses the limit.
+    _ = try h.eval("wm geometry . 400x201; update");
+    try expectBg(&h, ".f", "#222222");
+    _ = try h.eval("wm geometry . 300x201; update");
+    try expectBg(&h, ".f", "#333333");
+    _ = try h.eval("wm geometry . 300x150; update");
+    try expectBg(&h, ".f", "#111111");
+    try expectBg(&h, ".t.f", "#222222");
 }
 
 test "style: pointer coarse follows the touch screen of the backend" {
@@ -632,5 +706,261 @@ test "style: border-style dashed, dotted, double, and none (#2435)" {
         , .{ i, c[0], i, i, i, i, i });
         var want: [200]u8 = undefined;
         try std.testing.expectEqualStrings(try std.fmt.bufPrint(&want, "{{}} {{{s}}}", .{c[1]}), try h.eval(s));
+    }
+}
+
+test "style: a negative letter-spacing in percent of the font size" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Label { font-size: 20px } #a { letter-spacing: -10% } #b { letter-spacing: -2px }}");
+    try t.expectEqualStrings("1 1", try h.eval("foreach w {.a .b .c} {label $w -text AAAAAAAA}; pack .a .b .c; update; list [expr {[winfo reqwidth .a] == [winfo reqwidth .b]}] [expr {[winfo reqwidth .a] < [winfo reqwidth .c]}]"));
+}
+
+test "style: a var() that expands past the limit is invalid" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each level repeats the level below it 10 times, also with no token
+    // at the end, and with a fallback.
+    _ = try h.eval(
+        \\proc nest {first fb n} {
+        \\  set css "--v0: $first;"
+        \\  for {set i 1} {$i <= $n} {incr i} { append css "--v$i: [string repeat "var(--v[expr {$i-1}]$fb) " 10];" }
+        \\  return $css
+        \\}
+        \\set a [ztk::style add "#a { [nest 1px {} 12] background-color: #010203; background-color: var(--v12) }"]
+        \\ztk::style add "#b { [nest var(--none,) {} 12] background-color: #010203; background-color: var(--v12, #040506) }"
+        \\ztk::style add "#c { [nest var(--none) {, 1px} 12] background-color: #010203; background-color: var(--v12) }"
+        \\ztk::style add "#d { [nest 1px {} 3] --k: #0a0b0c; background-color: var(--k) }"
+        \\foreach w {.a .b .c .d} {frame $w}
+    );
+    try expectBg(&h, ".a", "#010203");
+    try expectBg(&h, ".b", "#010203");
+    try expectBg(&h, ".c", "#010203");
+    try expectBg(&h, ".d", "#0a0b0c");
+    try t.expectEqualStrings("{1 {background-color: var() reads more than 65536 tokens}}", try h.eval("ztk::style diagnostics $a"));
+}
+
+test "style: a selector of many descendant combinators in a deep tree" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // With a search of each choice of ancestors, this is 24 over 12 steps
+    // (2.7 million) for each selector and each widget.
+    _ = try h.eval(
+        \\ztk::style add "Nope [string repeat {* } 12]Label { color: #010203 }"
+        \\ztk::style add "#f0 > #f1 Frame > * #f9 [string repeat {* } 10]Label { background-color: #040506 }"
+        \\ztk::style add "#f0 > #f2 Frame Label { background-color: #070809 }"
+        \\set p {}; for {set i 0} {$i < 24} {incr i} { append p .f$i; frame $p }
+        \\label $p.l; update
+    );
+    try t.expectEqualStrings("#040506", try h.eval("$p.l cget -background"));
+    const sel = @import("../css/select.zig");
+    var s = try @import("../css/parse.zig").parse(t.allocator, "#f1 > #f2 > * * > Label {} #f1 #f3 > #f4 Label {} #f3 #f1 Label {} #f1 > #f3 Label {}");
+    defer s.deinit();
+    const l = h.app.find(try h.eval("set p $p.l")).?;
+    for ([_]bool{ true, true, false, false }, s.rules) |want, r| try t.expectEqual(want, sel.matches(&r.selectors[0], l, null));
+}
+
+// The children got a new style only when the style of their parent changed. A
+// class of the window that only changes a variable did nothing to its widgets.
+test "style: a class of a parent changes its children, also when the parent stays the same" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    :root { --size: 20px; }
+        \\    :root.wide { --size: 60px; }
+        \\    Label.a { font-size: var(--size); }
+        \\    Label.b { font-size: 20px; }
+        \\    :root.wide Label.b { font-size: 60px; }
+        \\}
+        \\frame .f; frame .f.g
+        \\foreach c {a b} { label .f.g.$c -text Ay; ztk::class .f.g.$c add $c; pack .f.g.$c }
+        \\pack .f.g; pack .f; update
+        \\proc sizes {} { lmap c {a b} { expr {[winfo reqheight .f.g.$c] > 50} } }
+    );
+    try t.expectEqualStrings("0 0", try h.eval("sizes"));
+    try t.expectEqualStrings("1 1", try h.eval("ztk::class . add wide; update; sizes"));
+    try t.expectEqualStrings("0 0", try h.eval("ztk::class . remove wide; update; sizes"));
+}
+
+test "style: a state of a parent restyles its children only when a rule reaches them" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    :root { --size: 20px; }
+        \\    Frame.big:hover { --size: 60px; }
+        \\    Frame.row:hover Label { font-size: 60px; }
+        \\    Label { font-size: var(--size); }
+        \\}
+        \\foreach f {none row big} {
+        \\    frame .$f; frame .$f.g; ztk::class .$f add $f
+        \\    for {set i 0} {$i < 20} {incr i} { label .$f.g.$i -text Ay; pack .$f.g.$i }
+        \\    pack .$f.g; pack .$f
+        \\}
+        \\update
+        \\proc big f { expr {[winfo reqheight .$f.g.7] > 50} }
+    );
+    const state: @import("../widget.zig").Dirty = .{ .style = true, .measure = false, .layout = false, .paint = true };
+    for ([_][]const u8{ ".none", ".row", ".big" }, [_]bool{ false, true, true }) |name, reaches| {
+        for ([_]bool{ true, false }) |on| {
+            const w = h.app.find(name).?;
+            w.state.hover = on;
+            w.invalidate(state);
+            const before = h.app.styles.compute_calls;
+            h.app.restyle();
+            const n = h.app.styles.compute_calls - before;
+            // The frame, the frame inside it, and the 20 labels.
+            if (reaches) try t.expect(n >= 22) else try t.expectEqual(@as(u64, 1), n);
+            try h.update();
+            var buf: [32]u8 = undefined;
+            const big = try h.eval(try std.fmt.bufPrint(&buf, "big {s}", .{name[1..]}));
+            try t.expectEqualStrings(if (reaches and on) "1" else "0", big);
+        }
+    }
+    // The window has a variable of its own, and it stays the same.
+    const root = h.app.root.?;
+    root.state.hover = true;
+    root.invalidate(state);
+    const before = h.app.styles.compute_calls;
+    h.app.restyle();
+    try t.expectEqual(before + 1, h.app.styles.compute_calls);
+}
+
+test "class: a class that changes nothing asks for no frame" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {.warn { background: #ff0000; }}; frame .f -width 40 -height 30; pack .f; ztk::class .f add warn; update");
+    const before = h.app.frames;
+    // An app that says the state again at each tick, as a clock does.
+    _ = try h.eval("ztk::class .f add warn; ztk::class .f remove calm; ztk::class .f set warn; update");
+    try t.expectEqual(before, h.app.frames);
+    try t.expectEqualStrings("warn", try h.eval("ztk::class .f"));
+    // A real change draws, in each of the three forms.
+    _ = try h.eval("ztk::class .f remove warn; update");
+    try t.expectEqual(before + 1, h.app.frames);
+    _ = try h.eval("ztk::class .f add warn; update");
+    try t.expectEqual(before + 2, h.app.frames);
+    _ = try h.eval("ztk::class .f set; update");
+    try t.expectEqual(before + 3, h.app.frames);
+    _ = try h.eval("ztk::class .f set warn calm; update");
+    try t.expectEqual(before + 4, h.app.frames);
+    // The same names in another order are another list.
+    _ = try h.eval("ztk::class .f set calm warn; update");
+    try t.expectEqual(before + 5, h.app.frames);
+    try t.expectEqualStrings("calm warn", try h.eval("ztk::class .f"));
+}
+
+test "style: ztk::style get gives a variable and a computed property (#624)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    :root { --ink: #112233; --line: rgba(255, 0, 0, 0.5); --gap: 8px; --copy: var(--ink); --bad: var(--none); }
+        \\    Frame.side { --ink: #445566; }
+        \\    Frame.side Label { color: var(--ink); font-size: 20px; }
+        \\    Frame.side { container: side / inline-size; aspect-ratio: 16 / 9; }
+        \\    Label { font-size: 10px; border: 2px dashed var(--line); padding: 1px 2px 3px; border-radius: 50%; }
+        \\    @media (prefers-color-scheme: dark) { :root { --ink: #aabbcc; } }
+        \\}
+        \\frame .f; ztk::class .f add side; label .f.l -text x; label .m -text y
+    );
+    const cases = [_][2][]const u8{
+        .{ ". --ink", "#112233" },
+        // The nearest ancestor with the variable, and the other values.
+        .{ ".f.l --ink", "#445566" },
+        .{ ".m --ink", "#112233" },
+        .{ ".m --copy", "#112233" },
+        .{ ".m --line", "#ff000080" },
+        .{ ".m --gap", "8px" },
+        .{ ".m --bad", "" },
+        .{ ".m --no-such", "" },
+        .{ ".f.l color", "#445566" },
+        .{ ".f.l font-size", "20" },
+        .{ ".m font-size", "10" },
+        .{ ".m border", "2 dashed #ff000080" },
+        .{ ".m BORDER-color", "#ff000080" },
+        .{ ".m padding", "1 2 3 2" },
+        .{ ".m padding-bottom", "3" },
+        .{ ".m border-radius", "50% 50% 50% 50%" },
+        .{ ".m display", "block" },
+        .{ ".m transition", "none" },
+        .{ ".f aspect-ratio", "16 / 9" },
+        .{ ".f container", "side / inline-size" },
+        .{ ".f container-type", "inline-size" },
+        .{ ".m container-name", "none" },
+        .{ ".m aspect-ratio", "auto" },
+    };
+    // The widgets have no geometry manager, and no `update` ran.
+    for (cases) |c| {
+        var buf: [80]u8 = undefined;
+        try t.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, "ztk::style get {s}", .{c[0]})));
+    }
+    // An option of the widget wins, and a new class and a new scheme show with no `update`.
+    try t.expectEqualStrings("#ff0000", try h.eval(".m configure -foreground red; ztk::style get .m color"));
+    try t.expectEqualStrings("#112233", try h.eval("ztk::class .f remove side; ztk::style get .f.l --ink"));
+    try t.expectEqualStrings("#aabbcc", try h.eval("ztk::style scheme dark; ztk::style get .f.l --copy"));
+    // A canvas takes the color as it is.
+    try t.expectEqualStrings("#ff000080", try h.eval("canvas .c; .c itemcget [.c create rectangle 0 0 9 9 -fill [ztk::style get .c --line]] -fill"));
+    try t.expectEqualStrings("bad property \"colour\": must be a CSS property or a variable --name", try h.evalError("ztk::style get .m colour"));
+    try t.expectEqualStrings("bad window path name \".zz\"", try h.evalError("ztk::style get .zz color"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::style get pathName property\"", try h.evalError("ztk::style get .m"));
+}
+
+test "style: each property of ztk::style get reads back as the same style (#624)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The value of the sheet, and the value that the command gives.
+    const cases = [_][3][]const u8{
+        .{ "background", "linear-gradient(90deg, #ff0000, #0000ff)", "linear-gradient(90deg, #ff0000 0%, #0000ff 100%)" },
+        .{ "background", "linear-gradient(#ff0000, #00ff00 25%, #0000ff)", "linear-gradient(180deg, #ff0000 0%, #00ff00 25%, #0000ff 100%)" },
+        .{ "border-style", "raised", "outset" },
+        .{ "border-width", "1px 2px 3px 4px", "1 2 3 4" },
+        .{ "corner-shape", "step 3px", "step 3" },
+        .{ "padding", "10% 4px", "10% 4 10% 4" },
+        .{ "margin", "4px -2px", "4 -2 4 -2" },
+        .{ "font-family", "\"Press Start 2P\"", "Press Start 2P" },
+        .{ "font-weight", "bold", "700" },
+        .{ "font-style", "italic", "italic" },
+        .{ "letter-spacing", "0.5px", "0.5" },
+        .{ "line-height", "20px", "20" },
+        .{ "opacity", "40%", "0.4" },
+        .{ "translate", "3px 4px", "3 4" },
+        .{ "scale", "1.5", "1.5 1.5" },
+        .{ "rotate", "0.25turn", "90deg" },
+        .{ "transform", "translate(3px, 4px) rotate(45deg)", "translate(3, 4) rotate(45deg)" },
+        .{ "transform-origin", "left 5px", "0% 5" },
+        .{ "box-shadow", "inset 0 1px 2px #00000040", "inset 0 1 2 0 #00000040" },
+        .{ "outline", "2px solid #010203", "2 solid #010203" },
+        .{ "text-align", "center", "center" },
+        .{ "text-decoration", "line-through underline", "underline line-through" },
+        .{ "width", "50%", "50%" },
+        .{ "max-width", "none", "none" },
+        .{ "min-height", "12px", "12" },
+        .{ "display", "grid", "grid" },
+        .{ "flex", "2", "2 1 0" },
+        .{ "flex-flow", "column-reverse wrap", "column-reverse wrap" },
+        .{ "justify-content", "space-between", "space-between" },
+        .{ "gap", "4px 10%", "4 10%" },
+        .{ "overflow", "auto hidden", "auto hidden" },
+        .{ "grid-template-columns", "10px repeat(2, 1fr) minmax(20px, auto) fit-content(50%)", "10 1fr 1fr minmax(20, auto) fit-content(50%)" },
+        .{ "grid-column", "2 / span 3", "2 / span 3" },
+        .{ "grid-auto-flow", "column dense", "column dense" },
+        .{ "transition", "color 120ms linear", "color 120ms linear" },
+        .{ "backdrop-filter", "blur(4px)", "blur(4px)" },
+    };
+    _ = try h.eval("frame .f; label .f.l -text x");
+    for (cases) |c| {
+        var buf: [400]u8 = undefined;
+        const got = try h.eval(try std.fmt.bufPrint(&buf, "set id [ztk::style add {{#l {{ {s}: {s} }}}}]; set v [ztk::style get .f.l {s}]; ztk::style remove $id; set v", .{ c[0], c[1], c[0] }));
+        try t.expectEqualStrings(c[2], got);
     }
 }

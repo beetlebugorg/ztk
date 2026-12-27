@@ -8,6 +8,37 @@
 #   tclsh tools/land.tcl fix-x           land a local branch or commit
 #   tclsh tools/land.tcl land/fix-x      land a pushed branch land/NAME
 #   tclsh tools/land.tcl -watch          land each pushed branch land/NAME
+#   tclsh tools/land.tcl -watch -once    one pass of -watch, then end (CI)
+#   tclsh tools/land.tcl -watch -once -handoff DIR   the pass of a job with
+#                                        no rights: no push, no comment
+#   tclsh tools/land.tcl -publish DIR    push and comment what DIR hands on
+#   tclsh tools/land.tcl -waiting        the branches land/NAME that wait
+#                                        for their authors; exit code 1
+#                                        when there is one
+#   ... -only fast|full                  only the branches of the fast path,
+#                                        or only those of a full run
+#   ... -limit MIN                       a full run that passes MIN minutes
+#                                        fails before its next check
+#   ... -part NAME                       with -handoff: a full run does only
+#                                        its build and the checks of the
+#                                        part NAME (the table parts below)
+#
+# With -handoff a full run takes one branch, never a stack. The workflow
+# Land runs the fast and the full branches in two jobs, so a full run of
+# an hour holds no branch of the fast path. It runs the parts of a full
+# run in jobs at the same time, each on its own machine: a compile of ztk
+# needs 7 GB, so one machine of 16 GB has no room for more of them.
+# Each part writes DIR/NAME.PART.land. -publish DIR puts the parts of a
+# branch together (land::results): the branch lands only when each part
+# passed for the same tip, main, and tree. A part that is missing lands
+# nothing. The publish job also makes the list of the checks of the branch
+# itself, and pushes only when the parts have a result for each of them.
+# -publish lands no branch that changes `.github/` or tools/land.tcl
+# (lockGlobs): such a change moves the power of the lander, and lands
+# only by hand. A merge of the branch lists the commits that it merges,
+# or the branch does not land (land::unlisted).
+# A part builds in a new empty Zig cache: in a kept one, zig takes the
+# result of an earlier run of the unit tests and runs no test.
 #   tclsh tools/land.tcl fix-x -dry      check only: no push, no comment
 #   tclsh tools/land.tcl fix-x -tksuite  also run the Tk suite (about 15 min)
 #
@@ -30,13 +61,14 @@
 # 1. Take the lock of the repo: the file GITDIR/ztk-land/lock, where
 #    GITDIR is the common git folder of each worktree. A second land on
 #    the same machine waits. A lock of a process that is gone is stale.
-# 2. Fetch main (and the branch land/NAME), and rebase the commits on
+# 2. Fetch main (and the branch land/NAME), and merge the branch into
 #    origin/main in the temp worktree ztk-land of $DEV_WORKTREES, else of
 #    /data/fx when the host has it, else beside the main checkout. A
-#    conflict or a merge commit stops the land.
+#    conflict stops the land. No commit of the branch changes, so each
+#    keeps the signature of its author.
 # 3. Find the areas of the changed files (the table areas below), and
 #    run the checks of each area, in the order of the table checks. The
-#    build, the unit tests, and check-repo run always. The .zig-cache of
+#    build, the unit tests, check-repo, and bloat run always. The .zig-cache of
 #    the worktree is a link to the shared cache of the repo,
 #    ~/Projects/.cache/ztk-zig ($ZTK_ZIG_CACHE). The lander prunes it when
 #    it has more than 30 GB.
@@ -70,10 +102,29 @@
 
 namespace eval land {
     variable quiet 0
+    # -handoff DIR: the folder of the handoff of a check job with no
+    # rights. The job pushes nothing and comments on nothing: it writes
+    # the events of its pass to DIR/events, and the first stack that
+    # passes, and stops there. -publish DIR in a job
+    # with rights pushes that stack and writes the comments.
+    variable handoff ""
+    variable events {}
+    variable stop 0
+    # 1 when the last attempt was refused before its first check
+    # (land::landable): such a refusal does not end a pass.
+    variable early 0
+    # The end of a full run with -limit, in clock seconds, or 0.
+    variable deadline 0
     variable root [file dirname [file dirname [file normalize [info script]]]]
     variable ztk zig-out/bin/ztk
     variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
-    variable quiet {
+    # The lock of the publish job: a change of these files changes the power
+    # of the lander itself (a workflow, or the code that pushes with its
+    # rights), so -publish never lands it. They land only by hand (ztk#2601).
+    variable lockGlobs {.github/** tools/land.tcl}
+    # The paths of the quiet files. The flag quiet above is no list of
+    # paths: a run sets it to 0 or 1.
+    variable quietPaths {
         LICENSE licenses/** .github/ISSUE_TEMPLATE/**
         docs/dev/** ci/** bench/** skills/** tools/release-* tools/modmap.* .gitignore
         .gitattributes AGENTS.md PROCESS.md WRITING.md ISSUES.md
@@ -117,6 +168,10 @@ namespace eval land {
             {build.zig build.zig.zon tools/package-paths.tcl}
             {package-paths}
         }
+        lander {
+            {tools/land.tcl tools/test/land-workflow.tcl .github/workflows/land.yml}
+            {lander}
+        }
         speed {
             {src/render/** src/scene.zig src/text/** src/image*.zig src/css/** src/widgets/label.zig
              src/platform/headless.zig tools/speed-guard.tcl tools/speed-floor.txt build.zig build.zig.zon}
@@ -126,10 +181,14 @@ namespace eval land {
     # name -> {needs command}, in the order of a run. A command is a line
     # of sh in the root of the worktree. A check whose needs are not on
     # the PATH skips, and the comment names it.
+    # The check unit is red when the tests pass and a test writes on
+    # stderr: Zig names such a test with "failed command:", and the run looks
+    # red. Other lines of zig build, such as "info: fetching", stay.
     variable checks {
         build      {{} {zig build}}
-        unit       {{} {zig build test}}
-        repo       {{} {tclsh tools/check-repo.tcl && tclsh tools/changelog.tcl --self-test && tclsh tests/land-fails.tcl}}
+        unit       {{} {e=$(mktemp); zig build test 2>"$e"; r=$?; cat "$e" >&2; if [ $r = 0 ] && grep -q "^failed command: " "$e"; then echo "land: the tests passed, and a test wrote on stderr"; r=1; fi; rm -f "$e"; exit $r}}
+        repo       {{} {tclsh tools/check-repo.tcl && tclsh tools/changelog.tcl --self-test && tclsh tests/land-fails.tcl && tclsh tests/start.tcl}}
+        bloat      {{} {tclsh tests/bloat.tcl && tclsh tools/bloat.tcl deps && tclsh tools/bloat.tcl libs zig-out/bin/ztk && tclsh tools/bloat.tcl start debug zig-out/bin/ztk}}
         cli        {{} {sh tests/cli.sh && zig-out/bin/ztk --headless --allow exec,file,channels tests/cli-table.tcl}}
         cli-doc    {{} {sh tools/cli-doc.sh zig-out/bin/ztk > /dev/null}}
         refcheck   {{} {sh tools/ref-check.sh}}
@@ -137,16 +196,40 @@ namespace eval land {
         api-index  {{} {sh tests/api-index.sh}}
         api-parity {{} {zig build bindings && zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl check}}
         bindings   {{go cargo} {zig build bindings && zig build libztk && tclsh tests/kitpaths.tcl zig-out/lib && L=$PWD/zig-out/lib && (cd bindings/go && PKG_CONFIG_PATH=$L/pkgconfig go test ./...) && (cd bindings/rust && ZTK_LIB_DIR=$L cargo test -q) && zig build widget-examples && zig-out/bin/ztk --headless --allow file,channels,exec,env tools/widget-langs.tcl -strict}}
-        web        {{node} {zig build wasm && sh tests/web-bundle.sh && sh tests/web-extension.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs}}
+        web        {{node} {zig build wasm && sh tests/web-bundle.sh && sh tests/web-extension.sh && sh tests/wasm-split.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-field.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-recursion.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs && node tests/web-zoom.mjs zig-out/web/ztk.wasm}}
         ztcl-package {{} {zig build --fetch && tclsh tools/ztcl-package.tcl}}
         theme-contrast {{} {tclsh tools/theme-contrast.tcl && tclsh tools/guide/written.tcl}}
         package-paths {{} {tclsh tools/package-paths.tcl}}
-        speed      {{} {zig build -Doptimize=ReleaseFast -p .land-fast && .land-fast/bin/ztk --headless --allow file,channels tools/speed-guard.tcl check tools/speed-floor.txt; r=$?; rm -rf .land-fast; exit $r}}
+        lander     {{} {tclsh tools/test/land-workflow.tcl}}
+        speed      {{} {zig build -Doptimize=ReleaseFast -p .land-fast && .land-fast/bin/ztk --headless --allow file,channels tools/speed-guard.tcl check tools/speed-floor.txt && tclsh tools/bloat.tcl start release .land-fast/bin/ztk; r=$?; rm -rf .land-fast; exit $r}}
         buckets    {{} {tclsh tools/tksuite-bucket.tcl --self-test && tclsh tools/tksuite-bucket.tcl -o .land-open.tsv > /dev/null && diff docs/dev/tksuite-open.tsv .land-open.tsv; r=$?; rm -f .land-open.tsv; exit $r}}
         site       {{} {zig build wasm && rm -rf .land-site && SITE_GUIDE=optional zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl .land-site && zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl .land-site; r=$?; rm -rf .land-site; exit $r}}
         tksuite    {{} {[ -d .tk-src/core-8-6-16 ] || tclsh tools/fetch-tk.tcl; tclsh tools/tksuite.tcl -j 8 -o .land-files.tsv > /dev/null && tclsh tools/land.tcl -counts docs/dev/tksuite-files.tsv .land-files.tsv; r=$?; rm -f .land-files.tsv; exit $r}}
     }
-    variable always {build unit repo}
+    # A check added here, or a change of the table above, also changes
+    # what tools/test/land-workflow.tcl expects: run it before the push
+    # (ztk#180, where the check lander failed a train).
+    variable always {build unit repo bloat}
+    # part -> its checks, for the jobs of a full run (-part). A check that
+    # no part names is in the part main, so a new check runs before somebody
+    # gives it a part. The publish job waits for each part by these names,
+    # so a new part needs its name in the matrix of
+    # .github/workflows/land.yml.
+    variable parts {
+        unit     {unit}
+        bindings {bindings package-paths}
+        web      {web}
+        speed    {speed}
+        site     {site}
+    }
+    # The checks that make their own program and use nothing of the check
+    # build. A part with only such checks leaves the build to the others.
+    variable ownBuild {speed unit}
+    # The build of a part that also needs the web build: one zig build makes
+    # both programs at the same time.
+    variable partBuild {web {zig build install wasm} site {zig build install wasm}}
+    # The part of this run, or "" for each check.
+    variable part ""
 }
 
 # The regular expression of a glob: * and ? stay in one folder, ** goes
@@ -173,11 +256,11 @@ proc land::matches {globs file} {
 # The areas that one file selects, as a dict: area -> the reason.
 proc land::areasOf {file} {
     variable deep
-    variable quiet
+    variable quietPaths
     variable loud
     variable areas
     if {[matches $deep $file]} {return [dict map {a v} $areas {string cat "$file (deep)"}]}
-    if {[matches $quiet $file] && ![matches $loud $file]} {return {}}
+    if {[matches $quietPaths $file] && ![matches $loud $file]} {return {}}
     set out [dict create]
     dict for {a v} $areas {
         if {[matches [lindex $v 0] $file] && ![matches [lindex $v 2] $file]} {dict set out $a $file}
@@ -197,6 +280,28 @@ proc land::plan {files tksuite} {
     }
     if {$tksuite} {lappend want tksuite}
     lmap n [dict keys $checks] {if {$n ni $want} continue; set n}
+}
+
+# The names of the parts: main, then those of the table parts.
+proc land::partNames {} {
+    variable parts
+    concat main [dict keys $parts]
+}
+
+# The part of the check NAME.
+proc land::partOf {name} {
+    variable parts
+    dict for {p own} $parts {if {$name in $own} {return $p}}
+    return main
+}
+
+# The checks NAMES of the part PART, in the same order, with the build
+# first when one of them needs it. Empty when the part has none of them.
+proc land::ofPart {names part} {
+    set mine [lmap n $names {if {$n eq "build" || [partOf $n] ne $part} continue; set n}]
+    variable ownBuild
+    if {![llength [lmap n $mine {if {$n in $ownBuild} continue; set n}]]} {return $mine}
+    concat build $mine
 }
 
 # Fails when the pass count of a file of the Tk suite in `got` is below
@@ -266,8 +371,10 @@ proc land::lock {dir pr} {
     return $lock
 }
 
-# Makes the worktree at the head of the pull request, rebased on
-# origin/main. Gives the commit of main.
+# Makes the worktree at origin/main with the items merged into it, one
+# after the other. These merges are only for the checks. No commit of a
+# branch changes, so each keeps the signature of its author (Jeremy,
+# 2026-12-23). Gives the commit of main.
 proc land::prepare {wt items} {
     git fetch -q origin +refs/heads/main:refs/remotes/origin/main
     set main [git rev-parse origin/main]
@@ -277,32 +384,223 @@ proc land::prepare {wt items} {
     set i 0
     foreach item $items {
         set commit [dict get $item commit]
-        set base [git merge-base $commit $main]
-        if {[git rev-list --merges $base..$commit] ne ""} {
-            return -code error -errorcode [list LAND $i "the branch has a merge commit: AGENTS.md wants a rebase"] merge
-        }
         if {[git rev-list $main..$commit] eq ""} {
             return -code error -errorcode [list LAND $i "the branch has no commit that main does not have"] empty
         }
-        if {[catch {exec -ignorestderr git -C $wt -c rerere.enabled=false rebase -q --force-rebase --onto HEAD $base $commit} msg]} {
-            set left [finishRebase $wt]
-            if {[llength $left]} {
-                catch {exec git -C $wt rebase --abort}
-                return -code error -errorcode [list LAND $i "the branch does not rebase on main: a conflict in [join $left {, }]. Rebase it on origin/main by hand, and push it again"] conflict
-            }
+        set before [exec git -C $wt rev-parse HEAD^{tree}]
+        if {[catch {exec -ignorestderr git -C $wt -c rerere.enabled=false -c commit.gpgsign=false -c core.hooksPath=/dev/null merge -q --no-ff -m [mergeWords $item] $commit >@ stderr}]} {
+            set left [split [exec git -C $wt diff --name-only --diff-filter=U] \n]
+            catch {exec git -C $wt merge --abort}
+            return -code error -errorcode [list LAND $i "the branch does not merge with main: a conflict in [join $left {, }]. Merge main into the branch, sign that merge, and push it again"] conflict
+        }
+        # A branch whose work main has in another form changes nothing. A
+        # later branch of a stack can be empty by the work of an earlier
+        # one: it goes along, and a half of a failed stack checks it alone.
+        if {$i == 0 && [exec git -C $wt rev-parse HEAD^{tree}] eq $before} {
+            return -code error -errorcode [list LAND $i "a merge with main changes nothing: the work of the branch is on main already"] empty
         }
         incr i
     }
     return $main
 }
 
+# The message of the merge of an item: its branch and its last subject.
+proc land::mergeWords {item} {
+    set commit [dict get $item commit]
+    set name [regsub {^land/} [expr {[dict get $item branch] eq "" ? [dict get $item ref] : [dict get $item branch]}] ""]
+    return "Merge $name: [git log -1 --format=%s $commit]"
+}
+
+# 1 when the tests take the place of GitHub. It works only when origin is a
+# folder of this machine, so it switches nothing off in a real land.
+proc land::standIn {} {
+    expr {[info exists ::env(ZTK_LAND_FAKE)] && ![catch {git remote get-url origin} url] && [file isdirectory $url]}
+}
+
+# The commits base..commit with no valid signature, as {SHA WHY}. GitHub checks
+# the signature. The committer must be the account of the owner, as each agent
+# signs with a key of that account: the author is free text. A commit that
+# GitHub signed itself (web-flow) does not count: anybody with a right to write
+# can make one on the website.
+proc land::unsigned {base commit} {
+    if {[standIn]} {
+        if {![info exists ::env(ZTK_LAND_FAKE_UNSIGNED)]} return
+        return [lmap c [split [git rev-list $base..$commit] \n] {if {[git log -1 --format=%s $c] ni $::env(ZTK_LAND_FAKE_UNSIGNED)} continue; list $c unsigned}]
+    }
+    set out {}
+    foreach c [split [git rev-list $base..$commit] \n] {
+        if {[catch {exec gh api repos/{owner}/{repo}/commits/$c --jq {[.commit.verification.verified, .commit.verification.reason, (.committer.login // "")] | @tsv}} got]} {
+            # No answer is no "no": the branch waits for the next pass.
+            return -code error -errorcode {LAND ASK} "GitHub gives no answer about [string range $c 0 9]"
+        }
+        lassign [split $got \t] good why who
+        if {$good ne "true"} {lappend out [list $c $why]} elseif {$who ne "beetlebugorg"} {lappend out [list $c "signed by $who"]}
+    }
+    return $out
+}
+proc land::unsignedWords {list} {
+    return "a commit has no valid signature: [join [lmap u $list {string cat [string range [lindex $u 0] 0 9] " (" [lindex $u 1] ")"}] {, }]. Its author signs it (./sign setup NAME FOLDER in agent-identity, then git commit --amend or git rebase --exec), and pushes the branch again"
+}
+
+# The merges of base..commit whose text does not list the commits that
+# they merge (ztk#2602), as {SHA NUMBER}, NUMBER the commits that it does
+# not name. The list has a line `- SHA TITLE (AUTHOR)` for each commit of
+# the merged side that is no merge, the oldest first, as
+#   git log --reverse --no-merges --format="- %h %s (%an)" FIRST..SECOND
+# gives it; with more than 50 such commits the first 50 are enough. The
+# merges that main has stay as they are.
+proc land::unlisted {base commit} {
+    set out {}
+    foreach m [split [git rev-list --merges $base..$commit] \n] {
+        if {$m eq ""} continue
+        set parents [lrange [git rev-list --parents -n 1 $m] 1 end]
+        set named [lmap {- h} [regexp -all -inline -line {^- ([0-9a-f]{7,40}) } [git log -1 --format=%B $m]] {set h}]
+        set missing 0
+        foreach p [lrange $parents 1 end] {
+            foreach c [lrange [split [git rev-list --reverse --no-merges [lindex $parents 0]..$p] \n] 0 49] {
+                if {$c eq ""} continue
+                set found 0
+                foreach h $named {if {[string equal -length [string length $h] $h $c]} {set found 1; break}}
+                if {!$found} {incr missing}
+            }
+        }
+        if {$missing} {lappend out [list $m $missing]}
+    }
+    return $out
+}
+proc land::unlistedWords {list} {
+    return "a merge does not list the commits that it merges: [join [lmap u $list {string cat [string range [lindex $u 0] 0 9] " (" [lindex $u 1] " not named)"}] {, }]. Below its title goes one line for each, the oldest first, as `git log --reverse --no-merges --format=\"- %h %s (%an)\" FIRST..SECOND` gives them, the first 50 when there are more. Its author writes them (git commit --amend for a merge at the tip, or the merge again), signs it, and pushes the branch again"
+}
+
+# The id of a run whose full CHECK has not finished, "" when none runs, or
+# "unknown" when GitHub can not be asked. A hand land from a host calls it
+# before it moves main: a full check of CI runs a branch against its base
+# for up to 60 minutes, and a fast land in that time moves main under it, so
+# the full run is thrown away (ztk#2568). In CI the order of the jobs of
+# land.yml gives the same promise, so CI does not call it. A test sets
+# ZTK_LAND_FULL. With no gh it returns "", so such a host lands as before. An error returns "unknown", and the land waits (fail
+# closed): a fast land is then only slower, never a lost run.
+proc land::fullInFlight {} {
+    if {[info exists ::env(ZTK_LAND_FULL)]} {return [expr {$::env(ZTK_LAND_FULL) ne "0" ? "test" : ""}]}
+    if {[info exists ::env(GITHUB_ACTIONS)] || [standIn] || [auto_execok gh] eq ""} {return ""}
+    if {[catch {
+        set runs [exec gh api "repos/{owner}/{repo}/actions/workflows/land.yml/runs?per_page=15" \
+            --jq {.workflow_runs[] | select(.status != "completed") | .id}]
+        set hit ""
+        foreach id [split $runs \n] {
+            if {$id eq ""} continue
+            # The full check job is "Check the branches land/* (a full run)";
+            # the publish job "Push and comment (a full run)" is not it.
+            set live [exec gh api "repos/{owner}/{repo}/actions/runs/$id/jobs" \
+                --jq {.jobs[] | select(.status != "completed") | .name}]
+            foreach name [split $live \n] {if {[string match {Check *(a full run)} $name]} {set hit $id}}
+        }
+        set hit
+    } res]} {
+        puts "land: cannot tell if a full run is in flight ($res): the fast lane waits (fail closed)"
+        return unknown
+    }
+    return $hit
+}
+
+# "" when the branch (one item) can move main forward onto BASE: the tip has
+# BASE below it, and no commit between them merges main in place of a
+# rebase. Such a merge has main as a later parent. A merge of a branch into
+# main has main as its first parent, and it is good: a train of several
+# branches is made of them. Else a sentence for the author. Asked before the
+# first check, so a branch that is not on the newest main hears it at once,
+# not after a 60 minute run (ztk#2568).
+proc land::landable {items base} {
+    if {[llength $items] != 1} {
+        return "a stack does not land as one any more: push [names $items] one branch at a time, each on the newest main"
+    }
+    set item [lindex $items 0]
+    set tip [dict get $item commit]
+    if {[catch {git merge-base --is-ancestor $base $tip}]} {
+        return "bring [dict get $item ref] onto the newest main [string range $base 0 9], sign your commits, and push land/ again"
+    }
+    foreach c [split [git rev-list --merges $base..$tip] \n] {
+        if {$c eq ""} continue
+        foreach p [lrange [split [git log -1 --format=%P $c] " "] 1 end] {
+            if {![catch {git merge-base --is-ancestor $p $base}]} {
+                return "[dict get $item ref] merges main into itself ([string range $c 0 9]): rebase your own commits, in place of a merge of main, and push land/ again"
+            }
+        }
+    }
+    return ""
+}
+
+# The lander makes no commit. Main moves forward to the branch tip (a
+# fast-forward), so main gets only the commits of the people who did the
+# work, with their own signature, and github-actions authors nothing. The
+# tip must have the checked main BASE below it, and its tree must be the one
+# the checks saw. Returns the tip on a push, or raises LAND FORWARD with a
+# sentence for the author. A stack does not go in as one: one branch at a
+# time, each on the newest main (ztk#2568).
+proc land::forward {wt items base} {
+    if {[llength $items] != 1} {
+        return -code error -errorcode {LAND FORWARD} \
+            "a stack does not land as one any more: push [names $items] one branch at a time, each on the newest main"
+    }
+    set item [lindex $items 0]
+    set tip [dict get $item commit]
+    if {[catch {git merge-base --is-ancestor $base $tip}]} {
+        return -code error -errorcode {LAND FORWARD} \
+            "bring [dict get $item ref] onto the newest main [string range $base 0 9], sign your commits, and push land/ again"
+    }
+    if {[git rev-parse $tip^{tree}] ne [exec git -C $wt rev-parse HEAD^{tree}]} {
+        return -code error -errorcode {LAND FORWARD} \
+            "the tip of [dict get $item ref] is not the tree the checks saw: rebase on the newest main, sign, and push land/ again"
+    }
+    if {[catch {exec git -C $wt push -q origin $tip:refs/heads/main 2>@1} err]} {
+        # A change in .github/workflows/ can not be pushed to main by some
+        # job tokens (GitHub refuses it), and the 403 says nothing useful.
+        # Name it, so a person lands it from a host with a key (ztk#2568).
+        foreach f [split [git diff --name-only $base $tip] \n] {
+            if {[string match .github/workflows/* $f]} {
+                return -code error -errorcode {LAND FORWARD} "[dict get $item ref] changes a workflow file ($f): the job token may not be allowed to push it to main ($err). Land it from a host with a key, or ask an owner"
+            }
+        }
+        return -code error "push of [dict get $item ref] failed: $err"
+    }
+    return $tip
+}
+
+# ZTK_LAND_FAKE=SECONDS is for the tests of this tool (tools/test/land-
+# workflow.tcl): each check sleeps SECONDS in place of running, and a land
+# pushes and comments on nothing (standIn). It works only with a local
+# origin, so it switches nothing off in a real land.
+proc land::fake {} {
+    if {[info exists ::env(ZTK_LAND_FAKE)]} {return $::env(ZTK_LAND_FAKE)}
+    return ""
+}
+
+# ZTK_LAND_FAKE_FAIL is a list of NAME or NAME=KIND: with ZTK_LAND_FAKE, the
+# check NAME fails. The only kind so far is fail.
+proc land::fakeFail {name} {
+    if {[fake] eq "" || ![info exists ::env(ZTK_LAND_FAKE_FAIL)]} {return ""}
+    foreach w $::env(ZTK_LAND_FAKE_FAIL) {
+        lassign [split $w =] n kind
+        if {$n eq $name} {return fail}
+    }
+    return ""
+}
+
 # Runs the checks in the worktree, one line for each. Gives a list of
 # {name state seconds note}.
-proc land::runChecks {wt names wrap logs} {
+proc land::runChecks {wt names wrap logs {stop {}}} {
     variable checks
     set out {}
     foreach n $names {
+        # Past the limit of a full run (-limit), the next check does not
+        # start, and the run fails with the row "limit".
+        if {$::land::deadline && [clock seconds] >= $::land::deadline} {
+            lappend out [list $n limit 0 "past the limit of the full run"]
+            puts [format "limit %-12s past the limit of the full run" $n]
+            break
+        }
         lassign [dict get $checks $n] needs command
+        if {$n eq "build" && [dict exists $::land::partBuild $::land::part]} {set command [dict get $::land::partBuild $::land::part]}
         set miss [lmap p $needs {if {[auto_execok $p] ne ""} continue; set p}]
         if {[llength $miss]} {
             lappend out [list $n skip 0 "no [join $miss {, }] on the PATH"]
@@ -311,7 +609,23 @@ proc land::runChecks {wt names wrap logs} {
         }
         set log [file join $logs $n.log]
         set t0 [clock seconds]
-        set code [catch {exec sh -c "cd [shq $wt] && $wrap sh -c [shq $command] > [shq $log] 2>&1"}]
+        if {[fake] ne ""} {
+            exec sleep [fake]
+            set ff [fakeFail $n]
+            set code [expr {$ff ne "" ? 1 : 0}]
+            set ch [open $log w]; puts $ch "$n [expr {$code ? {failed (fake)} : {ok (fake)}}]"; close $ch
+        } else {
+            set code [catch {exec sh -c "cd [shq $wt] && $wrap sh -c [shq $command] > [shq $log] 2>&1"}]
+            # A cache with a manifest of an output that went fails each
+            # build until the manifest goes, whatever took the output. The
+            # lander empties the manifests once and runs the check again.
+            if {$code && [set fault [cacheFault $log]] ne ""} {
+                puts [format "cache %-12s %s: empty the manifests of the Zig cache, and run it again" $n [string range $fault 0 119]]
+                flush stdout
+                emptyManifests [localCache $wt]
+                set code [catch {exec sh -c "cd [shq $wt] && $wrap sh -c [shq $command] > [shq $log] 2>&1"}]
+            }
+        }
         set secs [expr {[clock seconds] - $t0}]
         set state [expr {$code ? "fail" : "ok"}]
         set note ""
@@ -335,7 +649,28 @@ proc land::runChecks {wt names wrap logs} {
         lappend out [list $n $state $secs $note]
         # A failed build leaves no program for the other checks.
         if {$n eq "build" && $code} break
+        # A check that passes on main and has no fixer fails the land: the
+        # checks after it cannot change that (`stop`).
+        if {$code && $n in $stop} {
+            puts "land: $n passes on main: the land fails, and the checks after it do not run"
+            break
+        }
     }
+    return $out
+}
+
+# The checks with no fixer that passed on main at the commit `base`, as
+# GITDIR/ztk-land/main-BASE.tsv knows them. It runs no check.
+proc land::okOnMain {dir base} {
+    variable fixers
+    set f [file join $dir main-$base.tsv]
+    if {![file exists $f]} {return {}}
+    set ch [open $f]
+    set out {}
+    foreach line [split [read $ch] \n] {
+        if {[llength $line] == 2 && [lindex $line 1] eq "ok" && ![dict exists $fixers [lindex $line 0]]} {lappend out [lindex $line 0]}
+    }
+    close $ch
     return $out
 }
 
@@ -411,9 +746,25 @@ proc land::failLines {log wt} {
     foreach line [split $text \n] {
         set line [string trim $line]
         if {![regexp -nocase {error|fail|panic|abort|differ} $line]} continue
+        if {[summary $line]} continue
         lappend out [steady [string map [list $wt WT] $line]]
     }
     lsort -unique $out
+}
+
+# True for a line of counts or of the steps of the build, with no name
+# of a test: the summary of zig build ("Build Summary: 64/66 steps
+# succeeded (1 failed); 2237/2264 tests passed"), the counts of a step
+# ("+- run test 276 pass, 28 skip, 1 crash (305 total)"), "transitive
+# failure", and the failed command. They differ when a branch adds a
+# test, so they are no failure of the branch.
+proc land::summary {line} {
+    expr {[regexp {^Build Summary: } $line]
+        || [regexp {^[-+| ]*run test .*\(\d+ total\)$} $line]
+        || [regexp {^[-+| ]*(\S+ )*transitive failure$} $line]
+        || [regexp {^error: the following build command (failed|exited)} $line]
+        || [regexp {^failed command: } $line]
+        || [regexp {^\d+ passed; \d+ skipped; \d+ failed\.?$} $line]}
 }
 
 # LINE with the parts that change from run to run made fixed: a hash, a
@@ -488,6 +839,13 @@ proc land::prune {cache limit} {
     if {[catch {exec du -sm $cache/} du] || [lindex $du 0] <= $limit * 1024} return
     set total [lindex $du 0]
     puts "land: the Zig cache has $total MB: prune it"
+    # A manifest of h/ names its output in o/, and a step whose output is
+    # gone fails ("unable to load options.zig: FileNotFound") in place of
+    # a new run, until its manifest goes. So the manifests go first: a
+    # prune that stops on the way leaves outputs that no manifest names,
+    # and never a manifest with no output. Each step checks its inputs
+    # again, once.
+    emptyManifests $cache
     set dirs [lsort -index 0 -integer [lmap d [glob -nocomplain -directory [file join $cache o] *] {
         list [file mtime $d] $d
     }]]
@@ -497,10 +855,56 @@ proc land::prune {cache limit} {
         if {![catch {exec du -sm $d} m]} {incr total -[lindex $m 0]}
         file delete -force $d
     }
-    # A manifest of h/ names its output in o/, and a step whose output is
-    # gone fails with "checking cache failed" in place of a new run. So the
-    # manifests go too: each step checks its inputs again, once.
-    file delete -force [file join $cache h]
+    # A build of an agent that shares the cache can write a manifest of an
+    # output that went while the prune ran.
+    emptyManifests $cache
+}
+
+# Deletes PATH.old-PID, which a rename of PATH left behind when its process
+# stopped before the delete: du of the cache never counts it, and nobody
+# else deletes it. The folder of a process that still runs stays.
+proc land::dropOld {path} {
+    foreach old [glob -nocomplain -directory [file dirname $path] -- "[file tail $path].old-*"] {
+        if {[regexp {\.old-(\d+)$} $old - pid] && ($pid == [pid] || ![alive $pid])} {
+            catch {file delete -force $old}
+        }
+    }
+}
+
+# The Zig cache of the builds in the worktree `wt`.
+proc land::localCache {wt} {
+    if {[info exists ::env(ZIG_LOCAL_CACHE_DIR)] && $::env(ZIG_LOCAL_CACHE_DIR) ne ""} {return $::env(ZIG_LOCAL_CACHE_DIR)}
+    file join $wt .zig-cache
+}
+
+# Empties h/ of the Zig cache `cache`. The rename is one step, so a build
+# sees all of the old manifests or none of them.
+proc land::emptyManifests {cache} {
+    set h [file join $cache h]
+    dropOld $h
+    if {![file isdirectory $h]} return
+    set old $h.old-[pid]
+    file rename $h $old
+    file mkdir $h
+    file delete -force $old
+}
+
+# Gives the line of the log `log` that says that the Zig cache names an
+# output that is gone, or "": an output of o/ went, and its manifest in
+# h/ stayed. A file that the code imports and that is missing gives the
+# first form too: then the check runs twice, and fails twice.
+proc land::cacheFault {log} {
+    if {[catch {open $log} ch]} {return ""}
+    set text [read $ch]
+    close $ch
+    foreach re {
+        {unable to load [^\n]*: FileNotFound[^\n]*}
+        {FileNotFound[^\n]*[/\\]o[/\\][0-9a-f]{32}[^\n]*}
+        {checking cache failed[^\n]*}
+    } {
+        if {[regexp $re $text line]} {return $line}
+    }
+    return ""
 }
 
 # The issues that the commits base..head name: number -> 1 when a commit
@@ -508,6 +912,8 @@ proc land::prune {cache limit} {
 proc land::issues {wt base head} {
     set out [dict create]
     set text [exec git -C $wt log --format=%B $base..$head]
+    # The list of a merge names the titles of other commits (ztk#2602).
+    regsub -all -line {^- [0-9a-f]{7,40} .*$} $text "" text
     # Only the forms "Closes #N", "Fixes #N", "Resolves #N", "Refs #N",
     # and "Part of #N" name an issue of the work. A bare "#15" can be the
     # number of a test or of a TIP.
@@ -516,55 +922,6 @@ proc land::issues {wt base head} {
         if {![dict exists $out $n] || $closes} {dict set out $n $closes}
     }
     return $out
-}
-
-# The text of stage N (1 the base, 2 main, 3 the branch) of a file with a
-# conflict, or "" when the stage does not exist.
-proc land::stage {wt n f} {
-    if {[catch {exec git -C $wt show :$n:$f} text]} {return ""}
-    return $text
-}
-
-# Resolves the conflicts of a rebase that the lander knows: tests that
-# both sides appended to a test file (it keeps both). Gives the files
-# with a conflict that it cannot resolve.
-proc land::autoResolve {wt} {
-    set left {}
-    foreach f [split [exec git -C $wt diff --name-only --diff-filter=U] \n] {
-        if {$f eq ""} continue
-        if {![regexp {^(tests/.*|src/.*tests?\.zig)$} $f]} {lappend left $f; continue}
-        set tmp [file join [gitdir] ztk-land merge]
-        file mkdir $tmp
-        foreach n {1 2 3} {
-            set ch [open [file join $tmp $n] w]; puts $ch [stage $wt $n $f]; close $ch
-        }
-        if {[catch {exec git merge-file -p --union [file join $tmp 2] [file join $tmp 1] [file join $tmp 3]} text]} {
-            lappend left $f
-            continue
-        }
-        set ch [open [file join $wt $f] w]; puts $ch $text; close $ch
-        exec git -C $wt add -- $f
-        puts "land: resolved the conflict in $f"
-    }
-    return $left
-}
-
-# Continues a rebase after its conflicts with autoResolve. Gives "" when
-# the rebase ends, else the files with a conflict that stay.
-proc land::finishRebase {wt} {
-    for {set k 0} {$k < 100} {incr k} {
-        if {![file exists [exec git -C $wt rev-parse --git-path rebase-merge]]
-                && ![file exists [exec git -C $wt rev-parse --git-path rebase-apply]]} {return ""}
-        set left [autoResolve $wt]
-        if {[llength $left]} {return $left}
-        if {[catch {exec git -C $wt diff --cached --quiet}]} {
-            catch {exec -ignorestderr env GIT_EDITOR=true git -C $wt -c rerere.enabled=false rebase --continue}
-        } else {
-            # A commit with no change after the merge: main has it.
-            catch {exec -ignorestderr git -C $wt -c rerere.enabled=false rebase --skip}
-        }
-    }
-    return [list "(too many steps)"]
 }
 
 # The open milestone with a version name that ships next.
@@ -584,7 +941,14 @@ proc land::tell {dir issues text close} {
     close $ch
     dict for {n closes} $issues {
         if {[catch {exec gh issue comment $n --body-file $f} err]} {puts "land: no comment on #$n: $err"}
-        if {$close && $closes} {catch {exec gh issue close $n}}
+        if {$close && $closes} {
+            # The milestone of a release shows what the release has.
+            # An issue of a release that is out stays there.
+            set m [milestone]
+            if {![catch {exec gh issue view $n --json milestone -q .milestone.title 2>@1} has] && [regexp {^v\d} $has] && $has ne $m} {set m ""}
+            if {$m ne "" && [catch {exec gh issue edit $n --milestone $m 2>@1} err]} {puts "land: #$n does not go into $m: $err"}
+            catch {exec gh issue close $n}
+        }
     }
     file delete $f
 }
@@ -622,12 +986,45 @@ proc land::fast {item main} {
     if {[dict get $item branch] eq ""} {return 0}
     set commit [dict get $item commit]
     set base [git merge-base $commit $main]
-    if {$base eq $main} {return 1}
     set mine [split [git diff --name-only $base $commit] \n]
+    # A deep file (build.zig, a workflow, the lander) always takes the full
+    # checks, even on a branch that is on main (ztk#2568).
+    foreach f $mine {if {$f ne "" && [matches $::land::deep $f]} {return 0}}
+    if {$base eq $main} {return 1}
+    # A full run of this tip passed on a later main: only the changes of
+    # main since that one count.
+    set passed [passedBase $commit]
+    if {$passed ne "" && ![catch {git merge-base --is-ancestor $passed $main}]} {set base $passed}
+    if {$base eq $main} {return 1}
     foreach f [split [git diff --name-only $base $main] \n] {
         if {$f ne "" && $f in $mine} {return 0}
     }
     return 1
+}
+
+# The record of the full runs that passed while main moved, so that
+# they did not land: GITDIR/ztk-land/passed, one line "TIP BASE" for
+# each. The next pass takes the fast path for TIP when main did not
+# change its files since BASE: else a large branch never lands.
+proc land::passedBase {tip} {
+    set f [file join [gitdir] ztk-land passed]
+    if {![file exists $f]} {return ""}
+    set ch [open $f]; set lines [split [read $ch] \n]; close $ch
+    set base ""
+    foreach l $lines {
+        if {[regexp {^([0-9a-f]{40}) ([0-9a-f]{40})$} $l -> t b] && $t eq $tip} {set base $b}
+    }
+    return $base
+}
+
+proc land::rememberPass {items base} {
+    if {![regexp {^[0-9a-f]{40}$} $base]} return
+    set dir [file join [gitdir] ztk-land]
+    file mkdir $dir
+    foreach item $items {
+        set c [dict get $item commit]
+        if {[regexp {^[0-9a-f]{40}$} $c]} {addLine [file join $dir passed] "$c $base"}
+    }
 }
 
 proc land::names {items} {
@@ -663,6 +1060,7 @@ proc land::attempt {items o mode} {
     }
     event "START ztk $id $path [join [lmap item $items {dict get $item ref}] ,] [expr {[llength $nums] ? [join [lsort -unique $nums] ,] : "-"}]"
     set t0 [clock seconds]
+    set ::land::deadline [expr {$mode eq "full" && [dict get $o limit] > 0 ? $t0 + 60 * [dict get $o limit] : 0}]
     try {
         set out [attemptRuns $items $o $mode]
     } on error {msg opts} {
@@ -675,6 +1073,9 @@ proc land::attempt {items o mode} {
         dry {event "END ztk $id DRY passed $mins"}
         conflict {event "END ztk $id FAILED rebase $mins"}
         moved {event "END ztk $id FAILED main-moved $mins"}
+        refuse {event "END ztk $id REFUSED bring-onto-main $mins"}
+        wait {event "END ztk $id WAIT full-in-flight $mins"}
+        limit {event "END ztk $id FAILED limit $mins"}
         default {
             set bad [lmap r [dict get $out rows] {if {[lindex $r 1] ne "fail" || [lindex $r 0] in [dict get $out onMain]} continue; lindex $r 0}]
             event "END ztk $id FAILED [expr {[llength $bad] ? [join $bad ,] : "checks"}] $mins"
@@ -689,6 +1090,16 @@ proc land::attemptRuns {items o mode} {
     set wt [file join [workRoot] ztk-land]
     set logs [file join $dir logs]
     set out [dict create result moved rows {} onMain {} unknown {} base "" sha ""]
+    # Ask before the first check: a tip that has not the newest main below
+    # it, or that merges main in place of a rebase, can not move main
+    # forward, so the author hears it at once, not after a 60 minute run
+    # (ztk#2568).
+    git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+    set why [landable $items [git rev-parse origin/main]]
+    if {$why ne ""} {
+        set ::land::early 1
+        return [dict replace $out result refuse index 0 message $why kind rebase]
+    }
     for {set try 1} {$try <= $tries} {incr try} {
         if {[catch {prepare $wt $items} base opts]} {
             set ec [dict get $opts -errorcode]
@@ -701,25 +1112,32 @@ proc land::attemptRuns {items o mode} {
         if {$mode eq "full"} {
             set files [split [exec git -C $wt diff --name-only $base HEAD] \n]
             set names [plan $files $tksuite]
+            if {$::land::part ne ""} {set names [ofPart $names $::land::part]}
         }
         puts "land: [names $items] on main [string range $base 0 9], run $try ($mode): [join $names {, }]"
         file delete -force $logs
         file mkdir $logs
-        set rows [runChecks $wt $names $wrap $logs]
+        set stop [expr {$mode eq "full" ? [okOnMain $dir $base] : {}}]
+        set rows [runChecks $wt $names $wrap $logs $stop]
         set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
-        # A failed check with a fixer (format, generated files) gets a
-        # commit of the fix, and runs again.
-        if {[llength $failed] && $mode eq "full"} {
+        # A failed check with a fixer (format, generated files): the lander
+        # tries the fix only to name it. It has no key, so the author makes
+        # the commit. A stack goes in halves until one branch is left.
+        if {[llength $failed] && $mode eq "full" && [llength $items] == 1} {
             set fixed [autoFix $wt $base $failed]
             if {[llength $fixed]} {
-                set again [runChecks $wt $fixed $wrap $logs]
-                set rows [concat [lmap r $rows {if {[lindex $r 0] in $fixed} continue; set r}] $again]
-                set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
+                return [dict replace $out result conflict index 0 rows $rows message "[join $fixed {, }] fails, and a tool repairs it (zig fmt, or the tool of the generated file): run it, commit and sign, and push again"]
             }
         }
         set code [expr {[llength $failed] > 0}]
         set onMain {}
         set unknown {}
+        # A run past the limit fails, and its checks do not run on main.
+        if {[llength [lsearch -all -index 1 $rows limit]]} {
+            dict set out rows $rows
+            dict set out result limit
+            break
+        }
         # A failed build fails the land: main has no say on it.
         if {$code && $mode eq "full" && "build" ni $failed} {
             set states [onMain $dir $base $failed $wrap]
@@ -749,16 +1167,47 @@ proc land::attemptRuns {items o mode} {
         dict set out rows $rows
         dict set out onMain $onMain
         dict set out sha [exec git -C $wt rev-parse HEAD]
+        dict set out tree [exec git -C $wt rev-parse HEAD^{tree}]
         if {$code} {dict set out result failed; break}
         if {$dry} {dict set out result dry; break}
+        if {$::land::handoff ne ""} {dict set out result handoff; break}
         git fetch -q origin +refs/heads/main:refs/remotes/origin/main
-        if {[git rev-parse origin/main] eq $base
-                && ![catch {exec git -C $wt push -q origin HEAD:refs/heads/main 2>@1}]} {
-            dict set out result landed
-            break
+        set index 0
+        foreach item $items {
+            if {[catch {unsigned $base [dict get $item commit]} odd]} {puts "land: $odd: the next pass"; return $out}
+            if {[llength $odd]} {return [dict replace $out result conflict index $index message [unsignedWords $odd]]}
+            set odd [unlisted $base [dict get $item commit]]
+            if {[llength $odd]} {return [dict replace $out result conflict index $index message [unlistedWords $odd]]}
+            incr index
         }
-        dict set out result moved
-        puts "land: main moved during the checks: rebase and check again"
+        # The lander makes no commit: it moves main forward to the branch
+        # tip when the tip has the checked main below it, else it asks the
+        # author to bring the branch onto the newest main (ztk#2568). No
+        # retry: a moved main is not a fast-forward, so a second run of the
+        # same tip does not change it.
+        # A hand land from a host (-watch, or ./dev land) waits while a full
+        # check of CI runs: else it moves main under that 60 minute run and
+        # throws it away (ztk#2568). In CI the order of the jobs of land.yml
+        # gives this, so fullInFlight asks GitHub only here, for the host.
+        if {$mode eq "build"} {
+            set holder [fullInFlight]
+            if {$holder ne ""} {
+                puts "land: [names $items]: a full check of CI is in flight (run $holder): the fast land waits for its end, up to 60 minutes"
+                return [dict replace $out result wait]
+            }
+        }
+        if {[git rev-parse origin/main] ne $base} {
+            return [dict replace $out result refuse index 0 message \
+                "bring [dict get [lindex $items 0] ref] onto the newest main [string range [git rev-parse origin/main] 0 9], sign your commits, and push land/ again" kind rebase]
+        }
+        if {[catch {forward $wt $items $base} sha opts]} {
+            if {[dict get $opts -errorcode] eq {LAND FORWARD}} {return [dict replace $out result refuse index 0 message $sha kind rebase]}
+            puts "land: no push: $sha"
+            return $out
+        }
+        dict set out sha $sha
+        dict set out result landed
+        break
     }
     if {!$keep} {
         catch {git worktree remove --force $wt}
@@ -790,53 +1239,352 @@ proc land::landed {items res mode secs} {
     }
 }
 
+# Comments TEXT on the commit SHA of the repo.
+proc land::sayOnCommit {sha text} {
+    if {[catch {exec gh api "repos/{owner}/{repo}/commits/$sha/comments" -f body=$text} err]} {
+        puts "land: no comment on [string range $sha 0 9]: $err"
+    }
+}
+
 proc land::refused {item res why} {
+    set kind [expr {[dict exists $res kind] ? [dict get $res kind] : "fail"}]
+    if {$::land::handoff ne ""} {
+        lappend ::land::events [list refused $item $res $why]
+        set ::land::bad 1
+        puts "land: [dict get $item ref] [expr {$kind eq "rebase" ? "needs the newest main" : "failed"}]: $why (handoff)"
+        return
+    }
     set dir [file join [gitdir] ztk-land]
     set commit [dict get $item commit]
     set base [git rev-parse origin/main]
+    set ::land::bad 1
+    if {!$::land::quiet} {
+        addLine [file join $dir failed] $commit
+        # The reason, for -waiting: one line, the newest last.
+        addLine [file join $dir why] "$commit [string range [string map {\n { } \r { }} $why] 0 299]"
+    }
+    # A branch that only needs the newest main has not failed: the lander
+    # writes one comment on the tip commit, and nothing on the issue, since
+    # it comes several times a day. The hub reads comments on commits and
+    # wakes the author (ztk#2568).
+    if {$kind eq "rebase"} {
+        puts "land: [dict get $item ref] needs the newest main: $why"
+        if {!$::land::quiet} {sayOnCommit $commit $why}
+        return
+    }
     set bad [lmap r [dict get $res rows] {if {[lindex $r 1] ne "fail" || [lindex $r 0] in [dict get $res onMain]} continue; lindex $r 0}]
     set text "The land of `[dict get $item ref]` ([string range $commit 0 9]) failed on main [string range $base 0 9]: $why"
     if {[llength $bad]} {append text " ([join $bad {, }])"}
     append text ". The branch stays. Fix it and push it again."
     if {[llength [dict get $res rows]]} {append text "\n\n[table [dict get $res rows] [dict get $res onMain]]"}
-    tell $dir [issuesOf $item $base] $text 0
-    set ::land::bad 1
-    if {!$::land::quiet} {addLine [file join $dir failed] $commit}
+    set issues [issuesOf $item $base]
+    tell $dir $issues $text 0
+    # A branch that names no issue gets the reason on its tip commit, so
+    # its author sees why it waits.
+    if {![dict size $issues] && !$::land::quiet} {sayOnCommit $commit $text}
     puts "land: [dict get $item ref] failed: $why[expr {[llength $bad] ? " ([join $bad {, }])" : ""}]"
 }
 
-# Lands a stack with the checks. A failed stack splits in two halves,
-# and each half lands alone (a bisection).
-proc land::stack {items o} {
-    if {![llength $items]} return
+# Lands a stack: with the checks (mode full), or with the compile check
+# of the fast path (mode build). A failed stack splits in two halves, and
+# each half lands alone (a bisection). Gives the items of mode build that
+# main moved under in each run: they go to the full run.
+proc land::stack {items o {mode full}} {
+    if {![llength $items] || $::land::stop} return
     set start [clock seconds]
-    set res [attempt $items $o full]
+    set res [attempt $items $o $mode]
     set secs [expr {[clock seconds] - $start}]
     switch [dict get $res result] {
-        landed {landed $items $res full $secs}
-        dry {puts "land: [names $items] passed (-dry: no push)"}
+        landed {landed $items $res $mode $secs}
+        handoff {handed $items $res $mode $secs}
+        dry {puts "land: [names $items] passed[expr {$mode eq "build" ? " the fast path" : ""}] (-dry: no push)"}
+        refuse {refused [lindex $items 0] $res [dict get $res message]}
+        wait {puts "land: [names $items]: a full check is in flight: the fast land waits for the next full run"}
         conflict {
             set i [dict get $res index]
             refused [lindex $items $i] $res [dict get $res message]
-            stack [lreplace $items $i $i] $o
+            return [stack [lreplace $items $i $i] $o $mode]
         }
         failed {
             if {[llength $items] == 1} {
                 if {[dict get $o dry]} {puts "land: [names $items] failed (-dry)"; set ::land::bad 1; return}
-                refused [lindex $items 0] $res "the checks failed (logs: [file join [gitdir] ztk-land logs])"
+                refused [lindex $items 0] $res [expr {$mode eq "build" ? "the compile check failed" : "the checks failed (logs: [file join [gitdir] ztk-land logs])"}]
                 return
             }
             set half [expr {[llength $items] / 2}]
             puts "land: the stack failed: bisect it"
-            stack [lrange $items 0 $half-1] $o
-            stack [lrange $items $half end] $o
+            set moved [stack [lrange $items 0 $half-1] $o $mode]
+            return [concat $moved [stack [lrange $items $half end] $o $mode]]
         }
-        moved {foreach item $items {refused $item $res "main moved in each of [dict get $o tries] runs"}}
+        moved {
+            if {$mode eq "build"} {return $items}
+            foreach item $items {refused $item $res "main moved in each of [dict get $o tries] runs"}
+        }
+        limit {
+            foreach item $items {
+                refused $item $res "the full run passed its limit of [dict get $o limit] min. A change that is not deep takes the fast path once main moves: merge main in, sign that merge, and push again. A deep change (build.zig, a workflow, or the lander) always takes the full checks, so it cannot use the fast path and lands only when the full run fits the limit"
+            }
+        }
     }
 }
 
-# Lands the refs: each branch of the fast path alone after a compile
-# check, then the other refs as one stack with the checks.
+# A stack that passed in a check job with no rights (-handoff): its event
+# goes to the handoff, and the pass stops, since the next stack needs
+# this one on main.
+proc land::handed {items res mode secs} {
+    lappend ::land::events [list landed $items $res $mode $secs]
+    set ::land::stop 1
+    puts "land: [names $items] passed: handed to the job that pushes"
+}
+
+# Writes the events of a pass with -handoff to DIR/events, or with -part
+# each one to DIR/NAME.PART.land.
+proc land::writeHandoff {} {
+    if {$::land::part ne ""} {
+        foreach e $::land::events {
+            set item [lindex $e 1]
+            if {[lindex $e 0] eq "landed"} {set item [lindex $item 0]}
+            set name [string map {/ -} [regsub {^land/} [dict get $item ref] ""]]
+            set ch [open [file join $::land::handoff $name.$::land::part.land] w]
+            puts -nonewline $ch [list $::land::part $e]
+            close $ch
+        }
+        return
+    }
+    set ch [open [file join $::land::handoff events] w]
+    puts -nonewline $ch $::land::events
+    close $ch
+}
+
+# The check job runs the code of the branches, so its handoff is no
+# proof: it only says that these branches passed on this base. Gives ""
+# when each name and hash of ITEMS and BASE has its form, and each tip is
+# the tip of origin/land/NAME of the fetch of the publish job, else the
+# reason.
+proc land::trusted {items base} {
+    if {![regexp {^[0-9a-f]{40}$} $base]} {return "a base with no form of a hash"}
+    foreach item $items {
+        set c [dict get $item commit]
+        set b [dict get $item branch]
+        if {![regexp {^[0-9a-f]{40}$} $c]} {return "a commit with no form of a hash"}
+        if {![regexp {^land/[A-Za-z0-9._/-]+$} $b] || [string match *..* $b]} {return "a branch with no form of land/NAME"}
+        if {[dict get $item ref] ne $b} {return "a ref that is not its branch"}
+        if {$c in [held]} {return "$b is held at [string range $c 0 9] (tools/land-hold.txt)"}
+        if {[catch {git rev-parse -q --verify refs/remotes/origin/$b} tip] || $tip ne $c} {
+            return "$b is not at [string range $c 0 9] on origin"
+        }
+    }
+    return ""
+}
+
+# The results of the parts in the folder DIR (NAME.PART.land), as one event
+# for each branch, with the rows of all its parts:
+#
+# - Parts of different tips give no event.
+# - When a part refused the branch, the event is that refusal. The author
+#   gets one comment with each failed check.
+# - Else each part of land::partNames must be there with the same main and
+#   the same tree. Without one of them there is no event, so nothing lands
+#   and nothing is recorded, and the next pass checks the branch again.
+proc land::results {dir} {
+    set byName [dict create]
+    foreach f [lsort [glob -nocomplain -directory $dir *.land]] {
+        set ch [open $f]; set text [read $ch]; close $ch
+        if {[catch {
+            lassign $text part event
+            set item [lindex $event 1]
+            if {[lindex $event 0] eq "landed"} {set item [lindex $item 0]}
+            set name [dict get $item ref]
+            set commit [dict get $item commit]
+            dict get [lindex $event 2] rows
+            if {$part ni [partNames] || [lindex $event 0] ni {landed refused}} {error form}
+            if {[lindex $event 0] eq "landed"} {
+                dict get [lindex $event 2] base
+                dict get [lindex $event 2] tree
+                if {![string is integer -strict [lindex $event 4]]} {error form}
+            }
+        }]} {puts "land: [file tail $f]: not a result"; continue}
+        dict set byName $name $part [list $commit $event]
+    }
+    set out {}
+    dict for {name got} $byName {
+        if {[llength [lsort -unique [lmap v [dict values $got] {lindex $v 0}]]] > 1} {
+            puts "land: $name: the parts checked different tips: nothing lands"
+            continue
+        }
+        set events [lmap v [dict values $got] {lindex $v 1}]
+        set refusals [lsearch -all -inline -index 0 $events refused]
+        if {[llength $refusals]} {
+            set one [lindex $refusals 0]
+        } else {
+            set miss [lmap p [partNames] {if {[dict exists $got $p]} continue; set p}]
+            if {[llength $miss]} {
+                puts "land: $name: no result of the part [join $miss {, }]: nothing lands"
+                continue
+            }
+            if {[llength [lsort -unique [lmap e $events {list [dict get [lindex $e 2] base] [dict get [lindex $e 2] tree]}]]] > 1} {
+                puts "land: $name: the parts checked different trees: nothing lands"
+                continue
+            }
+            # The jobs ran at the same time: the longest time counts.
+            set one [lindex $events 0]
+            lset one 4 [tcl::mathfunc::max {*}[lmap e $events {lindex $e 4}]]
+        }
+        # One row for each check. The build has a row in each part, and a
+        # failed one stays.
+        set rows [dict create]
+        foreach e $events {
+            foreach r [dict get [lindex $e 2] rows] {
+                if {![dict exists $rows [lindex $r 0]] || [lindex $r 1] eq "fail"} {dict set rows [lindex $r 0] $r}
+            }
+        }
+        set res [dict replace [lindex $one 2] rows [dict values $rows]]
+        foreach k {onMain unknown} {
+            dict set res $k [lsort -unique [concat {*}[lmap e $events {if {![dict exists [lindex $e 2] $k]} continue; dict get [lindex $e 2] $k}]]]
+        }
+        lset one 2 $res
+        lappend out $one
+    }
+    return $out
+}
+
+# The checks that a full run of the checked-out stack WT on BASE needs and
+# that ROWS has no result for. The job with rights asks this with the code
+# of main, so a part that ended with no handoff, or a table of parts that
+# misses a check, stops the push.
+proc land::missing {wt base rows} {
+    set have [lmap r $rows {if {[lindex $r 1] ni {ok fail skip}} continue; lindex $r 0}]
+    lmap n [plan [split [exec git -C $wt diff --name-only $base HEAD] \n] 0] {if {$n in $have} continue; set n}
+}
+
+# The files of BASE..TIP that only a land by hand may change (lockGlobs).
+# --no-renames: a workflow with a new name is a workflow deleted and one
+# added, and both count. -z: git puts a name with a letter outside of
+# ASCII or a quote in quotes, which no glob matches; with -z each name
+# comes as it is, ended by a 0.
+proc land::locked {base tip} {
+    variable lockGlobs
+    lmap f [split [git diff -z --name-only --no-renames $base $tip] \0] {
+        if {$f eq "" || ![matches $lockGlobs $f]} continue
+        set f
+    }
+}
+
+# -publish DIR: the job with rights. It writes the comments of the
+# refused branches, makes the stack that passed again from its own
+# fetch, and pushes it to main when main is still its base. When main
+# moved, the stack waits for the next pass. Gives 1 when a stack landed.
+proc land::publish {hdir} {
+    set dir [file join [gitdir] ztk-land]
+    file mkdir $dir
+    set f [file join $hdir events]
+    if {![file exists $f] && ![llength [glob -nocomplain -directory $hdir *.land]]} {puts "land: no handoff"; return 0}
+    set events [results $hdir]
+    if {[file exists $f]} {set ch [open $f]; lappend events {*}[read $ch]; close $ch}
+    git fetch -q origin +refs/heads/main:refs/remotes/origin/main +refs/heads/land/*:refs/remotes/origin/land/*
+    set done 0
+    foreach e $events {
+        switch [lindex $e 0] {
+            refused {
+                lassign $e - item res why
+                set bad [trusted [list $item] [git rev-parse origin/main]]
+                if {$bad ne ""} {puts "land: a refusal of the handoff: $bad: no comment"; continue}
+                refused $item $res $why
+            }
+            landed {
+                lassign $e - items res mode secs
+                set base [dict get $res base]
+                set why [trusted $items $base]
+                if {$why ne ""} {
+                    puts "land: [names $items]: $why: no push"
+                    continue
+                }
+                if {[git rev-parse origin/main] ne $base} {
+                    refused [lindex $items 0] [dict replace $res kind rebase] \
+                        "bring [dict get [lindex $items 0] ref] onto the newest main [string range [git rev-parse origin/main] 0 9], sign your commits, and push land/ again"
+                    continue
+                }
+                # The stack of the push is the one of this job, from the
+                # tips of its own fetch, with the code of main.
+                set wt [file join [workRoot] ztk-land]
+                if {[catch {prepare $wt $items} got]} {
+                    puts "land: [names $items]: no merge here: $got"
+                    continue
+                }
+                if {$mode eq "full"} {
+                    set miss [missing $wt $base [dict get $res rows]]
+                    if {[llength $miss]} {
+                        puts "land: [names $items]: no result of [join $miss {, }]: no push, the next pass checks it again"
+                        continue
+                    }
+                }
+                set tree [exec git -C $wt rev-parse HEAD^{tree}]
+                if {$tree ne [dict get $res tree]} {
+                    # A fixer of the lander (format, generated files) made a
+                    # commit in the check job: the author makes it.
+                    refused [lindex $items 0] $res "the checked stack has a fix of the lander, such as zig fmt: run it, commit, and push again"
+                    continue
+                }
+                # A commit with no valid signature stops only its own branch:
+                # the others go again with the next pass.
+                set bad 0
+                foreach item $items {
+                    if {[catch {unsigned $base [dict get $item commit]} odd]} {incr bad; puts "land: $odd: the next pass"; break}
+                    if {[llength $odd]} {incr bad; refused $item $res [unsignedWords $odd]; continue}
+                    set odd [unlisted $base [dict get $item commit]]
+                    if {[llength $odd]} {incr bad; refused $item $res [unlistedWords $odd]}
+                }
+                if {$bad} continue
+                # The lock, right before the push: this code comes from main,
+                # so a branch cannot take it out. A land by hand does not go
+                # through -publish.
+                set lock [locked $base [dict get [lindex $items 0] commit]]
+                if {[llength $lock]} {
+                    refused [lindex $items 0] $res "it changes [join [lmap f $lock {string cat `$f`}] {, }]. A change of `.github/` or of `tools/land.tcl` lands only by hand, after a read for security"
+                    continue
+                }
+                if {[catch {forward $wt $items $base} sha opts]} {
+                    if {[dict get $opts -errorcode] eq {LAND FORWARD}} {
+                        refused [lindex $items 0] [dict replace $res kind rebase] $sha
+                    } else {
+                        puts "land: no push of [names $items]: $sha"
+                    }
+                    continue
+                }
+                dict set res sha $sha
+                landed $items $res $mode $secs
+                set done 1
+            }
+        }
+    }
+    return $done
+}
+
+# The branches of the full run of a pass. -only fast runs none. The job
+# of a workflow (-handoff) checks one branch, never a stack: a stack with
+# one bad branch ran for an hour, and was cut in halves that ran again.
+# The next pass checks the next branch. A branch that is refused before
+# its first check (land::landable) costs a second, so the job goes on to
+# the one after it: else such a refusal ended the pass, and no pass came
+# after it until a land or the schedule, an hour at times (2026-12-25).
+proc land::pickFull {full o} {
+    if {[dict get $o only] eq "fast"} {return {}}
+    return $full
+}
+
+# Lands each branch of the full run, alone. A job of a workflow stops
+# after the first branch that had a check.
+proc land::fullRun {full o} {
+    foreach item [pickFull $full $o] {
+        set ::land::early 0
+        stack [list $item] $o
+        if {$::land::stop} return
+        if {$::land::handoff ne "" && !$::land::early} return
+    }
+}
+
+# Lands the refs: the branches of the fast path as one stack after a
+# compile check, then the other refs as one stack with the checks.
 proc land::many {refs o} {
     set dir [file join [gitdir] ztk-land]
     set lock [lock $dir [join $refs]]
@@ -852,22 +1600,16 @@ proc land::many {refs o} {
         git fetch -q origin +refs/heads/main:refs/remotes/origin/main
         set main [git rev-parse origin/main]
         set full {}
+        set quick {}
         foreach item $items {
             if {[dict get $o full] || ![fast $item $main]} {lappend full $item; continue}
-            set start [clock seconds]
-            set res [attempt [list $item] $o build]
-            set secs [expr {[clock seconds] - $start}]
-            switch [dict get $res result] {
-                landed {landed [list $item] $res build $secs}
-                dry {puts "land: [names [list $item]] passed the fast path (-dry: no push)"}
-                conflict {refused $item $res [dict get $res message]}
-                failed {refused $item $res "the compile check failed"}
-                moved {lappend full $item}
-            }
-            git fetch -q origin +refs/heads/main:refs/remotes/origin/main
-            set main [git rev-parse origin/main]
+            if {[dict get $o only] ne "full"} {lappend quick $item}
         }
-        stack $full $o
+        # One branch at a time: the lander moves main forward to a tip, so a
+        # stack does not land as one any more (ztk#2568). The fast lane
+        # first, then the full branches.
+        foreach item $quick {stack [list $item] $o build}
+        fullRun $full $o
     } finally {
         file delete -force $lock
     }
@@ -924,8 +1666,9 @@ proc land::autoFix {wt base failed} {
             continue
         }
         if {[exec git -C $wt status --porcelain --untracked-files=no] eq ""} continue
-        exec git -C $wt -c user.name=Jeremy\ Collins -c user.email=jeremy.collins@beetlebug.org commit -qam $message
-        puts "land: fixed $n: $message"
+        # Only the name of the check goes on: the author makes the commit.
+        exec git -C $wt checkout -q -- .
+        puts "land: a tool repairs $n: $message"
         lappend done $n
     }
     return $done
@@ -1005,9 +1748,73 @@ proc land::checkMain {from o} {
     puts "land: main [string range $main 0 9] is red: [join $bad {, }]"
 }
 
+# The tips that do not land: the hashes of tools/land-hold.txt of
+# origin/main, the file of main and not the one of a branch.
+proc land::held {} {
+    if {[catch {git show origin/main:tools/land-hold.txt} text]} {return {}}
+    set out {}
+    foreach line [split $text \n] {
+        if {[regexp {^([0-9a-f]{40})\s} $line -> sha]} {lappend out $sha}
+    }
+    return $out
+}
+
+# The branches of a pass of -watch, oldest first: each NAME of the lines
+# "NAME SHA" whose SHA is not in the list FAILED of the failed lands.
+proc land::todo {lines failed} {
+    set todo {}
+    foreach {name sha} [split $lines " \n"] {
+        if {$name eq "" || $sha in $failed} continue
+        # A tip that main has already has nothing to land: an old branch
+        # that nobody deleted. It gets no pass and no entry in failed, and
+        # -waiting does not name it (ztk#2601).
+        if {![catch {git merge-base --is-ancestor $sha origin/main}]} continue
+        lappend todo $name
+    }
+    return $todo
+}
+
+# The branches land/NAME that wait for their authors: a tip in the file
+# failed that tools/land-hold.txt does not hold and main does not have
+# (a train of the lead can bring it to main). Gives a list of {NAME SHA WHY}, oldest
+# first; WHY is the newest reason of the file why for the tip, else "".
+# A pass skips such a tip with no word, so the workflow Land goes red on
+# this list (-waiting).
+proc land::waiting {} {
+    set dir [file join [gitdir] ztk-land]
+    set failed {}
+    if {[file exists [file join $dir failed]]} {set ch [open [file join $dir failed]]; set failed [split [read $ch] \n]; close $ch}
+    set why [dict create]
+    if {[file exists [file join $dir why]]} {
+        set ch [open [file join $dir why]]
+        foreach l [split [read $ch] \n] {if {[regexp {^([0-9a-f]{40}) (.*)$} $l -> c w]} {dict set why $c $w}}
+        close $ch
+    }
+    set hold [held]
+    set out {}
+    set lines [git for-each-ref --sort=committerdate {--format=%(refname:lstrip=3) %(objectname)} refs/remotes/origin/land]
+    foreach {name sha} [split $lines " \n"] {
+        if {$name eq "" || $sha ni $failed || $sha in $hold} continue
+        if {![catch {git merge-base --is-ancestor $sha origin/main}]} continue
+        lappend out [list $name $sha [expr {[dict exists $why $sha] ? [dict get $why $sha] : ""}]]
+    }
+    return $out
+}
+
 proc land::main {argv} {
     if {[lindex $argv 0] eq "-counts"} {exit [counts {*}[lrange $argv 1 2]]}
     if {[lindex $argv 0] eq "-copyright"} {copyrightFix [lrange $argv 1 end]; return}
+    # The branches that wait for their authors, one line each: exit code 1
+    # when there is one (the last job of the workflow Land).
+    if {[lindex $argv 0] eq "-waiting"} {
+        git fetch -q --prune origin +refs/heads/land/*:refs/remotes/origin/land/* +refs/heads/main:refs/remotes/origin/main
+        set w [waiting]
+        foreach x $w {
+            lassign $x name sha why
+            puts "$name [string range $sha 0 9]: [expr {$why eq "" ? "refused: see the comment on the commit or its issue" : $why}]"
+        }
+        exit [expr {[llength $w] > 0}]
+    }
     if {[lindex $argv 0] eq "-why"} {
         set file [lindex $argv 1]
         set why [areasOf $file]
@@ -1016,15 +1823,34 @@ proc land::main {argv} {
         puts "checks: [plan [list $file] 0]"
         return
     }
-    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 every 60 main ""]
+    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 once 0 every 60 main "" handoff "" publish "" only "" limit 0 part ""]
     set refs {}
     for {set i 0} {$i < [llength $argv]} {incr i} {
         set a [lindex $argv $i]
         if {[string index $a 0] ne "-"} {lappend refs $a; continue}
         set a [string range $a 1 end]
-        if {$a in {dry full tksuite keep watch}} {dict set o $a 1
-        } elseif {$a in {wrap tries every main}} {dict set o $a [lindex $argv [incr i]]
+        if {$a in {dry full tksuite keep watch once}} {dict set o $a 1
+        } elseif {$a in {wrap tries every main handoff publish only limit part}} {dict set o $a [lindex $argv [incr i]]
         } else {puts stderr "land: no option -$a"; exit 2}
+    }
+    if {[dict get $o only] ni {"" fast full}} {puts stderr "land: -only fast or -only full"; exit 2}
+    if {![string is integer -strict [dict get $o limit]]} {puts stderr "land: -limit MINUTES"; exit 2}
+    set ::land::part [dict get $o part]
+    if {$::land::part ne "" && $::land::part ni [partNames]} {puts stderr "land: -part [join [partNames] |]"; exit 2}
+    if {$::land::part ne "" && [dict get $o handoff] eq ""} {puts stderr "land: -part needs -handoff: only -publish knows if each part passed"; exit 2}
+    # The part gets a new empty Zig cache, also when the job sets one.
+    if {$::land::part ne ""} {
+        file mkdir [file dirname [cacheDir]]
+        set fresh [cacheDir]-$::land::part-[clock seconds]-[pid]
+        set ::env(ZTK_ZIG_CACHE) $fresh
+        set ::env(ZIG_LOCAL_CACHE_DIR) $fresh
+    }
+    if {[dict get $o once]} {dict set o watch 1}
+    if {[dict get $o publish] ne ""} {publish [dict get $o publish]; return}
+    if {[dict get $o handoff] ne ""} {
+        set ::land::handoff [file normalize [dict get $o handoff]]
+        file mkdir $::land::handoff
+        set ::land::quiet 1
     }
     # A dry run comments on no issue, records no failure, and writes no
     # line of the record of the lander builds.
@@ -1035,10 +1861,10 @@ proc land::main {argv} {
         # the lander would: the author runs it before a push of land/NAME.
         if {![llength $refs] && [dict get $o dry]} {set refs [list [git rev-parse HEAD]]}
         if {![llength $refs]} {
-            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? | -why FILE"
+            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? ?-once ?-handoff DIR?? ?-only fast|full? ?-limit MIN? ?-part NAME? | -publish DIR | -why FILE | -waiting"
             exit 2
         }
-        # A land or a dry run that fails, or a branch that does not rebase
+        # A land or a dry run that fails, or a branch that does not merge
         # on main, exits with 1, so a script can gate a push on the code.
         set ::land::bad 0
         if {[catch {many $refs $o} err]} {puts stderr "land: $err"; exit 1}
@@ -1057,10 +1883,23 @@ proc land::main {argv} {
         set failed {}
         if {[file exists $failedFile]} {set ch [open $failedFile]; set failed [split [read $ch] \n]; close $ch}
         set lines [git for-each-ref --sort=committerdate {--format=%(refname:lstrip=3) %(objectname)} refs/remotes/origin/land]
-        set todo {}
-        foreach {name sha} [split $lines " \n"] {
-            if {$name eq "" || $sha in $failed} continue
-            lappend todo $name
+        set todo [todo $lines [concat $failed [held]]]
+        # One pass (-once) lands the branches that wait and ends, as a job
+        # of CI does. It starts no check of main in the background: the
+        # job ends before it, and the workflow Main check of the push
+        # checks main.
+        if {[dict get $o once]} {
+            if {[file exists $redFile]} {
+                set ch [open $redFile]; set red [string trim [read $ch]]; close $ch
+                puts "land: main is red ($red): no land until a fix lands with tools/land.tcl REF"
+                return
+            }
+            if {![llength $todo]} {puts "land: no branch land/NAME waits"; return}
+            set ::land::bad 0
+            if {[catch {many $todo $o} err]} {puts "land: [join $todo {, }]: $err"; exit 1}
+            if {$::land::handoff ne ""} {writeHandoff; return}
+            if {$::land::bad} {exit 1}
+            return
         }
         # The check of main runs only when no land waits: a land stops it,
         # so that it never holds a build slot that a land needs.

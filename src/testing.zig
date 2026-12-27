@@ -44,12 +44,18 @@ pub const Watchdog = struct {
     }
 };
 
+/// True: the next Harness starts at the level 9.1 (`initTcl9`).
+var next_tcl9 = false;
 /// The allocator of the next `initAll`, from `initAllocator`.
 var next_gpa: ?std.mem.Allocator = null;
 /// True: the next Harness starts in the look Ember, the default of an
 /// app. The tests of the colors and pictures of the modern look leave it
 /// false.
 pub var next_ember: bool = false;
+
+/// True makes the next harness a backend with no file dialogs, so ztk draws
+/// them, as on X11.
+pub var next_drawn_files = false;
 
 pub const Harness = struct {
     it: ztcl.Interp,
@@ -87,6 +93,14 @@ pub const Harness = struct {
     pub fn initAllocator(h: *Harness, gpa: std.mem.Allocator) !void {
         next_gpa = gpa;
         defer next_gpa = null;
+        return h.init();
+    }
+
+    /// Like `init`, at the level 9.1 from the start, as `ztk --tcl 9.1`: for
+    /// the class bindings that only this level has.
+    pub fn initTcl9(h: *Harness) !void {
+        next_tcl9 = true;
+        defer next_tcl9 = false;
         return h.init();
     }
 
@@ -173,6 +187,7 @@ pub const Harness = struct {
         h.gpa = next_gpa orelse std.testing.allocator;
         try h.it.init(h.gpa);
         errdefer h.it.deinit();
+        if (next_tcl9) try h.it.setTclVersion(.v9_1);
         // The JIT is off in the tests. The testing allocator records a
         // stack trace for each allocation, and a stack with a frame of
         // JIT code has an address in no module, so std.debug lists the
@@ -185,6 +200,8 @@ pub const Harness = struct {
         h.head.native_look = look;
         h.head.text_system = text;
         h.head.fake_native = fake_native;
+        h.head.file_dialogs = !next_drawn_files;
+        next_drawn_files = false;
         errdefer h.head.deinit();
         h.app = try App.init(h.gpa, &h.it, .{
             // The tests check the colors and pictures of the modern look;

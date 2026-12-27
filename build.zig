@@ -282,7 +282,7 @@ fn ndkIncludes(b: *std.Build, t: std.Target) ?[2][]const u8 {
 /// `cext`: the ztcl of the module has the C API of Tcl (libztk).
 /// `tcl_api`: the Tcl C API level of the ztcl of libztk (`-Dtcl-api` of
 /// ztcl, ztk#883).
-const Config = struct { backends: []const u8, vulkan: bool, test_group: u8 = 0, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
+const Config = struct { backends: []const u8, vulkan: bool, test_filters: []const []const u8 = &.{}, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
 
 /// The full GUI backend of each platform: Wayland, X11, and the direct
 /// backend with Vulkan on Linux, AppKit with Metal on macOS, and Win32
@@ -375,8 +375,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     opts.addOption(bool, "image_codecs", codecs_on);
     const heif_on = codecs_on and cfg.heif;
     opts.addOption(bool, "heif", heif_on);
+    opts.addOption([]const []const u8, "test_filters", cfg.test_filters);
     opts.addOption([]const u8, "version", @import("build.zig.zon").version);
-    opts.addOption(u8, "test_group", cfg.test_group);
     opts.addOption([]const u8, "commit", commitOption(b));
     // The public key of the signature of the manifests of the runtimes
     // (`ztk runtime`, src/bundle/runtimes.zig): -Druntime-key=HEX, else
@@ -471,6 +471,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     ztk.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
     ztk.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
     ztk.addAnonymousImport("mono_variable", .{ .root_source_file = b.path("assets/fonts/JetBrainsMonoVariable.ttf") });
+    ztk.addAnonymousImport("symbols_font", .{ .root_source_file = b.path("assets/fonts/ztkSymbols-Regular.ttf") });
     // Only the tests read the static regular face of JetBrains Mono.
     ztk.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
     // The program has the variable face. Only the tests read the two
@@ -578,6 +579,117 @@ fn exampleFolders(b: *std.Build) []const ExampleFolder {
         }
         out.append(b.allocator, .{ .name = b.dupe(e.name), .files = text.items }) catch @panic("OOM");
     }
+    return out.items;
+}
+
+/// The table of the areas of the unit tests: lines of `AREA PATH ...`.
+const test_areas = @embedFile("src/tests/areas.txt");
+
+/// The areas of each `-Dtest-group`. Group 5 has the tests of the C ABI,
+/// which compile src/abi.zig and the generated code of src/abi_export.zig.
+/// The first group has each area that the others do not name.
+const area_groups = [_][]const u8{
+    "",
+    "bundle,platform,mobile,a11y,desk,app",
+    "text,draw,image,render,anim,event,debug,core",
+    "layout,button,scale,entry,listbox,menu,textw,ttk,treeview,canvas,terminal,webview,lifetime",
+    "api",
+};
+
+fn groupAreas(b: *std.Build, group: u8) []const u8 {
+    if (group > area_groups.len) std.process.fatal("-Dtest-group must be 1 to {d}", .{area_groups.len});
+    if (group > 1) return area_groups[group - 1];
+    var out: std.ArrayList(u8) = .empty;
+    var it = areaRows();
+    while (it.next()) |row| {
+        if (listHas(out.items, row.area)) continue;
+        for (area_groups[1..]) |g| {
+            if (listHas(g, row.area)) break;
+        } else out.print(b.allocator, "{s},", .{row.area}) catch @panic("OOM");
+    }
+    return out.items;
+}
+
+fn listHas(list: []const u8, name: []const u8) bool {
+    var it = std.mem.tokenizeScalar(u8, list, ',');
+    while (it.next()) |n| if (std.mem.eql(u8, n, name)) return true;
+    return false;
+}
+
+const AreaRow = struct { area: []const u8, path: []const u8 };
+
+/// Each pair of an area and a path of the table.
+const AreaRows = struct {
+    lines: std.mem.TokenIterator(u8, .scalar),
+    area: []const u8 = "",
+    words: std.mem.TokenIterator(u8, .any),
+
+    fn next(r: *AreaRows) ?AreaRow {
+        while (true) {
+            if (r.words.next()) |path| return .{ .area = r.area, .path = path };
+            const line = r.lines.next() orelse return null;
+            if (line[0] == '#') continue;
+            r.words = std.mem.tokenizeAny(u8, line, " \t\r");
+            r.area = r.words.next() orelse continue;
+            // `also AREA PATH ...` and `indirect PATH ...` are only for
+            // tools/test.tcl.
+            if (std.mem.eql(u8, r.area, "also") or std.mem.eql(u8, r.area, "indirect")) r.words.index = r.words.buffer.len;
+        }
+    }
+};
+
+fn areaRows() AreaRows {
+    return .{ .lines = std.mem.tokenizeScalar(u8, test_areas, '\n'), .words = std.mem.tokenizeAny(u8, "", " ") };
+}
+
+/// The area of a file of src/: the one of the longest path of the table
+/// that fits it.
+fn areaOf(file: []const u8) ?[]const u8 {
+    var best: ?AreaRow = null;
+    var it = areaRows();
+    while (it.next()) |row| {
+        const fits = if (std.mem.endsWith(u8, row.path, "/")) std.mem.startsWith(u8, file, row.path) else std.mem.eql(u8, file, row.path);
+        if (fits and (best == null or row.path.len > best.?.path.len)) best = row;
+    }
+    return if (best) |r| r.area else null;
+}
+
+/// The filters of the compiler for the tests of a list of areas. The name
+/// of a test starts with the path of its file, so `tests.menu.test.`
+/// selects the tests of src/tests/menu.zig. The compiler looks for the text
+/// at each place of a name, so `pi.test.` also selects the tests of
+/// src/tests/api.zig: an area can have a few tests of another one.
+fn areaFilters(b: *std.Build, list: []const u8) []const []const u8 {
+    var names = std.mem.tokenizeScalar(u8, list, ',');
+    while (names.next()) |name| {
+        var it = areaRows();
+        while (it.next()) |row| {
+            if (std.mem.eql(u8, row.area, name)) break;
+        } else std.process.fatal("-Dtest-area: src/tests/areas.txt has no area \"{s}\"", .{name});
+    }
+    const io = b.graph.io;
+    var out: std.ArrayList([]const u8) = .empty;
+    var top = b.root.root_dir.handle.openDir(io, b.root.joinString(b.allocator, "src") catch @panic("OOM"), .{ .iterate = true }) catch @panic("cannot open src");
+    defer top.close(io);
+    // A new file in a folder runs this function again.
+    b.dependOnDirectoryMetadata(b.path("src"));
+    var w = top.walk(b.allocator) catch @panic("OOM");
+    defer w.deinit();
+    while (w.next(io) catch @panic("cannot read src")) |f| {
+        const path = b.fmt("src/{s}", .{f.path});
+        std.mem.replaceScalar(u8, path, '\\', '/');
+        if (f.kind == .directory) b.dependOnDirectoryMetadata(b.path(path));
+        if (f.kind != .file or !std.mem.endsWith(u8, path, ".zig")) continue;
+        if (!listHas(list, areaOf(path) orelse continue)) continue;
+        // The raster is the root of a module, whose names start there.
+        const raster = "src/render/raster/";
+        const from: usize = if (std.mem.startsWith(u8, path, raster)) raster.len else "src/".len;
+        const name = path[from .. path.len - ".zig".len];
+        std.mem.replaceScalar(u8, name, '/', '.');
+        out.append(b.allocator, b.fmt("{s}.test.", .{name})) catch @panic("OOM");
+    }
+    // The compiler takes an empty list as each test.
+    if (out.items.len == 0) std.process.fatal("-Dtest-area: no file in \"{s}\"", .{list});
     return out.items;
 }
 
@@ -900,9 +1012,100 @@ pub const WasmOptions = struct {
     extensions: ?*std.Build.Module = null,
 };
 
+/// The base of an Android build: the target, the optimize mode, and the
+/// modules ztk and ztcl of a dependency on ztk made for an Android target.
+/// A package makes the module of its native commands with this `ztcl`, so
+/// that the commands take the same `*ztcl.Interp` as ztk
+/// (docs/platforms/android/develop.md, "Native commands of a Zig package").
+pub const Android = struct {
+    /// The builder of ztk: its own in this file, `dep.builder` in a
+    /// package that depends on ztk.
+    zb: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    ztk: *std.Build.Module,
+    ztcl: *std.Build.Module,
+};
+
+/// The base of an Android build, from `b.dependency("ztk", .{ .target =
+/// T, .optimize = O })` with T aarch64-linux-android or
+/// x86_64-linux-android.
+pub fn androidBase(dep: *std.Build.Dependency) Android {
+    const ztk = dep.module("ztk");
+    return .{
+        .zb = dep.builder,
+        .target = ztk.resolved_target.?,
+        .optimize = ztk.optimize.?,
+        .ztk = ztk,
+        .ztcl = ztk.import_table.get("ztcl").?,
+    };
+}
+
+pub const AndroidOptions = struct {
+    /// The module of the native commands of a package. Its root has
+    /// `pub fn register(it: *ztcl.Interp) !void`, which
+    /// src/android_main.zig calls after the App starts and before the
+    /// first script. Null: the runtime of `zig build android`.
+    extensions: ?*std.Build.Module = null,
+};
+
+/// libztk.so, the runtime of an Android app: src/android_main.zig with
+/// the native commands of `opts.extensions`. It needs the NDK in
+/// ANDROID_NDK_HOME.
+pub fn androidRuntime(b: *std.Build, android: Android, opts: AndroidOptions) *std.Build.Step.Compile {
+    const zb = android.zb;
+    const lib = b.addLibrary(.{
+        .name = "ztk",
+        .linkage = .dynamic,
+        .use_llvm = true,
+        .use_lld = true,
+        .root_module = b.createModule(.{
+            .root_source_file = zb.path("src/android_main.zig"),
+            .target = android.target,
+            .optimize = android.optimize,
+            // No debug info in a release: the DWARF of a build has the
+            // absolute paths of the sources on the host, so the bytes of the
+            // runtime and of each APK differed between hosts. A Debug build
+            // keeps it.
+            .strip = android.optimize != .debug,
+            .link_libc = true,
+            .imports = &.{
+                .{ .name = "ztcl", .module = android.ztcl },
+                .{ .name = "ztk", .module = android.ztk },
+                .{ .name = "android_extensions", .module = opts.extensions orelse b.createModule(.{ .root_source_file = zb.path("src/web_ext_none.zig") }) },
+            },
+        }),
+    });
+    androidLink(b, lib);
+    return lib;
+}
+
+/// Installs the runtime `lib` as lib/ztk/runtime/TRIPLE/libztk.so, where
+/// `ztk bundle --target TRIPLE` finds it, and where `--runner` can name it.
+pub fn installAndroid(b: *std.Build, android: Android, lib: *std.Build.Step.Compile) *std.Build.Step {
+    const triple = b.fmt("{s}-linux-android", .{@tagName(android.target.result.cpu.arch)});
+    return &b.addInstallArtifact(lib, .{ .dest_dir = .{ .override = .{ .custom = b.fmt("lib/ztk/runtime/{s}", .{triple}) } } }).step;
+}
+
 /// `ztk.wasm`: the core, the headless backend, and src/web.zig, with the
 /// native commands of `opts.extensions`.
 pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compile {
+    const m = webModule(web, opts);
+    m.root.linkLibrary(m.raster);
+    const wasm = b.addExecutable(.{ .name = "ztk", .root_module = m.root });
+    wasm.entry = .disabled;
+    wasm.rdynamic = true;
+    // Twice the stack that the interpreter can use (`native_stack` in
+    // src/web.zig). The linker gives 1 MiB, and a deep recursion wrote past
+    // it and ended the module (ztk#2479).
+    wasm.stack_size = 2 << 20;
+    if (web.lto) wasm.lto = .full;
+    return wasm;
+}
+
+const WebModule = struct { root: *std.Build.Module, raster: *std.Build.Step.Compile };
+
+fn webModule(web: Web, opts: WasmOptions) WebModule {
     const zb = web.zb;
     const wasm_opts = zb.addOptions();
     wasm_opts.addOption([]const u8, "repo_root", ".");
@@ -940,7 +1143,6 @@ pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compi
         .strip = true,
     }) });
     raster_lib.root_module.addImport("prim_lanes", primLanesModule(zb, web.target, .fast));
-    wasm_mod.linkLibrary(raster_lib);
     // The web build has no embedded font (fonts_external). The names
     // stay for the files that name them in a test.
     wasm_mod.addAnonymousImport("inter_regular", .{ .root_source_file = zb.path("assets/fonts/Inter-Regular.ttf") });
@@ -949,11 +1151,41 @@ pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compi
     wasm_mod.addAnonymousImport("pixel_font", .{ .root_source_file = zb.path("assets/fonts/PressStart2P-Regular.ttf") });
     wasm_mod.addAnonymousImport("mono_variable", .{ .root_source_file = zb.path("assets/fonts/JetBrainsMonoVariable.ttf") });
     wasm_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(zb) });
-    const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
-    wasm.entry = .disabled;
-    wasm.rdynamic = true;
-    if (web.lto) wasm.lto = .full;
-    return wasm;
+    return .{ .root = wasm_mod, .raster = raster_lib };
+}
+
+/// The folder of the web build in parts (ztk#845): `ztk.wasm`, and
+/// `parts/` with the files that the page loads at their first use
+/// (tools/wasm-split.zig, tools/wasm-parts.txt). The page downloads less
+/// at its start. The split needs the relocations of the link, and Zig
+/// does not pass `--emit-relocs` to the linker of wasm, so this step runs
+/// the linker of Zig itself. The options of the link are those that Zig
+/// gives for `webWasm`.
+pub fn webSplit(b: *std.Build, web: Web, opts: WasmOptions) std.Build.LazyPath {
+    const m = webModule(web, opts);
+    const lib = b.addLibrary(.{ .name = "ztk-web", .linkage = .static, .root_module = m.root });
+    lib.bundle_compiler_rt = true;
+    if (web.lto) lib.lto = .full;
+    const link = b.addSystemCommand(&.{ b.graph.zig_exe, "wasm-ld", "--error-limit=0", "-O2", "--export-memory", "--stack-first", "--export-dynamic", "--no-entry", "-z", "stack-size=2097152", "--build-id=none", "--emit-relocs", "-o" });
+    const linked = link.addOutputFileArg("ztk.wasm");
+    link.addArtifactArg(m.raster);
+    // Nothing names the members of the archive, so the link takes all.
+    link.addArg("--whole-archive");
+    link.addArtifactArg(lib);
+    const split = b.addRunArtifact(wasmSplit(b, web.zb));
+    split.addFileArg(web.zb.path("tools/wasm-parts.txt"));
+    split.addArg("ztk_part_wait");
+    split.addFileArg(linked);
+    return split.addOutputDirectoryArg("web");
+}
+
+fn wasmSplit(b: *std.Build, zb: *std.Build) *std.Build.Step.Compile {
+    return b.addExecutable(.{ .name = "wasm-split", .root_module = wasmSplitModule(b, zb) });
+}
+
+fn wasmSplitModule(b: *std.Build, zb: *std.Build) *std.Build.Module {
+    const pack = b.createModule(.{ .root_source_file = zb.dependency("ztcl", .{}).path("tools/wasm/wasm-pack.zig"), .target = b.graph.host, .optimize = .safe });
+    return b.createModule(.{ .root_source_file = zb.path("tools/wasm-split.zig"), .target = b.graph.host, .optimize = .safe, .imports = &.{.{ .name = "wasm-pack", .module = pack }} });
 }
 
 /// `wasm` packed: the linker writes most numbers of the code in five
@@ -988,11 +1220,17 @@ pub fn installWeb(b: *std.Build, web: Web, wasm: *std.Build.Step.Compile, dir: [
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const filter = b.option([]const u8, "test-filter", "Run only the tests whose name has this text");
-    // `zig build test -Dtest-group=N` builds and runs one part of the
-    // tests, 1 to 5: one compile of all the tests needs more than 6 GB of
-    // address space, so CI and the release run the parts one by one.
+    const filter = b.option([]const []const u8, "test-filter", "Run only the tests whose name has this text; more than one -Dtest-filter runs the tests of each");
+    const test_stacks = b.option(bool, "test-stacks", "On macOS: name the lines when a test fails. The tests are 4 times slower with it") orelse false;
+    // `zig build test -Dtest-area=menu,entry` builds and runs only the
+    // tests of the areas of src/tests/areas.txt (ztk#2506).
+    const test_area = b.option([]const u8, "test-area", "Run only the unit tests of these areas of src/tests/areas.txt, separated by commas");
+    // `-Dtest-group=N` is one of 5 fixed lists of areas: one compile of all
+    // the tests needs more than 6 GB of address space, so CI and the
+    // release run the parts one by one.
     const test_group = b.option(u8, "test-group", "Run only the part N (1 to 5) of the unit tests") orelse 0;
+    const area_list = test_area orelse if (test_group > 0) groupAreas(b, test_group) else null;
+    const test_fast = b.option(bool, "test-fast", "Compile the unit tests with no LLVM and no Vulkan, on x86_64 Linux only (default: false)") orelse false;
     const full = fullConfig(target.result);
     const backends = b.option([]const u8, "backends", "The backends to build, separated by commas: wayland, direct, appkit, uikit, headless (default: wayland, direct, and headless on Linux, appkit and headless on macOS, uikit and headless on iOS, headless elsewhere)") orelse full.backends;
     const vulkan_on = b.option(bool, "vulkan", "Build the Vulkan renderer (default: true on Linux)") orelse full.vulkan;
@@ -1006,7 +1244,7 @@ pub fn build(b: *std.Build) void {
     const heif_on = b.option(bool, "heif", "Compile in libheif and libde265 (LGPL-3.0) for HEIC where the system has no decoder (default: false)") orelse false;
     // `-Dtcl-api`: the Tcl and Tk level of `zig build libztk` (ztk#883).
     const tcl_api = b.option([]const u8, "tcl-api", "The Tcl and Tk level of libztk: 9.1 (the default), 9.0, or 8.6") orelse "9.1";
-    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_group = test_group };
+    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_filters = filter orelse &.{} };
     const shaders: Shaders = .{
         .vert = shader(b, target, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),
         .frag = shader(b, target, "fragment", "src/render/shaders/quad.frag", "quad.frag.spv"),
@@ -1033,30 +1271,8 @@ pub fn build(b: *std.Build) void {
     // (ztk#305). It needs the NDK in ANDROID_NDK_HOME.
     const android_step = b.step("android", "Build lib/ztk/runtime/TARGET/libztk.so, the runtime of an Android app (-Dtarget=aarch64-linux-android or x86_64-linux-android, with ANDROID_NDK_HOME)");
     if (target.result.abi.isAndroid()) {
-        const lib = b.addLibrary(.{
-            .name = "ztk",
-            .linkage = .dynamic,
-            .use_llvm = true,
-            .use_lld = true,
-            .root_module = b.createModule(.{
-                .root_source_file = b.path("src/android_main.zig"),
-                .target = target,
-                .optimize = optimize,
-                // No debug info in a release: the DWARF of a build has the
-                // absolute paths of the sources on the host, so the bytes of the
-                // runtime and of each APK differed between hosts. A Debug build
-                // keeps it.
-                .strip = optimize != .debug,
-                .link_libc = true,
-                .imports = &.{
-                    .{ .name = "ztcl", .module = main_ztk.ztcl },
-                    .{ .name = "ztk", .module = ztk },
-                },
-            }),
-        });
-        androidLink(b, lib);
-        const triple = b.fmt("{s}-linux-android", .{@tagName(target.result.cpu.arch)});
-        android_step.dependOn(&b.addInstallArtifact(lib, .{ .dest_dir = .{ .override = .{ .custom = b.fmt("lib/ztk/runtime/{s}", .{triple}) } } }).step);
+        const android: Android = .{ .zb = b, .target = target, .optimize = optimize, .ztk = ztk, .ztcl = main_ztk.ztcl };
+        android_step.dependOn(installAndroid(b, android, androidRuntime(b, android, .{})));
     } else {
         android_step.dependOn(&b.addFail("zig build android needs -Dtarget=aarch64-linux-android or -Dtarget=x86_64-linux-android").step);
     }
@@ -1171,6 +1387,7 @@ pub fn build(b: *std.Build) void {
         pi_mod.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });
         pi_mod.addAnonymousImport("pixel_font", .{ .root_source_file = b.path("assets/fonts/PressStart2P-Regular.ttf") });
         pi_mod.addAnonymousImport("mono_variable", .{ .root_source_file = b.path("assets/fonts/JetBrainsMonoVariable.ttf") });
+        pi_mod.addAnonymousImport("symbols_font", .{ .root_source_file = b.path("assets/fonts/ztkSymbols-Regular.ttf") });
         pi_mod.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
         for (tk_font_files) |tf| pi_mod.addAnonymousImport(tf[0], .{ .root_source_file = b.path(b.pathJoin(&.{ "assets/fonts", tf[1] })) });
         pi_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(b) });
@@ -1211,6 +1428,13 @@ pub fn build(b: *std.Build) void {
         const wasm = webWasm(b, web, .{ .drop = drop.ztk });
         const wasm_step = b.step("wasm", "Build ztk for the browser into zig-out/web");
         const wasm_file = webPack(b, web, wasm);
+        // The web build in parts: a link of its own, so only the release
+        // and its tests build it.
+        const split_dir = webSplit(b, web, .{ .drop = drop.ztk });
+        const tool_step = b.step("wasm-split-tool", "Build bin/wasm-split, the tool of tests/wasm-split.sh");
+        tool_step.dependOn(&b.addInstallArtifact(wasmSplit(b, b), .{}).step);
+        const split_step = b.step("wasm-split", "Build ztk for the browser in parts into zig-out/web-split: ztk.wasm and parts/");
+        split_step.dependOn(&b.addInstallDirectory(.{ .source_dir = split_dir, .install_dir = .{ .custom = "web-split" }, .install_subdir = "" }).step);
         wasm_step.dependOn(&b.addInstallFileWithDir(wasm_file, .{ .custom = "web" }, "ztk.wasm").step);
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("web"), .install_dir = .{ .custom = "web" }, .install_subdir = "" }).step);
         for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMonoVariable.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
@@ -1259,6 +1483,7 @@ pub fn build(b: *std.Build) void {
         if (rt_only) |list| if (std.mem.indexOf(u8, b.fmt(",{s},", .{list}), ",web,") != null) {
             const dir: std.Build.InstallDir = .{ .custom = "lib/ztk/runtime/web" };
             runtimes.dependOn(&b.addInstallFileWithDir(wasm_file, dir, "ztk.wasm").step);
+            runtimes.dependOn(&b.addInstallDirectory(.{ .source_dir = split_dir, .install_dir = dir, .install_subdir = "split" }).step);
             for ([_][]const u8{ "ztk.js", "webgpu.js" }) |js| {
                 runtimes.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("web/{s}", .{js})), dir, js).step);
             }
@@ -1332,17 +1557,55 @@ pub fn build(b: *std.Build) void {
     }) });
     b.step("test-pointer", "Build the virtual pointer of the Wayland drag test").dependOn(&b.addInstallArtifact(test_pointer, .{}).step);
 
+    // The long run of the damaged pictures and fonts (tools/damaged.zig).
+    const damaged = b.addExecutable(.{ .name = "ztk-damaged", .use_llvm = main_ztk.use_llvm, .use_lld = main_ztk.use_lld, .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/damaged.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{.{ .name = "ztk", .module = main_ztk.ztk }},
+    }) });
+    const damaged_run = b.addRunArtifact(damaged);
+    damaged_run.addPassthruArgs();
+    b.step("damaged", "Read damaged pictures and fonts, one process for each file: zig build damaged -- --seeds 100").dependOn(&damaged_run.step);
+
+    // The unit tests. `-Dtest-area` and `-Dtest-group` select the files of
+    // the tests with the filters of the compiler, so the tests of the
+    // other files do not compile. `-Dtest-fast` has a ztk module of its
+    // own with no Vulkan: the program needs libc for Vulkan, and LLVM for
+    // libc.
+    const test_ztk = if (test_fast or (target.result.os.tag == .macos and !test_stacks)) addZtk(b, target, optimize, .{ .backends = backends, .vulkan = vulkan_on and !test_fast, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_filters = filter orelse &.{} }, shaders, false) else main_ztk;
+    // On macOS the allocator of the tests walks the call stack of each
+    // allocation with the DWARF data of the program, and that is most of the
+    // time: 12 minutes in place of 3. With no debug data it keeps no stack,
+    // so a test that fails names no line. `-Dtest-stacks` brings the lines.
+    // The module is one of its own, as the program keeps its debug data.
+    const no_stacks = target.result.os.tag == .macos and !test_stacks;
+    if (no_stacks) test_ztk.ztk.strip = true;
+    const filters: []const []const u8 = filter orelse if (area_list) |l| areaFilters(b, l) else &.{};
     const tests = b.addTest(.{
-        .use_llvm = main_ztk.use_llvm,
-        .use_lld = main_ztk.use_lld,
-        .root_module = ztk,
-        .filters = if (filter) |f| &.{f} else &.{},
+        .use_llvm = test_ztk.use_llvm,
+        .use_lld = test_ztk.use_lld,
+        .root_module = test_ztk.ztk,
+        .filters = filters,
     });
+    // The raster is a module of its own, in the area render: its tests run
+    // here too.
+    const raster_tests = b.addTest(.{ .name = "raster-test", .root_module = rasterModule(b, target, optimize), .filters = filters });
     const test_step = b.step("test", "Run the unit tests");
-    test_step.dependOn(&b.addRunArtifact(tests).step);
-    // The raster is a module of its own: its tests run here too.
-    const raster_tests = b.addTest(.{ .root_module = rasterModule(b, target, optimize), .filters = if (filter) |f| &.{f} else &.{} });
-    test_step.dependOn(&b.addRunArtifact(raster_tests).step);
+    // `zig build test-bin`: the same programs with no run, to check the
+    // compile of another target or to run one test in a debugger.
+    const test_bin = b.step("test-bin", "Build the unit tests into zig-out/test, with no run");
+    for ([_]*std.Build.Step.Compile{ tests, raster_tests }) |t| {
+        if (t == raster_tests and filter == null and area_list != null and !listHas(area_list.?, "render")) continue;
+        test_step.dependOn(&b.addRunArtifact(t).step);
+        test_bin.dependOn(&b.addInstallArtifact(t, .{ .dest_dir = .{ .override = .{ .custom = "test" } } }).step);
+    }
+    if (test_fast and test_ztk.use_llvm) {
+        const fail = b.addFail("-Dtest-fast compiles with no LLVM, for x86_64 Linux only: leave it out on this target");
+        tests.step.dependOn(&fail.step);
+        raster_tests.step.dependOn(&fail.step);
+    }
 }
 
 /// Links an Android library with LLVM and LLD, with its segments aligned

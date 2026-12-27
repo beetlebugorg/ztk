@@ -285,7 +285,20 @@ const ExtTexture = struct {
     view: c.VkImageView = null,
     set: c.VkDescriptorSet = null,
     ready: bool = false,
+    /// The `Texture.serial` of a texture of the program, whose memory
+    /// `mem` is, or 0. An image can have more than one such entry: the
+    /// textures that the program shows in turn. `current` is the one that
+    /// the image shows now.
+    serial: u64 = 0,
+    current: bool = true,
+    /// The next `record` takes the image over from the device of the program.
+    acquire: bool = false,
+    /// The `Vulkan.ext_shows` when it last showed.
+    used: u64 = 0,
 };
+
+/// The most textures of the program for one image that stay imported.
+const max_shared = 4;
 
 /// A part (x0, y0, x1, y1) of an external image at `offset` in the
 /// staging buffer of the external images.
@@ -420,8 +433,13 @@ pub fn devMinor(d: u64) u32 {
 
 /// The extensions of the dma-buf export. Each one is optional: without the
 /// three of `export_exts`, `canExport` is false.
-const export_instance_exts = [_][*:0]const u8{ "VK_KHR_get_physical_device_properties2", "VK_KHR_external_memory_capabilities" };
+/// The third one is only for the ids of the device (`deviceIds`): the
+/// validation layer of 1.3.275 wants it for them.
+const export_instance_exts = [_][*:0]const u8{ "VK_KHR_get_physical_device_properties2", "VK_KHR_external_memory_capabilities", "VK_KHR_external_fence_capabilities" };
 const export_exts = [_][*:0]const u8{ "VK_KHR_external_memory", "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf" };
+/// The first of `export_exts`: enough to import the memory of another
+/// device of the process (`external.Texture.Vulkan`).
+const share_exts = export_exts[0..2];
 const dedicated_exts = [_][*:0]const u8{ "VK_KHR_get_memory_requirements2", "VK_KHR_dedicated_allocation" };
 /// The extensions of an export with a modifier that is not linear: the
 /// extension and its dependencies in Vulkan 1.0.
@@ -536,6 +554,8 @@ pub const Vulkan = struct {
     image_mem: c.VkDeviceMemory = null,
     image_view: c.VkImageView = null,
     image_staging: Buffer = .{},
+    /// The rows of `image_image`: the image page grows (`ImagePage.grow`).
+    image_rows: u32 = atlas_size,
     image_generation: ?u32 = null,
     /// A texture for each external image of the atlas (`text/external.zig`),
     /// each with a descriptor set of its own: the set of the atlas with the
@@ -564,6 +584,10 @@ pub const Vulkan = struct {
     /// The device has the extensions of `export_exts`.
     export_on: bool = false,
     dedicated_on: bool = false,
+    /// The device has the extensions of `share_exts`.
+    share_on: bool = false,
+    /// Counts the pictures of textures of the program (`ExtTexture.used`).
+    ext_shows: u64 = 0,
     /// The device has the extensions of `modifier_exts`, with `export_exts` and `dedicated_exts`.
     modifier_on: bool = false,
     /// The device has VK_KHR_swapchain (`Options.swapchain`).
@@ -888,9 +912,10 @@ pub const Vulkan = struct {
             n_ext += 1;
             v.swapchain_on = true;
         }
-        if (v.ifn.vkEnumerateDeviceExtensionProperties != null and v.hasDeviceExts(&export_exts)) {
-            v.export_on = true;
-            for (export_exts) |e| {
+        if (v.ifn.vkEnumerateDeviceExtensionProperties != null and v.hasDeviceExts(share_exts)) {
+            v.share_on = true;
+            v.export_on = v.hasDeviceExts(&export_exts);
+            for (if (v.export_on) &export_exts else share_exts) |e| {
                 exts[n_ext] = e;
                 n_ext += 1;
             }
@@ -900,7 +925,7 @@ pub const Vulkan = struct {
                     exts[n_ext] = e;
                     n_ext += 1;
                 }
-                if (v.hasDeviceExts(&modifier_exts) and v.ifn.vkGetPhysicalDeviceFormatProperties2KHR != null) {
+                if (v.export_on and v.hasDeviceExts(&modifier_exts) and v.ifn.vkGetPhysicalDeviceFormatProperties2KHR != null) {
                     v.modifier_on = true;
                     for (modifier_exts) |e| {
                         exts[n_ext] = e;
@@ -1613,18 +1638,58 @@ pub const Vulkan = struct {
         try check(v.dfn.vkBeginCommandBuffer.?(v.cmd, &bi));
     }
 
+    /// Makes the image of the image page follow its rows. Call it before
+    /// the command buffer begins. It waits for the device, as an image of
+    /// a frame before cannot go away under it; the page grows at most two
+    /// times.
+    fn growImagePage(v: *Vulkan, rows: u32) !void {
+        if (rows <= v.image_rows) return;
+        _ = v.dfn.vkDeviceWaitIdle.?(v.device);
+        var image: c.VkImage = null;
+        var mem: c.VkDeviceMemory = null;
+        try v.createImage(atlas_size, rows, c.VK_FORMAT_R8G8B8A8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, &image, &mem);
+        errdefer {
+            v.dfn.vkDestroyImage.?(v.device, image, null);
+            v.dfn.vkFreeMemory.?(v.device, mem, null);
+        }
+        const view = try v.createView(image, c.VK_FORMAT_R8G8B8A8_UNORM);
+        errdefer v.dfn.vkDestroyImageView.?(v.device, view, null);
+        var staging: Buffer = .{};
+        try v.createBuffer(&staging, @as(u64, atlas_size) * rows * 4, c.VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+        v.destroyBuffer(&v.image_staging);
+        v.dfn.vkDestroyImageView.?(v.device, v.image_view, null);
+        v.dfn.vkDestroyImage.?(v.device, v.image_image, null);
+        v.dfn.vkFreeMemory.?(v.device, v.image_mem, null);
+        v.image_image = image;
+        v.image_mem = mem;
+        v.image_view = view;
+        v.image_staging = staging;
+        v.image_rows = rows;
+        v.image_generation = null;
+        const info: c.VkDescriptorImageInfo = .{ .sampler = null, .imageView = view, .imageLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        var wr = zero(c.VkWriteDescriptorSet, c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET);
+        wr.dstSet = v.desc_set;
+        wr.dstBinding = 1;
+        wr.descriptorCount = 1;
+        wr.descriptorType = c.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+        wr.pImageInfo = &info;
+        v.dfn.vkUpdateDescriptorSets.?(v.device, 1, &wr, 0, null);
+    }
+
     /// Uploads the pages of the atlas when their generation changed since
     /// the last upload: the coverage page and the RGBA image page.
     fn syncAtlas(v: *Vulkan, atlas: *const Atlas) void {
-        v.syncPage(v.atlas_image, &v.atlas_staging, &v.atlas_generation, atlas.generation, atlas.page());
-        v.syncPage(v.image_image, &v.image_staging, &v.image_generation, atlas.images.generation, atlas.imagePage());
+        v.syncPage(v.atlas_image, &v.atlas_staging, &v.atlas_generation, atlas.generation, atlas.page(), atlas_size);
+        const page = atlas.imagePage();
+        const rows = @min(atlas.images.rowCount(), v.image_rows);
+        v.syncPage(v.image_image, &v.image_staging, &v.image_generation, atlas.images.generation, page[0 .. @as(usize, rows) * atlas_size * 4], rows);
         v.recordExtUploads();
     }
 
     // ---- External images ----
 
     fn extOf(v: *const Vulkan, id: u32) ?*const ExtTexture {
-        for (v.exts.items) |*e| if (e.id == id) return e;
+        for (v.exts.items) |*e| if (e.id == id and e.current) return e;
         return null;
     }
 
@@ -1648,7 +1713,7 @@ pub const Vulkan = struct {
         while (k < v.exts.items.len) {
             const e = v.exts.items[k];
             const live = for (ext.images.items) |im| {
-                if (im.id == e.id and im.w == e.w and im.h == e.h) break true;
+                if (im.id == e.id and im.w == e.w and im.h == e.h and (im.tex != null) == (e.serial != 0)) break true;
             } else false;
             if (live) {
                 k += 1;
@@ -1661,6 +1726,15 @@ pub const Vulkan = struct {
         // The parts to copy, and the bytes of the staging buffer they need.
         var need: u64 = 0;
         for (ext.images.items, 0..) |im, i| {
+            if (im.tex) |tex| {
+                // A renderer that starts anew has no image for a texture that
+                // did not change.
+                if (ext.takeDirty(i) != null or (v.extOf(im.id) == null and !tex.refused.load(.monotonic))) v.showShared(im.id, tex) catch |err| {
+                    setReason("{s}: no import of a texture of the program ({s})", .{ v.deviceName(), @errorName(err) });
+                    tex.refused.store(true, .release);
+                };
+                continue;
+            }
             const part: ?[4]u32 = if (v.extOf(im.id) == null) blk: {
                 if (v.exts.items.len >= max_exts) continue;
                 v.createExt(im) catch continue;
@@ -1698,12 +1772,205 @@ pub const Vulkan = struct {
         }
     }
 
+    /// Makes the texture TEX of the program the one that image `id` shows.
+    /// The first time it imports the memory of the texture.
+    fn showShared(v: *Vulkan, id: u32, tex: *const external.Texture) !void {
+        var found = false;
+        var count: usize = 0;
+        var oldest: usize = 0;
+        for (v.exts.items, 0..) |*e, i| if (e.id == id) {
+            if (count == 0 or e.used < v.exts.items[oldest].used) oldest = i;
+            count += 1;
+            e.current = e.serial == tex.serial;
+            found = found or e.current;
+        };
+        if (!found) {
+            // The last draw waited for its fence, so the GPU reads none of them.
+            if (count >= max_shared) {
+                v.destroyExt(&v.exts.items[oldest]);
+                _ = v.exts.swapRemove(oldest);
+            }
+            if (v.exts.items.len >= max_exts) return error.TooManyImages;
+            try v.importExt(id, tex);
+        }
+        v.ext_shows += 1;
+        for (v.exts.items) |*e| if (e.id == id and e.current) {
+            e.used = v.ext_shows;
+            e.acquire = true;
+        };
+    }
+
+    /// The `deviceUUID` and the `driverUUID` of the device, or null.
+    pub fn deviceIds(v: *const Vulkan) ?[2][16]u8 {
+        const get = v.ifn.vkGetPhysicalDeviceProperties2KHR orelse return null;
+        var ids = zero(c.VkPhysicalDeviceIDProperties, c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES);
+        var p2 = zero(c.VkPhysicalDeviceProperties2, c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2);
+        p2.pNext = &ids;
+        get(v.phys, &p2);
+        return .{ ids.deviceUUID, ids.driverUUID };
+    }
+
+    /// An image on the memory of TEX, with its view and its set.
+    fn importExt(v: *Vulkan, id: u32, tex: *const external.Texture) !void {
+        const h = switch (tex.handle) {
+            .vulkan => |h| h,
+            else => return error.OtherApi,
+        };
+        if (comptime builtin.os.tag != .linux) return error.NoImport;
+        if (!v.share_on or (h.dedicated and !v.dedicated_on)) return error.NoImport;
+        // The memory has a layout that only this GPU with this driver reads.
+        const ids = v.deviceIds() orelse return error.NoImport;
+        if (!std.mem.eql(u8, &ids[0], &h.device) or !std.mem.eql(u8, &ids[1], &h.driver)) return error.OtherDevice;
+
+        var e: ExtTexture = .{ .id = id, .w = tex.w, .h = tex.h, .serial = tex.serial };
+        errdefer v.destroyExt(&e);
+        try v.createSharedImage(tex.w, tex.h, &e.image);
+        var req: c.VkMemoryRequirements = undefined;
+        v.dfn.vkGetImageMemoryRequirements.?(v.device, e.image, &req);
+        if (req.size > h.size or h.memory_type >= 32 or req.memoryTypeBits & (@as(u32, 1) << @intCast(h.memory_type)) == 0) return error.OtherLayout;
+        // An import that succeeds has the handle, so it gets a copy.
+        const fd = std.os.linux.dup(h.fd);
+        if (std.os.linux.errno(fd) != .SUCCESS) return error.NoHandle;
+        var dedicated = zero(c.VkMemoryDedicatedAllocateInfo, c.VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO);
+        dedicated.image = e.image;
+        var import = zero(c.VkImportMemoryFdInfoKHR, c.VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR);
+        import.handleType = c.VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+        import.fd = @intCast(fd);
+        if (h.dedicated) import.pNext = &dedicated;
+        var ai = zero(c.VkMemoryAllocateInfo, c.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO);
+        ai.pNext = &import;
+        ai.allocationSize = h.size;
+        ai.memoryTypeIndex = h.memory_type;
+        check(v.dfn.vkAllocateMemory.?(v.device, &ai, null, &e.mem)) catch |err| {
+            _ = std.os.linux.close(@intCast(fd));
+            return err;
+        };
+        try check(v.dfn.vkBindImageMemory.?(v.device, e.image, e.mem, 0));
+        try v.finishExt(&e);
+    }
+
+    /// The image of `external.Texture.Vulkan`. Both devices must make it
+    /// with the same values, or the memory has another layout.
+    fn createSharedImage(v: *Vulkan, w: u32, h: u32, image: *c.VkImage) !void {
+        var info = zero(c.VkExternalMemoryImageCreateInfo, c.VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO);
+        info.handleTypes = c.VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+        var ii = zero(c.VkImageCreateInfo, c.VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO);
+        ii.pNext = &info;
+        ii.imageType = c.VK_IMAGE_TYPE_2D;
+        ii.format = c.VK_FORMAT_R8G8B8A8_UNORM;
+        ii.extent = .{ .width = w, .height = h, .depth = 1 };
+        ii.mipLevels = 1;
+        ii.arrayLayers = 1;
+        ii.samples = c.VK_SAMPLE_COUNT_1_BIT;
+        ii.tiling = c.VK_IMAGE_TILING_OPTIMAL;
+        ii.usage = c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        ii.sharingMode = c.VK_SHARING_MODE_EXCLUSIVE;
+        ii.initialLayout = c.VK_IMAGE_LAYOUT_UNDEFINED;
+        try check(v.dfn.vkCreateImage.?(v.device, &ii, null, image));
+    }
+
+    /// The memory and the image of a texture that the tests share between
+    /// two devices, as a program with a renderer of its own makes it.
+    pub const TestShared = struct {
+        image: c.VkImage = null,
+        mem: c.VkDeviceMemory = null,
+        view: c.VkImageView = null,
+        framebuffer: c.VkFramebuffer = null,
+        w: u32,
+        h: u32,
+        handle: external.Texture.Vulkan,
+    };
+
+    pub fn createTestShared(v: *Vulkan, w: u32, h: u32) !TestShared {
+        if (!v.share_on or v.dfn.vkGetMemoryFdKHR == null) return error.NoExport;
+        const ids = v.deviceIds() orelse return error.NoExport;
+        var s: TestShared = .{ .w = w, .h = h, .handle = .{ .fd = -1, .size = 0, .memory_type = 0, .dedicated = v.dedicated_on, .device = ids[0], .driver = ids[1] } };
+        errdefer v.destroyTestShared(&s);
+        try v.createSharedImage(w, h, &s.image);
+        var req: c.VkMemoryRequirements = undefined;
+        v.dfn.vkGetImageMemoryRequirements.?(v.device, s.image, &req);
+        var dedicated = zero(c.VkMemoryDedicatedAllocateInfo, c.VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO);
+        dedicated.image = s.image;
+        var info = zero(c.VkExportMemoryAllocateInfo, c.VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO);
+        info.handleTypes = c.VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+        if (v.dedicated_on) info.pNext = &dedicated;
+        var ai = zero(c.VkMemoryAllocateInfo, c.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO);
+        ai.pNext = &info;
+        ai.allocationSize = req.size;
+        ai.memoryTypeIndex = try v.memoryType(req.memoryTypeBits, c.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        try check(v.dfn.vkAllocateMemory.?(v.device, &ai, null, &s.mem));
+        try check(v.dfn.vkBindImageMemory.?(v.device, s.image, s.mem, 0));
+        s.handle.size = ai.allocationSize;
+        s.handle.memory_type = ai.memoryTypeIndex;
+        var gi = zero(c.VkMemoryGetFdInfoKHR, c.VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR);
+        gi.memory = s.mem;
+        gi.handleType = c.VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+        try check(v.dfn.vkGetMemoryFdKHR.?(v.device, &gi, &s.handle.fd));
+        s.view = try v.createView(s.image, c.VK_FORMAT_R8G8B8A8_UNORM);
+        var fi = zero(c.VkFramebufferCreateInfo, c.VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO);
+        fi.renderPass = v.render_pass;
+        fi.attachmentCount = 1;
+        fi.pAttachments = &s.view;
+        fi.width = w;
+        fi.height = h;
+        fi.layers = 1;
+        try check(v.dfn.vkCreateFramebuffer.?(v.device, &fi, null, &s.framebuffer));
+        return s;
+    }
+
+    pub fn destroyTestShared(v: *Vulkan, s: *TestShared) void {
+        if (s.handle.fd >= 0) _ = std.os.linux.close(s.handle.fd);
+        if (s.framebuffer != null) v.dfn.vkDestroyFramebuffer.?(v.device, s.framebuffer, null);
+        if (s.view != null) v.dfn.vkDestroyImageView.?(v.device, s.view, null);
+        if (s.image != null) v.dfn.vkDestroyImage.?(v.device, s.image, null);
+        if (s.mem != null) v.dfn.vkFreeMemory.?(v.device, s.mem, null);
+        s.* = .{ .w = s.w, .h = s.h, .handle = s.handle };
+        s.handle.fd = -1;
+    }
+
+    /// Draws SCENE into S, waits, and gives the image to the other device.
+    pub fn drawTestShared(v: *Vulkan, s: *TestShared, scene: *const Scene, atlas: *const Atlas) !void {
+        try v.record(scene, atlas, v.render_pass, s.framebuffer, .{ .width = s.w, .height = s.h }, 0);
+        try v.submitAndWait();
+        try v.begin();
+        v.barrier(s.image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0, c.VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, c.VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+        v.moveOwner(s.image, v.queue_family, queue_family_external);
+        try v.submitAndWait();
+    }
+
+    /// VK_QUEUE_FAMILY_EXTERNAL: a queue of another device.
+    const queue_family_external: u32 = std.math.maxInt(u32) - 1;
+
+    /// Records one half of the move of IMAGE between a queue of another
+    /// device and the queue of this one. The other device records the
+    /// other half. The layout stays SHADER_READ_ONLY_OPTIMAL.
+    fn moveOwner(v: *Vulkan, image: c.VkImage, from: u32, to: u32) void {
+        var b = zero(c.VkImageMemoryBarrier, c.VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER);
+        const in = from == queue_family_external;
+        b.srcAccessMask = if (in) 0 else c.VK_ACCESS_MEMORY_WRITE_BIT;
+        b.dstAccessMask = if (in) c.VK_ACCESS_SHADER_READ_BIT else 0;
+        b.oldLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        b.newLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        b.srcQueueFamilyIndex = from;
+        b.dstQueueFamilyIndex = to;
+        b.image = image;
+        b.subresourceRange = .{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1 };
+        const src: c.VkPipelineStageFlags = if (in) c.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT else c.VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+        const dst: c.VkPipelineStageFlags = if (in) c.VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT else c.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+        v.dfn.vkCmdPipelineBarrier.?(v.cmd, src, dst, 0, 0, null, 0, null, 1, &b);
+    }
+
     /// A texture of `im`, its view, and its descriptor set. Its layout
     /// becomes defined with its first upload, which `syncExternals` adds.
     fn createExt(v: *Vulkan, im: external.Image) !void {
         var e: ExtTexture = .{ .id = im.id, .w = im.w, .h = im.h };
         errdefer v.destroyExt(&e);
         try v.createImage(im.w, im.h, c.VK_FORMAT_R8G8B8A8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, &e.image, &e.mem);
+        try v.finishExt(&e);
+    }
+
+    /// Makes the view and the set of the image of E, and adds E to the list.
+    fn finishExt(v: *Vulkan, e: *ExtTexture) !void {
         e.view = try v.createView(e.image, c.VK_FORMAT_R8G8B8A8_UNORM);
         var dai = zero(c.VkDescriptorSetAllocateInfo, c.VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO);
         dai.descriptorPool = v.ext_pool;
@@ -1724,11 +1991,17 @@ pub const Vulkan = struct {
             wr.pImageInfo = &infos[k];
         }
         v.dfn.vkUpdateDescriptorSets.?(v.device, 2, &writes, 0, null);
-        try v.exts.append(v.gpa, e);
+        try v.exts.append(v.gpa, e.*);
     }
 
-    /// Records the copies of `syncExternals`, each with its barriers.
+    /// Records the copies of `syncExternals`, each with its barriers, and
+    /// takes over the textures of the program that have a new picture.
     fn recordExtUploads(v: *Vulkan) void {
+        for (v.exts.items) |*e| if (e.acquire) {
+            v.moveOwner(e.image, queue_family_external, v.queue_family);
+            e.acquire = false;
+            e.ready = true;
+        };
         for (v.ext_uploads.items) |u| {
             const e = for (v.exts.items) |*x| {
                 if (x.id == u.id) break x;
@@ -1766,7 +2039,7 @@ pub const Vulkan = struct {
         }
     }
 
-    fn syncPage(v: *Vulkan, image: c.VkImage, staging: *Buffer, seen: *?u32, generation: u32, page: []const u8) void {
+    fn syncPage(v: *Vulkan, image: c.VkImage, staging: *Buffer, seen: *?u32, generation: u32, page: []const u8, rows: u32) void {
         if (seen.*) |g| if (g == generation) return;
         if (page.len == 0) {
             // No page yet: give the image a defined layout so that the shader can read it.
@@ -1779,7 +2052,7 @@ pub const Vulkan = struct {
         v.barrier(image, if (first) c.VK_IMAGE_LAYOUT_UNDEFINED else c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, c.VK_ACCESS_TRANSFER_WRITE_BIT, c.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT | c.VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT);
         var region = std.mem.zeroes(c.VkBufferImageCopy);
         region.imageSubresource = .{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1 };
-        region.imageExtent = .{ .width = atlas_size, .height = atlas_size, .depth = 1 };
+        region.imageExtent = .{ .width = atlas_size, .height = rows, .depth = 1 };
         v.dfn.vkCmdCopyBufferToImage.?(v.cmd, staging.buf, image, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
         v.barrier(image, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, c.VK_ACCESS_TRANSFER_WRITE_BIT, c.VK_ACCESS_SHADER_READ_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT, c.VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         seen.* = generation;
@@ -2024,6 +2297,9 @@ pub const Vulkan = struct {
         const r1 = host.nowUs();
         v.stats.upload_us = r1 - r0;
         v.stats.quad_bytes = need;
+        // With no memory for it, the draw goes on with the rows that the
+        // image has, as with Metal and D3D12 (`syncAtlas`).
+        v.growImagePage(atlas.images.rowCount()) catch {};
         v.copyExtBuffers();
         try v.begin();
         if (v.query_pool != null) {

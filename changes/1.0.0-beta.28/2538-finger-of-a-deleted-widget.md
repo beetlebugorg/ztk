@@ -1,0 +1,1 @@
+- **A finger is up again after the widget under it was destroyed** (#2538). `ztk::game pointers` kept it as held until the program ended, and an action of the finger stayed on. The widget above the destroyed one now gets the rest of the finger, with its `<<TouchEnded>>`.

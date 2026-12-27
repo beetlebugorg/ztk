@@ -383,7 +383,7 @@ test "d3d12: the demo scene equals the CPU renderer" {
     defer h.deinit();
     try h.loadFile("examples/demo.tcl");
     try h.update();
-    try compare(v, "demo-start", h.app.lastScene(), &h.app.atlas);
+    try compare(v, "demo-start", h.app.lastScene(), h.app.atlas);
 }
 
 test "d3d12-speed: 10,000 quads" {
@@ -498,7 +498,7 @@ test "d3d12: the scene of the label-photo golden equals the CPU renderer" {
     _ = try h.eval("wm geometry . 60x40");
     _ = try h.eval("image create photo dot -width 4 -height 2; dot put {{#ff0000 #00ff00 #0000ff #ffffff} {#000000 #000000 #000000 #000000}}; ttk::label .l -image dot -padding 0; place .l -x 10 -y 10");
     try h.update();
-    try compare(v, "label-photo", h.app.lastScene(), &h.app.atlas);
+    try compare(v, "label-photo", h.app.lastScene(), h.app.atlas);
 }
 
 // ztk#1356: on some machines a draw after a pause waits about 0.5 s. This
@@ -581,7 +581,7 @@ test "d3d12: hidden quads left out and split boxes draw as the main pipeline" {
         // The cheap pipelines call the functions of the main one; the
         // compiler of the shaders may still fuse the arithmetic in another way.
         const w = worstOf(slow.pixels, fast.pixels);
-        tst.noteIf(w > 0, "d3d12 shortcuts, variant {d}: worst difference {d}", .{ variant, w });
+        tst.noteIf(w > 1, "d3d12 shortcuts, variant {d}: worst difference {d}", .{ variant, w });
         try t.expect(w <= 1);
     }
 }
@@ -628,6 +628,27 @@ test "d3d12: a draw of the damage alone gives the bytes of a full draw" {
     }
 }
 
+test "d3d12: the image page grows, and its new rows draw as with the CPU renderer (#2573)" {
+    const v = open(.{}) orelse return;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // A draw with the page of 1024 rows first, so that the page of the
+    // renderer grows between two draws.
+    {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildMeshPaint(t.allocator, &s, &atlas, false);
+        try compareWith(v, "mesh-paint", &s, &atlas, .{ .per_mille = 50, .big_per_mille = 1 });
+        try t.expectEqual(@as(u32, 1024), atlas.images.rowCount());
+    }
+    var s: Scene = .{};
+    defer s.deinit(t.allocator);
+    try scene_tests.buildGrownImages(t.allocator, &s, &atlas);
+    try t.expectEqual(@as(u32, 4096), atlas.images.rowCount());
+    try compare(v, "image-page-grown", &s, &atlas);
+}
+
 test "d3d12: meshes with a ramp or a tile paint are near the CPU renderer" {
     const v = open(.{}) orelse return;
     defer v.deinit();
@@ -653,7 +674,7 @@ fn extTexel(x: usize, y: usize) [4]u8 {
 fn moveExt(ui: *atlas_mod.Atlas, rs: *atlas_mod.Atlas, seen: *u32) !void {
     var patches: std.ArrayListUnmanaged(scene_mod.AtlasPatch) = .empty;
     defer {
-        for (patches.items) |p| t.allocator.free(p.bytes);
+        for (patches.items) |p| p.deinit(t.allocator);
         patches.deinit(t.allocator);
     }
     try ui.takePatchesFor(t.allocator, &patches, seen);

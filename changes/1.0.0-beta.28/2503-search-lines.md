@@ -1,0 +1,1 @@
+- **`text` `search -regexp` over lines** (ztk#2503): a pattern such as `(?s)a.*b` stops in the first line that has a match, as in Tk. It gave the longest match over all lines.

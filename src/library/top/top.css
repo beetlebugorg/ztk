@@ -144,7 +144,8 @@ Label.logo { background-color: var(--accent); color: var(--accent-fg); font-fami
 Label.app-title { font-size: 13px; font-weight: bold; }
 Button { font-family: Inter; font-size: 12px; background-color: var(--card); border-color: var(--border-strong); padding: 4px 10px; }
 Button:hover { background-color: var(--hover); border-color: var(--accent); }
-Button:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+Button { outline: 2px solid transparent; outline-offset: 1px; }
+Button:focus-visible { outline-color: var(--focus-ring); }
 Button.search { color: var(--muted); padding: 5px 12px; border-radius: 999px; min-width: 280px; text-align: left; }
 Button.icon { padding: 4px 8px; min-width: 28px; }
 Button.primary { color: var(--accent-fg); background-color: var(--accent); border-color: var(--accent); }
@@ -208,8 +209,9 @@ Frame.cards { display: flex; gap: 12px; flex-shrink: 0; }
 Frame.cards > Frame.card { flex: 1 1 0; }
 
 /* A list: a header row and rows. A focused list has a ring. */
-Frame.list { display: flex; flex-direction: column; background-color: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px; flex-shrink: 0; }
-Frame.list:focus { border-color: var(--focus-ring); outline: 2px solid var(--focus-ring); outline-offset: 0px; }
+Frame.list { display: flex; flex-direction: column; background-color: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px; flex-shrink: 0; outline: 2px solid transparent; outline-offset: 0px; }
+Frame.list:focus { border-color: var(--focus-ring); }
+Frame.list:focus-visible { outline-color: var(--focus-ring); }
 Frame.list.grow { flex: 1 1 auto; min-height: 116px; }
 Frame.list > Frame, Frame.list > Label { flex-shrink: 0; }
 Frame.thead { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-width: 0 0 1px 0; border-color: var(--border); }

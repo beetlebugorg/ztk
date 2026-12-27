@@ -1,0 +1,1 @@
+- **`text` drag after a double click** (ztk#2503): when the text got shorter during the press, such as by a key, the drag crashed. It selects from the word that is left, as in Tk.

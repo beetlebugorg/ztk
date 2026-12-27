@@ -9,9 +9,12 @@
 //! coords, move, moveto, scale, rotate, transform, path reverse, and the
 //! text subcommands on an item with no text), `config` (itemconfigure
 //! with a value, addtag, dtag, and the text subcommands on a text item),
-//! and `order` (raise, lower). `layer` and `group` come with those
-//! subcommands. A change of a paint (`CANVAS paint configure`) names no
-//! item.
+//! `order` (raise, lower), and `layer` (`layer set`, and `layer delete`
+//! with `-into`). `move` and `moveto` of a text along a path give
+//! `config`, as only `-alongoffset` changes; `coords` when the text has
+//! no base line and its point moves; and no record when the text moves
+//! with its base line and keeps both. A change of a paint
+//! (`CANVAS paint configure`) names no item.
 // Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 
@@ -22,6 +25,8 @@ const Value = ztcl.Value;
 const Widget = @import("../widget.zig").Widget;
 const canvas = @import("canvas.zig");
 const history = @import("history.zig");
+const along = @import("along.zig");
+const layers = @import("layers.zig");
 const ItemT = canvas.ItemT;
 const search = @import("search.zig");
 
@@ -121,7 +126,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
 
 /// The items that the subcommand of ARGV changes and the kind of the
 /// change, found before it runs: a delete takes its items away.
-const Plan = struct { items: []*ItemT, kind: Kind, text: bool = false };
+const Plan = struct { items: []*ItemT, kind: Kind, text: bool = false, move: bool = false };
 
 fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
     const sub = try it.str(argv[1]);
@@ -139,7 +144,12 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
         }
     }.f;
     if (eql(u8, sub, "coords")) return if (args.len >= 2) try one(w, it, args[0], .coords) else null;
-    if (eql(u8, sub, "move") or eql(u8, sub, "moveto") or eql(u8, sub, "scale") or eql(u8, sub, "rotate")) return try one(w, it, args[0], .coords);
+    if (eql(u8, sub, "move") or eql(u8, sub, "moveto")) {
+        var p = try one(w, it, args[0], .coords);
+        p.move = true;
+        return p;
+    }
+    if (eql(u8, sub, "scale") or eql(u8, sub, "rotate")) return try one(w, it, args[0], .coords);
     if (eql(u8, sub, "itemconfigure")) return if (args.len >= 3) try one(w, it, args[0], .config) else null;
     if (eql(u8, sub, "dtag")) return try one(w, it, args[0], .config);
     if (eql(u8, sub, "addtag")) return if (args.len >= 2) .{ .items = try search.findItems(w, it, args[1..], "addtag"), .kind = .config } else null;
@@ -155,11 +165,44 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
         const sets = args.len == 2 and !eql(u8, op, "canvas") or eql(u8, op, "translate") or eql(u8, op, "rotate") or eql(u8, op, "scale") or eql(u8, op, "skew");
         return if (sets) try one(w, it, args[0], .coords) else null;
     }
+    if (eql(u8, sub, "layer")) {
+        const gone = args.len == 2 and eql(u8, try it.str(args[0]), "delete");
+        return .{ .items = try layers.itemsOf(w, it, args), .kind = if (gone) .delete else .layer };
+    }
     if (eql(u8, sub, "path")) {
-        if (args.len < 2 or !eql(u8, try it.str(args[0]), "reverse")) return null;
-        return try one(w, it, args[1], .coords);
+        if (args.len < 2) return null;
+        const op = try it.str(args[0]);
+        if (eql(u8, op, "reverse")) return try one(w, it, args[1], .coords);
+        // A boolean deletes the items that have a path. `around` records
+        // the new item. The top item is first, so an undo, which goes
+        // from the last record to the first, puts the bottom item back
+        // before the item above it.
+        if (!isBoolean(op) or args.len > 2 and eql(u8, try it.str(args[2]), "-keep")) return null;
+        const all = try @import("pathcmd.zig").operandsOf(w, it, args[1]);
+        std.mem.reverse(*ItemT, all);
+        return .{ .items = all, .kind = .delete };
     }
     return null;
+}
+
+/// The point and the `-alongoffset` of a text.
+fn pointOf(item: *const ItemT) [3]f64 {
+    const c = item.coords();
+    return .{ if (c.len > 0) c[0] else 0, if (c.len > 1) c[1] else 0, item.style.attr.along_offset };
+}
+
+/// True for a subcommand of `path` that makes one item of others.
+fn isBoolean(op: []const u8) bool {
+    return std.meta.stringToEnum(@import("../draw/boolean.zig").Op, op) != null;
+}
+
+/// True for a subcommand other than `create` and `bulk` that makes items.
+fn makes(it: *ztcl.Interp, sub: []const u8, arg: Value) ztcl.Error!bool {
+    const eql = std.mem.eql;
+    if (eql(u8, sub, "svg")) return eql(u8, try it.str(arg), "import");
+    if (!eql(u8, sub, "path")) return false;
+    const op = try it.str(arg);
+    return eql(u8, op, "fromtext") or eql(u8, op, "outline");
 }
 
 /// Runs INNER, the subcommands of a canvas, and records what it changed.
@@ -212,6 +255,25 @@ pub fn around(
         }
         return r;
     }
+    if (argv.len > 2 and try makes(it, sub, argv[2])) {
+        // The command makes its items, and an import their layers, with
+        // commands of its own: only their result is a change.
+        const from = d.next_id;
+        if (hist) try history.beforeOrder(w, true);
+        d.quiet = true;
+        const r = inner(w, it, argv);
+        if (!w.alive()) return r;
+        d.quiet = false;
+        // An import that fails keeps the items before the error.
+        if (hist) history.afterLayers(w);
+        for (from..d.next_id) |id| {
+            const item = d.store.get(@intCast(id)) orelse continue;
+            if (item.deleted) continue;
+            record(w, @intCast(id), .create);
+            if (hist) try history.after(w, it, @intCast(id), true);
+        }
+        return r;
+    }
     const p = try plan(w, it, argv);
     // The ids before the run: a deleted item can go back to a free list.
     const ids: []u32 = if (p) |pl| try it.alloc().alloc(u32, pl.items.len) else &.{};
@@ -223,9 +285,35 @@ pub fn around(
             k.* = if (pl.text and item.type == .text) .config else pl.kind;
         }
     }
+    // The points of the texts along a path before a move.
+    var points: std.AutoHashMapUnmanaged(u32, [3]f64) = .empty;
+    if (p) |pl| if (pl.move and d.changes.on) for (pl.items) |item| {
+        if (along.on(item)) try points.put(it.alloc(), item.id, pointOf(item));
+    };
+    const boolean = std.mem.eql(u8, sub, "path") and argv.len >= 4 and isBoolean(try it.str(argv[2]));
+    const tabs = hist and std.mem.eql(u8, sub, "layer") and try layers.changes(it, argv[2..]);
+    if (tabs) {
+        try history.beforeOrder(w, true);
+    } else if (hist and ids.len > 0) switch (kinds[0]) {
+        .delete, .order => try history.beforeOrder(w, false),
+        else => {},
+    };
+    errdefer if (tabs and w.alive()) history.afterLayers(w);
     const r = try recorded(w, it, argv, if (hist) ids else &.{}, inner);
     if (!w.alive()) return r;
-    for (ids, kinds) |id, k| record(w, id, k);
+    if (tabs) history.afterLayers(w);
+    if (boolean) if (r) |v| if ((try it.str(v)).len > 0) {
+        const id: u32 = @intCast(try it.int(v));
+        record(w, id, .create);
+        if (hist) try history.after(w, it, id, true);
+    };
+    for (ids, kinds) |id, k| {
+        if (points.get(id)) |old| {
+            const new = pointOf(d.store.get(id) orelse continue);
+            if (new[2] != old[2]) record(w, id, .config);
+            if (new[0] != old[0] or new[1] != old[1]) record(w, id, .coords);
+        } else record(w, id, k);
+    }
     if (hist) for (ids) |id| try history.after(w, it, id, false);
     return r;
 }

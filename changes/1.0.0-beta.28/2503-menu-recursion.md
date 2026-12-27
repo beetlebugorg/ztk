@@ -1,0 +1,1 @@
+- **`menu` cascades at 9.1** (ztk#2503): `add`, `insert`, and `entryconfigure` give an error for a `-menu` that leads back to the same menu, directly or through other menus: `cannot add recursive cascade menu` of `wish` 9.1.

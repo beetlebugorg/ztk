@@ -399,6 +399,8 @@ test "frame: -visual chooses the TrueColor or the DirectColor visual of the scre
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // The values of X11: on Windows Tk differs.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try t.expectEqualStrings("{truecolor 24} {directcolor 24} {truecolor 32}", try h.eval("winfo visualsavailable ."));
     try t.expectEqualStrings("{truecolor 24 0x21} {directcolor 24 0x22} {truecolor 32 0x23}", try h.eval("winfo visualsavailable . includeids"));
     _ = try h.eval("toplevel .a -visual {truecolor 32}; frame .a.f; toplevel .a2 -visual 0x23");
@@ -456,6 +458,36 @@ test "label: the spaces at the end of a line count when the line fits its wrap l
         const want = try std.fmt.allocPrint(t.allocator, "update; expr {{[winfo reqwidth .l] == [font measure $f {{{s}}}]}}", .{c[1]});
         defer t.allocator.free(want);
         try t.expectEqualStrings("1", try h.eval(want));
+    }
+}
+
+test "label: a word wider than its wrap length breaks after its hyphen, or at a zero-width space (ztk#2561)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set f {Courier -12}; label .l -font $f -bd 0 -padx 0 -pady 0 -highlightthickness 0; pack .l");
+    // Each text, the room in characters, and the lines that the label must have.
+    const cases = [_][3][]const u8{
+        // After the hyphen, which stays on the first line.
+        .{ "Saskatchewan-Mississauga", "16", "Saskatchewan-\nMississauga" },
+        // At the zero-width space, which goes away.
+        .{ "SaskatchewanX\\u200bMississauga", "16", "SaskatchewanX\nMississauga" },
+        // A space goes before a hyphen, and the word after it breaks then.
+        .{ "to Saskatchewan-Mississauga", "16", "to\nSaskatchewan-\nMississauga" },
+        // A part that is still too wide breaks at a letter, as before.
+        .{ "Saskatchewan-Mississauga", "8", "Saskatch\newan-\nMississa\nuga" },
+        // No break after a hyphen at the start, at the end, or beside a space.
+        .{ "-Saskatchewanabc", "8", "-Saskatc\nhewanabc" },
+        // A word that fits does not break at its hyphen.
+        .{ "well-known fact", "10", "well-known\nfact" },
+    };
+    for (cases) |c| {
+        const got = try std.fmt.allocPrint(t.allocator, ".l config -text \"{s}\" -wraplength [font measure $f [string repeat 0 {s}]]; update; set a [list [winfo reqwidth .l] [winfo reqheight .l]]; .l config -text \"{s}\" -wraplength 0; update; expr {{$a eq [list [winfo reqwidth .l] [winfo reqheight .l]]}}", .{ c[0], c[1], c[2] });
+        defer t.allocator.free(got);
+        t.expectEqualStrings("1", try h.eval(got)) catch |e| {
+            std.debug.print("the case: {s} in {s}\n", .{ c[0], c[1] });
+            return e;
+        };
     }
 }
 
@@ -520,6 +552,45 @@ test "font: Tk 9.1 on win32 keeps the family and knows the stock fonts" {
     try t.expectEqualStrings("1", try h.eval("expr {[font actual system -family] eq [font actual TkDefaultFont -family]}"));
     try t.expectEqualStrings("1", try h.eval("catch {font actual {}}"));
     _ = try h.eval("unset ::ztk::priv::windowingsystem");
+}
+
+// ztk#1851: on win32 a widget takes the stock fonts of Windows by name
+// too: a label in systemfixed is monospace (winfont-5.9).
+test "font: a widget on win32 takes systemfixed as monospace" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    _ = try h.eval("label .l -padx 0 -pady 0 -bd 0 -highlightthickness 0 -font systemfixed -text {0  0}; pack .l; update");
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo reqwidth .l] == [font measure systemfixed {0  0}]}"));
+    try t.expectEqualStrings("1", try h.eval("expr {[font measure systemfixed { }] == [font measure systemfixed 0]}"));
+    _ = try h.eval("destroy .l; unset ::ztk::priv::windowingsystem");
+}
+
+// ztk#1851: Tk 8.6 on Windows looks for the window of -use of a toplevel
+// after it is made, and names a window that does not exist (frame-2.8).
+test "toplevel: -use after the creation on win32 in Tk 8.6" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    try t.expectEqualStrings("window \"0x44022\" doesn't exist", try h.evalError("toplevel .t; .t configure -use 0x44022"));
+    _ = try h.eval("destroy .t; set ::ztk::priv::windowingsystem x11");
+    try t.expectEqualStrings("can't modify -use option after widget is created", try h.evalError("toplevel .t; .t configure -use 0x44022"));
+    _ = try h.eval("destroy .t; unset ::ztk::priv::windowingsystem");
+}
+
+// ztk#1851: Tk on Windows makes the box of a rectangle or an oval with no
+// outline 1 pixel larger at each side (canvRect-5.1).
+test "canvas: the box of a rectangle with no outline on win32" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; canvas .c; pack .c; update; .c create rectangle 10 20 30 40 -tags x -width 1 -outline {}; .c coords x 20 15 10 5");
+    try t.expectEqualStrings("10 5 20 15", try h.eval(".c bbox x"));
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; .c coords x 20 15 10 5");
+    try t.expectEqualStrings("9 4 21 16", try h.eval(".c bbox x"));
+    _ = try h.eval("destroy .c; unset ::ztk::priv::windowingsystem");
 }
 
 // ztk#2387: an empty font does not exist in Tk 9.1 on X11 (unixfont-1.1).

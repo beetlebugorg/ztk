@@ -1,0 +1,1 @@
+- **A program in Zig can say its name to a desktop on Linux**: `ztk.Ui.init` takes `.app_id`, such as `.app_id = "org.example.Notes"`. It is the app id of Wayland and the WM_CLASS of X11, so the task bar shows the name and the icon of `org.example.Notes.desktop`. Before, each such program was `ztk` there.

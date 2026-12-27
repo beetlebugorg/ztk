@@ -23,15 +23,6 @@ pub fn childOf(it: *ztcl.Interp, path: []const ztcl.Value) ztcl.Error!?*ztcl.Int
     return cur;
 }
 
-/// The class of `.` for the name of an app: the name with a capital
-/// letter, as Tk gives.
-fn className(buf: []u8, name: []const u8) []const u8 {
-    const n = @min(name.len, buf.len);
-    @memcpy(buf[0..n], name[0..n]);
-    if (n > 0) buf[0] = std.ascii.toUpper(buf[0]);
-    return buf[0..n];
-}
-
 /// Makes the Tk app of the child interpreter `child`, named `name`.
 /// The heap owner before `chargeTo`.
 pub const Charge = @FieldType(@typeInfo(@FieldType(ztcl.Interp, "heap")).pointer.child, "own");
@@ -59,7 +50,7 @@ pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8, use: ?i64) ztcl
         .platform = parent.platform,
         .hub = parent.hub,
         .app_name = name,
-        .root_class = className(&cbuf, name),
+        .root_class = @import("base/appclass.zig").of(&cbuf, name),
         .err_output = parent.err_output,
         .io = parent.io,
         .on_exit = parent.on_exit,
@@ -69,6 +60,7 @@ pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8, use: ?i64) ztcl
         .chromium = parent.chromium_allowed,
         .animations = parent.animations,
         .record = parent.record,
+        .guest_in = if (use) |id| @import("widgets/frame.zig").containerOf(parent, id) else null,
         .dark = parent.env.dark,
     }) catch |e| return switch (e) {
         error.OutOfMemory => error.OutOfMemory,
@@ -103,21 +95,29 @@ pub fn deleted(it: *const ztcl.Interp) bool {
 /// pass can delete the interpreter of `a`, for example a handler of
 /// `interp bgerror` that is an alias into the parent. The pass counts as
 /// a call into the interpreter, so ztcl keeps it, and the app, until the
-/// pass is over.
+/// pass is over. The limits of the interpreter (`interp limit`) hold in it.
 pub fn pass(from: *App, a: *App) ztcl.Error!bool {
-    const x = a.it;
-    if (x.parent == null) return a.passCharged();
-    x.active += 1;
-    const r = a.passCharged();
-    x.active -= 1;
-    if (x.active == 0 and deleted(x)) {
-        // The end of a call into a deleted interpreter frees it, and an
-        // empty script is such a call.
-        const saved = from.it.result;
-        _ = ztcl.event.runGlobal(from.it, x, "") catch {};
-        from.it.result = saved;
-    }
-    return r;
+    if (a.it.parent == null) return a.passCharged();
+    return try ztcl.event.within(from.it, a.it, App.passCharged, .{a}) orelse true;
+}
+
+/// Gives an event to the app `a` for `from`, as `pass` runs a pass of it.
+pub fn deliver(from: *App, a: *App, ev: @import("base/event.zig").Event) void {
+    call(from, a, {}, handle, .{ a, ev });
+}
+
+fn handle(a: *App, ev: @import("base/event.zig").Event) ztcl.Error!void {
+    a.handleEvent(ev);
+}
+
+/// Calls `f` for the app `to` from outside of its events, for example from a
+/// screen reader. For another app than `from`, it is a call into its
+/// interpreter: the limits and the memory count there, and the interpreter
+/// stays until the call is over. Gives `other` when a script deleted it, and
+/// after an error.
+pub fn call(from: *App, to: *App, other: anytype, comptime f: anytype, args: anytype) @TypeOf(other) {
+    if (from == to) return @call(.auto, f, args) catch other;
+    return (ztcl.event.within(from.it, to.it, f, args) catch null) orelse other;
 }
 
 /// `interp delete` of the child: its app ends, with its windows.
@@ -132,6 +132,7 @@ fn childGone(it: *ztcl.Interp) void {
 /// Ends the app of a child and its place on the shared display.
 fn end(app: *App) void {
     const sh = app.shared_display;
+    @import("guest.zig").gone(app);
     app.deinit();
     if (sh) |d| if (d.vt.close) |close| close(d.ctx);
 }

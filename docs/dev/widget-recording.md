@@ -36,7 +36,7 @@ The commands of a recording are the calls of the Builder with their arguments as
 - The `BoxStyle` of a recording is the `BoxStyle` of the call. `Picture.rect` of the public API stays as it is.
 - A `text` keeps the glyphs of the run, so a replay shapes no text. The font is a pointer into the cache of fonts (`text/font.zig`), which keeps each font until the app ends.
 - An `image` keeps a place in the image page, so a restart of the atlas (`Atlas.epoch`) makes it stale. An `image_tiles` keeps the pixels of the photo; a new version of the photo invalidates the widget that shows it.
-- A call that a replay cannot make (`pushNode`, `pushClipIn`, `pictureWith`, `meshPaint`) marks the recording broken, and a broken recording is no picture.
+- A call that a replay cannot make (`pushNode`, `pushWide`, `pictureWith`, `meshPaint`) marks the recording broken, and a broken recording is no picture.
 - A call made inside another call (the commands of a picture, the tiles of an image) adds no command of its own.
 - These commands are for the widgets of ztk. `ztk::draw` and the bindings do not get them.
 

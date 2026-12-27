@@ -59,6 +59,14 @@ pub const State = struct {
     list: std.ArrayListUnmanaged(OptAnim) = .empty,
     /// The animations of canvas items.
     items: std.ArrayListUnmanaged(canvas.ItemAnim) = .empty,
+    /// The scripts of `ztk::animate next`, in the order of their calls.
+    calls: std.ArrayListUnmanaged(Call) = .empty,
+    /// The calls of the frame that runs, for `cancel` from inside a script.
+    due_now: []Call = &.{},
+    /// The time of the frame whose scripts run, or null.
+    frame_us: ?i64 = null,
+    /// The toplevel of the frame whose scripts run, or null.
+    frame_top: ?*const Widget = null,
     next_id: u32 = 1,
 
     pub fn deinit(s: *State, gpa: std.mem.Allocator) void {
@@ -66,8 +74,84 @@ pub const State = struct {
         s.list.deinit(gpa);
         for (s.items.items) |*a| a.deinit(gpa);
         s.items.deinit(gpa);
+        for (s.calls.items) |c| gpa.free(c.script);
+        s.calls.deinit(gpa);
     }
 };
+
+/// A script of `ztk::animate next`. It runs one time, at the next frame.
+const Call = struct {
+    id: u32,
+    /// Owned.
+    script: []u8,
+    /// The time of the frame whose script asked, or null. With a clock
+    /// that stands, this call waits until the time is another one.
+    asked_us: ?i64 = null,
+    /// The toplevel of the frame whose script asked, or null. Each toplevel
+    /// has frames of its own, so this call waits for the next frame of the
+    /// same one. With no window for it any more, each frame runs the call.
+    top: ?*const Widget = null,
+};
+
+/// Longer than a frame of a slow screen or of a slow app.
+const late_us = 100_000;
+
+/// The index of a call of `next` by its id text, or null.
+fn findCall(app: *App, text: []const u8) ?usize {
+    if (!std.mem.startsWith(u8, text, "anim#")) return null;
+    const id = std.fmt.parseInt(u32, text[5..], 10) catch return null;
+    for (app.opt_anims.calls.items, 0..) |c, i| if (c.id == id) return i;
+    return null;
+}
+
+/// Runs the scripts of `ztk::animate next` with the time of the frame in
+/// milliseconds as one more word. A script that asks again from inside
+/// gets the frame after this one. Returns true when a script waits.
+fn runCalls(app: *App, top: *const Widget, now_us: i64) bool {
+    const s = &app.opt_anims;
+    if (s.calls.items.len == 0) return false;
+    const runs = app.platform.clockRuns();
+    var due: std.ArrayListUnmanaged(Call) = .empty;
+    var k: usize = 0;
+    while (k < s.calls.items.len) {
+        const c = s.calls.items[k];
+        // A hidden window can get no frames for a long time, so the frame of
+        // another one runs the call when its own is late.
+        const late = if (c.asked_us) |a| now_us - a > late_us else true;
+        const other = if (c.top) |t| t != top and !late and app.winOf(t) != null else false;
+        if (other or (!runs and c.asked_us != null and c.asked_us.? == now_us)) {
+            k += 1;
+            continue;
+        }
+        due.append(app.gpa, c) catch return true;
+        _ = s.calls.orderedRemove(k);
+    }
+    defer {
+        for (due.items) |c| app.gpa.free(c.script);
+        due.deinit(app.gpa);
+    }
+    // A script can call `update`, which runs a frame inside of this one.
+    // The frame outside goes on with its own time and its own calls.
+    const outer_us = s.frame_us;
+    const outer_due = s.due_now;
+    const outer_top = s.frame_top;
+    s.frame_us = now_us;
+    defer s.frame_us = outer_us;
+    defer s.frame_top = outer_top;
+    defer s.due_now = outer_due;
+    const ms: Value = .{ .int = @divTrunc(now_us, 1000) };
+    for (due.items) |*c| {
+        // A script of this frame can cancel a later one of it.
+        if (c.script.len == 0) continue;
+        const text = std.fmt.allocPrint(app.gpa, "{s} {d}", .{ c.script, ms.int }) catch continue;
+        defer app.gpa.free(text);
+        s.due_now = due.items;
+        s.frame_us = now_us;
+        s.frame_top = top;
+        app.callback(text);
+    }
+    return s.calls.items.len > 0;
+}
 
 const canvas = @import("canvas/canvas.zig");
 
@@ -201,6 +285,22 @@ pub fn cmdAnimate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     if (first.len > 0 and first[0] != '.') {
         if (std.mem.eql(u8, first, "cancel") or std.mem.eql(u8, first, "pause") or std.mem.eql(u8, first, "resume")) {
             if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::animate {s} id\"", .{first});
+            // A call of `next` has no pause: it is gone after one frame.
+            if (first[0] == 'c') {
+                const text = try it.str(argv[2]);
+                if (findCall(app, text)) |k| {
+                    app.gpa.free(app.opt_anims.calls.items[k].script);
+                    _ = app.opt_anims.calls.orderedRemove(k);
+                    return Value.empty;
+                }
+                if (std.mem.startsWith(u8, text, "anim#")) if (std.fmt.parseInt(u32, text[5..], 10)) |id| {
+                    for (app.opt_anims.due_now) |*c| if (c.id == id) {
+                        app.gpa.free(c.script);
+                        c.script = &.{};
+                        return Value.empty;
+                    };
+                } else |_| {};
+            }
             if (findItemId(app, try it.str(argv[2]))) |k| {
                 const a = &app.opt_anims.items.items[k];
                 switch (first[0]) {
@@ -237,15 +337,31 @@ pub fn cmdAnimate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
             }
             return Value.empty;
         }
+        if (std.mem.eql(u8, first, "next")) {
+            if (argv.len != 3) return it.wrongArgs("ztk::animate next script");
+            const script = try app.gpa.dupe(u8, try it.str(argv[2]));
+            errdefer app.gpa.free(script);
+            const id = app.opt_anims.next_id;
+            try app.opt_anims.calls.append(app.gpa, .{ .id = id, .script = script, .asked_us = app.opt_anims.frame_us, .top = app.opt_anims.frame_top });
+            app.opt_anims.next_id += 1;
+            app.requestFrame();
+            return .{ .str = try std.fmt.allocPrint(it.alloc(), "anim#{d}", .{id}) };
+        }
         if (std.mem.eql(u8, first, "info")) {
             const al = it.alloc();
             if (argv.len == 2) {
                 var out: std.ArrayListUnmanaged(Value) = .empty;
                 for (app.opt_anims.list.items) |a| try out.append(al, .{ .str = try std.fmt.allocPrint(al, "anim#{d}", .{a.id}) });
                 for (app.opt_anims.items.items) |a| try out.append(al, .{ .str = try std.fmt.allocPrint(al, "anim#{d}", .{a.id}) });
+                for (app.opt_anims.calls.items) |c| try out.append(al, .{ .str = try std.fmt.allocPrint(al, "anim#{d}", .{c.id}) });
                 return ztcl.value.wrapList(al, try out.toOwnedSlice(al));
             }
             if (argv.len != 3) return it.wrongArgs("ztk::animate info ?id?");
+            if (findCall(app, try it.str(argv[2])) != null) return ztcl.value.newList(al, &.{
+                .{ .str = "-target" },  Value.empty,
+                .{ .str = "-state" },   .{ .str = "waiting" },
+                .{ .str = "-elapsed" }, .{ .int = 0 },
+            });
             if (findItemId(app, try it.str(argv[2]))) |k| {
                 const a = &app.opt_anims.items.items[k];
                 const state = if (a.paused_at != null) "paused" else if (now - a.start_us < @as(i64, a.delay_ms) * 1000) "waiting" else "running";
@@ -278,7 +394,7 @@ pub fn cmdAnimate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
             }
             return .{ .int = @intFromBool(anim.reduced(app)) };
         }
-        return options.failCode(it, "TCL LOOKUP INDEX option", first, "bad option \"{s}\": must be a window path, cancel, info, pause, reduce, or resume", .{first});
+        return options.failCode(it, "TCL LOOKUP INDEX option", first, "bad option \"{s}\": must be a window path, cancel, info, next, pause, reduce, or resume", .{first});
     }
     // A canvas item: `{.c tagOrId}`.
     if (app.find(first) == null) {
@@ -384,60 +500,111 @@ fn animateCanvas(app: *App, it: *ztcl.Interp, w: *Widget, target: Value, args: [
     return canvas.animateItems(w, it, target, rest.items, timing, duration, delay, repeat, command);
 }
 
+/// The option animation with this id, or null.
+fn byId(app: *App, id: u32) ?*OptAnim {
+    for (app.opt_anims.list.items) |*a| if (a.id == id) return a;
+    return null;
+}
+
+fn remove(app: *App, id: u32) void {
+    for (app.opt_anims.list.items, 0..) |*a, i| if (a.id == id) {
+        a.deinit(app.gpa);
+        _ = app.opt_anims.list.orderedRemove(i);
+        return;
+    };
+}
+
+/// Ends the option animations of a widget that goes away: the list has a
+/// pointer to it.
+pub fn forget(app: *App, w: *const Widget) void {
+    // A call of `next` from a frame of this widget runs at any frame now.
+    for (app.opt_anims.calls.items) |*c| {
+        if (c.top == w) c.top = null;
+    }
+    if (app.opt_anims.frame_top == w) app.opt_anims.frame_top = null;
+    const l = &app.opt_anims.list;
+    var i = l.items.len;
+    while (i > 0) {
+        i -= 1;
+        if (l.items[i].widget != w) continue;
+        l.items[i].deinit(app.gpa);
+        _ = l.orderedRemove(i);
+    }
+}
+
 /// Writes the values of each option animation for a time. Returns true
-/// when one still runs.
-pub fn tick(app: *App, now_us: i64) bool {
-    const it = app.it;
-    var running = canvas.tickAnims(app, now_us);
-    var i: usize = 0;
-    while (i < app.opt_anims.list.items.len) {
-        const a = &app.opt_anims.list.items[i];
-        if (!a.widget.alive()) {
-            a.deinit(app.gpa);
-            _ = app.opt_anims.list.orderedRemove(i);
-            continue;
-        }
-        if (a.paused_at != null) {
-            i += 1;
-            continue;
-        }
-        const since = now_us - a.start_us - @as(i64, a.delay_ms) * 1000;
-        const len = lenUs(a);
-        var p: f32 = 0;
-        var done = false;
-        if (anim.reduced(app)) {
-            p = 1;
-            done = true;
-        } else if (since >= 0) {
-            const runs = @divFloor(since, len);
-            if (a.repeat != 0 and runs >= a.repeat) {
-                p = 1;
-                done = true;
-            } else {
-                p = a.timing.eval(@as(f32, @floatFromInt(since - runs * len)) / @as(f32, @floatFromInt(len)));
-            }
-        }
-        if (since >= 0 or done) {
-            for (a.tracks.items) |*tr| {
-                const text = textAt(it.alloc(), tr, p) catch continue;
-                // The same value at the same time changes nothing, so no frame follows.
-                const cur = options.textOf(a.widget, it, tr.spec) catch continue;
-                if (std.mem.eql(u8, cur, text)) continue;
-                const d: widget_mod.Dirty = if (tr.kind == .color) .{ .style = true, .measure = false, .layout = false, .paint = true } else .{};
-                options.setOne(a.widget, it, tr.spec, text, d) catch {};
-                if (!a.widget.alive()) break;
-            }
-        }
-        if (done) {
-            if (a.command.len > 0) _ = app.loop.addIdle(a.command) catch {};
-            a.deinit(app.gpa);
-            _ = app.opt_anims.list.orderedRemove(i);
-            continue;
-        }
-        running = true;
-        i += 1;
+/// when one still runs. A write can run a script, such as a trace of the
+/// -variable of the widget, and the script can cancel or start
+/// animations. So the walk goes by the ids, which grow along the list,
+/// and it looks up the animation again after each write. An animation
+/// that a script starts here gets its first value in the next frame.
+pub fn tick(app: *App, top: *const Widget, now_us: i64) bool {
+    // First, so that what a script places has its animations in this frame.
+    const asked = runCalls(app, top, now_us);
+    var running = canvas.tickAnims(app, now_us) or asked;
+    const end = app.opt_anims.next_id;
+    var id: u32 = 0;
+    while (true) : (id += 1) {
+        id = for (app.opt_anims.list.items) |a| {
+            if (a.id >= id) break a.id;
+        } else break;
+        if (id >= end) return true;
+        if (tickOne(app, id, now_us)) running = true;
     }
     return running;
+}
+
+/// Writes the values of one animation. Returns true when it still runs.
+fn tickOne(app: *App, id: u32, now_us: i64) bool {
+    const it = app.it;
+    const a = byId(app, id) orelse return false;
+    const w = a.widget;
+    if (!w.alive()) {
+        remove(app, id);
+        return false;
+    }
+    if (a.paused_at != null) return false;
+    const since = now_us - a.start_us - @as(i64, a.delay_ms) * 1000;
+    const len = lenUs(a);
+    var p: f32 = 0;
+    var done = false;
+    if (anim.reduced(app)) {
+        p = 1;
+        done = true;
+    } else if (since >= 0) {
+        const runs = @divFloor(since, len);
+        if (a.repeat != 0 and runs >= a.repeat) {
+            p = 1;
+            done = true;
+        } else {
+            p = a.timing.eval(@as(f32, @floatFromInt(since - runs * len)) / @as(f32, @floatFromInt(len)));
+        }
+    }
+    if (since >= 0 or done) {
+        // A script can take a track out of the animation, so the walk is
+        // over a copy.
+        const tracks = app.gpa.dupe(Track, a.tracks.items) catch return true;
+        defer app.gpa.free(tracks);
+        for (tracks) |*tr| {
+            const now = byId(app, id) orelse return false;
+            const kept = for (now.tracks.items) |x| {
+                if (x.spec == tr.spec) break true;
+            } else false;
+            if (!kept) continue;
+            const text = textAt(it.alloc(), tr, p) catch continue;
+            // The same value at the same time changes nothing, so no frame follows.
+            const cur = options.textOf(w, it, tr.spec) catch continue;
+            if (std.mem.eql(u8, cur, text)) continue;
+            const d: widget_mod.Dirty = if (tr.kind == .color) .{ .style = true, .measure = false, .layout = false, .paint = true } else .{};
+            options.setOne(w, it, tr.spec, text, d) catch {};
+            if (!w.alive()) break;
+        }
+    }
+    const left = byId(app, id) orelse return false;
+    if (!done) return true;
+    if (left.command.len > 0) _ = app.loop.addIdle(left.command) catch {};
+    remove(app, id);
+    return false;
 }
 
 pub const PaintMove = struct {

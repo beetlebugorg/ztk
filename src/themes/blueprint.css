@@ -71,10 +71,11 @@ Button, TButton, Menubutton, TMenubutton { padding: 3px 12px; border: 1px solid 
 TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton { margin: 0; }
 Button:hover, Menubutton:hover, TMenubutton:hover { background-color: var(--control); border-color: var(--bright); color: var(--bright); }
 Button:active, Menubutton:active, TMenubutton:active { background-color: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-Button:focus, Menubutton:focus, TMenubutton:focus { outline-color: var(--focus); }
+Button:focus-visible, Menubutton:focus-visible, TMenubutton:focus-visible { outline-color: var(--focus); }
 Button:disabled, Menubutton:disabled, TMenubutton:disabled { background-color: var(--control); color: var(--off-fg); border-color: var(--off-line); }
 Button.primary, Button:default { background-color: var(--control); color: var(--bright); border: 1px solid var(--bright); outline: 1px solid var(--line); outline-offset: 1px; }
 Button.primary:active, Button:default:active { background-color: var(--accent); color: var(--accent-fg); }
+Button.primary:focus-visible, Button:default:focus-visible { outline-color: var(--focus); }
 Button.primary:disabled, Button:default:disabled { color: var(--off-fg); border-color: var(--off-line); outline-color: var(--off-line); }
 Button.danger { background-color: var(--control); color: var(--danger); border-color: var(--danger); }
 Button.danger:hover { color: var(--danger); border-color: var(--danger); }
@@ -115,7 +116,7 @@ Radiobutton.segmented:disabled { color: var(--off-fg); border-color: var(--off-l
 Scale::trough, TScale::trough { background-color: var(--track); border: 1px solid var(--line); border-radius: 0; }
 Scale::fill, TScale::fill { background-color: var(--accent); border-radius: 0; }
 Scale::slider, TScale::slider { background-color: var(--bright); border: 0; border-radius: 0; box-shadow: none; }
-Scale:focus { outline-color: var(--focus); }
+Scale:focus-visible { outline-color: var(--focus); }
 TProgressbar::trough { background-color: var(--field); border: 1px solid var(--line); border-radius: 0; }
 TProgressbar::bar { background-color: var(--accent); border-radius: 0; }
 Scrollbar::trough { background-color: var(--track); border: 1px solid var(--line); border-radius: 0; }
@@ -156,6 +157,7 @@ TNotebook::tabs { padding: 0; }
 TNotebook::tab, TNotebook::tab-hover, TNotebook::tab-disabled { padding: 3px 12px; color: var(--muted); border: 1px solid transparent; border-bottom-width: 0; border-radius: 0; margin-bottom: 0; font-weight: 400; }
 TNotebook::tab-hover { color: var(--bright); }
 TNotebook::tab-selected { background-color: var(--accent); color: var(--accent-fg); border: 1px solid var(--accent); border-bottom-width: 0; border-radius: 0; padding: 3px 12px; margin-bottom: 0; font-weight: 400; box-shadow: none; }
+TNotebook:focus-visible::tab-selected { outline-color: var(--accent-fg); }
 TNotebook::indicator { background-color: transparent; }
 TNotebook::client { background-color: var(--surface); border: 1px solid var(--accent); border-radius: 0; }
 TNotebook TFrame { background-color: var(--surface); }

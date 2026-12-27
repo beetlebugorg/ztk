@@ -694,7 +694,9 @@ fn expectScan(text: []const u8, want: []const u8) !void {
 
 test "webcheck: the commands at the place of a command" {
     try expectScan("set f [open x.txt w]\nfconfigure $f -translation binary", "1:open 2:fconfigure");
-    try expectScan("glob *; pwd\ncd /", "1:glob 1:pwd 2:cd");
+    try expectScan("glob *\npwd\ncd /", "1:glob 2:pwd 3:cd");
+    // One finding for each rule in a line.
+    try expectScan("glob *; pwd; exec ls", "1:glob 1:exec");
     try expectScan("proc p {} {\n    exec ls\n}", "2:exec");
     try expectScan("button .b -command {socket localhost 80}", "1:socket");
     try expectScan("::open x a", "1:open");
@@ -733,7 +735,7 @@ test "webcheck: open of a file of the app to read is no finding" {
 }
 
 test "webcheck: the text in braces of data is no finding" {
-    try expectScan("set src {\n    p {\n        \"if {[chan eof $s]} {\"\n        \"set f [open x w]\"\n    }\n}\nflush stdout", "7:flush");
+    try expectScan("set src {\n    p {\n        \"if {[chan eof $s]} {}\"\n        \"set f [open x w]\"\n    }\n}\nflush stdout", "7:flush");
     try expectScan("set x {$env(HOME)}", "");
 }
 
@@ -781,17 +783,17 @@ test "webcheck: the report" {
     defer arena.deinit();
     const a = arena.allocator();
     var out: std.ArrayList(Finding) = .empty;
-    const files = [_]Source{.{ .name = "main.tcl", .text = "set here [file dirname [info script]]\nset f [open [file join $here app.css]]" }};
+    const files = [_]Source{.{ .name = "main.tcl", .text = "set here [file dirname [info script]]\nset f [open [file join $here app.css] w]" }};
     try scan(a, "main.tcl", files[0].text, &out);
     var buf: std.Io.Writer.Allocating = .init(a);
     try report(&buf.writer, out.items, &files, null);
     try t.expectEqualStrings(
-        \\main.tcl:2    set f [open [file join $here app.css]]
-        \\              open: Not there: the web build has no channels.
-        \\              fix: Read the file in the page and give its text to the
-        \\                   app with the option `script` of `mount` (step 5).
-        \\                   Keep `open` for the desktop behind `[info exists
-        \\                   ::VAR]`.
+        \\main.tcl:2    set f [open [file join $here app.css] w]
+        \\              open: An error: `open` reads the files of the app, with
+        \\              the mode `r` or `rb`.
+        \\              fix: Keep what the app writes in a variable, which the
+        \\                   page can get with `app.eval`. Do the work of a pipe
+        \\                   in the page.
         \\
         \\1 finding in 1 file; no zip written
         \\

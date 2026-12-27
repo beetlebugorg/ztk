@@ -140,6 +140,7 @@ const progress_base: widget.Class = .{
     .command = "",
     .tk_class = "",
     .role = "progress bar",
+    .access = access,
     .init = init,
     .deinit = deinit,
     .teardown = teardown,
@@ -157,8 +158,10 @@ pub const progress_class = ttk.ordered9(ttk.derive(progress_base, "ttk::progress
 
 const Data = struct {
     var_name: []u8 = &.{},
-    /// The ease of the determinate bar: the shown value at the start, and the time.
+    /// The ease of the determinate bar: the shown value at the start, the
+    /// value that it goes to, and the time.
     anim_from: f64 = 0,
+    anim_to: f64 = 0,
     anim_start: i64 = 0,
     moving: bool = false,
     /// The timing of the ease: the transition of `min-width` of the part
@@ -229,12 +232,28 @@ fn indeterminate(w: *const Widget) bool {
     return v == .word and v.word == 1;
 }
 
-/// Starts the ease of the bar from the value that it shows now.
-fn startMove(w: *Widget, old: f64) void {
+/// An indeterminate bar has no value.
+fn access(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    d.vertical = !horizontal(w);
+    if (indeterminate(w)) return;
+    d.min = 0;
+    d.max = dbl(w, "-maximum");
+    d.now = std.math.clamp(dbl(w, "-value"), 0, @max(d.max.?, 0));
+}
+
+/// Starts the ease of the bar to its value, from the value that it shows
+/// now. A bar that is not on the screen takes its value at once.
+fn startMove(w: *Widget) void {
     const d = data(w);
+    const from = if (d.moving) shownValue(w) else d.anim_to;
+    const to = dbl(w, "-value");
+    const same = to == d.anim_to;
+    d.anim_to = to;
     if (indeterminate(w) and d.running) return;
-    if (!anim.reduced(w.app) and !indeterminate(w)) {
-        d.anim_from = if (d.moving) shownValue(w) else old;
+    if (!w.mapped or indeterminate(w) or anim.reduced(w.app)) {
+        d.moving = false;
+    } else if (!same) {
+        d.anim_from = from;
         d.anim_start = w.app.platform.nowUs();
         d.moving = true;
         const bar = w.app.styles.compute(w, "bar", &w.style, w.app.env);
@@ -246,12 +265,11 @@ fn startMove(w: *Widget, old: f64) void {
 
 /// Sets the value from a number, and writes the variable.
 fn setValue(w: *Widget, v: f64) ztcl.Error!void {
-    const old = dbl(w, "-value");
     const text = try options.formatDouble(w.app.it.alloc(), v);
     try options.store(w, options.index(w, "-value"), text, .{ .double = v });
-    startMove(w, old);
+    startMove(w);
     const d = data(w);
-    if (d.var_name.len > 0) try varlink.write(w, d.var_name, text);
+    if (d.var_name.len > 0) try varlink.writeValue(w, d.var_name, try options.valueOf(w, w.app.it, options.index(w, "-value")));
 }
 
 /// Reads the linked variable. A number becomes the value, and other text
@@ -279,9 +297,8 @@ fn readVariable(w: *Widget) ztcl.Error!void {
         return;
     };
     w.state.invalid = false;
-    const old = dbl(w, "-value");
     try options.store(w, options.index(w, "-value"), t, .{ .double = v });
-    startMove(w, old);
+    startMove(w);
 }
 
 fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
@@ -293,7 +310,8 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             try varlink.rename(w, &d.var_name, w.opts[i].text, progress_trace);
             if (w.alive() and d.var_name.len > 0) try readVariable(w);
         } else if (std.mem.eql(u8, name, "-value")) {
-            if (d.var_name.len > 0) try varlink.write(w, d.var_name, w.opts[i].text);
+            startMove(w);
+            if (d.var_name.len > 0) try varlink.writeValue(w, d.var_name, try options.valueOf(w, w.app.it, i));
         }
     }
 }
@@ -301,8 +319,8 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
 /// The value that the bar shows now: the value, or a point of its ease.
 pub fn shownValue(w: *Widget) f64 {
     const d = data(w);
-    const v = dbl(w, "-value");
-    if (!d.moving) return v;
+    if (!d.moving) return dbl(w, "-value");
+    const v = d.anim_to;
     const since = w.app.platform.nowUs() - d.anim_start;
     const move_us = d.move.totalUs();
     if (since >= move_us) {
@@ -612,18 +630,17 @@ fn paintBar(w: *Widget, b: *scene.Builder, t: geom.Rect) anyerror!void {
         app.anim_more = true;
         return;
     }
-    const gpa = app.gpa;
     const mark = fr.anim_quads.items.len;
-    try fr.anim_quads.appendSlice(gpa, quads.items[at + n .. at + 3 * n]);
+    try fr.anim_quads.appendSlice(b.gpa, quads.items[at + n .. at + 3 * n]);
     quads.shrinkRetainingCapacity(at + n);
     const off_at = fr.anim_offsets.items.len;
-    try fr.anim_offsets.appendSlice(gpa, &.{ 0, 1 });
+    try fr.anim_offsets.appendSlice(b.gpa, &.{ 0, 1 });
     var a = loop_anim;
     a.first = @intCast(at);
     a.count = @intCast(n);
     a.from = @intCast(mark);
     a.offsets = @intCast(off_at);
-    try fr.anims.append(gpa, a);
+    try fr.anims.append(b.gpa, a);
 }
 
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
@@ -767,7 +784,7 @@ fn spinWheel(w: *Widget, it: *ztcl.Interp, delta: f64) ztcl.Error!void {
     if (w.app.tk_look == null or w.state.disabled or std.math.isNan(delta)) return;
     const n = wheelSteps(entry.dataOf(w), delta, it.tcl9());
     const p: Value = .{ .str = try it.alloc().dupe(u8, w.path) };
-    for (0..@abs(n)) |_| {
+    for (0..@as(usize, @intCast(@abs(n)))) |_| {
         if (!w.alive()) return;
         // Tk 8.6 sends the virtual event, and 9.1 calls the proc.
         if (it.tcl9()) {

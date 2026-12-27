@@ -1,0 +1,1 @@
+- **A negative percent in the margins of a flex or grid item and in `letter-spacing` has effect**, such as `margin-left: -10%`. Before, it counted as 0.

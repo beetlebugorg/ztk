@@ -36,6 +36,7 @@ const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
+const kinds = @import("../kinds.zig");
 const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
@@ -81,10 +82,10 @@ const s = ttk_widgets.s;
 
 /// The options of `ttk::panedwindow`, in the order of `wish`.
 const ttk_specs = options.withHidden(&[_]Spec{
-    .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "vertical", .words = &orient_words, .create_only8 = true },
+    .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "vertical", .words = &orient_words, .create_only = true },
     // Integers in Tk (TK_OPTION_INT of ttkPanedwindow.c).
-    s("-width", "width", "Width", .int, "0"),
-    s("-height", "height", "Height", .int, "0"),
+    ttk_widgets.noEmpty(s("-width", "width", "Width", .int, "0")),
+    ttk_widgets.noEmpty(s("-height", "height", "Height", .int, "0")),
     ttk_widgets.takefocus_none,
     s("-cursor", "cursor", "Cursor", .cursor, ""),
     s("-style", "style", "Style", .string, ""),
@@ -703,6 +704,13 @@ fn placeSash(w: *Widget, i: usize, pos: i32) i32 {
     return sashAt(w, i);
 }
 
+/// Whether a pass of the layout saw each pane of a `ttk::panedwindow`.
+fn laidOut(w: *const Widget) bool {
+    if (w.mapped) return true;
+    for (data(w).panes.items) |p| if (!p.req_seen) return false;
+    return true;
+}
+
 /// `sashpos i pos` of a `ttk::panedwindow`: the sash goes between its
 /// neighbors, and pushes the sashes on each side that are too near.
 fn setSashpos(w: *Widget, i: usize, pos_in: i32) i32 {
@@ -712,43 +720,47 @@ fn setSashpos(w: *Widget, i: usize, pos_in: i32) i32 {
     var avail: i32 = @max(if (horizontal(w)) w.geom.w else w.geom.h, 0);
     // An unmapped widget has the size of its last placement of the sashes
     // (`placeSashesAtSize`), which `-width` or `-height` set.
-    if (!w.mapped) if (d.last_avail) |la| {
-        avail = la;
-    };
-    const ii: i32 = @intCast(i);
-    const after: i32 = @intCast(n - 1 - i);
+    // It has no size before that.
+    if (!w.mapped) avail = d.last_avail orelse 0;
     const t = ttkSash(w);
-    const pos = std.math.clamp(pos_in, ii * t, @max(avail - after * t, ii * t));
+    // After the first layout the sashes have room at least. Before it the
+    // size is 0, so a sash that moves down goes below 0, as in Tk.
+    const count: i32 = @intCast(n - 1);
+    if (laidOut(w)) avail = @max(avail, count * t);
     // The sash positions now, from the pane sizes.
     var at = std.ArrayListUnmanaged(i32).empty;
     defer at.deinit(w.app.gpa);
-    var x: i32 = 0;
-    for (panes[0 .. n - 1]) |p| {
-        x += p.dim;
-        at.append(w.app.gpa, x) catch return pos;
-        x += ttkSash(w);
+    for (0..n - 1) |k| at.append(w.app.gpa, ttkSashpos(w, k)) catch return pos_in;
+    // A move up pushes the sashes above that are too near, down to the start
+    // of the widget. A move down pushes the sashes below, up to its end.
+    var want = pos_in;
+    var k = i;
+    if (pos_in < at.items[i]) {
+        while (k == i or want < at.items[k]) : (k -= 1) {
+            at.items[k] = @max(want, @as(i32, @intCast(k)) * t);
+            want -|= t;
+            if (k == 0) break;
+        }
+    } else while (k < n - 1 and (k == i or want > at.items[k])) : (k += 1) {
+        at.items[k] = @min(want, avail - (count - @as(i32, @intCast(k))) * t);
+        want +|= t;
     }
-    at.items[i] = pos;
-    var k = i + 1;
-    while (k < n - 1) : (k += 1) at.items[k] = @max(at.items[k], at.items[k - 1] + ttkSash(w));
-    k = i;
-    while (k > 0) : (k -= 1) at.items[k - 1] = @min(at.items[k - 1], at.items[k] - ttkSash(w));
     var start: i32 = 0;
     for (panes, 0..) |p, j| {
         const end = if (j + 1 < n) at.items[j] else avail;
-        p.size = @max(end - start, 0);
-        p.dim = p.size.?;
-        start = end + ttkSash(w);
+        p.dim = end - start;
+        p.size = @max(p.dim, 0);
+        start = end + t;
     }
     d.last_avail = avail;
     w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
-    return pos;
+    return at.items[i];
 }
 
 fn ttkSashpos(w: *const Widget, i: usize) i32 {
     const d = data(w);
     // Before the first layout of a shown widget, each sash is at 0, as in `wish`.
-    if (d.last_avail == null) return 0;
+    if (d.last_avail == null) return if (laidOut(w)) @as(i32, @intCast(i)) * ttkSash(w) else 0;
     var x: i32 = 0;
     for (d.panes.items[0 .. i + 1]) |p| x += p.dim;
     return x + @as(i32, @intCast(i)) * ttkSash(w);
@@ -933,7 +945,7 @@ fn parseSticky(it: *ztcl.Interp, text: []const u8) ztcl.Error!u4 {
         's', 'S' => v |= 4,
         'w', 'W' => v |= 8,
         ' ', ',', '\t' => {},
-        else => return it.fail("bad stickyness value \"{s}\": must be a string containing zero or more of n, e, s, and w", .{text}),
+        else => return it.failCode("TK VALUE STICKY", "bad stickyness value \"{s}\": must be a string containing zero or more of n, e, s, and w", .{text}),
     };
     return v;
 }
@@ -1035,7 +1047,7 @@ fn parsePaneOpts(it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!P
                 o.pad_text[2] = text;
             },
             7 => o.sticky = try parseSticky(it, text),
-            8 => o.stretch = stretchWord(text) orelse return it.fail("bad stretch \"{s}\": must be always, first, last, middle, or never", .{text}),
+            8 => o.stretch = stretchWord(text) orelse return options.failWord(it, "stretch", text, &stretch_words, "always, first, last, middle, or never"),
             9 => o.width = text,
             else => unreachable,
         }
@@ -1116,24 +1128,28 @@ fn paneText(a: std.mem.Allocator, p: *const Pane, k: usize) ![]const u8 {
 fn paneEntry(it: *ztcl.Interp, p: *const Pane, k: usize) ztcl.Error!Value {
     const a = it.alloc();
     const name = pane_opts[k];
-    const val = try paneText(a, p, k);
-    const dflt: []const u8 = switch (k) {
-        3, 4, 5, 6 => "0",
-        7 => "nsew",
-        8 => "last",
-        else => "",
+    const val = try paneValue(it, p, k);
+    const dflt: Value = switch (k) {
+        3, 4, 5, 6 => .{ .int = 0 },
+        7 => .{ .str = "nsew" },
+        8 => .{ .str = "last" },
+        else => Value.empty,
     };
     const db: [2][]const u8 = switch (k) {
         3 => .{ "hide", "Hide" },
         8 => .{ "stretch", "Stretch" },
         else => .{ "", "" },
     };
-    const items = [_]Value{ .{ .str = name }, .{ .str = db[0] }, .{ .str = db[1] }, .{ .str = dflt }, .{ .str = val } };
+    const items = [_]Value{ .{ .str = name }, .{ .str = db[0] }, .{ .str = db[1] }, dflt, val };
     return ztcl.value.newList(a, &items);
 }
 
 fn paneValue(it: *ztcl.Interp, p: *const Pane, k: usize) ztcl.Error!Value {
-    return .{ .str = try paneText(it.alloc(), p, k) };
+    const text = try it.alloc().dupe(u8, try paneText(it.alloc(), p, k));
+    // -after, -before, -sticky, and -stretch are words. The others are
+    // numbers, as Tk reads them (ztk#2515).
+    if (k == 0 or k == 1 or k == 7 or k == 8) return .{ .str = text };
+    return kinds.intOf(text) orelse try kinds.doubleOf(it, text) orelse .{ .str = text };
 }
 
 // ---- The subcommands ----

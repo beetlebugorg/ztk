@@ -85,6 +85,60 @@ test "loop: idle entries run after the timers of the pass" {
     try t.expectEqualStrings("t i", try h.eval("set l"));
 }
 
+test "loop: update geometry gives the sizes and no picture, and update idletasks gives both" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 40 -height 30; pack .f; update");
+    const before = h.app.frames;
+    // A script that asks for a size three times in a row, as a layout does.
+    try t.expectEqualStrings("50 60 70", try h.eval("lmap w {50 60 70} {.f configure -width $w; update geometry; winfo width .f}"));
+    try t.expectEqual(before, h.app.frames);
+    // The picture comes with the next frame of the loop.
+    _ = try h.eval("update");
+    try t.expectEqual(before + 1, h.app.frames);
+    // A script that says "Working" and then blocks needs its picture at
+    // once, as in Tk: `update idletasks` draws each time.
+    _ = try h.eval(".f configure -width 80; update idletasks");
+    try t.expectEqual(before + 2, h.app.frames);
+    _ = try h.eval(".f configure -width 90; update idletasks");
+    try t.expectEqual(before + 3, h.app.frames);
+    // The scroll command of a redisplay runs in `update geometry` too.
+    _ = try h.eval("text .t -width 10 -height 2 -yscrollcommand {apply {{a b} {set ::seen 1}}}; pack .t; .t insert end [string repeat \"a\\n\" 20]; update geometry");
+    try t.expectEqualStrings("1", try h.eval("info exists ::seen"));
+    // A second `update geometry` with no change between paints nothing,
+    // and the picture still comes with the next frame of the loop.
+    _ = try h.eval("update; .f configure -width 85; update geometry");
+    const painted = h.app.paint_count;
+    const shown = h.app.frames;
+    _ = try h.eval("update geometry; update geometry; winfo width .f");
+    try t.expectEqual(painted, h.app.paint_count);
+    try t.expectEqual(shown, h.app.frames);
+    _ = try h.eval("update");
+    try t.expectEqual(shown + 1, h.app.frames);
+    // Otis found this one: a binding of an `update idletasks` calls
+    // `update geometry`. The `update idletasks` still shows its picture.
+    _ = try h.eval("update; bind .f <Configure> {update geometry}");
+    const outer = h.app.frames;
+    _ = try h.eval(".f configure -width 97; update idletasks");
+    try t.expectEqual(outer + 1, h.app.frames);
+    _ = try h.eval("bind .f <Configure> {}; update");
+    // A script that runs inside `update geometry` has its picture: an
+    // idle entry that says "Working ..." and then blocks is seen.
+    _ = try h.eval("update");
+    const inside = h.app.frames;
+    _ = try h.eval("after idle {.f configure -width 95; update idletasks}; update geometry");
+    try t.expectEqual(inside + 1, h.app.frames);
+    // And so has the loop that a script of the redisplay runs, as a
+    // dialog does: the scroll command of a text with `update` in it.
+    _ = try h.eval("update; .t configure -yscrollcommand {apply {{a b} {if {![info exists ::once]} {set ::once 1; update}}}}");
+    const within = h.app.frames;
+    _ = try h.eval(".t insert end [string repeat \"b\\n\" 30]; update geometry");
+    try t.expectEqualStrings("1", try h.eval("info exists ::once"));
+    try t.expect(h.app.frames > within);
+    try t.expectEqualStrings("wrong # args: should be \"update ?idletasks?\"", try h.eval("catch {update geometry now} m; set m"));
+}
+
 test "loop: an idle entry that adds an idle entry" {
     var h: Harness = undefined;
     try h.init();
@@ -160,6 +214,33 @@ test "loop: vwait ends at an unset of the variable, as in Tcl" {
     try t.expectEqualStrings("0", try h.eval("set w(1) 1; after 20 {unset w(1)}; vwait w(1); info exists w(1)"));
 }
 
+test "loop: a wait ends when a script in a frame ends it (ztk#2575)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .f -width 50 -height 50; frame .g; frame .h; pack .f; update
+        \\bind .f <Configure> {if {$left} {set left 0; eval $do}}
+        \\proc go {script wait} {
+        \\    update
+        \\    set ::do $script; set ::left 1
+        \\    .f configure -width [expr {[.f cget -width] + 10}]
+        \\    eval $wait
+        \\}
+    );
+    // The binding writes the variable, or a timer does in its `update`.
+    _ = try h.eval("go {set x 1} {vwait ::x}");
+    _ = try h.eval("go {after 0 {set x 2}; update} {vwait ::x}");
+    try t.expectEqualStrings("2", try h.eval("set x"));
+    // The wait of ztcl (TIP 455), and a wait for a window.
+    _ = try h.eval("go {after 0 {set x 3}; update} {vwait -variable ::x}");
+    try t.expectEqualStrings("3", try h.eval("set x"));
+    _ = try h.eval("go {destroy .g} {tkwait window .g}");
+    _ = try h.eval("go {after 0 {destroy .h}; update} {tkwait window .h}");
+    // A script that does not end the wait: nothing can come any more.
+    try t.expectEqualStrings("can't wait for variable \"::never\": would wait forever", try h.evalError("go {set y 1} {vwait ::never}"));
+}
+
 test "loop: vwait with nothing to wait for" {
     var h: Harness = undefined;
     try h.init();
@@ -224,7 +305,25 @@ test "loop: an error in the interp bgerror handler goes to the error output" {
     defer h.deinit();
     _ = try h.eval("interp bgerror {} [list apply {{m o} {error inner}}]; after 0 {error boom}");
     _ = try h.eval("update");
-    try t.expect(std.mem.startsWith(u8, h.err.items, "inner"));
+    try t.expect(std.mem.startsWith(u8, h.err.items, "error in background error handler:\ninner\n    while executing"));
+}
+
+// The results are the ones of wish 8.6.16 and 9.1.0.
+test "loop: a handler of interp bgerror that runs the event loop is not entered again (ztk#2514)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    for ([_][2][]const u8{
+        .{ "after idle [list error i$m]; update idletasks", "h c1 back c1 h c2 back c2 h ic1 back ic1 h ic2 h iic1" },
+        .{ "after 0 [list error t$m]; update", "h c1 back c1 h c2 back c2 h tc1 back tc1 h tc2 h ttc1" },
+        .{ "after 0 {set ::done$::k 1}; after 0 [list error v$m]; vwait ::done$::k", "h c1 back c1 h c2 back c2 h vc1 back vc1 h vc2 h vvc1" },
+    }) |c| {
+        _ = try h.it.setVar("::body", .{ .str = c[0] });
+        _ = try h.eval("set L {}; set k 0; proc h {m o} {lappend ::L h $m; if {[incr ::k] < 4} {eval $::body; lappend ::L back $m}}; interp bgerror {} h; after 0 {error c1}; after 0 {error c2}; update; update; update; update; update");
+        try t.expectEqualStrings(c[1], try h.eval("set L"));
+    }
+    // A break drops the errors that wait, and not a later one.
+    try t.expectEqualStrings("a c", try h.eval("set L {}; proc h {m o} {lappend ::L $m; return -code break}; after 0 {error a}; after 0 {error b}; update; after 0 {error c}; update; set L"));
 }
 
 test "loop: interp bgerror reset to the default uses bgerror again" {

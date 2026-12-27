@@ -452,6 +452,33 @@ test "shape: a line that starts with Hebrew runs from right to left, with its br
     try t.expectEqual(font.glyph('('), latin.glyphs[2].id);
 }
 
+test "shape: a mark that no face has and that shows nothing takes no room (ztk#2600)" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const f = try fonts.get(.{ .size = 13 }, 1);
+    const plain = shape_mod.measure(&fonts, f, "ab");
+    var missing: usize = 0;
+    // The marks of direction, a zero-width space, a word joiner, a byte
+    // order mark, a filler of Hangul, and a tag.
+    for ([_][]const u8{ "\u{200E}", "\u{200F}", "\u{61C}", "\u{200B}", "\u{202C}", "\u{2060}", "\u{2069}", "\u{FEFF}", "\u{3164}", "\u{E0041}" }) |mark| {
+        if (shape_mod.has(f, try std.unicode.utf8Decode(mark))) continue;
+        missing += 1;
+        var buf: [16]u8 = undefined;
+        const text = try std.fmt.bufPrint(&buf, "a{s}b", .{mark});
+        var r = try shape_mod.shape(t.allocator, f, text);
+        defer r.deinit(t.allocator);
+        try t.expectEqual(@as(usize, 2), r.glyphs.len);
+        try t.expectEqual(plain, shape_mod.measure(&fonts, f, text));
+        // The caret before the mark and after it is at one place.
+        try t.expectEqual(r.caretX(text, 1), r.caretX(text, 1 + mark.len));
+        try t.expectEqual(@as(i32, 0), shape_mod.measure(&fonts, f, mark));
+    }
+    try t.expect(missing > 0);
+    // Another character that no face has keeps its box.
+    try t.expect(!shape_mod.has(f, 0x10FFFD));
+    try t.expect(shape_mod.measure(&fonts, f, "a\u{10FFFD}b") > plain);
+}
+
 test "shape: a two byte character is one glyph with cluster 0" {
     var fonts = try font_mod.Fonts.init(t.allocator);
     defer fonts.deinit();
@@ -1037,11 +1064,11 @@ test "shape: a code point that the face lacks comes from a fallback face" {
         defer run.deinit(gpa);
         try t.expectEqual(@as(usize, 3), run.glyphs.len);
         try t.expectEqual(@as(u8, 0), run.glyphs[0].face);
-        try t.expectEqual(@as(u8, 1), run.glyphs[1].face);
+        try t.expectEqual(@as(u8, 2), run.glyphs[1].face); // Face 1 is the symbol face (ztk#630).
         try t.expectEqual(mono.glyph(0x2500), run.glyphs[1].id);
         try t.expectEqual(@as(u8, 0), run.glyphs[2].face);
         // The advance of the fallback glyph is the advance of its face.
-        const fb = font.fallback.?;
+        const fb = font.fallback.?.fallback.?;
         const adv = @as(f32, @floatFromInt(fb.advance(run.glyphs[1].id))) * fb.unitScale();
         try t.expectApproxEqAbs(adv, run.glyphs[2].x - run.glyphs[1].x, 0.01);
     }
@@ -1220,10 +1247,10 @@ test "ttf: a face with CBDT bitmaps and no outlines opens and gives its color im
     var run = try shape_mod.shape(gpa, font, "a\u{1F600}b");
     defer run.deinit(gpa);
     try t.expectEqual(@as(usize, 3), run.glyphs.len);
-    try t.expectEqual(@as(u8, 1), run.glyphs[1].face);
+    try t.expectEqual(@as(u8, 2), run.glyphs[1].face);
     try t.expectEqual(@as(u16, 1), run.glyphs[1].id);
     try t.expectApproxEqAbs(@as(f32, 16), run.glyphs[2].x - run.glyphs[1].x, 0.01);
-    const p = color.place(font.fallback.?, 1).?;
+    const p = color.place(font.fallback.?.fallback.?, 1).?;
     try t.expectEqual(@as(f32, 16), p.w);
     try t.expectEqual(@as(f32, 8), p.h);
     try t.expectEqual(@as(f32, 2), p.x);
@@ -1350,7 +1377,7 @@ test "shape: the ligatures of a color face make an emoji sequence one glyph" {
         try t.expectEqual(c.ids.len, run.glyphs.len);
         for (c.ids, run.glyphs, 0..) |id, g, k| {
             try t.expectEqual(id, g.id);
-            try t.expectEqual(@as(u8, 1), g.face);
+            try t.expectEqual(@as(u8, 2), g.face);
             try t.expectEqual(@as(u32, 0), g.cluster);
             // Each glyph has the advance of one em: 16 pixels.
             try t.expectApproxEqAbs(@as(f32, @floatFromInt(k * 16)), g.x, 0.01);
@@ -1887,8 +1914,9 @@ const CoverFinder = struct {
     fn families(_: *anyopaque) []const []const u8 {
         return &.{};
     }
-    fn cover(ctx: *anyopaque, cp: u21) ?fd.Found {
+    fn cover(ctx: *anyopaque, cp: u21, color: bool) ?fd.Found {
         const self: *CoverFinder = @ptrCast(@alignCast(ctx));
+        if (color) return null;
         self.asked += 1;
         const data = @embedFile("mono_regular");
         const face = @import("../text/ttf.zig").Face.initIndex(data, 0) catch return null;
@@ -1908,7 +1936,7 @@ test "shape: a code point that no face has comes from a face of the finder (ztk#
     var run = try shape_mod.shape(gpa, font, "a\u{2500}\u{2502}b");
     defer run.deinit(gpa);
     try t.expect(run.glyphs[1].id != 0);
-    try t.expectEqual(@as(u8, 1), run.glyphs[1].face);
+    try t.expectEqual(@as(u8, 2), run.glyphs[1].face);
     try t.expect(run.glyphs[2].id != 0);
     // One question for the block of U+2500 to U+257F.
     try t.expectEqual(@as(u32, 1), cf.asked);
@@ -1968,4 +1996,298 @@ test "text: an insert with newlines into a view on the line after the last newli
     try std.testing.expectEqualStrings("{\na\nb\nc\n} {a\nb\nc\n} 4.0 {1.0 4.0}", try h.eval("list [.a.p get 1.0 end] [.a get 1.0 end] [.a index end] [.a tag ranges t1]"));
     try std.testing.expectEqualStrings("{a\n} 2.0", try h.eval("list [.c get 1.0 end] [.c index end]"));
     try std.testing.expectEqualStrings("{} 1.0", try h.eval("list [.h get 1.0 end] [.h index end]"));
+}
+
+test "kerning index: each pair of Latin glyphs kerns as the searches give" {
+    const gpa = t.allocator;
+    // The code points of Basic Latin, Latin-1, and Latin Extended-A.
+    var cps: [0x180 - 0x20]u21 = undefined;
+    for (&cps, 0..) |*c, i| c.* = @intCast(0x20 + i);
+    const v = try ttf.Face.initVariable(variable);
+    var at: [4]i16 = undefined;
+    v.axes.normalize(&.{ std.math.nan(f64), 700 }, &at);
+    const Case = struct { face: ttf.Face, coords: []const i16 };
+    const cases = [_]Case{
+        .{ .face = try ttf.Face.init(regular), .coords = &.{} },
+        .{ .face = try ttf.Face.init(bold), .coords = &.{} },
+        .{ .face = v, .coords = &.{} },
+        .{ .face = v, .coords = at[0..2] },
+    };
+    for (cases) |c| {
+        var ix = try ttf.KernIndex.build(gpa, &c.face);
+        defer ix.deinit(gpa);
+        var kerned: usize = 0;
+        for (cps) |a| {
+            const l = c.face.glyphIndex(a);
+            if (l == 0) continue;
+            for (cps) |b| {
+                const r = c.face.glyphIndex(b);
+                if (r == 0) continue;
+                const want: f32 = if (c.coords.len > 0) c.face.kerningAt(l, r, c.coords) else @floatFromInt(c.face.kerning(l, r));
+                const got = c.face.kerningIndexed(&ix, l, r, c.coords);
+                if (want != got) std.debug.print("{u}{u}: want {d} got {d}\n", .{ a, b, want, got });
+                try t.expectEqual(want, got);
+                if (want != 0) kerned += 1;
+            }
+        }
+        try t.expect(kerned > 1000);
+    }
+}
+
+test "kerning index: a font measures with the index as with the searches" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    for ([_]u16{ 400, 700 }) |w| {
+        const f = try fonts.get(.{ .family = "Inter", .size = 13, .weight = w }, 1);
+        try t.expect(f.kern_index != null);
+        const text = "AVATAR Tyo LT Wa. Fa, y. r, \u{c5}V \u{153}T";
+        const indexed = shape_mod.measure(&fonts, f, text);
+        f.kern_index = null;
+        f.kern_cache = @splat(.{});
+        fonts.clearWidths();
+        try t.expectEqual(shape_mod.measure(&fonts, f, text), indexed);
+    }
+}
+
+test "font: the underline and the strikeout have the place and the thickness of the face" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    // `post` and `OS/2` of the two faces of the package: the underline of
+    // Inter is at -348 and 140 thick of 2,048 units, and that of JetBrains
+    // Mono at -155 and 50 of 1,000. The strikeouts are at 671 and 320.
+    const inter = (try fonts.get(.{ .family = "Inter", .size = 13 }, 1)).faceMetrics();
+    try t.expectEqual(@as(i32, -348), inter.underline.top);
+    try t.expectEqual(@as(i32, 140), inter.underline.thickness);
+    try t.expectEqual(@as(i32, 671), inter.strikeout.top);
+    try t.expectEqual(@as(i32, 140), inter.strikeout.thickness);
+    const mono = (try fonts.get(.{ .family = "JetBrains Mono", .size = 13 }, 1)).faceMetrics();
+    try t.expectEqual(@as(i32, -155), mono.underline.top);
+    try t.expectEqual(@as(i32, 50), mono.underline.thickness);
+    try t.expectEqual(@as(i32, 320), mono.strikeout.top);
+    // The deltas of MVAR: the static bold face has its lines at the values
+    // of the variable face at 700.
+    const b = try ttf.Face.init(bold);
+    const v = (try fonts.get(.{ .family = "Inter", .size = 13, .weight = 700 }, 1)).faceMetrics();
+    try t.expect(@abs(v.underline.top - b.underline.top) <= 1);
+    try t.expect(@abs(v.underline.thickness - b.underline.thickness) <= 1);
+    try t.expect(@abs(v.strikeout.thickness - b.strikeout.thickness) <= 1);
+    // Whole logical pixels: 13 px of Inter has 2.2 down and 0.9 thick.
+    const small = font_mod.Fonts.metrics(try fonts.get(.{ .family = "Inter", .size = 13 }, 1));
+    try t.expectEqual(font_mod.Metrics.Line{ .y = 2, .h = 1 }, small.underline);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = -4, .h = 1 }, small.strikeout);
+    const large = font_mod.Fonts.metrics(try fonts.get(.{ .family = "Inter", .size = 40 }, 1));
+    try t.expectEqual(font_mod.Metrics.Line{ .y = 7, .h = 3 }, large.underline);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = -13, .h = 3 }, large.strikeout);
+    // At each size the underline is under the baseline and in the line box.
+    for (6..80) |size| for ([_][]const u8{ "Inter", "JetBrains Mono" }) |fam| for ([_]u16{ 400, 700 }) |w| {
+        const m = font_mod.Fonts.metrics(try fonts.get(.{ .family = fam, .size = @floatFromInt(size), .weight = w }, 1));
+        try t.expect(m.underline.y >= 1 and m.underline.h >= 1 and m.strikeout.h >= 1);
+        try t.expect(m.underline.y + m.underline.h <= m.descent);
+        try t.expect(m.strikeout.y < 0 and m.strikeout.y > -m.ascent);
+    };
+}
+
+test "font: the underline and the strikeout follow a small line-height" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    // The box of Inter at 13 pixels falls from 17 rows to 13, with 2 rows
+    // below the baseline in place of 4.
+    const tight = font_mod.Fonts.metrics(try fonts.get(.{ .family = "Inter", .size = 13, .leading = -1 }, 1));
+    try t.expectEqual(@as(i32, 13), tight.line_height);
+    try t.expectEqual(@as(i32, 2), tight.descent);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = 1, .h = 1 }, tight.underline);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = -4, .h = 1 }, tight.strikeout);
+    // A larger line-height does not move the lines.
+    const loose = font_mod.Fonts.metrics(try fonts.get(.{ .family = "Inter", .size = 13, .leading = -2 }, 1));
+    try t.expectEqual(font_mod.Metrics.Line{ .y = 2, .h = 1 }, loose.underline);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = -4, .h = 1 }, loose.strikeout);
+    for (8..80) |size| for ([_][]const u8{ "Inter", "JetBrains Mono" }) |fam| {
+        const m = font_mod.Fonts.metrics(try fonts.get(.{ .family = fam, .size = @floatFromInt(size), .leading = -1 }, 1));
+        // The space under the baseline goes before the box.
+        try t.expect(m.underline.y == 1 or m.underline.y + m.underline.h <= m.descent);
+        try t.expect(m.strikeout.y >= -m.ascent and m.strikeout.y + m.strikeout.h <= m.descent);
+    };
+}
+
+test "font: bad values of post and OS/2 do not cover the text" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const f = try fonts.get(.{ .family = "Inter", .size = 26 }, 1);
+    for ([_]i32{ 32767, -32768 }) |top| {
+        f.underline = .{ .top = top, .thickness = 32767 };
+        f.strikeout = f.underline;
+        const m = font_mod.Fonts.metrics(f);
+        const most = @divTrunc(m.line_height, 6);
+        try t.expectEqual(most, m.underline.h);
+        try t.expectEqual(most, m.strikeout.h);
+        try t.expect(m.underline.y >= 1 and m.underline.y + most <= m.descent);
+        try t.expect(m.strikeout.y >= -m.ascent and m.strikeout.y + most <= m.descent);
+    }
+}
+
+test "font: the underline of a face with no descent is below the line box" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const data = try t.allocator.dupe(u8, @embedFile("pixel_font"));
+    const fam = try fonts.addFile(data, null, null, null);
+    const m = font_mod.Fonts.metrics(try fonts.get(.{ .family = fam, .size = 16 }, 1));
+    try t.expectEqual(@as(i32, 0), m.descent);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = 1, .h = 1 }, m.underline);
+}
+
+test "font: a face with no underline of its own gets a line from its line height" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const f = try fonts.get(.{ .family = "Inter", .size = 26 }, 1);
+    f.underline = .{};
+    f.strikeout = .{};
+    const m = font_mod.Fonts.metrics(f);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = 1, .h = @divTrunc(m.line_height + 8, 16) }, m.underline);
+    try t.expectEqual(font_mod.Metrics.Line{ .y = -@divTrunc(m.ascent * 3, 10), .h = m.underline.h }, m.strikeout);
+}
+
+test "the signs of ztk#630 come from a face of outlines" {
+    if (!font_mod.Fonts.embedded) return error.SkipZigTest;
+    const gpa = t.allocator;
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    for ([_][]const u8{ "Inter", "monospace" }) |family| {
+        const font = try fonts.get(.{ .family = family, .size = 13 }, 1);
+        for ([_]u21{ 0x25D0, 0x275A, 0x21BB, 0x2315, 0x25BE, 0x2715, 0x2699 }) |cp| {
+            var f: ?*font_mod.Font = font;
+            const hit = while (f) |x| : (f = x.fallback) {
+                if (x.system == null and x.face.glyphIndex(cp) != 0) break x;
+            } else null;
+            try t.expect(hit != null);
+            try t.expect(!hit.?.face.hasColor());
+        }
+    }
+    // A code point with Emoji_Presentation=Yes is not in the symbol face,
+    // so a color emoji face can draw it with no U+FE0F.
+    const sym = try @import("../text/ttf.zig").Face.initIndex(font_mod.Fonts.symbols, 0);
+    for ([_]u21{ 0x2B50, 0x26BD, 0x231A, 0x2614 }) |cp| try t.expectEqual(@as(u16, 0), sym.glyphIndex(cp));
+    try t.expect(sym.glyphIndex(0x25D0) != 0);
+}
+
+test "fontdir: a search takes a face of outlines first only for a sign with a text form" {
+    const fontdir = @import("../text/fontdir.zig");
+    for ([_]u21{ 0x25D0, 0x2699, 0x2764, 0x2715 }) |cp| try t.expect(fontdir.outlineFirst(cp));
+    for ([_]u21{ 0x1F600, 0x2B50, 0x26BD, 0x231A }) |cp| try t.expect(!fontdir.outlineFirst(cp));
+}
+
+test "shape: a sign with the emoji selector is no empty box when no face has its color form (ztk#630)" {
+    if (!font_mod.Fonts.embedded) return error.SkipZigTest;
+    const gpa = t.allocator;
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    const font = try fonts.get(.{ .family = "Inter", .size = 13 }, 1);
+    for ([_][]const u8{ "\u{2699}\u{FE0F}", "\u{2714}\u{FE0F}" }) |s| {
+        var run = try shape_mod.shape(gpa, font, s);
+        defer run.deinit(gpa);
+        try t.expectEqual(@as(usize, 1), run.glyphs.len);
+        try t.expect(run.glyphs[0].id != 0);
+        try t.expectEqual(@as(u8, 1), run.glyphs[0].face);
+    }
+}
+
+/// A face of color images with the code points `cps`, sorted, as the
+/// glyphs 1, 2, and so on.
+fn colorFace(gpa: std.mem.Allocator, cps: []const u32) ![]u8 {
+    var cmap: Bytes = .{ .gpa = gpa };
+    defer cmap.list.deinit(gpa);
+    for ([_]u16{ 0, 1, 3, 10, 0, 12, 12, 0 }) |v| try cmap.int(u16, v);
+    for ([_]u32{ @intCast(16 + 12 * cps.len), 0, @intCast(cps.len) }) |v| try cmap.int(u32, v);
+    for (cps, 1..) |cp, gid| for ([_]u32{ cp, cp, @intCast(gid) }) |v| try cmap.int(u32, v);
+    var px: [4]u8 = .{ 1, 2, 3, 255 };
+    const file = try @import("../base/png.zig").encode(gpa, .{ .width = 1, .height = 1, .pixels = &px });
+    defer gpa.free(file);
+    const tabs = try cbdtTables(gpa, file);
+    defer gpa.free(tabs.cblc);
+    defer gpa.free(tabs.cbdt);
+    var head: [54]u8 = @splat(0);
+    head[19] = 16;
+    var hhea: [36]u8 = @splat(0);
+    hhea[35] = 1;
+    return fontFile(gpa, &.{
+        .{ .tag = "head", .data = &head },
+        .{ .tag = "hhea", .data = &hhea },
+        .{ .tag = "maxp", .data = &.{ 0, 1, 0, 0, 0, @intCast(cps.len + 1) } },
+        .{ .tag = "hmtx", .data = &.{ 0, 16, 0, 0 } },
+        .{ .tag = "cmap", .data = cmap.list.items },
+        .{ .tag = "CBLC", .data = tabs.cblc },
+        .{ .tag = "CBDT", .data = tabs.cbdt },
+    });
+}
+
+test "shape: a sign with the emoji selector takes the color image when a face has one (ztk#630)" {
+    if (!font_mod.Fonts.embedded) return error.SkipZigTest;
+    const gpa = t.allocator;
+    const data = try colorFace(gpa, &.{ 0x2699, 0x2714 });
+    defer gpa.free(data);
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    try fonts.addFallback(data, 0);
+    const font = try fonts.get(.{ .family = "Inter", .size = 13 }, 1);
+    // With the selector the color image, and without it the outline.
+    for ([_]struct { []const u8, u8 }{
+        .{ "\u{2699}\u{FE0F}", 2 },
+        .{ "\u{2714}\u{FE0F}", 2 },
+        .{ "\u{2699}", 1 },
+        .{ "\u{2699}\u{FE0E}", 1 },
+    }) |c| {
+        var run = try shape_mod.shape(gpa, font, c[0]);
+        defer run.deinit(gpa);
+        try t.expectEqual(@as(usize, 1), run.glyphs.len);
+        try t.expect(run.glyphs[0].id != 0);
+        try t.expectEqual(c[1], run.glyphs[0].face);
+    }
+}
+
+/// The fonts of a system with a face of color images and a face of
+/// outlines, which both have the signs with a text form. It gives the
+/// outlines first, as the search on Linux does.
+const TwoFinder = struct {
+    color: []const u8,
+    outline: []const u8,
+    const fd = @import("../text/fontdir.zig");
+    const vt: fd.Finder.VTable = .{ .find = CoverFinder.find, .families = CoverFinder.families, .cover = cover };
+    fn cover(ctx: *anyopaque, cp: u21, color: bool) ?fd.Found {
+        const self: *TwoFinder = @ptrCast(@alignCast(ctx));
+        for ([_][]const u8{ self.outline, self.color }, 0..) |data, id| {
+            if (color and id == 0) continue;
+            const face = @import("../text/ttf.zig").Face.initIndex(data, 0) catch continue;
+            if (face.glyphIndex(cp) != 0) return .{ .id = @intCast(id), .data = data, .index = 0, .family = "x" };
+        }
+        return null;
+    }
+};
+
+test "shape: a sign with the emoji selector is in color in each order of the text (ztk#630)" {
+    if (!font_mod.Fonts.embedded) return error.SkipZigTest;
+    const gpa = t.allocator;
+    // The outlines of U+2600, U+2699, and U+2714 are the ones of the symbol
+    // face, as DejaVu Sans has them on many systems.
+    const data = try colorFace(gpa, &.{ 0x2600, 0x2699, 0x2714, 0x1F600 });
+    defer gpa.free(data);
+    const gear, const check, const sun, const face = .{ "\u{2699}\u{FE0F}", "\u{2714}\u{FE0F}", "\u{2600}\u{FE0F}", "\u{1F600}" };
+    for ([_][5][]const u8{
+        .{ gear, check, sun, face, gear },
+        .{ face, gear, check, sun, gear },
+        // A sign with no selector asks for outlines first.
+        .{ "\u{2600}", sun, gear, check, face },
+    }, 0..) |order, n| {
+        var two: TwoFinder = .{ .color = data, .outline = font_mod.Fonts.symbols };
+        var fonts = try font_mod.Fonts.init(gpa);
+        defer fonts.deinit();
+        fonts.finder = .{ .ctx = &two, .vtable = &TwoFinder.vt };
+        const font = try fonts.get(.{ .family = "Inter", .size = 13 }, 1);
+        for (order, 0..) |s, k| {
+            var run = try shape_mod.shape(gpa, font, s);
+            defer run.deinit(gpa);
+            var f = font;
+            for (0..run.glyphs[0].face) |_| f = f.fallback.?;
+            try t.expectEqual(!(n == 2 and k == 0), f.face.hasColor());
+            try t.expect(run.glyphs[0].id != 0);
+        }
+    }
 }

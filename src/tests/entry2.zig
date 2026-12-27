@@ -341,7 +341,7 @@ test "entry2: a delete key in a readonly or disabled ttk entry moves the insert 
         \\proc keys {c st} {
         \\    $c .e; pack .e; .e insert 0 {ab cde}; focus .e; update
         \\    set r {}
-        \\    foreach k {BackSpace Delete Control-h Control-d} {
+        \\    foreach k $::keys {
         \\        .e configure -state normal; .e icursor 3; .e selection range 1 4; .e configure -state $st
         \\        event generate .e <$k>; update
         \\        lappend r [.e get] [.e index insert] [.e selection present]
@@ -350,12 +350,15 @@ test "entry2: a delete key in a readonly or disabled ttk entry moves the insert 
         \\    return $r
         \\}
     );
+    // Control-h and Control-d are bindings of X11, and only a ztk for Linux has them (`linux_bindings` of entry.zig).
+    const linux = @import("builtin").os.tag == .linux;
+    _ = try h.eval(if (linux) "set keys {BackSpace Delete Control-h Control-d}" else "set keys {BackSpace Delete}");
     for ([_][]const u8{ "readonly", "disabled" }) |st| {
         var buf: [64]u8 = undefined;
         for ([_][]const u8{ "ttk::entry", "ttk::spinbox", "ttk::combobox" }) |c|
-            try t.expectEqualStrings("{ab cde} 1 1 {ab cde} 1 1 {ab cde} 1 1 {ab cde} 1 1", try h.eval(try std.fmt.bufPrint(&buf, "keys {s} {s}", .{ c, st })));
+            try t.expectEqualStrings(if (linux) "{ab cde} 1 1 {ab cde} 1 1 {ab cde} 1 1 {ab cde} 1 1" else "{ab cde} 1 1 {ab cde} 1 1", try h.eval(try std.fmt.bufPrint(&buf, "keys {s} {s}", .{ c, st })));
         for ([_][]const u8{ "entry", "spinbox" }) |c|
-            try t.expectEqualStrings("{ab cde} 3 1 {ab cde} 3 1 {ab cde} 3 1 {ab cde} 3 1", try h.eval(try std.fmt.bufPrint(&buf, "keys {s} {s}", .{ c, st })));
+            try t.expectEqualStrings(if (linux) "{ab cde} 3 1 {ab cde} 3 1 {ab cde} 3 1 {ab cde} 3 1" else "{ab cde} 3 1 {ab cde} 3 1", try h.eval(try std.fmt.bufPrint(&buf, "keys {s} {s}", .{ c, st })));
     }
     // Tab into a combobox that does not take text keeps its cursor.
     try t.expectEqualStrings("0 1 0 1", try h.eval("ttk::combobox .c; button .b; pack .b .c; .c insert 0 abc; .c icursor 1; set r {}; foreach s {readonly disabled} {.c configure -state $s; event generate .c <<TraverseIn>>; lappend r [.c selection present] [.c index insert]}; set r"));
@@ -576,4 +579,47 @@ test "entry2: a binding or a menu letter of the app wins over a key of Emacs (#2
     _ = try h.eval("menu .m; menu .m.f -tearoff 0; .m.f add command -label Open; .m add cascade -label File -underline 0 -menu .m.f; . configure -menu .m; update");
     try t.expectEqualStrings("{} {ab cd ef} 4", try h.eval("set r [key Meta-f]; event generate . <Key-Escape>; event generate . <Key-Escape>; update; set r"));
     try t.expectEqualStrings("{} {ab cd ef} 3", try h.eval("focus .e; update; key Meta-b"));
+}
+
+test "entry2: the keys that select and paste on Linux, and Shift after a selection of the script" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var buf: [256]u8 = undefined;
+    _ = try h.eval(
+        \\entry .entry; ttk::entry .ttk; pack .entry .ttk; update
+        \\proc key {w k {sel {}}} {
+        \\    clipboard clear; clipboard append ZZ
+        \\    focus -force $w; update
+        \\    $w delete 0 end; $w insert 0 "ab cd.ef gh"; $w selection clear; $w icursor 5
+        \\    if {$sel ne ""} {$w selection range {*}$sel}
+        \\    event generate $w <$k>
+        \\    set r [list [$w get] [$w index insert]]
+        \\    if {[$w selection present]} {lappend r [$w index sel.first] [$w index sel.last]}
+        \\    set r
+        \\}
+    );
+    // The key, the result in a classic entry, and in a ttk entry, or "" for the same.
+    const cases = [_][3][]const u8{
+        .{ "Control-Shift-Left", "{ab cd.ef gh} 3 3 5", "" },
+        .{ "Control-Shift-Right", "{ab cd.ef gh} 8 5 8", "" },
+        .{ "Control-A", "{ab cd.ef gh} 0 0 5", "" },
+        .{ "Control-E", "{ab cd.ef gh} 11 5 11", "" },
+        .{ "Control-B", "{ab cd.ef gh} 4 4 5", "" },
+        .{ "Control-F", "{ab cd.ef gh} 6 5 6", "" },
+        .{ "Shift-Insert", "{ab cdZZ.ef gh} 7", "" },
+        .{ "Shift-Delete", "{ab cd.ef gh} 5", "" },
+        .{ "Shift-Delete {3 7}", "{ab f gh} 3", "" },
+        .{ "Control-slash", "{ab cd.ef gh} 5 0 11", "" },
+        .{ "Shift-Left {3 7}", "{ab cd.ef gh} 4 4 7", "{ab cd.ef gh} 4 3 4" },
+        .{ "Shift-Right {3 7}", "{ab cd.ef gh} 6 3 6", "" },
+        .{ "Shift-Home {3 7}", "{ab cd.ef gh} 0 0 7", "" },
+        .{ "Shift-End {3 7}", "{ab cd.ef gh} 11 3 11", "" },
+    };
+    for (cases) |c| {
+        try t.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, "key .entry {s}", .{c[0]})));
+        try t.expectEqualStrings(if (c[2].len > 0) c[2] else c[1], try h.eval(try std.fmt.bufPrint(&buf, "key .ttk {s}", .{c[0]})));
+    }
+    try t.expectEqualStrings("cd.e", try h.eval("key .entry Control-Insert {3 7}; clipboard get"));
 }

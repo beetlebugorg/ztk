@@ -340,9 +340,9 @@ fn rampColor(q: Quad, t: f32) -> vec4f {
     // with params.x 1, the one texel under the pixel (nearest).
     var c: vec4f;
     if (q.params.x > 0.5) {
-      c = textureLoad(images, vec2i(clamp(floor(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw)), vec2f(0.0), vec2f(1023.0))), 0);
+      c = textureLoad(images, vec2i(clamp(floor(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw)), vec2f(0.0), vec2f(textureDimensions(images)) - 1.0)), 0);
     } else {
-      let uu = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, vec2f(0.0), vec2f(1022.0));
+      let uu = clamp(q.uv.xy + (p - q.rect.xy) * (q.uv.zw / q.rect.zw) - 0.5, vec2f(0.0), vec2f(textureDimensions(images)) - 2.0);
       let f = uu - floor(uu);
       let i = vec2i(floor(uu));
       c = mix(mix(textureLoad(images, i, 0), textureLoad(images, i + vec2i(1, 0), 0), f.x),
@@ -418,6 +418,10 @@ export async function createWebGPU(canvas, ex, options = {}) {
   // one in each frame. `full` is true when the next draw draws all.
   let frameTex = null, clearPipeline, clearColor, clearGroup, full = true;
 
+  // The texture of the image page with `rows` rows: the page grows
+  // (`ztk_image_rows`).
+  const makeImageTex = (rows) => device.createTexture({ size: [ATLAS, rows], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+
   const build = () => {
     const module = device.createShaderModule({ code: WGSL });
     pipeline = device.createRenderPipeline({
@@ -465,7 +469,7 @@ export async function createWebGPU(canvas, ex, options = {}) {
     meshBindGroup = null;
     uniforms = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     atlasTex = device.createTexture({ size: [ATLAS, ATLAS], format: "r8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-    imageTex = device.createTexture({ size: [ATLAS, ATLAS], format: "rgba8unorm", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    imageTex = makeImageTex(ATLAS);
     quadCap = 0;
     bindGroup = null;
     atlasVersion = -1;
@@ -528,7 +532,16 @@ export async function createWebGPU(canvas, ex, options = {}) {
       if (p) {
         device.queue.writeTexture({ texture: atlasTex }, new Uint8Array(ex.memory.buffer, p, ATLAS * ATLAS), { bytesPerRow: ATLAS }, [ATLAS, ATLAS]);
         const ip = ex.ztk_images ? ex.ztk_images() : 0;
-        if (ip) device.queue.writeTexture({ texture: imageTex }, new Uint8Array(ex.memory.buffer, ip, ATLAS * ATLAS * 4), { bytesPerRow: ATLAS * 4 }, [ATLAS, ATLAS]);
+        if (ip) {
+          const rows = ex.ztk_image_rows ? ex.ztk_image_rows() : ATLAS;
+          if (rows !== imageTex.height) {
+            imageTex.destroy();
+            imageTex = makeImageTex(rows);
+            bindGroup = null;
+            meshBindGroup = null;
+          }
+          device.queue.writeTexture({ texture: imageTex }, new Uint8Array(ex.memory.buffer, ip, ATLAS * rows * 4), { bytesPerRow: ATLAS * 4 }, [ATLAS, rows]);
+        }
         atlasVersion = v;
       }
     }

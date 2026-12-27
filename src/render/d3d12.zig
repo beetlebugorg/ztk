@@ -145,6 +145,8 @@ pub const D3D12 = struct {
     atlas: Buffer = .{},
     /// The RGBA image page of the atlas, 4 bytes for each texel.
     images: Buffer = .{},
+    /// The bytes of the image page in `images`.
+    images_size: usize = 0,
     images_generation: ?u32 = null,
     /// A buffer for each external image of the atlas (`text/external.zig`).
     exts: std.ArrayList(ExtBuffer) = .empty,
@@ -212,6 +214,7 @@ pub const D3D12 = struct {
         try v.createBuffer(&v.atlas, page_bytes, api.HEAP_TYPE_UPLOAD);
         errdefer v.destroyBuffer(&v.atlas);
         try v.createBuffer(&v.images, page_bytes * 4, api.HEAP_TYPE_UPLOAD);
+        v.images_size = page_bytes * 4;
         return v;
     }
 
@@ -331,7 +334,7 @@ pub const D3D12 = struct {
 
     fn createPipeline(v: *D3D12) !void {
         const params = [_]api.ROOT_PARAMETER{
-            .{ .ParameterType = api.ROOT_PARAMETER_TYPE_32BIT_CONSTANTS, .u = .{ .Constants = .{ .ShaderRegister = 0, .Num32BitValues = 5 } } },
+            .{ .ParameterType = api.ROOT_PARAMETER_TYPE_32BIT_CONSTANTS, .u = .{ .Constants = .{ .ShaderRegister = 0, .Num32BitValues = 6 } } },
             .{ .ParameterType = api.ROOT_PARAMETER_TYPE_SRV, .u = .{ .Descriptor = .{ .ShaderRegister = 0 } } },
             .{ .ParameterType = api.ROOT_PARAMETER_TYPE_SRV, .u = .{ .Descriptor = .{ .ShaderRegister = 1 } } },
             .{ .ParameterType = api.ROOT_PARAMETER_TYPE_SRV, .u = .{ .Descriptor = .{ .ShaderRegister = 2 } } },
@@ -597,9 +600,21 @@ pub const D3D12 = struct {
     }
 
     /// Copies the atlas page to its buffer when its generation changed.
+    /// The image page grows (`ImagePage.grow`), and its buffer with it: the
+    /// last draw waited on its fence, so the GPU reads no buffer here.
     fn syncAtlas(v: *D3D12, atlas: *const Atlas) void {
         syncPage(&v.atlas, &v.atlas_generation, atlas.generation, atlas.page());
-        syncPage(&v.images, &v.images_generation, atlas.images.generation, atlas.imagePage());
+        const page = atlas.imagePage();
+        if (page.len > v.images_size) {
+            var buf: Buffer = .{};
+            if (v.createBuffer(&buf, page.len, api.HEAP_TYPE_UPLOAD)) {
+                v.destroyBuffer(&v.images);
+                v.images = buf;
+                v.images_size = page.len;
+                v.images_generation = null;
+            } else |_| {}
+        }
+        syncPage(&v.images, &v.images_generation, atlas.images.generation, page[0..@min(page.len, v.images_size)]);
     }
 
     fn syncPage(buf: *Buffer, seen: *?u32, generation: u32, page: []const u8) void {
@@ -625,7 +640,7 @@ pub const D3D12 = struct {
         while (k < v.exts.items.len) {
             const e = &v.exts.items[k];
             const keep = for (ext.images.items) |im| {
-                if (im.id == e.id and im.w == e.w and im.h == e.h) break true;
+                if (im.id == e.id and im.w == e.w and im.h == e.h and im.tex == null) break true;
             } else false;
             if (keep) {
                 k += 1;
@@ -635,6 +650,11 @@ pub const D3D12 = struct {
             }
         }
         for (ext.images.items, 0..) |im, i| {
+            if (im.tex) |tex| {
+                // No import of a texture of the program yet: it gives the pixels.
+                tex.refused.store(true, .release);
+                continue;
+            }
             if (v.extOf(im.id)) |e| {
                 if (ext.takeDirty(i)) |d| copyPart(e, im, d);
                 continue;
@@ -730,6 +750,8 @@ pub const D3D12 = struct {
             call(void, v.list, slot.list_set_root_signature, .{v.root});
             const size = [2]f32{ @floatFromInt(t.width), @floatFromInt(t.height) };
             call(void, v.list, slot.list_set_root_constants, .{ @as(u32, 0), @as(u32, 2), &size, @as(u32, 0) });
+            const rows: u32 = @intCast(v.images_size / (Atlas.page_size * 4));
+            call(void, v.list, slot.list_set_root_constants, .{ @as(u32, 0), @as(u32, 1), &rows, @as(u32, 5) });
             call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 1), gpuAddress(&v.instances) });
             call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 2), gpuAddress(&v.atlas) });
             call(void, v.list, slot.list_set_root_srv, .{ @as(u32, 3), gpuAddress(&v.images) });

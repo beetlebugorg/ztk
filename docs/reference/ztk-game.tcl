@@ -84,6 +84,7 @@ command ztk::game {
                 proc spin {dt} { while 1 {} }
                 ztk::game loop -update spin -budget 1000
                 ztk::game step
+                update
                 list $::err [dict get [ztk::game info] running]
             } {{ZTK GAME BUDGET} 0}
             error {ztk::game loop -budget -1} {expected a count of 0 or more but got "-1"} {ZTK GAME BUDGET}
@@ -413,7 +414,7 @@ command ztk::game {
         synopsis {ztk::game pointers}
         summary {Gives the pointer and the fingers on the view as a list of dicts.}
         description {
-            Each dict has the keys `id`, `x`, `y`, and `state`. The id 0 is the mouse, and a finger has the id 1 or more. The point is in logical pixels of the view. STATE is `pressed` in the first step of a press, `held` later, and `released` in the step after the release, once. The game sees the input from its first call of `ztk::game`. Text input stays with the Tk widgets.
+            Each dict has the keys `id`, `x`, `y`, and `state`. The id 0 is the mouse, and a finger has the id 1 or more. The point is in logical pixels of the view. STATE is `pressed` in the first step of a press, `held` later, and `released` in the step after the release, once. A press and its release between two steps give `pressed` in one step and `released` in the next step. The game sees the input from its first call of `ztk::game`. Text input stays with the Tk widgets.
         }
         returns {A list of dicts.}
         example {

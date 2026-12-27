@@ -1,0 +1,1 @@
+- **The keys work in the list of a combobox** (#2518): a click on the arrow of a `ttk::combobox` takes the focus, so Down, Return, and Escape work in its list, as in Tk. The list opens with its first row active when no row is the value, and Return takes it.

@@ -7,7 +7,8 @@
 //! against the public key in KEYFILE (64 hex digits, default
 //! src/bundle/runtime-key.txt, the key of src/bundle/runtimes.zig), then
 //! the SHA-256 of each file that SHA256SUMS names. A file of DIR that
-//! SHA256SUMS does not name is a mismatch too, except a `.sig` file.
+//! SHA256SUMS does not name is a mismatch too, except a `.sig` file: each
+//! NAME.sig must be a signature of the file NAME by the same key.
 //! `--unsigned` skips the signature: tools/release-sign.tcl uses it on a
 //! draft, before it signs.
 //!
@@ -27,6 +28,19 @@ fn fail(io: Io, comptime fmt: []const u8, args: anytype) noreturn {
     w.interface.print("release-verify: " ++ fmt ++ "\n", args) catch {};
     w.interface.flush() catch {};
     std.process.exit(1);
+}
+
+/// DIR/NAME.sig must be a signature of `bytes`, the content of DIR/NAME.
+fn checkSig(a: std.mem.Allocator, io: Io, dir: []const u8, name: []const u8, bytes: []const u8, public: Ed25519.PublicKey) void {
+    const path = std.fmt.allocPrint(a, "{s}/{s}.sig", .{ dir, name }) catch fail(io, "out of memory", .{});
+    const text = Io.Dir.cwd().readFileAlloc(io, path, a, .limited(4096)) catch
+        fail(io, "{s} has no {s}.sig: the release is not signed", .{ dir, name });
+    var sig: [Ed25519.Signature.encoded_length]u8 = undefined;
+    const hex = std.mem.trim(u8, text, " \t\r\n");
+    if (hex.len != 2 * sig.len) fail(io, "{s}.sig is not 128 hex digits", .{name});
+    _ = std.fmt.hexToBytes(&sig, hex) catch fail(io, "{s}.sig is not hex", .{name});
+    Ed25519.Signature.fromBytes(sig).verify(bytes, public) catch
+        fail(io, "{s}.sig is not a signature of {s} by the key of the owner", .{ name, name });
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -69,14 +83,18 @@ pub fn main(init: std.process.Init) !void {
         if (key_hex.len != 2 * pub_bytes.len) fail(io, "the public key {s} is not 64 hex digits", .{key_path});
         _ = std.fmt.hexToBytes(&pub_bytes, key_hex) catch fail(io, "the public key {s} is not hex", .{key_path});
         const public = Ed25519.PublicKey.fromBytes(pub_bytes) catch fail(io, "the public key {s} is not a key", .{key_path});
-        const sig_text = cwd.readFileAlloc(io, try std.fs.path.join(a, &.{ dir, "SHA256SUMS.sig" }), a, .limited(4096)) catch
-            fail(io, "{s} has no SHA256SUMS.sig: the release is not signed", .{dir});
-        var sig_bytes: [Ed25519.Signature.encoded_length]u8 = undefined;
-        const sig_hex = std.mem.trim(u8, sig_text, " \t\r\n");
-        if (sig_hex.len != 2 * sig_bytes.len) fail(io, "SHA256SUMS.sig is not 128 hex digits", .{});
-        _ = std.fmt.hexToBytes(&sig_bytes, sig_hex) catch fail(io, "SHA256SUMS.sig is not hex", .{});
-        Ed25519.Signature.fromBytes(sig_bytes).verify(sums, public) catch
-            fail(io, "SHA256SUMS.sig is not a signature of SHA256SUMS by the key {s}", .{key_path});
+        checkSig(a, io, dir, "SHA256SUMS", sums, public);
+        // The signature of the manifest of the runtimes, and any other.
+        var sd = cwd.openDir(io, dir, .{ .iterate = true }) catch fail(io, "cannot open {s}", .{dir});
+        defer sd.close(io);
+        var sit = sd.iterate();
+        while (try sit.next(io)) |e| {
+            if (!std.mem.endsWith(u8, e.name, ".sig") or std.mem.eql(u8, e.name, "SHA256SUMS.sig")) continue;
+            const name = try a.dupe(u8, e.name[0 .. e.name.len - 4]);
+            const bytes = cwd.readFileAlloc(io, try std.fs.path.join(a, &.{ dir, name }), a, .limited(64 << 20)) catch
+                fail(io, "{s}.sig has no file {s}", .{ name, name });
+            checkSig(a, io, dir, name, bytes, public);
+        }
     }
 
     var named: std.StringHashMapUnmanaged(void) = .empty;

@@ -397,6 +397,171 @@ test "canvas: ztk::animate moves items, with a frame in the middle and a replace
     try t.expectEqualStrings("1", try h.eval("set done"));
 }
 
+test "canvas: a text that the edge cuts shows its own letters in each moment of a move (ztk#2586)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    // Two lines, 0 and 1, go up by one line in a canvas of one line. Then
+    // ten digits go to the left in a canvas of 60 pixels. In each moment
+    // the item looks as it does when `coords` puts it at that place.
+    _ = try h.eval(
+        \\set high [font metrics {Helvetica 32} -linespace]
+        \\canvas .c -width 60 -height $high -background white -highlightthickness 0
+        \\pack .c
+        \\ztk::animate reduce 0
+        \\proc differ {to} {
+        \\    set home [.c coords col]
+        \\    set bad {}
+        \\    foreach ms {20 100 200 300} {
+        \\        .c coords col {*}$home
+        \\        set from [ztk::clock get]
+        \\        ztk::clock set $from
+        \\        update
+        \\        set id [ztk::animate {.c col} -coords $to -duration 400 -easing linear]
+        \\        ztk::clock set [expr {$from + $ms}]
+        \\        update
+        \\        set at [.c coords col]
+        \\        set moved [ztk::snapshot .c]
+        \\        ztk::animate cancel $id
+        \\        .c coords col 10 200
+        \\        update
+        \\        .c coords col {*}$at
+        \\        update
+        \\        if {$moved ne [ztk::snapshot .c]} { lappend bad $ms }
+        \\    }
+        \\    .c coords col {*}$home
+        \\    return $bad
+        \\}
+        \\.c create text 10 0 -anchor nw -text 0\n1 -font {Helvetica 32} -tags col
+        \\update
+    );
+    try t.expectEqualStrings("", try h.eval("differ [list 10 -$high]"));
+    _ = try h.eval(".c itemconfigure col -text 0123456789; update");
+    try t.expectEqualStrings("", try h.eval("differ {-140 0}"));
+}
+
+test "canvas: a width that an easing takes past 0 stays at 0 (ztk#2585)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 100 -height 60 -background white -highlightthickness 0
+        \\pack .c
+        \\.c create rectangle 10 10 60 40 -fill {} -outline red -width 2 -tags x
+        \\ztk::animate reduce 0
+        \\update
+        \\set from [ztk::clock get]
+        \\ztk::clock set $from
+        \\update
+        \\ztk::animate {.c x} -width 0 -duration 400 -easing {cubic-bezier 0.5 -1 0.5 2}
+        \\ztk::clock set [expr {$from + 320}]
+        \\update
+        \\set w320 [.c itemcget x -width]
+        \\set s320 [ztk::snapshot .c]
+        \\ztk::clock set [expr {$from + 400}]
+        \\update
+    );
+    // The same picture as at the end, where the width is 0: no outline.
+    try t.expectEqualStrings("0", try h.eval("set w320"));
+    try t.expectEqualStrings("0", try h.eval(".c itemcget x -width"));
+    try t.expectEqualStrings("1", try h.eval("expr {$s320 eq [ztk::snapshot .c]}"));
+    // On the way up from 0, the same curve goes below 0 at its start.
+    _ = try h.eval("set from [ztk::clock get]; ztk::animate {.c x} -width 4 -duration 400 -easing {cubic-bezier 0.5 -1 0.5 2}; ztk::clock set [expr {$from + 80}]; update");
+    try t.expectEqualStrings("0", try h.eval(".c itemcget x -width"));
+}
+
+test "canvas: a polygon, a line, and an oval of a new size show in each moment of a move" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    // The red pixels of a grid, and the left one.
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100 -background white -highlightthickness 0 -bd 0; pack .c
+        \\proc red {} {
+        \\    set p [image create photo -data [ztk::snapshot .c]]
+        \\    set seen {}
+        \\    for {set x 0} {$x < 200} {incr x 4} {
+        \\        for {set y 0} {$y < 100} {incr y 4} { if {[$p get $x $y] eq {255 0 0}} { lappend seen $x } }
+        \\    }
+        \\    image delete $p
+        \\    return [list [llength $seen] [lindex $seen 0]]
+        \\}
+        \\proc moved {kind from to width} {
+        \\    .c delete all
+        \\    .c create $kind $from -fill red -width $width -tags x
+        \\    update
+        \\    set t [ztk::clock get]
+        \\    ztk::clock set $t
+        \\    ztk::animate {.c x} -coords $to -duration 400 -easing linear
+        \\    set left -1
+        \\    foreach ms {100 200 300 500} {
+        \\        ztk::clock set [expr {$t + $ms}]; update
+        \\        lassign [red] n x
+        \\        if {$n < 10 || $x <= $left} { return "$kind at $ms ms: $n pixels from $x, before from $left" }
+        \\        set left $x
+        \\    }
+        \\    return ok
+        \\}
+    );
+    try t.expectEqualStrings("ok", try h.eval("moved rectangle {20 30 60 70} {120 30 160 70} 1"));
+    try t.expectEqualStrings("ok", try h.eval("moved polygon {20 30 60 30 60 70 20 70} {120 30 160 30 160 70 120 70} 1"));
+    try t.expectEqualStrings("ok", try h.eval("moved line {20 30 60 70} {120 30 160 70} 8"));
+    try t.expectEqualStrings("ok", try h.eval("moved oval {20 30 60 70} {120 30 161 70} 1"));
+    // A color alone still goes to the render thread, for a polygon too.
+    _ = try h.eval(
+        \\.c delete all; .c create polygon 20 30 60 30 60 70 20 70 -fill red -tags x; update
+        \\ztk::animate {.c x} -fill blue -duration 400 -easing linear; update
+    );
+    try t.expectEqual(@as(usize, 1), h.app.render.last.?.anims.items.len);
+}
+
+test "canvas: a spring takes an item past its end and back" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100 -background white -highlightthickness 0 -bd 0; pack .c
+        \\.c create rectangle 20 30 60 70 -fill red -outline {} -tags x
+        \\update
+        \\set t [ztk::clock get]
+        \\ztk::clock set $t
+        \\ztk::animate {.c x} -coords {120 30 160 70} -easing {spring 200 7 1}
+        \\proc left ms {
+        \\    ztk::clock set [expr {$::t + $ms}]; update
+        \\    set p [image create photo -data [ztk::snapshot .c]]
+        \\    for {set x 0} {$x < 199 && [$p get $x 50] ne {255 0 0}} {incr x} {}
+        \\    image delete $p
+        \\    return $x
+        \\}
+    );
+    // Each picture has the item where its coordinates are.
+    try t.expectEqualStrings("", try h.eval(
+        \\set bad {}; set most 0
+        \\for {set ms 20} {$ms <= 900} {incr ms 20} {
+        \\    set x [left $ms]; set at [lindex [.c coords x] 0]
+        \\    if {abs($x - $at) > 1.5} { lappend bad "$ms ms: $x and not $at" }
+        \\    set most [expr {max($most, $x)}]
+        \\}
+        \\set bad
+    ));
+    try t.expectEqualStrings("1", try h.eval("expr {$most > 155 && $most < 170}"));
+    // Between two paints the render thread goes on from there, near the end too.
+    _ = try h.eval("ztk::clock set $t; .c coords x 20 30 60 70; ztk::animate {.c x} -coords {120 30 160 70} -easing {spring 200 7 1}; update");
+    const timing: @import("../base/easing.zig").Timing = .{ .spring = .{ 200, 7, 1 } };
+    const len = @import("../base/easing.zig").springDuration(.{ 200, 7, 1 });
+    var ms: u32 = 20;
+    while (ms < 900) : (ms += 20) {
+        var buf: [64]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "ztk::clock set [expr {{$t + {d}}}]; update", .{ms}));
+        const f = h.app.render.last.?;
+        if (f.anims.items.len == 0) continue;
+        const a = f.anims.items[0];
+        _ = h.app.render.advance(f.time_us + 16_000);
+        const at = timing.eval((@as(f32, @floatFromInt(ms)) + 16) / 1000 / len);
+        try t.expectApproxEqAbs(20 + 100 * at, f.scene.quads.items[a.first].rect[0], 2.5);
+    }
+}
+
 test "canvas: ztk::limit bounds a child interpreter of the console of the vector app" {
     var h: Harness = undefined;
     try h.init();
@@ -1959,7 +2124,7 @@ test "canvas: a path item and the path subcommands" {
         .{ ".c create path {L 1 1}", "bad path data \"L 1 1\"" },
         .{ ".c create path {}", "bad path data \"\": no point" },
         .{ ".c itemconfigure 1 -fillrule odd", "bad fill rule \"odd\": must be nonzero or evenodd" },
-        .{ ".c path spin 1", "bad path command \"spin\": must be data, flatten, fromtext, outline, point, or reverse" },
+        .{ ".c path spin 1", "bad path command \"spin\": must be data, exclude, flatten, fromtext, intersect, outline, point, reverse, subtract, or unite" },
         .{ ".c path data 1 -world", "bad option \"-world\": must be -canvas" },
     });
 }
@@ -2286,6 +2451,133 @@ test "canvas: a photo wider than the image page is image quads of its tiles, wit
     try t.expectEqual(@as(usize, 0), red_boxes);
 }
 
+test "canvas: a photo that the full image page cannot hold draws the same pixels, with no background between them (#2573)" {
+    // With a tie, a pixel center is on the edge between two texels, and
+    // each of the two is right.
+    for ([_][]const u8{ "0.4", "0.76", "1", "1.12", "1.6", "3", "1.1", "1.25", "1.5" }, 0..) |zoom, k| {
+        const tie = k >= 6;
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        // The largest image page holds 16 of the large photos, two in each
+        // of its 8 shelves. The 24 photos fill it, so the small photo
+        // draws as boxes, over a white box.
+        var buf: [128]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "wm geometry . 400x300; canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0 -background white -zoom {s}", .{zoom}));
+        _ = try h.eval(
+            \\pack .c -fill both -expand 1
+            \\for {set i 0} {$i < 24} {incr i} {
+            \\    image create photo big$i -width 500 -height 510
+            \\    big$i put green -to 0 0 500 510
+            \\    .c create image 0 0 -image big$i -anchor nw -tags big
+            \\}
+            \\.c create rectangle -10 -10 1100 1100 -fill white -outline {}
+            \\image create photo small -width 61 -height 47
+            \\for {set y 0} {$y < 47} {incr y} {
+            \\    set row {}
+            \\    for {set x 0} {$x < 61} {incr x} { lappend row [format #%02x%02x40 [expr {$x / 3 * 12}] [expr {$y * 5}]] }
+            \\    small put [list $row] -to 0 $y
+            \\}
+            \\.c create image 7 5 -image small -anchor nw
+            \\update
+        );
+        try t.expect(!smallImage(&h));
+        const boxes = try canvasCopy(&h, t.allocator);
+        defer t.allocator.free(boxes);
+        _ = try h.eval(".c itemconfigure big -state hidden; update");
+        try t.expect(smallImage(&h));
+        const page = h.head.image(h.win).?.pixels;
+        var n: usize = 0;
+        var i: usize = 2;
+        while (i < page.len) : (i += 4) {
+            if (@abs(@as(i16, page[i]) - boxes[i]) > 1) n += 1;
+        }
+        if (!tie) n += differ(page, boxes, 1);
+        if (n > 0) {
+            std.debug.print("zoom {s}: {d} pixels differ\n", .{ zoom, n });
+            return error.TestExpectedEqual;
+        }
+    }
+}
+
+test "canvas: 24 photos at a zoom are 24 image quads, also after a zoom (#2573)" {
+    // The speed of a paint is in the count of its quads: a photo that the
+    // image page cannot hold is thousands of boxes.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 800x600
+        \\canvas .c -highlightthickness 0 -borderwidth 0 -zoom 0.4
+        \\pack .c -fill both -expand 1
+        \\for {set i 0} {$i < 24} {incr i} {
+        \\    image create photo p$i -width 256 -height 256
+        \\    for {set y 0} {$y < 256} {incr y 8} { p$i put [format #%02x%02x40 [expr {$i * 10}] $y] -to [expr {$y / 2}] $y 256 [expr {$y + 8}] }
+        \\    .c create image [expr {$i % 6 * 256}] [expr {$i / 6 * 256}] -image p$i -anchor nw
+        \\}
+        \\update
+    );
+    for ([_][]const u8{ "0.4", "0.45", "0.5" }) |zoom| {
+        var buf: [64]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c configure -zoom {s}; update", .{zoom}));
+        var images: usize = 0;
+        const quads = h.app.lastScene().quads.items;
+        for (quads) |q| {
+            if (q.kind == @backingInt(scene.Kind.image)) images += 1;
+        }
+        try t.expectEqual(@as(usize, 24), images);
+        try t.expect(quads.len < 40);
+    }
+    // The paints after the first one find each photo in the page.
+    const r0 = h.app.atlas.images.restarts;
+    _ = try h.eval(".c configure -zoom 0.4; update; .c configure -zoom 0.48; update");
+    try t.expectEqual(r0, h.app.atlas.images.restarts);
+}
+
+test "canvas: ztk::draw image draws 16 photos, and counts the photos that find no room (#2574)" {
+    // The line about the photos with no room is a warning: keep it off the
+    // output of the tests.
+    const level = t.log_level;
+    t.log_level = .err;
+    defer t.log_level = level;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 800x800
+        \\canvas .c -highlightthickness 0 -borderwidth 0
+        \\pack .c -fill both -expand 1
+        \\ztk::draw create p
+        \\.c create picture 0 0 -picture p
+        \\proc add {from to} {
+        \\    for {set i $from} {$i < $to} {incr i} {
+        \\        image create photo p$i -width 256 -height 256
+        \\        p$i put #ff0000 -to 0 0 256 256
+        \\        ztk::draw image p p$i [expr {$i % 8 * 100}] [expr {$i / 8 * 100}] 90 90
+        \\    }
+        \\    update
+        \\}
+    );
+    // The largest page holds 45 of these photos: 3 in each of 15 shelves.
+    for ([_][]const u8{ "add 0 16", "add 16 45", "add 45 60" }, [_]usize{ 16, 45, 45 }, [_]u32{ 0, 0, 15 }) |script, want, left| {
+        _ = try h.eval(script);
+        var images: usize = 0;
+        for (h.app.lastScene().quads.items) |q| {
+            if (q.kind == @backingInt(scene.Kind.image)) images += 1;
+        }
+        try t.expectEqual(want, images);
+        try t.expectEqual(left, h.app.atlas.images_dropped);
+    }
+}
+
+/// True when the last frame has the photo of 61 by 47 as an image quad.
+fn smallImage(h: *Harness) bool {
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == @backingInt(scene.Kind.image) and q.uv[2] == 61) return true;
+    }
+    return false;
+}
+
 // ---- The zoom of the view (ztk#1265) ----
 
 /// The items of the zoom tests at the scale K: shapes, a stroke whose
@@ -2394,6 +2686,74 @@ test "canvas: -zoom keeps the point at the top-left corner, and the view counts 
     try t.expectEqualStrings("NONE", try h.eval("catch {.c configure -zoom 0} m o; dict get $o -errorcode"));
     try t.expectEqualStrings("2", try h.eval(".c cget -zoom"));
     try t.expectEqualStrings("bad zoom \"100.0\": must be from 0.015625 to 64", try h.evalError(".c configure -zoom 100"));
+}
+
+test "canvas: view bind zooms with the wheel and the pinch, and pans with a drag (ztk#1265)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0; pack .c; update");
+    const wheel = "event generate .c <MouseWheel> -delta {d} -x 100 -y 100; format %.3f [.c view zoom]";
+    var buf: [200]u8 = undefined;
+    // Off at the start: the wheel leaves the zoom.
+    try t.expectEqualStrings("-wheel 0 -pinch 0 -drag 0", try h.eval(".c view bind"));
+    try t.expectEqualStrings("1.000", try h.eval(try std.fmt.bufPrint(&buf, wheel, .{120})));
+    _ = try h.eval(".c view bind -wheel 1 -drag 2; .c view bind -pinch 1");
+    try t.expectEqualStrings("-wheel 1 -pinch 1 -drag 2", try h.eval(".c view bind"));
+    try t.expectEqualStrings(".c CanvasViewWheel CanvasViewPinch CanvasViewDrag2 Canvas . all", try h.eval("bindtags .c"));
+    try t.expectEqualStrings("1.200", try h.eval(try std.fmt.bufPrint(&buf, wheel, .{120})));
+    // The point under the pointer stays.
+    try t.expectEqualStrings("100.0 100.0", try h.eval("lmap v [.c view map 100 100] {format %.1f $v}"));
+    try t.expectEqualStrings("1.000", try h.eval(try std.fmt.bufPrint(&buf, wheel, .{-120})));
+    // A very large distance stops at the limits, with no background error.
+    _ = try h.eval("set err {}; interp bgerror {} {lappend ::err}");
+    try t.expectEqualStrings("6.192", try h.eval(try std.fmt.bufPrint(&buf, wheel, .{4800000})));
+    for (0..3) |_| _ = try h.eval(try std.fmt.bufPrint(&buf, wheel, .{4800000}));
+    try t.expectEqualStrings("64.0", try h.eval(".c view zoom"));
+    for (0..6) |_| _ = try h.eval(try std.fmt.bufPrint(&buf, wheel, .{-4800000}));
+    try t.expectEqualStrings("0.015625", try h.eval(".c view zoom"));
+    // The pinch: the scale counts from its start.
+    _ = try h.eval(".c configure -zoom 1; .c view box 0 0 400 300");
+    _ = try h.eval("event generate .c <<PinchBegan>> -data 1.0 -x 100 -y 100; event generate .c <<PinchMoved>> -data 1.5 -x 100 -y 100; event generate .c <<PinchMoved>> -data 2.0 -x 100 -y 100; event generate .c <<PinchEnded>> -data 2.0 -x 100 -y 100");
+    try t.expectEqualStrings("2.000 100.0 100.0", try h.eval("list [format %.3f [.c view zoom]] {*}[lmap v [.c view map 100 100] {format %.1f $v}]"));
+    // The drag moves the canvas with the pointer.
+    _ = try h.eval("event generate .c <ButtonPress-2> -x 100 -y 100; event generate .c <B2-Motion> -x 120 -y 90; event generate .c <ButtonRelease-2> -x 120 -y 90");
+    try t.expectEqualStrings("100.0 100.0", try h.eval("lmap v [.c view map 120 90] {format %.1f $v}"));
+    try t.expectEqualStrings("", try h.eval("update; set err"));
+    // Off again, with the tags as they were.
+    _ = try h.eval(".c view bind -wheel 0 -pinch 0 -drag 0");
+    try t.expectEqualStrings(".c Canvas . all", try h.eval("bindtags .c"));
+    try t.expectEqualStrings("bad button \"9\": must be from 1 to 5, or 0 for no drag", try h.eval("catch {.c view bind -drag 9} e; set e"));
+    try t.expectEqualStrings("bad option \"-x\": must be -wheel, -pinch, or -drag", try h.eval("catch {.c view bind -x 1} e; set e"));
+    try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.eval("catch {.c view bind -wheel maybe} e; set e"));
+}
+
+test "canvas: view bind with true fingers, where one moves and two zoom (ztk#1265)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0; pack .c; update
+        \\proc at {x y} {lmap v [.c view map $x $y] {expr {round($v)}}}
+        \\proc finger {what id x y} {ztk::inject . touch $what $id $x $y; update}
+        \\.c view bind -pinch 1 -drag 1
+    );
+    // The middle stays, so its point stays.
+    _ = try h.eval("finger down 0 100 100; finger down 1 200 100; finger move 0 50 100; finger move 1 250 100; finger move 0 25 100; finger move 1 275 100");
+    try t.expectEqualStrings("2.5 150 100", try h.eval("list [format %.1f [.c view zoom]] {*}[at 150 100]"));
+    // Two fingers that slide take the view with them.
+    _ = try h.eval("for {set i 1} {$i <= 10} {incr i} {finger move 0 [expr {25 + 4 * $i}] 100; finger move 1 [expr {275 + 4 * $i}] 100}");
+    try t.expectEqualStrings("2.5 150 100", try h.eval("list [format %.1f [.c view zoom]] {*}[at 190 100]"));
+    // The finger that is left moves the point under it.
+    _ = try h.eval("finger up 1 315 100; finger move 0 66 100; set p [at 66 100]; finger move 0 100 140; finger move 0 101 140");
+    try t.expectEqualStrings("1", try h.eval("lassign $p x y; lassign [at 101 140] u v; expr {abs($x - $u) <= 1 && abs($y - $v) <= 1}"));
+    _ = try h.eval("finger up 0 101 140");
+    // Two canvases, each with its own pinch.
+    _ = try h.eval(".c configure -zoom 1; canvas .d; .d view bind -pinch 1; event generate .c <<PinchBegan>> -x 9 -y 9; event generate .c <<PinchMoved>> -data 3.0 -x 9 -y 9; event generate .d <<PinchBegan>> -x 9 -y 9; event generate .c <<PinchMoved>> -data 3.0 -x 9 -y 9");
+    try t.expectEqualStrings("3.0", try h.eval(".c view zoom"));
+    // Shift and the wheel are for the scroll of the class.
+    try t.expectEqualStrings("3.0", try h.eval(".c view bind -wheel 1; event generate .c <Shift-MouseWheel> -delta 120 -x 100 -y 100; .c view zoom"));
+    try t.expectEqualStrings("0", try h.eval("destroy .c .d; llength [array names ::tk::Priv pinch*]"));
 }
 
 test "canvas: view zoom keeps the canvas point under the window point" {
@@ -2617,6 +2977,64 @@ test "canvas: history undoes and redoes steps, and a deleted item keeps its id" 
     try t.expectEqualStrings("{1 0 0 1 5 5} 0.5", try h.eval(".c history redo; list [.c itemcget 1 -transform] [.c itemcget 1 -opacity]"));
 }
 
+test "canvas: the boolean operations of paths" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c
+        \\proc two {args} {
+        \\    .c delete all
+        \\    set a [.c create rectangle 0 0 10 10 -fill red -width 3 -tags {low x}]
+        \\    set b [.c create rectangle 5 5 15 15 -fill blue]
+        \\    return [list $a $b]
+        \\}
+    );
+    try expectAll(&h, &.{
+        // The options of the bottom item, and its tags.
+        .{ "two; set u [.c path unite all]; list [.c find all] [.c type $u] [.c itemcget $u -fill] [.c itemcget $u -width] [.c gettags $u]", "3 path red 3.0 {low x}" },
+        .{ ".c path data $u", "M 0 0 L 10 0 L 10 5 L 15 5 L 15 15 L 5 15 L 5 10 L 0 10 Z" },
+        // The bottom item in the display order, not in the order of the IDs.
+        .{ "lassign [two] a b; .c lower $b; set u [.c path subtract all -keep -fill green -tags new]; list [.c path data $u] [.c itemcget $u -fill] [.c gettags $u] [llength [.c find all]]", "{M 10 5 L 15 5 L 15 15 L 5 15 L 5 10 L 10 10 Z} green new 3" },
+        .{ "two; .c path data [.c path intersect all]", "M 10 5 L 10 10 L 5 10 L 5 5 Z" },
+        .{ "two; .c create rectangle 5 5 10 10; .c path data [.c path exclude all]", "M 0 0 L 10 0 L 10 5 L 15 5 L 15 15 L 5 15 L 5 10 L 0 10 Z" },
+        // No area: no item.
+        .{ "two; .c create text 0 0 -text x -tags t; .c create rectangle 90 90 95 95; set t [.c find withtag t]; list [.c path intersect all] [expr {[.c find all] eq $t}]", "{} 1" },
+        .{ ".c path unite nosuch", "" },
+        // A list of IDs, in the display order.
+        .{ "lassign [two] a b; .c path data [.c path subtract [list $b $a]]", "M 0 0 L 10 0 L 10 5 L 5 5 L 5 10 L 0 10 Z" },
+        // The result is in the space of the bottom item.
+        .{ ".c delete all; .c create rectangle 0 0 10 10 -transform {2 0 0 2 100 0}; .c create rectangle 110 10 130 30; set u [.c path unite all]; list [.c path data $u] [.c itemcget $u -transform]", "{M 0 0 L 10 0 L 10 5 L 15 5 L 15 15 L 5 15 L 5 10 L 0 10 Z} {2 0 0 2 100 0}" },
+        // The fill rule of an operand.
+        .{ ".c delete all; .c create path {M 0 0 H 9 V 9 H 0 Z M 3 3 H 6 V 6 H 3 Z} -fillrule evenodd; set u [.c path unite all]; .c itemconfigure $u -fillrule nonzero -fill red; .c find overlapping 4 4 5 5", "" },
+        .{ ".c delete all; .c create oval 0 0 20 20; .c create rectangle 0 10 20 20; .c path data [.c path intersect all]", "M 20 10 A 10 10 0 0 1 0 10 Z" },
+        // The history and the changes.
+        .{ "two; .c create rectangle 80 80 90 90 -tags top; set all [.c find all]; .c history on; .c changes on; .c changes get; set u [.c path unite [lrange $all 0 1]]; llength [.c changes get]", "3" },
+        .{ ".c history mark U; .c history undo; expr {[.c find all] eq $all}", "1" },
+        .{ ".c history redo; expr {[.c find all] eq [list [lindex $all 2] $u]}", "1" },
+        // A failure leaves no record that a redo applies.
+        .{ ".c history clear; two; .c history mark; catch {.c path unite all -fill nocolor}; .c history undo; .c history redo; llength [.c find all]", "2" },
+        // An item with one point stays, and `changes` does not name it.
+        .{ ".c delete all; set p [.c create polygon 5 5]; .c create rectangle 0 0 10 10; .c changes get; set u [.c path unite all]; list [expr {[.c find all] eq [list $p $u]}] [llength [.c changes get]]", "1 2" },
+        // The color of a line fills the new item, with no outline.
+        .{ ".c delete all; .c create line 0 0 10 0 10 10 -fill red -width 3; set u [.c path unite all]; list [.c itemcget $u -fill] [.c itemcget $u -outline]", "red {}" },
+        // The compute limit stops the work and keeps the items.
+        .{ "two; list [catch {ztk::limit -compute 10 {.c path unite all}} e] [string match *limit* $e] [llength [.c find all]]", "1 1 2" },
+        // An item that is too small for the others stays.
+        .{ ".c delete all; .c create path {M 0 0 h 1 v 1 h -1 z}; .c create path {M 1e9 0 h 10 v 10 h -10 z}; list [catch {.c path unite all} e] $e [llength [.c find all]]", "1 {can't unite the items: an item is too small next to the others} 2" },
+        // A bottom item with no inverse of its transform.
+        .{ "two; .c itemconfigure low -transform {1 0 0 0 0 0}; list [catch {.c path unite all} e] $e [llength [.c find all]]", "1 {can't unite the items: the transform of the bottom item has no inverse} 2" },
+        // An error changes no item.
+        .{ ".c history off; two; catch {.c path unite all -fill nocolor}; llength [.c find all]", "2" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".c path unite", "wrong # args: should be \".c path data|exclude|flatten|fromtext|intersect|outline|point|reverse|subtract|unite tagOrId ?arg ...?\"" },
+        .{ ".c path unite all -d {M 0 0 L 9 9}", "option \"-d\" is not allowed: the operation gives the path data" },
+        .{ ".c path unite all -fill", "value for \"-fill\" missing" },
+        .{ ".c path unite all -nosuch 1", "unknown option \"-nosuch\"" },
+    });
+}
+
 test "canvas: path fromtext makes the glyph outlines of a text" {
     var h: Harness = undefined;
     try h.init();
@@ -2661,6 +3079,40 @@ test "canvas: pdf keeps the alpha of the stops of a gradient as a soft mask (ztk
     try t.expect(std.mem.indexOf(u8, try h.eval(".c pdf -x 0 -y 0 -width 300 -height 300"), "/SMask") == null);
 }
 
+test "canvas: pdf writes bold and italic text as the canvas shows it (ztk#2507)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c; proc fonts {args} {.c delete all; foreach f $args {.c create text 10 10 -font [list Helvetica -20 {*}$f] -text Bold}; set p [.c pdf -x 0 -y 0 -width 100 -height 40]; llength [regexp -all -inline {/FontFile2} $p]}; proc body {f} {fonts $f; .c pdf -x 0 -y 0 -width 100 -height 40}");
+    // Each weight is a font of its own, one time in the file.
+    try t.expectEqualStrings("1 1 2", try h.eval("list [fonts {} {}] [fonts bold bold] [fonts {} bold]"));
+    // An italic is the upright font with a shear.
+    try t.expectEqualStrings("1 1", try h.eval("list [fonts {} italic] [expr {[body {}] ne [body italic]}]"));
+}
+
+test "canvas: the box and find have the tip of a miter and the layers of -strokes (ztk#2486)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 200 -height 260; pack .c; proc tip {args} {.c delete all; set p [.c create path {M 90 250 L 100 170 L 110 250} -fill {} -outline black -width 12 {*}$args]; set l [.c create line 90 250 100 170 110 250 -width 12 -joinstyle miter {*}$args]; list [.c bbox $p] [expr {[.c bbox $p] eq [.c bbox $l]}] [llength [.c find overlapping 100 126 100 126]]}");
+    // The box of a path is that of a line with its points.
+    try t.expectEqualStrings("{77 121 123 263} 1 2", try h.eval("tip"));
+    try t.expectEqualStrings("{77 157 123 263} 1 0", try h.eval("tip -miterlimit 2"));
+    try t.expectEqualStrings("{77 121 123 263} 1 2", try h.eval("tip -miterlimit 40"));
+    // A layer needs no -outline, in each type.
+    try t.expectEqualStrings("1 1 1 1 1 1", try h.eval(
+        \\lmap {t c} {rectangle {20 20 60 60} oval {20 20 60 60} polygon {20 20 60 20 60 60} path {{M 20 20 L 60 20 L 60 60 Z}} arc {20 20 60 60} line {20 20 60 20}} {
+        \\    set i [.c create $t {*}$c -fill {}]
+        \\    catch {.c itemconfigure $i -outline {}}
+        \\    .c itemconfigure $i -strokes {{paint red width 10}}
+        \\    expr {$i in [.c find overlapping 38 16 42 17]}
+        \\}
+    ));
+    // Without the layer, the box is the old one. On Windows it has one more
+    // pixel on each side, as in Tk there.
+    try t.expectEqualStrings("{15 15 65 65} 1", try h.eval("set i [.c create rectangle 20 20 60 60 -fill red -outline {}]; set old [.c bbox $i]; .c itemconfigure $i -strokes {{paint red width 10}}; set b [.c bbox $i]; .c itemconfigure $i -strokes {}; list $b [expr {[.c bbox $i] eq $old}]"));
+}
+
 test "canvas: pdf writes a page of vectors in the area" {
     var h: Harness = undefined;
     try h.init();
@@ -2670,7 +3122,7 @@ test "canvas: pdf writes a page of vectors in the area" {
     try t.expect(std.mem.startsWith(u8, out, "%PDF-"));
     // The page is 0.75 point for each unit.
     try t.expect(std.mem.indexOf(u8, out, "/MediaBox [0 0 60 30]") != null);
-    try t.expectEqualStrings("bad option \"-dpi\": must be -file, -height, -width, -x, or -y", try h.evalError(".c pdf -dpi 2"));
+    try t.expectEqualStrings("bad option \"-dpi\": must be -artboard, -file, -height, -width, -x, or -y", try h.evalError(".c pdf -dpi 2"));
     try t.expectEqualStrings("the area is empty", try h.evalError("canvas .e; .e pdf"));
 }
 
@@ -2824,6 +3276,111 @@ test "ztk::canvas: the round handle turns the selection, and groups select toget
     try t.expectEqualStrings("1 2", try h.eval(".c history undo; foreach {e x y} {press 95 95 motion 145 145 release 145 145} {ztk::canvas event .c $e $x $y 0}; ztk::canvas selection .c"));
 }
 
+test "canvas: history undoes and redoes the layers, the order, and an import" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc st {} {set r {}; foreach l [.c layer names] {lappend r $l [.c layer configure $l] [.c layer items $l]}; return $r}
+        \\proc go args {
+        \\    catch {destroy .c}; canvas .c; foreach {i t} {1 a 2 a 3 b 4 b 5 a} {.c create rectangle $i $i 9 9 -tags $t}
+        \\    .c layer create A; .c layer create B; .c layer set {1 || 2} A; .c layer current default; .c history on
+        \\    set s0 [st]; foreach x $args {.c {*}$x}; .c history mark; set s1 [st]
+        \\    set r [.c history undo]; append r [expr {[st] eq $s0}] [.c history redo] [expr {[st] eq $s1}] [expr {$s0 ne $s1}]
+        \\}
+    );
+    for ([_][]const u8{
+        "{layer move A below default}",
+        "{layer set b B} {layer rename B C}",
+        "{layer create D -below A -visible 0} {create oval 1 1 5 5}",
+        "{layer delete A}",
+        "{layer delete default -into B}",
+        "{layer configure A -visible 0 -locked 1}",
+        "{layer current A} {create oval 1 1 5 5} {layer current B}",
+        "{layer set 3 B}",
+        "{raise 2 5} {layer set 3 B}",
+        "{delete 4} {layer set 3 B}",
+        "{raise 1 4}",
+        "{raise a}",
+        "{lower b} {delete 1 5}",
+        "{raise 3} {raise 4} {lower 5}",
+        "{bulk create rectangle {10 10 90 90 5 5 20 20}}",
+        "{svg import {<svg xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\"><g inkscape:groupmode=\"layer\" inkscape:label=\"I\"><rect width=\"5\" height=\"5\"/></g></svg>}}",
+        "{path outline 3}",
+    }) |words| {
+        var buf: [512]u8 = undefined;
+        const got = try h.eval(try std.fmt.bufPrint(&buf, "go {s}", .{words}));
+        if (!std.mem.eql(u8, got, "11111")) {
+            std.debug.print("{s}: {s}\n", .{ words, got });
+            return error.TestUnexpectedResult;
+        }
+    }
+    // The current layer alone is no step.
+    try t.expectEqualStrings("0 {{} 0}", try h.eval("catch {destroy .c}; canvas .c; .c layer create A; .c history on; .c layer current default; .c history mark; list [.c history undo] [.c history steps]"));
+    try t.expectEqualStrings("{layers {default {-locked 0 -space canvas -visible 1}} {default {-locked 0 -space canvas -visible 1} N {-locked 0 -space canvas -visible 1}}} {layer 1 default N}", try h.eval("destroy .c; canvas .c; .c create line 0 0 1 1; .c history on; .c layer create N; .c layer set 1 N; .c history mark; .c history get 0"));
+    try t.expectEqualStrings("{1 create} {1 layer}", try h.eval("destroy .c; canvas .c; .c changes on; .c svg import {<svg><rect width=\"5\" height=\"5\"/></svg>}; .c layer create N; .c layer set 1 N; .c changes get"));
+    // An option that is not set stays so: its color follows the theme.
+    try t.expectEqualStrings("1 1", try h.eval(
+        \\destroy .c; canvas .c -width 60 -height 60; pack .c; .c create rectangle 5 5 40 40; update; set a [ztk::snapshot .c -format png]
+        \\.c history on; .c itemconfigure 1 -outline red; .c history mark; .c delete 1; .c history mark; .c history undo; .c history undo; update
+        \\set b [ztk::snapshot .c -format png]; .c history redo; .c history redo; .c history undo; .c history undo; update
+        \\list [expr {$a eq $b}] [expr {$a eq [ztk::snapshot .c -format png]}]
+    ));
+}
+
+test "canvas: random edits with layers, undone and redone" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each program walks its steps back and forth, and compares each item,
+    // each layer, and the order with the state after the step.
+    _ = try h.eval(
+        \\expr {srand(2535)}
+        \\proc R n {expr {int(rand() * $n)}}
+        \\proc pick l {lindex $l [R [llength $l]]}
+        \\proc st {} {
+        \\    set r {}
+        \\    foreach l [.c layer names] {lappend r $l [.c layer configure $l] [.c layer items $l]}
+        \\    foreach i [.c find all] {lappend r $i [.c type $i] [.c coords $i] [.c gettags $i] [.c itemcget $i -fill]}
+        \\    return $r
+        \\}
+        \\proc sel {} {set a [.c find all]; if {[R 3] == 0 || $a eq ""} {return [pick {t1 t2 all none}]}; pick $a}
+        \\proc op {} {
+        \\    set L [.c layer names]
+        \\    switch [R 19] {
+        \\        0 - 1 - 2 {.c create [pick {rectangle oval}] [R 90] [R 90] [R 90] [R 90] -fill [pick {red green}] -tags [pick {t1 t2}]}
+        \\        3 {.c delete [sel] [sel]} 4 {.c raise [sel]} 5 {.c lower [sel]} 6 {.c raise [sel] [sel]} 7 {.c lower [sel] [sel]}
+        \\        8 {.c move [sel] 3 4} 9 {.c itemconfigure [sel] -fill blue}
+        \\        10 {.c layer create L[R 9] {*}[pick [list {} [list -above [pick $L]] [list -below [pick $L] -visible 0]]]}
+        \\        11 {.c layer delete [pick $L]} 12 {.c layer delete [pick $L] -into [pick $L]}
+        \\        13 {.c layer move [pick $L] [pick {above below}] [pick $L]} 14 {.c layer rename [pick $L] L[R 9]}
+        \\        15 {.c layer configure [pick $L] [pick {-visible -locked}] [R 2]} 16 - 17 {.c layer set [sel] [pick $L]}
+        \\        18 {.c layer current [pick $L]}
+        \\    }
+        \\}
+        \\proc program {} {
+        \\    canvas .c; for {set i [R 7]} {$i > 0} {incr i -1} {catch op}
+        \\    .c history on; set S [list [st]]; set at 0
+        \\    for {set i 0} {$i < 20} {incr i} {
+        \\        if {[R 5] == 0} {
+        \\            for {set k [R 6]} {$k >= 0} {incr k -1} {
+        \\                set d [pick {undo redo}]; set to [expr {$d eq "undo" ? $at - 1 : $at + 1}]
+        \\                if {[.c history $d]} {set at $to}
+        \\                if {[st] ne [lindex $S $at]} {error "$d to $at: want [lindex $S $at], got [st]"}
+        \\            }
+        \\            continue
+        \\        }
+        \\        set was [.c history steps]; for {set k [R 4]} {$k >= 0} {incr k -1} {catch op}; .c history mark
+        \\        if {[.c history steps] ne $was} {
+        \\            set S [lrange $S 0 $at]; lappend S [st]; incr at
+        \\        } elseif {[st] ne [lindex $S $at]} {error "no step: want [lindex $S $at], got [st]"}
+        \\    }
+        \\    destroy .c; return $at
+        \\}
+    );
+    for (0..40) |_| _ = try h.eval("program");
+}
+
 test "canvas: history quiet keeps the marks of an editor out of the steps" {
     var h: Harness = undefined;
     try h.init();
@@ -2856,7 +3413,7 @@ test "canvas: svg writes the items as vectors in the area" {
     try t.expect(std.mem.indexOf(u8, out, "stroke-dasharray=\"4 2\"") != null);
     // A hidden item is left out.
     try t.expect(std.mem.indexOf(u8, out, "<text") == null);
-    try t.expectEqualStrings("bad option \"-dpi\": must be -height, -width, -x, or -y", try h.evalError(".c svg -dpi 2"));
+    try t.expectEqualStrings("bad option \"-dpi\": must be -artboard, -height, -width, -x, or -y", try h.evalError(".c svg -dpi 2"));
 }
 
 test "canvas: the text indices and messages of Tk 9.1 in Tcl 9.1 mode (ztk#1851)" {
@@ -3080,7 +3637,7 @@ test "canvas: a shelf of the glyph page that no paint uses goes for a new glyph,
     defer h.deinit();
     // The glyphs of a label fill a shelf; the label goes, and the canvas
     // then needs a new glyph in a full page.
-    const a = &h.app.atlas;
+    const a = h.app.atlas;
     _ = try h.eval("label .l -text Hello -font {Helvetica 18}; pack .l; update");
     // The glyphs of the canvas go in a shelf of their own.
     a.shelf_y += a.shelf_h + 1;
@@ -3222,6 +3779,50 @@ fn fillBounds(h: *Harness, fill: [3]f32, below: f32, scale: f32) [4]f32 {
         b = .{ @min(b[0], r[0]), @min(b[1], r[1]), @max(b[2], r[2]), @max(b[3], r[3]) };
     }
     return b;
+}
+
+test "canvas: an image and a bitmap with -transform keep their place at each scale and scroll (ztk#2543)" {
+    // A blue square of 16 by 16 with its top left at (60, 40), and the box
+    // that each transform gives, in canvas points.
+    const cases = [_]struct { t: []const u8, box: [4]f32 }{
+        .{ .t = "1 0 0 1 0 0", .box = .{ 60, 40, 76, 56 } },
+        .{ .t = "1 0 0 1 20 -10", .box = .{ 80, 30, 96, 46 } },
+        .{ .t = "0.5 0 0 0.5 30 20", .box = .{ 60, 40, 68, 48 } },
+        .{ .t = "2 0 0 2 -60 -40", .box = .{ 60, 40, 92, 72 } },
+        .{ .t = "0 1 -1 0 116 -20", .box = .{ 60, 40, 76, 56 } },
+    };
+    for ([_][]const u8{ "image -image p", "bitmap -bitmap gray50 -foreground #0000ff -background #0000ff" }) |item| {
+        for ([_]f32{ 1, 1.5, 2 }) |scale| {
+            var h: Harness = undefined;
+            try h.init();
+            defer h.deinit();
+            h.head.setScale(h.win, scale);
+            var buf: [256]u8 = undefined;
+            // The canvas is not at the corner of the window.
+            _ = try h.eval(
+                \\image create photo p -width 16 -height 16
+                \\p put #0000ff -to 0 0 16 16
+                \\canvas .c -width 150 -height 120 -highlightthickness 0 -borderwidth 0 -background white -scrollregion {0 0 400 400} -xscrollincrement 1 -yscrollincrement 1
+                \\place .c -x 7 -y 11
+            );
+            var words = std.mem.splitScalar(u8, item, ' ');
+            const kind = words.first();
+            _ = try h.eval(try std.fmt.bufPrint(&buf, ".c create {s} 60 40 -anchor nw {s}", .{ kind, words.rest() }));
+            for ([_][2]f32{ .{ 0, 0 }, .{ 20, 10 } }) |scroll| {
+                _ = try h.eval(try std.fmt.bufPrint(&buf, ".c xview moveto 0; .c yview moveto 0; .c xview scroll {d} units; .c yview scroll {d} units", .{ scroll[0], scroll[1] }));
+                for (cases) |k| {
+                    _ = try h.eval(try std.fmt.bufPrint(&buf, ".c itemconfigure 1 -transform {{{s}}}; update", .{k.t}));
+                    const got = fillBounds(&h, .{ 0, 0, 1 }, 0, scale);
+                    for (0..4) |i| {
+                        const want = k.box[i] + (if (i % 2 == 0) 7 - scroll[0] else 11 - scroll[1]);
+                        if (@abs(got[i] - want) <= 1.01) continue;
+                        std.debug.print("{s} at the scale {d}, scrolled by {d} {d}, -transform {{{s}}}: the box is {any}, and side {d} must be {d}\n", .{ kind, scale, scroll[0], scroll[1], k.t, got, i, want });
+                        return error.WrongPlace;
+                    }
+                }
+            }
+        }
+    }
 }
 
 test "canvas: the selection, the caret, -underline, and -justify of a text item keep their place at each scale (ztk#2482)" {
@@ -3737,6 +4338,75 @@ test "canvas: find enclosed tests the shape of a line and not its box (ztk#2502)
     });
 }
 
+test "canvas: -miterlimit cuts or keeps the corners of each shape in the window, find, and bbox (ztk#2544)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The miter of the first corner is 2.24 times the width, and the one of
+    // the second corner is 5 times. The point is inside the miter and
+    // outside the bevel. `at` gives 1 for a painted point and for a point
+    // that `find` finds on the item, and the top of the box.
+    _ = try h.eval(
+        \\canvas .c -width 120 -height 140 -background white -highlightthickness 0 -borderwidth 0
+        \\pack .c
+        \\image create photo shot
+        \\proc at {x y args} {
+        \\    .c delete all
+        \\    .c create {*}$args
+        \\    update; .c image shot
+        \\    list [expr {[lindex [shot get $x $y] 0] < 128}] [llength [.c find overlapping $x $y $x $y]] [lindex [.c bbox all] 1]
+        \\}
+        \\proc paint {args} {lindex [at {*}$args] 0}
+        \\set wide {20 110 42 66 64 110}
+        \\set thin {51 104 60 60 69 104}
+        \\set o {-width 10 -joinstyle miter}
+        \\set p {-width 10 -joinstyle miter -fill {} -outline black}
+    );
+    const cases = [_]struct { []const u8, []const u8 }{
+        // A line, a polygon, and a path: cut, sharp, and with no option.
+        .{ "at 42 60 line $wide {*}$o -miterlimit 2", "0 0 55" },
+        .{ "at 42 60 line $wide {*}$o -miterlimit 12", "1 1 54" },
+        .{ "at 42 60 line $wide {*}$o", "1 1 54" },
+        .{ "at 60 45 line $thin {*}$o -miterlimit 4", "0 0 49" },
+        .{ "at 60 45 line $thin {*}$o", "1 1 34" },
+        .{ "at 60 45 polygon $thin {*}$p -miterlimit 4", "0 0 54" },
+        .{ "at 60 45 polygon $thin {*}$p", "1 1 34" },
+        .{ "lrange [at 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -miterlimit 2] 0 0", "0" },
+        .{ "lrange [at 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -miterlimit 12] 0 0", "1" },
+        .{ "lrange [at 60 45 path {M 51 104 L 60 60 L 69 104} {*}$p] 0 0", "1" },
+        // A change of the option alone paints again.
+        .{ ".c itemconfigure all -miterlimit 4; update; .c image shot; lindex [shot get 60 45] 0", "255" },
+        // A dash that is longer than the line has the corner in it.
+        .{ "paint 42 60 line $wide {*}$o -dash {200 10} -miterlimit 2", "0" },
+        .{ "paint 42 60 line $wide {*}$o -dash {200 10} -miterlimit 12", "1" },
+        // A layer of -strokes: its own limit, else the one of the item.
+        .{ "paint 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -strokes {{paint black miterlimit 2}}", "0" },
+        .{ "paint 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -strokes {{paint black miterlimit 12}}", "1" },
+        .{ "paint 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -miterlimit 2 -strokes {{paint black}}", "0" },
+        .{ "paint 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -miterlimit 2 -strokes {{paint black miterlimit 12}}", "1" },
+        .{ "paint 42 60 path {M 20 110 L 42 66 L 64 110} {*}$p -strokes {{paint black join bevel}}", "0" },
+        // The corner of a rectangle has a miter of 1.41 times the width.
+        .{ "paint 16 16 rectangle 20 20 80 80 -width 10", "1" },
+        .{ "paint 16 16 rectangle 20 20 80 80 -width 10 -miterlimit 1.5", "1" },
+        .{ "paint 16 16 rectangle 20 20 80 80 -width 10 -miterlimit 1.4", "0" },
+        // The path of the stroke has the corners of the stroke.
+        .{ ".c delete all; set a [.c create line $wide {*}$o -miterlimit 2]; set b [.c create line $wide {*}$o]; list [lindex [.c bbox [.c path outline $a]] 1] [lindex [.c bbox [.c path outline $b]] 1]", "62 53" },
+        // The default, and the exports with it.
+        .{ ".c delete all; .c create path {M 0 0 L 9 9} -width 2 -outline red; .c itemcget all -miterlimit", "10" },
+        .{ "regexp {stroke-miterlimit=\"10\"} [.c svg]", "1" },
+        // The default of SVG is 4. A bad limit counts as none.
+        .{ ".c delete all; .c svg import {<svg><path d='M0 0L9 9L9 0' stroke='red'/><path d='M0 0L9 9' stroke='red' stroke-miterlimit='7'/><path d='M0 0L9 9' stroke='red' stroke-miterlimit='0.5'/><g stroke-miterlimit='10'><path d='M0 0L9 9' stroke='red'/></g></svg>}; lmap i [.c find all] {.c itemcget $i -miterlimit}", "4.0 7.0 4.0 10" },
+    };
+    var bad: usize = 0;
+    for (cases) |c| {
+        const got = try h.eval(c[0]);
+        if (std.mem.eql(u8, got, c[1])) continue;
+        std.debug.print("{s}\n    gives {s}, and must give {s}\n", .{ c[0], got, c[1] });
+        bad += 1;
+    }
+    try t.expectEqual(0, bad);
+}
+
 test "canvas: the bbox of a line has its miters (ztk#2502)" {
     try expectShapes(&.{
         .{
@@ -3968,4 +4638,1138 @@ test "canvas fault: a width past the range of an i32 gives a box and a paint" {
         try t.expectEqualStrings("0", try h.eval("catch {.c bbox all; .c find closest 5 5; .c find overlapping 0 0 9 9; .c find enclosed 0 0 9 9; .c move all 1 1; update}"));
         _ = try h.eval("catch {.c svg}; catch {.c pdf}; catch {.c postscript}");
     }
+}
+
+test "canvas: a turn, a color, or an anchor of a text keeps its shaped lines (#2385)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    _ = try h.eval("canvas .c -width 300 -height 200; pack .c; .c create text 90 60 -width 60 -text {one two three four five}; .c create text 9 9 -text {one two three four five} -width 60 -angle 30; update");
+    const d = cv.dataOf(h.app.find(".c").?);
+    var it = d.order.iterator();
+    const item = it.next().?;
+    const old = item.ex().text_cache.?.runs.ptr;
+    for ([_][]const u8{ "-angle 30", "-fill red", "-anchor nw", "-angle 75 -fill blue -anchor se", "-angle 0" }) |o| {
+        var buf: [120]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c itemconfigure 1 {s}; update", .{o}));
+        const c = item.ex().text_cache.?;
+        try t.expectEqual(old, c.runs.ptr);
+        // Each line is a part of the text that the style has now.
+        const text = item.style.attr.text;
+        try t.expect(c.lines.len > 1);
+        for (c.lines, c.starts) |l, s| try t.expectEqual(text.ptr + s, l.ptr);
+    }
+    // The other options shape the text again, also next to a kept one.
+    for ([_][2][]const u8{
+        .{ "-text {six seven}", "six seven" },
+        .{ "-angle 10 -text {one\ntwo\nthree\nfour}", "one" },
+        .{ "-text {six seven} -angle 0", "six seven" },
+        .{ "-width 20 -fill red", "six " },
+    }) |k| {
+        var buf: [120]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c itemconfigure 1 {s}; update", .{k[0]}));
+        try t.expectEqualStrings(std.mem.trimEnd(u8, k[1], " "), std.mem.trimEnd(u8, item.ex().text_cache.?.lines[0], " "));
+    }
+    try t.expectEqualStrings("1", try h.eval("set a [.c bbox 1]; .c itemconfigure 1 -font {Helvetica 30}; update; expr {[lindex [.c bbox 1] 3] - [lindex [.c bbox 1] 1] > [lindex $a 3] - [lindex $a 1]}"));
+}
+
+test "canvas: a text in a zoomed view keeps its layouts at both scales (#2385)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cv = @import("../canvas/canvas.zig");
+    _ = try h.eval("canvas .c -width 300 -height 200; pack .c; .c create text 90 60 -width 60 -text {one two three four}; .c view zoom 1.5 0 0; update; .c bbox 1");
+    const d = cv.dataOf(h.app.find(".c").?);
+    var it = d.order.iterator();
+    const item = it.next().?;
+    const box = item.ex().text_cache.?;
+    const device = box.device.?;
+    try t.expectEqual(@as(f32, 1), box.scale);
+    try t.expect(device.scale != 1);
+    const old = [2]usize{ @intFromPtr(box.runs.ptr), @intFromPtr(device.runs.ptr) };
+    // A turn and a move take the box and paint again, and shape nothing.
+    for ([_][]const u8{ ".c itemconfigure 1 -angle 40", ".c move 1 5 5", ".c itemconfigure 1 -fill red -angle 0" }) |o| {
+        _ = try h.eval(o);
+        _ = try h.eval("update; .c bbox 1");
+        try t.expectEqual(old, [2]usize{ @intFromPtr(box.runs.ptr), @intFromPtr(device.runs.ptr) });
+        const text = item.style.attr.text;
+        for (device.lines, device.starts) |l, s| try t.expectEqual(text.ptr + s, l.ptr);
+    }
+    // Another zoom shapes for the paint only, and another text for both.
+    _ = try h.eval(".c view zoom 1.2 0 0; update; .c bbox 1");
+    try t.expectEqual(old[0], @intFromPtr(box.runs.ptr));
+    try t.expectEqual(device, box.device.?);
+    _ = try h.eval(".c itemconfigure 1 -text {six}; update; .c bbox 1");
+    try t.expectEqualStrings("six", box.lines[0]);
+    try t.expectEqualStrings("six", box.device.?.lines[0]);
+}
+
+test "canvas: a text takes the new size of its named font at once, as in wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("font create F -family Helvetica -size 10; canvas .c; pack .c; .c create text 100 100 -text {hello there} -font F; .c create text 100 100 -text {hello there} -font {Helvetica 30}; update");
+    try t.expectEqualStrings("0", try h.eval("expr {[.c bbox 1] eq [.c bbox 2]}"));
+    try t.expectEqualStrings("1", try h.eval("font configure F -size 30; expr {[.c bbox 1] eq [.c bbox 2]}"));
+    // With no change of the item, the paint and the search follow too.
+    try t.expectEqualStrings("2 1", try h.eval("update; .c lower 2; list [llength [.c find overlapping 20 98 22 102]] [.c find closest 100 100]"));
+}
+
+test "canvas: -spans gives the joined text and is an extension option (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "canvas .c; .c create text 5 5 -text plain; llength [.c itemconfigure 1]", "16" },
+        .{ ".c itemcget 1 -spans", "" },
+        .{ ".c itemconfigure 1 -spans {{Hello {fill} red} {{ wide }} {world font {Helvetica 20} baseline 2 underline 1}}; .c itemcget 1 -text", "Hello wide world" },
+        .{ ".c itemcget 1 -spans", "{Hello fill red} {{ wide }} {world font {Helvetica 20} underline 1 baseline 2}" },
+        .{ "lindex [lindex [.c itemconfigure 1] end] 0", "-spans" },
+        // An empty list for items that share a style and have no spans.
+        .{ "canvas .e; .e create text 5 5 -text a; .e create text 9 9 -text a; .e itemconfigure 1 -spans {}; .e itemconfigure all -spans {} -spans {}; list [.e itemcget 1 -text] [llength [.e itemconfigure 1]]", "a 16" },
+        .{ ".e itemconfigure 1 -spans {{b fill red}} -spans {}; list [.e itemcget 1 -text] [.e itemcget 2 -text] [.e itemcget 1 -spans]", "b a {}" },
+        .{ ".e create text 5 5 -text a -spans {}; .e itemcget 3 -text", "a" },
+        // An abbreviation of an option of Tk stays as it is.
+        .{ ".c itemcget 1 -sta", "" },
+        // A copy of an item through its options.
+        .{ "set o {}; foreach e [.c itemconfigure 1] {lappend o [lindex $e 0] [lindex $e 4]}; .c create text 5 5 {*}$o; expr {[.c itemcget 2 -spans] eq [.c itemcget 1 -spans] && [.c bbox 1] eq [.c bbox 2]}", "1" },
+        // A new text, and an empty list, drop the spans.
+        .{ ".c itemconfigure 2 -text new; list [.c itemcget 2 -spans] [llength [.c itemconfigure 2]]", "{} 16" },
+        .{ ".c itemconfigure 1 -spans {}; list [.c itemcget 1 -text] [.c itemcget 1 -spans] [llength [.c itemconfigure 1]]", "{Hello wide world} {} 16" },
+        // The last of `-text` and `-spans` wins, and a span with no text goes.
+        .{ ".c create text 0 0 -text x -spans {{c fill blue} {{}} d} -tags z; list [.c itemcget z -text] [.c itemcget z -spans]", "cd {{c fill blue} d}" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".c itemconfigure 1 -spans {{a fill nocolor}}", "unknown color name \"nocolor\"" },
+        .{ ".c itemconfigure 1 -spans {{a size 2}}", "bad span option \"size\": must be baseline, fill, font, or underline" },
+        .{ ".c itemconfigure 1 -spans {{a fill}}", "bad span \"a fill\": must be a text and a list of options and values" },
+        .{ ".c itemconfigure 1 -spans \\{", "bad spans \"{\": must be a list of spans" },
+        .{ ".c itemconfigure 1 -bogus 1", "unknown option \"-bogus\"" },
+        .{ ".c create line 0 0 1 1 -spans {}", "unknown option \"-spans\"" },
+    });
+    try t.expectEqualStrings("Hello wide world", try h.eval(".c itemcget 1 -text"));
+}
+
+test "canvas: an edit of a text moves its spans and the selection (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "canvas .c; .c create text 5 5 -spans {{ab fill red} {cd} {\u{e9}f fill blue}}; .c index 1 end", "6" },
+        // The style of the character before the insert.
+        .{ ".c insert 1 2 X; .c itemcget 1 -spans", "{abX fill red} cd {\u{e9}f fill blue}" },
+        .{ ".c insert 1 0 Y; .c insert 1 end Z; .c itemcget 1 -spans", "{YabX fill red} cd {\u{e9}fZ fill blue}" },
+        .{ ".c itemcget 1 -text", "YabXcd\u{e9}fZ" },
+        .{ ".c icursor 1 7; .c select from 1 3; .c select to 1 6; .c insert 1 5 {1 2}; list [.c index 1 insert] [.c index 1 sel.first] [.c index 1 sel.last]", "10 3 9" },
+        .{ ".c itemcget 1 -spans", "{YabX fill red} {{c1 2d}} {\u{e9}fZ fill blue}" },
+        // A cut over three spans.
+        .{ ".c dchars 1 2 9; list [.c itemcget 1 -spans] [.c index 1 insert]", "{{Ya fill red} {fZ fill blue}} 2" },
+        .{ ".c rchars 1 1 1 {new }; .c itemcget 1 -spans", "{{Ynew } fill red} {fZ fill blue}" },
+        // The last characters leave the style of the first span.
+        .{ ".c dchars 1 0 end; list [.c itemcget 1 -text] [.c itemcget 1 -spans]", "{} {{{} fill red}}" },
+        .{ ".c insert 1 0 again; .c itemcget 1 -spans", "{again fill red}" },
+        // The history puts the spans back, also none.
+        .{ ".c create text 0 0 -text plain; .c history on; .c insert 1 end !; .c itemconfigure 2 -spans {{x fill red}}; .c history mark; .c history undo; list [.c itemcget 1 -spans] [.c itemcget 2 -text] [.c itemcget 2 -spans]", "{{again fill red}} plain {}" },
+        .{ ".c history redo; list [.c itemcget 1 -spans] [.c itemcget 2 -spans]", "{{again! fill red}} {{x fill red}}" },
+    });
+}
+
+/// A copy of the quads of the last frame with no clip: the clip depends on
+/// whether the canvas keeps its paint for the next frames.
+fn frameQuads(h: *Harness, out: *[256]scene.Quad) []scene.Quad {
+    const qs = h.app.lastScene().quads.items;
+    const n = @min(qs.len, out.len);
+    @memcpy(out[0..n], qs[0..n]);
+    for (out[0..n]) |*q| q.clip = @splat(0);
+    return out[0..n];
+}
+
+test "canvas: spans of one font give the box and the quads of a plain item (ztk#1259)" {
+    for ([_]f32{ 1, 1.5, 2 }) |scale| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        h.head.setScale(h.win, scale);
+        _ = try h.eval(
+            \\canvas .c -width 300 -height 200 -highlightthickness 0 -borderwidth 0 -background white
+            \\pack .c
+            \\proc plain {args} {.c delete all; .c create text 150 100 -text "Some words\n\nof a\ttext" -font {Helvetica 13} -fill red {*}$args; .c select from all 2; .c select to all 14; update; .c bbox all}
+            \\proc styled {args} {.c delete all; .c create text 150 100 -spans [list [list "Some words\n\nof a\ttext" font {Helvetica 13} fill red]] -font {Helvetica 13} {*}$args; .c select from all 2; .c select to all 14; update; .c bbox all}
+        );
+        for ([_][]const u8{ "", "-width 60 -justify right", "-anchor se -justify center", "-angle 30", "-transform {1.5 0 0 1.5 -80 -60}", "-stipple gray50", "-opacity 0.5", "-underline 3" }) |extra| {
+            var buf: [2][256]scene.Quad = undefined;
+            var line: [128]u8 = undefined;
+            const box = try t.allocator.dupe(u8, try h.eval(try std.fmt.bufPrint(&line, "plain {s}", .{extra})));
+            defer t.allocator.free(box);
+            const a = frameQuads(&h, &buf[0]);
+            t.expectEqualStrings(box, try h.eval(try std.fmt.bufPrint(&line, "styled {s}", .{extra}))) catch |e| {
+                std.debug.print("options {s}\n", .{extra});
+                return e;
+            };
+            const b = frameQuads(&h, &buf[1]);
+            t.expectEqualSlices(u8, std.mem.sliceAsBytes(a), std.mem.sliceAsBytes(b)) catch |e| {
+                std.debug.print("options {s}\n", .{extra});
+                return e;
+            };
+        }
+    }
+}
+
+test "canvas: many lines after a tall one with spans pass the range of an i32 (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c");
+    // A first line of 5,000,000 pixels, and 1,000 lines after it.
+    _ = try h.eval(".c create text 0 0 -anchor nw -spans [list a {b baseline 5000000} [list [string repeat \\n 1000]x]]; update");
+    try t.expectEqualStrings("1", try h.eval("lassign [.c bbox all] x y x2 y2; expr {$y2 > 5000000 && $y2 < 5100000}"));
+}
+
+test "canvas: each line finds its own spans, an empty line too (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c");
+    // Spans that end at, before, and after the end of a line, and an empty
+    // span. The big font is only in the lines 2 and 4.
+    _ = try h.eval(".c create text 0 0 -anchor nw -font {Helvetica -10} -spans {{{a\nb}} {{} fill red} {C font {Helvetica -40}} {{\n\nd}} {E font {Helvetica -40}} {{\nf}}} -tags s");
+    _ = try h.eval(".c create text 0 0 -anchor nw -font {Helvetica -10} -text x -tags lo; .c create text 0 0 -anchor nw -font {Helvetica -40} -text x -tags hi");
+    try t.expectEqualStrings("1", try h.eval("proc ht t {lassign [.c bbox $t] a b c d; expr {$d - $b}}; expr {abs([ht s] - (3 * [ht lo] + 2 * [ht hi])) <= 5}"));
+}
+
+test "canvas: spans of several fonts share a base line, and the caret follows (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 300 -height 200 -highlightthickness 0 -borderwidth 0 -background white
+        \\pack .c
+        \\proc size {i} {lassign [.c bbox $i] a b c d; list [expr {$c - $a}] [expr {$d - $b}]}
+        \\.c create text 10 10 -anchor nw -tags small -font {Helvetica 10} -text ab
+        \\.c create text 10 10 -anchor nw -tags big -font {Helvetica 30} -text cd
+        \\.c create text 10 10 -anchor nw -tags two -font {Helvetica 10} -spans {{ab} {cd font {Helvetica 30}}}
+        \\.c create text 10 10 -anchor nw -tags lines -font {Helvetica 10} -spans [list ab {cd font {Helvetica 30}} [list "\nxy"]]
+        \\.c create text 10 10 -anchor nw -tags up -font {Helvetica 10} -spans {{ab} {cd baseline 5}}
+        \\update
+        \\lassign [size small] sw sh; lassign [size big] bw bh
+        \\lassign [size two] tw th; lassign [size lines] lw lh; lassign [size up] uw uh
+    );
+    try expectAll(&h, &.{
+        .{ "expr {abs($tw - $sw - $bw) <= 2}", "1" },
+        .{ "expr {$th == $bh}", "1" },
+        // The second line has the height of its own font.
+        .{ "expr {$lh == $bh + $sh}", "1" },
+        .{ "expr {$uh == $sh + 5}", "1" },
+        // The characters under points of both fonts and of the second line.
+        .{ ".c index two @11,12", "0" },
+        .{ ".c index two @[expr {10 + $sw + $bw - 4}],12", "3" },
+        .{ ".c index lines @[expr {10 + $sw + 4}],12", "2" },
+        .{ ".c index lines @11,[expr {10 + $bh + 3}]", "5" },
+        // The wrap breaks with the widths of each font.
+        .{ ".c delete all; .c create text 0 0 -anchor nw -width 100 -font {Helvetica 10} -text {aa bb cc}; .c create text 0 0 -anchor nw -width 100 -font {Helvetica 10} -spans {{{aa }} {{bb cc} font {Helvetica 40}}}; lassign [size 6] - h1; lassign [size 7] - h2; lassign [.c bbox 7] - - x -; list [expr {$h1 < 30}] [expr {$h2 > 100}] [expr {$x <= 102}]", "1 1 1" },
+    });
+    // The caret at the change of the font is at the end of the small text.
+    _ = try h.eval(
+        \\.c delete all
+        \\.c configure -insertbackground red -insertwidth 2
+        \\.c create text 10 10 -anchor nw -font {Helvetica 10} -spans {{ab} {cd font {Helvetica 30}}}
+        \\.c focus all; focus -force .c; .c icursor all 2; update
+    );
+    const caret = redBoxes(&h);
+    const x = 10 + try std.fmt.parseFloat(f32, try h.eval("expr {$sw - 2}"));
+    try t.expect(@abs(caret[0] + 1 - x) <= 2);
+    try t.expectApproxEqAbs(try std.fmt.parseFloat(f32, try h.eval("set bh")), caret[3] - caret[1], 2);
+}
+
+test "canvas: the exports have a text for each span (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100
+        \\pack .c
+        \\.c create text 10 20 -anchor nw -fill {} -spans {{{one }} {two fill #ff0000 font {Helvetica 20 bold} underline 1} {three fill #0000ff}}
+        \\update
+        \\set svg [.c svg]
+        \\set ps [.c postscript]
+    );
+    try expectAll(&h, &.{
+        // The first span has the empty fill of the item, so it is left out.
+        .{ "regexp -all {<text} $svg", "2" },
+        .{ "regexp {fill=\"#ff0000\"[^>]*>two</text>} $svg", "1" },
+        .{ "regexp {fill=\"#0000ff\"[^>]*>three</text>} $svg", "1" },
+        .{ "regexp {\\(two\\)} $ps", "1" },
+        .{ "regexp {\\(one \\)} $ps", "0" },
+        .{ ".c itemconfigure 1 -angle 90; regexp {90 rotate 0 0 moveto \\[\\(two\\)\\] cstringshow} [.c postscript -dialect tk]", "1" },
+        // The name of the color map: the fill of the span while it shows.
+        .{ "array set cm {#ff0000 SPAN #00ff00 ITEM}; .c itemconfigure 1 -fill #00ff00; set p [.c postscript -colormap cm]; list [regexp SPAN $p] [regexp ITEM $p]", "1 1" },
+        .{ ".c itemconfigure 1 -disabledfill #123456 -state disabled; set p [.c postscript -colormap cm]; list [regexp SPAN $p] [regexp ITEM $p]", "0 1" },
+    });
+}
+
+test "canvas: a turn in a zoomed view gives the pixels of a fresh text, with spans and along a path (#2385)" {
+    // Item 1 keeps its layouts over the changes. Item 2 is made with the
+    // last options, so it shapes its text for them.
+    for ([_][2][]const u8{
+        .{ "-text {one two three four} -width 60", "-angle 30 -fill red -anchor nw" },
+        .{ "-spans {{one font {Helvetica 18}} { two } {three underline 1 fill blue} { four}} -width 60", "-angle 30 -fill red -anchor nw" },
+        .{ "-text {one two} -along p", "-fill red -anchor w" },
+        .{ "-spans {{one font {Helvetica 18}} { two}} -along p", "-fill red -anchor w" },
+    }) |k| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        var buf: [900]u8 = undefined;
+        _ = try h.eval("canvas .c -width 300 -height 200 -background white; pack .c; .c create line 20 150 90 90 200 120 -smooth 1 -tags p; .c view zoom 1.5 0 0");
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c create text 80 60 {s} -tags a; update; .c bbox a; foreach g {{10 80}} {{ catch {{.c itemconfigure a -angle $g}}; update; .c bbox a }}; .c itemconfigure a -angle 0 {s}; update", .{ k[0], k[1] }));
+        _ = try h.eval("set kept [ztk::snapshot .c]; set box [.c bbox a]; .c delete a");
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c create text 80 60 {s} -tags a; .c itemconfigure a -angle 0; .c itemconfigure a {s}; .c itemconfigure a -justify left; update", .{ k[0], k[1] }));
+        try t.expectEqualStrings("1 1", try h.eval("list [expr {$kept eq [ztk::snapshot .c]}] [expr {$box eq [.c bbox a]}]"));
+        // Another text gives another picture, so the picture has the text.
+        try t.expectEqualStrings("0", try h.eval(".c delete a; update; expr {$kept eq [ztk::snapshot .c]}"));
+    }
+}
+
+test "canvas: new spans of a text drop its shaped lines (#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 300 -height 200 -background white; pack .c; .c view zoom 1.5 0 0; proc shot {args} {.c itemconfigure 1 {*}$args; update; list [.c bbox 1] [ztk::snapshot .c]}; proc new {args} {.c create text 60 40 {*}$args -tags n; .c itemconfigure 1 -state hidden; update; set r [list [.c bbox n] [ztk::snapshot .c]]; .c delete n; .c itemconfigure 1 -state normal; update; set r}; .c create text 60 40 -text {a longer plain text} -fill #123456; update");
+    for ([_][]const u8{
+        "-spans {{hello fill red font {Helvetica 18}} { world}}",
+        "-spans {{hi fill blue}}",
+        "-spans {{{a much longer text}} {{ of two spans} underline 1}} -fill red -anchor nw",
+        "-spans {} -text {a much longer text of two spans}",
+        "-spans {{{one two} fill red}} -width 1e9i",
+    }) |o| {
+        var buf: [600]u8 = undefined;
+        // The old options stay in the item, so the new one gets them too.
+        const got = try h.eval(try std.fmt.bufPrint(&buf, "set a [shot {s}]; expr {{$a eq [new -anchor [.c itemcget 1 -anchor] -fill [.c itemcget 1 -fill] {s}]}}", .{ o, o }));
+        t.expectEqualStrings("1", got) catch |e| {
+            std.debug.print("{s}: box {s}\n", .{ o, try h.eval("lindex $a 0") });
+            return e;
+        };
+    }
+}
+
+test "canvas: index @x,y of a text item follows its -transform (ztk#2483)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 300 -height 100; pack .c; .c create text 20 20 -anchor nw -text {Hello wide world} -tags a; update");
+    // The same point of the text before and after a move by the transform.
+    _ = try h.eval("set plain {}; foreach x {22 50 90 140} {lappend plain [.c index a @$x,28]}");
+    _ = try h.eval(".c itemconfigure a -transform {1 0 0 1 30 0}; update; set moved {}; foreach x {52 80 120 170} {lappend moved [.c index a @$x,28]}");
+    try t.expectEqualStrings("1", try h.eval("expr {$plain eq $moved && [lindex $plain 0] == 0 && [lindex $plain 3] > 4}"));
+    try t.expectEqualStrings("0", try h.eval(".c index a @50,28"));
+    // A transform that grows the text two times: the point is two times as far.
+    _ = try h.eval(".c itemconfigure a -transform {2 0 0 2 0 0}; update; set big {}; foreach x {22 50 90 140} {lappend big [.c index a @[expr {2 * $x}],56]}");
+    try t.expectEqualStrings("1", try h.eval("expr {$plain eq $big}"));
+}
+
+test "canvas: a text item takes the new size of its named font at once (ztk#2484)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("font create F -family Helvetica -size -20; canvas .c; pack .c; .c create text 10 10 -anchor nw -font F -text Hello; update; set small [.c bbox 1]");
+    _ = try h.eval("font configure F -size -40; update; set big [.c bbox 1]; .c itemconfigure 1 -font F; update");
+    try t.expectEqualStrings("1 1", try h.eval("list [expr {$big eq [.c bbox 1]}] [expr {[lindex $big 3] - [lindex $big 1] > 1.6 * ([lindex $small 3] - [lindex $small 1])}]"));
+}
+
+test "canvas: a tab of a text item has the glyph of a space, and not the box of a missing one (ztk#2492)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const shape = @import("../text/shape.zig");
+    const font = try h.app.fonts.get(.{ .family = "Helvetica", .size = 18 }, 1);
+    var blank = try shape.shape(t.allocator, font, " ");
+    defer blank.deinit(t.allocator);
+    var run = try shape.shapeTabbed(t.allocator, font, "a\tb\tc");
+    defer run.deinit(t.allocator);
+    try t.expectEqual(5, run.glyphs.len);
+    try t.expectEqual(blank.glyphs[0].id, run.glyphs[1].id);
+    try t.expectEqual(blank.glyphs[0].id, run.glyphs[3].id);
+    try t.expect(run.glyphs[0].id != blank.glyphs[0].id);
+    // The places stay: the b is at a tab stop, far right of the a.
+    try t.expect(run.glyphs[2].x - run.glyphs[0].x > 40);
+}
+
+test "canvas: a text item draws the underline and the overstrike of its font (ztk#2490)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 300 -height 120 -background white -highlightthickness 0; pack .c; .c create text 10 30 -anchor nw -text {Over strike} -font {Helvetica 24} -fill black -tags a; update");
+    // The dark pixels of each row of the picture: a line of the font is a row that is dark from the left of the text to its right.
+    _ = try h.eval(
+        \\image create photo shot
+        \\proc rows {} {
+        \\    update; shot put [ztk::snapshot .c]
+        \\    lassign [.c bbox a] x0 y0 x1 y1
+        \\    set full {}
+        \\    for {set y 0} {$y < 120} {incr y} {
+        \\        set n 0
+        \\        for {set x [expr {$x0 + 3}]} {$x < $x1 - 3} {incr x} {if {[lindex [shot get $x $y] 0] < 128} {incr n}}
+        \\        if {$n == $x1 - $x0 - 6} {lappend full $y}
+        \\    }
+        \\    return $full
+        \\}
+        \\set plain [rows]
+        \\.c itemconfigure a -font {Helvetica 24 underline}; set under [rows]
+        \\.c itemconfigure a -font {Helvetica 24 overstrike}; set over [rows]
+        \\.c itemconfigure a -font {Helvetica 24 underline overstrike}; set both [rows]
+        \\font create Named -family Helvetica -size 24 -overstrike 1
+        \\.c itemconfigure a -font Named; set named [rows]
+    );
+    // Each line is as thick as the font says: two pixels at this size, as
+    // the line of a label (ztk#1043).
+    try t.expectEqualStrings("0 2 2 4", try h.eval("list [llength $plain] [llength $under] [llength $over] [llength $both]"));
+    // A span with an underline, and -underline of a character, use the
+    // same line of the font.
+    try t.expectEqualStrings("1", try h.eval(".c itemconfigure a -font {Helvetica 24} -spans {{{Over strike} underline 1}}; expr {[rows] eq $under}"));
+    _ = try h.eval(".c itemconfigure a -spans {}; .c itemconfigure a -text {Over strike}");
+    // The overstrike is above the underline, inside of the letters, and a named font gives it too.
+    try t.expectEqualStrings("1 1 1", try h.eval("list [expr {[lindex $over 0] < [lindex $under 0] - 4}] [expr {$both eq [concat $over $under]}] [expr {$named eq $over}]"));
+    // A turned text has the lines too.
+    _ = try h.eval(".c itemconfigure a -font {Helvetica 24} -angle 20; update; set p2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 underline}; update; set u2 [ztk::snapshot .c]; .c itemconfigure a -font {Helvetica 24 overstrike}; update; set o2 [ztk::snapshot .c]");
+    try t.expectEqualStrings("0 0 0", try h.eval("list [expr {$p2 eq $u2}] [expr {$p2 eq $o2}] [expr {$u2 eq $o2}]"));
+}
+
+// ---- The level of detail (ztk#1269) ----
+
+test "canvas: a tiny item with a clip shows only the part inside the clip" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\for {set i 0} {$i < 400} {incr i} {
+        \\    set x [expr {20 + ($i % 20) * 640}]; set y [expr {20 + ($i / 20) * 640}]
+        \\    .c create rectangle $x $y [expr {$x+20}] [expr {$y+40}] -fill #000000 -outline {} -tags cut$i
+        \\    .c create rectangle $x $y [expr {$x+40}] [expr {$y+40}] -fill #cc0000 -outline {} -tags all -clip cut$i
+        \\}
+        \\.c view zoom 0.015625; .c view center 6400 6400; update
+    );
+    const half = 255 - meanColor(&h)[1];
+    _ = try h.eval(".c delete all; for {set i 0} {$i < 400} {incr i} {set x [expr {20 + ($i % 20) * 640}]; set y [expr {20 + ($i / 20) * 640}]; .c create rectangle $x $y [expr {$x+20}] [expr {$y+40}] -fill #cc0000 -outline {}}; update");
+    const want = 255 - meanColor(&h)[1];
+    // 400 areas of 800 units at 1/64 are 78 of the 40,000 pixels.
+    try t.expectApproxEqAbs(0.498, want, 0.05);
+    try t.expectApproxEqAbs(want, half, 0.35 * want);
+}
+
+/// The mean color of the canvas .c in the last frame.
+fn meanColor(h: *Harness) [3]f64 {
+    const img = h.head.image(h.win).?;
+    const g = h.app.find(".c").?.geom;
+    var sum: [3]f64 = .{ 0, 0, 0 };
+    for (@intCast(g.y)..@intCast(g.y + g.h)) |y| for (@intCast(g.x)..@intCast(g.x + g.w)) |x| {
+        for (&sum, img.pixels[(y * img.width + x) * 4 ..][0..3]) |*v, b| v.* += @floatFromInt(b);
+    };
+    for (&sum) |*v| v.* /= @floatFromInt(g.w * g.h);
+    return sum;
+}
+
+test "canvas: 10,000 items under one device pixel paint one box quad each and no mesh" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The least zoom of a view is 1/64: 12 units are 0.19 of a pixel.
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {n make} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < $n} {incr i} {
+        \\        set x [expr {20 + ($i % 100) * 125}]; set y [expr {20 + ($i / 100) * 125}]
+        \\        eval $make
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    const kinds = [_][]const u8{
+        ".c create rectangle $x $y [expr {$x+12}] [expr {$y+12}] -fill #cc0000 -outline {}",
+        ".c create polygon $x $y [expr {$x+12}] $y [expr {$x+6}] [expr {$y+12}] -fill #cc0000 -outline {}",
+        ".c create oval $x $y [expr {$x+12}] [expr {$y+8}] -fill #cc0000 -outline {}",
+        ".c create path \"M $x $y h 12 v 12 z\" -fill #cc0000 -outline {}",
+        ".c create line $x $y [expr {$x+12}] [expr {$y+12}] -fill #cc0000",
+        ".c create text $x $y -text a -fill #cc0000",
+    };
+    for (kinds) |k| {
+        var buf: [300]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill 10000 {{{s}}}", .{k}));
+        const sc = h.app.lastScene();
+        var n: usize = 0;
+        for (sc.quads.items) |q| {
+            try t.expectEqual(@backingInt(scene.Kind.box), q.kind);
+            if (q.fill[0] == 0.8 and q.fill[1] == 0) {
+                n += 1;
+                try t.expect(q.fill[3] > 0 and q.fill[3] < 1);
+                try t.expectEqual([2]f32{ 1, 1 }, q.rect[2..4].*);
+            }
+        }
+        try t.expectEqual(@as(usize, 10000), n);
+        try t.expectEqual(@as(usize, 0), sc.mesh_idx.items.len);
+    }
+    // The box, the search, and the pick are the ones of the item.
+    _ = try h.eval("fill 100 {" ++ kinds[0] ++ "}");
+    try expectAll(&h, &.{
+        // On Windows, the box of a rectangle with no outline is a pixel
+        // larger on each side, as in Tk (canvRect-5.1).
+        .{ "proc system name { set ::ztk::priv::windowingsystem $name; fill 100 {" ++ kinds[0] ++ "}; .c bbox all }; system win32", "19 19 12408 33" },
+        .{ "system x11", "20 20 12407 32" },
+        .{ "llength [.c find overlapping 0 0 1000 1000]", "8" },
+        .{ "set a [.c find withtag all]; expr {[.c pick 26 26 -halo 0] == [lindex $a 0] && [.c pick 40 40 -halo 0] eq {}}", "1" },
+        .{ "expr {[.c find closest 150 25] == [lindex $a 1]}", "1" },
+    });
+}
+
+test "canvas: a tiny shape with a white fill and a black outline does not vanish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {make fill} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < 400} {incr i} {
+        \\        set x [expr {20 + ($i % 20) * 640}]; set y [expr {20 + ($i / 20) * 640}]
+        \\        {*}[subst $make] -fill $fill -outline black
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    for ([_][]const u8{
+        ".c create rectangle $x $y [expr {$x+40}] [expr {$y+40}]",
+        ".c create oval $x $y [expr {$x+40}] [expr {$y+40}]",
+        ".c create polygon $x $y [expr {$x+40}] $y [expr {$x+20}] [expr {$y+40}]",
+        ".c create arc $x $y [expr {$x+40}] [expr {$y+40}] -extent 200 -style chord",
+        ".c create arc $x $y [expr {$x+40}] [expr {$y+40}] -extent 200 -style pieslice",
+        ".c create path {M $x $y h 40 v 40 z}",
+    }) |k| {
+        errdefer std.debug.print("shape: {s}\n", .{k});
+        var buf: [200]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}} {{}}", .{k}));
+        const hollow = 255 - meanColor(&h)[0];
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}} white", .{k}));
+        const white = 255 - meanColor(&h)[0];
+        try t.expect(hollow > 0);
+        // Eight or nine steps of 255 in a pixel: one step is rounding.
+        try t.expect(white > 0.8 * hollow);
+    }
+    // The outline of these is thin here, so a red shape stays red.
+    for ([_][]const u8{
+        ".c create polygon $x $y [expr {$x+56}] $y [expr {$x+56}] [expr {$y+56}] $x [expr {$y+56}]",
+        ".c create arc $x $y [expr {$x+56}] [expr {$y+56}] -extent 200 -style pieslice",
+        ".c create path {M $x $y h 56 v 56 h -56 z}",
+    }) |k| {
+        errdefer std.debug.print("shape: {s}\n", .{k});
+        var buf: [200]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}} red", .{k}));
+        const red = meanColor(&h);
+        try t.expect(255 - red[1] > 0.5);
+        try t.expect(255 - red[0] < 0.25 * (255 - red[1]));
+    }
+}
+
+test "canvas: a tiny shape whose heights differ in the last digits paints and ends" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200; pack .c; .c view zoom 0.05
+        \\.c create polygon 0 100 10 100.00000000000001 4 100 8 100.00000000000001 2 100 -fill red -outline {}
+        \\.c create path {M 0 100 L 10 100.00000000000001 L 4 100 L 8 100.00000000000001 L 2 100 z} -fill red -outline {}
+        \\update
+    );
+}
+
+test "canvas: the mean color of items under one device pixel is the color of their area" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {make} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < 10000} {incr i} {
+        \\        set x [expr {8 + ($i % 100) * 128}]; set y [expr {8 + ($i / 100) * 128}]
+        \\        eval $make
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    // Each item has its own 2 by 2 pixels. The mean of the paint is the
+    // background with the area of the item over 4 pixels of its color.
+    const px = 1.0 / 4096.0;
+    const kinds = [_]struct { []const u8, f64 }{
+        .{ ".c create rectangle $x $y [expr {$x+56}] [expr {$y+56}] -fill #cc0000 -outline {}", 56 * 56 * px },
+        .{ ".c create polygon $x $y [expr {$x+56}] $y [expr {$x+28}] [expr {$y+56}] -fill #cc0000 -outline {}", 28 * 56 * px },
+        .{ ".c create oval $x $y [expr {$x+56}] [expr {$y+40}] -fill #cc0000 -outline {}", std.math.pi * 28 * 20 * px },
+        .{ ".c create arc $x $y [expr {$x+56}] [expr {$y+56}] -extent 90 -fill #cc0000 -outline {}", std.math.pi / 4.0 * 28 * 28 * px },
+        .{ ".c create path \"M $x $y h 56 v 56 z m 0 0\" -fill #cc0000 -outline {}", 28 * 56 * px },
+        .{ ".c create line $x $y [expr {$x+48}] $y -width 4 -fill #cc0000", 48 * 4 * px },
+        .{ ".c create polygon $x $y [expr {$x+50}] $y [expr {$x+50}] [expr {$y+50}] $x [expr {$y+50}] -fill {} -outline #cc0000 -width 4", 200 * 4 * px },
+    };
+    for (kinds) |k| {
+        var buf: [400]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{{s}}}", .{k[0]}));
+        try t.expectEqual(@as(usize, 0), h.app.lastScene().mesh_idx.items.len);
+        const m = meanColor(&h);
+        try t.expectApproxEqAbs(255 - k[1] / 4 * 51, m[0], 2);
+        try t.expectApproxEqAbs(255 - k[1] / 4 * 255, m[1], 2);
+    }
+}
+
+test "canvas: a small shape of parts that turn against each other does not vanish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x200
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\proc fill {make} {
+        \\    .c delete all
+        \\    for {set i 0} {$i < 10000} {incr i} {
+        \\        set x [expr {8 + ($i % 100) * 128}]; set y [expr {8 + ($i / 100) * 128}]
+        \\        eval $make
+        \\    }
+        \\    .c view zoom 0.015625; .c view center 6400 6400; update
+        \\}
+    );
+    // Each item has its own 2 by 2 pixels, and the area of its ink. The
+    // second paint of each kind of parts turns one part the other way.
+    const kinds = [_]struct { []const u8, f64 }{
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 v16 h16 v-16 Z\" -fill #cc0000 -outline {}", 512 },
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 h16 v16 h-16 Z\" -fill #cc0000 -outline {}", 512 },
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 v16 h16 v-16 Z\" -fill #cc0000 -outline {} -fillrule evenodd", 512 },
+        .{ "path \"M$x $y h16 v16 h-16 Z m24 0 h16 v16 h-16 Z\" -fill #cc0000 -outline {} -fillrule evenodd", 512 },
+        .{ "path \"M$x $y h40 v40 h-40 Z m10 10 h20 v20 h-20 Z\" -fill #cc0000 -outline {} -fillrule evenodd", 1200 },
+        .{ "path \"M$x $y h40 v40 h-40 Z m10 10 h20 v20 h-20 Z\" -fill #cc0000 -outline {}", 1600 },
+        .{ "path \"M$x $y h40 v40 h-40 Z m10 10 v20 h20 v-20 Z\" -fill #cc0000 -outline {}", 1200 },
+        .{ "polygon $x $y [expr {$x+40}] [expr {$y+40}] [expr {$x+40}] $y $x [expr {$y+40}] -fill #cc0000 -outline {}", 800 },
+        .{ "polygon $x $y [expr {$x+40}] [expr {$y+40}] [expr {$x+40}] [expr {$y+40}] [expr {$x+40}] $y [expr {$x+40}] $y $x [expr {$y+40}] -fill #cc0000 -outline {}", 800 },
+        .{ "path \"M$x $y h40 v4 h-40 Z m0 40 h40 v-4 h-40 Z\" -fill #cc0000 -outline {}", 320 },
+        // A shape with no area shows its outline.
+        .{ "polygon $x $y [expr {$x+40}] $y [expr {$x+20}] $y -fill #cc0000 -outline #cc0000 -width 8", 320 },
+    };
+    for (kinds, 0..) |k, n| {
+        var buf: [400]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "fill {{.c create {s}}}", .{k[0]}));
+        try t.expectEqual(@as(usize, 0), h.app.lastScene().mesh_idx.items.len);
+        const m = meanColor(&h);
+        errdefer std.debug.print("kind {d}: {any}\n", .{ n, m });
+        try t.expectApproxEqAbs(255 - k[1] / 4096 / 4 * 255, m[1], 0.6);
+    }
+}
+
+test "canvas: an item under one device pixel paints in full after a zoom in, and a stipple paints in full at each zoom" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -background white
+        \\pack .c
+        \\.c create polygon 0 0 12 0 6 12 -fill #cc0000 -outline {} -tags p
+        \\.c view center 0 0; update
+    );
+    const first = try sceneBytes(&h);
+    defer t.allocator.free(first);
+    try t.expect(h.app.lastScene().mesh_idx.items.len > 0);
+    _ = try h.eval(".c view zoom 0.05; .c view center 0 0; update");
+    try t.expectEqual(@as(usize, 0), h.app.lastScene().mesh_idx.items.len);
+    // A new color of the small item, then the first zoom again.
+    _ = try h.eval(".c itemconfigure p -fill #00cc00; update; .c itemconfigure p -fill #cc0000; .c view zoom 20; .c view center 0 0; update");
+    const back = try sceneBytes(&h);
+    defer t.allocator.free(back);
+    try t.expectEqualSlices(u8, first, back);
+    _ = try h.eval(".c itemconfigure p -stipple gray50; .c view zoom 0.05; .c view center 0 0; update");
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.fill[0] == 0.8 and q.fill[1] == 0 and q.fill[3] < 1 and q.fill[3] > 0 and q.kind == @backingInt(scene.Kind.box)) return error.TestUnexpectedResult;
+    }
+}
+
+test "canvas: artboard sizes, at, and the paint under the items (#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 60 -height 40 -highlightthickness 0 -borderwidth 0 -background gray");
+    // Each paper size in each orientation, in canvas units of 96 to the
+    // inch, at -origin.
+    const cases = [_][3][]const u8{
+        .{ "A3", "portrait", "10 20 1132.51968503937 1607.4015748031495" }, .{ "A3", "landscape", "10 20 1597.4015748031495 1142.51968503937" },
+        .{ "A4", "portrait", "10 20 803.7007874015748 1142.51968503937" },  .{ "A4", "landscape", "10 20 1132.51968503937 813.7007874015748" },
+        .{ "A5", "portrait", "10 20 569.3700787401575 813.7007874015748" }, .{ "A5", "landscape", "10 20 803.7007874015748 579.3700787401575" },
+        .{ "Letter", "portrait", "10 20 826 1076" },                        .{ "Letter", "landscape", "10 20 1066 836" },
+        .{ "Legal", "portrait", "10 20 826 1364" },                         .{ "Legal", "landscape", "10 20 1354 836" },
+        .{ "{100 50}", "portrait", "10 20 60 120" },                        .{ "{100 50}", "landscape", "10 20 110 70" },
+    };
+    for (cases, 0..) |c, i| {
+        var buf: [200]u8 = undefined;
+        const script = try std.fmt.bufPrint(&buf, ".c artboard create s{d} -size {s} -orientation {s} -origin {{10 20}}; .c artboard cget s{d} -box", .{ i, c[0], c[1], i });
+        try t.expectEqualStrings(c[2], try h.eval(script));
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c artboard delete s{d}", .{i}));
+    }
+    // With no orientation a list of a width and a height stays as given,
+    // and a paper stands upright. An empty value takes the turn back.
+    try t.expectEqualStrings("0 0 800 600", try h.eval(".c artboard create s -size {800 600}; .c artboard cget s -box"));
+    try t.expectEqualStrings("", try h.eval(".c artboard cget s -orientation"));
+    try t.expectEqualStrings("0 0 600 800", try h.eval(".c artboard configure s -orientation portrait; .c artboard cget s -box"));
+    try t.expectEqualStrings("0 0 800 600", try h.eval(".c artboard configure s -orientation {}; .c artboard cget s -box"));
+    try t.expectEqualStrings("0 0 816 1056", try h.eval(".c artboard configure s -size Letter; .c artboard cget s -box"));
+    try t.expectEqualStrings("0 0 600 800", try h.eval(".c artboard configure s -size {600 800}; .c artboard cget s -box; .c artboard cget s -box"));
+    _ = try h.eval(".c artboard delete s");
+    try t.expectEqualStrings("", try h.eval(".c artboard names"));
+    // -box orders its corners; `at` gives the top visible artboard.
+    _ = try h.eval(".c artboard create p -box {40 30 0 0} -fill red; .c artboard create q -box {20 10 30 20} -fill blue");
+    try t.expectEqualStrings("0 0 40 30", try h.eval(".c artboard cget p -box"));
+    try t.expectEqualStrings("q p {}", try h.eval("list [.c artboard at 25 15] [.c artboard at 5 5] [.c artboard at 50 35]"));
+    _ = try h.eval(".c artboard configure q -visible 0");
+    try t.expectEqualStrings("p", try h.eval(".c artboard at 25 15"));
+    // An artboard is no item, and draws under the items.
+    try t.expectEqualStrings("", try h.eval(".c find all"));
+    _ = try h.eval(".c create rectangle 30 0 60 40 -fill green -outline {}; image create photo ab; .c image ab");
+    try t.expectEqualStrings("255 0 0|0 128 0|128 128 128", try h.eval("join [list [ab get 5 5] [ab get 35 5] [ab get 10 35]] |"));
+    try t.expectEqualStrings("bad size \"B5\": must be A3, A4, A5, Letter, Legal, or a list of a width and a height", try h.evalError(".c artboard create r -size B5"));
+    try t.expectEqualStrings("artboard \"p\" already exists", try h.evalError(".c artboard create p"));
+    try t.expectEqualStrings("artboard \"r\" does not exist", try h.evalError(".c artboard cget r -box"));
+    // The export of an artboard: its box is the area, and its fill
+    // is under the items.
+    _ = try h.eval(".c artboard configure p -box {10 20 110 70} -fill #ff0000");
+    try t.expectEqualStrings("1 1", try h.eval("set s [.c svg -artboard p]; list [regexp {viewBox=\"0 0 100 50\"} $s] [regexp -nocase {ff0000|255,0,0} $s]"));
+    try t.expectEqualStrings("artboard \"none\" does not exist", try h.evalError(".c svg -artboard none"));
+    try t.expectEqualStrings("", try h.eval(".c artboard names; .c artboard delete p q; .c artboard names"));
+}
+
+test "canvas: a script keeps the names of deleted artboards, and a bad artboard changes nothing (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c artboard create page-one -size A5 -origin {1 2} -fill red; .c artboard create page-two -box {0 0 10 10}");
+    // The list keeps its names after the artboards are gone, and new
+    // names do not write over them.
+    try t.expectEqualStrings("page-one page-two", try h.eval("set l [.c artboard names]; .c artboard delete page-one page-two; .c artboard create xxxxxxxx; .c artboard create yyyyyyyy; join $l"));
+    _ = try h.eval(".c artboard delete xxxxxxxx yyyyyyyy; .c artboard create p -size {100 50} -origin {1 2} -fill red");
+    // Each value before the bad one stays unset too.
+    _ = try h.eval("set was [.c artboard configure p]");
+    for ([_][2][]const u8{
+        .{ "-fill blue -visible maybe", "expected boolean value but got \"maybe\"" },
+        .{ "-fill blue -box {5 5 5 9}", "the box of an artboard needs a finite width and height above 0" },
+        .{ "-visible 0 -origin {1.7e308 0} -size {1.7e308 1}", "the box of an artboard needs a finite width and height above 0" },
+        .{ "-box {-1.7e308 0 1.7e308 1}", "the box of an artboard needs a finite width and height above 0" },
+        .{ "-size {0 5}", "bad size \"0 5\": must be A3, A4, A5, Letter, Legal, or a list of a width and a height" },
+        .{ "-fill blue -origin", "value for \"-origin\" missing" },
+    }) |c| {
+        var buf: [160]u8 = undefined;
+        try t.expectEqualStrings(c[1], try h.evalError(try std.fmt.bufPrint(&buf, ".c artboard configure p {s}", .{c[0]})));
+        try t.expectEqualStrings("1", try h.eval("expr {[.c artboard configure p] eq $was}"));
+        // A word with no value is a wrong count of words for create.
+        if (std.mem.endsWith(u8, c[0], "-origin")) continue;
+        try t.expectEqualStrings(c[1], try h.evalError(try std.fmt.bufPrint(&buf, ".c artboard create q {s}", .{c[0]})));
+        try t.expectEqualStrings("p", try h.eval(".c artboard names"));
+    }
+    try t.expectEqualStrings("an artboard needs a name", try h.evalError(".c artboard create {}"));
+    // A bad subcommand has its own message, with a name or with none.
+    for ([_][]const u8{ ".c artboard foo", ".c artboard foo p", ".c artboard foo none" }) |c| {
+        try t.expectEqualStrings("bad artboard command \"foo\": must be at, cget, configure, create, delete, or names", try h.evalError(c));
+    }
+    // An artboard with no box: `at` skips it, and an export has no area.
+    _ = try h.eval(".c artboard delete p; .c artboard create none");
+    try t.expectEqualStrings("0 0 0 0|", try h.eval("join [list [.c artboard cget none -box] [.c artboard at 0 0]] |"));
+    try t.expectEqualStrings("the area is empty", try h.evalError(".c svg -artboard none"));
+    try t.expectEqualStrings("the area is empty", try h.evalError(".c pdf -artboard none"));
+}
+
+test "canvas: pdf -artboard gives a page of the paper size (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -scrollregion {0 0 50 50}; .c artboard create p -size Letter -origin {-40 30}");
+    // Letter is 612 by 792 points, and the scroll region does not count.
+    try t.expect(std.mem.indexOf(u8, try h.eval(".c pdf -artboard p"), "/MediaBox [0 0 612 792]") != null);
+    _ = try h.eval(".c artboard configure p -orientation landscape");
+    try t.expect(std.mem.indexOf(u8, try h.eval(".c pdf -artboard p"), "/MediaBox [0 0 792 612]") != null);
+}
+
+test "canvas: an artboard follows the zoom and the scroll of the view (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 80 -height 60 -highlightthickness 0 -borderwidth 0 -background #0000ff; pack .c; .c artboard create p -box {10 10 20 20} -fill #ff0000; .c configure -zoom 2; update");
+    // At the zoom 2 the box has the window pixels 20 to 40.
+    const look = "update; image create photo s -data [ztk::snapshot .c]; set r {}; foreach {x y} $pts {lappend r [lindex [s get $x $y] 0]}; set r";
+    try t.expectEqualStrings("0 255 255 0", try h.eval("set pts {17 17 22 22 37 37 42 42}; " ++ look));
+    // A scroll by 5 canvas units moves it by 10 pixels, in a new paint and
+    // in the paint that the canvas keeps for the next scroll.
+    try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -10 -10 1; set pts {7 7 12 12 27 27 32 32}; " ++ look));
+    try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -4 -4 1; set pts {3 3 8 8 23 23 28 28}; " ++ look));
+}
+
+test "canvas: -clip cuts an item to the shape of another, which does not draw" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 20 100 100 -fill black -outline {} -tags c1
+        \\.c create polygon 110 10 190 10 150 110 -fill black -tags c2
+        \\.c create rectangle 10 10 190 110 -fill red -outline {} -clip c1 -tags r
+        \\update
+    );
+    try t.expectEqualStrings("c1", try h.eval(".c itemcget r -clip"));
+    // Inside the circle: the red of the rectangle.
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 60, 60));
+    // A corner of the box of the circle, outside it: no red, and no black
+    // of the clip item.
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 24, 24));
+    // Outside the clip: white. The polygon is no clip and draws.
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 105, 60));
+    try t.expectEqual([3]u8{ 0, 0, 0 }, canvasPixel(&h, 150, 30));
+    // A clip by a polygon (a mesh), then no clip: the rectangle is whole.
+    _ = try h.eval(".c itemconfigure r -clip c2; update");
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 150, 30));
+    // The circle is no clip now, and draws again.
+    try t.expectEqual([3]u8{ 0, 0, 0 }, canvasPixel(&h, 60, 60));
+    _ = try h.eval(".c delete c2; update");
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 15, 100));
+}
+
+test "canvas: -clip cuts a wide line along the edge of the clip, not across the line (#2605)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create polygon 40 0 160 0 100 120 -fill black -tags c1
+        \\.c create line 0 40 200 40 -width 40 -fill red -clip c1
+        \\update
+    );
+    // The left edge of the clip is at x 50 for y 20, and at x 70 for y 60.
+    for ([_]struct { usize, usize, bool }{ .{ 54, 24, true }, .{ 146, 24, true }, .{ 63, 55, false }, .{ 137, 55, false }, .{ 73, 55, true }, .{ 127, 55, true } }) |c| {
+        const want: [3]u8 = if (c[2]) .{ 255, 0, 0 } else .{ 255, 255, 255 };
+        try t.expectEqual(want, canvasPixel(&h, c[0], c[1]));
+    }
+}
+
+test "canvas: svg writes a -clip as a clipPath, and leaves the clip out (#2605)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const svg = try h.eval(
+        \\canvas .c
+        \\.c create rectangle 10 10 50 50 -fill gold -tags a
+        \\.c create rectangle 0 0 90 90 -fill red -outline {} -clip a
+        \\.c create polygon 0 0 9 0 9 9 -fill gold -transform {2 0 0 2 5 6} -tags b
+        \\.c create line 0 5 90 5 -fill blue -clip b
+        \\.c create text 5 5 -anchor nw -text hi -clip a
+        \\.c svg -x 0 -y 0 -width 100 -height 100
+    );
+    for ([_][]const u8{
+        "<defs><clipPath id=\"c1\"><path d=\"M10 10 L50 10 L50 50 L10 50 Z\" clip-rule=\"evenodd\"/></clipPath></defs>\n<g clip-path=\"url(#c1)\">",
+        // The matrix of the clip, the clip, and the matrix back.
+        "<g transform=\"matrix(2 0 0 2 5 6)\">\n<defs><clipPath id=\"c2\">",
+        "<g clip-path=\"url(#c2)\">\n<g transform=\"matrix(0.5 0 0 0.5 -2.5 -3)\">\n<path d=\"M0 5 L90 5\"",
+        // A text has the box of the clip.
+        "<clipPath id=\"c3\"><rect",
+    }) |part| if (std.mem.indexOf(u8, svg, part) == null) {
+        std.debug.print("no {s}\nin {s}\n", .{ part, svg });
+        return error.Missing;
+    };
+    try t.expect(std.mem.indexOf(u8, svg, "#ffd700") == null);
+    try t.expectEqual(std.mem.count(u8, svg, "<g"), std.mem.count(u8, svg, "</g>"));
+}
+
+test "canvas: a change of tags alone changes the picture of a -clip" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -background white -highlightthickness 0; pack .c
+        \\.c create rectangle 60 30 140 90 -fill blue -outline {} -tags {a hole}
+        \\.c create rectangle 10 10 190 110 -fill red -outline {} -clip hole
+        \\proc px {} {image create photo s -data [ztk::snapshot .c]; list [s get 20 20] [s get 100 60]}
+        \\update
+    );
+    const cut = "{255 255 255} {255 0 0}";
+    try t.expectEqualStrings(cut, try h.eval("px"));
+    // No item has the tag: the rectangle is whole. Then one has it again.
+    try t.expectEqualStrings("{255 0 0} {255 0 0}", try h.eval(".c dtag a hole; update; px"));
+    try t.expectEqualStrings(cut, try h.eval(".c addtag hole withtag a; update; px"));
+}
+
+fn keptCut(h: *Harness, tag: []const u8) ?*@import("../canvas/clipcut.zig").Kept {
+    const w = h.app.find(".c").?;
+    const d = @import("../canvas/canvas.zig").dataOf(w);
+    var it = d.kept_cuts.iterator();
+    while (it.next()) |e| {
+        for (e.key_ptr.*.tagNames()) |tg| if (std.mem.eql(u8, tg, tag)) return e.value_ptr;
+    }
+    return null;
+}
+
+test "canvas: a -clip keeps its cut, recolors it at a -fill change, and cuts again at a move" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 20 100 100 -fill black -outline {} -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -clip c1 -tags r
+        \\update
+    );
+    const k1 = keptCut(&h, "r") orelse return error.TestUnexpectedResult;
+    const key1 = k1.key.ptr;
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 60, 60));
+    // A new fill: the same kept cut, with the new color.
+    _ = try h.eval(".c itemconfigure r -fill blue; update");
+    try t.expectEqual([3]u8{ 0, 0, 255 }, canvasPixel(&h, 60, 60));
+    try t.expectEqual(key1, keptCut(&h, "r").?.key.ptr);
+    // A move of the clip: a new cut, at the new place.
+    _ = try h.eval(".c move c1 80 0; update");
+    try t.expect(keptCut(&h, "r").?.key.ptr != key1);
+    try t.expectEqual([3]u8{ 0, 0, 255 }, canvasPixel(&h, 140, 60));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 40, 60));
+    // A delete drops the kept cut.
+    _ = try h.eval(".c delete r; update");
+    try t.expect(keptCut(&h, "r") == null);
+}
+
+test "canvas: the pixels of a kept cut equal those of a new cut, with a gradient fill" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c paint create g -type linear -from {0 0} -to {1 0} -stops {0 #ff9966 1 #6a3093}
+        \\.c create polygon 100 5 190 60 100 115 10 60 -fill black -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -width 3 -clip c1 -tags r
+        \\.c create rectangle 20 20 180 100 -fills {{paint g}} -outline {} -clip c1 -tags gr
+        \\update
+    );
+    const img = h.head.image(h.win).?;
+    const first = try t.allocator.dupe(u8, img.pixels);
+    defer t.allocator.free(first);
+    // Two new fills, then the first again: each from the kept cut.
+    _ = try h.eval(".c itemconfigure r -fill blue; update; .c itemconfigure r -fill red; update");
+    try t.expect(keptCut(&h, "r") != null);
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+    // The gradient is under the clip, and changes from left to right.
+    const left = canvasPixel(&h, 60, 60);
+    const right = canvasPixel(&h, 140, 60);
+    try t.expect(!std.mem.eql(u8, &left, &right));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 15, 15));
+}
+
+test "canvas: a kept cut drawn in a part of the canvas, then in all of it, has the pixels of a new cut" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 10 180 110 -fill black -outline {} -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -width 3 -clip c1 -tags r
+        \\update
+    );
+    const first = try t.allocator.dupe(u8, h.head.image(h.win).?.pixels);
+    defer t.allocator.free(first);
+    // A small item over the clipped one, then its delete: each frame
+    // paints only the box of the small item, with the kept cut.
+    _ = try h.eval(".c create rectangle 90 50 110 70 -fill green -tags s; update");
+    try t.expectEqual([3]u8{ 0, 128, 0 }, canvasPixel(&h, 100, 60));
+    _ = try h.eval(".c delete s; update");
+    try t.expect(keptCut(&h, "r") != null);
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+    // A paint of the whole canvas from the kept cut.
+    _ = try h.eval(".c configure -bg #fefefe; update; .c configure -bg white; update");
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+}
+
+test "canvas: snap to guides, with the grid or a smart guide on the free axis (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("guide1 guide2", try h.eval("canvas .c; list [.c guide create -x 100] [.c guide create -y 50]"));
+    // The whole dictionary, with the name at its end.
+    try t.expectEqualStrings("x 100.0 y 80.0 item {} kind guide distance 3.0 guides {} name guide1", try h.eval(".c snap 103 80"));
+    try t.expectEqualStrings("100.0 50.0", try h.eval("set d [.c snap 103 49]; list [dict get $d x] [dict get $d y]"));
+    try t.expectEqualStrings("", try h.eval(".c snap 109 80"));
+    // The free axis goes to the grid, or to a smart guide before it.
+    try t.expectEqualStrings("100.0 90.0 guide", try h.eval(".c configure -grid 30; set d [.c snap 103 82]; list [dict get $d x] [dict get $d y] [dict get $d kind]"));
+    try t.expectEqualStrings("100.0 75.0 {{100.0 75.0 240.0 75.0}}", try h.eval(".c create rectangle 200 75 240 100; set d [.c snap 103 78 -smart edge]; list [dict get $d x] [dict get $d y] [dict get $d guides]"));
+    // A corner wins over a guide, and a guide over an outline.
+    try t.expectEqualStrings("corner guide", try h.eval(".c configure -grid {}; .c guide create -x 198; list [dict get [.c snap 201 76] kind] [dict get [.c snap 199.5 81 -targets {nearest guide}] kind]"));
+    // With -all, the guide is between them.
+    try t.expectEqualStrings("corner guide nearest", try h.eval("lmap d [.c snap 201 76 -targets {corner guide nearest} -all] {dict get $d kind}"));
+    // A moving box meets two guides with two of its edges.
+    try t.expectEqualStrings("3.0 2.0", try h.eval("set d [.c snap 0 0 -box {97 20 117 48}]; list [dict get $d dx] [dict get $d dy]"));
+    // The radius is in window pixels at each zoom.
+    try t.expectEqualStrings("|guide", try h.eval(".c configure -zoom 2; join [list [.c snap 105 200] [dict get [.c snap 103 200] kind]] |"));
+    // An angled guide moves both axes.
+    try t.expectEqualStrings("51.000 49.000", try h.eval(".c configure -zoom 1; .c guide delete guide1 guide2 guide3; .c guide create -angle 45 -through {0 100}; set d [.c snap 52 50]; format {%.3f %.3f} [dict get $d x] [dict get $d y]"));
+    try t.expectEqualStrings("", try h.eval(".c snap 52 50 -targets {point grid}"));
+    // The drag of ztk::canvas moves its box onto a guide.
+    _ = try h.eval(".c delete all; .c guide delete guide4; .c guide create -x 100; .c create rectangle 20 20 40 40 -tags box -fill red; pack .c; ztk::canvas drag .c box -snap {-radius 5}; update");
+    try t.expectEqualStrings("80.0 30.0 100.0 50.0", try h.eval("event generate .c <Motion> -x 30 -y 30; update; foreach {e x y} {dragpress 30 30 dragmotion 88 40 dragrelease 88 40} {ztk::canvas event .c $e $x $y 0}; .c coords box"));
+}
+
+test "canvas: the options of a guide, and errors that change nothing (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c guide create -angle 45 -through {0 100}");
+    try t.expectEqualStrings("{-angle 30.0} {-through {0.0 100.0}} {-x {}} {-y {}}", try h.eval(".c guide configure guide1 -angle 30; .c guide configure guide1"));
+    try t.expectEqualStrings("{} 12.5", try h.eval(".c guide configure guide1 -y 12.5; list [.c guide cget guide1 -angle] [.c guide cget guide1 -y]"));
+    const one = "a guide needs one of -x, -y, or -angle with -through";
+    for ([_][2][]const u8{
+        .{ "configure guide1 -angle 30", one },
+        .{ "configure guide1 -x 1 -y 2", one },
+        .{ "configure guide1 -x 5 -y", "value for \"-y\" missing" },
+        .{ "configure guide1 -x NaN", "expected floating-point number but got \"NaN\"" },
+        .{ "configure guide1 -x Inf", "expected floating-point number but got \"Inf\"" },
+        .{ "configure guide1 -angle 1 -through 5", "bad point \"5\": must be x y" },
+        .{ "configure guide1 -z 1", "bad option \"-z\": must be -angle, -through, -x, or -y" },
+        .{ "create", one },
+        .{ "create -through {1 2}", one },
+        .{ "cget guide2 -x", "guide \"guide2\" does not exist" },
+        .{ "cget guide01 -x", "guide \"guide01\" does not exist" },
+        .{ "cget guide+1 -x", "guide \"guide+1\" does not exist" },
+        .{ "cget guide -x", "guide \"guide\" does not exist" },
+        .{ "cget guide99999999999999999999 -x", "guide \"guide99999999999999999999\" does not exist" },
+        .{ "layer nosuch", "layer \"nosuch\" doesn't exist" },
+        .{ "layer default", "the layer \"default\" of the guides needs -space screen" },
+        .{ "flip guide1", "bad guide command \"flip\": must be cget, configure, create, delete, layer, or names" },
+    }) |c| {
+        var buf: [160]u8 = undefined;
+        try t.expectEqualStrings(c[1], try h.evalError(try std.fmt.bufPrint(&buf, ".c guide {s}", .{c[0]})));
+        try t.expectEqualStrings("guide1 12.5 {}", try h.eval("list [.c guide names] [.c guide cget guide1 -y] [.c guide layer]"));
+    }
+    // A name never comes back, and the list outlives the guides.
+    try t.expectEqualStrings("guide1 guide2", try h.eval("set l [.c guide names]; .c guide delete guide1 nosuch; list $l [.c guide create -x 1]"));
+    // Far places draw nothing and give no snap.
+    try t.expectEqualStrings("", try h.eval(".c layer create marks -space screen; .c guide layer marks; .c guide configure guide2 -x 1e308; .c guide create -y -1e308; .c guide create -angle 10 -through {1e300 -1e300}; pack .c; update; .c snap 5 5"));
+    try t.expectEqualStrings("too many guides: a canvas has at most 1000", try h.evalError("while 1 {.c guide create -x 1}"));
+    try t.expectEqualStrings("1000", try h.eval("llength [.c guide names]"));
+}
+
+test "canvas: a guide draws in its screen layer only (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 80 -height 60 -highlightthickness 0 -borderwidth 0 -background #ffffff; pack .c; .c create rectangle 0 0 80 20 -fill #ff0000 -outline {}");
+    _ = try h.eval("proc look args {update; image create photo s -data [ztk::snapshot .c]; lmap {x y} $args {s get $x $y}}");
+    // With no layer, the pixels are the same as with no guide.
+    try t.expectEqualStrings("1", try h.eval("update; set before [ztk::snapshot .c]; .c guide create -x 20; .c guide create -y 40; update; expr {[ztk::snapshot .c] eq $before}"));
+    _ = try h.eval(".c layer create marks -space screen; .c guide layer marks");
+    // One pixel wide, over the canvas and its items, and a light mix.
+    try t.expectEqualStrings("{255 255 255} {255 255 255}", try h.eval("lassign [look 20 30 19 30 21 30 50 40 20 10] on a b flat item; list $a $b"));
+    try t.expectEqualStrings("1 1 1", try h.eval("list [expr {$on eq $flat}] [expr {[lindex $on 0] > 128 && [lindex $on 0] < 230}] [expr {$item ne {255 0 0} && [lindex $item 0] > 128}]"));
+    // The width stays at a zoom, and the place follows the zoom and a scroll.
+    try t.expectEqualStrings("1 1 1", try h.eval(".c configure -zoom 2; lassign [look 40 55 39 55 41 55] m a b; list [expr {$m eq $on}] [expr {$a eq {255 255 255}}] [expr {$b eq {255 255 255}}]"));
+    try t.expectEqualStrings("1 1", try h.eval(".c scan mark 0 0; .c scan dragto -4 0 1; lassign [look 36 55 40 55] m a; list [expr {$m eq $on}] [expr {$a eq {255 255 255}}]"));
+    // An item of the layer covers the guide, and an angled guide draws.
+    try t.expectEqualStrings("{0 0 255} 1 1", try h.eval(".c create rectangle 30 50 44 58 -fill #0000ff -outline {}; .c guide create -angle 45 -through {0 30}; lassign [look 36 55 50 6 60 6] m a b; list $m [expr {$a ne {255 0 0}}] [expr {$b eq {255 0 0}}]"));
+    // A hidden layer: no paint and no target, unless -visible 0.
+    try t.expectEqualStrings("|guide", try h.eval(".c layer configure marks -visible 0; join [list [.c snap 21 200 -targets guide] [dict get [.c snap 21 200 -targets guide -visible 0] kind]] |"));
+    try t.expectEqualStrings("{255 255 255}", try h.eval("look 36 55"));
+    // The guides lose a layer that is deleted, also when its id comes back.
+    try t.expectEqualStrings("{} {}", try h.eval(".c layer configure marks -visible 1; .c layer delete marks; set a [.c guide layer]; .c layer create other -space screen; list $a [.c guide layer]"));
+    try t.expectEqualStrings("{255 255 255}", try h.eval("look 36 55"));
+}
+
+test "canvas: snap to the points and the edges of an artboard (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c artboard create page -box {0 0 300 200}; .c artboard create empty; proc at args {set d [.c snap {*}$args]; if {$d eq {}} return; list [dict get $d x] [dict get $d y] [dict get $d kind] [dict get $d name]}");
+    try t.expectEqualStrings("300.0 0.0 artboard page", try h.eval("at 297 4"));
+    try t.expectEqualStrings("150.0 100.0 artboard page", try h.eval("at 152 97"));
+    try t.expectEqualStrings("300.0 77.0 artboard page", try h.eval("at 296 77"));
+    // Inside, past the end of an edge, and with other targets: no snap.
+    try t.expectEqualStrings("{} {} {}", try h.eval("list [at 77 60] [at 303 220] [at 297 4 -targets {corner guide}]"));
+    try t.expectEqualStrings("300.0 77.0 artboard page", try h.eval(".c artboard configure page -visible 0; if {[at 296 77] ne {}} {error {a hidden artboard}}; set r [at 296 77 -visible 0]; .c artboard configure page -visible 1; set r"));
+    // The crossing of an edge and a guide.
+    try t.expectEqualStrings("300.0 80.0 artboard page", try h.eval(".c guide create -y 80; at 298 77"));
+    // The smart guides line up with the page, but it is no part of a gap.
+    try t.expectEqualStrings("x 150.0 y 40.0 item {} kind center distance 2.0 guides {{150.0 0.0 150.0 200.0}} name page", try h.eval(".c snap 152 40 -smart center"));
+    try t.expectEqualStrings("", try h.eval(".c snap 152 40 -smart center -targets {}"));
+    try t.expectEqualStrings("gap -2.0", try h.eval(".c create rectangle 10 10 110 60; .c create rectangle 200 10 260 60; .c artboard create narrow -box {150 0 1000 90}; set d [.c snap 0 0 -box {352 20 402 50} -smart gap]; list [dict get $d kind] [dict get $d dx]"));
+}
+
+test "canvas: two lines each within the radius, and the end of an edge (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -grid 30; .c guide create -x 100; .c guide create -y 50; proc at args {set d [.c snap {*}$args]; lmap k {x y kind name} {dict get $d $k}}; proc by args {set d [.c snap 0 0 {*}$args]; list [dict get $d dx] [dict get $d dy]}");
+    // The crossing is 9.9 away: each line counts on its own axis, before the grid.
+    try t.expectEqualStrings("100.0 50.0 guide guide1", try h.eval("at 93 43"));
+    try t.expectEqualStrings("6.0 7.0", try h.eval("by -box {94 43 134 83}"));
+    // Two points of the box: the left edge at x 100, the low edge at y 50.
+    try t.expectEqualStrings("6.0 -7.0", try h.eval("by -box {94 17 134 57}"));
+    // With no second line in the radius, the free axis of a box takes the grid.
+    try t.expectEqualStrings("6.0 -2.0", try h.eval("by -box {94 72 134 112}"));
+    // The second line comes before a smart guide too.
+    try t.expectEqualStrings("100.0 50.0 guide guide1", try h.eval(".c create rectangle 200 44 240 144; at 93 43 -smart edge"));
+    // The order of -all: the line, the smart guide, and the grid.
+    try t.expectEqualStrings("guide edge grid", try h.eval(".c create rectangle 200 175 240 200; lmap d [.c snap 103 178 -smart edge -all] {dict get $d kind}"));
+    // An edge ends at its corner: the grid at y 210 is past it, and 140 is not.
+    _ = try h.eval(".c delete all; .c guide delete guide1 guide2; .c configure -grid 70; .c artboard create page -box {0 0 300 200}");
+    try t.expectEqualStrings("x 300.0 y 191.0 item {} kind artboard distance 3.0 guides {{300.0 0.0 300.0 200.0}} name page", try h.eval(".c snap 297 191"));
+    try t.expectEqualStrings("300.0 140.0 artboard page", try h.eval("at 297 142"));
+}
+
+test "canvas: the whole dictionary of a line for a moving box (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c guide create -x 100");
+    // A guide draws itself, so it gives no line in `guides`.
+    try t.expectEqualStrings("x 100.0 y 20.0 item {} kind guide distance 3.0 guides {} dx 3.0 dy 0.0 name guide1", try h.eval(".c snap 0 0 -box {97 20 117 40}"));
+    _ = try h.eval(".c guide delete guide1; .c artboard create page -box {0 0 300 200}");
+    try t.expectEqualStrings("x 300.0 y 60.0 item {} kind artboard distance 3.0 guides {{300.0 0.0 300.0 200.0}} dx 3.0 dy 0.0 name page", try h.eval(".c snap 0 0 -box {280 60 297 80}"));
+    // The line reaches the whole box past the corner of the artboard.
+    try t.expectEqualStrings("{{300.0 0.0 300.0 230.0}}", try h.eval("list [dict get [.c snap 0 0 -box {280 150 297 230}] guides]"));
+    // Two edges give two lines, and an edge with a guide gives its own.
+    try t.expectEqualStrings("{{300.0 0.0 300.0 200.0} {0.0 200.0 300.0 200.0}}", try h.eval("list [dict get [.c snap 294 193] guides]"));
+    try t.expectEqualStrings("{{300.0 0.0 300.0 200.0}}", try h.eval(".c guide create -y 80; list [dict get [.c snap 298 77] guides]"));
+}
+
+test "canvas: a guide layer that is no screen layer hides no guide (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c guide create -x 20; .c layer create marks -space screen; .c guide layer marks; .c layer configure marks -visible 0");
+    try t.expectEqualStrings("", try h.eval(".c snap 21 90"));
+    try t.expectEqualStrings("guide", try h.eval(".c layer configure marks -space canvas; dict get [.c snap 21 90] kind"));
+}
+
+test "canvas: a guide at scale 2 is two device pixels wide (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.setScale(h.win, 2);
+    _ = try h.eval("canvas .c -width 80 -height 60 -highlightthickness 0 -borderwidth 0 -background #ffffff; pack .c; .c layer create marks -space screen; .c guide layer marks; .c guide create -x 20; .c guide create -y 40; update");
+    try h.update();
+    try t.expectEqualStrings("0 1 1 0 0 1 1 0", try h.eval("image create photo s -data [ztk::snapshot .c]; lmap {x y} {39 20 40 20 41 20 42 20 100 79 100 80 100 81 100 82} {expr {[s get $x $y] ne {255 255 255}}}"));
+    // The radius stays in window pixels.
+    try t.expectEqualStrings("1 0", try h.eval("list [expr {[.c snap 27 10 -targets guide] ne {}}] [expr {[.c snap 29 10 -targets guide] ne {}}]"));
+}
+
+test "canvas: a snap and a paint with the most guides (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // 1,000 guides, the limit: the work of a snap is at most three tests of
+    // each guide for each of the nine points of the box.
+    _ = try h.eval("canvas .c -width 80 -height 60; pack .c; .c layer create marks -space screen; .c guide layer marks; for {set i 0} {$i < 500} {incr i} {.c guide create -x [expr {$i * 100}]; .c guide create -y [expr {$i * 100}]}; update");
+    try t.expectEqualStrings("40000.0 7000.0 guide801", try h.eval("set d [.c snap 40003 6993]; list [dict get $d x] [dict get $d y] [dict get $d name]"));
+    try t.expectEqualStrings("-3.0 -4.0", try h.eval("set d [.c snap 0 0 -box {40003 6994 40023 7014}]; list [dict get $d dx] [dict get $d dy]"));
+    try t.expectEqualStrings("999 {} 49900.0", try h.eval(".c guide delete guide801; list [llength [.c guide names]] [.c snap 40003 6950] [.c guide cget guide1000 -y]"));
 }

@@ -62,9 +62,8 @@ const Entry = struct {
     /// until the entry runs or is canceled: its text alone does not name
     /// the command (ztk#2247).
     held: ?Value = null,
-    /// The entry runs only when `Loop.waits_done` is past this count: a
-    /// pass of the loop that can wait came after it was set.
-    after_wait: u64 = 0,
+    /// The entry runs only when `Loop.turns` is at this count or past it.
+    turn: u64 = 0,
 };
 
 const Wait = struct { id: u64, done: bool = false };
@@ -81,15 +80,17 @@ pub const Loop = struct {
     app: *App,
     clock: Clock,
     timers: std.ArrayListUnmanaged(Entry) = .empty,
+    /// The idle entries. Those before `idles_run` already ran.
     idles: std.ArrayListUnmanaged(Entry) = .empty,
+    idles_run: usize = 0,
     next_seq: u64 = 0,
     next_script_id: u64 = 0,
     next_native_id: u64 = 1 << 32,
     waits: std.ArrayListUnmanaged(Wait) = .empty,
     next_wait: u64 = 0,
     /// The count of the passes of the loop that can wait (`vwait`, the
-    /// main loop). `update` makes none.
-    waits_done: u64 = 0,
+    /// main loop) and of the `update` commands.
+    turns: u64 = 0,
     /// Set by a top-level `vwait` or `tkwait window`. `App.runScript` runs it.
     parked: ?Parked = null,
     /// True when a compact dropped the trace of the parked `vwait` and it could not come back.
@@ -102,7 +103,7 @@ pub const Loop = struct {
     pub fn deinit(l: *Loop) void {
         const gpa = l.app.gpa;
         for (l.timers.items) |e| l.drop(e);
-        for (l.idles.items) |e| l.drop(e);
+        for (l.idleItems()) |e| l.drop(e);
         l.clearParked();
         l.timers.deinit(gpa);
         l.idles.deinit(gpa);
@@ -155,13 +156,14 @@ pub const Loop = struct {
         return e.id;
     }
 
-    /// A native timer that runs only after the loop next can wait: an
-    /// `update` does not run it, as the timer of a long job of Tk is not
-    /// due inside the update that starts it.
-    pub fn addNativeAfterWait(l: *Loop, delay_us: i64, f: Native, ctx: ?*anyopaque) !TimerId {
+    /// A native timer that the `update` that makes it does not run, as the
+    /// timer of a long job of Tk is not due inside that update. It runs
+    /// `turns` turns later: a turn is an `update`, or a pass of the loop
+    /// that can wait.
+    pub fn addNativeLater(l: *Loop, delay_us: i64, turns: u8, f: Native, ctx: ?*anyopaque) !TimerId {
         var e = l.nativeEntry(false, f, ctx);
         e.due = l.clock.now(l.clock.ctx) +| @max(delay_us, 0);
-        e.after_wait = l.waits_done +| 1;
+        e.turn = l.turns +| turns;
         try l.insertTimer(e);
         return e.id;
     }
@@ -192,7 +194,7 @@ pub const Loop = struct {
     /// Makes the last entry of `id` hold `v`.
     fn holdIn(l: *Loop, id: TimerId, v: Value) !void {
         try l.app.it.hold(v);
-        for ([_][]Entry{ l.timers.items, l.idles.items }) |list| {
+        for ([_][]Entry{ l.timers.items, l.idleItems() }) |list| {
             for (list) |*e| if (e.id == id) {
                 e.held = v;
                 return;
@@ -207,7 +209,7 @@ pub const Loop = struct {
             _ = l.timers.orderedRemove(i);
             return true;
         };
-        for (l.idles.items, 0..) |e, i| if (e.id == id) {
+        for (l.idleItems(), l.idles_run..) |e, i| if (e.id == id) {
             l.drop(e);
             _ = l.idles.orderedRemove(i);
             return true;
@@ -220,8 +222,8 @@ pub const Loop = struct {
     /// call that a widget queued for itself (`addNativeIdle(f, w)`) must
     /// not run on the freed memory after that.
     pub fn dropCtx(l: *Loop, ctx: *anyopaque) void {
-        inline for (.{ &l.timers, &l.idles }) |list| {
-            var i: usize = 0;
+        inline for (.{ &l.timers, &l.idles }, .{ 0, l.idles_run }) |list, first| {
+            var i: usize = first;
             while (i < list.items.len) {
                 const e = list.items[i];
                 if (e.native != null and e.ctx == ctx) {
@@ -234,14 +236,14 @@ pub const Loop = struct {
     /// True when a native timer or idle call has the context `ctx`.
     pub fn hasCtx(l: *const Loop, ctx: *anyopaque) bool {
         for (l.timers.items) |e| if (e.native != null and e.ctx == ctx) return true;
-        for (l.idles.items) |e| if (e.native != null and e.ctx == ctx) return true;
+        for (l.idleItems()) |e| if (e.native != null and e.ctx == ctx) return true;
         return false;
     }
 
     /// Microseconds to the next timer. 0 when a timer is due or an idle
     /// entry exists. Null when no timer and no idle entry exists.
     pub fn nextTimeoutUs(l: *Loop) ?i64 {
-        if (l.idles.items.len > 0) return 0;
+        if (l.idleItems().len > 0) return 0;
         if (l.timers.items.len == 0) return null;
         return @max(0, l.timers.items[0].due - l.clock.now(l.clock.ctx));
     }
@@ -249,7 +251,7 @@ pub const Loop = struct {
     /// True when the loop has work other than a weak timer: an idle entry
     /// or a timer that is not weak.
     pub fn hasStrongWork(l: *Loop) bool {
-        if (l.idles.items.len > 0) return true;
+        if (l.idleItems().len > 0) return true;
         for (l.timers.items) |e| if (!e.weak) return true;
         return false;
     }
@@ -331,7 +333,7 @@ pub const Loop = struct {
             var pick: ?usize = null;
             for (l.timers.items, 0..) |e, i| {
                 if (e.due > now) break;
-                if (e.seq < limit and e.after_wait <= l.waits_done) {
+                if (e.seq < limit and e.turn <= l.turns) {
                     pick = i;
                     break;
                 }
@@ -344,12 +346,24 @@ pub const Loop = struct {
         return ran;
     }
 
+    /// The idle entries that did not run, the first to run first.
+    fn idleItems(l: *const Loop) []Entry {
+        return l.idles.items[l.idles_run..];
+    }
+
     /// Runs the idle entries that existed at the start of the call.
     pub fn runIdle(l: *Loop) ztcl.Error!bool {
         const limit = l.next_seq;
         var ran = false;
-        while (l.idles.items.len > 0 and l.idles.items[0].seq < limit) {
-            const e = l.idles.orderedRemove(0);
+        while (l.idleItems().len > 0 and l.idleItems()[0].seq < limit) {
+            const e = l.idleItems()[0];
+            l.idles_run += 1;
+            // The entries that ran go when they are half of the list, so a
+            // long queue costs no move of the list for each entry.
+            if (l.idles_run * 2 >= l.idles.items.len) {
+                l.idles.replaceRangeAssumeCapacity(0, l.idles_run, &.{});
+                l.idles_run = 0;
+            }
             l.run(e);
             ran = true;
         }
@@ -442,7 +456,7 @@ pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         const script = try joinScripts(it, argv[2..]);
         // Newest first, as the list of `after info`.
         var best: ?u64 = null;
-        for ([_][]const Entry{ l.timers.items, l.idles.items }) |list| {
+        for ([_][]const Entry{ l.timers.items, l.idleItems() }) |list| {
             for (list) |e| {
                 if (e.native == null and std.mem.eql(u8, e.script, script) and (best == null or e.id > best.?)) best = e.id;
             }
@@ -456,7 +470,7 @@ pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (argv.len == 3) {
             const name = try it.str(argv[2]);
             const id = parseId(name);
-            for ([_][]const Entry{ l.timers.items, l.idles.items }) |list| {
+            for ([_][]const Entry{ l.timers.items, l.idleItems() }) |list| {
                 for (list) |e| if (e.native == null and id != null and e.id == id.?) {
                     const kind: []const u8 = if (e.idle) "idle" else "timer";
                     const sc: Value = e.held orelse .{ .str = try a.dupe(u8, e.script) };
@@ -466,7 +480,7 @@ pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             return it.fail("event \"{s}\" doesn't exist", .{name});
         }
         var ids: std.ArrayList(u64) = .empty;
-        for ([_][]const Entry{ l.timers.items, l.idles.items }) |list| {
+        for ([_][]const Entry{ l.timers.items, l.idleItems() }) |list| {
             for (list) |e| if (e.native == null) try ids.append(a, e.id);
         }
         std.mem.sort(u64, ids.items, {}, std.sort.desc(u64));
@@ -477,43 +491,68 @@ pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     return wrongOption(it, "argument", first);
 }
 
+/// One frame of TOP for `idleTasks`, with a picture or with none. Only
+/// this frame has none: the idle entries and each script that the frame
+/// runs draw as they always do, so a script that says "Working ..." with
+/// `update idletasks` and then blocks is seen.
+fn idleFrame(app: *App, top: *@import("widget.zig").Widget, picture: bool) void {
+    app.no_picture = !picture;
+    _ = app.frame(top) catch |e| app.frameError(e);
+    app.no_picture = false;
+}
+
+/// The idle work of `update idletasks`: the idle entries, the maps of new
+/// toplevels, and a frame of each toplevel.
+fn idleTasks(app: *App, picture: bool) ztcl.Error!void {
+    // Tk calls a scroll command from the redisplay, itself an idle
+    // task: so the scripts that a frame queues run in this update too.
+    // Four rounds stop a script that changes the view each time.
+    var round: u8 = 0;
+    app.hold_maps = true;
+    defer app.hold_maps = false;
+    while (round < 4) : (round += 1) {
+        var ran = false;
+        while (try app.loop.runIdle()) ran = true;
+        if (round > 0 and !ran) break;
+        // Tk maps a new toplevel at idle time.
+        for (app.tops.items) |t| @import("layout.zig").mapTop(t);
+        if (app.root) |r| idleFrame(app, r, picture);
+        // Each other toplevel gets its geometry too, as the idle
+        // geometry update of Tk does. A binding can add or remove one.
+        var k: usize = 0;
+        while (k < app.tops.items.len) : (k += 1) {
+            const t = app.tops.items[k];
+            if (t.alive()) idleFrame(app, t, picture);
+        }
+    }
+    // The next frame reports the maps that wait.
+    if (app.maps_held) {
+        app.maps_held = false;
+        for (app.tops.items) |t| t.dirty.layout = true;
+        if (app.root) |r| r.dirty.layout = true;
+        app.requestFrame();
+    }
+}
+
 fn cmdUpdate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len > 2) return it.wrongArgs("update ?idletasks?");
     if (argv.len == 2) {
         const sub = try it.str(argv[1]);
+        // ztk: `update geometry` is `update idletasks` with no picture. The
+        // style, the layout, and the paint run, with the scroll commands
+        // of a redisplay, so each `winfo` size and each count of a text is
+        // right after it. The picture itself is left to the loop.
+        if (std.mem.eql(u8, sub, "geometry")) {
+            try idleTasks(app, false);
+            return Value.empty;
+        }
         if (!startsWith("idletasks", sub)) return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be idletasks", .{sub});
-        // Tk calls a scroll command from the redisplay, itself an idle
-        // task: so the scripts that a frame queues run in this update too.
-        // Four rounds stop a script that changes the view each time.
-        var round: u8 = 0;
-        app.hold_maps = true;
-        defer app.hold_maps = false;
-        while (round < 4) : (round += 1) {
-            var ran = false;
-            while (try app.loop.runIdle()) ran = true;
-            if (round > 0 and !ran) break;
-            // Tk maps a new toplevel at idle time.
-            for (app.tops.items) |t| @import("layout.zig").mapTop(t);
-            if (app.root) |r| _ = app.frame(r) catch |e| app.frameError(e);
-            // Each other toplevel gets its geometry too, as the idle
-            // geometry update of Tk does. A binding can add or remove one.
-            var k: usize = 0;
-            while (k < app.tops.items.len) : (k += 1) {
-                const t = app.tops.items[k];
-                if (t.alive()) _ = app.frame(t) catch |e| app.frameError(e);
-            }
-        }
-        // The next frame reports the maps that wait.
-        if (app.maps_held) {
-            app.maps_held = false;
-            for (app.tops.items) |t| t.dirty.layout = true;
-            if (app.root) |r| r.dirty.layout = true;
-            app.requestFrame();
-        }
+        try idleTasks(app, true);
         app.flushRender();
         return Value.empty;
     }
+    app.loop.turns +%= 1;
     while (try app.doOneEvent(false)) {}
     try app.flush();
     app.flushRender();
@@ -573,7 +612,10 @@ fn atScriptTop(it: *ztcl.Interp) bool {
     const app = App.of(it);
     // `runScript` opens a scan range of the collector (one level), and
     // `evalScript` adds the level of the command.
-    return app.script_top and it.nest == 2 and it.depth == 0 and it.frame == &it.global and app.callback_depth == 0;
+    const s = app.script_top orelse return false;
+    // A command with code is a loop that ztcl compiled. Its body has the
+    // nest of the command itself.
+    return s.code == null and it.nest == 2 and it.depth == 0 and it.frame == &it.global and app.callback_depth == 0;
 }
 
 fn vwait(it: *ztcl.Interp, name: []const u8) ztcl.Error!Value {

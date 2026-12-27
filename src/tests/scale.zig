@@ -130,13 +130,16 @@ test "scale: a scale that was never mapped is 1 by 1, and coords follows" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    _ = try h.eval("ztk::style theme classic; scale .s; ttk::toggleswitch .g");
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; ztk::style theme classic; scale .s; ttk::toggleswitch .g");
     // As in wish 8.6.16 and 9.1.0: the size before a map is 1 by 1.
     try t.expectEqualStrings("1 1", try h.eval("list [winfo width .s] [winfo height .s]"));
     // Tk takes the pixel range from that size: 1 less the slider and the
     // insets is below 0, so the value 0 sits at the range (-35 + 18).
     try t.expectEqualStrings("-17", try h.eval("lindex [.s coords 0] 1"));
     try t.expectEqualStrings("18", try h.eval("lindex [.s coords 10] 1"));
+    // On Windows the highlight is 2, so the range starts 1 lower, as in
+    // wish 8.6.16 on Windows: -18 and 19.
+    try t.expectEqualStrings("-18 19", try h.eval("set ::ztk::priv::windowingsystem win32; scale .w; list [lindex [.w coords 0] 1] [lindex [.w coords 10] 1]"));
     // The knob of a switch travels 1 pixel from 0.
     try t.expectEqualStrings("0 1", try h.eval("list [.g xcoord 0] [.g xcoord 100]"));
     try t.expectEqualStrings("0.0", try h.eval(".g get 0"));

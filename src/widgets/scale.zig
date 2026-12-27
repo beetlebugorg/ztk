@@ -26,6 +26,7 @@ const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
+const kinds = @import("../kinds.zig");
 const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
@@ -83,6 +84,7 @@ pub const class: widget.Class = .{
     .command = "scale",
     .tk_class = "Scale",
     .role = "slider",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -118,6 +120,20 @@ const Data = struct {
 
 fn data(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
+}
+
+/// The value for a screen reader (`a11y.rangeOf`).
+pub fn valueOf(w: *const Widget) f64 {
+    return data(w).value;
+}
+
+fn access(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    const from = dbl(w, "-from");
+    const to = dbl(w, "-to");
+    d.now = data(w).value;
+    d.min = @min(from, to);
+    d.max = @max(from, to);
+    d.vertical = !horizontal(w);
 }
 
 fn tracedVar(w: *const Widget) []const u8 {
@@ -389,7 +405,15 @@ fn shownValue(w: *Widget) f64 {
 /// Writes the value to the -variable. The error of a write trace goes
 /// away, as in `wish` for `scale` and for `ttk::scale` (ztk#2501).
 fn writeVar(w: *Widget, name: []const u8, value: []const u8) ztcl.Error!void {
-    varlink.write(w, name, value) catch |e| if (e != error.TclError) return e;
+    const v = try numberOf(w, try w.app.it.alloc().dupe(u8, value));
+    varlink.writeValue(w, name, v) catch |e| if (e != error.TclError) return e;
+}
+
+/// The value of a ttk scale as a number, as Tk gives it (ztk#2515). The
+/// text of a classic scale has the digits of -resolution and stays text.
+fn numberOf(w: *Widget, value: []const u8) ztcl.Error!Value {
+    if (!w.class.ttk) return .{ .str = value };
+    return try kinds.doubleOf(w.app.it, value) orelse kinds.intOf(value) orelse .{ .str = value };
 }
 
 fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
@@ -514,6 +538,16 @@ fn setPx(w: *const Widget, name: []const u8, def: i32) i32 {
     return @max(sl.value.pixels, 0);
 }
 
+/// The highlight thickness: that of the script, else the default of the
+/// widget, which is 2 on Windows and 1 on X11.
+fn highlight(w: *const Widget) i32 {
+    for (w.class.specs, w.opts) |sp, slot| if (std.mem.eql(u8, sp.name, "-highlightthickness")) {
+        if (slot.set and slot.value == .pixels) return @max(slot.value.pixels, 0);
+        return @max(options.parsePixels(options.widgetDefault(@constCast(w), sp, w.app.it), 1) orelse 1, 0);
+    };
+    return 1;
+}
+
 /// The space between the parts of a classic scale (SPACING of Tk).
 const spacing = 2;
 
@@ -525,7 +559,7 @@ const spacing = 2;
 /// value, the trough, and the ticks. A vertical one has from the left
 /// the ticks, the value, the trough, and the label.
 fn classicGeo(w: *Widget) Geo {
-    const hl = setPx(w, "-highlightthickness", 1);
+    const hl = highlight(w);
     const bd = setPx(w, "-borderwidth", 1);
     const inset = hl + bd;
     const sl: i32 = @intCast(std.math.clamp(int(w, "-sliderlength"), 0, 1 << 20));
@@ -633,7 +667,7 @@ fn measure(w: *Widget) geom.Size {
     const ins = paint.insets(&w.style);
     const length = int(w, "-length");
     if (g.classic) {
-        const inset = setPx(w, "-highlightthickness", 1) + g.bd;
+        const inset = highlight(w) + g.bd;
         const l: i32 = @intCast(std.math.clamp(length, 0, 1 << 24));
         if (horizontal(w)) return .{ .w = l + 2 * inset, .h = g.end + inset };
         return .{ .w = g.end + inset, .h = l + 2 * inset };
@@ -748,7 +782,7 @@ fn paintClassic(w: *Widget, b: *scene.Builder, g: Geo, pos: i32, trough: *const 
     const app = w.app;
     const d = data(w);
     const hz = horizontal(w);
-    const inset = setPx(w, "-highlightthickness", 1) + g.bd;
+    const inset = highlight(w) + g.bd;
     const t2 = g.across + 2 * g.bd;
     if (hz) {
         try paint.styledBox(b, .{ .x = inset, .y = g.trough, .w = w.geom.w - 2 * inset, .h = t2 }, trough);
@@ -809,9 +843,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len == 4) {
             const x = try it.int(argv[2]);
             const y = try it.int(argv[3]);
-            return .{ .str = try format(w, a, round(w, valueAt(w, geo(w), @intCast(std.math.clamp(x, -1 << 24, 1 << 24)), @intCast(std.math.clamp(y, -1 << 24, 1 << 24))))) };
+            return try numberOf(w, try format(w, a, round(w, valueAt(w, geo(w), @intCast(std.math.clamp(x, -1 << 24, 1 << 24)), @intCast(std.math.clamp(y, -1 << 24, 1 << 24))))));
         }
-        if (w.class.ttk) return .{ .str = try a.dupe(u8, try options.textOf(w, it, options.index(w, "-value"))) };
+        if (w.class.ttk) return try options.valueOf(w, it, options.index(w, "-value"));
         return .{ .str = try format(w, a, d.value) };
     }
     if (std.mem.eql(u8, sub, "set")) {
@@ -854,7 +888,7 @@ fn identify(w: *Widget, x: i32, y: i32) []const u8 {
     const g = geo(w);
     const p = posOf(w, g, data(w).value);
     if (g.classic) {
-        const inset = setPx(w, "-highlightthickness", 1) + g.bd;
+        const inset = highlight(w) + g.bd;
         const a = if (horizontal(w)) x else y;
         const c = if (horizontal(w)) y else x;
         const dim = if (horizontal(w)) w.geom.w else w.geom.h;
@@ -1015,15 +1049,15 @@ pub fn register(app: *App) !void {
         \\bind Scale <ButtonRelease-1> {::ztk::priv::scale release %W}
         \\bind Scale <Control-Button-1> {::ztk::priv::scale jump %W %x %y}
         \\bind Scale <Button-2> {::ztk::priv::scale set %W %x %y}
-        \\bind Scale <Key-Left> {::ztk::priv::scale step %W -1}
-        \\bind Scale <Key-Up> {::ztk::priv::scale step %W -1}
-        \\bind Scale <Key-Right> {::ztk::priv::scale step %W 1}
-        \\bind Scale <Key-Down> {::ztk::priv::scale step %W 1}
-        \\bind Scale <Control-Key-Left> {::ztk::priv::scale big %W -1}
-        \\bind Scale <Control-Key-Up> {::ztk::priv::scale big %W -1}
-        \\bind Scale <Control-Key-Right> {::ztk::priv::scale big %W 1}
-        \\bind Scale <Control-Key-Down> {::ztk::priv::scale big %W 1}
-        \\bind Scale <Key-Home> {::ztk::priv::scale home %W}
-        \\bind Scale <Key-End> {::ztk::priv::scale end %W}
+        \\bind Scale <<PrevChar>> {::ztk::priv::scale step %W -1}
+        \\bind Scale <<PrevLine>> {::ztk::priv::scale step %W -1}
+        \\bind Scale <<NextChar>> {::ztk::priv::scale step %W 1}
+        \\bind Scale <<NextLine>> {::ztk::priv::scale step %W 1}
+        \\bind Scale <<PrevWord>> {::ztk::priv::scale big %W -1}
+        \\bind Scale <<PrevPara>> {::ztk::priv::scale big %W -1}
+        \\bind Scale <<NextWord>> {::ztk::priv::scale big %W 1}
+        \\bind Scale <<NextPara>> {::ztk::priv::scale big %W 1}
+        \\bind Scale <<LineStart>> {::ztk::priv::scale home %W}
+        \\bind Scale <<LineEnd>> {::ztk::priv::scale end %W}
     );
 }

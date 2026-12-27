@@ -341,7 +341,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         1, 5 => {
             if (rest.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"pack {s} window\"", .{subcommands[found.idx]});
-            const w = try findWidget(it, app, try it.str(rest[0]));
+            const w = try app.anyWindow(try it.str(rest[0]));
             const a = it.alloc();
             const c = containerOf(w) orelse return Value.empty;
             const items = try a.alloc(Value, c.list.items.len);
@@ -355,7 +355,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             var result: Value = Value.empty;
             for (rest) |v| {
                 const name = try it.str(v);
-                const w = app.find(name) orelse {
+                const w = app.lookup(name) orelse {
                     result = .{ .str = try std.fmt.allocPrint(it.alloc(), "bad window path name \"{s}\"", .{name}) };
                     continue;
                 };
@@ -368,14 +368,14 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         3 => {
             if (rest.len != 1) return it.wrongArgs("pack info window");
-            const w = try findWidget(it, app, try it.str(rest[0]));
+            const w = try app.anyWindow(try it.str(rest[0]));
             const e = entryOf(w) orelse return options.failCode(it, "TK PACK NOT_PACKED", null, "window \"{s}\" isn't packed", .{w.path});
             if (!e.managed or w.manager != &manager) return options.failCode(it, "TK PACK NOT_PACKED", null, "window \"{s}\" isn't packed", .{w.path});
             return info(it, e);
         },
         4 => {
             if (rest.len < 1 or rest.len > 2) return it.wrongArgs("pack propagate window ?boolean?");
-            const w = try findWidget(it, app, try it.str(rest[0]));
+            const w = try app.anyWindow(try it.str(rest[0]));
             if (rest.len == 1) return .{ .int = @intFromBool(if (containerOf(w)) |c| c.propagate else true) };
             const b = try grid.boolArg(it, rest[1]);
             const c = try ensureContainer(w);
@@ -503,7 +503,7 @@ fn oldWords(it: *ztcl.Interp, app: *App, list: Value, o: *Old) ztcl.Error!void {
             k += 1;
             if (k >= words.len) return it.failCode("TCL WRONGARGS", "wrong # args: \"frame\" option must be followed by anchor point", .{});
             const text = try it.str(words[k]);
-            const a = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+            const a = options.anchorIndex(text) orelse return options.failAnchor(it, text);
             o.anchor = @fromBackingInt(@intCast(a));
         } else if (pre(wd, "expand")) {
             o.expand = true;
@@ -605,7 +605,7 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Option
                 if (found.idx == 0) o.after = other else o.before = other;
             },
             1 => {
-                const k = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+                const k = options.anchorIndex(text) orelse return options.failAnchor(it, text);
                 o.anchor = @fromBackingInt(@intCast(k));
             },
             3 => o.expand = try grid.boolArg(it, v),
@@ -673,10 +673,13 @@ fn placeWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts, anchor_widget: 
     if (container == w) return it.fail("can't pack {s} inside itself", .{w.path});
     if (!grid.canHold(container, w)) return it.fail("can't pack {s} inside {s}", .{ w.path, container.path });
     if (layout.wouldLoop(w, container)) return layout.failLoop(it, w, container);
-    // The old manager lets go first, so a container that it leaves empty can change its manager.
-    if (w.manager) |m| if (m != &manager) m.forget(w);
+    // The old manager lets go first, so a container that it leaves empty can
+    // change its manager. A page of a notebook leaves it after the checks: a
+    // failed command keeps the page.
+    if (w.manager) |m| if (m != &manager and !m.coexists) m.forget(w);
     const cont = try ensureContainer(container);
     try layout.checkShare(container, &manager, true, cont.propagate);
+    if (w.manager) |m| if (m != &manager) m.forget(w);
     const e = entryOf(w) orelse blk: {
         const ne = try gpa.create(Entry);
         ne.* = .{ .in = container };

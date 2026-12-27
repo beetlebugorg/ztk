@@ -16,8 +16,8 @@
 //! another one encloses, and gives the last start; with `-all`, it then
 //! gives each earlier match that ends at or before the start of the one
 //! after it. With `-overlap`, the search finds the
-//! match at each start and drops a match that an earlier match on the
-//! same line encloses.
+//! match at each start and drops a match that an earlier match encloses,
+//! but not one on the last line of an earlier match from another line.
 //!
 //! `dump` walks the lines of the range. At each position it gives the
 //! tags that end there, the tags that start there, and the marks there,
@@ -34,6 +34,7 @@ const buffer = @import("../text_widget/buffer.zig");
 const index = @import("../text_widget/index.zig");
 const text = @import("text.zig");
 const textembed = @import("textembed.zig");
+const textlines = @import("textlines.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const Pos = buffer.Pos;
@@ -99,7 +100,7 @@ const Flat = struct {
     }
 };
 
-const Match = struct { lo: usize, hi: usize };
+const Match = textlines.Match;
 
 const Finder = struct {
     it: *ztcl.Interp,
@@ -107,16 +108,29 @@ const Finder = struct {
     hay: []const u8,
     pat: []const u8,
     re: ?*ztcl.regex.Regex,
+    /// The line rule of `re` (`textlines.zig`).
+    rule: ?*textlines.Rule = null,
 
     /// The first match that starts in `[at, to)`.
     fn next(x: *const Finder, m: *?ztcl.regex.Matcher, at: usize, to: usize) ztcl.Error!?Match {
         if (at >= to) return null;
         if (x.re) |r| {
-            if (m.* == null) m.* = try ztcl.regex.Matcher.init(x.it, r, x.hay);
-            if (!try m.*.?.search(at)) return null;
+            if (m.* == null) {
+                m.* = try ztcl.regex.Matcher.init(x.it, r, x.hay);
+                // The search reads no group.
+                m.*.?.want = 1;
+            }
+            // As in Tk, `\A` is true where the search starts, and at the
+            // start of each line after it.
+            var from = at;
+            while (!try m.*.?.search(from)) {
+                if (!r.anchored) return null;
+                from = 1 + (std.mem.indexOfScalarPos(u8, x.hay, from, '\n') orelse return null);
+                if (from >= to) return null;
+            }
             const lo = m.*.?.caps[0].?;
             if (lo >= to) return null;
-            return .{ .lo = lo, .hi = m.*.?.caps[1].? };
+            return try x.rule.?.match(from, .{ .lo = lo, .hi = m.*.?.caps[1].? });
         }
         const k = std.mem.indexOfPos(u8, x.hay, at, x.pat) orelse return null;
         if (k >= to) return null;
@@ -126,14 +140,14 @@ const Finder = struct {
     /// The matches that start in `[from, to)`. With `each`, the match at
     /// each start, so matches overlap. Without it, the next search starts
     /// at the end of a match, and an empty match at the end of the last
-    /// match does not count.
+    /// match does not count, but at the start of a line it does.
     fn scan(x: *const Finder, from: usize, to: usize, each: bool, out: *std.ArrayList(Match)) ztcl.Error!void {
         const a = x.it.alloc();
         var m: ?ztcl.regex.Matcher = null;
         var at = from;
         var prev_hi: ?usize = null;
         while (try x.next(&m, at, to)) |r| {
-            if (!each and r.hi == r.lo and prev_hi != null and prev_hi.? == r.lo) {
+            if (!each and r.hi == r.lo and prev_hi != null and prev_hi.? == r.lo and x.hay[r.lo - 1] != '\n') {
                 at = r.lo + x.f.charLen(r.lo);
                 continue;
             }
@@ -145,14 +159,16 @@ const Finder = struct {
 };
 
 /// Keeps the matches, in the order of the text, that no earlier match
-/// encloses: with `same_line`, only an earlier match on the same line of
-/// the text.
-fn dropEnclosed(f: Flat, ms: *std.ArrayList(Match), same_line: bool) void {
+/// encloses. With `overlap`, a match on the last line of an earlier match
+/// from another line stays, as in Tk.
+fn dropEnclosed(f: Flat, ms: *std.ArrayList(Match), overlap: bool) void {
     var k: usize = 0;
     for (ms.items) |m| {
         if (k > 0) {
             const p = ms.items[k - 1];
-            if ((!same_line or f.pos[p.lo].line == f.pos[m.lo].line) and p.lo <= m.lo and m.hi <= p.hi) continue;
+            const line = f.pos[m.lo].line;
+            const stays = overlap and line != f.pos[p.lo].line and line == f.pos[@min(p.hi, f.s.len - 1)].line;
+            if (!stays and p.lo <= m.lo and m.hi <= p.hi) continue;
         }
         ms.items[k] = m;
         k += 1;
@@ -242,13 +258,17 @@ pub fn cmdSearch(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
     if (nolinestop and !regexp) return it.fail("the \"-nolinestop\" option requires the \"-regexp\" option to be present", .{});
     const rest = argv[i..];
     if (rest.len != 2 and rest.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} search ?switches? pattern index ?stopIndex?\"", .{w.path});
+    if (overlap and !all) return it.fail("the \"-overlap\" option requires the \"-all\" option to be present", .{});
     const pat0 = try it.str(rest[0]);
     const start = try text.getIndex(w, it, rest[1]);
     const stop: ?Pos = if (rest.len == 3) try text.getIndex(w, it, rest[2]) else null;
     const flat = try Flat.make(w, a, with_elided);
+    var rule: textlines.Rule = undefined;
     var x: Finder = .{ .it = it, .f = flat, .hay = flat.s, .pat = pat0, .re = null };
     if (regexp) {
         x.re = try ztcl.regex.compile(it, pat0, .{ .nocase = nocase, .linestop = !nolinestop, .lineanchor = true });
+        rule = try .init(it, x.re.?, flat.s);
+        x.rule = &rule;
     } else if (nocase) {
         x.hay = try std.ascii.allocLowerString(a, flat.s);
         x.pat = try std.ascii.allocLowerString(a, pat0);

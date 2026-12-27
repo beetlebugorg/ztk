@@ -83,8 +83,11 @@ pub const SystemFonts = struct {
     /// The first face of the index with a glyph for `cp`: a face of
     /// weight 400, upright, and with no "mono" in its family first (the
     /// text around it is not of fixed width), then a face of weight 400
-    /// and upright, then any face.
-    fn cover(ctx: *anyopaque, cp: u21) ?fontdir.Found {
+    /// and upright, then any face. The first two passes leave out a face
+    /// of color images, such as a color emoji face, for a code point
+    /// with a text form (`fontdir.outlineFirst`). With `color`, each pass
+    /// takes only a face of color images.
+    fn cover(ctx: *anyopaque, cp: u21, color: bool) ?fontdir.Found {
         const s: *SystemFonts = @ptrCast(@alignCast(ctx));
         const ix = s.ensureIndex() orelse return null;
         for (0..3) |pass| {
@@ -94,6 +97,11 @@ pub const SystemFonts = struct {
                 const data = s.mapped(e.file) orelse continue;
                 const face = ttf.Face.initIndex(data, e.index) catch continue;
                 if (face.glyphIndex(cp) == 0) continue;
+                // A face of outlines goes before a color emoji face for
+                // a sign with a text form (ztk#630).
+                if (color) {
+                    if (!face.hasColor()) continue;
+                } else if (pass < 2 and face.hasColor() and fontdir.outlineFirst(cp)) continue;
                 return .{ .id = @intCast(id), .data = data, .index = e.index, .family = e.family };
             }
         }
@@ -166,8 +174,7 @@ pub const SystemFonts = struct {
     }
 };
 
-/// True for the name of a TrueType file or collection. An `.otf` file
-/// can have TrueType outlines.
+/// True for the name of a TrueType or OpenType file or collection.
 fn isFontName(name: []const u8) bool {
     const exts = [_][]const u8{ ".ttf", ".ttc", ".otf" };
     for (exts) |e| if (name.len > e.len and std.ascii.eqlIgnoreCase(name[name.len - e.len ..], e)) return true;

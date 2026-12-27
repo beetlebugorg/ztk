@@ -1,0 +1,1 @@
+- **`text` `edit undo` and `edit redo` of a disabled text** (ztk#2503): the text stays, as in Tk.

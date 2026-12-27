@@ -6,7 +6,7 @@ This page has the parts that are the same on Android and on iOS: touch, the soft
 
 ## Touch
 
-A touch screen of a desktop works the same way: on Windows (`WM_POINTER`, #2416) and on Linux with Wayland, each finger gives the events of this section, and a mouse keeps the events of a mouse.
+A touch screen of a desktop works the same way: on Windows (`WM_POINTER`, #2416) and on Linux with Wayland or X11, each finger gives the events of this section, and a mouse keeps the events of a mouse.
 
 The first finger on the screen is the pointer. A finger down is a press of button 1, a move is `<B1-Motion>`, and a finger up is a release of button 1. So a binding for the mouse works for a finger with no change:
 
@@ -14,20 +14,20 @@ The first finger on the screen is the pointer. A finger down is a press of butto
 - A tap on a row of a listbox or a treeview selects the row.
 - A tap on a menubutton or a combobox opens its menu or its list. A tap on an entry of the menu or the list picks it. On a phone the list of a combobox is a sheet on the bottom edge of the screen, with the rest of the window dimmed; a tap on the dimmed part closes it with no change. When the sheet would cover the combobox, the window moves up with it, so the combobox stays in view above the sheet.
 - A tap on an option menu of `tk_optionMenu` opens it over its button, with the current value under the finger. A tap on an entry picks it. A slide of the finger to an entry and a lift there picks it too.
-- A drag in an entry selects text, as a drag of the mouse does.
+- A drag that begins on an entry, a spinbox, or a combobox scrolls the view around it, and the field takes no focus, so no keyboard opens. A drag across a field whose text is longer than the field moves the text. With nothing to scroll, the drag does nothing. A tap gives the field the focus and places the cursor. A long press and the handles select text (see below). With `set ::ztk::magnifier 0`, a drag in such a field selects text, as a drag of the mouse does.
 - A drag of the thumb of a scrollbar scrolls the view. The modern theme shows the thumb while the view scrolls and while the pointer is over the scrollbar, so the thumb shows when a finger touches the scrollbar.
 - A drag on a canvas with no `-scrollregion` gives `<B1-Motion>` to the bindings of the canvas and of its items.
 
 ### Scroll with a finger
 
-A drag in a text widget, a listbox, a treeview, or a canvas with a `-scrollregion` scrolls its view, as on the other apps of a phone. The content moves with the finger, and after a fast lift it glides on and slows down. A touch on a view that glides stops it, and that touch is no click. A drag on a widget inside a view that scrolls, such as a button in a text widget, scrolls the view too.
+A drag in a text widget, a listbox, a treeview, or a canvas with a `-scrollregion` scrolls its view, as on the other apps of a phone. The content moves with the finger, and after a fast lift it glides on and slows down. A touch on a view that glides stops it, and that touch is no click. A drag on a widget inside a view that scrolls, such as a button in a text widget, scrolls the view too. When views are inside each other, the drag moves the first one that scrolls the way the finger goes: a drag down that begins on a list that only scrolls across moves the page around the list.
 
 On these views the press of button 1 waits for the finger:
 
 - A lift before a move of 10 pixels is a tap: the press and the release of button 1 come at the lift. A tap selects a row or puts the insert cursor in the text.
 - A finger that stays for half a second without a move presses button 1 then, as a mouse does. A drag after it selects text or rows.
 
-A drag keeps the meaning that it has with a mouse on a scrollbar, a scale, an entry, a spinbox, a combobox, a menubutton, and a paned window. It keeps it also on a widget with a binding of its own for `<B1-Motion>`, `<<TouchBegan>>`, or `<<TouchMoved>>`, and on an item of a canvas with a binding for a press or a drag of button 1. So a game that reads the finger on its canvas gets each event at once:
+A drag keeps the meaning that it has with a mouse on a scrollbar, a scale, a menubutton, and a paned window. It keeps it also on a widget with a binding of its own for `<B1-Motion>`, `<<TouchBegan>>`, or `<<TouchMoved>>`, and on an item of a canvas with a binding for a press or a drag of button 1. So a game that reads the finger on its canvas gets each event at once:
 
 ```tcl
 canvas .c -scrollregion {0 0 400 2000} -yscrollcommand {.s set}
@@ -114,7 +114,7 @@ Each finger, the first one too, also gives virtual events to the widget where it
 | `<<TouchMoved>>` | The finger moves. |
 | `<<TouchEnded>>` | The finger goes up, or the system cancels the touch. |
 
-`%x` and `%y` are the point of the finger in that widget, and `%d` is the number of the finger. The widget keeps the events of a finger when the finger moves out of it. Use these events for two or more fingers at a time, for example for two buttons of a game. This canvas draws a dot under each finger:
+`%x` and `%y` are the point of the finger in that widget, and `%d` is the number of the finger. The widget keeps the events of a finger when the finger moves out of it. When the widget is destroyed, the nearest widget above it gets the rest of the events. Use these events for two or more fingers at a time, for example for two buttons of a game. This canvas draws a dot under each finger:
 
 ```tcl
 canvas .pad -width 300 -height 200 -background white
@@ -150,7 +150,13 @@ bind .c <<PinchMoved>> {
 }
 ```
 
-A second finger ends the scroll of a view and the wait of a tap: the first finger gives no more click.
+On a widget with a binding for one of these events, a second finger ends the scroll of a view and the wait of a tap: the first finger gives no more click. When one of the two fingers lifts, the pinch ends, and the finger that is left scrolls the view again from where the view is. It gives no click.
+
+On each other widget a second finger ends nothing. A scroll, a drag, the magnifier, and a held menu go on with the first finger, so a thumb that rests on the screen is no trouble. When the first finger is still a tap, on a widget with no binding for a drag, a press, or a release, the tap ends at once and the new finger is the first one. So two thumbs tap two buttons one after the other with no lift between, as on a calculator, and each button acts in the order of the presses. The on-screen keyboard types the same way: the key of the first thumb is typed when the second thumb comes down.
+
+**Each finger can scroll a view of its own.** While the first finger is on the content of a view, a finger that comes down on the content of another view scrolls that view, and the lift glides it on. Such a finger gives no press and no tap, so a second finger that only touches the other view selects nothing there. A finger that comes down on the view of the first finger rests: the view follows the first finger alone, and does not jump. When the first finger lifts, the finger that rests scrolls the same view on from where it is, with no glide between. When the first finger is still and the second one drags, the second one scrolls the view and the first one rests, so neither is a tap. A view has one finger at a time: a finger that comes to a view that another finger scrolls already, also by way of a view inside of it, moves nothing.
+
+**Each finger can hold a control of its own.** While the first finger goes on with its work, a finger that comes down on another control is the press of button 1 for that control, until the finger ends. The control gets `<Enter>`, `<ButtonPress-1>`, `<B1-Motion>`, `<ButtonRelease-1>`, and `<Leave>` of that finger, with its place in `%x` and `%y`, so two fingers move two scales, or hold two buttons that have a binding for the press. Up to nine such fingers hold nine controls. `winfo pointerxy` stays the place of the first finger. Such a finger holds no text field, no control that a finger has already, and nothing while a menu is posted, and it scrolls no view. While the first finger scrolls a view, a finger on a control in that view presses nothing, as the control moves under it: a hand can rest there. A control beside the view can be held.
 
 The pinch of a trackpad gives the same three events, to the widget under the pointer at `<<PinchBegan>>` (#2422), so one binding zooms on each device. `%d` is the scale since `<<PinchBegan>>`, and `%x` `%y` the point of the pointer.
 
@@ -192,7 +198,7 @@ The window `.` fills the screen. Sizes are in logical pixels: a point on iOS, an
 | `wm attributes . -zoom 1.5` | Makes the content of the window larger. The window keeps its pixels, and its size in logical pixels divides by the factor. The factor is from 0.25 to 8. |
 | `tk insets ?window?` | Gives the parts of a toplevel under the bars of the system and the soft keyboard. |
 
-A desktop keeps the values of `-orientation` and `-zoom` with no effect, so one script runs on both:
+A desktop keeps the values of `-orientation` and `-zoom` with no effect, so one script runs on both. A web page zooms its window as a phone does ([The zoom of the window](../web.md#the-zoom-of-the-window)).
 
 ```tcl
 if {[tk touchscreen]} {

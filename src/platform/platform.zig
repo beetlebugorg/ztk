@@ -140,6 +140,8 @@ pub const AccessNode = struct {
     /// The role of the widget class, such as `button` or `check box`.
     role: []const u8,
     name: []const u8,
+    /// More words about the widget (`ztk::accessible -description`).
+    description: []const u8 = "",
     /// The rectangle in logical pixels of the window.
     rect: geom.Rect,
     /// The index of the parent in the list, or null for the window.
@@ -149,7 +151,21 @@ pub const AccessNode = struct {
     focused: bool = false,
     /// A live region: a change of its name is spoken (`a11y.liveOf`).
     live: Politeness = .off,
+    /// The number of a scale, a progress bar, or a spinbox.
+    range: ?AccessRange = null,
+    /// The kind of the text of a field, or null for a node with no text.
+    text: ?AccessField = null,
+    /// Only for the window: a dialog, whose text a reader says at once.
+    dialog: bool = false,
+    /// Only for the window: withdrawn, so a reader does not see it.
+    hidden: bool = false,
 };
+
+/// A field with a text: a person cannot change it, or it has a password.
+pub const AccessField = struct { read_only: bool = false, password: bool = false };
+
+/// The number of an accessible node, with its ends and its step.
+pub const AccessRange = struct { now: f64, min: f64, max: f64, step: f64 = 0 };
 
 /// The text value of an accessible node. The text of a password field
 /// (an entry with `-show`) is empty, so a screen reader does not read it.
@@ -159,19 +175,51 @@ pub const AccessValue = struct {
     password: bool = false,
 };
 
+/// The caret and the selection of an accessible text. Each place is a
+/// count of characters (code points) from the start. Of a password field,
+/// all the numbers are 0.
+pub const AccessEdit = struct {
+    chars: u32 = 0,
+    caret: u32 = 0,
+    /// The selection is [first, last). Two equal numbers: none.
+    first: u32 = 0,
+    last: u32 = 0,
+    read_only: bool = false,
+    password: bool = false,
+};
+
+/// The part of a text that a reader asks for: the characters from a place
+/// to another one, or the character, the word, the line, or the paragraph
+/// at a place.
+/// `word_end` and `sentence_end` go from the end of the part before to the
+/// end of their own part, so the space before it is in them.
+pub const AccessUnit = enum { range, char, word, word_end, sentence, sentence_end, line, paragraph };
+
+/// A part of an accessible text, and its place in characters.
+pub const AccessSpan = struct { text: []u8, start: u32, end: u32 };
+
 /// The function of `setAccessTree`: adds the nodes of `w` to `out`, the
 /// window first. The list is in memory of `gpa`.
 pub const AccessTree = struct {
     ctx: *anyopaque,
     call: *const fn (ctx: *anyopaque, w: *Window, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(AccessNode)) void,
+    /// The node of the window `w` alone, with no walk of its widgets.
+    /// Null for a window that has no toplevel yet, or no more.
+    root: ?*const fn (ctx: *anyopaque, w: *Window) ?AccessNode = null,
     /// Does the main action of the node `id` of `w`: the press of a
-    /// button, a check box, or a radio button. False when the window has
+    /// button, a check box, a radio button, or a line of a menu. False when the window has
     /// no such node or the node has no action.
     act: ?*const fn (ctx: *anyopaque, w: *Window, id: u64) bool = null,
     /// The text value of the node `id` of `w`, in memory of `gpa`: the
     /// text of an entry, a combobox, or a spinbox. Null when the window
     /// has no such node or the node has no value.
     value: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, gpa: std.mem.Allocator) ?AccessValue = null,
+    /// The caret and the selection of the text of the node, or null for a
+    /// node with no text. It runs no script and copies no text.
+    edit: ?*const fn (ctx: *anyopaque, w: *Window, id: u64) ?AccessEdit = null,
+    /// The part `unit` at `at` of the text of the node, in memory of `gpa`.
+    /// Only `range` uses `end`.
+    span: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, unit: AccessUnit, at: u32, end: u32, gpa: std.mem.Allocator) ?AccessSpan = null,
     /// Sets the text value of the node. False for a node with no value
     /// and for a node that does not take a change.
     set_value: ?*const fn (ctx: *anyopaque, w: *Window, id: u64, text: []const u8) bool = null,
@@ -713,10 +761,35 @@ pub const Cursor = enum {
     }
 };
 
+/// The host of a window that has no window of the system: the window of
+/// the app of a child interpreter in a frame of another app (`guest.zig`).
+pub const Guest = struct {
+    ctx: *anyopaque,
+    /// The window that shows the guest, and the place of the guest in it.
+    /// Null when the frame is gone.
+    host: *const fn (ctx: *anyopaque) ?Host,
+    /// Asks for a frame.
+    frame: *const fn (ctx: *anyopaque) void,
+
+    pub const Host = struct { win: *Window, at: geom.Point };
+};
+
 pub const Window = struct {
+    /// Null: the backend made the window. Else no function of the backend
+    /// gets it: the functions of `Platform` take the window of the host, or
+    /// do nothing.
+    guest: ?Guest = null,
     /// Logical pixels.
     size: geom.Size,
     scale: f32 = 1,
+    /// The pixels of the window at one size in logical pixels, for a
+    /// backend whose window keeps its pixels at each zoom (the canvas of a
+    /// page). The size of a zoom rounds, so the size times the scale can
+    /// be a few pixels more or less. A frame for that size has these
+    /// pixels (`framePixels`): its last pixels are cut, or they show the
+    /// background of the toplevel. Null: a frame has the size times the
+    /// scale.
+    pixels: ?Pixels = null,
     /// The toplevel widget.
     user: ?*anyopaque = null,
     /// The data of the backend.
@@ -729,6 +802,27 @@ pub const Window = struct {
     /// The render thread of the window, for the pointer positions that the
     /// backend gives it from any thread. Null when the window has none.
     render: std.atomic.Value(?*RenderThread) = .init(null),
+
+    pub const Pixels = struct { size: geom.Size, px: [2]u32 };
+
+    /// The pixels of a frame for a toplevel of the size `size`: `px`, its
+    /// size times the scale, or the pixels that the window keeps for
+    /// that size (`pixels`).
+    pub fn framePixels(w: *const Window, size: geom.Size, px: [2]u32) [2]u32 {
+        const p = w.pixels orelse return px;
+        return if (p.size.w == size.w and p.size.h == size.h) p.px else px;
+    }
+
+    /// The window of the backend that shows this one, and the place of
+    /// this one in it. Null when the host of a guest is gone.
+    pub fn onHost(w: *Window) ?Guest.Host {
+        var h: Guest.Host = .{ .win = w, .at = .{} };
+        while (h.win.guest) |g| {
+            const next = g.host(g.ctx) orelse return null;
+            h = .{ .win = next.win, .at = h.at.offset(next.at.x, next.at.y) };
+        }
+        return h;
+    }
 
     /// Gives a pointer position to the render thread of the window.
     pub fn feedPointer(w: *Window, x: f32, y: f32) void {
@@ -836,6 +930,9 @@ pub const Platform = struct {
         target: *const fn (ptr: *anyopaque, w: *Window) Target,
         /// Sets the clock. Only a backend with a manual clock has it.
         setTimeUs: ?*const fn (ptr: *anyopaque, us: i64) void = null,
+        /// False when the clock stands until a script or a test moves it.
+        /// Null: the clock runs by itself.
+        clockRuns: ?*const fn (ptr: *anyopaque) bool = null,
         /// The clock of the timers of the loop, when it differs from
         /// `nowUs` after `setTimeUs` (ztk#2360). Null: the timers use
         /// `nowUs`.
@@ -937,6 +1034,10 @@ pub const Platform = struct {
         /// The size of the screen in logical pixels, or null when the
         /// backend does not know it: `winfo screenwidth`.
         screenSize: ?*const fn (ptr: *anyopaque) ?geom.Size = null,
+        /// The area that a popup at the point `at` of `w` can use, in the
+        /// logical pixels of `w`: the work area of the monitor, or the
+        /// viewport of the page. Null: the backend does not know it.
+        popupArea: ?*const fn (ptr: *anyopaque, w: *Window, at: geom.Point) ?geom.Rect = null,
         /// The place of a window on the screen. Null: the backend does
         /// not know it, as on Wayland.
         windowOrigin: ?*const fn (ptr: *anyopaque, w: *Window) ?WindowPlace = null,
@@ -1052,6 +1153,10 @@ pub const Platform = struct {
         /// The keyboard focus moved to the node `id` of a window. A backend
         /// tells the screen readers, which follow the focus.
         accessFocus: ?*const fn (ptr: *anyopaque, w: *Window, id: u64) void = null,
+        /// The nodes of a window can have changed: a frame laid out or
+        /// painted something, or a script set a text of a node. It comes
+        /// often, so a backend only takes a note of it.
+        accessChanged: ?*const fn (ptr: *anyopaque, w: *Window) void = null,
         /// Gives the screen readers a text to speak, from a live region
         /// of `w` or from `ztk::announce`, with the focus where it is.
         /// Polite waits for what the reader says now; assertive speaks
@@ -1209,9 +1314,11 @@ pub const Platform = struct {
         if (p.vtable.menuDrop) |f| f(p.ptr, id);
     }
     pub fn setMenuBar(p: Platform, w: *Window, id: MenuId) void {
+        if (w.guest != null) return;
         if (p.vtable.setMenuBar) |f| f(p.ptr, w, id);
     }
     pub fn postMenu(p: Platform, w: *Window, id: MenuId, at: geom.Point, entry: i32) void {
+        if (w.guest != null) return;
         if (p.vtable.postMenu) |f| f(p.ptr, w, id, at, entry);
     }
     pub fn unpostMenu(p: Platform, id: MenuId) void {
@@ -1223,6 +1330,7 @@ pub const Platform = struct {
         return p.vtable.trayCreate != null and p.vtable.traySet != null and p.vtable.trayDrop != null;
     }
     pub fn trayCreate(p: Platform, w: *Window, icon: TrayIcon, template: bool, tooltip: []const u8) TrayId {
+        if (w.guest != null) return 0;
         const f = p.vtable.trayCreate orelse return 0;
         return f(p.ptr, w, icon, template, tooltip);
     }
@@ -1230,6 +1338,7 @@ pub const Platform = struct {
         if (p.vtable.traySet) |f| f(p.ptr, id, icon, template, tooltip, menu);
     }
     pub fn setIcon(p: Platform, w: *Window, icons: []const TrayIcon, default: bool) void {
+        if (w.guest != null) return;
         if (p.vtable.setIcon) |f| f(p.ptr, w, icons, default);
     }
     pub fn trayDrop(p: Platform, id: TrayId) void {
@@ -1240,10 +1349,12 @@ pub const Platform = struct {
         return p.vtable.taskbarSet != null and p.vtable.attention != null;
     }
     pub fn taskbarSet(p: Platform, w: *Window, state: Taskbar) void {
+        if (w.guest != null) return;
         if (p.vtable.taskbarSet) |f| f(p.ptr, w, state);
     }
     pub fn attention(p: Platform, w: *Window, critical: bool) void {
-        if (p.vtable.attention) |f| f(p.ptr, w, critical);
+        const h = w.onHost() orelse return;
+        if (p.vtable.attention) |f| f(p.ptr, h.win, critical);
     }
     pub fn hasHotkeys(p: Platform) bool {
         // A page gets no key of another app: no global shortcut in a browser.
@@ -1251,6 +1362,7 @@ pub const Platform = struct {
         return p.vtable.hotkeyAdd != null and p.vtable.hotkeyRemove != null;
     }
     pub fn hotkeyAdd(p: Platform, w: *Window, mods: event.Mods, keysym: u32) HotkeyId {
+        if (w.guest != null) return 0;
         const f = p.vtable.hotkeyAdd orelse return 0;
         return f(p.ptr, w, mods, keysym);
     }
@@ -1265,6 +1377,7 @@ pub const Platform = struct {
         return p.vtable.dropTypes != null;
     }
     pub fn dropTypes(p: Platform, w: *Window, types: DropTypes) void {
+        if (w.guest != null) return;
         if (p.vtable.dropTypes) |f| f(p.ptr, w, types);
     }
     pub fn setDropTest(p: Platform, hook: DropTest) void {
@@ -1274,10 +1387,16 @@ pub const Platform = struct {
         if (p.vtable.setAccessTree) |f| f(p.ptr, hook);
     }
     pub fn announce(p: Platform, w: *Window, text: []const u8, politeness: Politeness) void {
-        if (p.vtable.announce) |f| f(p.ptr, w, text, politeness);
+        const h = w.onHost() orelse return;
+        if (p.vtable.announce) |f| f(p.ptr, h.win, text, politeness);
+    }
+    pub fn accessChanged(p: Platform, w: *Window) void {
+        const h = w.onHost() orelse return;
+        if (p.vtable.accessChanged) |f| f(p.ptr, h.win);
     }
     pub fn accessFocus(p: Platform, w: *Window, id: u64) void {
-        if (p.vtable.accessFocus) |f| f(p.ptr, w, id);
+        const h = w.onHost() orelse return;
+        if (p.vtable.accessFocus) |f| f(p.ptr, h.win, id);
     }
     pub fn setLiveResize(p: Platform, hook: LiveResize) void {
         if (p.vtable.setLiveResize) |f| f(p.ptr, hook);
@@ -1305,32 +1424,38 @@ pub const Platform = struct {
         return f(p.ptr, opts);
     }
     pub fn setWindowDark(p: Platform, w: *Window, dark: bool) void {
+        if (w.guest != null) return;
         if (p.vtable.setWindowDark) |f| f(p.ptr, w, dark);
     }
     pub fn hasWindowState(p: Platform) bool {
         return p.vtable.setWindowState != null;
     }
     pub fn setWindowState(p: Platform, w: *Window, s: WindowState) void {
+        if (w.guest != null) return;
         if (p.vtable.setWindowState) |f| f(p.ptr, w, s);
     }
     /// True when the window is maximized now, or null on a backend that
     /// does not know. The user can change the state with the title bar.
     pub fn windowZoomed(p: Platform, w: *Window) ?bool {
+        if (w.guest != null) return null;
         const f = p.vtable.windowZoomed orelse return null;
         return f(p.ptr, w);
     }
     /// Minimizes a window, or puts it back. A backend with no
     /// `setIconic` gets `windowAction(.minimize)` to minimize.
     pub fn setVisible(p: Platform, w: *Window, on: bool) void {
+        if (w.guest != null) return;
         if (p.vtable.setVisible) |f| f(p.ptr, w, on);
     }
     pub fn setIconic(p: Platform, w: *Window, on: bool) void {
+        if (w.guest != null) return;
         if (p.vtable.setIconic) |f| return f(p.ptr, w, on);
         if (on) p.windowAction(w, .minimize);
     }
     /// True when the window is minimized now, or null on a backend that
     /// does not know. The user can put the window back with the taskbar.
     pub fn windowIconic(p: Platform, w: *Window) ?bool {
+        if (w.guest != null) return null;
         const f = p.vtable.windowIconic orelse return null;
         return f(p.ptr, w);
     }
@@ -1340,15 +1465,25 @@ pub const Platform = struct {
         const f = p.vtable.screenSize orelse return null;
         return f(p.ptr);
     }
+    /// The area that a popup at the point `at` of `w` can use, or null
+    /// when the backend does not know it (`VTable.popupArea`).
+    pub fn popupArea(p: Platform, w: *Window, at: geom.Point) ?geom.Rect {
+        if (w.guest != null) return null;
+        const f = p.vtable.popupArea orelse return null;
+        return f(p.ptr, w, at);
+    }
     /// The place of the client area of a window on the screen, or null on
     /// a backend that does not know it.
     pub fn windowOrigin(p: Platform, w: *Window) ?WindowPlace {
+        const h = w.onHost() orelse return null;
         const f = p.vtable.windowOrigin orelse return null;
-        return f(p.ptr, w);
+        const o = f(p.ptr, h.win) orelse return null;
+        return .{ .frame = o.frame.offset(h.at.x, h.at.y), .client = o.client.offset(h.at.x, h.at.y) };
     }
     /// Moves the frame of a window to a place on the screen, on a backend
     /// that can.
     pub fn moveWindow(p: Platform, w: *Window, frame: geom.Point) void {
+        if (w.guest != null) return;
         if (p.vtable.moveWindow) |f| f(p.ptr, w, frame);
     }
     /// True when the backend has spell check.
@@ -1381,6 +1516,7 @@ pub const Platform = struct {
         return p.vtable.titlebarArea != null;
     }
     pub fn titlebarArea(p: Platform, w: *Window, area: TitlebarArea) TitlebarSlots {
+        if (w.guest != null) return .{};
         const f = p.vtable.titlebarArea orelse return .{};
         return f(p.ptr, w, area);
     }
@@ -1389,10 +1525,12 @@ pub const Platform = struct {
         return if (f(p.ptr)) |x| x.* else .{};
     }
     pub fn decorations(p: Platform, w: *Window) Decorations {
+        if (w.guest != null) return .{};
         const f = p.vtable.decorations orelse return .{};
         return f(p.ptr, w);
     }
     pub fn windowAction(p: Platform, w: *Window, a: WindowAction) void {
+        if (w.guest != null) return;
         if (p.vtable.windowAction) |f| f(p.ptr, w, a);
     }
     /// Null: the backend does not know the setting.
@@ -1445,39 +1583,46 @@ pub const Platform = struct {
     }
 
     pub fn setOrientation(p: Platform, w: *Window, o: Orientation) void {
+        if (w.guest != null) return;
         if (p.vtable.setOrientation) |f| f(p.ptr, w, o);
     }
     pub fn setZoom(p: Platform, w: *Window, factor: f32) void {
+        if (w.guest != null) return;
         if (p.vtable.setZoom) |f| f(p.ptr, w, factor);
     }
 
     pub fn ownKeyboard(p: Platform, w: *Window, on: bool) void {
-        if (p.vtable.ownKeyboard) |f| f(p.ptr, w, on);
+        const h = w.onHost() orelse return;
+        if (p.vtable.ownKeyboard) |f| f(p.ptr, h.win, on);
     }
 
     pub fn textInput(p: Platform, w: *Window, on: bool, rect: geom.Rect) void {
-        if (p.vtable.textInput) |f| f(p.ptr, w, on, rect);
+        const h = w.onHost() orelse return;
+        if (p.vtable.textInput) |f| f(p.ptr, h.win, on, rect.translate(h.at.x, h.at.y));
     }
 
     pub fn hasTextContext(p: Platform) bool {
         return p.vtable.textContext != null;
     }
     pub fn textContext(p: Platform, w: *Window, before: []const u8, after: []const u8) void {
-        if (p.vtable.textContext) |f| f(p.ptr, w, before, after);
+        const h = w.onHost() orelse return;
+        if (p.vtable.textContext) |f| f(p.ptr, h.win, before, after);
     }
 
     pub fn hasTextCaret(p: Platform) bool {
         return p.vtable.textCaret != null;
     }
     pub fn textCaret(p: Platform, w: *Window, rect: geom.Rect) void {
-        if (p.vtable.textCaret) |f| f(p.ptr, w, rect);
+        const h = w.onHost() orelse return;
+        if (p.vtable.textCaret) |f| f(p.ptr, h.win, rect.translate(h.at.x, h.at.y));
     }
 
     pub fn hasTextSelection(p: Platform) bool {
         return p.vtable.textSelection != null;
     }
     pub fn textSelection(p: Platform, w: *Window, text: []const u8, editable: bool) void {
-        if (p.vtable.textSelection) |f| f(p.ptr, w, text, editable);
+        const h = w.onHost() orelse return;
+        if (p.vtable.textSelection) |f| f(p.ptr, h.win, text, editable);
     }
 
     pub fn clipboardSet(p: Platform, typ: []const u8, data: []const u8) void {
@@ -1490,10 +1635,12 @@ pub const Platform = struct {
     }
 
     pub fn setCursor(p: Platform, w: *Window, shape: Cursor) void {
-        if (p.vtable.setCursor) |f| f(p.ptr, w, shape);
+        const h = w.onHost() orelse return;
+        if (p.vtable.setCursor) |f| f(p.ptr, h.win, shape);
     }
 
     pub fn target(p: Platform, w: *Window) Target {
+        if (w.guest != null) return @import("../app.zig").App.idle_target;
         return p.vtable.target(p.ptr, w);
     }
     /// The name of the backend (`VTable.name`).
@@ -1504,13 +1651,28 @@ pub const Platform = struct {
         return p.vtable.createWindow(p.ptr, opts);
     }
     pub fn destroyWindow(p: Platform, w: *Window) void {
+        if (w.guest != null) return;
         p.vtable.destroyWindow(p.ptr, w);
     }
+    pub fn setTitle(p: Platform, w: *Window, title: []const u8) void {
+        if (w.guest == null) p.vtable.setTitle(p.ptr, w, title);
+    }
+    /// The container of a guest decides its size.
+    pub fn requestSize(p: Platform, w: *Window, size: geom.Size) void {
+        if (w.guest != null) w.size = size else p.vtable.requestSize(p.ptr, w, size);
+    }
     pub fn requestFrame(p: Platform, w: *Window) void {
+        if (w.guest) |g| return g.frame(g.ctx);
         p.vtable.requestFrame(p.ptr, w);
     }
     pub fn nowUs(p: Platform) i64 {
         return p.vtable.nowUs(p.ptr);
+    }
+    /// True when the clock runs by itself. With such a clock two frames
+    /// can still read the same microsecond.
+    pub fn clockRuns(p: Platform) bool {
+        const f = p.vtable.clockRuns orelse return true;
+        return f(p.ptr);
     }
     pub fn wait(p: Platform, timeout_us: ?i64) void {
         p.vtable.wait(p.ptr, timeout_us);

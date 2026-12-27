@@ -26,6 +26,13 @@ pub const FaceMetrics = struct {
     /// The height of the capitals above the baseline, or 0 when the face
     /// does not give it.
     cap_height: i32 = 0,
+    /// The underline and the strikeout, as `post` and `OS/2` give them:
+    /// the top of each line above the baseline (below 0 under it), and
+    /// its thickness. A thickness of 0 when the face does not give it.
+    underline: Line = .{},
+    strikeout: Line = .{},
+
+    pub const Line = struct { top: i32 = 0, thickness: i32 = 0 };
 };
 
 /// A glyph of a shaped line: its id, its place in device pixels from the

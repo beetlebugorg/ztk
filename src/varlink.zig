@@ -69,19 +69,20 @@ pub fn removeOps(w: *Widget, name: []const u8, command: []const u8, tops: []cons
     _ = w.app.callTrace(&ws) catch {};
 }
 
-/// The value of the variable, as a copy in the arena of the interpreter, or null.
+/// The value of the variable, as a copy in the arena of the interpreter,
+/// or null. The name is a name of the global frame, as in `write`: a proc
+/// can make the widget, and its own variables are not the ones of a link.
 pub fn read(w: *Widget, name: []const u8) ?[]const u8 {
-    const it = w.app.it;
-    if (name.len == 0) return null;
-    const copy = it.alloc().dupe(u8, name) catch return null;
-    const v = (it.getVarOpt(copy) catch null) orelse return null;
-    const s = it.str(v) catch return null;
-    return it.alloc().dupe(u8, s) catch null;
+    return readWith(w, name, ztcl.Interp.getVarOpt);
 }
 
 /// Like `read`, but it runs no read trace, as Tk reads no variable when
-/// it draws. The name is a name of the global frame.
+/// it draws.
 pub fn readQuiet(w: *Widget, name: []const u8) ?[]const u8 {
+    return readWith(w, name, ztcl.Interp.getVarQuiet);
+}
+
+fn readWith(w: *Widget, name: []const u8, comptime get: anytype) ?[]const u8 {
     const it = w.app.it;
     if (name.len == 0) return null;
     const a = it.alloc();
@@ -94,7 +95,7 @@ pub fn readQuiet(w: *Widget, name: []const u8) ?[]const u8 {
         it.frame = frame;
         it.ns = ns;
     }
-    const v = (it.getVarQuiet(copy) catch null) orelse return null;
+    const v = (get(it, copy) catch null) orelse return null;
     return a.dupe(u8, it.str(v) catch return null) catch null;
 }
 
@@ -116,10 +117,15 @@ fn scriptName(w: *const Widget, global: []const u8) []const u8 {
 /// The write goes through the global frame with the name of the script, so
 /// that an error message shows the name as Tk does.
 pub fn write(w: *Widget, name: []const u8, value: []const u8) ztcl.Error!void {
+    if (name.len == 0) return;
+    return writeValue(w, name, .{ .str = try w.app.it.alloc().dupe(u8, value) });
+}
+
+/// Like `write`, with a value of the interp that keeps its type.
+pub fn writeValue(w: *Widget, name: []const u8, value: Value) ztcl.Error!void {
     const it = w.app.it;
     if (name.len == 0) return;
     const n = try it.alloc().dupe(u8, givenName(w, name));
-    const v = try it.alloc().dupe(u8, value);
     // Tk sets the variable with TCL_GLOBAL_ONLY under the name the script
     // gave (Tk_SetVar2 in tkButton.c, ButtonVarProc), so an error of a
     // trace shows that name and has the errorCode of the trace.
@@ -131,7 +137,7 @@ pub fn write(w: *Widget, name: []const u8, value: []const u8) ztcl.Error!void {
         it.frame = frame;
         it.ns = ns;
     }
-    _ = try it.setVar(n, .{ .str = v });
+    _ = try it.setVar(n, value);
 }
 
 /// The name that the script gave for the global name `global`: the text

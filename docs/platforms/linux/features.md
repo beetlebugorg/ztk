@@ -6,7 +6,7 @@ Some commands exist on each platform but work only on some. Test the platform fi
 
 | Test | 1 on Linux when |
 |---|---|
-| `ztk::has tray` | `ztk::tray` can show an icon: a Wayland session with a session bus. |
+| `ztk::has tray` | `ztk::tray` can show an icon: a Wayland or an X11 session with a session bus. |
 | `ztk::has taskbar` | `ztk::taskbar` sends its state to the dock: a Wayland session. |
 | `ztk::has native-menus` | Never: ztk draws the menus. |
 
@@ -23,8 +23,10 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 | Menus | Popup surfaces that can go past the window | Inside the window |
 | Clipboard | Yes | Text (`CLIPBOARD`) |
 | Input methods | Yes (`text-input-v3`) | No |
-| Drags with other apps | Yes | Yes (XDND) |
-| Tray, portal dialogs | Yes, with a session bus | No |
+| Drags with other apps | Yes | Yes (XDND), out of the window with a mouse only |
+| Fingers of a touch screen | Yes | Yes, with XInput 2.2 |
+| Tray | Yes, with a session bus | Yes, with a session bus |
+| Portal dialogs | Yes, with a session bus | No |
 | Dark mode and accent color of the desktop | Yes, with the Settings portal | No |
 | `wm iconphoto` | Yes (`xdg-toplevel-icon-v1`) | Yes (`_NET_WM_ICON`) |
 
@@ -196,10 +198,18 @@ Orca and the other assistive tools of Linux read the Tk widgets of a window thro
 | A label | Its text | No action |
 | A button | Its text, and "push button" | Presses the button |
 | A check button, a radio button | Its text, and its state | Changes the state |
+| A scale | Its label and its value | No action |
+| A progress bar | Its name and the percentage while it changes | No action |
 | An entry, a spinbox, a combobox | Its text; the text of an entry with `-show` stays silent | No action |
 | A widget with `-state disabled` | It, and "grayed" | No action |
 
-The window connects to the accessibility bus when a screen reader runs, or when it starts. Orca follows the keyboard focus of Tk, and reads the widgets in the order of the widget tree. A button with an image and no text has no name, so give it a `-text`. To show the widgets to a tool that does not ask for accessibility, such as Accerciser, start the program with `ZTK_ACCESSIBILITY=1`:
+Each toplevel has its own tree, with its title and its focus. A toplevel of the class `Dialog`, such as the one of `tk_messageBox`, or with a master of `wm transient` is a dialog: when it opens, Orca says its title, its text, and the button with the focus. Of another window, Orca says the title and the widget with the focus.
+
+When the name, the description, the value, or the state of a widget changes, Orca gets it. Orca says the change of the widget with the focus, of a progress bar, and of the title of the active window. A change of another widget stays silent, so a clock in a label does not talk.
+
+A clock can also be in the title, or in a button with the focus, such as "Stop 0:12". Orca says its first two changes. When a third one comes with less than 10 seconds between them, ztk holds the text back until it stays the same for 10 seconds, and Orca then says the last one. A key or a click makes Orca say the text of the widget with the focus at once. A live region of [`ztk::accessible`](../../commands/accessible.md#live-regions) has no such limit: Orca says each text of it, so do not make a live region of a clock.
+
+The window connects to the accessibility bus when a screen reader runs, or when it starts, on Wayland and on X11. Orca follows the keyboard focus of Tk, and reads the widgets in the order of the widget tree. A button with an image and no text has no name, so give it a `-text`. To show the widgets to a tool that does not ask for accessibility, such as Accerciser, start the program with `ZTK_ACCESSIBILITY=1`:
 
 ```sh
 ZTK_ACCESSIBILITY=1 ztk app.tcl

@@ -36,6 +36,8 @@ const std = @import("std");
 const label = @import("../widgets/label.zig");
 const ztcl = @import("ztcl");
 const num = @import("../base/num.zig");
+const event = @import("../base/event.zig");
+const flex = @import("../flex.zig");
 const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
@@ -58,8 +60,8 @@ const s = ttk_widgets.s;
 
 /// The options of `ttk::notebook`, in the order of `wish`.
 const specs = [_]Spec{
-    s("-width", "width", "Width", .pixels, "0"),
-    s("-height", "height", "Height", .pixels, "0"),
+    ttk_widgets.noEmpty(s("-width", "width", "Width", .pixels, "0")),
+    ttk_widgets.noEmpty(s("-height", "height", "Height", .pixels, "0")),
     s("-padding", "padding", "Padding", .string, ""),
     ttk_widgets.takefocus,
     s("-cursor", "cursor", "Cursor", .cursor, ""),
@@ -71,6 +73,7 @@ const base: widget.Class = .{
     .command = "",
     .tk_class = "",
     .role = "tablist",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -103,6 +106,9 @@ const Tab = struct {
     sticky: u4 = 0b1111,
     state: TabState = .normal,
     underline: i64 = -1,
+    /// The text of `-underline` at 9.1, where it is an index such as
+    /// `end-1`. Empty with no text of a script.
+    underline_text: []u8 = &.{},
     /// The place of the tab in the row, from the last paint or layout.
     x: i32 = 0,
     y: i32 = 0,
@@ -129,6 +135,9 @@ const Data = struct {
     /// The events that wait for the idle callback.
     pending: u32 = 0,
     tab_part: paint.PartAnim = .{},
+    /// The part of a tab that the small steps of the wheel or the touchpad
+    /// add up to, positive toward the next tab.
+    wheel_rest: f64 = 0,
 };
 
 fn data(w: *const Widget) *Data {
@@ -146,6 +155,7 @@ fn freeTab(app: *App, t: *Tab) void {
     app.gpa.free(t.text);
     app.gpa.free(t.image);
     app.gpa.free(t.compound);
+    app.gpa.free(t.underline_text);
     app.gpa.destroy(t);
 }
 
@@ -159,6 +169,32 @@ fn deinit(w: *Widget) void {
 
 fn configured(w: *Widget, _: []const usize) ztcl.Error!void {
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// The tabs that show. A tab with no text has the name of its page.
+fn access(w: *Widget, a: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    const nb = data(w);
+    d.vertical = vertical(w);
+    var size: usize = 0;
+    for (nb.tabs.items) |t| size += @intFromBool(t.state != .hidden);
+    var pos: usize = 0;
+    for (nb.tabs.items, 0..) |t, i| {
+        if (t.state == .hidden) continue;
+        pos += 1;
+        const cur = nb.current != null and nb.current.? == i;
+        if (cur) d.active = d.items.items.len;
+        const said = @import("../a11y.zig").getText(t.w, .name);
+        try d.items.append(a, .{
+            .key = t.w.path,
+            .role = "tab",
+            .name = if (t.text.len > 0) t.text else if (said.len > 0) said else t.w.name(),
+            .rect = .{ .x = t.x, .y = t.y, .w = t.w_px, .h = t.h_px },
+            .selected = cur,
+            .disabled = t.state == .disabled,
+            .pos = pos,
+            .size = size,
+        });
+    }
 }
 
 // ---- Sizes ----
@@ -306,12 +342,11 @@ fn tabAngle(w: *Widget) f64 {
     return @mod(deg, 360);
 }
 
-/// The photo of the `-image` of a tab: the first word of the image
+/// The photo of the `-image` of a tab: the first element of the image
 /// list, or null.
 fn tabPhoto(w: *Widget, t: *const Tab) ?*const @import("../image.zig").Photo {
-    var it = std.mem.tokenizeAny(u8, t.image, " \t\n");
-    const name = it.next() orelse return null;
-    return w.app.images.find(name);
+    if (t.image.len == 0) return null;
+    return w.app.images.find(options.firstElement(w.app.it, t.image));
 }
 
 const tab_gap = 4;
@@ -521,12 +556,11 @@ fn release(w: *Widget) void {
         const d = data(w);
         while (d.tabs.items.len > 0) removeTab(w, d.tabs.items.len - 1);
     }
-    w.container_manager = null;
-    w.container_data = null;
+    layout.dropData(w, &manager);
 }
 
 fn hasContent(w: *const Widget) bool {
-    if (w.container_manager != &manager) return false;
+    if (layout.dataOf(w, &manager) == null) return false;
     return data(w).tabs.items.len > 0;
 }
 
@@ -534,7 +568,7 @@ fn propagates(_: *const Widget) bool {
     return true;
 }
 
-pub const manager: layout.Manager = .{ .name = "notebook", .measure = measure, .arrange = arrange, .forget = forgetManaged, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget };
+pub const manager: layout.Manager = .{ .name = "notebook", .measure = measure, .arrange = arrange, .forget = forgetManaged, .release = release, .has_content = hasContent, .propagates = propagates, .container_of = containerWidget, .coexists = true };
 
 /// The container of a pane: a pane can be a descendant of the parent of
 /// the container, not only a child.
@@ -602,12 +636,27 @@ fn selectAt(w: *Widget, i: ?usize) void {
     queueChanged(w);
 }
 
-/// The nearest tab to `i` that is not hidden: `i` itself, then after, then before.
+/// `selectAt` for a click, a key, and `select`: the page of before gets its
+/// `<Unmap>` and the new page its `<Map>` at once, as in Tk (ztk#2518). A
+/// binding can destroy the notebook.
+fn showTab(w: *Widget, i: usize) void {
+    const d = data(w);
+    if (d.current == i) return;
+    const old: ?*Widget = if (d.current) |k| (if (k < d.tabs.items.len) d.tabs.items[k].w else null) else null;
+    selectAt(w, i);
+    if (!w.mapped or !w.cfg_mapped) return;
+    if (old) |o| w.app.reportGeometry(o);
+    if (!w.alive()) return;
+    const now = d.current orelse return;
+    if (now < d.tabs.items.len) w.app.reportGeometry(d.tabs.items[now].w);
+}
+
+/// The nearest normal tab to `i`: `i` itself, then after, then before.
 fn nearest(d: *const Data, i: usize) ?usize {
     var k = i;
-    while (k < d.tabs.items.len) : (k += 1) if (d.tabs.items[k].state != .hidden) return k;
+    while (k < d.tabs.items.len) : (k += 1) if (d.tabs.items[k].state == .normal) return k;
     k = @min(i, d.tabs.items.len);
-    while (k > 0) : (k -= 1) if (d.tabs.items[k - 1].state != .hidden) return k - 1;
+    while (k > 0) : (k -= 1) if (d.tabs.items[k - 1].state == .normal) return k - 1;
     return null;
 }
 
@@ -633,9 +682,11 @@ fn removeTab(w: *Widget, i: usize) void {
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
 }
 
-fn hideTab(w: *Widget, i: usize) void {
+/// Hides or disables a tab. When it is the current tab, the nearest normal
+/// tab is the current one, or none.
+fn turnOff(w: *Widget, i: usize, state: TabState) void {
     const d = data(w);
-    d.tabs.items[i].state = .hidden;
+    d.tabs.items[i].state = state;
     if (d.current != null and d.current.? == i) {
         if (nearest(d, i)) |n| selectAt(w, n) else {
             d.current = null;
@@ -729,12 +780,12 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
                 },
                 else => {},
             }
-            try label.drawImage(b, &app.atlas, ph, ix, iy, ts.opacity, ts.color);
+            try label.drawImage(b, app.atlas, ph, ix, iy, ts.opacity, ts.color);
         }
         if (!show.text) {} else if (deg != 0)
             try paint.labelTurned(w, b, text_r, t.text, ts, .center, .center, deg)
         else
-            try paint.labelUnderline(w, b, text_r, t.text, ts, .center, .center, t.underline);
+            try paint.labelUnderline(w, b, text_r, t.text, ts, .center, .center, underlineOf(t));
     }
     if (d.current != null) {
         const ind = app.styles.compute(w, "indicator", &w.style, app.env);
@@ -784,13 +835,14 @@ pub fn indicatorOf(w: *Widget) [2]f32 {
 /// The index of a tab, as FindTabIndex and GetTabIndex of Tk's
 /// generic/ttk/ttkNotebook.c read it: `@x,y`, `current`, an index, or a
 /// page. `end` is the place after the last tab for `insert` and `index`,
-/// and no tab for the other subcommands.
-fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_insert: bool) ztcl.Error!usize {
+/// and no tab for the other subcommands. At 9.1 each index of that place
+/// is one, such as `end` or the count of the tabs.
+fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_index: bool) ztcl.Error!usize {
     const d = data(w);
     const t = try it.str(v);
     if (std.mem.eql(u8, t, "end")) {
-        if (for_insert) return d.tabs.items.len;
-        return options.badManagedSpec(it, t);
+        if (for_index) return d.tabs.items.len;
+        if (!it.tcl9()) return options.badManagedSpec(it, t);
     }
     if (std.mem.eql(u8, t, "current")) return d.current orelse tabNotFound(it, t);
     if (t.len > 0 and t[0] == '@') {
@@ -803,17 +855,22 @@ fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_insert: bool) ztcl.Error!u
             } else |_| {}
         } else |_| {}
     }
-    return contentIndex(w, it, t);
+    const i = try contentIndex(w, it, t, it.tcl9());
+    if (i == d.tabs.items.len and !for_index) return it.failCode("TTK NOTEBOOK INDEX", "Tab index \"{s}\" out of bounds", .{t});
+    return i;
 }
 
 /// The index of a page, as Ttk_GetContentIndexFromObj of Tk's
 /// generic/ttk/ttkManager.c: an index of a tab, or the name of a page.
-fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8) ztcl.Error!usize {
+/// With `past` (9.1), the place after the last tab is an index too, and it
+/// is the `end` of an index such as `end-1`.
+fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8, past: bool) ztcl.Error!usize {
     const d = data(w);
+    const n = d.tabs.items.len + @intFromBool(past);
     // Tk 9.1 reads the empty index as an index out of bounds.
     if (t.len == 0 and it.tcl9()) return it.failCode("TTK MANAGED INDEX", "Managed window index \"\" out of bounds", .{});
     if (std.fmt.parseInt(i64, t, 0)) |i| {
-        if (i < 0 or i >= d.tabs.items.len) {
+        if (i < 0 or i >= n) {
             // Tk 9 names the index as given, in quotes.
             if (it.tcl9()) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
             return it.failCode("TTK SLAVE INDEX", "Slave index {d} out of bounds", .{i});
@@ -824,8 +881,8 @@ fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8) ztcl.Error!usize {
         return indexOf(d, c) orelse it.failCode(if (it.tcl9()) "TTK MANAGED MANAGER" else "TTK SLAVE MANAGER", "{s} is not managed by {s}", .{ t, w.path });
     };
     // Tk 9.1 reads end-1 and a large integer as an index too.
-    if (it.tcl9()) if (options.managedIndex9(t, @as(i64, @intCast(d.tabs.items.len)) - 1)) |i| {
-        if (i < 0 or i >= d.tabs.items.len) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
+    if (it.tcl9()) if (options.managedIndex9(t, @as(i64, @intCast(n)) - 1)) |i| {
+        if (i < 0 or i >= n) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
         return @intCast(i);
     };
     return options.badManagedSpec(it, t);
@@ -871,9 +928,16 @@ fn stickyText(a: std.mem.Allocator, v: u4) ![]const u8 {
     return out.items;
 }
 
+/// The index of a tab option from its name or a prefix of one name only.
 fn optIndex(it: *ztcl.Interp, name: []const u8) ztcl.Error!usize {
-    for (tab_opts, 0..) |o, i| if (std.mem.eql(u8, o, name)) return i;
-    return it.fail("unknown option \"{s}\"", .{name});
+    var found: ?usize = null;
+    var hits: usize = 0;
+    if (name.len > 0) for (tab_opts, 0..) |o, i| if (std.mem.startsWith(u8, o, name)) {
+        found = i;
+        hits += 1;
+    };
+    if (hits == 1) return found.?;
+    return options.failCode(it, "TK LOOKUP OPTION", name, "unknown option \"{s}\"", .{name});
 }
 
 /// Reads the pairs of tab options of a script into `TabOptions`. A bad
@@ -889,15 +953,45 @@ fn parseTabOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Ta
         switch (k) {
             0 => o.padding = .{ .insets = try parsePadding(it, w.app, v), .text = v },
             1 => o.sticky = try parseSticky(it, v),
-            2 => o.state = std.meta.stringToEnum(TabState, v) orelse return options.failCode(it, "TCL LOOKUP INDEX state", v, "bad state \"{s}\": must be normal, disabled, or hidden", .{v}),
+            2 => {
+                // The words have the order of the message of each level.
+                const words: [3]TabState = if (it.tcl9()) .{ .disabled, .hidden, .normal } else .{ .normal, .disabled, .hidden };
+                var names: [3][]const u8 = undefined;
+                for (words, &names) |x, *nm| nm.* = @tagName(x);
+                o.state = words[try ttk_style.pick(it, v, &names, "bad state")];
+            },
             3 => o.text = v,
             4 => o.image = v,
-            5 => o.compound = v,
-            6 => o.underline = try it.int(args[i + 1]),
+            // 9.1 keeps the full word of a prefix, and 8.6 keeps the text.
+            5 => if (v.len == 0) {
+                o.compound = v;
+            } else if (it.tcl9()) {
+                const word = compound_words9[try ttk_style.pick(it, v, &compound_words9, "bad compound")];
+                o.compound = if (word[0] == '"') "" else word;
+            } else {
+                _ = try ttk_style.pick(it, v, &compound_words, "bad compound");
+                o.compound = v;
+            },
+            6 => if (it.tcl9()) {
+                o.underline = options.index9(v, -1) orelse return it.fail("bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{v});
+                o.underline_text = v;
+            } else {
+                o.underline = try options.intArg(it, args[i + 1]);
+            },
             else => unreachable,
         }
     }
     return o;
+}
+
+const compound_words = [_][]const u8{ "none", "text", "image", "center", "top", "bottom", "left", "right" };
+const compound_words9 = compound_words ++ [_][]const u8{"\"\""};
+
+/// The index of the underlined character of a tab, or -1.
+fn underlineOf(t: *const Tab) i64 {
+    if (t.underline_text.len == 0) return t.underline;
+    const n = std.unicode.utf8CountCodepoints(t.text) catch t.text.len;
+    return options.index9(t.underline_text, @as(i64, @intCast(n)) - 1) orelse -1;
 }
 
 /// Sets the fields of `o` that are not null on the tab `t`.
@@ -911,10 +1005,13 @@ fn applyTab(w: *Widget, t: *Tab, o: TabOptions) error{OutOfMemory}!void {
     if (o.text) |v| try setOwned(app, &t.text, v);
     if (o.image) |v| try setOwned(app, &t.image, v);
     if (o.compound) |v| try setOwned(app, &t.compound, v);
-    if (o.underline) |v| t.underline = v;
+    if (o.underline) |v| {
+        try setOwned(app, &t.underline_text, o.underline_text);
+        t.underline = v;
+    }
     if (o.state) |st| {
-        if (st == .hidden) {
-            if (indexOf(data(w), t.w)) |idx| hideTab(w, idx) else t.state = .hidden;
+        if (st != .normal) {
+            if (indexOf(data(w), t.w)) |idx| turnOff(w, idx, st) else t.state = st;
         } else t.state = st;
     }
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
@@ -923,13 +1020,15 @@ fn applyTab(w: *Widget, t: *Tab, o: TabOptions) error{OutOfMemory}!void {
 fn tabValue(it: *ztcl.Interp, t: *const Tab, k: usize) ztcl.Error!Value {
     const a = it.alloc();
     return switch (k) {
-        0 => .{ .str = if (t.padding.len > 0) try a.dupe(u8, t.padding) else "0" },
+        0 => try options.numberList(it, .pixels, if (t.padding.len > 0) try a.dupe(u8, t.padding) else "0"),
         1 => .{ .str = try stickyText(a, t.sticky) },
         2 => .{ .str = @tagName(t.state) },
         3 => .{ .str = try a.dupe(u8, t.text) },
         4 => .{ .str = try a.dupe(u8, t.image) },
         5 => .{ .str = try a.dupe(u8, t.compound) },
-        6 => .{ .int = t.underline },
+        6 => if (t.underline_text.len > 0)
+            .{ .str = try a.dupe(u8, t.underline_text) }
+        else if (it.tcl9() and t.underline == -1) Value.empty else .{ .int = t.underline },
         else => unreachable,
     };
 }
@@ -956,10 +1055,10 @@ fn tclError(w: *Widget, it: *ztcl.Interp, c: *Widget, e: Error) ztcl.Error {
 
 /// Makes `c` the page of a new tab at `at`.
 fn manage(w: *Widget, c: *Widget, at: usize) ztcl.Error!*Tab {
-    if (w.container_manager != &manager) {
+    // The claim can fail, and the page then keeps its old manager.
+    if (layout.dataOf(w, &manager) == null) {
         try layout.claim(w, &manager);
-        w.container_manager = &manager;
-        w.container_data = w.data;
+        layout.setData(w, &manager, w.data.?);
     }
     // A page has one manager, so it leaves another notebook too.
     if (c.manager) |m| if (m != &manager or c.manager_data != @as(?*anyopaque, w)) m.forget(c);
@@ -995,9 +1094,20 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index {s} ?-option value ...?\"", .{ w.path, if (it.tcl9()) "window" else "slave" });
         // The place is `end` or a tab (NotebookInsertCommand of Tk), and
         // the page is a window or the index of a tab.
-        const at = if (std.mem.eql(u8, try it.str(argv[2]), "end")) d.tabs.items.len else try contentIndex(w, it, try it.str(argv[2]));
+        // Tk 9.1 reads the page first, and the place after the last tab is
+        // an index for a new page.
         const src = try it.str(argv[3]);
-        const c = if (src.len > 0 and src[0] == '.') try pageArg(w, it, argv[3]) else d.tabs.items[try contentIndex(w, it, src)].w;
+        const place = try it.str(argv[2]);
+        const last = std.mem.eql(u8, place, "end");
+        var at = d.tabs.items.len;
+        if (!last and !it.tcl9()) at = try contentIndex(w, it, place, false);
+        const c = if (src.len > 0 and src[0] == '.')
+            try pageArg(w, it, argv[3])
+        else if (it.tcl9() and d.tabs.items.len > 0 and std.mem.eql(u8, src, "end"))
+            d.tabs.items[d.tabs.items.len - 1].w
+        else
+            d.tabs.items[try contentIndex(w, it, src, false)].w;
+        if (!last and it.tcl9()) at = try contentIndex(w, it, place, indexOf(d, c) == null);
         const o = try parseTabOpts(w, it, argv[4..]);
         insert(w, at, c, o) catch |e| return tclError(w, it, c, e);
         return Value.empty;
@@ -1018,7 +1128,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             const y = std.fmt.parseInt(i32, parts.next() orelse "", 10) catch return options.badManagedSpec(it, t);
             return if (tabAt(w, x, y)) |i| .{ .int = @intCast(i) } else Value.empty;
         }
-        return .{ .int = @intCast(try tabArg(w, it, argv[2], std.mem.eql(u8, t, "end"))) };
+        return .{ .int = @intCast(try tabArg(w, it, argv[2], true)) };
     }
     if (std.mem.eql(u8, name, "select")) {
         if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} select ?tab?\"", .{w.path});
@@ -1093,6 +1203,8 @@ pub const TabOptions = struct {
     image: ?[]const u8 = null,
     compound: ?[]const u8 = null,
     underline: ?i64 = null,
+    /// The index of `underline` as a script of 9.1 gives it.
+    underline_text: []const u8 = "",
 };
 
 pub const Error = error{
@@ -1119,7 +1231,7 @@ fn canManage(nb: *Widget, page: *Widget) bool {
 
 /// Adds `page` as the last page, with the tab `opts`. A page of the
 /// notebook keeps its place, takes `opts`, and shows its tab again when
-/// it was hidden. The first page that shows is selected.
+/// it was hidden. The first page with a normal tab is selected.
 pub fn add(nb: *Widget, page: *Widget, opts: TabOptions) Error!void {
     const d = try check(nb);
     if (indexOf(d, page)) |i| {
@@ -1148,7 +1260,7 @@ pub fn insert(nb: *Widget, at: usize, page: *Widget, opts: TabOptions) Error!voi
         else => error.CannotManage,
     };
     try applyTab(nb, t, opts);
-    if (d.current == null and t.state != .hidden) selectAt(nb, indexOf(d, page).?);
+    if (d.current == null and t.state == .normal) selectAt(nb, indexOf(d, page).?);
 }
 
 /// Takes `page` out of the notebook. The widget stays, hidden.
@@ -1160,7 +1272,7 @@ pub fn forget(nb: *Widget, page: *Widget) Error!void {
 /// Hides the tab of `page`. `add` shows it again.
 pub fn hide(nb: *Widget, page: *Widget) Error!void {
     const d = try check(nb);
-    hideTab(nb, indexOf(d, page) orelse return error.NotAPage);
+    turnOff(nb, indexOf(d, page) orelse return error.NotAPage, .hidden);
 }
 
 /// Shows `page`, as a click on its tab does.
@@ -1168,7 +1280,7 @@ pub fn select(nb: *Widget, page: *Widget) Error!void {
     const d = try check(nb);
     const i = indexOf(d, page) orelse return error.NotAPage;
     if (d.tabs.items[i].state == .disabled) return error.PageDisabled;
-    selectAt(nb, i);
+    showTab(nb, i);
 }
 
 /// The page that shows, or null with no page.
@@ -1226,7 +1338,38 @@ fn step(d: *const Data, from: usize, dir: i32) ?usize {
     return null;
 }
 
-const Action = enum { press, motion, leave, step, cycle, mnemonic, activate };
+/// True when the wheel can change the tab: the notebook is not disabled
+/// and has a normal tab that is not the current one.
+fn turns(w: *const Widget) bool {
+    const d = data(w);
+    const cur = d.current orelse return false;
+    return !w.state.disabled and (step(d, cur, 1) orelse cur) != cur;
+}
+
+/// Selects the tab `n` places on, back for a negative `n`. The count goes
+/// over the disabled tabs too, around the ends, and stops at a normal tab.
+fn turn(w: *Widget, n: i32) void {
+    const d = data(w);
+    if (n == 0) return;
+    const dir: i32 = if (n < 0) -1 else 1;
+    const cur: i32 = @intCast(d.current orelse return);
+    const before = @mod(cur + n - dir, @as(i32, @intCast(d.tabs.items.len)));
+    if (step(d, @intCast(before), dir)) |k| showTab(w, k);
+}
+
+/// Adds a part of a tab to the rest of the last steps, and turns by the
+/// whole tabs. A step the other way starts at zero.
+fn turnBy(w: *Widget, part: f64) void {
+    const d = data(w);
+    if (d.wheel_rest * part < 0) d.wheel_rest = 0;
+    // The f32 delta of an event has an error, so 0.9999 is a whole tab.
+    const sum = d.wheel_rest + part;
+    const whole = @trunc(sum + std.math.copysign(@as(f64, 1e-4), sum));
+    d.wheel_rest = sum - whole;
+    turn(w, @intFromFloat(whole));
+}
+
+const Action = enum { press, motion, leave, step, cycle, mnemonic, activate, enter, wheel, touch };
 
 /// `::ztk::priv::notebook action path ?args?`
 fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -1253,8 +1396,8 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             }
             const k = i orelse return Value.empty;
             if (d.tabs.items[k].state == .disabled or w.state.disabled) return Value.empty;
-            selectAt(w, k);
-            if (focus.accepts(w)) focus.set(app, w);
+            showTab(w, k);
+            if (w.alive() and focus.accepts(w)) focus.set(app, w);
         },
         // `ttk::notebook::ActivateTab`: a click on tab N with no place. A
         // notebook with -takefocus 0 leaves the focus where it is.
@@ -1262,9 +1405,10 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (argv.len < 4) return Value.empty;
             const k = try tabArg(w, it, argv[3], false);
             if (k >= d.tabs.items.len or d.tabs.items[k].state == .disabled or w.state.disabled) return Value.empty;
-            selectAt(w, k);
-            if (focus.accepts(w)) focus.set(app, w);
+            showTab(w, k);
+            if (w.alive() and focus.accepts(w)) focus.set(app, w);
         },
+        .enter => app.notebook_wheel = .{ 0, 0 },
         .leave => {
             if (d.hot != null) {
                 d.hot = null;
@@ -1275,17 +1419,58 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (argv.len < 4 or w.state.disabled) return Value.empty;
             const dir: i32 = if (std.mem.eql(u8, try it.str(argv[3]), "-1")) -1 else 1;
             const cur = d.current orelse return Value.empty;
-            if (step(d, cur, dir)) |k| selectAt(w, k);
-            if (act == .step and focus.accepts(w)) focus.set(app, w);
+            if (step(d, cur, dir)) |k| showTab(w, k);
+            if (act == .step and w.alive() and focus.accepts(w)) focus.set(app, w);
+        },
+        // The wheel of Tk 9.1: one tab for each 120 of the delta, or for
+        // each 12 with Alt, and at least one. The small steps of a fine
+        // wheel add up to one tab. Shift, the wheel across, does the same.
+        // After 10 events in the notebook, only the axis with the most
+        // events changes the tab, so a drift to the side has no effect.
+        .wheel => {
+            if (argv.len < 5) return Value.empty;
+            const delta = std.fmt.parseFloat(f64, try it.str(argv[3])) catch return Value.empty;
+            const state: u64 = @bitCast(try it.int(argv[4]));
+            const mods: event.Mods = @bitCast(@as(u16, @truncate(state)));
+            // A generated event has Alt and Meta in the bits of Tk.
+            const alt = mods.mod1 or state & (3 << 16) != 0;
+            const seen = &app.notebook_wheel;
+            const axis = @intFromBool(mods.shift);
+            seen[axis] +|= 1;
+            const drift = seen[0] +| seen[1] > 10 and seen[axis] < seen[1 - axis];
+            if (drift or !std.math.isFinite(delta) or !turns(w)) {
+                // A step with no effect here scrolls a flex container.
+                if (app.wheel_step) |to| {
+                    if (app.wheel_alone) _ = flex.wheel(w, to.axis, to.px, to.fine);
+                }
+                return Value.empty;
+            }
+            const tabs_ = std.math.clamp(-delta / @as(f64, if (alt) 12 else 120), -1 << 24, 1 << 24);
+            if (app.wheel_step != null) turnBy(w, tabs_) else turn(w, @intFromFloat(if (tabs_ < 0) @floor(tabs_) else @ceil(tabs_)));
+        },
+        // The touchpad of Tk 9.1 changes the tab with a scroll across. The
+        // pixels add up: 100 of them are one step of a wheel.
+        .touch => {
+            if (argv.len < 4) return Value.empty;
+            const v = try it.int(argv[3]);
+            const dx: i16 = @truncate(v >> 16);
+            const dy: i16 = @truncate(v);
+            // A gesture down whose fingers drift changes no tab.
+            const across = dx != 0 and turns(w) and !(app.in_touchpad and app.touch_axis == 2);
+            if (across) turnBy(w, @as(f64, @floatFromInt(dx)) / 100);
+            if (!app.in_touchpad or !app.wheel_alone) return Value.empty;
+            if (!across) _ = flex.wheel(w, 0, -@as(f64, @floatFromInt(dx)), true);
+            if (app.touch_axis != 1) _ = flex.wheel(w, 1, -@as(f64, @floatFromInt(dy)), true);
         },
         .mnemonic => {
             if (argv.len < 4) return Value.empty;
             const key = try it.str(argv[3]);
             if (key.len != 1) return Value.empty;
             for (d.tabs.items, 0..) |t, i| {
-                if (t.state != .normal or t.underline < 0 or t.underline >= t.text.len) continue;
-                if (std.ascii.toLower(t.text[@intCast(t.underline)]) == std.ascii.toLower(key[0])) {
-                    selectAt(w, i);
+                const under = underlineOf(t);
+                if (t.state != .normal or under < 0 or under >= t.text.len) continue;
+                if (std.ascii.toLower(t.text[@intCast(under)]) == std.ascii.toLower(key[0])) {
+                    showTab(w, i);
                     return .{ .int = 1 };
                 }
             }
@@ -1300,6 +1485,10 @@ pub fn register(app: *App) !void {
     try app.classes.put(app.gpa, "ttk::notebook", &class);
     try it.register("ztk::priv::notebook", cmdNotebook);
     _ = try it.eval(
+        \\bind TNotebook <Enter> {::ztk::priv::notebook enter %W}
+        \\bind TNotebook <MouseWheel> {::ztk::priv::notebook wheel %W %D %s}
+        \\bind TNotebook <Shift-MouseWheel> {::ztk::priv::notebook wheel %W %D %s}
+        \\bind TNotebook <TouchpadScroll> {::ztk::priv::notebook touch %W %D}
         \\bind TNotebook <Button-1> {::ztk::priv::notebook press %W %x %y}
         \\bind TNotebook <Motion> {::ztk::priv::notebook motion %W %x %y}
         \\bind TNotebook <Leave> {::ztk::priv::notebook leave %W}
@@ -1361,6 +1550,9 @@ pub fn register(app: *App) !void {
         \\    }
         \\}
     );
+    // The level can change after the start, as on the web. A binding at 8.6
+    // would keep the wheel from a flex container and from the toplevel.
+    app.bindings.onlyNine("TNotebook", &.{ .enter, .mouse_wheel, .touchpad_scroll });
 }
 
 /// The error of a tab that does not exist: `Tab` in Tk 9.1.

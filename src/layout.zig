@@ -17,6 +17,7 @@ const num = @import("base/num.zig");
 const geom = @import("base/geom.zig");
 const widget = @import("widget.zig");
 const paint = @import("paint.zig");
+const options = @import("options.zig");
 const grid = @import("grid.zig");
 const pack = @import("pack.zig");
 const place = @import("place.zig");
@@ -49,6 +50,10 @@ pub const Manager = struct {
     /// True for pack and grid: two such managers can share a container
     /// while one of them does not propagate.
     shares: bool = false,
+    /// True for a manager that shares its container with a manager that
+    /// `shares`, as a `ttk::notebook` does with pack: its pages do not
+    /// count as content for the `claim` of the other one.
+    coexists: bool = false,
 };
 
 /// True when `c` is `w`, or when `c` is inside `w` through the chain of
@@ -287,6 +292,7 @@ fn measureNode(w: *Widget) void {
     w.own_due = false;
     if (w.container_manager) |m| m.measure(w) else holdWidth(w, old.w, old_lw);
     if (w.shared_manager) |m| m.measure(w);
+    if (w.style.flex.container != .normal) contain(w);
     if (w.class.req_floor) |f| {
         const fl = f(w);
         setReq(w, .{ .w = @max(w.req.w, fl.w), .h = @max(w.req.h, fl.h) });
@@ -308,6 +314,35 @@ fn measureNode(w: *Widget) void {
             }
         };
     }
+}
+
+/// The containment of a container of `@container` (CSS Containment Level
+/// 2, section 3.1, and Level 3, section 3.1): the content does not give
+/// it a width, and with `container-type: size` no height. The requested
+/// size is then the size with no content: `-width` and `-height`, or the
+/// border and the padding. So the answer of a query does not change the
+/// size that it asks about.
+fn contain(w: *Widget) void {
+    // The items of `display: flex` are no content for `propagates`, so
+    // this reads the setting of each manager. With `propagate 0` the
+    // content gives no size already.
+    var managed = false;
+    for ([_]?*const Manager{ w.container_manager, w.shared_manager }) |mm| if (mm) |m| {
+        if (!propagatesOf(w, m)) return;
+        managed = true;
+    };
+    if (!managed) return;
+    const i = insets(w);
+    var req = w.req;
+    req.w = ownPixels(w, "-width") orelse i.horizontal();
+    if (w.style.flex.container == .size) req.h = ownPixels(w, "-height") orelse i.vertical();
+    setReq(w, req);
+}
+
+/// The value of a size option above 0, or null.
+fn ownPixels(w: *const Widget, name: []const u8) ?i32 {
+    const v = (options.maybe(w, name) orelse return null).value;
+    return if (v == .pixels and v.pixels > 0) v.pixels else null;
 }
 
 /// True when a manager of the container `w` (place, or pack or grid
@@ -484,11 +519,27 @@ pub fn failLoop(it: *ztcl.Interp, w: *const Widget, c: *const Widget) ztcl.Error
 /// column. As in Tk, pack and grid each keep their settings in one
 /// container, and `checkShare` tests whether both can have content there.
 /// They also keep settings in a container with the content of another
-/// manager, such as a notebook. Another manager with no content lets go
-/// of `c` first, and one with content gives the message of `wish`.
+/// manager, such as a panedwindow. A notebook shares its container with the
+/// content of pack or grid. Another manager with no content lets go of `c`
+/// first, and one with content gives the message of `wish`.
 pub fn claim(c: *Widget, m: *const Manager) ztcl.Error!void {
     if (c.container_manager == m or c.shared_manager == m) return;
     const old = c.container_manager orelse return;
+    const with_pages = m.coexists or old.coexists or (if (c.shared_manager) |y| y.coexists else false);
+    if (with_pages and (m.coexists or m.shares) and (old.coexists or old.shares)) {
+        const second = c.shared_manager orelse {
+            c.shared_manager = m;
+            return;
+        };
+        // There are two slots: one of the two with no content lets go.
+        for ([_]*const Manager{ second, old }) |x| {
+            if (contentOf(c, x)) continue;
+            x.release(c);
+            c.shared_manager = m;
+            return;
+        }
+        return conflict(c, m, if (old.coexists) second else old);
+    }
     if (m.shares and c.shared_manager == null and (old.shares or contentOf(c, old))) {
         c.shared_manager = m;
         return;
@@ -506,6 +557,7 @@ pub fn claim(c: *Widget, m: *const Manager) ztcl.Error!void {
 pub fn checkShare(c: *Widget, m: *const Manager, adding: bool, on: bool) ztcl.Error!void {
     const other = if (c.container_manager == m) c.shared_manager else if (c.shared_manager == m) c.container_manager else null;
     const o = other orelse return;
+    if (o.coexists or m.coexists) return;
     if (!on or !(adding or contentOf(c, m))) return;
     if (contentOf(c, o) and propagatesOf(c, o)) return conflict(c, m, o);
 }

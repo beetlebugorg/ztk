@@ -1,0 +1,1 @@
+- **A trace can cancel or start a `ztk::animate` animation while the animations write their values**. The program stopped, or an animation of another widget ended. An animation that a script starts there gets its first value in the next frame.

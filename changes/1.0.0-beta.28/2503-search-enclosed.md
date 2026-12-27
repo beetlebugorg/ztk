@@ -1,0 +1,1 @@
+- **`text` `search -all -overlap -regexp`** (ztk#2503): a match inside an earlier match over several lines is dropped, except on the last line of that match, as in Tk.

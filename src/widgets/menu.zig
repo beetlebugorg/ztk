@@ -28,6 +28,7 @@ const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const paint = @import("../paint.zig");
 const varlink = @import("../varlink.zig");
+const kinds = @import("../kinds.zig");
 const event = @import("../base/event.zig");
 const plat = @import("../platform/platform.zig");
 const drawn = @import("menudraw.zig");
@@ -94,7 +95,7 @@ const opt_specs = [n_opts]Spec{
     e("-image", .image, ""),
     e("-label", .string, ""),
     .{ .name = "-state", .type = .word, .default = "normal", .words = &state_words, .words9 = &state_words9 },
-    e("-underline", .int, "-1"),
+    .{ .name = "-underline", .type = .int, .default = "-1", .default9 = "" },
     e("-indicatoron", .boolean, "1"),
     e("-offvalue", .string, "0"),
     e("-onvalue", .string, "1"),
@@ -135,9 +136,16 @@ fn specsOf(k: Kind) []const Spec {
     };
 }
 
+/// The entry options whose value keeps its type. `-label` stays text: a
+/// program of tkinter compares it with its own string.
+const kept = [_]Opt{ .offvalue, .onvalue, .value };
+
 pub const Entry = struct {
     kind: Kind,
     vals: [n_opts]?[]u8 = @splat(null),
+    /// The kinds of `-offvalue`, `-onvalue`, and `-value`
+    /// (`kinds.zig`): the variable gets an int for an int. Owned.
+    val_kinds: [kept.len][]u8 = @splat(&.{}),
     /// The id of the entry in Tcl 9 mode, owned: given to `add` or
     /// `insert`, else e001, e002, and so on (MenuAddOrInsert of tkMenu.c
     /// at core-9-1-0). A tearoff entry has none.
@@ -162,6 +170,23 @@ pub const Entry = struct {
         return std.mem.indexOfScalar(Opt, kindOpts(en.kind), o) != null;
     }
 
+    /// The value of an option with the type that the script gave.
+    fn value(en: *const Entry, it: *ztcl.Interp, o: Opt) ztcl.Error!Value {
+        const text = try it.alloc().dupe(u8, en.get(o));
+        if (std.mem.indexOfScalar(Opt, &kept, o)) |i| return kinds.restore(it, text, en.val_kinds[i]);
+        return .{ .str = text };
+    }
+
+    /// `set` with the text of `v` and its type.
+    fn setValue(en: *Entry, gpa: std.mem.Allocator, it: *ztcl.Interp, o: Opt, v: Value) !void {
+        const i = std.mem.indexOfScalar(Opt, &kept, o).?;
+        const word = try kinds.of(gpa, v);
+        errdefer gpa.free(word);
+        try en.set(gpa, o, try it.str(v));
+        gpa.free(en.val_kinds[i]);
+        en.val_kinds[i] = word;
+    }
+
     fn set(en: *Entry, gpa: std.mem.Allocator, o: Opt, v: []const u8) !void {
         const copy = try gpa.dupe(u8, v);
         if (en.vals[@backingInt(o)]) |old| gpa.free(old);
@@ -173,6 +198,10 @@ pub const Entry = struct {
             gpa.free(x);
             v.* = null;
         };
+        for (&en.val_kinds) |*x| {
+            gpa.free(x.*);
+            x.* = &.{};
+        }
         if (en.id) |x| gpa.free(x);
         en.id = null;
     }
@@ -200,6 +229,9 @@ pub const Data = struct {
     posted: bool = false,
     /// The point of the post, in the coordinates of the window of the toplevel.
     post_at: geom.Point = .{},
+    /// The box of the menu on the screen at its last post, or no size when
+    /// it was never posted (`winfo` gives it after the unpost, as Tk).
+    last_box: geom.Rect = .{ .x = 0, .y = 0, .w = 1, .h = 1 },
     /// The entry with the open cascade, or -1.
     cascade: i64 = -1,
     /// The menu is the menu bar of a toplevel.
@@ -425,7 +457,7 @@ fn syncCascades(c: *Widget) ztcl.Error!void {
         // gets no clone, and no error, as in Tk 9.1.
         const direct = loops(c, m);
         if (direct or loops(c, topOf(m))) {
-            if (direct and app.it.tcl9()) return app.it.fail("cannot add recursive cascade menu \"{s}\"", .{m.path});
+            if (direct and app.it.tcl9()) return recursion(app.it, m.path);
             continue;
         }
         const cn = cloneName(a, c.path, name) catch return error.OutOfMemory;
@@ -598,6 +630,28 @@ fn globMatch(pat: []const u8, s: []const u8) bool {
     return s.len > 0 and s[0] == pat[0] and globMatch(pat[1..], s[1..]);
 }
 
+/// The number of an index. In wish 8.6 only a digit starts one, so ` 1`,
+/// `+1`, and `-0` go on as label patterns.
+fn parseNumber(it: *ztcl.Interp, text: []const u8) ?i64 {
+    if (!it.tcl9() and (text.len == 0 or !std.ascii.isDigit(text[0]))) return null;
+    return std.fmt.parseInt(i64, std.mem.trim(u8, text, " \t\n"), 0) catch null;
+}
+
+/// The number of an index, and at 9.1 the forms of `options.managedIndex9`
+/// too, where `end` is `last`. A result below 0 is -1. Null for text that
+/// goes on as a label pattern: at 9.1 also a space before `end`, a space
+/// after a plain `end`, only spaces, and a result below 0 of text that
+/// starts with a minus sign.
+fn numberOf(it: *ztcl.Interp, text: []const u8, last: i64) ?i64 {
+    if (!it.tcl9()) return parseNumber(it, text);
+    const s = std.mem.trim(u8, text, " \t\n");
+    if (s.len == 0) return null;
+    if (std.mem.startsWith(u8, s, "end") and (text[0] != 'e' or s.len == 3)) return null;
+    const v = parseNumber(it, text) orelse options.managedIndex9(text, last) orelse return null;
+    if (v < 0) return if (text[0] == '-') null else -1;
+    return v;
+}
+
 /// The index of an entry from its Tk form, or -1 for `none`. `end_ok`
 /// lets a number past the end give the last entry, as `wish` does.
 pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64 {
@@ -612,13 +666,7 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64
         const ys = if (std.mem.indexOfScalar(u8, rest, ',')) |c| rest[c + 1 ..] else rest;
         if (std.fmt.parseInt(i32, ys, 0)) |y| return entryAtY(w, y) else |_| {}
     }
-    if (std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0)) |i| {
-        if (i < 0) return it.failCode("TK MENU INDEX", "bad menu entry index \"{s}\"", .{text});
-        return @min(i, n - 1);
-    } else |_| {}
-    // Tk 9.1 reads end-1 and an integer past 64 bits as an index
-    // (TkGetIntForIndex in GetMenuIndex of tkMenu.c).
-    if (it.tcl9()) if (options.managedIndex9(text, n - 1)) |i| return @min(i, n - 1);
+    if (numberOf(it, text, n - 1)) |i| return @min(i, n - 1);
     if (it.tcl9()) if (idIndex(w, text)) |i| return @intCast(i);
     for (d.entries.items, 0..) |*en, i| {
         if (!en.has(.label)) continue;
@@ -635,6 +683,20 @@ pub fn usesImage(w: *Widget, name: []const u8) bool {
         if (std.mem.eql(u8, en.get(.image), name) or std.mem.eql(u8, en.get(.selectimage), name)) return true;
     }
     return false;
+}
+
+/// The place of a new entry from the index of `insert`. A number past the
+/// end is the place after the last entry. No entry is an error, with a text
+/// of its own in Tk 8.6.
+fn insertPlace(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!usize {
+    const n: i64 = @intCast(data(w).entries.items.len);
+    if (std.mem.eql(u8, text, "end") or std.mem.eql(u8, text, "last")) return @intCast(n);
+    // At 9.1 the `end` of end-1 is the place after the last entry too.
+    if (numberOf(it, text, n)) |i| if (i >= 0) return @intCast(@min(i, n));
+    const i = try parseIndex(w, it, text);
+    if (i >= 0) return @intCast(i);
+    if (it.tcl9()) return it.failCode("TK MENU INDEX", "bad menu entry index \"{s}\"", .{text});
+    return it.failCode("TK MENU INDEX", "bad index \"{s}\"", .{text});
 }
 
 fn entryAt(w: *Widget, i: i64) ?*Entry {
@@ -658,7 +720,7 @@ pub fn metrics(w: *Widget) Metrics {
     return .{ .pad = box.top, .row = paint.lineHeight(app, item.font) + ins.vertical(), .sep = 9, .tear = 8 };
 }
 
-fn rowHeight(m: Metrics, k: Kind) i32 {
+pub fn rowHeight(m: Metrics, k: Kind) i32 {
     return switch (k) {
         .separator => m.sep,
         .tearoff => m.tear,
@@ -707,7 +769,38 @@ fn kindOf(it: *ztcl.Interp, text: []const u8) ztcl.Error!Kind {
     return options.failCode(it, "TCL LOOKUP INDEX {menu entry type}", text, "bad menu entry type \"{s}\": must be cascade, checkbutton, command, radiobutton, or separator", .{text});
 }
 
-/// Checks and sets option-value pairs on an entry.
+/// The error of Tk 9.1 for a cascade that leads back to its own menu.
+fn recursion(it: *ztcl.Interp, path: []const u8) ztcl.Error {
+    return it.failCode("TK MENU RECURSION", "cannot add recursive cascade menu \"{s}\"", .{path});
+}
+
+/// True when the menu `path` is the menu `w`, or has a chain of cascades to
+/// it. A clone counts as its master. The walk visits each menu one time.
+fn leadsTo(w: *Widget, path: []const u8) ztcl.Error!bool {
+    const app = w.app;
+    const a = app.it.alloc();
+    const goal = topOf(w);
+    var seen: std.ArrayListUnmanaged(*Widget) = .empty;
+    const first = app.find(path) orelse return false;
+    if (first.class != &class) return false;
+    try seen.append(a, topOf(first));
+    var k: usize = 0;
+    while (k < seen.items.len) : (k += 1) {
+        const m = seen.items[k];
+        if (m == goal) return true;
+        for (data(m).entries.items) |*en| {
+            if (en.kind != .cascade) continue;
+            const sub = app.find(en.get(.menu)) orelse continue;
+            if (sub.class != &class) continue;
+            const top = topOf(sub);
+            if (std.mem.indexOfScalar(*Widget, seen.items, top) == null) try seen.append(a, top);
+        }
+    }
+    return false;
+}
+
+/// Checks option-value pairs, and then sets them on an entry. A bad pair
+/// gives an error before any change, so the entry stays as it was.
 fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: []const Value) ztcl.Error!void {
     const gpa = w.app.gpa;
     const sp = specsOf(en.kind);
@@ -716,13 +809,19 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
         _ = try options.find(it, sp, try it.str(pairs[pairs.len - 1]));
         return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(pairs[pairs.len - 1])});
     }
-    var k: usize = 0;
-    while (k < pairs.len) : (k += 2) {
-        const i = try options.find(it, sp, try it.str(pairs[k]));
-        const text = try it.str(pairs[k + 1]);
+    const Set = struct { o: Opt, norm: []const u8 };
+    const sets = try it.alloc().alloc(Set, pairs.len / 2);
+    for (sets, 0..) |*x, n| {
+        const i = try options.find(it, sp, try it.str(pairs[2 * n]));
+        const text = try it.str(pairs[2 * n + 1]);
         var norm: []const u8 = text;
         _ = try options.parseValue(w, it, sp[i], text, &norm);
-        const o = list[i];
+        x.* = .{ .o = list[i], .norm = norm };
+        if (it.tcl9() and x.o == .menu and try leadsTo(w, norm)) return recursion(it, norm);
+    }
+    for (sets, 0..) |x, n| {
+        const o = x.o;
+        const norm = x.norm;
         if (o == .state) {
             const d = data(w);
             if (std.mem.eql(u8, norm, "active")) {
@@ -732,12 +831,16 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
             }
             if (d.active == index) d.active = -1;
         }
+        if (std.mem.indexOfScalar(Opt, &kept, o) != null) {
+            en.setValue(gpa, it, o, pairs[2 * n + 1]) catch return error.OutOfMemory;
+            continue;
+        }
         en.set(gpa, o, norm) catch return error.OutOfMemory;
         if (o == .command) {
-            const v = pairs[k + 1];
+            const v = pairs[2 * n + 1];
             const held: ?Value = if (it.holdsCommandValue(v)) v else null;
-            if (held) |x| try it.hold(x);
-            if (en.held) |x| it.release(x);
+            if (held) |y| try it.hold(y);
+            if (en.held) |y| it.release(y);
             en.held = held;
         }
     }
@@ -755,7 +858,7 @@ fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const 
     try configureEntry(w, it, &en, -1, pairs);
     // A check entry without a variable uses its label, and a radio entry without a value uses its label.
     if (kind == .checkbutton and en.vals[@backingInt(Opt.variable)] == null) en.set(gpa, .variable, en.get(.label)) catch return error.OutOfMemory;
-    if (kind == .radiobutton and en.vals[@backingInt(Opt.value)] == null) en.set(gpa, .value, en.get(.label)) catch return error.OutOfMemory;
+    if (kind == .radiobutton and en.vals[@backingInt(Opt.value)] == null) en.setValue(gpa, it, .value, try en.value(it, .label)) catch return error.OutOfMemory;
     const d = data(w);
     if (it.tcl9()) {
         if (id.* == null) id.* = try newId(w, it, try linked(w));
@@ -764,41 +867,51 @@ fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const 
     d.last_key +%= 1;
     en.key = d.last_key;
     d.entries.insert(gpa, at, en) catch return error.OutOfMemory;
-    if (d.active >= @as(i64, @intCast(at))) d.active += 1;
+    // A new entry at the place of the active one leaves no active entry, as
+    // in wish. An active entry after the new one stays active.
+    if (d.active == @as(i64, @intCast(at))) d.active = -1 else if (d.active > @as(i64, @intCast(at))) d.active += 1;
+    if (d.cascade >= @as(i64, @intCast(at))) d.cascade += 1;
     return .{ .menu = w, .key = en.key };
 }
 
 /// A new entry: its menu and its key there.
 const Added = struct { menu: *Widget, key: u32 };
 
-/// A new check entry sets an unset variable to its off value. `added` has
-/// the entry of each instance of the menu. This runs last, because a trace
+/// A new or changed check entry sets an unset variable to its off value,
+/// and a radio entry sets it to the empty text. `added` has the entry of
+/// each instance of the menu. This runs last, because a trace
 /// of the variable can delete the entry or destroy a menu. A read trace
 /// that deletes the entry leaves the variable, as in Tk.
 fn initVariables(it: *ztcl.Interp, added: []const Added) ztcl.Error!void {
     const en = for (data(added[0].menu).entries.items) |*x| {
         if (x.key == added[0].key) break x;
     } else return;
-    if (en.kind != .checkbutton) return;
+    if (en.kind != .checkbutton and en.kind != .radiobutton) return;
     const name = try it.alloc().dupe(u8, en.get(.variable));
-    const off = try it.alloc().dupe(u8, en.get(.offvalue));
+    const off = if (en.kind == .radiobutton) Value.empty else try en.value(it, .offvalue);
     for (added) |x| {
         if (!hasKey(x.menu, x.key) or varlink.read(x.menu, name) != null) continue;
         if (!hasKey(x.menu, x.key)) continue;
-        // As in Tk, an error of a trace does not end `add` or `insert`.
-        varlink.write(x.menu, name, off) catch |err| if (err != error.TclError) return err;
+        // As in Tk, an error of a trace does not end the subcommand.
+        varlink.writeValue(x.menu, name, off) catch |err| if (err != error.TclError) return err;
     }
 }
 
 fn entryInfo(it: *ztcl.Interp, en: *const Entry, i: usize) ztcl.Error!Value {
     const a = it.alloc();
     const sp = specsOf(en.kind)[i];
-    return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = sp.db_name }, .{ .str = sp.db_class }, .{ .str = sp.default }, .{ .str = try a.dupe(u8, shown(en, kindOpts(en.kind)[i], -1, -2)) } });
+    const o = kindOpts(en.kind)[i];
+    const cur: Value = if (std.mem.indexOfScalar(Opt, &kept, o) != null)
+        try en.value(it, o)
+    else
+        .{ .str = try a.dupe(u8, shown(it, en, o, -1, -2)) };
+    return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = sp.db_name }, .{ .str = sp.db_class }, .{ .str = options.defaultOf(sp, it) }, cur });
 }
 
 /// The text of an option for `entrycget`: `-state` is `active` for the active entry.
-fn shown(en: *const Entry, o: Opt, index: i64, active: i64) []const u8 {
+fn shown(it: *const ztcl.Interp, en: *const Entry, o: Opt, index: i64, active: i64) []const u8 {
     if (o == .state and index == active and std.mem.eql(u8, en.get(.state), "normal")) return "active";
+    if (o == .underline and en.vals[@backingInt(o)] == null) return options.defaultOf(opt_specs[@backingInt(o)], it);
     return en.get(o);
 }
 
@@ -845,12 +958,11 @@ pub fn invoke(w: *Widget, index: i64) ztcl.Error!Value {
     defer if (held) |v| it.release(v);
     switch (en.kind) {
         .checkbutton => {
-            const on = en.get(.onvalue);
-            const next = if (selected(w, en)) en.get(.offvalue) else on;
-            try varlink.write(w, try a.dupe(u8, en.get(.variable)), try a.dupe(u8, next));
+            const next = try en.value(it, if (selected(w, en)) .offvalue else .onvalue);
+            try varlink.writeValue(w, try a.dupe(u8, en.get(.variable)), next);
         },
         .radiobutton => {
-            try varlink.write(w, try a.dupe(u8, en.get(.variable)), try a.dupe(u8, en.get(.value)));
+            try varlink.writeValue(w, try a.dupe(u8, en.get(.variable)), try en.value(it, .value));
         },
         else => {},
     }
@@ -876,7 +988,9 @@ pub fn selected(w: *Widget, en: *const Entry) bool {
 pub fn activate(w: *Widget, index: i64) void {
     const d = data(w);
     const en = entryAt(w, index);
+    const before = d.active;
     d.active = if (en != null and en.?.usable()) index else -1;
+    if (d.posted and d.active >= 0 and d.active != before) drawn.tellFocus(w);
     if (d.posted and w.alive()) w.toplevel().invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
 }
 
@@ -1083,6 +1197,12 @@ fn wrong(it: *ztcl.Interp, w: *Widget, comptime rest: []const u8) ztcl.Error {
 /// each instance, as `DeleteMenuCloneEntries` does (tkMenu.c).
 fn deleteRange(w: *Widget, first: i64, last: i64) void {
     const d = data(w);
+    // The open submenu of a deleted entry closes, and the entry of another
+    // one can move.
+    if (d.cascade >= first and d.cascade <= last) {
+        drawn.postCascade(w, -1) catch {};
+        d.cascade = -1;
+    } else if (d.cascade > last) d.cascade -= last - first + 1;
     var k = last;
     while (k >= first) : (k -= 1) {
         var en = d.entries.orderedRemove(@intCast(k));
@@ -1125,9 +1245,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "insert")) {
         if (argv.len < 4) return wrong(it, w, "insert index type ?-option value ...?");
-        const idx_text = try it.str(argv[2]);
-        var at: i64 = if (eq(u8, idx_text, "end") or eq(u8, idx_text, "last")) @intCast(d.entries.items.len) else try parseIndex(w, it, idx_text);
-        if (at < 0) at = @intCast(d.entries.items.len);
+        var at: i64 = @intCast(try insertPlace(w, it, try it.str(argv[2])));
         if (hasTearoff(d) and at == 0) at = 1;
         const kind = try kindOf(it, try it.str(argv[3]));
         var id, const rest = try entryId(w, it, argv[4..]);
@@ -1158,7 +1276,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         // A number past the end deletes no entry, as in `wish`.
         const n_entries: i64 = @intCast(d.entries.items.len);
         const first_text = try it.str(argv[2]);
-        if (std.fmt.parseInt(i64, std.mem.trim(u8, first_text, " "), 0)) |v| if (v >= n_entries) return Value.empty else {} else |_| {}
+        if (parseNumber(it, first_text)) |v| if (v >= n_entries) return Value.empty;
         var first = try parseIndex(w, it, first_text);
         const last = if (argv.len == 4) try parseIndex(w, it, try it.str(argv[3])) else first;
         if (first < 0 or last < 0) return Value.empty;
@@ -1200,7 +1318,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const en = entryAt(w, i) orelse return Value.empty;
         const k = try options.find(it, specsOf(en.kind), try it.str(argv[3]));
         if (kindOpts(en.kind)[k] == .command) if (en.held) |v| return v;
-        return .{ .str = try it.alloc().dupe(u8, shown(en, kindOpts(en.kind)[k], i, d.active)) };
+        const o = kindOpts(en.kind)[k];
+        if (std.mem.indexOfScalar(Opt, &kept, o) != null) return try en.value(it, o);
+        return .{ .str = try it.alloc().dupe(u8, shown(it, en, o, i, d.active)) };
     }
     if (eq(u8, sub, "entryconfigure")) {
         if (argv.len < 3) return wrong(it, w, "entryconfigure index ?-option value ...?");
@@ -1218,6 +1338,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             return try entryInfo(it, en, k);
         }
         try configureEntry(w, it, en, i, argv[3..]);
+        var links: std.ArrayList(Added) = .empty;
+        try links.append(it.alloc(), .{ .menu = w, .key = en.key });
         changed(w);
         const others = try linked(w);
         for (others) |o| {
@@ -1226,12 +1348,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             // A clone entry that gets a new menu drops the clone of the old one.
             const before = try it.alloc().dupe(u8, eo.get(.menu));
             try configureEntry(o, it, eo, io, argv[3..]);
+            try links.append(it.alloc(), .{ .menu = o, .key = eo.key });
             changed(o);
             const now = (entryAt(o, io) orelse continue).get(.menu);
             if (!std.mem.eql(u8, before, now) and inside(before, o.path) and w.app.find(before) != null)
                 _ = try it.callWords(&.{ .{ .str = "destroy" }, .{ .str = before } });
         }
         try syncGroup(w, others);
+        if (w.alive()) try initVariables(it, links.items);
         return Value.empty;
     }
     if (eq(u8, sub, "activate")) {
@@ -1360,6 +1484,10 @@ fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.E
                 copy.free(app.gpa);
                 return error.OutOfMemory;
             };
+        };
+        for (en.val_kinds, &copy.val_kinds) |k, *to| to.* = app.gpa.dupe(u8, k) catch {
+            copy.free(app.gpa);
+            return error.OutOfMemory;
         };
         cd.entries.append(app.gpa, copy) catch {
             copy.free(app.gpa);

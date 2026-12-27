@@ -12,6 +12,12 @@
 //! height (textview.zig), a part of them in each idle call, so the
 //! fractions of `yview` become exact.
 //!
+//! An edit in a `<<WidgetViewSync>>` binding makes the next idle call
+//! wait for a later `update` or for a wait of the event loop. So an
+//! `update` ends when the binding edits the text each time, and a loop of
+//! `update` until `pendingsync` is 0 ends too, as in Tk, where a timer
+//! does this work.
+//!
 //! `sync -command` keeps the script and runs it at the global level when
 //! the view is in sync: at the idle call when the view is pending, or at
 //! the next idle call when it is in sync.
@@ -33,6 +39,8 @@ pub const State = struct {
     /// The values of `%d` that the timer sends, in order.
     events: [2]u8 = undefined,
     n_events: u8 = 0,
+    /// A `<<WidgetViewSync>>` binding runs.
+    sending: bool = false,
     /// The scripts of `sync -command`, in order.
     cmds: std.ArrayListUnmanaged([]u8) = .empty,
 };
@@ -61,7 +69,18 @@ fn queueEvent(w: *Widget, v: u8) void {
 
 fn scheduleIdle(w: *Widget) void {
     const s = state(w);
-    if (s.idle == null) s.idle = w.app.loop.addNativeIdle(runIdle, w) catch null;
+    if (s.idle != null) return;
+    const loop = &w.app.loop;
+    // The first turn can be an `update` in the binding itself: with a call
+    // in it, the binding runs in itself again and again.
+    s.idle = (if (s.sending) loop.addNativeLater(1000, 2, runIdle, w) else loop.addNativeIdle(runIdle, w)) catch null;
+}
+
+fn sendEvent(w: *Widget, in_sync: bool) void {
+    const was = state(w).sending;
+    state(w).sending = true;
+    w.app.virtualEventData(w, "WidgetViewSync", if (in_sync) "1" else "0");
+    if (w.alive()) state(w).sending = was;
 }
 
 fn sendEvents(ctx: ?*anyopaque) void {
@@ -73,7 +92,7 @@ fn sendEvents(ctx: ?*anyopaque) void {
     s.n_events = 0;
     for (evs[0..n]) |v| {
         if (!w.alive()) return;
-        w.app.virtualEventData(w, "WidgetViewSync", if (v == 1) "1" else "0");
+        sendEvent(w, v == 1);
     }
 }
 
@@ -82,7 +101,7 @@ fn finish(w: *Widget, now: bool) void {
     const s = state(w);
     if (!s.pending) return;
     s.pending = false;
-    if (now) queueEvent(w, 1) else w.app.virtualEventData(w, "WidgetViewSync", "1");
+    if (now) queueEvent(w, 1) else sendEvent(w, true);
 }
 
 fn runCmds(w: *Widget) void {
@@ -109,13 +128,14 @@ fn runIdle(ctx: ?*anyopaque) void {
     state(w).idle = null;
     // The rest of the lines measure from a timer of 1 ms of the event
     // loop, as the AsyncUpdateLineMetrics of Tk does: an `update` after a
-    // large insert returns after one round (ztk#2321).
+    // large insert returns after one round (ztk#2321), and each later
+    // `update` does one round.
     if (!textview.measureSome(w, idle_lines)) {
         const s = state(w);
         // The measure can ask for an idle measure again (a new width):
         // the timer takes its place.
         if (s.idle) |id| _ = w.app.loop.cancel(id);
-        s.idle = w.app.loop.addNativeAfterWait(1000, runIdle, w) catch null;
+        s.idle = w.app.loop.addNativeLater(1000, 1, runIdle, w) catch null;
         return;
     }
     if (!w.alive()) return;

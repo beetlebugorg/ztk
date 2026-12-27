@@ -68,7 +68,7 @@ pack .a .b .c .d -anchor w -padx 16 -pady 4
 puts [font actual {{noto sans} 12} -family]
 ```
 
-ztk reads a font with TrueType outlines and no variations. A font with CFF outlines (as in many `.otf` files) or a variable font is left out, and its family selects Inter. `ztk --headless` uses only the fonts of ztk, so a headless run gives the same pictures on each machine.
+ztk reads a font with TrueType outlines or CFF outlines (as in many `.otf` files, and in the CJK fonts of most systems) and no variations. A variable font is left out, and its family selects Inter. `ztk --headless` uses only the fonts of ztk, so a headless run gives the same pictures on each machine.
 
 An emoji shows in color when the system has the font Noto Color Emoji. `ZTK_EMOJI_FONT=/path/to/font.ttf` names another color emoji font.
 
@@ -109,7 +109,7 @@ On Wayland the text of an input method, such as Pinyin or Japanese, goes into an
 
 ## The keyboard focus
 
-Tab and Shift-Tab move the focus between the widgets that take it. The widget with the focus shows a blue focus ring.
+Tab and Shift-Tab move the focus between the widgets that take it. The widget with the focus shows a blue focus ring. A click moves the focus and shows no ring, but an entry shows its focus on its border for both.
 
 <!-- figure: linux-gallery-focus | The gallery on Linux with the focus ring around the entry | The focus in the entry: `ztk examples/platform-gallery.tcl focus=entry`. -->
 

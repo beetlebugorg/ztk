@@ -371,3 +371,323 @@ test "notebook: with Tcl 9.1 a -textangle of the style of the tabs turns their l
     _ = try h.eval("ttk::style configure M.TNotebook.Tab -textangle {}; update");
     try t.expectEqual(flat, try h.app.it.int(try h.app.it.eval("winfo height .nb")));
 }
+
+test "notebook: a disabled tab is not the current tab (#2503)" {
+    // The steps of wish: the next normal tab, then the one before, else none.
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        _ = try h.eval("proc nb args {destroy .n; ttk::notebook .n; pack .n; foreach i {a b c d} {.n add [frame .n.$i -width 50 -height 50] -text $i}; update; foreach s $args {eval .n $s}; .n select}");
+        try expectEvals(&h, &.{
+            .{ "nb {select 1} {tab 1 -state disabled}", ".n.c" },
+            .{ "list [winfo ismapped .n.b] [winfo ismapped .n.c]", "0 1" },
+            .{ "nb {select 3} {tab 3 -state disabled}", ".n.c" },
+            .{ "nb {select 1} {tab 1 -state hidden}", ".n.c" },
+            .{ "nb {select 1} {tab 2 -state disabled} {forget 1}", ".n.d" },
+            .{ "nb {select 1} {tab 2 -state disabled} {hide 1}", ".n.d" },
+            .{ "nb {select 3} {tab 2 -state disabled} {forget 3}", ".n.b" },
+            .{ "nb {tab 1 -state disabled} {tab 2 -state disabled} {tab 3 -state disabled} {tab 0 -state disabled}", "" },
+            .{ "winfo ismapped .n.a", "0" },
+            // A tab that is normal again is not selected.
+            .{ ".n tab 1 -state normal; .n select", "" },
+            .{ "nb {select 1} {tab 1 -state disabled} {tab 1 -state normal}", ".n.c" },
+            .{ "destroy .n; ttk::notebook .n; .n add [frame .n.a] -state disabled; .n select", "" },
+            .{ ".n add [frame .n.b]; .n select", ".n.b" },
+            // wish selects the first tab here, and its state is normal: a
+            // difference in docs/differences.md.
+            .{ "destroy .n; ttk::notebook .n; .n add [frame .n.a] -state hidden; list [.n select] [.n tab 0 -state]", "{} hidden" },
+            .{ "destroy .n; ttk::notebook .n; .n add [frame .n.b] -state disabled; .n add [frame .n.a] -state hidden; list [.n select] [.n tab 1 -state]", "{} hidden" },
+        });
+    }
+}
+
+test "notebook: pack takes a page, and add takes it back (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        _ = try h.eval("ttk::notebook .n; pack .n; foreach i {a b} {.n add [frame .n.$i -width 50 -height 50] -text $i}; update");
+        try expectEvals(&h, &.{
+            .{ "pack .n.a; list [.n tabs] [winfo manager .n.a] [.n select]", ".n.b pack .n.b" },
+            .{ "update; winfo ismapped .n.a", "1" },
+            // An error of grid keeps the page in the notebook.
+            .{ "list [catch {grid .n.b}] [.n tabs] [winfo manager .n.b] [.n select]", "1 .n.b notebook .n.b" },
+            .{ "pack forget .n.a; .n add .n.a; list [.n tabs] [winfo manager .n.a]", "{.n.b .n.a} notebook" },
+            .{ "grid .n.a; update; list [.n tabs] [winfo manager .n.a] [winfo ismapped .n.a]", ".n.b grid 1" },
+            .{ "update; destroy .n; ttk::notebook .z; .z add [frame .z.a]; pack .z.a; .z add .z.a; list [.z tabs] [winfo manager .z.a]", ".z.a notebook" },
+            .{ "frame .z.f; pack .z.f; .z forget 0; .z add .z.a; pack forget .z.f; grid .z.f; update; list [.z tabs] [grid slaves .z]", ".z.a .z.f" },
+            .{ "destroy .z.f .z; update; winfo children .", "" },
+        });
+        _ = try h.eval("ttk::notebook .n; .n add [frame .n.a]; .n add [frame .n.b]; pack .n.a");
+        try t.expectEqualStrings(if (nine)
+            "cannot use geometry manager \"grid\" inside \".n\": pack is already managing its content windows"
+        else
+            "cannot use geometry manager grid inside .n which already has slaves managed by pack", try h.evalError("grid .n.b"));
+    }
+}
+
+test "notebook: the indexes, the states, -compound, and -underline of wish 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::notebook .z; ttk::notebook .n; foreach i {a b} {.n add [frame .n.$i] -text word$i}; frame .z.a; frame .z.b; frame .n.c; frame .n.d");
+    try expectEvals(&h, &.{
+        .{ "lmap i {end end-1 end-2 0+1 2 2+0} {.n index $i}", "2 1 0 1 2 2" },
+        .{ ".n tab end-1 -text", "wordb" },
+        .{ ".n insert end-1 .n.a; .n tabs", ".n.a .n.b" },
+        .{ ".n insert 0 end; .n tabs", ".n.b .n.a" },
+        .{ ".n insert 2 .n.c; .n insert end-1 .n.d; .n tabs", ".n.b .n.a .n.d .n.c" },
+        .{ ".z index 0", "0" },
+        .{ ".z insert 0 .z.a; .z tabs", ".z.a" },
+        .{ ".n tab 0 -underline", "" },
+        .{ ".n tab 0 -underline end-1; .n tab 0 -underline", "end-1" },
+        .{ ".n tab 0 -underline {}; .n tab 0 -underline", "" },
+        .{ ".n tab 0 -underline 1; .n tab 0 -underline", "1" },
+        .{ ".n tab 0 -compound te; .n tab 0 -compound", "text" },
+        .{ ".n tab 0 -compound {}; .n tab 0 -compound", "" },
+        .{ ".n tab 0 -state d; .n tab 0 -state", "disabled" },
+        .{ "destroy .z; ttk::notebook .z; list [catch {.z tab end} m] $m $errorCode", "1 {Tab index \"end\" out of bounds} {TTK NOTEBOOK INDEX}" },
+    });
+    try expectCases(&h, &.{
+        .{ ".n select 4", "Tab index \"4\" out of bounds" },
+        .{ ".n forget 2+2", "Tab index \"2+2\" out of bounds" },
+        .{ ".n hide 5", "Managed window index \"5\" out of bounds" },
+        .{ ".n tab -1", "Managed window index \"-1\" out of bounds" },
+        .{ ".n index 5", "Managed window index \"5\" out of bounds" },
+        .{ ".n insert 4 .n.a", "Managed window index \"4\" out of bounds" },
+        .{ ".n insert 0 4", "Managed window index \"4\" out of bounds" },
+        .{ ".n insert 9 .nope", "bad window path name \".nope\"" },
+        .{ ".n tab 0 -state bad", "bad state \"bad\": must be disabled, hidden, or normal" },
+        .{ ".n tab 0 -state {}", "ambiguous state \"\": must be disabled, hidden, or normal" },
+        .{ ".n tab 0 -compound q", "bad compound \"q\": must be none, text, image, center, top, bottom, left, right, or \"\"" },
+        .{ ".n tab 0 -underline zz", "bad index \"zz\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"" },
+    });
+}
+
+test "notebook: -state and -compound of a tab take the words of wish 8.6 (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::notebook .n; .n add [frame .n.a] -text a");
+    try expectEvals(&h, &.{
+        .{ ".n tab 0 -compound te; .n tab 0 -compound", "te" },
+        .{ ".n tab 0 -state d; .n tab 0 -state", "disabled" },
+        .{ ".n tab 0 -underline", "-1" },
+    });
+    try expectCases(&h, &.{
+        .{ ".n tab 0 -compound q", "bad compound \"q\": must be none, text, image, center, top, bottom, left, or right" },
+        .{ ".n tab 0 -state {}", "ambiguous state \"\": must be normal, disabled, or hidden" },
+        .{ ".n tab 0 -underline end", "expected integer but got \"end\"" },
+    });
+}
+
+test "notebook: the wheel changes the tab at 9.1 and not at 8.6 (#2503)" {
+    const setup =
+        \\ttk::notebook .n; pack .n
+        \\foreach i {a b c d e f g} {.n add [frame .n.$i -width 90 -height 50] -text $i}
+        \\.n tab 2 -state disabled; update
+        \\proc w {from delta {ev MouseWheel}} {.n select $from; event generate .n <$ev> -delta $delta; update; string index [.n select] end}
+    ;
+    {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        _ = try h.eval(setup);
+        try expectEvals(&h, &.{ .{ "w 3 -120", "d" }, .{ "expr {{<MouseWheel>} in [bind TNotebook] || {<TouchpadScroll>} in [bind TNotebook]}", "0" } });
+    }
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(setup);
+    // The tabs that wish 9.1.0 selects. Tab c is disabled.
+    try expectEvals(&h, &.{
+        .{ "lmap x {-120 120 -30 30 -240 240} {w 3 $x Shift-MouseWheel}", "e b e b f b" },
+        .{ "event generate .n <Enter>; lmap x {30 -30 120 -120 -180 240 -240 0} {w 3 $x}", "b e b e f b f d" },
+        .{ "lmap x {120 -120 -240 -30} {w 0 $x}", "g b d b" },
+        // After 10 events, the axis with fewer events has no effect.
+        .{ "w 3 -120 Shift-MouseWheel", "d" },
+        .{ "event generate .n <Enter>; w 3 -120 Shift-MouseWheel", "e" },
+        .{ "lmap x {-12 -120} {w 3 $x Alt-Shift-MouseWheel}", "e g" },
+        .{ "lmap x {120 -120 30 240} {w 3 $x Alt-MouseWheel}", "a g a e" },
+        .{ ".n select 3; .n select", ".n.d" },
+        .{ "event generate .n.d <MouseWheel> -delta -120; update; .n select", ".n.d" },
+        .{ ".n state disabled; event generate .n <MouseWheel> -delta -120; update; .n select", ".n.d" },
+    });
+}
+
+test "notebook: the wheel axis with the most events changes the tab at 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::notebook .n; pack .n
+        \\foreach i {a b c d e f g} {.n add [frame .n.$i -width 90 -height 50] -text $i}
+        \\update
+        \\proc s keys {
+        \\    event generate .n <Enter>; set o {}
+        \\    foreach x [split $keys {}] {
+        \\        if {$x eq "E"} {event generate .n <Enter>; append o E; continue}
+        \\        .n select 3; event generate .n [dict get {P <MouseWheel> s <Shift-MouseWheel>} $x] -delta -120; update
+        \\        append o [expr {[.n index current] == 3 ? "." : "T"}]
+        \\    }
+        \\    return $o
+        \\}
+    );
+    // T is a change of the tab in wish 9.1.0.
+    try expectEvals(&h, &.{
+        .{ "s PPPPPPPPPPPPsssssssssssssssss", "TTTTTTTTTTTT...........TTTTTT" },
+        .{ "s PPPPPPPPPsssssssssssssPPP", "TTTTTTTTTT.......TTTTT..." },
+        .{ "s sssssssssssPPPPPPPPPPPPPPPP", "TTTTTTTTTTT..........TTTTTT" },
+        .{ "s PPPPPPPPPPPPPsEssss", "TTTTTTTTTTTTT.ETTTT" },
+        .{ "s PsPsPsPsPsPsPsPsPs", "TTTTTTTTTTTTTTTTTT" },
+        .{ "s PPsPPsPPsPPsPPsPPs", "TTTTTTTTTTT.TT.TT." },
+    });
+}
+
+test "notebook: a binding of the script for the wheel keeps the flex container still at 9.1 (#2503)" {
+    for ([_][]const u8{ "bind . <MouseWheel>", "bind .f.n <MouseWheel>", "bind all <MouseWheel>" }) |b| {
+        var h: Harness = undefined;
+        try h.initTcl9();
+        defer h.deinit();
+        _ = try h.eval(
+            \\ztk::style add {#f { display: flex; flex-direction: column; overflow-y: scroll; }}
+            \\frame .f; place .f -x 0 -y 0 -width 200 -height 200
+            \\ttk::notebook .f.n -height 150; .f.n add [frame .f.n.a] -text aaa
+            \\foreach i {1 2 3} {frame .f.c$i -height 150 -width 100}
+            \\update; set n 0
+            \\proc s args {flex scroll .f 0 0; update; ztk::inject . {*}$args; update; list [lindex [flex scroll .f] 1] $::n}
+        );
+        try expectEvals(&h, &.{.{ "s wheel 8 6 -120", "48 0" }});
+        var buf: [100]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "{s} {{incr n}}", .{b}));
+        try expectEvals(&h, &.{.{ "s wheel 8 6 -120", "0 1" }});
+        _ = try h.eval("bind . <TouchpadScroll> {incr n 10}");
+        // A <MouseWheel> binding of the widget itself gets the touchpad.
+        try expectEvals(&h, &.{.{ "s pan 8 6 0 20", if (std.mem.startsWith(u8, b, "bind .f")) "0 2" else "0 11" }});
+    }
+}
+
+test "notebook: a tab option can be a prefix (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval("ttk::notebook .n; .n add [frame .n.a] -te abc -pad 1");
+        try expectEvals(&h, &.{
+            .{ ".n tab 0 -te", "abc" },
+            .{ ".n tab 0 -p", "1" },
+            .{ ".n tab 0 -und 1; .n tab 0 -underline", "1" },
+            .{ "list [catch {.n tab 0 -st} m] $m $errorCode", "1 {unknown option \"-st\"} {TK LOOKUP OPTION -st}" },
+            .{ "list [catch {.n tab 0 {}} m] $m $errorCode", "1 {unknown option \"\"} {TK LOOKUP OPTION {}}" },
+            .{ "list [catch {.n tab 0 -underline zz}] $errorCode", if (nine) "1 NONE" else "1 {TCL VALUE INTEGER}" },
+        });
+    }
+}
+
+test "notebook: the small steps of a touchpad and a fine wheel add up to one tab at 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc bgerror m {lappend ::bg $m}; set ::bg {}
+        \\ttk::notebook .n; pack .n
+        \\foreach i {a b c d} {.n add [frame .n.$i -width 90 -height 50] -text $i}
+        \\update
+        \\proc s {n args} {set o {}; for {set i 0} {$i < $n} {incr i} {ztk::inject . {*}$args; update; append o [string index [.n select] end]}; return $o}
+    );
+    try expectEvals(&h, &.{
+        // A scroll down changes no tab, as in wish 9.1.0.
+        .{ "s 6 pan 8 6 0 4; s 6 pan 8 6 0 -40", "aaaaaa" },
+        // A scroll across: one tab for each 100 pixels. The pixels of a
+        // scroll toward the start are positive in %D, and wish 9.1.0
+        // selects the next tab for them.
+        .{ "after 400; s 6 pan 8 6 -40 0", "aabbcc" },
+        .{ "s 3 pan 8 6 40 0", "ccb" },
+        // Four steps of a quarter are one step.
+        .{ ".n select 0; s 4 wheel 8 6 -30", "aaab" },
+        .{ "s 2 wheel 8 6 -120", "cd" },
+        .{ "s 1 wheel 8 6 120", "c" },
+        // A binding of the widget gives the touchpad as <MouseWheel>, with
+        // a fraction in %D.
+        .{ "bind .n <MouseWheel> {lappend ::d %D}; .n select 0; s 3 pan 8 6 0 4", "aaa" },
+        .{ "lindex $::d 0", "-4.8" },
+        .{ "set ::bg", "" },
+    });
+}
+
+test "notebook: a page keeps its manager when pack, grid, or add fails (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::notebook .n; pack .n; .n add [frame .n.a] -text a; .n add [frame .n.b] -text b; grid [frame .n.g]");
+    try expectEvals(&h, &.{
+        .{ "list [catch {pack .n.a}] [.n tabs] [winfo manager .n.a]", "1 {.n.a .n.b} notebook" },
+        // The first window of grid is fine, and the page is the second one.
+        .{ "destroy .n.g; pack [frame .n.p]; list [catch {grid .n.b}] [catch {grid .n.a .n.b}] [.n tabs]", "1 1 {.n.a .n.b}" },
+        // Pack and grid both have content, so the notebook has no place.
+        .{ "destroy .n; ttk::notebook .m; pack [frame .m.p]; pack propagate .m 0; grid [frame .m.g]; pack [frame .q]; list [catch {.m add .q}] [winfo manager .q] [.m tabs]", "1 pack {}" },
+    });
+}
+
+test "notebook: the wheel follows the level of the app at the time of the event (#2503)" {
+    const setup =
+        \\ztk::style add {#f { display: flex; flex-direction: column; overflow-y: scroll; }}
+        \\frame .f; place .f -x 0 -y 0 -width 200 -height 200
+        \\ttk::notebook .f.n -height 150; .f.n add [frame .f.n.a] -text aaa; .f.n add [frame .f.n.b] -text bbb
+        \\foreach i {1 2 3} {frame .f.c$i -height 150 -width 100}
+        \\update
+        \\proc s args {flex scroll .f 0 0; .f.n select 0; update; ztk::inject . {*}$args; update; list [lindex [flex scroll .f] 1] [string index [.f.n select] end]}
+        \\proc g {ev args} {.f.n select 0; event generate .f.n <$ev> {*}$args; update; string index [.f.n select] end}
+    ;
+    // The program starts at 9.1, and the app sets 8.6, as on the web.
+    {
+        var h: Harness = undefined;
+        try h.initTcl9();
+        defer h.deinit();
+        try h.it.setTclVersion(.v8_6);
+        _ = try h.eval(setup);
+        try expectEvals(&h, &.{
+            .{ "s wheel 8 6 -120", "48 a" },
+            .{ "s pan 8 6 0 20", "20 a" },
+            .{ "list [g MouseWheel -delta -120] [g Shift-MouseWheel -delta -120]", "a a" },
+        });
+        // A script for 8.6 sees no binding of 9.1, and its own works.
+        _ = try h.eval("bind TNotebook <MouseWheel> {+incr n}; set n 0");
+        try expectEvals(&h, &.{
+            .{ "list [bind TNotebook <MouseWheel>] [expr {{<Shift-MouseWheel>} in [bind TNotebook]}]", "{incr n} 0" },
+            .{ "list [g Shift-MouseWheel -delta -120] $n", "a 1" },
+        });
+    }
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(setup);
+    try expectEvals(&h, &.{.{ "s wheel 8 6 -120", "0 b" }});
+}
+
+test "notebook: a wheel with no effect on the tabs scrolls the flex container (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval(
+            \\ztk::style add {#f { display: flex; flex-direction: column; overflow-y: scroll; }}
+            \\frame .f; place .f -x 0 -y 0 -width 200 -height 200
+            \\ttk::notebook .f.n -height 150; .f.n add [frame .f.n.a] -text aaa; .f.n add [frame .f.n.b] -text bbb
+            \\foreach i {1 2 3} {frame .f.c$i -height 150 -width 100}
+            \\update
+            \\proc s args {flex scroll .f 0 0; .f.n select 0; update; ztk::inject . {*}$args; update; list [lindex [flex scroll .f] 1] [string index [.f.n select] end]}
+        );
+        try expectEvals(&h, &.{
+            .{ "s wheel 8 6 -120", if (nine) "0 b" else "48 a" },
+            .{ "s pan 8 6 0 20", "20 a" },
+            .{ ".f.n state disabled; s wheel 8 6 -120", "48 a" },
+            .{ ".f.n state !disabled; .f.n hide 1; s wheel 8 6 -120", "48 a" },
+        });
+    }
+}

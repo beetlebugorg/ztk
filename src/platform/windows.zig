@@ -186,6 +186,10 @@ const WinRec = struct {
     /// True between `WM_ENTERSIZEMOVE` and `WM_EXITSIZEMOVE`: the modal
     /// loop of a drag of the edge or the title bar runs.
     sizing: bool = false,
+    /// True once the script gave the window a place (`wm geometry +X+Y`)
+    /// or the person moved or sized it. Until then a new size keeps the
+    /// window in the work area of its monitor (`fitInWork`, ztk#2597).
+    placed: bool = false,
     /// True while a change of its menu builds the bar of the window again
     /// (`attachBar`): a `WM_SIZE` then comes from a wrap of the bar.
     bar_rebuild: bool = false,
@@ -329,6 +333,7 @@ pub const Win32 = struct {
         .requestFrame = vRequestFrame,
         .windowOrigin = vWindowOrigin,
         .screenSize = vScreenSize,
+        .popupArea = vPopupArea,
         .moveWindow = vMoveWindow,
         .placeCorner = vPlaceCorner,
         .spellCheck = vSpellCheck,
@@ -475,6 +480,55 @@ pub const Win32 = struct {
         return .{ .x = x, .y = y };
     }
 
+    /// The frame `r` of a window moved into the work area `work`, and made
+    /// no larger than it. A frame that lies in the work area stays.
+    pub fn fitWork(r: w32.RECT, work: w32.RECT) w32.RECT {
+        const w = @min(r.right - r.left, work.right - work.left);
+        const h = @min(r.bottom - r.top, work.bottom - work.top);
+        const x = @max(@min(r.left, work.right - w), work.left);
+        const y = @max(@min(r.top, work.bottom - h), work.top);
+        return .{ .left = x, .top = y, .right = x + w, .bottom = y + h };
+    }
+
+    /// Keeps a window that nobody placed in the work area of its monitor.
+    /// Windows places a new window for the size that it has then, and a
+    /// larger size later can reach under the taskbar or past the screen
+    /// (ztk#2597). A popup keeps the place at its anchor, and a fullscreen or
+    /// maximized window keeps its own.
+    fn fitInWork(rec: *WinRec) void {
+        if (rec.placed or rec.popup != null or rec.fullscreen != null or winstate.zoomed(rec.hwnd, rec.zoom_wanted)) return;
+        var r: w32.RECT = .{};
+        if (w32.GetWindowRect(rec.hwnd, &r) == 0) return;
+        var mi: w32.MONITORINFO = .{};
+        if (w32.GetMonitorInfoW(w32.MonitorFromWindow(rec.hwnd, w32.MONITOR_DEFAULTTONEAREST), &mi) == 0) return;
+        const f = fitWork(r, mi.rcWork);
+        if (f.left == r.left and f.top == r.top and f.right == r.right and f.bottom == r.bottom) return;
+        _ = w32.SetWindowPos(rec.hwnd, null, f.left, f.top, f.right - f.left, f.bottom - f.top, w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
+    }
+
+    /// The work area of the monitor at a point of the client area of a
+    /// window, where `createPopup` places a popup.
+    fn vPopupArea(ptr: *anyopaque, w: *Window, at: geom.Point) ?geom.Rect {
+        const b: *Win32 = @ptrCast(@alignCast(ptr));
+        const rec = b.recOf(w) orelse return null;
+        const scale = w.scale;
+        var org: w32.POINT = .{};
+        if (w32.ClientToScreen(rec.hwnd, &org) == 0) return null;
+        const pt: w32.POINT = .{
+            .x = org.x + @as(c_int, @intFromFloat(@round(@as(f32, @floatFromInt(at.x)) * scale))),
+            .y = org.y + @as(c_int, @intFromFloat(@round(@as(f32, @floatFromInt(at.y)) * scale))),
+        };
+        var mi: w32.MONITORINFO = .{};
+        if (w32.GetMonitorInfoW(w32.MonitorFromPoint(pt, w32.MONITOR_DEFAULTTONEAREST), &mi) == 0) return null;
+        const px = struct {
+            fn f(v: c_int, sc: f32) i32 {
+                return @intFromFloat(@floor(@as(f32, @floatFromInt(v)) / sc));
+            }
+        }.f;
+        const r = mi.rcWork;
+        return .{ .x = px(r.left - org.x, scale), .y = px(r.top - org.y, scale), .w = px(r.right - r.left, scale), .h = px(r.bottom - r.top, scale) };
+    }
+
     /// Makes the popup window of a popover: owned by the window of its
     /// parent, with no activation and no button on the taskbar, the round
     /// corners and the shadow of the system, and the backdrop of its
@@ -581,6 +635,7 @@ pub const Win32 = struct {
         _ = w32.SetWindowLongPtrW(hwnd, w32.GWLP_USERDATA, @bitCast(@intFromPtr(rec)));
         const outer = outerSize(hwnd, opts.size, scale, false);
         _ = w32.SetWindowPos(hwnd, null, 0, 0, outer[0], outer[1], w32.SWP_NOMOVE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
+        fitInWork(rec);
         if (b.opts.visible) _ = w32.ShowWindow(hwnd, b.showMode(hwnd));
         return w;
     }
@@ -681,6 +736,7 @@ pub const Win32 = struct {
         }
         // The window procedure gives the `resize` event from WM_SIZE.
         _ = w32.SetWindowPos(rec.hwnd, null, 0, 0, outer[0], outer[1], w32.SWP_NOMOVE | w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
+        fitInWork(rec);
     }
 
     fn vSetMinSize(_: *anyopaque, _: *Window, _: geom.Size) void {}
@@ -736,6 +792,7 @@ pub const Win32 = struct {
     /// `wm geometry +X+Y`. The size stays.
     fn vMoveWindow(ptr: *anyopaque, w: *Window, frame: geom.Point) void {
         const rec = self(ptr).recOf(w) orelse return;
+        rec.placed = true;
         const x: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(frame.x)) * w.scale));
         const y: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(frame.y)) * w.scale));
         if (winstate.restoredRect(rec.hwnd)) |r| {
@@ -1869,6 +1926,8 @@ pub const Win32 = struct {
             },
             w32.WM_EXITSIZEMOVE => {
                 rec.sizing = false;
+                // The person moved or sized the window: it stays where they put it.
+                rec.placed = true;
                 _ = w32.KillTimer(rec.hwnd, live_timer);
                 return 0;
             },
@@ -2171,7 +2230,7 @@ pub const Win32 = struct {
         cpu.render(scene, &s.atlas, img);
         var ranges_buf: [max_ranges]renderer.RowRange = undefined;
         const ranges: []const renderer.RowRange = if (fresh)
-            &[_]renderer.RowRange{.{ .first = 0, .last = scene.height - 1 }}
+            &[_]renderer.RowRange{.{ .first = 0, .last = scene.height }}
         else
             renderer.changedRows(s.prev.?, img.*, &ranges_buf);
         if (ranges.len == 0) return;
@@ -2179,7 +2238,8 @@ pub const Win32 = struct {
         defer _ = w32.ReleaseDC(s.hwnd, dc);
         const stride: usize = @as(usize, scene.width) * 4;
         for (ranges) |r| {
-            const rows = r.last - r.first + 1;
+            // `last` is the row after the range (ztk#2599).
+            const rows = r.last - r.first;
             const src = img.pixels[r.first * stride ..][0 .. rows * stride];
             const dst = s.rows[0..src.len];
             // SetDIBitsToDevice reads BGRA.

@@ -1,0 +1,1 @@
+- **The `ztk::animate` animations of a widget end with it**. After a `destroy` during an animation, the next frame read the memory of the widget, which was free.

@@ -1,0 +1,2 @@
+- **A screen reader hears a window on X11.** The AT-SPI bridge ran only on Wayland. An X11 window gives Orca the same tree, the focus, the active window, and the texts of `ztk::announce`, also when Orca starts after the program.
+- **The press of a screen reader on the menu bar does what a click does.** A second press on the open entry closes its menu, and an entry with no menu runs its command.

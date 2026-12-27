@@ -69,6 +69,7 @@ pub const class: widget.Class = .{
     .command = "scrollbar",
     .tk_class = "Scrollbar",
     .role = "scroll bar",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -110,6 +111,20 @@ const show_us: i64 = 900_000;
 
 fn data(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
+}
+
+/// The place of the view in percent, and the widget that the first word
+/// of `-command` names.
+fn access(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    const sb = data(w);
+    const room = 1 - (sb.last - sb.first);
+    d.now = @round(100 * if (room > 0) std.math.clamp(sb.first / room, 0, 1) else 0);
+    d.min = 0;
+    d.max = 100;
+    d.vertical = @import("../a11y.zig").isVertical(w);
+    var words = std.mem.tokenizeAny(u8, options.get(w, "-command").text, " \t\n{}");
+    const first = words.next() orelse return;
+    if (w.app.find(first)) |x| d.controls = x.path;
 }
 
 fn init(w: *Widget) anyerror!void {
@@ -752,17 +767,17 @@ pub fn register(app: *App) !void {
         \\bind Scrollbar <Button-2> {::ztk::priv::scrollbar jump %W %x %y %X %Y}
         \\bind Scrollbar <MouseWheel> {::ztk::priv::scrollbar wheel %W %D v}
         \\bind Scrollbar <Shift-MouseWheel> {::ztk::priv::scrollbar wheel %W %D h}
-        \\bind Scrollbar <Key-Up> {::ztk::priv::scrollbar units %W -1 v}
-        \\bind Scrollbar <Key-Down> {::ztk::priv::scrollbar units %W 1 v}
-        \\bind Scrollbar <Key-Left> {::ztk::priv::scrollbar units %W -1 h}
-        \\bind Scrollbar <Key-Right> {::ztk::priv::scrollbar units %W 1 h}
-        \\bind Scrollbar <Control-Key-Up> {::ztk::priv::scrollbar pages %W -1 v}
-        \\bind Scrollbar <Control-Key-Down> {::ztk::priv::scrollbar pages %W 1 v}
-        \\bind Scrollbar <Control-Key-Left> {::ztk::priv::scrollbar pages %W -1 h}
-        \\bind Scrollbar <Control-Key-Right> {::ztk::priv::scrollbar pages %W 1 h}
+        \\bind Scrollbar <<PrevLine>> {::ztk::priv::scrollbar units %W -1 v}
+        \\bind Scrollbar <<NextLine>> {::ztk::priv::scrollbar units %W 1 v}
+        \\bind Scrollbar <<PrevChar>> {::ztk::priv::scrollbar units %W -1 h}
+        \\bind Scrollbar <<NextChar>> {::ztk::priv::scrollbar units %W 1 h}
+        \\bind Scrollbar <<PrevPara>> {::ztk::priv::scrollbar pages %W -1 v}
+        \\bind Scrollbar <<NextPara>> {::ztk::priv::scrollbar pages %W 1 v}
+        \\bind Scrollbar <<PrevWord>> {::ztk::priv::scrollbar pages %W -1 h}
+        \\bind Scrollbar <<NextWord>> {::ztk::priv::scrollbar pages %W 1 h}
         \\bind Scrollbar <Key-Prior> {::ztk::priv::scrollbar pages %W -1 hv}
         \\bind Scrollbar <Key-Next> {::ztk::priv::scrollbar pages %W 1 hv}
-        \\bind Scrollbar <Key-Home> {::ztk::priv::scrollbar home %W}
-        \\bind Scrollbar <Key-End> {::ztk::priv::scrollbar end %W}
+        \\bind Scrollbar <<LineStart>> {::ztk::priv::scrollbar home %W}
+        \\bind Scrollbar <<LineEnd>> {::ztk::priv::scrollbar end %W}
     );
 }

@@ -29,7 +29,9 @@
 //! parts that a platform draws) with straight alpha. An image has a
 //! border of one texel that repeats its edge, so a filtered sample at
 //! the edge stays inside the image. A full image page starts again
-//! empty: each image goes in again at its next use.
+//! empty: each image goes in again at its next use. A paint that fills it
+//! a second time needs more than it has, and the page gets twice as high,
+//! up to 4096 rows (`ImagePage.grow`).
 //!
 //! `ext` holds the external images: an image with a texture of its own,
 //! too large for the image page, such as the frame of a web view
@@ -67,11 +69,11 @@ pub const AtlasGlyph = struct {
 
 /// A glyph image: its font, its glyph, its offset in quarter pixels in x
 /// and y, and its turn in 1/4096 of a full turn (0 for a level glyph).
-const Key = struct { font: *const Font, glyph: u16, sub: u2, sub_y: u2 = 0, turn: u16 = 0 };
+const Key = struct { owner: u32, font: *const Font, glyph: u16, sub: u2, sub_y: u2 = 0, turn: u16 = 0 };
 
 /// The image of an outline of a picture (`draw.Picture.addGlyph`): its
 /// id, its size in quarter pixels, and its offset in quarter pixels in x.
-const OutlineKey = struct { id: u64, size: u32, sub: u2 };
+const OutlineKey = struct { owner: u32, id: u64, size: u32, sub: u2 };
 
 /// Zeroes the rows of PIXELS (ROW bytes each) from `zeroed.*` up to
 /// TO, at most to the end of the page.
@@ -127,8 +129,8 @@ pub const Atlas = struct {
     /// (`beginPaint`): a second fill of the page in the paint is
     /// `error.AtlasFull`.
     glyph_restarted: bool = false,
-    /// The image page started again in this paint: it does not start
-    /// again, so the quads of the paint keep the places of their images
+    /// The image page started again in this paint: it grows and does not
+    /// start again, so the quads of the paint keep the places of their images
     /// (ztk#2381).
     image_restarted: bool = false,
     /// The tries of the current paint (`paintAgain`).
@@ -136,12 +138,23 @@ pub const Atlas = struct {
     /// Counts the glyphs that a frame left out because the page was full.
     /// The web build gives it to its tests (`ztk_glyphs_dropped`).
     dropped: u32 = 0,
+    /// Counts the images that a try of a paint left out because the
+    /// largest image page was full. The frame writes a line about them.
+    images_dropped: u32 = 0,
     images: ImagePage = .{},
+    /// The app that paints, in each key of the page: 0, or the number of a
+    /// guest (`guest.zig`). Two apps can give one key to two images.
+    owner: u32 = 0,
     ext: Externals = .{},
     /// The options of the rasterizer for the glyphs of the page.
     glyphs: fontrender.Glyphs = .{},
 
     const Shelf = struct { y: u32, h: u32, x: u32, used: u32 };
+
+    fn ownKey(a: *const Atlas, key: u64) u64 {
+        if (a.owner == 0) return key;
+        return std.hash.Wyhash.hash(a.owner, std.mem.asBytes(&key));
+    }
 
     pub fn init(gpa: std.mem.Allocator) Atlas {
         return .{ .gpa = gpa };
@@ -165,7 +178,7 @@ pub const Atlas = struct {
     /// keeps the place of an image that is gone.
     pub fn image(a: *Atlas, key: u64, width: u32, height: u32, rgba: []const u8) !?[4]f32 {
         const before = a.images.restarts;
-        const uv = try a.images.putPart(a.gpa, key, width, height, rgba, .{ 0, 0, width, height }, !a.image_restarted);
+        const uv = try a.images.putPart(a.gpa, a.ownKey(key), width, height, rgba, .{ 0, 0, width, height }, !a.image_restarted);
         if (a.images.restarts != before) {
             a.restarted = true;
             a.image_restarted = true;
@@ -179,7 +192,7 @@ pub const Atlas = struct {
     /// sample at the edge of a tile reads the next tile.
     pub fn imagePart(a: *Atlas, key: u64, width: u32, height: u32, rgba: []const u8, part: [4]u32) !?[4]f32 {
         const before = a.images.restarts;
-        const uv = try a.images.putPart(a.gpa, key, width, height, rgba, part, !a.image_restarted);
+        const uv = try a.images.putPart(a.gpa, a.ownKey(key), width, height, rgba, part, !a.image_restarted);
         if (a.images.restarts != before) {
             a.restarted = true;
             a.image_restarted = true;
@@ -190,10 +203,19 @@ pub const Atlas = struct {
     /// The place of the image `key` in the image page, or null when the
     /// page does not have it.
     pub fn imageAt(a: *const Atlas, key: u64) ?[4]f32 {
-        return a.images.map.get(key);
+        return a.images.map.get(a.ownKey(key));
     }
 
-    /// 1024 by 1024 texels of RGBA, 4 bytes each, or empty with no image.
+    /// Keeps `key` as an image with no texels, for an image that cannot be
+    /// decoded: `imageAt` then gives a width of 0, and the next frame does
+    /// not decode it again. It goes when the image page starts again.
+    pub fn noImage(a: *Atlas, key: u64) error{OutOfMemory}!void {
+        try a.images.map.put(a.gpa, a.ownKey(key), .{ 0, 0, 0, 0 });
+    }
+
+    /// Rows of 1024 texels of RGBA, 4 bytes each, or empty with no image.
+    /// The page has 1024 rows, and more when a paint needs them
+    /// (`ImagePage.grow`).
     pub fn imagePage(a: *const Atlas) []const u8 {
         return a.images.pixels;
     }
@@ -205,10 +227,32 @@ pub const Atlas = struct {
         return glyphBitmapWith(gpa, font, glyph, sub_x, .{});
     }
 
+    /// The outline of a glyph. A glyph that the face cannot give, such as
+    /// one with bad data, has no contours: the atlas keeps it as an empty
+    /// image, and the other glyphs of the frame draw (ztk#2485). A CFF
+    /// charstring can also give contour ends past the points, and that
+    /// reads as no contours too.
+    fn glyphOutline(gpa: std.mem.Allocator, font: *const Font, glyph: u16) error{OutOfMemory}!ttf.Outline {
+        const none: ttf.Outline = .{ .points = &.{}, .contour_ends = &.{} };
+        const o = font.face.outlineAt(gpa, glyph, font.axisCoords()) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return none,
+        };
+        var start: usize = 0;
+        for (o.contour_ends) |end| {
+            if (end < start or end >= o.points.len) {
+                o.deinit(gpa);
+                return none;
+            }
+            start = @as(usize, end) + 1;
+        }
+        return o;
+    }
+
     /// `glyphBitmap` with the options `g` of the rasterizer.
     pub fn glyphBitmapWith(gpa: std.mem.Allocator, font: *Font, glyph: u16, sub_x: f32, g: fontrender.Glyphs) !raster.Bitmap {
         const bm = if (font.system) |s| try s.raster(gpa, font.sys_face, glyph, font.size * font.scale, sub_x) else bm: {
-            const o = try font.face.outlineAt(gpa, glyph, font.axisCoords());
+            const o = try glyphOutline(gpa, font, glyph);
             defer o.deinit(gpa);
             const us = font.unitScale();
             const shear: f32 = if (font.slant) font_mod.slant_shear else 0;
@@ -236,11 +280,11 @@ pub const Atlas = struct {
     /// hint each axis of each glyph on its own, and put the origin on a
     /// whole pixel, except for a slanted glyph, which has no vertical
     /// edges. The caller frees the points.
-    fn devicePoints(gpa: std.mem.Allocator, o: @import("ttf.zig").Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool, blues: ?*const hint.Blues, scale: f32) ![]@import("ttf.zig").Point {
+    fn devicePoints(gpa: std.mem.Allocator, o: ttf.Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool, blues: ?*const hint.Blues, scale: f32) ![]ttf.Point {
         var xf = xf0;
         const both = (style == .medium or style == .full) and !slant;
         if (both) xf.e = @round(xf.e);
-        const pts = try gpa.alloc(@import("ttf.zig").Point, o.points.len);
+        const pts = try gpa.alloc(ttf.Point, o.points.len);
         errdefer gpa.free(pts);
         for (o.points, pts) |p, *q| q.* = .{ .x = xf.a * p.x + xf.c * p.y + xf.e, .y = xf.b * p.x + xf.d * p.y + xf.f, .on_curve = p.on_curve };
         if (style == .slight) {
@@ -261,7 +305,7 @@ pub const Atlas = struct {
 
     /// The image of a glyph. `sub` is the quarter-pixel x offset, 0..3.
     pub fn get(a: *Atlas, font: *Font, glyph: u16, sub: u2) !AtlasGlyph {
-        const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub };
+        const key: Key = .{ .owner = a.owner, .font = font.base orelse font, .glyph = glyph, .sub = sub };
         if (a.map.get(key)) |g| return a.touch(g);
         const sub_x = @as(f32, @floatFromInt(sub)) * 0.25;
         const bm = try glyphBitmapWith(a.gpa, font, glyph, sub_x, a.glyphs);
@@ -278,10 +322,10 @@ pub const Atlas = struct {
     /// goes along the direction (cos, -sin) of the turn. A font of the
     /// system has no outline to turn: error.NoOutline.
     pub fn getTurned(a: *Atlas, font: *Font, glyph: u16, sub_x: u2, sub_y: u2, turn: u16) !AtlasGlyph {
-        const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub_x, .sub_y = sub_y, .turn = turn % turn_steps };
+        const key: Key = .{ .owner = a.owner, .font = font.base orelse font, .glyph = glyph, .sub = sub_x, .sub_y = sub_y, .turn = turn % turn_steps };
         if (a.map.get(key)) |g| return a.touch(g);
         if (font.system != null) return error.NoOutline;
-        const o = try font.face.outlineAt(a.gpa, glyph, font.axisCoords());
+        const o = try glyphOutline(a.gpa, font, glyph);
         defer o.deinit(a.gpa);
         const r = @as(f32, @floatFromInt(key.turn)) * (2 * std.math.pi / @as(f32, turn_steps));
         const s = font.unitScale();
@@ -312,7 +356,7 @@ pub const Atlas = struct {
     /// contour) at `size4` quarter pixels, moved right by `sub` quarter
     /// pixels. `id` names the outline for each size.
     pub fn getOutline(a: *Atlas, id: u64, size4: u32, sub: u2, pts: []const f32, ends: []const u16) !AtlasGlyph {
-        const key: OutlineKey = .{ .id = id, .size = size4, .sub = sub };
+        const key: OutlineKey = .{ .owner = a.owner, .id = id, .size = size4, .sub = sub };
         if (a.outlines.get(key)) |g| return a.touch(g);
         const n = pts.len / 2;
         const points = try a.gpa.alloc(ttf.Point, n);
@@ -345,6 +389,8 @@ pub const Atlas = struct {
     fn place(a: *Atlas, bm: raster.Bitmap) !AtlasGlyph {
         var entry: AtlasGlyph = .{ .uv = .{ 0, 0, 0, 0 }, .left = @floatFromInt(bm.left), .top = @floatFromInt(bm.top), .w = 0, .h = 0 };
         if (bm.width > 0 and bm.height > 0) {
+            // Also with a new page, an image larger than it has no place.
+            if (bm.width + 2 > page_size or bm.height + 2 > page_size) return error.AtlasFull;
             if (a.pixels.len == 0) {
                 a.pixels = try a.gpa.alloc(u8, page_size * page_size);
                 a.zeroed = 0;
@@ -354,7 +400,6 @@ pub const Atlas = struct {
                 a.shelf_h = 0;
                 a.cursor_x = 1;
             }
-            if (bm.width + 2 > page_size) return error.AtlasFull;
             if (a.shelf_y + bm.height + 1 > page_size) {
                 if (try a.reuse(bm)) |e| return e;
                 // Glyphs of sizes and scales that are no longer in use
@@ -554,6 +599,7 @@ pub const Atlas = struct {
         a.restarted = false;
         a.glyph_restarted = false;
         a.image_restarted = false;
+        a.images_dropped = 0;
         a.tries = 0;
     }
 
@@ -566,7 +612,9 @@ pub const Atlas = struct {
         a.restarted = false;
         a.touch_all = true;
         a.tries += 1;
-        return a.tries < max_tries;
+        if (a.tries >= max_tries) return false;
+        a.images_dropped = 0;
+        return true;
     }
 
     /// Counts the restarts of both pages (`restarts`).
@@ -583,6 +631,11 @@ pub const Atlas = struct {
 /// The RGBA page of the atlas, with a shelf packer as the coverage page.
 pub const ImagePage = struct {
     pub const page_size = Atlas.page_size;
+    /// The most rows of the page: a side of 4096 is in the limits of each
+    /// GPU that ztk draws on.
+    pub const max_rows = 4 * page_size;
+    const row_bytes = page_size * 4;
+    /// The rows of `page_size` texels, `rowCount` of them.
     pixels: []u8 = &.{},
     /// The rows of `pixels` from the top that are zero or hold images.
     /// A page is zeroed a row at a time as its shelves grow, so the
@@ -594,6 +647,8 @@ pub const ImagePage = struct {
     cursor_x: u32 = 0,
     generation: u32 = 0,
     restarts: u32 = 0,
+    /// Counts the images that found no place in the largest page.
+    refused: u32 = 0,
     pending: std.ArrayListUnmanaged([4]u32) = .empty,
 
     fn deinit(p: *ImagePage, gpa: std.mem.Allocator) void {
@@ -608,6 +663,21 @@ pub const ImagePage = struct {
         p.zeroed = 0;
     }
 
+    /// The rows of the page: 1024, 2048, or 4096, and 0 with no page.
+    pub fn rowCount(p: *const ImagePage) u32 {
+        return @intCast(p.pixels.len / row_bytes);
+    }
+
+    /// Makes the page twice as high until it has `rows` rows. Each image
+    /// keeps its place. False past `max_rows`, or with no memory.
+    fn grow(p: *ImagePage, gpa: std.mem.Allocator, rows: u32) bool {
+        var n = p.rowCount();
+        while (n < rows) n *= 2;
+        if (n > max_rows) return false;
+        p.pixels = gpa.realloc(p.pixels, @as(usize, n) * row_bytes) catch return false;
+        return true;
+    }
+
     /// Starts the page again with no image.
     fn empty(p: *ImagePage) void {
         p.restarts +%= 1;
@@ -617,8 +687,11 @@ pub const ImagePage = struct {
         p.cursor_x = 0;
     }
 
-    /// With `may_restart` false, a part that the page cannot hold gives
-    /// null: the page keeps the images that the paint placed.
+    /// A full page starts again, which drops the images of old frames.
+    /// With `may_restart` false it did so in this paint, and the page
+    /// grows: the paint needs more than the page has (ztk#2573). Null for
+    /// a part that the largest page cannot hold: the page keeps the
+    /// images that the paint placed.
     fn putPart(p: *ImagePage, gpa: std.mem.Allocator, key: u64, width: u32, height: u32, rgba: []const u8, part: [4]u32, may_restart: bool) !?[4]f32 {
         if (p.map.get(key)) |uv| return uv;
         // The part with its border of one texel on each side, from the
@@ -633,10 +706,15 @@ pub const ImagePage = struct {
             p.shelf_h = 0;
             p.cursor_x = 0;
         }
-        if (p.shelf_y + h > page_size) {
-            if (!may_restart) return null;
-            p.empty();
-            return p.putPart(gpa, key, width, height, rgba, part, false);
+        if (p.shelf_y + h > p.rowCount()) {
+            if (may_restart) {
+                p.empty();
+                return p.putPart(gpa, key, width, height, rgba, part, false);
+            }
+            if (!p.grow(gpa, p.shelf_y + h)) {
+                p.refused +%= 1;
+                return null;
+            }
         }
         const x0 = p.cursor_x;
         const y0 = p.shelf_y;
@@ -686,7 +764,7 @@ pub const ImagePage = struct {
     /// One patch with each used row, for a surface that missed a take.
     fn takeAll(p: *ImagePage, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(AtlasPatch)) !void {
         p.pending.clearRetainingCapacity();
-        const rows = @min(p.shelf_y + p.shelf_h, page_size);
+        const rows = @min(p.shelf_y + p.shelf_h, p.rowCount());
         if (p.pixels.len == 0 or rows == 0) return;
         const patch = try p.copy(gpa, .{ 0, 0, page_size, rows });
         out.append(gpa, patch) catch |e| {
@@ -697,7 +775,10 @@ pub const ImagePage = struct {
 
     fn apply(p: *ImagePage, gpa: std.mem.Allocator, patch: AtlasPatch) !void {
         try p.ensure(gpa);
-        zeroRows(p.pixels, &p.zeroed, patch.y + patch.h, page_size * 4);
+        // The page of the UI side grew.
+        const end = @as(u32, patch.y) + patch.h;
+        if (end > p.rowCount() and !p.grow(gpa, end)) return error.OutOfMemory;
+        zeroRows(p.pixels, &p.zeroed, end, page_size * 4);
         const row = @as(usize, patch.w) * 4;
         var y: u32 = 0;
         while (y < patch.h) : (y += 1) {
@@ -744,11 +825,85 @@ test "atlas: an image goes in the image page with a border of its edge" {
     try std.testing.expect((try a.image(8, Atlas.page_size, 1, &.{})) == null);
 }
 
+test "atlas: the image page grows when one paint fills it two times, and its copy grows with it (#2573)" {
+    const gpa = std.testing.allocator;
+    var a = Atlas.init(gpa);
+    defer a.deinit();
+    var copy = Atlas.init(gpa);
+    defer copy.deinit();
+    var px: [250 * 250 * 4]u8 = undefined;
+    // 4 images in a row of the page, and 4 rows in 1024.
+    const put = struct {
+        fn f(at: *Atlas, buf: *[250 * 250 * 4]u8, key: u64) !?[4]f32 {
+            @memset(buf, @intCast(key & 255));
+            return at.image(key, 250, 250, buf);
+        }
+    }.f;
+    // Paints that each hold few images: the page starts again and keeps its size.
+    for (0..6) |p| {
+        a.beginPaint();
+        for (0..10) |k| _ = (try put(&a, &px, p * 10 + k)).?;
+        try std.testing.expectEqual(@as(u32, 1024), a.images.rowCount());
+    }
+    // One paint with 40 images: each has its place.
+    a.beginPaint();
+    var uv: [40][4]f32 = undefined;
+    for (&uv, 100..) |*u, k| u.* = (try put(&a, &px, k)).?;
+    try std.testing.expectEqual(@as(u32, 4096), a.images.rowCount());
+    try std.testing.expect(a.image_restarted);
+    a.beginPaint();
+    for (&uv, 100..) |*u, k| u.* = (try put(&a, &px, k)).?;
+    try std.testing.expect(!a.image_restarted);
+    var patches: std.ArrayListUnmanaged(AtlasPatch) = .empty;
+    defer {
+        for (patches.items) |p| gpa.free(p.bytes);
+        patches.deinit(gpa);
+    }
+    try a.takePatches(gpa, &patches);
+    for (patches.items) |p| try copy.applyPatch(p);
+    for (&uv, 100..) |u, k| for ([_]*Atlas{ &a, &copy }) |at| {
+        const o = (@as(usize, @intFromFloat(u[1])) * Atlas.page_size + @as(usize, @intFromFloat(u[0]))) * 4;
+        try std.testing.expectEqual(@as(u8, @intCast(k & 255)), at.imagePage()[o]);
+    };
+    // The largest page is full: no place, and the page keeps its images.
+    a.beginPaint();
+    var n: usize = 0;
+    while (n < 200) : (n += 1) if (try put(&a, &px, 1000 + n) == null) break;
+    try std.testing.expect(n >= 64 and n < 200);
+    try std.testing.expectEqual(@as(u32, ImagePage.max_rows), a.images.rowCount());
+    try std.testing.expect(a.imageAt(1000 + n - 1) != null);
+}
+
 /// Puts a square glyph of `n` texels under key `glyph` of a font that the
 /// test does not read.
 fn putSquare(a: *Atlas, glyph: u16, n: u32, bytes: []u8) !AtlasGlyph {
     const font: *const Font = @ptrFromInt(0x1000);
-    return a.put(.{ .font = font, .glyph = glyph, .sub = 0 }, .{ .width = n, .height = n, .left = 0, .top = 0, .pixels = bytes[0 .. n * n] });
+    return a.put(.{ .font = font, .glyph = glyph, .sub = 0, .owner = 0 }, .{ .width = n, .height = n, .left = 0, .top = 0, .pixels = bytes[0 .. n * n] });
+}
+
+test "atlas: a glyph taller or wider than the page has no place, also after a restart" {
+    const gpa = std.testing.allocator;
+    var a = Atlas.init(gpa);
+    defer a.deinit();
+    const side = Atlas.page_size - 1;
+    const bytes = try gpa.alloc(u8, side * side);
+    defer gpa.free(bytes);
+    @memset(bytes, 0xff);
+    // Two shelves: the page is in use, and a full page starts again.
+    for (0..15) |g| _ = try putSquare(&a, @intCast(g), 100, bytes);
+    const font: *const Font = @ptrFromInt(0x1000);
+    const restarts = a.restarts;
+    for ([_][2]u32{ .{ 8, side }, .{ 8, side + 40 }, .{ side, 8 } }) |d| {
+        a.beginPaint();
+        const bm: raster.Bitmap = .{ .width = d[0], .height = d[1], .left = 0, .top = 0, .pixels = bytes[0 .. d[0] * d[1]] };
+        try std.testing.expectError(error.AtlasFull, a.put(.{ .font = font, .glyph = 99, .sub = 0, .owner = 0 }, bm));
+    }
+    // The page keeps its glyphs.
+    try std.testing.expectEqual(restarts, a.restarts);
+    try std.testing.expectEqual(@as(u32, 15), a.map.count());
+    // The largest image that fits.
+    const n = try putSquare(&a, 100, side - 1, bytes);
+    try std.testing.expectEqual(@as(f32, side - 1), n.uv[3]);
 }
 
 test "atlas: a restart of the image page lets the glyph page start again in the paint" {
@@ -825,7 +980,7 @@ test "atlas: each new glyph and outline counts as one rasterization" {
 }
 
 fn squareKey(glyph: u16) Key {
-    return .{ .font = @ptrFromInt(0x1000), .glyph = glyph, .sub = 0 };
+    return .{ .font = @ptrFromInt(0x1000), .glyph = glyph, .sub = 0, .owner = 0 };
 }
 
 test "atlas: a full page drops the shelf used longest ago and keeps the glyphs of the paint (ztk#2385)" {

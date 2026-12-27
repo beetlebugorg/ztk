@@ -38,6 +38,16 @@ pub const Timing = union(enum) {
         };
     }
 
+    /// True when the progress can go past 1 before its end.
+    pub fn passesEnd(tm: Timing) bool {
+        return switch (tm) {
+            .linear, .steps => false,
+            .cubic => |c| c[1] > 1 or c[3] > 1,
+            // Over-damped and critically damped springs stay below 1.
+            .spring => |p| p[1] * p[1] < 4 * p[0] * p[2],
+        };
+    }
+
     pub fn eql(a: Timing, b: Timing) bool {
         return std.meta.eql(a, b);
     }
@@ -174,6 +184,10 @@ test "easing: a spring" {
     try near(0, springAt(p, 0), 1e-6);
     try near(1 - 0.6065 * (0.6479 + 0.5774 * 0.7617), springAt(p, 0.1), 0.001);
     // An under-damped spring goes past 1 and comes back.
+    try testing.expect((Timing{ .spring = p }).passesEnd());
+    try testing.expect(!(Timing{ .spring = .{ 100, 20, 1 } }).passesEnd());
+    try testing.expect((Timing{ .cubic = .{ 0.3, 1.5, 0.6, 1 } }).passesEnd());
+    try testing.expect(!Timing.passesEnd(.ease));
     var peak: f32 = 0;
     var ms: u32 = 0;
     while (ms < 1000) : (ms += 5) peak = @max(peak, springAt(p, @as(f32, @floatFromInt(ms)) / 1000));

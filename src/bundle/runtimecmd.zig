@@ -312,10 +312,13 @@ test "runtimecmd: list shows the runtimes of another version, and prune removes 
     var env: std.process.Environ.Map = .init(a);
     try env.put("HOME", home);
     try env.put("XDG_CACHE_HOME", home);
+    // Windows keeps the cache in LOCALAPPDATA.
+    try env.put("LOCALAPPDATA", home);
     const base = try runtimes.cacheBase(a, &env);
     // The runtimes of an old ztk and of a newer one, as an upgrade and a
-    // downgrade leave them.
-    for ([_][2][]const u8{ .{ "0.0.1", "aarch64-ios" }, .{ "0.0.1", "x86_64-windows" }, .{ "99.0.0", "aarch64-linux-android" } }) |v| {
+    // downgrade leave them. None is the runtime of the host, which the
+    // list shows as this program.
+    for ([_][2][]const u8{ .{ "0.0.1", "aarch64-ios" }, .{ "0.0.1", "web" }, .{ "99.0.0", "aarch64-linux-android" } }) |v| {
         const t2 = runtimes.find(v[1]).?;
         const dir = try std.fs.path.join(a, &.{ base, v[0], t2.name });
         try Io.Dir.cwd().createDirPath(io, dir);

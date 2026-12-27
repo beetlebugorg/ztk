@@ -48,6 +48,7 @@ pub const Dash = struct {
 };
 
 pub const Field = enum {
+    clip,
     dash,
     active_dash,
     disabled_dash,
@@ -115,6 +116,11 @@ pub const Field = enum {
     fill_opacity,
     stroke_opacity,
     stroke_scale,
+    spans,
+    along,
+    along_offset,
+    along_align,
+    along_normal,
 };
 
 /// An option of an item type. An option of ztk that Tk does not have is
@@ -185,6 +191,7 @@ fn o(name: []const u8, default: []const u8, field: Field) Opt {
 /// The extension options of each item type but a window.
 const ext_common = [_]Opt{
     .{ .name = "-transform", .default = "", .field = .transform, .ext = true },
+    xo("-clip", "", .clip),
 };
 
 fn xo(name: []const u8, default: []const u8, field: Field) Opt {
@@ -198,11 +205,21 @@ const paint_ext = [_]Opt{
     xo("-strokes", "", .strokes),           xo("-strokescale", "1", .stroke_scale),
 };
 
-/// The paint options of a shape of Tk: those of a path and `-miterlimit`.
-const shape_ext = paint_ext ++ [_]Opt{xo("-miterlimit", "4", .miter_limit)};
+/// The default of `-miterlimit`: a corner of less than about 11 degrees
+/// has a bevel, as in X11 and Tk. PostScript and PDF have the same default.
+pub const miter_limit_default = 10;
 
-/// The paint options of a text item.
-const text_ext = [_]Opt{ xo("-fillopacity", "1", .fill_opacity), xo("-opacity", "1", .opacity) };
+/// The paint options of a shape of Tk: those of a path and `-miterlimit`.
+const shape_ext = paint_ext ++ [_]Opt{xo("-miterlimit", "10", .miter_limit)};
+
+/// The options of a text item: its place along a path (`along.zig`,
+/// ztk#1260), its paint, and its spans (`spans.zig`).
+const text_ext = [_]Opt{
+    xo("-along", "", .along),               xo("-alongalign", "tangent", .along_align),
+    xo("-alongnormal", "0", .along_normal), xo("-alongoffset", "0", .along_offset),
+    xo("-fillopacity", "1", .fill_opacity), xo("-opacity", "1", .opacity),
+    xo("-spans", "", .spans),
+};
 
 const shape_common = [_]Opt{
     o("-activedash", "", .active_dash),           o("-activefill", "", .active_fill),
@@ -232,9 +249,11 @@ const arc_opts = shape_common ++ [_]Opt{
 } ++ ext_common ++ shape_ext;
 
 /// The default text of the option `o` of an item of type `t`. With Tcl
-/// 9.1 a polygon has an outline in the item color, as Tk 9.1 has.
+/// 9.1 a polygon has an outline in the item color, and a text has no
+/// index for its underline, as Tk 9.1 has.
 pub fn defaultOf(t: Type, op: Opt, tcl9: bool) []const u8 {
     if (tcl9 and t == .polygon and op.field == .outline) return @import("canvas.zig").item_color;
+    if (tcl9 and op.field == .underline) return "";
     return op.default;
 }
 
@@ -266,7 +285,7 @@ const line_opts = [_]Opt{
 const path_opts = shape_common ++ [_]Opt{
     o("-capstyle", "butt", .cap),     o("-d", "", .d),
     o("-fill", "", .fill),            o("-fillrule", "nonzero", .fill_rule),
-    o("-joinstyle", "miter", .join),  o("-miterlimit", "4", .miter_limit),
+    o("-joinstyle", "miter", .join),  o("-miterlimit", "10", .miter_limit),
     o("-outline", "black", .outline), o("-state", "", .state),
     o("-tags", "", .tags),            o("-width", "1.0", .width),
 } ++ ext_common ++ paint_ext;
@@ -394,17 +413,52 @@ pub const Attr = struct {
     /// in pixels of the photo (ztk#1264), or null for all of it.
     crop: ?[4]u32 = null,
     fill_rule: FillRule = .nonzero,
-    miter_limit: f64 = 4,
+    miter_limit: f64 = miter_limit_default,
     /// The texts of `-fills` and `-strokes` (`paintlist.zig`): empty for none.
     fills: []const u8 = "",
     strokes: []const u8 = "",
+    /// The widest layer of `-strokes` with a width of its own, and whether
+    /// a layer has the width of the item.
+    layer_width: f64 = 0,
+    layer_plain: bool = false,
+    /// `-clip`: the tag or id of the item whose shape clips this one,
+    /// empty for none (ztk#1257). The first match in the display order.
+    clip: []const u8 = "",
     opacity: f64 = 1,
     fill_opacity: f64 = 1,
     stroke_opacity: f64 = 1,
     /// `-strokescale`: false keeps the width of the outline in logical
     /// pixels at each zoom (ztk#1266).
     stroke_scale: bool = true,
+    /// The list of `-spans` of a text item, with the joined text in
+    /// `text`: empty for none.
+    spans: []const u8 = "",
+    /// `-along`: the item whose path is the base line of a text
+    /// (`along.zig`). Empty for a text at its point.
+    along: []const u8 = "",
+    /// `-alongoffset`: a distance, or with `along_percent` a part of the
+    /// length of the path in percent.
+    along_offset: f64 = 0,
+    along_percent: bool = false,
+    along_align: AlongAlign = .tangent,
+    along_normal: f64 = 0,
+
+    /// True when the item has an outline or a layer of `-strokes`, which
+    /// needs no `-outline`.
+    pub fn stroked(a: *const Attr) bool {
+        return a.outline != null or a.strokes.len > 0;
+    }
+
+    /// The width of the widest stroke of an item whose own width is
+    /// `width`: the layers of `-strokes` take the place of the outline.
+    pub fn reach(a: *const Attr, width: f64) f64 {
+        if (a.strokes.len == 0) return width;
+        return @max(a.layer_width, if (a.layer_plain) width else 0);
+    }
 };
+
+/// `-alongalign`: the glyphs stay upright, or turn to the path.
+pub const AlongAlign = enum { none, tangent };
 
 /// True when `text` is good path data.
 fn checkPath(text: []const u8) ?void {
@@ -611,6 +665,7 @@ pub const Names = struct {
 pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Names, buf: []u8) ?[]const u8 {
     switch (field) {
         .ignore, .tags => {},
+        .clip => a.clip = text,
         // The data of a path: `create.zig` keeps the segments of the item.
         .d => _ = checkPath(text) orelse return std.fmt.bufPrint(buf, "bad path data \"{s}\"", .{text}) catch "bad path data",
         .fill_rule => a.fill_rule = std.meta.stringToEnum(FillRule, text) orelse
@@ -624,8 +679,24 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
             defer arena.deinit();
             var msg: []const u8 = "bad list";
-            _ = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
-            if (field == .fills) a.fills = text else a.strokes = text;
+            const layers = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
+            if (field == .fills) a.fills = text else {
+                a.strokes = text;
+                a.layer_width = 0;
+                a.layer_plain = false;
+                for (layers) |l| if (l.width) |x| {
+                    a.layer_width = @max(a.layer_width, x);
+                } else {
+                    a.layer_plain = true;
+                };
+            }
+        },
+        .spans => {
+            var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+            defer arena.deinit();
+            var msg: []const u8 = "bad spans";
+            _ = @import("spans.zig").parse(arena.allocator(), text, scaling, &msg, buf) catch return msg;
+            a.spans = text;
         },
         .stroke_scale => a.stroke_scale = options.parseBool(text) orelse return std.fmt.bufPrint(buf, "expected boolean value but got \"{s}\"", .{text}) catch "bad",
         .opacity, .fill_opacity, .stroke_opacity => {
@@ -638,6 +709,21 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                 else => a.stroke_opacity = c,
             }
         },
+        .along => a.along = std.mem.trim(u8, text, " \t\r\n"),
+        .along_offset => {
+            const t = std.mem.trim(u8, text, " \t");
+            const percent = std.mem.endsWith(u8, t, "%");
+            const v = parseDist(if (percent) t[0 .. t.len - 1] else t, if (percent) 0 else scaling);
+            // A unit in a percentage, such as "5c%", is an error.
+            if (v == null or (percent and !std.ascii.isDigit(t[t.len -| 2]) and t[t.len -| 2] != '.'))
+                return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad screen distance";
+            a.along_offset = v.?;
+            a.along_percent = percent;
+        },
+        .along_normal => a.along_normal = parseDist(text, scaling) orelse
+            return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad screen distance",
+        .along_align => a.along_align = word(AlongAlign, text, &.{ "none", "tangent" }) orelse
+            return std.fmt.bufPrint(buf, "bad alignment \"{s}\": must be none or tangent", .{text}) catch "bad alignment",
         .crop => a.crop = parseCrop(text) orelse
             return std.fmt.bufPrint(buf, "bad crop \"{s}\": must be a list of x, y, width, and height", .{text}) catch "bad crop",
         .transform => a.transform = @import("xform.zig").parse(text) catch
@@ -735,7 +821,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             // -underline of Tk 9 is an index (TK_OPTION_INDEX of
             // generic/tkConfig.c at core-9-1-0).
             if (field == .underline and names.tcl9) {
-                a.underline = options.index9(text, -1) orelse return std.fmt.bufPrint(buf, "bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text}) catch "bad";
+                a.underline = (options.Index9.parse(text) orelse return std.fmt.bufPrint(buf, "bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text}) catch "bad").fromStart();
                 return null;
             }
             const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch return std.fmt.bufPrint(buf, "expected integer but got \"{s}\"", .{text}) catch "bad";
@@ -759,15 +845,13 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                 return std.fmt.bufPrint(buf, "bad -style option \"{s}\": must be arc, chord, or pieslice", .{text}) catch "bad";
         },
         .anchor => {
-            const words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
-            _ = words;
             const found = @import("../options.zig").anchorIndex(text);
             // Tk 9.1 says "bad anchor" (canvText.test 1.2).
-            a.anchor = @fromBackingInt(@intCast(found orelse return std.fmt.bufPrint(buf, "bad anchor{s} \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{ if (names.tcl9) "" else " position", text }) catch "bad"));
+            a.anchor = @fromBackingInt(@intCast(found orelse return std.fmt.bufPrint(buf, "{s} \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{ if (!names.tcl9) "bad anchor position" else if (text.len == 0) "ambiguous anchor" else "bad anchor", text }) catch "bad"));
         },
         .justify => {
             const j = word(options.Justify, text, &.{ "left", "center", "right" }) orelse
-                return std.fmt.bufPrint(buf, "bad justification \"{s}\": must be left, right, or center", .{text}) catch "bad";
+                return std.fmt.bufPrint(buf, "{s} justification \"{s}\": must be left, right, or center", .{ if (names.tcl9 and text.len == 0) "ambiguous" else "bad", text }) catch "bad";
             a.justify = j;
         },
         .font => {
@@ -849,7 +933,7 @@ fn include(b: *Box, x: f64, y: f64) void {
     b[3] = @max(b[3], iy);
 }
 
-fn boxOfPoints(c: []const f64) Box {
+pub fn boxOfPoints(c: []const f64) Box {
     var b: Box = .{ fl(c[0]), fl(c[1]), fl(c[0]), fl(c[1]) };
     var i: usize = 2;
     while (i + 1 < c.len) : (i += 2) include(&b, c[i], c[i + 1]);
@@ -860,10 +944,15 @@ fn boxOfPoints(c: []const f64) Box {
 /// line: it reaches past the corner along the bisector of the angle, `h`
 /// over the sine of half the angle. `u` and `v` are the unit vectors from
 /// `p` along its two segments. Null for a straight line, and for a corner
-/// sharper than 11 degrees, which has a bevel, as in X11.
-pub fn miterTip(p: [2]f64, u: [2]f64, v: [2]f64, h: f64) ?[2]f64 {
+/// with a bevel: one whose miter is longer than `limit` times the width of
+/// the line. With the default limit it is one sharper than 11 degrees, as
+/// in X11.
+pub fn miterTip(p: [2]f64, u: [2]f64, v: [2]f64, h: f64, limit: f64) ?[2]f64 {
     const ang = std.math.acos(std.math.clamp(u[0] * v[0] + u[1] * v[1], -1, 1));
-    if (ang < 11.0 * std.math.pi / 180.0 or ang >= std.math.pi - 1e-9) return null;
+    if (ang >= std.math.pi - 1e-9) return null;
+    if (limit == miter_limit_default) {
+        if (ang < 11.0 * std.math.pi / 180.0) return null;
+    } else if (!(@sin(ang / 2) * limit > 1)) return null;
     const bx = u[0] + v[0];
     const by = u[1] + v[1];
     const lb = @sqrt(bx * bx + by * by);
@@ -873,7 +962,7 @@ pub fn miterTip(p: [2]f64, u: [2]f64, v: [2]f64, h: f64) ?[2]f64 {
 }
 
 /// Adds the miter of each joint of a polyline to the box.
-fn includeMiters(b: *Box, c: []const f64, width: f64, closed: bool) void {
+pub fn includeMiters(b: *Box, c: []const f64, width: f64, closed: bool, limit: f64) void {
     const n = c.len / 2;
     if (n < 3 and !closed) return;
     for (if (closed) 0 else 1..if (closed) n else n - 1) |k| {
@@ -885,7 +974,7 @@ fn includeMiters(b: *Box, c: []const f64, width: f64, closed: bool) void {
         const lu = @sqrt(u[0] * u[0] + u[1] * u[1]);
         const lv = @sqrt(v[0] * v[0] + v[1] * v[1]);
         if (lu == 0 or lv == 0) continue;
-        if (miterTip(p, .{ u[0] / lu, u[1] / lu }, .{ v[0] / lv, v[1] / lv }, width / 2)) |t| include(b, t[0], t[1]);
+        if (miterTip(p, .{ u[0] / lu, u[1] / lu }, .{ v[0] / lv, v[1] / lv }, width / 2, limit)) |t| include(b, t[0], t[1]);
     }
 }
 
@@ -919,7 +1008,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
         .rectangle, .oval => {
             if (coords.len < 4) return null;
             const c = corners(coords);
-            const bloat: f64 = if (a.outline == null) 0 else @floor((width + 1) / 2);
+            const bloat: f64 = if (!a.stroked()) 0 else @floor((width + 1) / 2);
             if (a.transform == null) {
                 // Each edge at its nearest pixel. A box with no width or no
                 // height has one pixel, as in wish.
@@ -951,7 +1040,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
                 if (@mod(if (a.extent < 0) -turn_to else turn_to, 360) < @abs(a.extent)) include(&b, p[0], p[1]);
             }
             // The half of the outline, of at least one pixel, and one more.
-            const wd: i32 = if (a.outline == null) 0 else penSide((@max(width, 1) + 1) / 2);
+            const wd: i32 = if (!a.stroked()) 0 else penSide((@max(width, 1) + 1) / 2);
             return .{ b[0] - wd - 1, b[1] - wd - 1, b[2] + wd + 1, b[3] + wd + 1 };
         },
         .line => {
@@ -976,7 +1065,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             if (first) for (heads[0].poly) |p| include(&b, p[0], p[1]);
             if (last) for (heads[1].poly) |p| include(&b, p[0], p[1]);
-            if (a.join == .miter) includeMiters(&b, coords, width, false);
+            if (a.join == .miter) includeMiters(&b, coords, width, false, a.miter_limit);
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         .polygon => {
@@ -986,17 +1075,17 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             const n = coords.len;
             const open = if (n > 2 and coords[0] == coords[n - 2] and coords[1] == coords[n - 1]) coords[0 .. n - 2] else coords;
             var b = boxOfPoints(open);
-            if (a.outline != null and width > 0) {
+            if (a.stroked() and width > 0) {
                 const wd: i32 = @divTrunc(penSide(width + 0.5) + 1, 2);
                 b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             }
-            if (a.outline != null and a.join == .miter) includeMiters(&b, open, width, true);
+            if (a.stroked() and a.join == .miter) includeMiters(&b, open, width, true, a.miter_limit);
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         // A path: `extra` is the box of its flattened points (`pathitem.zig`).
         .path => {
             if (extra[2] < extra[0] or extra[3] < extra[1]) return null;
-            const wd: f64 = if (a.outline == null) 0 else @floor(width + 0.5);
+            const wd: f64 = if (!a.stroked()) 0 else @floor(width + 0.5);
             return .{ fl(extra[0] - wd) - 1, fl(extra[1] - wd) - 1, cl(extra[2] + wd) + 1, cl(extra[3] + wd) + 1 };
         },
         // The size of these items comes from the caller: the text, the image, or the window.

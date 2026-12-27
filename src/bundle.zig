@@ -20,7 +20,9 @@
 //! runs the loader on the first line of the main script. The modules load
 //! with no capability file, and nothing else of the disk opens up. An APK
 //! has `assets/ext.zip` and `ext=1`, and mounts it the same way. A web
-//! bundle has no extensions yet: the web build has no `ztcl::wasm`.
+//! bundle has no extensions yet: the web build has no `ztcl::wasm`
+//! (ztcl#2379), so the loader would stop there. The page is ready for
+//! them: it runs `ext/load.tcl` of its payload before the main script.
 //!
 //! The program in the bundle is ztk itself. At the start, ztk looks for
 //! `../Resources/ztk.conf` next to its folder when that folder is
@@ -50,6 +52,7 @@ const peres = @import("peres.zig");
 const Image = @import("render/renderer.zig").Image;
 const ztcl = @import("ztcl");
 const runtimes = @import("bundle/runtimes.zig");
+const mark = @import("bundle/mark.zig");
 const Capability = ztcl.interp.Capability;
 const TclVersion = ztcl.interp.TclVersion;
 const appbin = @import("appbin.zig");
@@ -83,6 +86,10 @@ pub const usage =
     \\                    downloads as the other runtimes do. With a
     \\                    finding it writes no zip.
     \\  --force           with --target web: write the zip with the findings
+    \\  --split           with --target web: take the module in parts, so the page
+    \\                    loads the terminal at its first use. It needs the
+    \\                    runtime web (ztk runtime install web), or --runner
+    \\                    with the ztk.wasm of zig build wasm-split
     \\  --serve           with --target web: then serve the folder of the zip on
     \\                    127.0.0.1, open it in the browser, and print the
     \\                    console of the page here, until Ctrl-C
@@ -266,6 +273,8 @@ pub const Start = struct {
     hotkey: bool,
     tcl: TclVersion,
     limits: []const u8,
+    /// The variables that a program of `exec` gets (`Conf.exec_env`).
+    exec_env: ?[]const u8 = null,
     /// The path of `ext.zip`, the extensions of the app, or null.
     ext: ?[]const u8 = null,
 };
@@ -297,6 +306,7 @@ pub fn start(io: Io, arena: std.mem.Allocator) ?Start {
         .hotkey = conf.hotkey,
         .tcl = conf.tcl,
         .limits = conf.limits,
+        .exec_env = conf.exec_env,
         .ext = if (conf.ext) std.fs.path.join(arena, &.{ res, ext_zip }) catch return null else null,
     };
 }
@@ -312,6 +322,15 @@ pub const ext_zip = "ext.zip";
 /// `//zipfs:/app`, so the modules load with no capability file, as in
 /// a program file, and nothing else of the disk opens up.
 var ext_files: []const appbin.File = &.{};
+
+/// The key `exec_env` of the project, joined by spaces, or null without
+/// the key (ztk#2477).
+var exec_env: ?[]const u8 = null;
+
+/// The line of `ztk.conf` for `exec_env`, or "".
+fn envLine(a: std.mem.Allocator) ![]const u8 {
+    return std.fmt.allocPrint(a, "exec_env={s}\n", .{exec_env orelse return ""});
+}
 
 /// The zip of `ext_files` and the line of `ztk.conf`, or "" with no
 /// extension.
@@ -386,6 +405,9 @@ pub const Conf = struct {
     /// `ext=1`: the app has the extensions of its project in `ext.zip`
     /// next to `ztk.conf` (ztcl#2379).
     ext: bool = false,
+    /// `exec_env=NAME NAME`: a program of `exec` gets these variables of
+    /// the environment and no other. Null, with no line: it gets each one.
+    exec_env: ?[]const u8 = null,
 };
 
 /// Reads `main=`, `allow=`, `tcl=`, `limits=`, and `background=` lines. Null without a
@@ -400,6 +422,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     var documents = false;
     var services: []const u8 = "";
     var ext = false;
+    var env_names: ?[]const u8 = null;
     var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
         const eq = std.mem.indexOfScalar(u8, line, '=') orelse continue;
@@ -411,6 +434,7 @@ pub fn parseConf(text: []const u8) ?Conf {
         if (std.mem.eql(u8, key, "background")) background_audio = std.mem.eql(u8, value, "audio");
         if (std.mem.eql(u8, key, "documents")) documents = std.mem.eql(u8, value, "1");
         if (std.mem.eql(u8, key, "services")) services = value;
+        if (std.mem.eql(u8, key, "exec_env")) env_names = value;
         if (std.mem.eql(u8, key, "ext")) ext = std.mem.eql(u8, value, "1");
         if (std.mem.eql(u8, key, "limits")) {
             var check: ztcl.thread.Limits = .{};
@@ -420,7 +444,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     }
     const m = main orelse return null;
     if (!safeRelative(m)) return null;
-    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents, .services = services, .ext = ext };
+    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents, .services = services, .ext = ext, .exec_env = env_names };
 }
 
 /// Adds the document type of a dict of the key `documents` of the project,
@@ -516,7 +540,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     try cwd.copyFile(files[0], app, try std.fs.path.join(a, &.{ "app", names[0] }), io, .{ .make_path = true });
     for (files[1..], names[1..]) |f, n| try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "app", n }));
     const ext_line = try writeExt(io, a, app, ext_zip);
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}", .{ names[0], allow, tcl.version(), limits, if (opts.opens.documents) "documents=1\n" else "", ext_line });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}{s}", .{ names[0], allow, tcl.version(), limits, if (opts.opens.documents) "documents=1\n" else "", ext_line, try envLine(a) });
     const conf_all = if (opts.bonjour.len > 0) try std.fmt.allocPrint(a, "{s}services={s}\n", .{ conf, try std.mem.join(a, ",", opts.bonjour) }) else conf;
     try app.writeFile(io, .{ .sub_path = "ztk.conf", .data = conf_all });
     // The list of the files of app/, which the program copies to its data
@@ -968,6 +992,14 @@ fn commonDir(x: []const u8, y: []const u8) []const u8 {
 
 /// Runs `ztk bundle`. `args` are the words after `bundle`. Gives the exit code.
 pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, args: []const [:0]const u8, err: *Io.Writer) !u8 {
+    return runWords(io, a, env, args, err) catch |e| switch (e) {
+        // `sameBuild` has printed the message.
+        error.OtherBuild => 1,
+        else => e,
+    };
+}
+
+fn runWords(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, args: []const [:0]const u8, err: *Io.Writer) !u8 {
     rt = .{ .env = env, .err = err, .consent = runtimes.consentOf(env, false) };
     var strip: ztcl.stripbuild.Flags = .{};
     var output: ?[]const u8 = null;
@@ -999,6 +1031,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var console = false;
     var desktop = false;
     var force = false;
+    var split = false;
     var serve = false;
     var open_browser = true;
     var port: ?u16 = null;
@@ -1066,6 +1099,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             i += 1;
         } else if (std.mem.eql(u8, arg, "--force")) {
             force = true;
+        } else if (std.mem.eql(u8, arg, "--split")) {
+            split = true;
         } else if (std.mem.eql(u8, arg, "--serve")) {
             serve = true;
         } else if (std.mem.eql(u8, arg, "--no-open")) {
@@ -1114,6 +1149,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (version_flag == null) version_flag = proj.version;
         if (tcl_flag == null) tcl_flag = proj.tcl;
         if (allow_flag == null) allow_flag = try std.mem.join(a, ",", proj.allow);
+        if (proj.exec_env) |names| exec_env = try std.mem.join(a, " ", names);
         var exts: std.ArrayList(ztcl.runcmd.File) = .empty;
         if (!try @import("runproject.zig").addExtensions(io, a, Io.Dir.cwd(), "ztk bundle", proj, env, true, &exts, err)) return 1;
         if (exts.items.len > 0) {
@@ -1172,6 +1208,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const tcl = tcl_flag orelse TclVersion.host_default;
     if (if (target) |tg| std.mem.eql(u8, tg, "pi-zero2") else false) {
         if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
+        if (exec_env != null) return usageError(err, "ztk bundle: the key exec_env of ztcl.project is not in a card of --target pi-zero2 yet\n", .{});
         const o = output orelse return usageError(err, "ztk bundle: --target pi-zero2 needs -o NAME.img\n", .{});
         if (parseGrants(allow) == null) return usageError(err, "ztk bundle: unknown capability in \"{s}\"\n", .{allow});
         return piCard(io, a, env, err, .{ .out_path = o, .runner = runner, .allow = allow, .screen = screen, .wifi_dir = wifi_dir, .paths = files.items });
@@ -1179,7 +1216,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     if (if (target) |tg| std.mem.eql(u8, tg, "web") else false) {
         if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
         if (strip.on) return usageError(err, "ztk bundle: --strip has no web target yet\n", .{});
-        if (output) |o| return webZip(io, a, env, err, .{ .out_path = o, .runner = runner, .name = name, .icon = icon, .description = description, .page = page, .force = force, .allow = allow, .tcl = tcl, .limits = limits, .paths = files.items, .serve = if (serve) .{ .port = port orelse 8000, .open = if (open_browser) webserve.openCommand(@import("builtin").os.tag) else null } else null });
+        if (output) |o| return webZip(io, a, env, err, .{ .out_path = o, .runner = runner, .name = name, .icon = icon, .description = description, .page = page, .force = force, .split = split, .allow = allow, .tcl = tcl, .limits = limits, .paths = files.items, .serve = if (serve) .{ .port = port orelse 8000, .open = if (open_browser) webserve.openCommand(@import("builtin").os.tag) else null } else null });
         if (serve) return usageError(err, "ztk bundle: --serve needs -o Name.zip\n", .{});
         if (!strip.check) return usageError(err, "ztk bundle: --target web needs -o Name.zip, or --check\n", .{});
         return webCheck(io, a, env, err, tcl, limits, files.items);
@@ -1232,7 +1269,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         return usageError(err, "ztk bundle: --ios-plist and --ios-privacy are for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
     if ((schemes.items.len > 0 or (file_types.items.len > 0 and !desktop)) and (!std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app") or (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false)))
         return usageError(err, "ztk bundle: --url-scheme and --file-type are for a macOS app (Name.app), an iOS app, or an Android app (.apk)\n", .{});
-    if (force or serve or port != null or !open_browser) return usageError(err, "ztk bundle: --force, --serve, --port, and --no-open are for --target web\n", .{});
+    if (force or split or serve or port != null or !open_browser) return usageError(err, "ztk bundle: --force, --split, --serve, --port, and --no-open are for --target web\n", .{});
     if (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false) {
         if (strip.on) return usageError(err, "ztk bundle: --strip has no wasm target yet\n", .{});
         return wasmBundle(io, a, err, out_path, runner, allow, tcl, limits, files.items);
@@ -1319,7 +1356,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "Contents/Resources/app", n }));
     }
     const ext_line = try writeExt(io, a, app, "Contents/Resources/" ++ ext_zip);
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}", .{ main_name, allow, tcl.version(), limits, ext_line });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}", .{ main_name, allow, tcl.version(), limits, ext_line, try envLine(a) });
     try app.writeFile(io, .{ .sub_path = "Contents/Resources/ztk.conf", .data = conf });
 
     if (icon_set) |set| try app.writeFile(io, .{ .sub_path = "Contents/Resources/AppIcon.icns", .data = set });
@@ -1556,6 +1593,8 @@ const RuntimeCtx = struct {
     env: ?*const std.process.Environ.Map = null,
     err: ?*Io.Writer = null,
     consent: runtimes.Consent = .ask,
+    /// The runtime of another build that a message has named already.
+    named: ?[]const u8 = null,
 };
 var rt: RuntimeCtx = .{};
 
@@ -1565,17 +1604,50 @@ var rt: RuntimeCtx = .{};
 /// user, downloaded first with the consent of the user
 /// (`runtimes.obtain`). With none, the path next to this program, and its
 /// error names the ways to get the runtime.
+///
+/// A runtime next to this program that is of another build is not used:
+/// the app would run on an old engine. Only the file of `runner` goes in
+/// with no check, because the user chose it. The runtimes of the cache are
+/// in a folder of their version, and `runtimes` checks them.
 fn runtimePath(io: Io, a: std.mem.Allocator, target: []const u8, file: []const u8, runner: ?[]const u8) ![]const u8 {
     if (runner) |r| return r;
     const shipped = try std.fs.path.join(a, &.{ try std.process.executableDirPathAlloc(io, a), "..", "lib", "ztk", "runtime", target, file });
-    if (Io.Dir.cwd().access(io, shipped, .{})) |_| return shipped else |_| {}
-    if (std.mem.eql(u8, target, ztcl.buildnative.hostTarget())) return std.process.executablePathAlloc(io, a);
+    const host = std.mem.eql(u8, target, ztcl.buildnative.hostTarget());
+    const there = if (Io.Dir.cwd().access(io, shipped, .{})) |_| true else |_| false;
+    if (there and try sameBuild(io, a, shipped, host)) return shipped;
+    if (host) return std.process.executablePathAlloc(io, a);
     if (rt.env) |env| if (runtimes.find(target)) |rtt| if (std.mem.eql(u8, rtt.file, file)) {
         const cached = try runtimes.cachedPath(a, env, rtt);
         if (runtimes.exists(io, cached)) return cached;
         if (rt.err) |w| if (runtimes.obtain(io, a, env, target, rt.consent, w)) |p| return p;
     };
-    return shipped;
+    return if (there) error.OtherBuild else shipped;
+}
+
+/// True when the runtime `path` is of the build of this program. Else a
+/// message says of which build it is, one time for each path.
+fn sameBuild(io: Io, a: std.mem.Allocator, path: []const u8, host: bool) !bool {
+    // A file that can not be read gives its error where it is used.
+    const bytes = Io.Dir.cwd().readFileAlloc(io, path, a, .limited(512 << 20)) catch return true;
+    defer a.free(bytes);
+    const mine = mark.mine();
+    const found = mark.find(bytes);
+    if (found) |m| if (m.same(mine)) return true;
+    const w = rt.err orelse return false;
+    if (rt.named) |n| if (std.mem.eql(u8, n, path)) return false;
+    rt.named = try a.dupe(u8, path);
+    try w.print("ztk bundle: the runtime {s} is ", .{path});
+    if (found) |m| try printMark(w, m) else try w.writeAll("of an older ztk, which does not say its version");
+    try w.writeAll(", and this ztk is ");
+    try printMark(w, mine);
+    try w.writeAll(if (host) ". This ztk goes in instead.\n" else ". It is not used. Build the runtimes again (`zig build runtimes`), delete this one, or give a runtime with --runner.\n");
+    return false;
+}
+
+fn printMark(w: *Io.Writer, m: mark.Mark) !void {
+    try w.print("ztk {s}", .{m.version});
+    if (m.commit.len > 0) try w.print(" {s}", .{m.commit});
+    try w.print(" with ztcl {s}", .{m.ztcl});
 }
 
 /// Writes one program file: a copy of the ztk program of `target` with
@@ -1659,7 +1731,7 @@ fn singleFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const 
         try err.print("ztk bundle: the resources of {s}: {s}\n", .{ out_path, @errorName(e) });
         return 1;
     } else runtime;
-    const unsigned = appbin.buildFor(a, program, files, allow, null, std.fs.path.basename(out_path), tcl, limits) catch |e| {
+    const unsigned = appbin.buildFor(a, program, files, allow, null, std.fs.path.basename(out_path), tcl, limits, exec_env) catch |e| {
         try err.print("ztk bundle: {s}: {s}\n", .{ rt_path, appbin.describe(e) });
         return 1;
     };
@@ -1804,6 +1876,36 @@ fn isElfLib(b: []const u8, abi: []const u8) bool {
     return machine == (if (std.mem.eql(u8, abi, "x86_64")) @as(u16, 62) else 183);
 }
 
+/// Keeps the first entry of each name. A file can come twice, as the main
+/// script and in a folder that holds it (`ztk bundle -o A.apk main.tcl .`),
+/// and Android refuses an APK with a name twice (#2591).
+fn dropTwice(a: std.mem.Allocator, list: *std.ArrayList(apk_zip.Entry)) !void {
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
+    defer seen.deinit(a);
+    var kept: usize = 0;
+    for (list.items) |e| {
+        if ((try seen.getOrPut(a, e.name)).found_existing) continue;
+        list.items[kept] = e;
+        kept += 1;
+    }
+    list.shrinkRetainingCapacity(kept);
+}
+
+test "bundle: an APK has each file once, also the main script in a folder that is given (#2591)" {
+    const a = std.testing.allocator;
+    var list: std.ArrayList(apk_zip.Entry) = .empty;
+    defer list.deinit(a);
+    try list.appendSlice(a, &.{
+        .{ .name = "assets/app/main.tcl", .data = "first" },
+        .{ .name = "assets/app/a.tcl", .data = "a" },
+        .{ .name = "assets/app/main.tcl", .data = "second" },
+    });
+    try dropTwice(a, &list);
+    try std.testing.expectEqual(2, list.items.len);
+    try std.testing.expectEqualStrings("first", list.items[0].data);
+    try std.testing.expectEqualStrings("assets/app/a.tcl", list.items[1].name);
+}
+
 /// Adds the file `src`, or each file below the folder `src`, to `list`
 /// under the zip path `dest`.
 fn addTree(io: Io, a: std.mem.Allocator, src: []const u8, dest: []const u8, list: *std.ArrayList(apk_zip.Entry)) !void {
@@ -1922,7 +2024,8 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
         const dest = if (n.len == 0) "assets/app" else try std.fmt.allocPrint(a, "assets/app/{s}", .{n});
         try addTree(io, a, f, dest, &entries);
     }
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}", .{ names[0], o.allow, o.tcl.version(), o.limits, if (o.background_audio) "background=audio\n" else "", if (ext_files.len > 0) "ext=1\n" else "" });
+    try dropTwice(a, &entries);
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}{s}", .{ names[0], o.allow, o.tcl.version(), o.limits, if (o.background_audio) "background=audio\n" else "", if (ext_files.len > 0) "ext=1\n" else "", try envLine(a) });
     // The list of the files of assets/app, one path on each line: the
     // asset manager of Android lists no subfolder, so the runtime copies
     // the app with this list.
@@ -2115,6 +2218,10 @@ test "bundle: the conf file gives the main script and the capabilities" {
     try t.expectEqualStrings("", parseConf("main=a.tcl\n").?.limits);
     try t.expectEqualStrings("--threads 16 --threads-process 2", parseConf("main=a.tcl\nlimits=--threads 16 --threads-process 2\n").?.limits);
     try t.expect(parseConf("main=a.tcl\nlimits=--threads x\n") == null);
+    // The key exec_env: no line, a list, and an empty list (ztk#2477).
+    try t.expect(parseConf("main=a.tcl\n").?.exec_env == null);
+    try t.expectEqualStrings("PATH LANG", parseConf("main=a.tcl\nexec_env=PATH LANG\n").?.exec_env.?);
+    try t.expectEqualStrings("", parseConf("main=a.tcl\nexec_env=\n").?.exec_env.?);
 }
 
 test "bundle: Info.plist has the keys of the app" {
@@ -2290,7 +2397,7 @@ fn webFindings(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map
         try sources.append(a, .{ .name = f.name, .text = f.data });
         try webcheck.scan(a, f.name, f.data, &findings);
     }
-    const zip = appbin.payloadFor(a, files, "", null, tcl, limits) catch |e| {
+    const zip = appbin.payloadFor(a, files, "", null, tcl, limits, exec_env) catch |e| {
         try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
         return null;
     };
@@ -2324,6 +2431,8 @@ const WebZip = struct {
     /// A page of the user in place of the launch page (--page).
     page: ?[]const u8 = null,
     force: bool,
+    /// Take the module in parts (--split, ztk#845).
+    split: bool = false,
     allow: []const u8,
     tcl: TclVersion,
     limits: []const u8,
@@ -2434,8 +2543,8 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
         try err.writeAll("give --force to write the zip with the findings\n");
         return 1;
     }
-    const m = try wasmModule(io, a, err, o.runner, o.allow, o.tcl, o.limits, files) orelse return 1;
-    const dir = std.fs.path.dirname(m.base_path) orelse ".";
+    const m = try wasmModule(io, a, err, o.runner, o.allow, o.tcl, o.limits, files, if (o.split) .parts else .folder) orelse return 1;
+    const dir = m.dir;
     var entries: std.ArrayList(ztcl.zipwrite.Entry) = .empty;
     const at = struct {
         fn f(al: std.mem.Allocator, n: []const u8, file: []const u8) ![]const u8 {
@@ -2471,6 +2580,15 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
             else => |x| return x,
         };
         try entries.append(a, .{ .name = try at(a, name, file), .data = bytes });
+    }
+    // The parts of the module, which the page loads at their first use.
+    for (m.parts) |file| {
+        const from = try std.fs.path.join(a, &.{ std.fs.path.dirname(m.base_path) orelse ".", "parts", file });
+        const bytes = Io.Dir.cwd().readFileAlloc(io, from, a, .limited(16 << 20)) catch |e| {
+            try err.print("ztk bundle: {s}: {s}: a part of the module\n", .{ from, @errorName(e) });
+            return 1;
+        };
+        try entries.append(a, .{ .name = try at(a, name, try std.fmt.allocPrint(a, "parts/{s}", .{file})), .data = bytes });
     }
     for (web_fonts) |font| {
         const from = try std.fs.path.join(a, &.{ dir, "fonts", font });
@@ -2522,7 +2640,11 @@ pub const web_optional = [_][]const u8{ "ztcl-thread-worker.mjs", "ztcl-async.wa
 /// page mounts it at `//zipfs:/app` (src/web.zig, web/ztk.js). The base
 /// is `--runner`, or the `ztk.wasm` of the web build next to this
 /// program (`webDirs`).
-const WasmModule = struct { bytes: []u8, base_path: []const u8 };
+///
+/// `dir` has the other files of the web build. With the module in parts
+/// (ztk#845), `parts` has the paths of their files, in `parts/` next to
+/// the module.
+const WasmModule = struct { bytes: []u8, base_path: []const u8, dir: []const u8, parts: []const []const u8 };
 
 /// The folders where the web build of ztk (`ztk.wasm`, `ztk.js`,
 /// `webgpu.js`, and `fonts/`) can be, from the folder of this program:
@@ -2537,20 +2659,52 @@ pub fn webDirs(a: std.mem.Allocator, exe_dir: []const u8) ![3][]const u8 {
     };
 }
 
+/// `ztk.wasm` of the installed runtime `web` that has the module in parts
+/// next to it: lib/ztk/runtime/web/, or the cache of the user. It starts
+/// no download.
+fn splitRuntime(io: Io, a: std.mem.Allocator) !?[]const u8 {
+    const exe = try std.process.executableDirPathAlloc(io, a);
+    var list: [2]?[]const u8 = .{ try std.fs.path.join(a, &.{ exe, "..", "lib", "ztk", "runtime", "web", "ztk.wasm" }), null };
+    if (rt.env) |env| if (runtimes.find("web")) |web| {
+        list[1] = try runtimes.cachedPath(a, env, web);
+    };
+    for (list) |entry| {
+        const p = entry orelse continue;
+        const split = try std.fs.path.join(a, &.{ std.fs.path.dirname(p) orelse ".", "split", "ztk.wasm" });
+        if (runtimes.exists(io, p) and runtimes.exists(io, split)) return p;
+    }
+    return null;
+}
+
 /// `ztk.wasm` of `runner`, of the first folder of `webDirs` that has
-/// one, or of the runtime `web`, with the app of `files` in its bundle
-/// slot. Null after an error.
-fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File) !?WasmModule {
+/// one of this build, or of the runtime `web`, with the app of `files` in its bundle
+/// slot. Null after an error. With the form `parts` (`--split`), it takes
+/// the module in parts, `split/ztk.wasm`, of the installed runtime `web`
+/// (ztk#845): a release archive has only the one file. `folder` and
+/// `parts` accept a `runner` in parts, as the zip has room for them.
+fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File, form: enum { one_file, folder, parts }) !?WasmModule {
     const wb = ztcl.wasmbundle;
     // The web build next to this program, then the runtime `web`
     // (`runtimePath`): lib/ztk/runtime/web/, the cache of the user, or a
     // download (ztk#1370).
-    const base_path = runner orelse blk: {
+    const whole = runner orelse blk: {
+        if (form == .parts) if (try splitRuntime(io, a)) |p| break :blk p;
         for (try webDirs(a, try std.process.executableDirPathAlloc(io, a))) |d| {
             const p = try std.fs.path.join(a, &.{ d, "ztk.wasm" });
-            if (Io.Dir.cwd().access(io, p, .{})) |_| break :blk p else |_| {}
+            Io.Dir.cwd().access(io, p, .{}) catch continue;
+            if (try sameBuild(io, a, p, false)) break :blk p;
         }
         break :blk try runtimePath(io, a, "web", "ztk.wasm", null);
+    };
+    const dir = std.fs.path.dirname(whole) orelse ".";
+    const base_path = blk: {
+        if (runner != null or form != .parts) break :blk whole;
+        const p = try std.fs.path.join(a, &.{ dir, "split", "ztk.wasm" });
+        Io.Dir.cwd().access(io, p, .{}) catch {
+            try err.writeAll("ztk bundle: --split needs the web build in parts: install it with `ztk runtime install web`, or give the ztk.wasm of `zig build wasm-split` with --runner\n");
+            return null;
+        };
+        break :blk p;
     };
     const base = Io.Dir.cwd().readFileAlloc(io, base_path, a, .limited(64 << 20)) catch |e| {
         if (runner == null) {
@@ -2564,7 +2718,16 @@ fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8
         }
         return null;
     };
-    const zip = appbin.payloadFor(a, files, allow, null, tcl, limits) catch |e| {
+    const names = try webzip.partNames(a, base);
+    if (names.len == 0 and form == .parts) {
+        try err.print("ztk bundle: {s}: this module is one file, and --split needs one in parts\n", .{base_path});
+        return null;
+    }
+    if (names.len > 0 and form == .one_file) {
+        try err.print("ztk bundle: {s}: this module is in parts, and --target wasm writes one file: give the whole ztk.wasm with --runner\n", .{base_path});
+        return null;
+    }
+    const zip = appbin.payloadFor(a, files, allow, null, tcl, limits, exec_env) catch |e| {
         try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
         return null;
     };
@@ -2579,12 +2742,12 @@ fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8
         } });
         return null;
     };
-    return .{ .bytes = module, .base_path = base_path };
+    return .{ .bytes = module, .base_path = base_path, .dir = dir, .parts = names };
 }
 
 fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, paths: []const []const u8) !u8 {
     const files = try collect(io, a, paths);
-    const m = try wasmModule(io, a, err, runner, allow, tcl, limits, files) orelse return 1;
+    const m = try wasmModule(io, a, err, runner, allow, tcl, limits, files, .one_file) orelse return 1;
     const base_path = m.base_path;
     const module = m.bytes;
     if (!try makeParent(io, err, out_path)) return 1;

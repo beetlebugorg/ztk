@@ -129,6 +129,29 @@ fn waitStep(_: *ztk.App) ztcl.Error!bool {
     return true;
 }
 
+/// Calls the JavaScript function `id` of the page with the records of its
+/// arguments (`jscall.zig`). The page gives the result or the message of
+/// an error with `ztk_js_reply` before the end. Gives 0, or 1 for an error.
+extern "env" fn ztk_js_call(id: u32, ptr: [*]const u8, len: usize) i32;
+/// Tells the page to drop the JavaScript function `id`.
+extern "env" fn ztk_js_drop(id: u32) void;
+
+const jscall = @import("jscall.zig");
+/// The commands of the JavaScript functions (`app.call` of `web/ztk.js`).
+var js: jscall = undefined;
+
+/// `ztk_js_call` for `jscall.zig`. No export that the function calls can
+/// suspend, because the frames of the page are on the stack.
+fn jsCall(id: u32, args: []const u8) i32 {
+    const s = Suspend.set(false);
+    defer s.end();
+    return ztk_js_call(id, args.ptr, args.len);
+}
+
+fn jsDrop(id: u32) void {
+    ztk_js_drop(id);
+}
+
 /// The text of the last result or error, for the page.
 var result_buf: std.ArrayListUnmanaged(u8) = .empty;
 
@@ -179,6 +202,38 @@ fn fontLoader(slot: u8) error{FontNotLoaded}![]const u8 {
     can_suspend = true;
     return font_bytes[slot] orelse error.FontNotLoaded;
 }
+
+/// Waits for the page to load the part `id` (src/parts.zig), and gives
+/// false when its file did not come. The stubs of tools/wasm-split.zig
+/// call it too. A `WebAssembly.Suspending` function.
+extern "env" fn ztk_part_wait(id: u32) bool;
+
+var parts_loaded: u32 = 0;
+
+/// The page tells that it loaded the part `id`.
+export fn ztk_part_set(id: u32) void {
+    parts_loaded |= @as(u32, 1) << @intCast(id);
+}
+
+fn partLoader(part: @import("parts.zig").Part) error{PartNotLoaded}!void {
+    if (parts_loaded >> @intCast(@backingInt(part)) & 1 != 0) return;
+    if (!can_suspend) return error.PartNotLoaded;
+    can_suspend = false;
+    const ok = ztk_part_wait(@backingInt(part));
+    can_suspend = true;
+    if (!ok) return error.PartNotLoaded;
+}
+
+/// The guard of the entry `vt.install` (tools/wasm-parts.txt): it loads
+/// the part, or gives an error of Tcl to `package require ztcl::vt` in a
+/// call that cannot wait.
+fn guardInstall(in: *ztcl.Interp) ztcl.Error!void {
+    partLoader(.terminal) catch return @import("parts.zig").fail(in, .terminal);
+}
+
+/// Keeps the guard in the module with its own type: only the stub of
+/// tools/wasm-split.zig calls it.
+export var ztk_part_guard: *const anyopaque = @ptrCast(&guardInstall);
 
 /// True when the page can show a badge (`navigator.setAppBadge`): then
 /// `ztk::has taskbar` gives 1, and the page shows the count of
@@ -248,12 +303,34 @@ fn clockLocal(ctx: ?*anyopaque, a: std.mem.Allocator) ?[]const u8 {
     return clockZone(ctx, zone_name orelse return null, a);
 }
 
+/// The stack that nested scripts can use before they get the error "too many
+/// nested evaluations". The engine of the browser has a second stack, of about
+/// 1 MB in V8, which the module cannot measure: past its end the module stops
+/// and stays dead. Of the recursions in tests/web-recursion.mjs a button that
+/// presses itself needs the most of it. V8 on ARM takes more for the same frames
+/// than on x86-64: with 1 MiB here the button took more than 1000 KB, and V8 has
+/// 984. tests/web.sh gives 940, so that a rest stays on each machine.
+const native_stack = 896 << 10;
+
+/// What one script of the page takes of `native_stack` when it starts while
+/// another one runs: the frames of JavaScript between the two are only in the
+/// stack of the browser. 398 such levels ended the module.
+const native_entry = 8 << 10;
+
+/// The scripts of the page that run now, each one inside the one before.
+var entries: usize = 0;
+
+fn nativeRoom() void {
+    it.max_native = native_stack -| native_entry * (entries -| 1);
+}
+
 /// Makes the App with a window of `w` by `h` logical pixels at a scale.
 /// The page gives the regular font first (`ztk_font_set`).
 /// `touch`: the page has a touch screen or a coarse pointer, for `tk
 /// touchscreen`. A page of an older ztk.js gives no value, and the value is false.
 export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, touch: bool) bool {
     it.init(gpa) catch return false;
+    nativeRoom();
     // Tcl and Tk 9.1, as in the ztk program and the wasm builds of ztcl.
     it.setTclVersion(ztcl.interp.TclVersion.host_default) catch return false;
     it.output = .{ .ctx = null, .write = write };
@@ -282,11 +359,13 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     head.finger_events = false;
     head.taskbar_ready = badge_on;
     if (share_on) head.share_host = webShare;
+    head.zoom_host = webZoom;
     // tk_getOpenFile and tk_getSaveFile are the box that ztk draws, on
     // the files in memory; tk_chooseDirectory is the picker of the browser.
     var pl = head.platform();
     pl.file_dialogs = .{ .open = false, .save = false };
-    app = ztk.App.init(gpa, &it, .{ .platform = pl, .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .font_last_resort = @import("platform/webtext.zig").backend(), .host_mac = host_mac }) catch return false;
+    app = ztk.App.init(gpa, &it, .{ .platform = pl, .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .part_loader = partLoader, .font_last_resort = @import("platform/webtext.zig").backend(), .host_mac = host_mac }) catch return false;
+    js.init(gpa, app, .{ .call = jsCall, .drop = jsDrop });
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
     app.style_root = gpa.dupe(u8, "web") catch null;
@@ -308,6 +387,9 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     // empty module src/web_ext_none.zig.
     web_extensions.register(&it) catch return false;
     const win = app.window orelse return false;
+    page_w = @floatFromInt(w);
+    page_h = @floatFromInt(h);
+    page_scale = scale;
     win.scale = scale;
     head.resize(win, .{ .w = w, .h = h });
     ready = true;
@@ -341,6 +423,13 @@ export fn ztk_eval_main(ptr: [*]const u8, len: usize) i32 {
 
 fn evalText(text: []const u8, main: bool) i32 {
     if (!ready) return 1;
+    // A counter, as the scripts that wait can end in each order.
+    entries += 1;
+    nativeRoom();
+    defer {
+        entries -= 1;
+        nativeRoom();
+    }
     result_buf.clearRetainingCapacity();
     defer collectAfterEval();
     if (runText(text, main)) |v| {
@@ -348,6 +437,56 @@ fn evalText(text: []const u8, main: bool) i32 {
         return 0;
     } else |_| {
         result_buf.appendSlice(gpa, it.str(it.result) catch "") catch {};
+        return 1;
+    }
+}
+
+/// Runs the command that the items `ptr[0..len]` give (`jscall.zig`), with
+/// no script text. Gives 0 with the result, 1 for an error, or 2 for a
+/// command that can wait: it did not run, and the page calls
+/// `ztk_call_async`. The result of an error has three records: the
+/// message, the `-errorcode`, and the `-errorinfo`.
+export fn ztk_call(ptr: [*]const u8, len: usize) i32 {
+    if (jscall.canWait(ptr[0..len])) return 2;
+    const s = Suspend.set(false);
+    defer s.end();
+    return callItems(ptr[0..len]);
+}
+
+/// `ztk_call` of each command for `WebAssembly.promising`: a wait of the
+/// command suspends the module.
+export fn ztk_call_async(ptr: [*]const u8, len: usize) i32 {
+    const s = Suspend.set(true);
+    defer s.end();
+    if (ready) loadMissingFonts();
+    return callItems(ptr[0..len]);
+}
+
+/// Keeps the item that a JavaScript function of the page gives. Gives
+/// false when the memory ends.
+export fn ztk_js_reply(ptr: [*]const u8, len: usize) bool {
+    return js.setReply(ptr[0..len]);
+}
+
+/// True when the function `id` of the page has a command.
+export fn ztk_js_has(id: u32) bool {
+    return ready and js.has(id);
+}
+
+fn callItems(items: []const u8) i32 {
+    if (!ready) return 1;
+    defer collectAfterEval();
+    if (js.run(items)) |v| {
+        const text = it.str(v) catch "";
+        result_buf.clearRetainingCapacity();
+        result_buf.appendSlice(gpa, text) catch {};
+        return 0;
+    } else |e| {
+        const tcl = e == error.TclError;
+        result_buf.clearRetainingCapacity();
+        jscall.putRecord(gpa, &result_buf, if (tcl) it.str(it.result) catch "" else "out of memory") catch {};
+        jscall.putRecord(gpa, &result_buf, if (tcl) it.str(it.err.code) catch "NONE" else "NONE") catch {};
+        jscall.putRecord(gpa, &result_buf, if (tcl) it.str(it.last_info) catch "" else "") catch {};
         return 1;
     }
 }
@@ -458,11 +597,21 @@ fn step() i32 {
     return @intCast(webScene().quads.items.len);
 }
 
-/// The quads of the last scene with the nodes applied, as the page reads
-/// them (web/webgpu.js has no node table).
+/// The last scene with the nodes applied (web/webgpu.js has no node
+/// table).
 var web_flat: scene.Scene.Flat = .{};
+var web_bands: std.ArrayListUnmanaged(scene.Quad) = .empty;
 
+/// The quads as the page reads them: a gradient of many stops is cut to
+/// its bands (render/gradband.zig).
 fn webScene() scene.Scene {
+    var s = flatScene();
+    const quads = @import("render/gradband.zig").flat(gpa, s.quads.items, &web_bands) catch return s;
+    s.quads = .fromOwnedSlice(@constCast(quads));
+    return s;
+}
+
+fn flatScene() scene.Scene {
     return app.lastScene().flattened(app.gpa, &web_flat) catch app.lastScene().*;
 }
 
@@ -507,7 +656,7 @@ var web_damage: [renderer_mod.Damage.capacity][4]i32 = undefined;
 /// The call records the scene as drawn.
 export fn ztk_damage(version: u32) i32 {
     if (!ready) return -1;
-    const flat = webScene();
+    const flat = flatScene();
     var d: renderer_mod.Damage = .{};
     const key = renderer_mod.History.atlasKey(version, 0);
     const whole = web_history.damage(&flat, key, &d) or renderer_mod.History.mostly(&d, flat.width, flat.height);
@@ -587,26 +736,120 @@ export fn ztk_atlas() ?[*]const u8 {
     return page.ptr;
 }
 
-/// The RGBA image page of the atlas, 1024 by 1024 texels of 4 bytes, or
-/// null before the first image. It changes with `ztk_atlas_version`.
+/// The RGBA image page of the atlas, `ztk_image_rows` rows of 1024 texels
+/// of 4 bytes, or null before the first image. It changes with
+/// `ztk_atlas_version`.
 export fn ztk_images() ?[*]const u8 {
     const page = head.imagePage(app.window.?) orelse return null;
     if (page.len == 0) return null;
     return page.ptr;
 }
 
-export fn ztk_resize(w: i32, h: i32, scale: f32) void {
-    const win = app.window orelse return;
+/// The rows of the image page: 1024, and more when a paint needs them.
+export fn ztk_image_rows() u32 {
+    const page = head.imagePage(app.window.?) orelse return 0;
+    return @intCast(page.len / (1024 * 4));
+}
+
+// ---- The size, the scale, and the zoom of the window ----
+//
+// The page gives the size and the scale of the window of "." at a zoom
+// of 1 (`ztk_init`, `ztk_resize`, `ztk_scale`), as the screen of a phone
+// gives its pixels and its density. A script zooms its window with `wm
+// attributes -zoom`, as `ztk::game view` does to fit a game. At the zoom
+// z the window has the size of the page divided by z and the scale of
+// the page times z, as on a phone. So the content shows z times larger,
+// and the canvas of the page keeps its size and one pixel for each pixel
+// of the screen (`pagePixels`).
+
+/// The size that the page gave for the window of ".": its size at a zoom
+/// of 1. It has a fraction after a script gave the window a size at
+/// another zoom (`webZoom`).
+var page_w: f32 = 1;
+var page_h: f32 = 1;
+
+/// The scale that the page gave: the scale of the window at a zoom of 1.
+var page_scale: f32 = 1;
+
+/// The size of the window at the zoom of the script, for `page_w` by
+/// `page_h` at a zoom of 1. It rounds to the nearest pixel, as the size
+/// of a window on Android does.
+fn zoomedSize() ztk.geom.Size {
+    const z: f64 = head.zoom;
+    return .{ .w = @max(1, ztk.num.pxRound(page_w / z)), .h = @max(1, ztk.num.pxRound(page_h / z)) };
+}
+
+/// The pixels that the page has for the window: its size at a zoom of 1
+/// times the scale of the page. The size of a zoom rounds, so the window
+/// at a zoom can be a part of a logical pixel larger or smaller than
+/// the page gave. A frame has these pixels at each zoom
+/// (`Window.pixels`), so the canvas keeps its size on the page.
+fn pagePixels() ztk.platform.Window.Pixels {
+    return .{ .size = zoomedSize(), .px = .{
+        @intCast(@max(1, ztk.num.pxRound(@as(f64, page_w) * page_scale))),
+        @intCast(@max(1, ztk.num.pxRound(@as(f64, page_h) * page_scale))),
+    } };
+}
+
+/// Gives the window of "." the size and the scale of the page at the
+/// zoom of the script.
+fn sizeWindow(win: *ztk.platform.Window) void {
+    const scale = page_scale * head.zoom;
     win.scale = scale;
-    head.resize(win, .{ .w = w, .h = h });
+    win.pixels = pagePixels();
+    head.resize(win, zoomedSize());
     head.setScale(win, scale);
     placeTops();
 }
 
-/// A new scale (devicePixelRatio) for the window, with its size kept.
+/// `setZoom` of the backend for a page (`Headless.zoom_host`).
+fn webZoom(w: *ztk.platform.Window, factor: f32) void {
+    const win = app.window orelse return;
+    // A toplevel on a layer has the scale of the window of "." (`placeTops`).
+    if (w != win) return;
+    // The window has another size than the page gave: it comes from the
+    // script (`wm geometry`, or the size that the toplevel asks for), at
+    // the old zoom. The window keeps that size on the page.
+    if (!std.meta.eql(win.size, zoomedSize())) {
+        page_w = @as(f32, @floatFromInt(win.size.w)) * head.zoom;
+        page_h = @as(f32, @floatFromInt(win.size.h)) * head.zoom;
+    }
+    head.zoom = factor;
+    sizeWindow(win);
+}
+
+/// The zoom of the window of "." (`wm attributes . -zoom`). The scene of
+/// a frame is at the scale of the page times this zoom: the page needs
+/// it for the place of a pointer in the window (`web/ztk.js`).
+export fn ztk_zoom() f32 {
+    return head.zoom;
+}
+
+/// A new size and a new scale of the page for the window, at a zoom of 1.
+export fn ztk_resize(w: i32, h: i32, scale: f32) void {
+    const win = app.window orelse return;
+    page_w = @floatFromInt(w);
+    page_h = @floatFromInt(h);
+    page_scale = scale;
+    sizeWindow(win);
+}
+
+/// The height of the part of the window that the keyboard of a phone
+/// covers, in logical pixels, or 0: the `keyboard` of `tk insets`, with
+/// an `<<Insets>>` event when it changes (ztk#2589). The page takes it
+/// from its visual viewport (`web/ztk.js`).
+export fn ztk_keyboard_inset(height: i32) void {
+    const win = app.window orelse return;
+    head.insets(win, .{}, @max(height, 0));
+}
+
+/// A new scale of the page (devicePixelRatio) for the window, with its
+/// size kept.
 export fn ztk_scale(scale: f32) void {
     const win = app.window orelse return;
-    head.setScale(win, scale);
+    page_scale = scale;
+    win.pixels = pagePixels();
+    head.setScale(win, scale * head.zoom);
     placeTops();
 }
 
@@ -757,43 +1000,65 @@ export fn ztk_atlas_version() u32 {
 
 var a11y_buf: std.ArrayListUnmanaged(u8) = .empty;
 
-fn appendJsonString(out: *std.ArrayListUnmanaged(u8), text: []const u8) !void {
-    try out.append(gpa, '"');
-    for (text) |c| switch (c) {
-        '"' => try out.appendSlice(gpa, "\\\""),
-        '\\' => try out.appendSlice(gpa, "\\\\"),
-        '\n' => try out.appendSlice(gpa, "\\n"),
-        0...9, 11...31 => try out.print(gpa, "\\u{x:0>4}", .{c}),
-        else => try out.append(gpa, c),
-    };
-    try out.append(gpa, '"');
-}
+const a11y_json = @import("a11y_json.zig");
+const appendJson = a11y_json.string;
 
-fn a11yNode(w: *ztk.widget.Widget, ox: i32, oy: i32) !void {
-    if (!w.mapped) return;
-    const x = ox + w.geom.x;
-    const y = oy + w.geom.y;
-    if (w.class.role.len > 0 and w.parent != null) {
-        if (a11y_buf.items.len > 1) try a11y_buf.append(gpa, ',');
-        try a11y_buf.appendSlice(gpa, "{\"path\":");
-        try appendJsonString(&a11y_buf, w.path);
-        const a11y = @import("a11y.zig");
-        try a11y_buf.appendSlice(gpa, ",\"role\":");
-        try appendJsonString(&a11y_buf, if (a11y.getText(w, .role).len > 0) a11y.getText(w, .role) else w.class.role);
-        try a11y_buf.appendSlice(gpa, ",\"name\":");
-        try appendJsonString(&a11y_buf, a11y.nameOf(w));
-        try a11y_buf.print(gpa, ",\"x\":{d},\"y\":{d},\"w\":{d},\"h\":{d},\"selected\":{},\"disabled\":{},\"focus\":{},\"live\":\"{s}\"}}", .{ x, y, w.geom.w, w.geom.h, w.state.selected, w.state.disabled, w.state.focus, @tagName(a11y.liveOf(w)) });
-    }
-    for (w.children.items) |c| try a11yNode(c, x, y);
-}
-
-/// The accessible nodes of the window of "." as JSON: path, role, name, bounds, and states.
+/// The accessible nodes of the windows and of the posted menus as JSON
+/// (`a11y_json.write`).
 export fn ztk_a11y() usize {
     a11y_buf.clearRetainingCapacity();
-    a11y_buf.append(gpa, '[') catch return 0;
-    if (app.root) |r| a11yNode(r, -r.geom.x, -r.geom.y) catch return 0;
-    a11y_buf.append(gpa, ']') catch return 0;
+    a11y_json.write(app, gpa, &a11y_buf) catch return 0;
     return a11y_buf.items.len;
+}
+
+/// A press that waits for the next frame: a command that the page runs in
+/// this call could not wait for a dialog.
+const Press = struct { path: []u8, key: ?[]u8 };
+var presses: std.ArrayListUnmanaged(Press) = .empty;
+
+fn runPresses(_: ?*anyopaque) void {
+    while (presses.items.len > 0) {
+        const p = presses.orderedRemove(0);
+        defer gpa.free(p.path);
+        defer if (p.key) |k| gpa.free(k);
+        _ = a11y_json.press(app, p.path, p.key);
+    }
+}
+
+/// Does the main action of a widget at the next frame, or of its item KEY
+/// when KEY_LEN is not negative: a click of a screen reader on an element
+/// of the page.
+export fn ztk_a11y_press(ptr: [*]const u8, len: usize, key_ptr: [*]const u8, key_len: i32) void {
+    const path = gpa.dupe(u8, ptr[0..len]) catch return;
+    const key: ?[]u8 = if (key_len < 0) null else gpa.dupe(u8, key_ptr[0..@intCast(key_len)]) catch return gpa.free(path);
+    presses.append(gpa, .{ .path = path, .key = key }) catch {
+        gpa.free(path);
+        if (key) |k| gpa.free(k);
+        return;
+    };
+    _ = app.loop.addNative(0, runPresses, null) catch {};
+}
+
+/// Replaces characters of the text of a widget, which are OLD: a change
+/// that the browser made in a text field of the page.
+export fn ztk_a11y_replace(ptr: [*]const u8, len: usize, first: u32, last: u32, old_ptr: [*]const u8, old_len: usize, text_ptr: [*]const u8, text_len: usize) bool {
+    return a11y_json.replace(app, ptr[0..len], first, last, old_ptr[0..old_len], text_ptr[0..text_len]);
+}
+
+/// Gives a widget the focus: a screen reader gave it to its element.
+export fn ztk_a11y_focus(ptr: [*]const u8, len: usize) bool {
+    return a11y_json.focusOn(app, ptr[0..len]);
+}
+
+/// True when Tab, or Shift-Tab with BACK, goes out of the app: the page
+/// then moves its focus (`focus.leaves`).
+export fn ztk_tab_leaves(back: bool) bool {
+    return @import("focus.zig").leaves(app, back);
+}
+
+/// Tab of the page came into the app, from its end with BACK.
+export fn ztk_tab_enter(back: bool) void {
+    @import("focus.zig").enter(app, back);
 }
 
 export fn ztk_a11y_ptr() [*]const u8 {
@@ -813,7 +1078,7 @@ export fn ztk_announced() usize {
     for (log.since(said_seen), 0..) |e, i| {
         if (i > 0) said_buf.append(gpa, ',') catch return 0;
         said_buf.print(gpa, "[\"{s}\",", .{@tagName(e.politeness)}) catch return 0;
-        appendJsonString(&said_buf, e.text) catch return 0;
+        appendJson(gpa, &said_buf, e.text) catch return 0;
         said_buf.append(gpa, ']') catch return 0;
     }
     said_seen = log.count;
@@ -1221,6 +1486,18 @@ export fn ztk_bundle_mount() i32 {
     // The web build has no file commands (`bundle/webapp.zig`).
     webapp.register(&it, m.main, .missing) catch return 1;
     bundle_mounted = true;
+    // The loader of the extensions of the project (ztcl#2379), and each
+    // script that the manifest puts before the main script. The path goes
+    // into the command as a list element, so a space in it is safe.
+    for (m.before) |path| {
+        const cmd = ztcl.value.newList(a, &.{ .{ .str = "source" }, .{ .str = path } }) catch return 1;
+        _ = it.eval(it.str(cmd) catch return 1) catch {
+            // The stack names the file and the line, which the message does not.
+            const info = it.getVarPlain("::errorInfo") catch it.result;
+            result_buf.appendSlice(gpa, it.str(info) catch "error in the loader") catch {};
+            return 1;
+        };
+    }
     result_buf.appendSlice(gpa, m.main) catch return 1;
     return 0;
 }
