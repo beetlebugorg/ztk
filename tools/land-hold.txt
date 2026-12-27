@@ -87,3 +87,14 @@ e975a955f063d643483dc660494b6cc7f7f5d7bb land/tool-start-makes-branch-names
 4c96815b8804eb5688fff8a920520cd9ae9d17a8 land/contract-guides-and-bloat
 061e5b160c98eb02f3c199915d5d1d4e77edfb4c land/contract-fonts-and-the-size-check
 06fb1c3743d4b89d0fd69854bf7ba9801b880bb6 land/animate-next-and-the-lander-note
+# On main, or on main in other words, 2026-12-27.
+c6e864362e555cdbf58d74c4bd44ed714ac2fc14 land/ci-daily
+f6ae0d8f5804513e928cad606df0d6fc4d40eb10 land/fix-bundle-takes-an-old-runtime
+8a70c3d84d618ea946ec49cbb15c3cbb21f390e5 land/finger-up-as-a-popup-closes
+13797e02949d80d99f199b1b8c46d949e9b15484 land/five-branches-in-one
+3ec6546ad13a80936872cfa908de4943b256b7d6 land/a-large-window-for-screen-readers
+52df4f8b5603364438114fe22b07257ce5f836aa land/hand-land-waits-with-the-five-parts
+8578f6800d70ac1a7e4781a9c3dbce44b821b33d land/fingers-with-the-five-parts
+878ec33b36c9cac8c60cae8f44f3f4bbf8ef186a land/canvas-text-index-font-and-tab
+e097b773a121215dea1aed7c997539e956ec822b land/fix-2479-endless-recursion-and-2475-a-late-event
+d4dfec239c8cce14b60324f43be5407b6cbda987 land/endless-recursion-and-a-late-event
