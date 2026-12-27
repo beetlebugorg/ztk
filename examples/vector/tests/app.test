@@ -181,6 +181,13 @@ test app-15 {the arrow keys walk the rows of the Layers panel, one by one} -body
     list [lsort -unique $got] [llength [ztk::canvas selection $c]]
 } -result {1 4}
 
+# The middle of the part of a cell that shows. As in Tk, a point up to 4
+# pixels past the right edge of a column is in that column, so a click
+# near the left edge of a cell hits the column at its left (ztk#2590).
+proc cellMiddle {t x w} {
+    expr {$x + min($w, [winfo width $t] - $x) / 2}
+}
+
 test app-16 {the eye hides a group and the lock keeps a shape from a click; undo takes each back} -body {
     set t $::vector::layers::tree
     set row g:group:7
@@ -189,8 +196,8 @@ test app-16 {the eye hides a group and the lock keeps a shape from a click; undo
     update
     $t see $row
     update
-    lassign [$t bbox $row eye] x y
-    event generate $t <ButtonPress-1> -x [expr {$x + 4}] -y [expr {$y + 4}]
+    lassign [$t bbox $row eye] x y w
+    event generate $t <ButtonPress-1> -x [cellMiddle $t $x $w] -y [expr {$y + 4}]
     update
     set ids [vector::layers::shapes $c $row]
     set hidden [lsort -unique [lmap id $ids { $c itemcget $id -state }]]
@@ -202,8 +209,8 @@ test app-16 {the eye hides a group and the lock keeps a shape from a click; undo
     update
     # An undo can make the shapes again, with new ids.
     set ids [vector::layers::shapes $c $row]
-    lassign [$t bbox $row lock] x y
-    event generate $t <ButtonPress-1> -x [expr {$x + 4}] -y [expr {$y + 4}]
+    lassign [$t bbox $row lock] x y w
+    event generate $t <ButtonPress-1> -x [cellMiddle $t $x $w] -y [expr {$y + 4}]
     update
     lappend out [lsort -unique [lmap id $ids { $c itemcget $id -state }]] [$t set $row lock]
     $c history undo
