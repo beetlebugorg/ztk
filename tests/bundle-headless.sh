@@ -14,6 +14,11 @@
 # Use: tests/bundle-headless.sh [ztk]
 set -eu
 ztk="${1:-zig-out/bin/ztk}"
+# Some steps change the folder, so the path has to be whole.
+case "$ztk" in
+    /* | [A-Za-z]:*) ;;
+    *) ztk="$PWD/$ztk" ;;
+esac
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
 cat > "$dir/app.tcl" <<'TCL'
