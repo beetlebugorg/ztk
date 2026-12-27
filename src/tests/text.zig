@@ -2291,3 +2291,31 @@ test "shape: a sign with the emoji selector is in color in each order of the tex
         }
     }
 }
+
+test "shape: a font with spacing or tabular digits has a face that came after it (ztk#2595)" {
+    const gpa = t.allocator;
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    // As in a build with no symbol face: the finder gives the first fallback.
+    while (fonts.fallbacks.pop()) |face| gpa.destroy(face);
+    var cf: CoverFinder = .{};
+    fonts.finder = .{ .ctx = &cf, .vtable = &CoverFinder.vt };
+    const descs = [_]font_mod.FontDesc{
+        .{ .size = 20 },
+        .{ .size = 20, .tracking = 2 },
+        .{ .size = 20, .leading = 30 },
+        .{ .size = 20, .numeric = .tabular },
+        .{ .size = 20, .numeric = .tabular, .tracking = 2, .leading = 30 },
+    };
+    var all: [descs.len]*font_mod.Font = undefined;
+    for (descs, &all) |d, *font| font.* = try fonts.get(d, 1);
+    // U+2500: Inter lacks it, and the face of the finder has it.
+    for (all, 0..) |font, i| {
+        errdefer std.debug.print("font {d}\n", .{i});
+        var run = try shape_mod.shape(gpa, font, "\u{2500}");
+        defer run.deinit(gpa);
+        try t.expect(run.glyphs[0].id != 0);
+        try t.expectEqual(1, run.glyphs[0].face);
+        for (all[0..i]) |other| try t.expect(other != font);
+    }
+}

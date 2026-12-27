@@ -669,6 +669,11 @@ pub const Fonts = struct {
         defer list.deinit(f.gpa);
         while (it.next()) |e| if (e.key_ptr.face < fallback_base and e.value_ptr.*.system == null) try list.append(f.gpa, e.value_ptr.*);
         for (list.items) |font| try f.link(font);
+        // A twin copied the first fallback of its plain font when it was made.
+        for (f.twins.items) |x| {
+            const plain = x.base orelse continue;
+            if (plain.system == null) x.fallback = plain.fallback;
+        }
     }
 
     /// For a code point that no face of a font has: asks the finder for
