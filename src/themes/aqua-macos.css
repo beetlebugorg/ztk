@@ -92,6 +92,7 @@
     --placeholder: rgba(0, 0, 0, 0.75);
     --separator: rgba(0, 0, 0, 0.6);
     --off: rgba(0, 0, 0, 0.25);
+    --off-fill: rgba(0, 0, 0, 0.4);
     --focus-ring: rgba(0, 103, 244, 1);
     --group-border: rgba(0, 0, 0, 0.6);
     --segment-border: rgba(0, 0, 0, 0.6);
@@ -110,6 +111,7 @@
     --placeholder: rgba(255, 255, 255, 0.8);
     --separator: rgba(255, 255, 255, 0.6);
     --off: rgba(255, 255, 255, 0.3);
+    --off-fill: rgba(255, 255, 255, 0.4);
     --focus-ring: rgba(26, 169, 255, 1);
     --group-border: rgba(255, 255, 255, 0.6);
     --segment-border: rgba(255, 255, 255, 0.6);
@@ -336,6 +338,7 @@ Scale::fill {
 
 /* A disabled slider keeps its knob, and its fill loses the accent. */
 Scale:disabled {
+  color: var(--disabled-fg);
   opacity: 1;
 }
 
