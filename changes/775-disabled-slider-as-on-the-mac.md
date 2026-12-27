@@ -1,0 +1,1 @@
+- **A disabled `scale` on macOS looks like a disabled slider of the system** (#775). Its knob stays white, and the bar on its left is gray in place of the accent color. Before, the whole slider was half transparent.
