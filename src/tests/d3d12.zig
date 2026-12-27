@@ -581,7 +581,7 @@ test "d3d12: hidden quads left out and split boxes draw as the main pipeline" {
         // The cheap pipelines call the functions of the main one; the
         // compiler of the shaders may still fuse the arithmetic in another way.
         const w = worstOf(slow.pixels, fast.pixels);
-        tst.noteIf(w > 0, "d3d12 shortcuts, variant {d}: worst difference {d}", .{ variant, w });
+        tst.noteIf(w > 1, "d3d12 shortcuts, variant {d}: worst difference {d}", .{ variant, w });
         try t.expect(w <= 1);
     }
 }
