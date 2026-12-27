@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const event = @import("../base/event.zig");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
 
@@ -23,6 +24,18 @@ test "phone: the core sends the events of each finger to the widget where it beg
     h.head.touch(h.win, 7, .ended, 160, 25);
     try h.update();
     try t.expectEqualStrings("{.a TouchBegan 7 10 20} {.b TouchBegan 8 50 30} {.a TouchMoved 7 160 25} {.b TouchEnded 8 50 30} {.a TouchEnded 7 160 25}", try h.eval("set ::log"));
+}
+
+test "phone: the events of a finger have the time of the system (#2613)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::log {}; frame .a -width 100 -height 100; pack .a; foreach e {TouchBegan TouchMoved TouchEnded} {bind .a <<$e>> {lappend ::log %t}}; update");
+    for ([_]event.TouchPhase{ .began, .moved, .ended }, [_]u32{ 1000, 1016, 1200 }) |phase, ms| {
+        h.head.push(.{ .touch = .{ .window = h.win, .id = 1, .phase = phase, .x = 10, .y = 10, .time_ms = ms } });
+    }
+    try h.update();
+    try t.expectEqualStrings("1000 1016 1200", try h.eval("set ::log"));
 }
 
 test "phone: a widget that a finger holds can be deleted" {
