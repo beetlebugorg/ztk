@@ -125,6 +125,10 @@ let names = [];
 function choose(name) {
   groups.forEach((g, n) => {
     const tabs = tabsOf(g);
+    // A group with no tab yet, as in a pane that the search panel still
+    // fills, waits for the next choice. tools/site-check.tcl refuses a
+    // built page with a group of no tab.
+    if (!tabs.length) return;
     const tab = tabs.find((i) => i.dataset.tab === name);
     const on = tab ?? tabs[0];
     on.checked = true;

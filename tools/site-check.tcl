@@ -16,6 +16,8 @@
 # - the sub-bar of each page has the links of docs/site/kit/links.tsv
 #   for ztk, in order. ztcl has the same file (tools/shared.sha256), so
 #   the links of both sites have the same order.
+# - each tab group of a page starts with its first tab (docs/site/tabs.js
+#   passes over a group with none);
 # - each page links the style sheet of the site kit, assets/kit/bb.css,
 #   which has the style of the top bar and the sub-bar, and the palette
 #   of Ember, assets/ember.css, after site.css. The page of play/ is in
@@ -225,6 +227,12 @@ foreach path [lsort [pages $out]] {
         lappend bad "$url: no canonical link to its URL"
     }
     if {![dict exists $listed $url]} { lappend bad "$url: not in sitemap.xml" }
+    # Each tab group starts with its first tab. docs/site/tabs.js passes
+    # over a group with no tab, as a pane of the search panel can be half
+    # there, so only this check finds such a group on a built page.
+    set groups [llength [regexp -all -inline {<div class="tabs(?: [^"]*)?">} $text]]
+    set full [llength [regexp -all -inline {<div class="tabs(?: [^"]*)?">\s*<input type="radio"[^>]*? data-tab="} $text]]
+    if {$groups != $full} { lappend bad "$url: [expr {$groups - $full}] tab groups with no tab" }
 }
 
 # The block "Set and get" of each option of each widget page.
