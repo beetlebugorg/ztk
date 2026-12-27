@@ -567,13 +567,58 @@ pub fn textAdvance(app: *App, text: []const u8, desc: font_mod.FontDesc) i32 {
     return width;
 }
 
-/// The size of lines of text in a font. A newline starts a new line.
+/// The lines of a text of a label or a canvas, as Tk_ComputeTextLayout of
+/// Tk divides it: a newline and a carriage return each end a line. A
+/// newline at the end starts an empty line, and a carriage return there
+/// does not.
+pub const TextLines = struct {
+    rest: ?[]const u8,
+
+    pub fn next(l: *TextLines) ?[]const u8 {
+        const text = l.rest orelse return null;
+        const k = std.mem.indexOfAny(u8, text, "\n\r") orelse {
+            l.rest = null;
+            return text;
+        };
+        l.rest = if (text[k] == '\r' and k + 1 == text.len) null else text[k + 1 ..];
+        return text[0..k];
+    }
+};
+
+pub fn textLines(text: []const u8) TextLines {
+    return .{ .rest = text };
+}
+
+test "paint: the lines of a text end at a newline and at a carriage return (ztk#2492)" {
+    const t = std.testing;
+    // The numbers of lines of wish 8.6.14 and 9.1.0.
+    for ([_]struct { []const u8, []const []const u8 }{
+        .{ "", &.{""} },
+        .{ "ab", &.{"ab"} },
+        .{ "a\nb", &.{ "a", "b" } },
+        .{ "a\rb", &.{ "a", "b" } },
+        .{ "a\r\nb", &.{ "a", "", "b" } },
+        .{ "a\n\rb", &.{ "a", "", "b" } },
+        .{ "a\n", &.{ "a", "" } },
+        .{ "a\r", &.{"a"} },
+        .{ "\r", &.{""} },
+        .{ "a\r\n", &.{ "a", "", "" } },
+        .{ "a\r\r", &.{ "a", "" } },
+    }) |c| {
+        var it = textLines(c[0]);
+        for (c[1]) |line| try t.expectEqualStrings(line, it.next() orelse return error.TooFewLines);
+        try t.expectEqual(@as(?[]const u8, null), it.next());
+    }
+}
+
+/// The size of lines of text in a font. A newline or a carriage return
+/// starts a new line (`TextLines`).
 pub fn textSize(app: *App, text: []const u8, desc: font_mod.FontDesc) geom.Size {
     const font = measureFont(app, desc) orelse return .{};
     const m = font_mod.Fonts.metrics(font);
     var width: i32 = 0;
     var lines: i64 = 0;
-    var it = std.mem.splitScalar(u8, text, '\n');
+    var it = textLines(text);
     // The spaces at the end of a line count, as in Tk_ComputeTextLayout:
     // a break of `wrapText` has already dropped those of a wrap.
     while (it.next()) |line| {
@@ -595,7 +640,7 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
     var out: std.ArrayListUnmanaged(u8) = .empty;
     errdefer out.deinit(gpa);
     const font = measureFont(app, desc) orelse return gpa.dupe(u8, text);
-    var lines = std.mem.splitScalar(u8, text, '\n');
+    var lines = textLines(text);
     var first_line = true;
     while (lines.next()) |line_in| {
         if (!first_line) try out.append(gpa, '\n');
@@ -920,7 +965,7 @@ pub fn labelSpans(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []con
     const cut = style.text_overflow == .ellipsis and size.w > r.w;
     if (cut) {
         size.w = 0;
-        var lines = std.mem.splitScalar(u8, text, '\n');
+        var lines = textLines(text);
         while (lines.next()) |whole| size.w = @max(size.w, lineAdvance(app, mfont, fitLine(app, mfont, whole, r.w, &buf)));
     }
     var bx: i32 = r.x;
@@ -945,7 +990,7 @@ pub fn labelSpans(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []con
     var i: i32 = 0;
     // The index of the first character of the line, for `under`.
     var first_char: i64 = 0;
-    var it = std.mem.splitScalar(u8, text, '\n');
+    var it = textLines(text);
     while (it.next()) |whole| : (i += 1) {
         const line_chars: i64 = @intCast(std.unicode.utf8CountCodepoints(whole) catch whole.len);
         defer first_char += line_chars + 1;
@@ -1084,7 +1129,7 @@ pub fn labelTurned(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []co
     const hw = @as(f64, @floatFromInt(size.w)) / 2;
     const hh = @as(f64, @floatFromInt(size.h)) / 2;
     var i: i32 = 0;
-    var it = std.mem.splitScalar(u8, text, '\n');
+    var it = textLines(text);
     while (it.next()) |line| : (i += 1) {
         if (line.len == 0) continue;
         const lw = lineWidth(app, mfont, line);
@@ -1291,7 +1336,7 @@ const FontWidths = struct {
 /// LINE is a slice of `text`: a text of several fonts has its own.
 pub fn wrapWith(a: std.mem.Allocator, text: []const u8, m: anytype, max_w: i32) ![]const []const u8 {
     var out: std.ArrayListUnmanaged([]const u8) = .empty;
-    var paras = std.mem.splitScalar(u8, text, '\n');
+    var paras = textLines(text);
     while (paras.next()) |para| {
         // Each line is the longest run of whole words that fits.
         var line_start: usize = 0;

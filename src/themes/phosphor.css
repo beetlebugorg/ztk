@@ -74,7 +74,7 @@ Checkbutton::indicator, Radiobutton::indicator { background-color: var(--field);
 Radiobutton::indicator { border-radius: 50%; }
 Checkbutton:hover::indicator, Radiobutton:hover::indicator { border-color: var(--bright); }
 Checkbutton:checked::indicator, Checkbutton:indeterminate::indicator, Radiobutton:checked::indicator { background-color: var(--accent); border-color: var(--accent); }
-Checkbutton:disabled::indicator, Radiobutton:disabled::indicator { background-color: var(--field); border-color: var(--off-line); opacity: 1; }
+Checkbutton:disabled::indicator, Radiobutton:disabled::indicator { background-color: var(--field); border-color: var(--off-line); color: var(--off-fg); opacity: 1; }
 Checkbutton.switch::indicator { background-color: var(--track); color: var(--line); border: 1px solid var(--line); border-radius: 0; }
 Checkbutton.switch:checked::indicator { background-color: var(--accent); color: var(--accent-fg); }
 Checkbutton.switch:disabled::indicator { color: var(--off-line); border-color: var(--off-line); }

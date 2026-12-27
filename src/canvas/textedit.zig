@@ -143,6 +143,9 @@ fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
     // order of the glyphs of a line from right to left.
     const px: i32 = @intFromFloat(std.math.clamp(lx, -1e6, 1e6));
     const at = tc.runs[li].charUnder(tc.lines[li], px);
+    // Past the end of the last line is the end of the text, also after a
+    // carriage return there.
+    if (li + 1 == tc.lines.len and at == tc.lines[li].len) return charLen(item.style.attr.text);
     return charLen(item.style.attr.text[0 .. tc.starts[li] + at]);
 }
 

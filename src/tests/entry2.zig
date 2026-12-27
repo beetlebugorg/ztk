@@ -391,7 +391,7 @@ test "entry2: an error of the validation of a ttk entry is the error of the edit
     }
     // The error of an edit that the script catches is not the error of
     // the outer edit.
-    try t.expectEqualStrings("0 {} q", try h.eval("ttk::entry .f -textvariable fv -validate key -validatecommand {catch {.f insert end q}; expr 1}; list [catch {.f insert 0 a} m] $m [.f get]"));
+    try t.expectEqualStrings("0 1 q", try h.eval("ttk::entry .f -textvariable fv -validate key -validatecommand {catch {.f insert end q}; expr 1}; list [catch {.f insert 0 a} m] $m [.f get]"));
     // The error of a write trace of -textvariable comes from the key binding too.
     try t.expectEqualStrings("{can't set \"kv\": kam}", try h.eval("set bg {}; entry .k -textvariable kv; pack .k; trace add variable kv write {error kam; list}; focus .k; update; event generate .k <Key-a>; update; set bg"));
     // With a selection, a key of a classic entry inserts also when the
@@ -622,4 +622,30 @@ test "entry2: the keys that select and paste on Linux, and Shift after a selecti
         try t.expectEqualStrings(if (c[2].len > 0) c[2] else c[1], try h.eval(try std.fmt.bufPrint(&buf, "key .ttk {s}", .{c[0]})));
     }
     try t.expectEqualStrings("cd.e", try h.eval("key .entry Control-Insert {3 7}; clipboard get"));
+}
+
+test "entry2: insert and delete of a ttk entry give the answer of the validation (#2542)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The results of wish 8.6.14 and 9.1.0.
+    for ([_][2][]const u8{
+        .{ "ttk::entry .e -validate key -validatecommand {return yes}; list [.e insert end abc] [.e delete 0] [.e insert end {}] [.e delete 0 0] [.e get]", "yes yes {} {} bc" },
+        .{ ".e configure -validatecommand {return false}; list [.e insert end x] [.e get]", "false bc" },
+        .{ ".e configure -validatecommand {expr 0} -invalidcommand {set z inv}; .e insert end x", "inv" },
+        .{ ".e configure -validate focus; .e insert end x", "" },
+        .{ "entry .c -validate key -validatecommand {expr 1}; .c insert end x", "" },
+    }) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
+}
+
+test "entry2: set of a combobox gives the text of a trace that fails, with no error (#2542)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set v {}; proc tr args {error boom}; trace add variable v write tr; ttk::combobox .c -textvariable v; ttk::spinbox .s -textvariable v");
+    for ([_][2][]const u8{
+        .{ "list [catch {.c set q} m] $m [.c get] $v", "0 {can't set \"v\": boom} q q" },
+        .{ "list [catch {.s set r} m] $m [.s get] $v", "0 {can't set \"v\": boom} r r" },
+        .{ "trace remove variable v write tr; list [.c set a] [.s set b] $v", "{} {} b" },
+    }) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
 }

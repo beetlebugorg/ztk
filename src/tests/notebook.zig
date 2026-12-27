@@ -382,7 +382,9 @@ test "notebook: a disabled tab is not the current tab (#2503)" {
         _ = try h.eval("proc nb args {destroy .n; ttk::notebook .n; pack .n; foreach i {a b c d} {.n add [frame .n.$i -width 50 -height 50] -text $i}; update; foreach s $args {eval .n $s}; .n select}");
         try expectEvals(&h, &.{
             .{ "nb {select 1} {tab 1 -state disabled}", ".n.c" },
-            .{ "list [winfo ismapped .n.b] [winfo ismapped .n.c]", "0 1" },
+            // The new page is mapped after the command, as in wish.
+            .{ "list [winfo ismapped .n.b] [winfo ismapped .n.c]", "0 0" },
+            .{ "update; list [winfo ismapped .n.b] [winfo ismapped .n.c]", "0 1" },
             .{ "nb {select 3} {tab 3 -state disabled}", ".n.c" },
             .{ "nb {select 1} {tab 1 -state hidden}", ".n.c" },
             .{ "nb {select 1} {tab 2 -state disabled} {forget 1}", ".n.d" },
@@ -688,6 +690,51 @@ test "notebook: a wheel with no effect on the tabs scrolls the flex container (#
             .{ "s pan 8 6 0 20", "20 a" },
             .{ ".f.n state disabled; s wheel 8 6 -120", "48 a" },
             .{ ".f.n state !disabled; .f.n hide 1; s wheel 8 6 -120", "48 a" },
+        });
+    }
+}
+
+test "notebook: a page or a notebook that its Unmap binding destroys in add -state hidden (#2542)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    for ([_][]const u8{ "destroy .n.a", "destroy .n", ".n forget .n.a", "destroy .n.a .n.b" }) |body| for ([_][]const u8{ ".n add .n.a -state hidden", ".n insert end .n.a -state hidden", ".n tab .n.a -state hidden", ".n hide .n.a" }) |cmd| {
+        _ = try h.eval("catch {destroy .n}; ttk::notebook .n; pack .n; foreach p {a b} {frame .n.$p -width 50 -height 50; .n add .n.$p -text $p}; update");
+        try h.app.it.setVar("body", .{ .str = body });
+        try h.app.it.setVar("cmd", .{ .str = cmd });
+        errdefer std.debug.print("case: {s} in {s}\n", .{ body, cmd });
+        try t.expectEqualStrings("0 0", try h.eval("bind .n.a <Unmap> $body; set r [catch $cmd]; update; list $r [expr {[winfo exists .n] && \".n.a\" in [.n tabs]}]"));
+    };
+}
+
+test "notebook: a page that goes away gets its Unmap before the command returns (#2542)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval(
+            \\proc m {} {set r {}; foreach p {a b c} {append r [winfo ismapped .n.$p]}; return $r}
+            \\proc go {idle script} {
+            \\  catch {destroy .n}; ttk::notebook .n; pack .n
+            \\  foreach p {a b c} {.n add [frame .n.$p -width 50 -height 50] -text $p}
+            \\  update; set ::l {}
+            \\  foreach p {a b c} {foreach e {Map Unmap} {bind .n.$p <$e> "lappend ::l $p$e \[m]"}}
+            \\  bind .n <<NotebookTabChanged>> {lappend ::l changed [m]}
+            \\  eval $script; lappend ::l done [m]
+            \\  if {$idle} {update idletasks; lappend ::l idle}
+            \\  update; set ::l
+            \\}
+        );
+        // The order and the maps of wish 8.6.14 and 9.1.0.
+        const away = "aUnmap 000 done 000 changed 000 bMap 010";
+        try expectEvals(&h, &.{
+            .{ "go 0 {.n forget 0}", away },
+            .{ "go 0 {.n hide 0}", away },
+            .{ "go 0 {.n tab 0 -state disabled}", away },
+            .{ "go 1 {.n forget 0}", "aUnmap 000 done 000 bMap 010 idle changed 010" },
+            .{ "go 0 {.n select 1}", "aUnmap 000 bMap 010 done 010 changed 010" },
+            // A binding can destroy the notebook.
+            .{ "go 0 {bind .n.a <Unmap> {destroy .n}; proc m {} {}; catch {.n hide 0}}; winfo exists .n", "0" },
         });
     }
 }

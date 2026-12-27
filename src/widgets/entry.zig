@@ -168,6 +168,9 @@ pub const Data = struct {
     /// The last write of the variable failed, with the message in the
     /// result of the interpreter: `insert` and `delete` give it, as in Tk.
     var_failed: bool = false,
+    /// The answer of the last script of a validation in an `insert` or a
+    /// `delete` of a ttk entry: the result of the command, as in wish.
+    answer: []const u8 = "",
     /// The mode of `-validate`. A validation can set it to `none`.
     mode: Mode = .none,
     /// The flags of the validation in Tk: a validation runs, a value is
@@ -1334,7 +1337,10 @@ fn runValidation(w: *Widget, script: Value, r: Reason) ?[]const u8 {
         return null;
     };
     // An edit in the script can have failed with the error caught.
-    if (w.life != .dead) dataOf(w).var_failed = false;
+    if (w.life != .dead) {
+        dataOf(w).var_failed = false;
+        dataOf(w).answer = res;
+    }
     return res;
 }
 
@@ -1369,6 +1375,19 @@ fn dropError(w: *Widget) ztcl.Error!void {
     if (w.life == .dead or !dataOf(w).var_failed) return;
     dataOf(w).var_failed = false;
     try w.app.it.finishError();
+}
+
+/// The result of `set` of a ttk combobox or spinbox: empty, or the error
+/// text of a trace of `-textvariable` that failed, which is no error of the
+/// command, as in wish.
+pub fn setCommand(w: *Widget, value: []const u8) ztcl.Error!Value {
+    const it = w.app.it;
+    dataOf(w).var_failed = false;
+    valueChanged(w, value);
+    if (w.life == .dead or !dataOf(w).var_failed) return Value.empty;
+    const text = try it.alloc().dupe(u8, try it.str(it.result));
+    try dropError(w);
+    return .{ .str = text };
 }
 
 /// `EntryValidateChange` of Tk: runs `-validatecommand` for a change and
@@ -1634,6 +1653,18 @@ fn undoStep(w: *Widget, redo: bool) void {
 
 // ---- Widget subcommands ----
 
+/// The result of `insert` and `delete`: the error of the edit, or the answer
+/// of the validation of a ttk entry. `before` is the answer of the command
+/// around this one, when a script of that command runs this one.
+fn editResult(w: *Widget, before: []const u8) ztcl.Error!Value {
+    if (w.life == .dead) return Value.empty;
+    const d = dataOf(w);
+    const mine = d.answer;
+    d.answer = before;
+    try checkEdit(w);
+    return .{ .str = mine };
+}
+
 pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
     const sub = try it.str(argv[1]);
     const d = dataOf(w);
@@ -1649,6 +1680,8 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (!isNormal(w)) return Value.empty;
         forgetHistory(w);
         d.var_failed = false;
+        const answer = d.answer;
+        d.answer = "";
         // The command keeps the view, as in `wish`: only an edit of the
         // user brings the cursor into view.
         const see = d.see;
@@ -1661,8 +1694,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             // it moves it right, as in `wish` (entry-7.9 of Tk).
             if (left > index) keepLeft(w, left + (std.unicode.utf8CountCodepoints(text) catch 0));
         }
-        try checkEdit(w);
-        return Value.empty;
+        return try editResult(w, answer);
     }
     if (std.mem.eql(u8, sub, "delete")) {
         if (argv.len != 3 and argv.len != 4) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} delete firstIndex ?lastIndex?\"", .{w.path});
@@ -1671,6 +1703,8 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         if (!isNormal(w)) return Value.empty;
         forgetHistory(w);
         d.var_failed = false;
+        const answer = d.answer;
+        d.answer = "";
         const see = d.see;
         const left = leftIndex(w);
         deleteChars(w, first, last);
@@ -1681,8 +1715,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             // the first in view, as in `wish` (entry-8.15 to 8.17 of Tk).
             if (last > first and left > first) keepLeft(w, if (left >= last) left - (last - first) else first);
         }
-        try checkEdit(w);
-        return Value.empty;
+        return try editResult(w, answer);
     }
     if (std.mem.eql(u8, sub, "icursor")) {
         if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} icursor pos\"", .{w.path});

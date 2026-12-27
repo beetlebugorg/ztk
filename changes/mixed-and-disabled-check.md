@@ -1,0 +1,1 @@
+- **The check of a disabled box and the dash of a mixed one show in Ember, Blueprint, Deck, Mono, Phosphor, and Pixel.** Both were in the color of the box, so a mixed box looked empty, and a disabled box that is on looked like one that is off. A disabled radio button shows its dot too.

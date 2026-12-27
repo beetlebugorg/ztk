@@ -286,9 +286,9 @@ spec::widget check name Checkbutton cmd ttk::checkbutton \
     states {off {} on {set ::cv 1} hover {$w state hover} focus {focus $w} disabled {$w state disabled}} \
     rules {
         off {indicator} Checkbutton::indicator {background-color field border-color line border-radius 2px}
-        on  {indicator} Checkbutton:checked::indicator {background-color accent border-color line}
+        on  {indicator} {Checkbutton:checked::indicator, Checkbutton:indeterminate::indicator} {background-color accent border-color line}
         hover {indicator} Checkbutton:hover::indicator {border-color accent}
-        disabled {indicator} Checkbutton:disabled::indicator {background-color off-bg border-color off-line}
+        disabled {indicator} Checkbutton:disabled::indicator {background-color off-bg color off-fg border-color off-line opacity 1}
     } \
     parts {{"box" radius.s {text l} l} {"label" type.body {text r} r}} \
     measure {} \
@@ -300,7 +300,7 @@ spec::widget radio name Radiobutton cmd ttk::radiobutton \
     rules {
         off {indicator} Radiobutton::indicator {background-color field border-color line}
         on  {indicator} Radiobutton:checked::indicator {background-color accent border-color line}
-        disabled {indicator} Radiobutton:disabled::indicator {background-color off-bg border-color off-line}
+        disabled {indicator} Radiobutton:disabled::indicator {background-color off-bg color off-fg border-color off-line opacity 1}
     } \
     parts {{"circle" radius.full {text l} l}} \
     measure {} \

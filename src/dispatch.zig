@@ -1510,9 +1510,11 @@ fn nameToWindow(app: *App, it: *ztcl.Interp, text: []const u8) ztcl.Error!*Widge
     return it.fail("bad window name/identifier \"{s}\"", .{text});
 }
 
-/// Puts the call of `event generate` with no `-when` words on the queue
-/// of the app: at the front for head, after the last mark for mark, and
-/// at the end for tail.
+/// Queues a virtual event for `w` at the tail, as `event generate -when tail`.
+pub fn queueVirtual(w: *Widget, name: []const u8) ztcl.Error!void {
+    try queueGenerate(w.app, &.{ .{ .str = "event" }, .{ .str = "generate" }, .{ .str = w.path }, .{ .str = name } }, "tail");
+}
+
 /// True when the words of a queued `event generate` give a Motion event.
 fn isMotion(app: *App, words: []const []u8) bool {
     if (words.len < 4) return false;
@@ -1520,6 +1522,9 @@ fn isMotion(app: *App, words: []const []u8) bool {
     return p.type == .motion and p.prefix.len == 0;
 }
 
+/// Puts the call of `event generate` with no `-when` words on the queue
+/// of the app: at the front for head, after the last mark for mark, and
+/// at the end for tail.
 fn queueGenerate(app: *App, argv: []const Value, when: []const u8) ztcl.Error!void {
     const gpa = app.gpa;
     var words: std.ArrayListUnmanaged([]u8) = .empty;

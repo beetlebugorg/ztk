@@ -576,7 +576,8 @@ test "ttk: the keys of the tree view move items and cells as in Tk 9.1" {
     try t.expectEqualStrings("a", try h.eval(".t focus"));
     // With Shift the focus stays and the range grows from the anchor.
     _ = try h.eval(".t selection set a2; .t selection anchor a2; .t focus a2; k down 1");
-    try t.expectEqualStrings("a2 {a2 a3}", try h.eval("list [.t focus] [.t selection]"));
+    // The move goes on from a, the row of the last key, as in wish 9.1.0.
+    try t.expectEqualStrings("a2 {a1 a2}", try h.eval("list [.t focus] [.t selection]"));
     _ = try h.eval("k end 1");
     // The end of the range is a3, the last sibling, as in wish 9.1.0.
     try t.expectEqualStrings("a2 {a2 a3}", try h.eval("list [.t focus] [.t selection]"));

@@ -838,11 +838,16 @@ const Pen = struct {
                 }
             }
         } else for ((try canvas.textLines(w, item_)).lines) |ln| {
-            try p.out.str(ln.text);
-            try p.out.put(" ");
-            try p.out.pt(ln.x + ln.width * part, ln.baseline);
-            try p.out.n(part);
-            try p.out.put(" ztkShow\n");
+            const pieces = try @import("../text/shape.zig").tabPieces(p.it.alloc(), ln.run, ln.text, 0);
+            for (pieces) |s| {
+                try p.out.str(s.text);
+                try p.out.put(" ");
+                // The pieces between tabs begin at the tab stops.
+                const at = if (pieces.len == 1 and s.text.len == ln.text.len) part else 0;
+                try p.out.pt(ln.x + if (at == 0) s.x else ln.width * at, ln.baseline);
+                try p.out.n(at);
+                try p.out.put(" ztkShow\n");
+            }
         }
         if (turned) try p.out.put("grestore\n");
     }
