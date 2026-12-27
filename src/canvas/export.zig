@@ -20,6 +20,8 @@
 //! - A picture item is its picture at its point.
 //! - A window item and a bitmap item are left out.
 //! - The `-transform` of an item is a push around its commands.
+//! - An item with `-clip` is in a push with the path of its clip, and the
+//!   clip is left out. The outline of the clip is no part of the path.
 //! - `-fills` and `-strokes` give a fill or a stroke for each layer. A
 //!   gradient of `CANVAS paint` is a gradient of the picture
 //!   (`Picture.addGradient`) in the space of its paint. A pattern is the
@@ -49,6 +51,8 @@ const Colors = @import("painter.zig").Colors;
 const spans = @import("spans.zig");
 const extent = @import("extent.zig");
 const pathitem = @import("pathitem.zig");
+const clipOf = @import("painter.zig").clipOf;
+const xform = @import("xform.zig");
 const paintlist = @import("paintlist.zig");
 
 /// The writer of the picture: only SVG has text on a path.
@@ -71,11 +75,53 @@ pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, form: For
     var iter = d.order.iterator();
     while (iter.next()) |item| {
         if (effState(w, item) == .hidden) continue;
+        var cuts: u8 = 0;
+        switch (try clipOf(w, item)) {
+            .none => {},
+            .clip => continue,
+            .by => |c| cuts = try pushClip(w, gpa, pic, item, c) orelse continue,
+        }
         const t = item.style.attr.transform;
-        if (t) |m| try pic.push(gpa, .{ .transform = .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] } });
+        if (t) |m| try pic.push(gpa, .{ .transform = mat(m) });
         try one(w, gpa, pic, item, form, .{});
         if (t != null) try pic.pop(gpa);
+        for (0..cuts) |_| try pic.pop(gpa);
     }
+}
+
+/// Opens the clip of `item` by the path of `clip`, and gives the count of
+/// the pushes. Null when the clip has no inside, so the item shows
+/// nothing. The path is in the units of the clip item: a push has its
+/// `-transform`, and the next one has the path and the inverse matrix.
+fn pushClip(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *const ItemT, clip: *ItemT) !?u8 {
+    switch (item.type) {
+        .text, .image, .bitmap, .picture => {
+            // As on the screen: the box of the clip cuts these.
+            const b = extent.itemBox(w, clip) orelse return null;
+            try pic.push(gpa, .{ .clip = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2] - b[0]), @floatFromInt(b[3] - b[1]) } });
+            return 1;
+        },
+        else => {},
+    }
+    const segs = (try pathitem.segsOf(gpa, clip)) orelse return null;
+    defer gpa.free(segs);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    try p.segs.appendSlice(gpa, segs);
+    const a = &clip.style.attr;
+    const k = try pic.addClip(gpa, 0, &p, if (clip.type == .path and a.fill_rule == .nonzero) .nonzero else .evenodd);
+    const m = a.transform orelse {
+        try pic.push(gpa, .{ .clip_path = k });
+        return 1;
+    };
+    const back = xform.invert(m) orelse return null;
+    try pic.push(gpa, .{ .transform = mat(m) });
+    try pic.push(gpa, .{ .clip_path = k, .transform = mat(back) });
+    return 2;
+}
+
+fn mat(m: [6]f64) draw.Mat {
+    return .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] };
 }
 
 /// The parts of the look of an item that its options do not give.

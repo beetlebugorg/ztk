@@ -21,7 +21,9 @@
 //!   of the picture with the matrix of the gradient. A conic gradient has
 //!   no SVG form and is the color of the paint. A fill keeps its rule.
 //! - A push is a `<g>` with its transform, its opacity, and its clip (a
-//!   `<clipPath>` in `<defs>`), and its pop ends the `<g>`.
+//!   `<clipPath>` in `<defs>`), and its pop ends the `<g>`. A clip path of
+//!   the picture (`addClip`) is a `<clipPath>` too, inside the one around
+//!   it.
 //! - A picture inside the picture is a `<g>` with its transform, written
 //!   in place, to a depth of 8, as the renderers draw it.
 //!
@@ -105,7 +107,10 @@ const State = struct {
             .text_path => |t| try s.textPath(t),
             .image => |im| try s.image(im.name, im.r, im.style),
             .push => |st| {
-                try open.append(s.gpa, try s.group(st.transform, st.opacity, st.clip));
+                const cut = try s.clipPath(pic, st.clip_path);
+                if (cut) |id| try s.w.print("<g clip-path=\"url(#c{d})\">\n", .{id});
+                const n = try s.group(st.transform, st.opacity, st.clip);
+                try open.append(s.gpa, if (cut != null) n + 1 else n);
             },
             .pop => if (open.pop()) |n| try s.close(n),
             .picture => |p| {
@@ -125,6 +130,25 @@ const State = struct {
 
     fn close(s: *State, n: u8) Error!void {
         for (0..n) |_| try s.w.writeAll("</g>\n");
+    }
+
+    /// Writes the clip `k` of a picture (`Cmd.clip`) with the clips around
+    /// it, and gives its id. Null for no clip.
+    fn clipPath(s: *State, pic: *const draw.Picture, k: u32) Error!?u32 {
+        if (k == 0 or k > pic.clips.items.len) return null;
+        const c = pic.clips.items[k - 1];
+        const around = try s.clipPath(pic, c.parent);
+        const w = s.w;
+        s.clips += 1;
+        const id = s.clips;
+        try w.print("<defs><clipPath id=\"c{d}\"", .{id});
+        if (around) |a| try w.print(" clip-path=\"url(#c{d})\"", .{a});
+        try w.writeAll("><path d=\"");
+        try pathData(w, c.path.segs.items);
+        try w.writeByte('"');
+        if (c.rule == .evenodd) try w.writeAll(" clip-rule=\"evenodd\"");
+        try w.writeAll("/></clipPath></defs>\n");
+        return id;
     }
 
     /// Opens the groups of a state, and gives their count.
@@ -210,10 +234,12 @@ const State = struct {
 
     fn shape(s: *State, pic: *const draw.Picture, c: *const draw.Picture.Cmd) Error!void {
         const grad: ?u32 = if (c.paint.gradient) |gi| (if (gi < pic.gradients.items.len) try s.gradient(pic.gradients.items[gi]) else null) else null;
+        const cut = try s.clipPath(pic, c.clip);
         const w = s.w;
         try w.writeAll("<path d=\"");
         try pathData(w, c.path.segs.items);
         try w.writeByte('"');
+        if (cut) |id| try w.print(" clip-path=\"url(#c{d})\"", .{id});
         switch (c.op) {
             .fill => {
                 if (grad) |id| try urlPaint(w, "fill", id, c.paint.opacity) else try paint(w, "fill", c.paint.color, c.paint.opacity);
@@ -513,6 +539,31 @@ test "svg: a fill, a stroke, and a box of a picture" {
         \\<path d="M0 0 L10 0 L10 10 Z" fill="none" stroke="#0000ff" stroke-opacity="0.5" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-miterlimit="4"/>
         \\<rect x="1" y="2" width="3" height="4" rx="1" fill="#00ff00"/>
         \\</svg>
+        \\
+    , out.written());
+}
+
+test "svg: a shape in a clip has the clip and the one around it" {
+    const gpa = std.testing.allocator;
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    try p.moveTo(gpa, 0, 0);
+    try p.lineTo(gpa, 9, 0);
+    try p.lineTo(gpa, 9, 9);
+    try p.close(gpa);
+    const outer = try pic.addClip(gpa, 0, &p, .nonzero);
+    const inner = try pic.addClip(gpa, outer, &p, .evenodd);
+    try pic.fillIn(gpa, &p, .{ .color = .{ 1, 0, 0, 1 } }, .nonzero, inner);
+    var out: Writer.Allocating = .init(gpa);
+    defer out.deinit();
+    var s: State = .{ .gpa = gpa, .w = &out.writer, .res = undefined };
+    try s.picture(&pic, 0);
+    try std.testing.expectEqualStrings(
+        \\<defs><clipPath id="c1"><path d="M0 0 L9 0 L9 9 Z"/></clipPath></defs>
+        \\<defs><clipPath id="c2" clip-path="url(#c1)"><path d="M0 0 L9 0 L9 9 Z" clip-rule="evenodd"/></clipPath></defs>
+        \\<path d="M0 0 L9 0 L9 9 Z" clip-path="url(#c2)" fill="#ff0000"/>
         \\
     , out.written());
 }
