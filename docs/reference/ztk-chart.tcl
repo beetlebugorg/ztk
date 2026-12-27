@@ -345,6 +345,8 @@ command ztk::chart {
         error {ztk::chart .se4; .se4 series add a -values {1 x}} {expected a number or "" but got "x"} {TCL VALUE NUMBER}
         error {ztk::chart .se5; .se5 series add a; .se5 series add a} {series "a" exists} {TK SERIES EXISTS a}
         error {ztk::chart .se6; .se6 series delete a} {no series "a"} {TK LOOKUP SERIES a}
+        error {ztk::chart .se9; .se9 series add a; .se9 series add b; .se9 series delete a b} {wrong # args: should be ".se9 series delete name"} {TCL WRONGARGS}
+        error {ztk::chart .se10; .se10 series names a} {wrong # args: should be ".se10 series names"} {TCL WRONGARGS}
         error {ztk::chart .se7; .se7 series add a -color nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
         error {ztk::chart .se8; .se8 series add a -foo 1} {unknown option "-foo": must be -color, -dash, -kind, -label, or -values} {TK LOOKUP OPTION -foo}
     }
