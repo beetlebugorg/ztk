@@ -310,7 +310,9 @@ fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, co
     } else for (tc.lines, 0..) |line, li| {
         const x = e[0] + @import("textedit.zig").lineShift(item, tc, li);
         const y = e[1] + tc.top(li) + tc.rise(li);
-        try pic.text(gpa, x, y, line, .{ .font = a.font, .color = rgba(col.fill.?) });
+        for (try @import("../text/shape.zig").tabPieces(w.app.it.alloc(), &tc.runs[li], line, 0)) |p| {
+            try pic.text(gpa, x + p.x, y, p.text, .{ .font = a.font, .color = rgba(col.fill.?) });
+        }
     }
     if (turned) try pic.pop(gpa);
 }

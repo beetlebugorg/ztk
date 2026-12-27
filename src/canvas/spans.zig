@@ -301,7 +301,7 @@ pub fn layout(w: *Widget, item: *ItemT, c: *TextCache, scale: f32) !void {
         const m: Widths = .{ .fonts = &w.app.fonts, .faces = faces, .text = text };
         try lines.appendSlice(a, try paint.wrapWith(a, text, m, num.pxFloor(at.text_width)));
     } else {
-        var it = std.mem.splitScalar(u8, text, '\n');
+        var it = paint.textLines(text);
         while (it.next()) |l| try lines.append(a, l);
     }
     const n = lines.items.len;
@@ -421,10 +421,10 @@ pub fn pieces(w: *Widget, item: *ItemT) ![]Piece {
     var out: std.ArrayListUnmanaged(Piece) = .empty;
     for (tc.runs, tc.lines, 0..) |run, line, li| {
         const x = e[0] + @import("textedit.zig").lineShift(item, tc, li);
-        for (run.parts) |p| try out.append(a, .{
-            .text = line[p.start..][0..p.len],
-            .x = x + p.x,
-            .width = p.run.end_x - p.x,
+        for (run.parts) |*p| for (try shape.tabPieces(a, &p.run, line[p.start..][0..p.len], p.x)) |s| try out.append(a, .{
+            .text = s.text,
+            .x = x + s.x,
+            .width = s.end - s.x,
             .baseline = e[1] + tc.top(li) + tc.rise(li) - p.up,
             .font = list[p.look].font orelse item.style.attr.font,
             .fill = if (@import("painter.zig").ownFill(w, item, tc.looks[p.look])) list[p.look].fill else null,
