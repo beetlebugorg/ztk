@@ -33,6 +33,10 @@
 # passed for the same tip, main, and tree. A part that is missing lands
 # nothing. The publish job also makes the list of the checks of the branch
 # itself, and pushes only when the parts have a result for each of them.
+# -publish lands no branch that changes `.github/` or tools/land.tcl
+# (lockGlobs): such a change moves the power of the lander, and lands
+# only by hand. A merge of the branch lists the commits that it merges,
+# or the branch does not land (land::unlisted).
 # A part builds in a new empty Zig cache: in a kept one, zig takes the
 # result of an earlier run of the unit tests and runs no test.
 #   tclsh tools/land.tcl fix-x -dry      check only: no push, no comment
@@ -114,6 +118,10 @@ namespace eval land {
     variable root [file dirname [file dirname [file normalize [info script]]]]
     variable ztk zig-out/bin/ztk
     variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
+    # The lock of the publish job: a change of these files changes the power
+    # of the lander itself (a workflow, or the code that pushes with its
+    # rights), so -publish never lands it. They land only by hand (ztk#2601).
+    variable lockGlobs {.github/** tools/land.tcl}
     # The paths of the quiet files. The flag quiet above is no list of
     # paths: a run sets it to 0 or 1.
     variable quietPaths {
@@ -431,6 +439,36 @@ proc land::unsigned {base commit} {
 }
 proc land::unsignedWords {list} {
     return "a commit has no valid signature: [join [lmap u $list {string cat [string range [lindex $u 0] 0 9] " (" [lindex $u 1] ")"}] {, }]. Its author signs it (./sign setup NAME FOLDER in agent-identity, then git commit --amend or git rebase --exec), and pushes the branch again"
+}
+
+# The merges of base..commit whose text does not list the commits that
+# they merge (ztk#2602), as {SHA NUMBER}, NUMBER the commits that it does
+# not name. The list has a line `- SHA TITLE (AUTHOR)` for each commit of
+# the merged side that is no merge, the oldest first, as
+#   git log --reverse --no-merges --format="- %h %s (%an)" FIRST..SECOND
+# gives it; with more than 50 such commits the first 50 are enough. The
+# merges that main has stay as they are.
+proc land::unlisted {base commit} {
+    set out {}
+    foreach m [split [git rev-list --merges $base..$commit] \n] {
+        if {$m eq ""} continue
+        set parents [lrange [git rev-list --parents -n 1 $m] 1 end]
+        set named [lmap {- h} [regexp -all -inline -line {^- ([0-9a-f]{7,40}) } [git log -1 --format=%B $m]] {set h}]
+        set missing 0
+        foreach p [lrange $parents 1 end] {
+            foreach c [lrange [split [git rev-list --reverse --no-merges [lindex $parents 0]..$p] \n] 0 49] {
+                if {$c eq ""} continue
+                set found 0
+                foreach h $named {if {[string equal -length [string length $h] $h $c]} {set found 1; break}}
+                if {!$found} {incr missing}
+            }
+        }
+        if {$missing} {lappend out [list $m $missing]}
+    }
+    return $out
+}
+proc land::unlistedWords {list} {
+    return "a merge does not list the commits that it merges: [join [lmap u $list {string cat [string range [lindex $u 0] 0 9] " (" [lindex $u 1] " not named)"}] {, }]. Below its title goes one line for each, the oldest first, as `git log --reverse --no-merges --format=\"- %h %s (%an)\" FIRST..SECOND` gives them, the first 50 when there are more. Its author writes them (git commit --amend for a merge at the tip, or the merge again), signs it, and pushes the branch again"
 }
 
 # The id of a run whose full CHECK has not finished, "" when none runs, or
@@ -873,6 +911,8 @@ proc land::cacheFault {log} {
 proc land::issues {wt base head} {
     set out [dict create]
     set text [exec git -C $wt log --format=%B $base..$head]
+    # The list of a merge names the titles of other commits (ztk#2602).
+    regsub -all -line {^- [0-9a-f]{7,40} .*$} $text "" text
     # Only the forms "Closes #N", "Fixes #N", "Resolves #N", "Refs #N",
     # and "Part of #N" name an issue of the work. A bare "#15" can be the
     # number of a test or of a TIP.
@@ -1135,6 +1175,8 @@ proc land::attemptRuns {items o mode} {
         foreach item $items {
             if {[catch {unsigned $base [dict get $item commit]} odd]} {puts "land: $odd: the next pass"; return $out}
             if {[llength $odd]} {return [dict replace $out result conflict index $index message [unsignedWords $odd]]}
+            set odd [unlisted $base [dict get $item commit]]
+            if {[llength $odd]} {return [dict replace $out result conflict index $index message [unlistedWords $odd]]}
             incr index
         }
         # The lander makes no commit: it moves main forward to the branch
@@ -1414,6 +1456,19 @@ proc land::missing {wt base rows} {
     lmap n [plan [split [exec git -C $wt diff --name-only $base HEAD] \n] 0] {if {$n in $have} continue; set n}
 }
 
+# The files of BASE..TIP that only a land by hand may change (lockGlobs).
+# --no-renames: a workflow with a new name is a workflow deleted and one
+# added, and both count. -z: git puts a name with a letter outside of
+# ASCII or a quote in quotes, which no glob matches; with -z each name
+# comes as it is, ended by a 0.
+proc land::locked {base tip} {
+    variable lockGlobs
+    lmap f [split [git diff -z --name-only --no-renames $base $tip] \0] {
+        if {$f eq "" || ![matches $lockGlobs $f]} continue
+        set f
+    }
+}
+
 # -publish DIR: the job with rights. It writes the comments of the
 # refused branches, makes the stack that passed again from its own
 # fetch, and pushes it to main when main is still its base. When main
@@ -1474,9 +1529,19 @@ proc land::publish {hdir} {
                 set bad 0
                 foreach item $items {
                     if {[catch {unsigned $base [dict get $item commit]} odd]} {incr bad; puts "land: $odd: the next pass"; break}
-                    if {[llength $odd]} {incr bad; refused $item $res [unsignedWords $odd]}
+                    if {[llength $odd]} {incr bad; refused $item $res [unsignedWords $odd]; continue}
+                    set odd [unlisted $base [dict get $item commit]]
+                    if {[llength $odd]} {incr bad; refused $item $res [unlistedWords $odd]}
                 }
                 if {$bad} continue
+                # The lock, right before the push: this code comes from main,
+                # so a branch cannot take it out. A land by hand does not go
+                # through -publish.
+                set lock [locked $base [dict get [lindex $items 0] commit]]
+                if {[llength $lock]} {
+                    refused [lindex $items 0] $res "it changes [join [lmap f $lock {string cat `$f`}] {, }]. A change of `.github/` or of `tools/land.tcl` lands only by hand, after a read for security"
+                    continue
+                }
                 if {[catch {forward $wt $items $base} sha opts]} {
                     if {[dict get $opts -errorcode] eq {LAND FORWARD}} {
                         refused [lindex $items 0] [dict replace $res kind rebase] $sha
@@ -1699,6 +1764,10 @@ proc land::todo {lines failed} {
     set todo {}
     foreach {name sha} [split $lines " \n"] {
         if {$name eq "" || $sha in $failed} continue
+        # A tip that main has already has nothing to land: an old branch
+        # that nobody deleted. It gets no pass and no entry in failed, and
+        # -waiting does not name it (ztk#2601).
+        if {![catch {git merge-base --is-ancestor $sha origin/main}]} continue
         lappend todo $name
     }
     return $todo
