@@ -51,7 +51,7 @@ if [ "$ext" = dll ]; then
     bin="$lib/../bin"
     cc="${CC:-zig cc}"
     run() { # name tcl tk headless
-        if $cc -o "$tmp/$1.exe" -I"$root/bindings/c" "$root/tests/libztk/$1.c" "$lib/$2.lib" "$lib/$3.lib" 2>"$tmp/cc.log"; then
+        if $cc -o "$tmp/$1.exe" -I"$lib/../include" -I"$root/bindings/c" "$root/tests/libztk/$1.c" "$lib/$2.lib" "$lib/$3.lib" 2>"$tmp/cc.log"; then
             (cd "$bin" && ZTK_HEADLESS=$4 ZTK_NO_ANIMATION=1 timeout 60 "$tmp/$1.exe" 2>&1 | tr -d '\r')
         else
             echo "does not build"; head -20 "$tmp/cc.log"
@@ -116,8 +116,10 @@ if cc -o "$tmp/crtwin" "$root/tests/libztk/crtwin.c" "$lib/libtcl8.6.$ext" "$lib
 else
     echo "FAIL: crtwin.c does not build"; head -20 "$tmp/cc.log"; fail=1
 fi
-# The native C ABI (bindings/c/ztk.h) on a notebook.
-if cc -o "$tmp/abi" -I"$root/bindings/c" "$root/tests/libztk/abi.c" "$lib/libtcl8.6.$ext" "$lib/libtk8.6.$ext" -Wl,-rpath,"$lib" 2>"$tmp/cc.log"; then
+# The native C ABI (bindings/c/ztk.h) on a notebook. zig build libztk
+# puts ztk.h in the include folder beside lib; bindings/c has it only
+# after zig build bindings, and the night run does no such build.
+if cc -o "$tmp/abi" -I"$lib/../include" -I"$root/bindings/c" "$root/tests/libztk/abi.c" "$lib/libtcl8.6.$ext" "$lib/libtk8.6.$ext" -Wl,-rpath,"$lib" 2>"$tmp/cc.log"; then
     check abi.c "$root/tests/libztk/abi_c.want" "$(limit env ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 "$tmp/abi" 2>&1)"
 else
     echo "FAIL: abi.c does not build"; head -20 "$tmp/cc.log"; fail=1
