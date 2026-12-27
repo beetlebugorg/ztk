@@ -497,12 +497,28 @@ pub const Painter = struct {
     gpa: std.mem.Allocator,
     /// The photos of a paint that the canvas keeps, or null.
     photos: ?*@import("photouse.zig").PhotoUse = null,
+    /// `patternKey` of this paint, at its first use.
+    pattern_key: ?u64 = null,
 
     /// The photo of `name`, noted for the paint that the canvas keeps.
     fn photo(p: *Painter, name: []const u8) !?*image_mod.Photo {
         const ph = p.w.app.images.find(name);
         if (p.photos) |u| try u.note(p.gpa, name, ph);
         return ph;
+    }
+
+    /// The photos of the pattern paints of the canvas as one number. It
+    /// notes them, because a shape that keeps its quads looks up none.
+    fn patternKey(p: *Painter) u64 {
+        if (p.pattern_key) |k| return k;
+        var h: Key = .{};
+        for (dataOf(p.w).paints.values()) |pt| {
+            if (pt.kind != .pattern) continue;
+            const ph = p.photo(pt.image) catch null;
+            h.add(if (ph) |x| @as(u64, x.serial) << 32 | x.version else 0);
+        }
+        p.pattern_key = h.v;
+        return h.v;
     }
 
     fn add(p: *Painter, q: scene.Quad) !void {
@@ -616,6 +632,7 @@ pub const Painter = struct {
         if (ph.pixels.len < @as(usize, ph.width) * ph.height * 4) return false;
         var h = std.hash.Wyhash.init(0x9a77);
         h.update(ph.name);
+        h.update(std.mem.asBytes(&ph.serial));
         h.update(std.mem.asBytes(&ph.version));
         h.update(std.mem.asBytes(&ph.width));
         h.update(std.mem.asBytes(&ph.height));
@@ -1107,10 +1124,14 @@ pub const Painter = struct {
         for (c, 0..) |v, i| h.add(v - c[i & 1]);
         const style = it.style;
         // A shape with paint layers paints again after a change of a paint.
-        if (style.attr.fills.len > 0 or style.attr.strokes.len > 0) h.add(dataOf(p.w).paint_epoch);
-        // A ramp quad has the place of its row in the image page, which a
-        // restart of the atlas moves.
-        if (style.attr.fills.len > 0) h.add(p.w.app.atlas.epoch());
+        // The same holds for the photo of a pattern. A ramp quad has the
+        // place of its row in the image page, and a pattern that of its
+        // photo, which a restart of the atlas moves.
+        if (style.attr.fills.len > 0 or style.attr.strokes.len > 0) {
+            h.add(dataOf(p.w).paint_epoch);
+            h.add(p.patternKey());
+            h.add(p.w.app.atlas.epoch());
+        }
         // The commands of a path: equal points can be other curves.
         if (it.type == .path) for (it.ex().segs) |sg| {
             h.add(@backingInt(sg));

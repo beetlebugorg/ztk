@@ -390,7 +390,8 @@ pub fn shapeBytes(gpa: std.mem.Allocator, sc: *const scene.Scene, q0: usize, p0:
         var q = q0v;
         q.fill = .{ 0, 0, 0, 0 };
         q.fill2 = .{ 0, 0, 0, 0 };
-        q.border_color = .{ 0, 0, 0, 0 };
+        // A mesh has the place of its ramp or of its pattern there.
+        if (q.kind != @backingInt(scene.Kind.mesh)) q.border_color = .{ 0, 0, 0, 0 };
         // The clip of a quad is the part of the window that the frame
         // paints, which `put` gives the kept cut.
         q.clip = .{ 0, 0, 0, 0 };

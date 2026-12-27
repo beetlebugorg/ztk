@@ -5902,3 +5902,45 @@ test "canvas: a pattern paint and the box of an image item follow the photo (#26
     try expectPixel(&h, 70, 70, px_green);
     try expectPixel(&h, 85, 5, px_blue);
 }
+
+test "canvas: a pattern in a fill, a stroke, and a clipped shape follows its photo (#2615)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x100
+        \\canvas .c -width 200 -height 100 -highlightthickness 0 -background white -borderwidth 0
+        \\pack .c
+        \\image create photo p -width 10 -height 10
+        \\p put #ff0000 -to 0 0 10 10
+        \\.c paint create g -type pattern -image p
+        \\.c create rectangle 0 0 30 30 -fills {{paint g}} -outline {}
+        \\.c create path {M 40 15 L 80 15} -strokes {{paint g width 20}} -fill {} -outline {}
+        \\.c create rectangle 100 0 130 30 -tags hole
+        \\.c create rectangle 90 0 140 40 -fills {{paint g}} -outline {} -clip hole
+        \\.c create rectangle 190 90 195 95 -fill black -tags other
+        \\update
+    );
+    const cv = @import("../canvas/canvas.zig");
+    const w = h.app.find(".c").?;
+    const steps = [_]struct { []const u8, [3]u8 }{
+        .{ "p put #00ff00 -to 0 0 10 10", px_green },
+        .{ "p put #ff0000 -to 0 0 10 10", px_red },
+        .{ "image delete p; image create photo p -width 10 -height 10; p put #0000ff -to 0 0 10 10", px_blue },
+        .{ "image delete p; image create photo p -width 10 -height 10; p put #00ff00 -to 0 0 10 10", px_green },
+    };
+    for (steps) |s| {
+        // The shapes replay their quads in this paint, and the canvas
+        // keeps the one after it.
+        _ = try h.eval(".c move other -1 0; update");
+        cv.scrolled(w);
+        _ = try h.eval("update");
+        try t.expect(cv.dataOf(w).retained.valid);
+        _ = try h.eval(s[0]);
+        _ = try h.eval("update");
+        for ([_][2]usize{ .{ 15, 15 }, .{ 60, 15 }, .{ 115, 15 } }) |at| {
+            errdefer std.debug.print("after: {s}\n", .{s[0]});
+            try expectPixel(&h, at[0], at[1], s[1]);
+        }
+    }
+}
