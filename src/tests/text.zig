@@ -1887,8 +1887,9 @@ const CoverFinder = struct {
     fn families(_: *anyopaque) []const []const u8 {
         return &.{};
     }
-    fn cover(ctx: *anyopaque, cp: u21) ?fd.Found {
+    fn cover(ctx: *anyopaque, cp: u21, color: bool) ?fd.Found {
         const self: *CoverFinder = @ptrCast(@alignCast(ctx));
+        if (color) return null;
         self.asked += 1;
         const data = @embedFile("mono_regular");
         const face = @import("../text/ttf.zig").Face.initIndex(data, 0) catch return null;
@@ -2162,14 +2163,14 @@ test "shape: a sign with the emoji selector is no empty box when no face has its
     }
 }
 
-test "shape: a sign with the emoji selector takes the color image when a face has one (ztk#630)" {
-    if (!font_mod.Fonts.embedded) return error.SkipZigTest;
-    const gpa = t.allocator;
-    // A color face with U+2699 and U+2714 as the glyphs 1 and 2.
+/// A face of color images with the code points `cps`, sorted, as the
+/// glyphs 1, 2, and so on.
+fn colorFace(gpa: std.mem.Allocator, cps: []const u32) ![]u8 {
     var cmap: Bytes = .{ .gpa = gpa };
     defer cmap.list.deinit(gpa);
     for ([_]u16{ 0, 1, 3, 10, 0, 12, 12, 0 }) |v| try cmap.int(u16, v);
-    for ([_]u32{ 40, 0, 2, 0x2699, 0x2699, 1, 0x2714, 0x2714, 2 }) |v| try cmap.int(u32, v);
+    for ([_]u32{ @intCast(16 + 12 * cps.len), 0, @intCast(cps.len) }) |v| try cmap.int(u32, v);
+    for (cps, 1..) |cp, gid| for ([_]u32{ cp, cp, @intCast(gid) }) |v| try cmap.int(u32, v);
     var px: [4]u8 = .{ 1, 2, 3, 255 };
     const file = try @import("../base/png.zig").encode(gpa, .{ .width = 1, .height = 1, .pixels = &px });
     defer gpa.free(file);
@@ -2180,15 +2181,21 @@ test "shape: a sign with the emoji selector takes the color image when a face ha
     head[19] = 16;
     var hhea: [36]u8 = @splat(0);
     hhea[35] = 1;
-    const data = try fontFile(gpa, &.{
+    return fontFile(gpa, &.{
         .{ .tag = "head", .data = &head },
         .{ .tag = "hhea", .data = &hhea },
-        .{ .tag = "maxp", .data = &.{ 0, 1, 0, 0, 0, 4 } },
+        .{ .tag = "maxp", .data = &.{ 0, 1, 0, 0, 0, @intCast(cps.len + 1) } },
         .{ .tag = "hmtx", .data = &.{ 0, 16, 0, 0 } },
         .{ .tag = "cmap", .data = cmap.list.items },
         .{ .tag = "CBLC", .data = tabs.cblc },
         .{ .tag = "CBDT", .data = tabs.cbdt },
     });
+}
+
+test "shape: a sign with the emoji selector takes the color image when a face has one (ztk#630)" {
+    if (!font_mod.Fonts.embedded) return error.SkipZigTest;
+    const gpa = t.allocator;
+    const data = try colorFace(gpa, &.{ 0x2699, 0x2714 });
     defer gpa.free(data);
     var fonts = try font_mod.Fonts.init(gpa);
     defer fonts.deinit();
@@ -2206,5 +2213,54 @@ test "shape: a sign with the emoji selector takes the color image when a face ha
         try t.expectEqual(@as(usize, 1), run.glyphs.len);
         try t.expect(run.glyphs[0].id != 0);
         try t.expectEqual(c[1], run.glyphs[0].face);
+    }
+}
+
+/// The fonts of a system with a face of color images and a face of
+/// outlines, which both have the signs with a text form. It gives the
+/// outlines first, as the search on Linux does.
+const TwoFinder = struct {
+    color: []const u8,
+    outline: []const u8,
+    const fd = @import("../text/fontdir.zig");
+    const vt: fd.Finder.VTable = .{ .find = CoverFinder.find, .families = CoverFinder.families, .cover = cover };
+    fn cover(ctx: *anyopaque, cp: u21, color: bool) ?fd.Found {
+        const self: *TwoFinder = @ptrCast(@alignCast(ctx));
+        for ([_][]const u8{ self.outline, self.color }, 0..) |data, id| {
+            if (color and id == 0) continue;
+            const face = @import("../text/ttf.zig").Face.initIndex(data, 0) catch continue;
+            if (face.glyphIndex(cp) != 0) return .{ .id = @intCast(id), .data = data, .index = 0, .family = "x" };
+        }
+        return null;
+    }
+};
+
+test "shape: a sign with the emoji selector is in color in each order of the text (ztk#630)" {
+    if (!font_mod.Fonts.embedded) return error.SkipZigTest;
+    const gpa = t.allocator;
+    // The outlines of U+2600, U+2699, and U+2714 are the ones of the symbol
+    // face, as DejaVu Sans has them on many systems.
+    const data = try colorFace(gpa, &.{ 0x2600, 0x2699, 0x2714, 0x1F600 });
+    defer gpa.free(data);
+    const gear, const check, const sun, const face = .{ "\u{2699}\u{FE0F}", "\u{2714}\u{FE0F}", "\u{2600}\u{FE0F}", "\u{1F600}" };
+    for ([_][5][]const u8{
+        .{ gear, check, sun, face, gear },
+        .{ face, gear, check, sun, gear },
+        // A sign with no selector asks for outlines first.
+        .{ "\u{2600}", sun, gear, check, face },
+    }, 0..) |order, n| {
+        var two: TwoFinder = .{ .color = data, .outline = font_mod.Fonts.symbols };
+        var fonts = try font_mod.Fonts.init(gpa);
+        defer fonts.deinit();
+        fonts.finder = .{ .ctx = &two, .vtable = &TwoFinder.vt };
+        const font = try fonts.get(.{ .family = "Inter", .size = 13 }, 1);
+        for (order, 0..) |s, k| {
+            var run = try shape_mod.shape(gpa, font, s);
+            defer run.deinit(gpa);
+            var f = font;
+            for (0..run.glyphs[0].face) |_| f = f.fallback.?;
+            try t.expectEqual(!(n == 2 and k == 0), f.face.hasColor());
+            try t.expect(run.glyphs[0].id != 0);
+        }
     }
 }

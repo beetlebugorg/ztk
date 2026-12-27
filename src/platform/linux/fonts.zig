@@ -85,8 +85,9 @@ pub const SystemFonts = struct {
     /// text around it is not of fixed width), then a face of weight 400
     /// and upright, then any face. The first two passes leave out a face
     /// of color images, such as a color emoji face, for a code point
-    /// with a text form (`fontdir.outlineFirst`).
-    fn cover(ctx: *anyopaque, cp: u21) ?fontdir.Found {
+    /// with a text form (`fontdir.outlineFirst`). With `color`, each pass
+    /// takes only a face of color images.
+    fn cover(ctx: *anyopaque, cp: u21, color: bool) ?fontdir.Found {
         const s: *SystemFonts = @ptrCast(@alignCast(ctx));
         const ix = s.ensureIndex() orelse return null;
         for (0..3) |pass| {
@@ -98,7 +99,9 @@ pub const SystemFonts = struct {
                 if (face.glyphIndex(cp) == 0) continue;
                 // A face of outlines goes before a color emoji face for
                 // a sign with a text form (ztk#630).
-                if (pass < 2 and face.hasColor() and fontdir.outlineFirst(cp)) continue;
+                if (color) {
+                    if (!face.hasColor()) continue;
+                } else if (pass < 2 and face.hasColor() and fontdir.outlineFirst(cp)) continue;
                 return .{ .id = @intCast(id), .data = data, .index = e.index, .family = e.family };
             }
         }

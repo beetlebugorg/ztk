@@ -273,6 +273,9 @@ pub const Fonts = struct {
     /// The blocks of 128 code points that `coverMiss` asked the finder
     /// for, so each block asks once.
     covered: std.AutoHashMapUnmanaged(u32, void) = .empty,
+    /// The code points that `coverColor` asked the finder for. A block has
+    /// signs with and without a color image, so each one asks once.
+    colored: std.AutoHashMapUnmanaged(u21, void) = .empty,
     /// The number in `faces` of each face of the finder, by its id.
     found: std.AutoHashMapUnmanaged(u32, u8) = .empty,
     /// Each advance of `shape.layout` is a whole logical pixel, as in
@@ -444,6 +447,7 @@ pub const Fonts = struct {
         for (f.fallbacks.items) |face| f.gpa.destroy(face);
         f.fallbacks.deinit(f.gpa);
         f.covered.deinit(f.gpa);
+        f.colored.deinit(f.gpa);
         f.clearWidths();
         f.widths.deinit(f.gpa);
         f.runs.deinit(f.gpa);
@@ -676,7 +680,20 @@ pub const Fonts = struct {
         const fd = f.finder orelse return false;
         const gop = f.covered.getOrPut(f.gpa, cp >> 7) catch return false;
         if (gop.found_existing) return false;
-        const hit = fd.cover(cp) orelse return false;
+        const hit = fd.cover(cp, false) orelse return false;
+        f.addFallback(hit.data, hit.index) catch return false;
+        return true;
+    }
+
+    /// `coverMiss` for a code point with the emoji variation selector that
+    /// no face of a font has as a color image: asks for a face of color
+    /// images. It does not count as a question of `coverMiss`, which can
+    /// give a face of outlines for the same sign (ztk#630).
+    pub fn coverColor(f: *Fonts, cp: u21) bool {
+        const fd = f.finder orelse return false;
+        const gop = f.colored.getOrPut(f.gpa, cp) catch return false;
+        if (gop.found_existing) return false;
+        const hit = fd.cover(cp, true) orelse return false;
         f.addFallback(hit.data, hit.index) catch return false;
         return true;
     }

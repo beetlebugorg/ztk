@@ -570,6 +570,8 @@ pub fn has(font: *Font, cp: u21) bool {
 /// the selector asks for, and a face of the system can have that form.
 fn pickEmoji(font: *Font, first: Picked, cp: u21) Picked {
     if (pickColor(font, cp)) |p| return p;
+    // A face of outlines that came earlier must not hide a color image.
+    if (font.system == null) if (font.fonts) |fs| if (fs.coverColor(cp)) if (pickColor(font, cp)) |p| return p;
     if (first.font != font) {
         const g = first.font.glyph(cp);
         if (g != 0 and !isSymbols(first.font)) return .{ .font = first.font, .gid = g, .face = first.face };

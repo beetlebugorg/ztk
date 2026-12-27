@@ -68,7 +68,7 @@ const NoEmoji = struct {
     fn families(_: *anyopaque) []const []const u8 {
         return &.{};
     }
-    fn cover(_: *anyopaque, _: u21) ?fd.Found {
+    fn cover(_: *anyopaque, _: u21, _: bool) ?fd.Found {
         return null;
     }
 };
