@@ -33,13 +33,14 @@ and the capabilities `file` and `channels` for Open and Save.
 ## Test it
 
 ```sh
-ztk test
+ztk test --allow file,channels
 ```
 
 The tests in `tests/` run in `ztk --headless`. `tests/doc.test` checks
 the drawing format, and `tests/app.test` starts the app and draws with
 events, as a user does; both have no capability. `tests/files.test` asks
-for `file` and `channels` with the line `#: allow file channels`, and
+for `file` and `channels` with the line `#: allow file channels`, which
+`--allow` gives, and
 saves, exports, and opens files in a temporary folder.
 
 ## Bundle it
