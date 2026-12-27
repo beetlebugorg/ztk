@@ -503,6 +503,56 @@ test "windows: a popup goes below its anchor, above it with no room, and into th
     try t.expectEqual(@as(c_int, 800), p.x);
 }
 
+test "windows: a frame moves into the work area, and no larger than it (ztk#2597)" {
+    const work: w32.RECT = .{ .left = 0, .top = 0, .right = 1504, .bottom = 955 };
+    // The window of the issue: from 203 to 1040, under the taskbar.
+    var f = be.Win32.fitWork(.{ .left = 203, .top = 203, .right = 1498, .bottom = 1040 }, work);
+    try t.expectEqual(w32.RECT{ .left = 203, .top = 118, .right = 1498, .bottom = 955 }, f);
+    // One that lies in the work area stays.
+    f = be.Win32.fitWork(.{ .left = 10, .top = 20, .right = 410, .bottom = 320 }, work);
+    try t.expectEqual(w32.RECT{ .left = 10, .top = 20, .right = 410, .bottom = 320 }, f);
+    // Larger than the work area: as large as it.
+    f = be.Win32.fitWork(.{ .left = 100, .top = 100, .right = 2100, .bottom = 1300 }, work);
+    try t.expectEqual(work, f);
+    // Left of a second monitor at -1920: into that work area.
+    const left: w32.RECT = .{ .left = -1920, .top = 0, .right = 0, .bottom = 1040 };
+    f = be.Win32.fitWork(.{ .left = -300, .top = 900, .right = 100, .bottom = 1200 }, left);
+    try t.expectEqual(w32.RECT{ .left = -400, .top = 740, .right = 0, .bottom = 1040 }, f);
+    // A taskbar at the left, 60 wide: the frame starts right of it.
+    const bar: w32.RECT = .{ .left = 60, .top = 0, .right = 1920, .bottom = 1080 };
+    f = be.Win32.fitWork(.{ .left = 0, .top = 100, .right = 500, .bottom = 400 }, bar);
+    try t.expectEqual(w32.RECT{ .left = 60, .top = 100, .right = 560, .bottom = 400 }, f);
+}
+
+test "windows: a window with a size and no place lies in the work area, and a placed one stays (ztk#2597)" {
+    if (!enabled()) return;
+    const b = try be.Win32.init(t.allocator, .{ .visible = false, .renderer = .cpu });
+    defer b.deinit();
+    var it: ztcl.Interp = undefined;
+    const app = try menuApp(b, &it);
+    defer it.deinit();
+    defer app.deinit();
+    const win = app.window.?;
+    const hwnd = b.hwndOf(win).?;
+    var mi: MonitorInfo = .{};
+    try t.expect(GetMonitorInfoW(MonitorFromWindow(hwnd, 2), &mi) != 0);
+    // Taller than the work area, so Windows' own place cannot hold it.
+    const tall: i64 = @intFromFloat(@round(@as(f32, @floatFromInt(mi.work.bottom - mi.work.top)) / win.scale + 200));
+    var buf: [64]u8 = undefined;
+    _ = try it.eval(try std.fmt.bufPrint(&buf, "wm geometry . 400x{d}; update", .{tall}));
+    var r: w32.RECT = .{};
+    _ = w32.GetWindowRect(hwnd, &r);
+    try t.expect(r.top >= mi.work.top and r.bottom <= mi.work.bottom);
+    try t.expect(r.left >= mi.work.left and r.right <= mi.work.right);
+    // A place from the script: a new size keeps it, as in Tk.
+    _ = try it.eval("wm geometry . 300x200+120+90; update");
+    _ = w32.GetWindowRect(hwnd, &r);
+    const top = r.top;
+    _ = try it.eval(try std.fmt.bufPrint(&buf, "wm geometry . 400x{d}; update", .{tall}));
+    _ = w32.GetWindowRect(hwnd, &r);
+    try t.expectEqual(top, r.top);
+}
+
 test "windows: a popup of a popover is a window with no activation that a press outside closes" {
     if (!enabled()) return;
     var events: std.ArrayListUnmanaged(Event) = .empty;
@@ -532,6 +582,29 @@ test "windows: a popup of a popover is a window with no activation that a press 
     const c = has(events.items, .close) orelse return error.NoClose;
     try t.expectEqual(pw, c.close.window);
     p.destroyWindow(pw);
+}
+
+test "windows: a popup near the bottom of the work area keeps its place when it grows (ztk#2597)" {
+    if (!enabled()) return;
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    const p = o.b.platform();
+    const pw = try p.createWindow(.{ .size = .{ .w = 120, .h = 80 }, .popup = .{ .parent = o.w, .anchor = .{ .x = 10, .y = 20, .w = 100, .h = 24 }, .offset = .{ .x = 0, .y = 2 } } });
+    defer p.destroyWindow(pw);
+    const ph = o.b.hwndOf(pw).?;
+    var mi: MonitorInfo = .{};
+    try t.expect(GetMonitorInfoW(MonitorFromWindow(ph, 2), &mi) != 0);
+    // As the list of a combobox at the bottom of the screen.
+    const x = mi.work.left + 40;
+    const y = mi.work.bottom - 100;
+    _ = w32.SetWindowPos(ph, null, x, y, 120, 80, w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
+    p.requestSize(pw, .{ .w = 120, .h = 300 });
+    var r: w32.RECT = .{};
+    _ = w32.GetWindowRect(ph, &r);
+    try t.expectEqual(x, r.left);
+    try t.expectEqual(y, r.top);
 }
 
 fn keyLparam(scan: u32, extended: bool, up: bool) w32.LPARAM {
