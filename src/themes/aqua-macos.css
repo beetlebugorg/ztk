@@ -25,6 +25,7 @@
   --field-bg: rgba(255, 255, 255, 0.976);           /* NSTextField, regular: the fill */
   --off: rgba(0, 0, 0, 0.098);                      /* NSButton check box, NSSwitch, NSSlider: the fill when off (quaternaryLabelColor) */
   --knob: #ffffff;                                  /* NSSwitch and NSSlider: the knob */
+  --off-fill: rgba(0, 0, 0, 0.145);                 /* NSSlider, disabled: the fill (capture) */
   --separator: rgba(0, 0, 0, 0.098);                /* separatorColor */
   --focus-ring: rgba(0, 103, 244, 0.498);           /* keyboardFocusIndicatorColor */
   --selection: rgba(0, 100, 225, 1);                /* selectedContentBackgroundColor */
@@ -56,6 +57,7 @@
     --field-bg: rgba(23, 23, 23, 0.976);            /* NSTextField, regular */
     --off: rgba(255, 255, 255, 0.098);              /* quaternaryLabelColor */
     --knob: rgba(255, 255, 255, 0.86);              /* NSSwitch and NSSlider: the knob in Dark Aqua */
+    --off-fill: rgba(255, 255, 255, 0.145);         /* NSSlider, disabled: the fill (capture) */
     --separator: rgba(255, 255, 255, 0.098);        /* separatorColor */
     --focus-ring: rgba(26, 169, 255, 0.498);        /* keyboardFocusIndicatorColor */
     --selection: rgba(0, 89, 209, 1);               /* selectedContentBackgroundColor */
@@ -90,6 +92,7 @@
     --placeholder: rgba(0, 0, 0, 0.75);
     --separator: rgba(0, 0, 0, 0.6);
     --off: rgba(0, 0, 0, 0.25);
+    --off-fill: rgba(0, 0, 0, 0.4);
     --focus-ring: rgba(0, 103, 244, 1);
     --group-border: rgba(0, 0, 0, 0.6);
     --segment-border: rgba(0, 0, 0, 0.6);
@@ -108,6 +111,7 @@
     --placeholder: rgba(255, 255, 255, 0.8);
     --separator: rgba(255, 255, 255, 0.6);
     --off: rgba(255, 255, 255, 0.3);
+    --off-fill: rgba(255, 255, 255, 0.4);
     --focus-ring: rgba(26, 169, 255, 1);
     --group-border: rgba(255, 255, 255, 0.6);
     --segment-border: rgba(255, 255, 255, 0.6);
@@ -330,6 +334,20 @@ Scale::trough {
 
 Scale::fill {
   background-color: var(--accent);
+}
+
+/* A disabled slider keeps its knob, and its fill loses the accent. */
+Scale:disabled {
+  color: var(--disabled-fg);
+  opacity: 1;
+}
+
+Scale:disabled::value {
+  color: var(--disabled-fg);
+}
+
+Scale:disabled::fill {
+  background-color: var(--off-fill);
 }
 
 Scale::slider {
