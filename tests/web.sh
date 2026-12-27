@@ -348,7 +348,8 @@ sys.exit(fail)
 PY
 # The memory of the module after 60 evals of a script of 1.5 MB (ztk#2379).
 node "$root/tests/web-memory.mjs" "$root/zig-out/web/ztk.wasm" || fail=1
-node "$root/tests/web-recursion.mjs" "$root/zig-out/web/ztk.wasm" || fail=1
+# A browser has 984 KB, on each machine. The test gets less, so that a rest stays.
+node --stack-size=940 "$root/tests/web-recursion.mjs" "$root/zig-out/web/ztk.wasm" || fail=1
 # The frame time of the module in V8 (node), with real time: the gallery and 200 frames of pointer motion.
 node - "$root/zig-out/web/ztk.wasm" "$root/examples/gallery.tcl" "$root/examples/gallery.css" <<'JS' || fail=1
 const fs = require("fs");

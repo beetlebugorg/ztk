@@ -275,9 +275,10 @@ fn clockLocal(ctx: ?*anyopaque, a: std.mem.Allocator) ?[]const u8 {
 /// nested evaluations". The engine of the browser has a second stack, of about
 /// 1 MB in V8, which the module cannot measure: past its end the module stops
 /// and stays dead. Of the recursions in tests/web-recursion.mjs a button that
-/// presses itself needs the most of it: 1200 KiB here work and 1500 do not.
-/// The module had 1 MiB for all before, so no script gets less than it had.
-const native_stack = 1 << 20;
+/// presses itself needs the most of it. V8 on ARM takes more for the same frames
+/// than on x86-64: with 1 MiB here the button took more than 1000 KB, and V8 has
+/// 984. tests/web.sh gives 940, so that a rest stays on each machine.
+const native_stack = 896 << 10;
 
 /// What one script of the page takes of `native_stack` when it starts while
 /// another one runs: the frames of JavaScript between the two are only in the
