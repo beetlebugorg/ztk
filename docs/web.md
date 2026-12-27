@@ -375,7 +375,7 @@ pub fn build(b: *std.Build) void {
 
 ## The size of the build
 
-`ztk.wasm` is 10.9 MB: 3.8 MB with `gzip -9` and 2.9 MB with brotli at level 11 (2026-12-21, Zig 0.17.0). It builds in ReleaseSmall with LTO, and its fonts are files that the page fetches. The pixel loops of the CPU renderer stay in ReleaseFast. The tool `wasm-pack` of ztcl then writes the numbers of the code in their shortest form, which takes 0.46 MB off the file and changes no instruction. `tools/wasm-size.tcl report` prints the sizes of a build, and `tools/web-bench.mjs` times its frames.
+`ztk.wasm` is 11.9 MB: 4.2 MB with `gzip -9` and 3.1 MB with brotli at level 11 (2026-12-27, Zig 0.17.0). It builds in ReleaseSmall with LTO, and its fonts are files that the page fetches. The pixel loops of the CPU renderer stay in ReleaseFast. The tool `wasm-pack` of ztcl then writes the numbers of the code in their shortest form, which takes 0.46 MB off the file and changes no instruction. `tools/wasm-size.tcl report` prints the sizes of a build, and `tools/web-bench.mjs` times its frames.
 
 `zig build wasm-split` builds the same module in parts, into `zig-out/web-split`: a smaller `ztk.wasm`, and `parts/terminal-HASH.wasm` with `ztk::terminal` and `ztcl::vt`. The page fetches the part at its first use, so a page with no terminal downloads less:
 
