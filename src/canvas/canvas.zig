@@ -622,6 +622,8 @@ const Retained = struct {
     /// (`keepsSize`): a scaled node draws the rest, and these items paint
     /// at the zoom.
     loose: std.ArrayListUnmanaged([2]u32) = .empty,
+    /// The photos of the last paint: a change of one of them paints again.
+    photos: @import("photouse.zig").PhotoUse = .{},
     /// The paints that moved the node, the paints of them with a scale,
     /// and the paints that made new quads.
     hits: u32 = 0,
@@ -671,6 +673,9 @@ const PixCache = struct {
     key: u64,
     scale: f32,
     quads: []scene.Quad,
+    /// The serial and the version of the photo, or 0 for a bitmap.
+    serial: u32,
+    version: u32,
 };
 
 pub fn dataOf(w: *const Widget) *Data {
@@ -742,6 +747,7 @@ pub fn deinit(w: *Widget) void {
     d.retained.pts.deinit(gpa);
     d.retained.idx.deinit(gpa);
     d.retained.loose.deinit(gpa);
+    d.retained.photos.deinit(gpa);
     if (d.rest_timer) |id| _ = w.app.loop.cancel(id);
     gpa.destroy(d);
     w.data = null;
@@ -943,6 +949,25 @@ pub fn imageGoes(app: *App, p: *const @import("../image.zig").Photo) void {
     }
 }
 
+/// The image `name` has a new size, or it is new: the items that show it
+/// have a new box.
+pub fn imageSized(app: *App, name: []const u8) void {
+    const key = @import("../image.zig").key;
+    var wi = app.widgets.valueIterator();
+    while (wi.next()) |wp| {
+        const w = wp.*;
+        if (w.class != &class or !w.alive() or w.data == null) continue;
+        var any = false;
+        var oi = dataOf(w).order.iterator();
+        while (oi.next()) |item| {
+            if (item.type != .image or !std.mem.eql(u8, key(imageName(w, item)), key(name))) continue;
+            @import("extent.zig").markStale(w, item);
+            any = true;
+        }
+        if (any) changed(w);
+    }
+}
+
 /// True when an image item of the canvas `w` has the image `name` for one
 /// of its states.
 pub fn usesImage(w: *Widget, name: []const u8) bool {
@@ -1077,7 +1102,8 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         // pan, and near 1 while the zoom moves (a pinch, the wheel).
         const k = z / ret.zoom;
         const moving = app.platform.nowUs() - d.zoom_us < rest_us;
-        if (ret.valid and ret.serial == w.content_serial and ret.scale == b.scale and ret.epoch == app.atlas.epoch() and
+        const photos_same = ret.photos.same(&app.images);
+        if (ret.valid and photos_same and ret.serial == w.content_serial and ret.scale == b.scale and ret.epoch == app.atlas.epoch() and
             (k == 1 or (moving and k <= max_level_scale and k >= 1 / max_level_scale)) and
             std.mem.eql(u8, &ret.fg, &colorBytes(st.color)) and
             vx0 >= ret.region[0] and vy0 >= ret.region[1] and vx1 <= ret.region[2] and vy1 <= ret.region[3])
@@ -1123,7 +1149,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         // is scrolling, and paints for the view and half a view on
         // each side, and keeps the quads of that paint.
         // A new zoom is a paint again too: the zoom moves.
-        again = ret.seen and ret.serial == w.content_serial and ret.scale == b.scale and ret.epoch == app.atlas.epoch() and std.mem.eql(u8, &ret.fg, &colorBytes(st.color));
+        again = ret.seen and photos_same and ret.serial == w.content_serial and ret.scale == b.scale and ret.epoch == app.atlas.epoch() and std.mem.eql(u8, &ret.fg, &colorBytes(st.color));
         const mw: f64 = if (again) @as(f64, @floatFromInt(content.w)) / 2 / z else 0;
         const mh: f64 = if (again) @as(f64, @floatFromInt(content.h)) / 2 / z else 0;
         region = .{ vx0 - mw, vy0 - mh, vx1 + mw, vy1 + mh };
@@ -1141,8 +1167,9 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     const idx_first = b.scene.mesh_idx.items.len;
     if (retain) _ = try b.pushNode(0, 0, world_clip);
     ret.loose.clearRetainingCapacity();
+    ret.photos.start(&app.images);
     const old_clips = b.setClip(item_clip);
-    var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa };
+    var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa, .photos = if (retain) &ret.photos else null };
     for (d.artboards.map.values()) |ab| {
         if (ab.visible and ab.hasBox()) if (ab.fill) |c| try pt.solidBox(ab.box, c);
     }
