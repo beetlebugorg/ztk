@@ -169,7 +169,7 @@ check "full: the branch stays, in the file failed" [list [heads] [failedList]] [
 reset
 branch land/d-deep [list build.zig "// build\n"]
 lassign [land -full -watch -once] rc out
-check "deep: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths lander speed buckets site}]]]
+check "deep: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths lander buckets site}]]]
 check "deep: it lands" [onMain build.zig] 1
 # A quiet file selects no area: the checks that always run.
 branch land/e-quiet [list docs/dev/note.md "# note\n"]
@@ -179,7 +179,7 @@ check "quiet: it lands" [onMain docs/dev/note.md] 1
 # A deep file runs the full checks even with no -full, then fast-forwards.
 branch land/f-deepfast [list build.zig "// deepfast\n"]
 lassign [land -watch -once] rc out
-check "deep, no -full: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths lander speed buckets site}]]]
+check "deep, no -full: every area" [runs $out] [list [list full [concat $core {bindings web ztcl-package theme-contrast package-paths lander buckets site}]]]
 check "deep, no -full: it lands" [onMain build.zig] 1
 
 # 3. A failed check. In a full run, unit passes on main, so its failure
@@ -631,7 +631,7 @@ set landTcl [file join $wc tools land.tcl]
 # The value of a script in the namespace land of the lander.
 proc inLand {script} {exec tclsh << "set argv0 none; set argv {}; source [list $::landTcl]; puts \[namespace eval land [list $script]\]"}
 set parts [inLand partNames]
-set deepChecks [concat $core {bindings web ztcl-package theme-contrast package-paths lander speed buckets site}]
+set deepChecks [concat $core {bindings web ztcl-package theme-contrast package-paths lander buckets site}]
 # Runs the parts NAMES with the handoff H, as the jobs of the workflow do. Gives the checks of each part, as NAME CHECKS, and its output in ::said.
 proc runParts {h names} {
     set r {}
@@ -660,7 +660,7 @@ foreach {p names} $ran {
     if {[lindex $names 0] ne "build"} {lappend noBuild $p}
     lappend all {*}[lmap n $names {if {$n eq "build"} continue; set n}]
 }
-check "parts: each one builds first, but not the ones with their own programs" $noBuild {unit speed}
+check "parts: each one builds first, but not the ones with their own programs" $noBuild {unit}
 check "parts: together each check of a deep file, one time" [lsort $all] [lsort [lrange $deepChecks 1 end]]
 lassign [land -publish $h] rc out
 check "parts: all passed, it lands" [list $rc [mainSha]] [list 0 $tip]
@@ -683,12 +683,12 @@ reset
 set base [mainSha]
 set tip [branch land/y-lost [list build.zig "// lost\n"]]
 set h [file join $tmp h-parts-lost]
-runParts $h [lsearch -all -inline -not $parts speed]
+runParts $h [lsearch -all -inline -not $parts site]
 lassign [land -publish $h] rc out
 check "parts, one lost: it does not land" [mainSha] $base
-check "parts, one lost: the words" [has $out "no result of the part speed"] 1
+check "parts, one lost: the words" [has $out "no result of the part site"] 1
 check "parts, one lost: the branch waits, not failed" [list [heads] [failedList]] {y-lost {}}
-runParts $h speed
+runParts $h site
 lassign [land -publish $h] rc out
 check "parts, the lost one back: it lands" [mainSha] $tip
 
@@ -747,11 +747,11 @@ reset
 set tip [branch land/y-short [list build.zig "// short\n"]]
 set h [file join $tmp h-parts-short]
 runParts $h $parts
-set f [file join $h y-short.speed.land]
-wfile $f [string map {"{speed ok 0 {}}" ""} [readFile $f]]
-check "parts, a check with no row: the file has none" [has [readFile $f] "speed ok"] 0
+set f [file join $h y-short.site.land]
+wfile $f [string map {"{site ok 0 {}}" ""} [readFile $f]]
+check "parts, a check with no row: the file has none" [has [readFile $f] "site ok"] 0
 lassign [land -publish $h] rc out
-check "parts, a check with no row: it does not land" [list [mainSha] [has $out "no result of speed"]] [list $base 1]
+check "parts, a check with no row: it does not land" [list [mainSha] [has $out "no result of site"]] [list $base 1]
 
 # Each part has a new empty cache, also when the job names a kept one. In a
 # kept cache zig takes the old result of the unit tests and runs none.

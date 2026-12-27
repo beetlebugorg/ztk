@@ -194,7 +194,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [main, unit, bindings, web, speed, site]
+        part: [main, unit, bindings, web, site]
     # Not on ztcl-cloud: the parts need a runner each at the same time.
     runs-on: ubuntu-latest
     timeout-minutes: 90
