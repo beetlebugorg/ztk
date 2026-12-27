@@ -207,6 +207,9 @@ pub const Widget = struct {
     /// For a toplevel: the images that its last frame left out, as the
     /// image page had no room (`Atlas.images_dropped`).
     images_dropped: u32 = 0,
+    /// The images that the last paint of a toplevel showed with less detail
+    /// (`Atlas.images_reduced`).
+    images_reduced: u32 = 0,
     /// A toplevel: `update geometry` painted it and showed no picture.
     /// The next frame with a picture paints and shows it. A second
     /// `update geometry` with no change between has nothing to do.
