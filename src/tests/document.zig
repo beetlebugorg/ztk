@@ -430,6 +430,13 @@ test "document: autosave writes a recovery file, and recover opens it" {
     });
 }
 
+/// The systems where `ztcl::watch` gives the event of a write some ms
+/// after it: macOS and Windows.
+const late_events = switch (@import("builtin").os.tag) {
+    .macos, .windows => true,
+    else => false,
+};
+
 test "document: a late event of an own save asks nothing (ztk#2475)" {
     var h: Harness = undefined;
     try h.init();
@@ -438,7 +445,8 @@ test "document: a late event of an own save asks nothing (ztk#2475)" {
     try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
     h.it.fs.host = true;
     h.app.io = t.io;
-    if (@import("builtin").os.tag == .macos) h.head.real_clock = true;
+    // The events of the watch come late here, as in the test below.
+    h.head.real_clock = late_events;
     var tmp = t.tmpDir(.{});
     defer tmp.cleanup();
     var buf: [std.fs.max_path_bytes]u8 = undefined;
@@ -476,10 +484,11 @@ test "document: a change of the file on disk sends an event, or asks to reload" 
     try h.it.allow(@backingInt(ztcl.interp.Capability.file));
     try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
     h.it.fs.host = true;
-    // FSEvents of macOS gives an event on its own thread, some ms after
-    // the write, where inotify has it at once: the waits of the test use
-    // real time there, so the events come before the checks of the file.
-    if (@import("builtin").os.tag == .macos) h.head.real_clock = true;
+    // FSEvents of macOS and ReadDirectoryChangesW of Windows give an
+    // event some ms after the write, where inotify has it at once: the
+    // waits of the test use real time there, so the events come before
+    // the checks of the file (ztk#2608).
+    h.head.real_clock = late_events;
     var tmp = t.tmpDir(.{});
     defer tmp.cleanup();
     var buf: [std.fs.max_path_bytes]u8 = undefined;

@@ -1124,7 +1124,13 @@ pub const Headless = struct {
                 return;
             };
             if (h.wake) |w| {
-                _ = w.wait(@intCast(@divFloor(@max(t, 0) + 999, 1000)));
+                // The wait of Windows can end up to one tick of its clock
+                // (15.6 ms) before its timeout (ztk#2609): wait again for
+                // the rest, unless a signal ended it.
+                const end = host.nowUs() + @max(t, 0);
+                while (!w.wait(@intCast(@divFloor(@max(end - host.nowUs(), 0) + 999, 1000)))) {
+                    if (host.nowUs() >= end) break;
+                }
             } else host.sleepUs(t);
             h.now_us = host.nowUs();
             return;
