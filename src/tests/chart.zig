@@ -32,3 +32,12 @@ test "chart: a line shows a dot for each value that stands alone between gaps (z
         try t.expectEqual(c[1], dots);
     }
 }
+
+test "chart: series delete and series names count their words (ztk#2604)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("1 1 1 {a b}", try h.eval("ztk::chart .c; .c series add a; .c series add b; list [catch {.c series names a}] [catch {.c series delete a b}] [catch {.c series delete}] [.c series names]"));
+    try t.expectEqualStrings("wrong # args: should be \".c series delete name\"", try h.eval("catch {.c series delete a b} m; set m"));
+    try t.expectEqualStrings("b", try h.eval(".c series delete a; .c series names"));
+}

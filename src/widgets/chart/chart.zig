@@ -304,12 +304,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (argv.len < 3) return options.failCode(it, "TCL WRONGARGS", null, usage, .{w.path});
     const op = try it.str(argv[2]);
     if (std.mem.eql(u8, op, "names")) {
+        if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} series names\"", .{w.path});
         const a = it.alloc();
         const names = seriesNames(w, a) catch return error.OutOfMemory;
         const vs = try a.alloc(Value, names.len);
         for (names, vs) |n, *v| v.* = .{ .str = n };
         return try ztcl.value.newList(a, vs);
     }
+    if (std.mem.eql(u8, op, "delete") and argv.len != 4) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} series delete name\"", .{w.path});
     if (argv.len < 4) return options.failCode(it, "TCL WRONGARGS", null, usage, .{w.path});
     const name = try it.str(argv[3]);
     if (std.mem.eql(u8, op, "delete")) {
