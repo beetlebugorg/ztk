@@ -80,6 +80,7 @@ try ui.announce(.{ .text = "The connection is lost.", .politeness = "assertive" 
 <!-- tab: Go -->
 
 ```go
+app := ztk.Default()
 app.Announce("Milk is already on the list.", ztk.Announce{})
 app.Announce("The connection is lost.", ztk.Announce{Politeness: ztk.Ptr("assertive")})
 ```
