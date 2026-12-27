@@ -131,20 +131,27 @@ set moved {
     docs/wasm/abi.md wasm/abi/
     docs/wasm/native.md wasm/native/
 }
+# The last part of each old URL, with the page
+set old {}
 foreach {file url} $moved {
-    set stem [file rootname [file tail $file]]
+    dict set old [file tail $url] [list $url [file normalize [file join $out $url]]]
     # git grep exits 1 when no line matches.
     if {[catch {exec git -C $root grep -n -I -e $file -e $site$url -- . :!changes :!CHANGELOG.md :!tools/site-check.tcl} hits]} { set hits "" }
     set hits [split [string trim $hits] \n]
     foreach h $hits { if {$h ne ""} { lappend bad "names the moved page $file: $h" } }
-    foreach f [glob -nocomplain -directory $out -type f *.html */*.html */*/*.html */*/*/*.html] {
-        set text [readFile $f]
-        if {[string first {http-equiv="refresh"} $text] >= 0} continue
-        foreach {- href} [regexp -all -inline {href="([^"#]*)} $text] {
-            set abs [file normalize [file join [file dirname $f] $href]]
-            if {$abs eq [file normalize [file join $out $url]]} {
-                lappend bad "[string range $f [string length $out]+1 end]: link to the old URL $url"
-            }
+}
+foreach f [glob -nocomplain -directory $out -type f *.html */*.html */*/*.html */*/*/*.html] {
+    set text [readFile $f]
+    if {[string first {http-equiv="refresh"} $text] >= 0} continue
+    foreach {- href} [regexp -all -inline {href="([^"#]*)} $text] {
+        # `file normalize` asks the disk, and a site has a million links. So only a
+        # link that ends as an old URL does gets it, or one with no name at its end.
+        set last [lindex [split [string trimright $href /] /] end]
+        if {$last ni {"" . ..} && ![dict exists $old $last]} continue
+        set abs [file normalize [file join [file dirname $f] $href]]
+        foreach {- page} $old {
+            lassign $page url at
+            if {$abs eq $at} { lappend bad "[string range $f [string length $out]+1 end]: link to the old URL $url" }
         }
     }
 }
