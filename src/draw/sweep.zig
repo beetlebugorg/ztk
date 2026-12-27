@@ -169,7 +169,7 @@ pub fn fillSets(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList
         try sub.append(gpa, ya);
         byb.clearRetainingCapacity();
         for (act.items) |e| try byb.append(gpa, .{ .x = edges.items[e].xAt(ya), .k = e });
-        sort.stable(Cut, byb.items, {}, lessCut);
+        sort.short(Cut, byb.items, {}, lessCut);
         for (byb.items) |*c| c.x = edges.items[c.k].xAt(yb);
         var a: usize = 1;
         while (a < byb.items.len) : (a += 1) {
@@ -189,7 +189,7 @@ pub fn fillSets(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList
             }
         }
         try sub.append(gpa, yb);
-        sort.stable(f64, sub.items, {}, lessF);
+        sort.short(f64, sub.items, {}, lessF);
         for (sub.items[0 .. sub.items.len - 1], sub.items[1..]) |s0, s1| try slab(gpa, m, edges.items, act.items, &cuts, s0, s1, sets);
     }
 }
