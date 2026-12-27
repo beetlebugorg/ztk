@@ -654,6 +654,44 @@ test "scene: an image with more texels in view than the page has room for is at 
     try t.expectEqual(0, atlas.images_reduced);
 }
 
+test "scene: a photo larger than its window keeps each texel while it scrolls (ztk#2530)" {
+    const gpa = t.allocator;
+    const w = 4000;
+    const h = 2400;
+    const texels = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(texels);
+    @memset(texels, 200);
+    var s: Scene = .{};
+    defer s.deinit(gpa);
+    const src: scene_mod.ImageSrc = .{ .key = 7, .width = w, .height = h, .rgba = texels };
+    for ([_][2]u32{ .{ 1920, 1080 }, .{ 1680, 1050 }, .{ 1080, 1920 }, .{ 1440, 1440 } }) |view| {
+        var atlas = atlas_mod.Atlas.init(gpa);
+        defer atlas.deinit();
+        for ([_]f32{ 0, 1, 50, 63.5, 125, 126, 410 }) |off| {
+            atlas.beginPaint();
+            while (true) {
+                s.reset(view[0], view[1]);
+                var b = Builder.init(gpa, &s, 1);
+                b.clip = .{ 0, 0, @floatFromInt(view[0]), @floatFromInt(view[1]) };
+                try t.expect(try b.imageTiles(&atlas, src, .{ -off, -off, w, h }, 1, false));
+                if (!atlas.paintAgain()) break;
+            }
+            try t.expectEqual(0, atlas.images_reduced);
+            try t.expectEqual(0, atlas.images_dropped);
+        }
+    }
+    // A view with more texels than the limit has the half size at each place.
+    for ([_]f32{ 0, 1, 63.5, 125 }) |off| {
+        var atlas = atlas_mod.Atlas.init(gpa);
+        defer atlas.deinit();
+        s.reset(2560, 1440);
+        var b = Builder.init(gpa, &s, 1);
+        b.clip = .{ 0, 0, 2560, 1440 };
+        try t.expect(try b.imageTiles(&atlas, src, .{ -off, -off, w, h }, 1, false));
+        try t.expectEqual(1, atlas.images_reduced);
+    }
+}
+
 /// The scene of the golden draw-commands: box rects with radii, smooth
 /// corners, and borders, a turned rect, a clip, an opacity, a picture
 /// drawn twice inside another, texts at scale 1 and 1.5, and images with

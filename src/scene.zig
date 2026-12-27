@@ -441,6 +441,10 @@ pub const tile_texels = 126;
 /// size (`Builder.tiles`).
 pub const max_image_texels = atlas_mod.ImagePage.page_size * atlas_mod.ImagePage.max_rows / 2;
 
+/// The most tiles of one image in one frame: three quarters of the largest
+/// image page. The tiles at the edges of the view are whole in the page.
+const max_image_tiles = 3 * (atlas_mod.ImagePage.page_size / 128) * (atlas_mod.ImagePage.max_rows / 128) / 4;
+
 pub const BoxStyle = struct {
     fill: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 },
     fill2: ?geom.Color = null,
@@ -1187,7 +1191,7 @@ pub const Builder = struct {
         var level: u5 = 0;
         const g = while (true) : (level += 1) {
             const g = TileGrid.of(src, rect, area, level);
-            if (g.texels() <= max_image_texels) break g;
+            if (g.fits(area)) break g;
         };
         // A texel that covers more than one device pixel loses detail that
         // the screen could show.
@@ -1256,11 +1260,23 @@ pub const Builder = struct {
             };
         }
 
-        /// The texels of the tiles in view.
-        fn texels(g: TileGrid) u64 {
-            const w = @min(g.x1 * tile_texels, g.w) - g.x0 * tile_texels;
-            const h = @min(g.y1 * tile_texels, g.h) - g.y0 * tile_texels;
-            return @as(u64, w) * h;
+        /// 1 when one frame can have the texels in `area`. The place of the
+        /// image in the view changes nothing here, so an image does not
+        /// change its level while it scrolls.
+        fn fits(g: TileGrid, area: [4]f32) bool {
+            const w = inView(area[2] / g.sx, g.w);
+            const h = inView(area[3] / g.sy, g.h);
+            return @as(u64, w) * h <= max_image_texels and
+                @as(u64, tilesFor(w, g.w)) * tilesFor(h, g.h) <= max_image_tiles;
+        }
+
+        fn inView(n: f32, side: u32) u32 {
+            return @intFromFloat(@min(@ceil(@max(n - 0.01, 1)), @as(f32, @floatFromInt(side))));
+        }
+
+        /// The most tiles that `n` texels of a side can touch.
+        fn tilesFor(n: u32, side: u32) u32 {
+            return @min(n / tile_texels + 2, (side + tile_texels - 1) / tile_texels);
         }
     };
 
