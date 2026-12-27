@@ -363,6 +363,45 @@ test "postscript: -clip cuts an item, and the clip does not draw" {
     }
 }
 
+test "postscript: a stroke with a gradient that repeats is whole under a small and a large -transform" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The first line vanished: the check and the writer counted different
+    // periods. The edges of the second one were white.
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100 -highlightthickness 0 -borderwidth 0 -background white; pack .c; update
+        \\set stops {0 red 0.5 red 0.5 blue 1 blue}
+        \\.c paint create across -units canvas -from {0 0} -to {20 0} -spread repeat -stops $stops
+        \\.c paint create down -units canvas -from {0 2} -to {0 3} -spread repeat -stops $stops
+        \\.c create line 20 900 620 900 -strokes {{paint across width 40}} -transform {0.1 0 0 0.1 0 0}
+        \\.c create line 2 2 15 2 -strokes {{paint down width 6}} -joinstyle miter -miterlimit 1 -transform {10 0 0 10 0 20}
+    );
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [512]u8 = undefined;
+    const dir = buf[0..try tmp.dir.realPathFile(t.io, ".", &buf)];
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const text = try h.eval(".c postscript -pagewidth 200 -pageanchor sw -pagex 0 -pagey 0");
+    try t.expectEqual(2, std.mem.count(u8, text, "shfill"));
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "page.eps", .data = text });
+    const r = std.process.run(arena, t.io, .{ .argv = &.{
+        "gs",              "-q",   "-dBATCH",   "-dNOPAUSE",                                                        "-dSAFER",
+        "-sDEVICE=ppmraw", "-r72", "-g200x100", try std.fmt.allocPrint(arena, "-sOutputFile={s}/page.ppm", .{dir}), try std.fmt.allocPrint(arena, "{s}/page.eps", .{dir}),
+    } }) catch return tst.skip("no gs", .{});
+    try t.expectEqualStrings("", r.stdout);
+    const ppm = try tmp.dir.readFileAlloc(t.io, "page.ppm", arena, .limited(1 << 20));
+    const page = ppm[ppm.len - 200 * 100 * 3 ..];
+    const red: [3]u8 = .{ 255, 0, 0 };
+    const blue: [3]u8 = .{ 0, 0, 255 };
+    for ([_]struct { [2]usize, [3]u8 }{
+        .{ .{ 32, 90 }, red }, .{ .{ 33, 90 }, blue }, .{ .{ 60, 90 }, red },
+        .{ .{ 60, 12 }, red }, .{ .{ 60, 17 }, blue }, .{ .{ 60, 67 }, blue },
+    }) |c| try t.expectEqualSlices(u8, &c[1], page[(c[0][1] * 200 + c[0][0]) * 3 ..][0..3]);
+}
+
 test "pdf: -clip cuts an item, and the clip does not draw (#2605)" {
     var h: Harness = undefined;
     try h.init();

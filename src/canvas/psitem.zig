@@ -183,15 +183,15 @@ pub fn write(w: *Widget, it: *ztcl.Interp, o: Opts, item: *ItemT, cut: Cut, area
     try tw.writeAll("gsave\n");
     if (top) |y| try dps.concat(tw, .{ 1, 0, 0, -1, 0, y });
     const t = item.style.attr.transform;
-    if (cut != .image and !layers.pattern and item.type != .text and try dps.vector(opts, &pic)) {
-        if (t) |m| {
-            // The strokes of a picture count from the page, also under
-            // the transform of the item: it is a part of the picture.
-            var outer: draw.Picture = .{};
-            defer outer.deinit(gpa);
-            try outer.picture(gpa, .{ .ptr = &pic }, .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] });
-            try dps.write(opts, tw, &outer);
-        } else try dps.write(opts, tw, &pic);
+    // The strokes of a picture count from the page, also under the
+    // transform of the item: it is a part of the picture.
+    var outer: draw.Picture = .{};
+    defer outer.deinit(gpa);
+    if (t) |m| try outer.picture(gpa, .{ .ptr = &pic }, .{ .a = m[0], .b = m[1], .c = m[2], .d = m[3], .e = m[4], .f = m[5] });
+    // `vector` must see the picture that is written: the scale counts.
+    const page = if (t != null) &outer else &pic;
+    if (cut != .image and !layers.pattern and item.type != .text and try dps.vector(opts, page)) {
+        try dps.write(opts, tw, page);
     } else try image(w, item, col, o.mode, area, layers.width, tw);
     try tw.writeAll("grestore\n");
     try out.appendSlice(gpa, text.written());

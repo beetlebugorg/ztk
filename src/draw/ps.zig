@@ -46,7 +46,9 @@ pub const Options = struct {
     page_strokes: bool = false,
 };
 
-pub const Error = Writer.Error || std.mem.Allocator.Error;
+/// `NeedsImage`: the picture has a part with no operators, and `vector`
+/// was not asked about this same picture.
+pub const Error = Writer.Error || std.mem.Allocator.Error || error{NeedsImage};
 
 /// The most periods of a gradient with the spread `repeat` or `reflect`.
 const max_periods = 64;
@@ -281,7 +283,8 @@ fn radialAt(s: Shade, q: P) f64 {
 }
 
 /// The box of the points of a command, with room for its stroke at
-/// `unit` pixels of the width for each unit of the path.
+/// `unit` pixels of the width for each unit of the path: 1 when the
+/// stroke is under the same matrix as the path.
 fn boxOf(gpa: std.mem.Allocator, c: *const draw.Picture.Cmd, unit: f64) std.mem.Allocator.Error![4]f64 {
     var f = pathdata.flatten(gpa, c.path.segs.items, 0.1) catch return error.OutOfMemory;
     defer f.deinit(gpa);
@@ -293,9 +296,25 @@ fn boxOf(gpa: std.mem.Allocator, c: *const draw.Picture.Cmd, unit: f64) std.mem.
     return .{ b[0] - r, b[1] - r, b[2] + r, b[3] + r };
 }
 
-/// The state of a walk of a picture: the opacity, and the scale of the
-/// transforms from the start.
-const At = struct { opacity: f64 = 1, unit: f64 = 1 };
+/// The state of a walk of a picture: the opacity, and a scale that no
+/// direction of the transforms from the start goes below. With it, the
+/// room for a stroke is never too small.
+const At = struct {
+    opacity: f64 = 1,
+    least: f64 = 1,
+
+    fn in(at: At, opacity: f64, m: draw.Mat) At {
+        return .{ .opacity = at.opacity * opacity, .least = at.least * leastOf(m) };
+    }
+};
+
+/// The smallest scale of a matrix in any direction.
+fn leastOf(m: draw.Mat) f64 {
+    const det = @abs(m.a * m.d - m.b * m.c);
+    const sum = m.a * m.a + m.b * m.b + m.c * m.c + m.d * m.d;
+    const most = @sqrt((sum + @sqrt(@max(0, sum * sum - 4 * det * det))) / 2);
+    return if (most > 0) det / most else 0;
+}
 
 /// Whether the operators of PostScript can draw `pic`: no opacity but 0
 /// and 1, no text, no image, no conic gradient, and no squircle.
@@ -313,7 +332,7 @@ fn vectorIn(o: Options, pic: *const draw.Picture, start: At, depth: u32) std.mem
         switch (op) {
             .shape => |i| if (shown) {
                 const c = &pic.cmds.items[i];
-                if (fillOf(pic, c.paint, at.opacity, try boxOf(o.gpa, c, at.unit), o.mode) == .image) return false;
+                if (fillOf(pic, c.paint, at.opacity, try boxOf(o.gpa, c, if (o.page_strokes) at.least else 1), o.mode) == .image) return false;
             },
             .glyph => |g| if (shown and cover(at.opacity * g.paint.opacity * g.paint.color[3]) == .part) return false,
             .rect => |r| if (shown) {
@@ -326,18 +345,16 @@ fn vectorIn(o: Options, pic: *const draw.Picture, start: At, depth: u32) std.mem
             .text_path => {},
             .push => |st| {
                 try stack.append(o.gpa, at);
-                const u = st.transform.unit();
-                if (!(u > 1e-6)) return false;
-                at = .{ .opacity = at.opacity * st.opacity, .unit = at.unit * u };
+                if (!(st.transform.unit() > 1e-6)) return false;
+                at = at.in(st.opacity, st.transform);
             },
             .pop => if (stack.pop()) |x| {
                 at = x;
             },
             .picture => |p| if (depth < draw.Picture.max_depth) {
                 const other = refOf(o, p.ref) orelse continue;
-                const u = p.m.unit();
-                if (!(u > 1e-6)) return false;
-                if (!try vectorIn(o, other, .{ .opacity = at.opacity, .unit = at.unit * u }, depth + 1)) return false;
+                if (!(p.m.unit() > 1e-6)) return false;
+                if (!try vectorIn(o, other, at.in(1, p.m), depth + 1)) return false;
             },
         }
     }
@@ -379,7 +396,7 @@ fn writeIn(o: Options, w: *Writer, pic: *const draw.Picture, start: At, depth: u
                 try w.writeAll("rectclip\n");
             }
             if (!std.meta.eql(st.transform, draw.Mat.identity)) try concat(w, array(st.transform));
-            at = .{ .opacity = at.opacity * st.opacity, .unit = at.unit * st.transform.unit() };
+            at = at.in(st.opacity, st.transform);
         },
         .pop => if (stack.pop()) |x| {
             at = x;
@@ -389,7 +406,7 @@ fn writeIn(o: Options, w: *Writer, pic: *const draw.Picture, start: At, depth: u
             const other = refOf(o, p.ref) orelse continue;
             try w.writeAll("gsave\n");
             try concat(w, array(p.m));
-            try writeIn(o, w, other, .{ .opacity = at.opacity, .unit = at.unit * p.m.unit() }, depth + 1);
+            try writeIn(o, w, other, at.in(1, p.m), depth + 1);
             try w.writeAll("grestore\n");
         },
     };
@@ -435,8 +452,9 @@ fn rect(o: Options, w: *Writer, r: [4]f64, st: draw.RectStyle, at: At) Error!voi
 fn shape(o: Options, w: *Writer, pic: *const draw.Picture, c: *const draw.Picture.Cmd, at: At) Error!void {
     if (cover(at.opacity) == .clear or c.path.segs.items.len == 0) return;
     if (c.op == .stroke and !(c.stroke.width_px > 0)) return;
-    const f = fillOf(pic, c.paint, at.opacity, try boxOf(o.gpa, c, at.unit), o.mode);
-    if (f == .none or f == .image) return;
+    const f = fillOf(pic, c.paint, at.opacity, try boxOf(o.gpa, c, if (o.page_strokes) at.least else 1), o.mode);
+    if (f == .none) return;
+    if (f == .image) return error.NeedsImage;
     const base = o.page_strokes and c.op == .stroke;
     // A clip, or a stroke under another matrix, ends with the shape.
     const saved = c.clip != 0 or base or f == .shade;
