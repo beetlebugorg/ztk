@@ -578,11 +578,46 @@ pub fn has(font: *Font, cp: u21) bool {
     return pick(font, .{ .font = font, .gid = 0, .face = 0 }, cp).gid != 0;
 }
 
+/// The glyph of a base with the emoji variation selector: a color
+/// image, else as `pick`, but not from the bundled symbol face
+/// (`Fonts.symbols`, ztk#630). Its text form is not the color form that
+/// the selector asks for, and a face of the system can have that form.
+fn pickEmoji(font: *Font, first: Picked, cp: u21) Picked {
+    if (pickColor(font, cp)) |p| return p;
+    // A face of outlines that came earlier must not hide a color image.
+    if (font.system == null) if (font.fonts) |fs| if (fs.coverColor(cp)) if (pickColor(font, cp)) |p| return p;
+    if (first.font != font) {
+        const g = first.font.glyph(cp);
+        if (g != 0 and !isSymbols(first.font)) return .{ .font = first.font, .gid = g, .face = first.face };
+    }
+    const g = font.glyph(cp);
+    if (g != 0 or font.system != null) return .{ .font = font, .gid = g, .face = 0 };
+    if (chainFrom(font, cp, true)) |p| return p;
+    if (font.fonts) |fs| if (fs.coverMiss(cp)) if (chainFrom(font, cp, true)) |p| return p;
+    // No face has a color form: the outline of the symbol face, and not an
+    // empty box.
+    if (fromChain(font, cp)) |p| return p;
+    return .{ .font = font, .gid = 0, .face = 0 };
+}
+
+fn isSymbols(f: *const Font) bool {
+    return f.system == null and Fonts.symbols.len > 0 and f.face.data.ptr == Fonts.symbols.ptr;
+}
+
 /// The glyph of `cp` from the first fallback font of `font` that has it.
 fn fromChain(font: *Font, cp: u21) ?Picked {
+    return chainFrom(font, cp, false);
+}
+
+/// `fromChain`, with the bundled symbol face left out when `no_symbols`.
+fn chainFrom(font: *Font, cp: u21, no_symbols: bool) ?Picked {
     var f = font.fallback;
     var k: u8 = 1;
     while (f) |x| : (k += 1) {
+        if (no_symbols and isSymbols(x)) {
+            f = x.fallback;
+            continue;
+        }
         const fg = x.glyph(cp);
         if (fg != 0) return .{ .font = x, .gid = fg, .face = k };
         f = x.fallback;
@@ -763,7 +798,7 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
         if (font.fallback != null) {
             const d0 = decode(text, i);
             if (d0.valid and i + d0.len < end) {
-                const first = if (emoji) pickColor(font, d0.cp) orelse pick(font, base, d0.cp) else pick(font, base, d0.cp);
+                const first = if (emoji) pickEmoji(font, base, d0.cp) else pick(font, base, d0.cp);
                 if (first.font.system == null and first.font.face.hasColor()) {
                     if (try colorCluster(first, text[i..end], at, &pen, gpa, out)) {
                         prev = first;
@@ -791,7 +826,7 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
             const got: Picked = if (!d.valid)
                 .{ .font = font, .gid = 0, .face = 0 }
             else if (emoji and j == i)
-                pickColor(font, d.cp) orelse pick(font, base, d.cp)
+                pickEmoji(font, base, d.cp)
             else
                 pickForm(font, base, text, j, d.cp);
             // The caret finds the place of a character with no glyph at the
