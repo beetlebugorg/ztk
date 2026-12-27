@@ -34,6 +34,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const ttf = @import("ttf.zig");
 
 pub const Axis = enum { x, y };
@@ -53,7 +54,7 @@ pub fn snap(gpa: std.mem.Allocator, pts: []ttf.Point, ends: []const u16, axis: A
     defer edges.deinit(gpa);
     try collectEdges(gpa, &edges, pts, ends, axis);
     if (edges.items.len == 0) return;
-    std.mem.sort(f32, edges.items, {}, std.sort.asc(f32));
+    sort.stable(f32, edges.items, {}, std.sort.asc(f32));
     // Join the positions closer than 0.02 pixels.
     var n: usize = 1;
     for (edges.items[1..]) |v| {
@@ -181,7 +182,7 @@ pub fn snapBlues(gpa: std.mem.Allocator, pts: []ttf.Point, ends: []const u16, b:
     defer edges.deinit(gpa);
     try collectEdges(gpa, &edges, pts, ends, .y);
     if (edges.items.len == 0) return;
-    std.mem.sort(f32, edges.items, {}, std.sort.asc(f32));
+    sort.stable(f32, edges.items, {}, std.sort.asc(f32));
     var from: std.ArrayListUnmanaged(f32) = .empty;
     defer from.deinit(gpa);
     var to: std.ArrayListUnmanaged(f32) = .empty;

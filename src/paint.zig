@@ -8,6 +8,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const num = @import("base/num.zig");
 const geom = @import("base/geom.zig");
 const scene = @import("scene.zig");
@@ -808,7 +809,7 @@ fn spanText(app: *App, b: *scene.Builder, run: *const shape.Run, m: font_mod.Met
     // The gaps between the boxes, from far left to far right.
     var xs: [max_span_boxes][2]i32 = undefined;
     for (boxes, 0..) |bx, k| xs[k] = .{ bx.x0, bx.x1 };
-    std.mem.sort([2]i32, xs[0..boxes.len], {}, struct {
+    sort.stable([2]i32, xs[0..boxes.len], {}, struct {
         fn lt(_: void, p: [2]i32, q: [2]i32) bool {
             return p[0] < q[0];
         }

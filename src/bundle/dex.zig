@@ -23,6 +23,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sorting = @import("../base/sort.zig");
 const Allocator = std.mem.Allocator;
 
 pub const acc_public: u32 = 0x1;
@@ -174,11 +175,11 @@ const Tables = struct {
     /// Sorts each table in the order of the format. The strings are
     /// ASCII here, so the order of the bytes is the order of the code points.
     fn sort(t: *Tables) void {
-        std.mem.sort([]const u8, t.strings.items, {}, lessBytes);
-        std.mem.sort([]const u8, t.types.items, t, lessType);
-        std.mem.sort(Proto, t.protos.items, t, lessProto);
-        std.mem.sort(FieldRef, t.fields.items, t, lessField);
-        std.mem.sort(MethodRef, t.methods.items, t, lessMethod);
+        sorting.stable([]const u8, t.strings.items, {}, lessBytes);
+        sorting.stable([]const u8, t.types.items, t, lessType);
+        sorting.stable(Proto, t.protos.items, t, lessProto);
+        sorting.stable(FieldRef, t.fields.items, t, lessField);
+        sorting.stable(MethodRef, t.methods.items, t, lessMethod);
     }
 };
 
@@ -427,7 +428,7 @@ pub fn write(gpa: Allocator, classes: []const ClassDef) Error![]u8 {
         }
         const lists = [_]*std.ArrayList(Entry){ &sfields, &ifields, &direct, &virtual };
         for (lists) |l| {
-            std.mem.sort(Entry, l.items, {}, struct {
+            sorting.stable(Entry, l.items, {}, struct {
                 fn f(_: void, x: Entry, y: Entry) bool {
                     return x.idx < y.idx;
                 }

@@ -15,6 +15,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const num = @import("base/num.zig");
 const ztcl = @import("ztcl");
 const geom = @import("base/geom.zig");
@@ -1252,7 +1253,7 @@ pub const StyleSet = struct {
                     }) catch break;
                 }
             }
-            std.mem.sort(Match, matches.items, {}, matchLess);
+            sort.stable(Match, matches.items, {}, matchLess);
             matches_items = matches.items;
             if (key_ok) store: {
                 const k = s.gpa.dupe(u8, key.items) catch break :store;

@@ -803,7 +803,7 @@ const RoundRows = struct {
         const i_full = if (rr.has_inner) rr.span(half(rr.i, dy, -1), x0, x1) else [2]i32{ x0, x0 };
         const i_any = if (rr.has_inner) rr.span(half(rr.i, dy, 1), x0, x1) else [2]i32{ x0, x0 };
         var cuts = [_]i32{ o_any[0], o_full[0], i_any[0], i_full[0], i_full[1], i_any[1], o_full[1], o_any[1], x1 };
-        std.mem.sort(i32, &cuts, {}, std.sort.asc(i32));
+        std.sort.insertion(i32, &cuts, {}, std.sort.asc(i32));
         var x = x0;
         for (cuts) |end| {
             const e = @min(end, x1);
@@ -884,7 +884,7 @@ fn edgeHalf(comptime alpha: bool, q: *const Quad, row: []u8, x0: i32, x1: i32, y
         inline for (.{ Level.outer_some, Level.outer_full, Level.inner_some, Level.inner_full }, 0..) |l, k| {
             cuts[k] = levelFlip(q, py, x0, x1, l);
         }
-        std.mem.sort(i32, cuts[0..4], {}, std.sort.asc(i32));
+        std.sort.insertion(i32, cuts[0..4], {}, std.sort.asc(i32));
     }
     var x = x0;
     for (cuts) |end| {

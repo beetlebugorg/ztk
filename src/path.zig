@@ -12,6 +12,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const geom = @import("base/geom.zig");
 const scene = @import("scene.zig");
 const draw = @import("draw/draw.zig");
@@ -295,7 +296,7 @@ fn fillCore(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s:
         }
         start = end;
     }
-    std.mem.sort(Edge, edges[0..edge_count], {}, Edge.first);
+    sort.stable(Edge, edges[0..edge_count], {}, Edge.first);
     var next_edge: usize = 0;
     var active: std.ArrayListUnmanaged(Edge) = .empty;
     defer active.deinit(gpa);
@@ -328,7 +329,7 @@ fn fillCore(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s:
                 const x = a.x + (sy - a.y) * (b.x - a.x) / (b.y - a.y);
                 try crosses.append(gpa, .{ .x = x, .dir = if (up) e.sign else -e.sign, .idx = e.idx });
             }
-            std.mem.sort(Cross, crosses.items, {}, crossLess);
+            sort.stable(Cross, crosses.items, {}, crossLess);
             var wn: i32 = 0;
             var span_x: f32 = 0;
             const odd = s.rule == .evenodd;
@@ -518,7 +519,7 @@ fn fillAllEdges(gpa: std.mem.Allocator, s: *const Shape, clip: [4]f32, cov_out: 
                     try crosses.append(gpa, .{ .x = a.x + (sy - a.y) * (b.x - a.x) / (b.y - a.y), .dir = if (up) sg else -sg });
                 }
             }
-            std.mem.sort(Old, crosses.items, {}, struct {
+            sort.stable(Old, crosses.items, {}, struct {
                 fn less(_: void, a: Old, b: Old) bool {
                     return a.x < b.x;
                 }

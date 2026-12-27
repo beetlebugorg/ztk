@@ -10,6 +10,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const tok = @import("token.zig");
 const support = @import("support.zig");
 const Token = tok.Token;
@@ -637,7 +638,7 @@ const Parser = struct {
             }
             i = close;
         }
-        std.mem.sort(KeyStop, stops.items, {}, struct {
+        sort.stable(KeyStop, stops.items, {}, struct {
             fn less(_: void, a: KeyStop, b: KeyStop) bool {
                 return a.offset < b.offset;
             }

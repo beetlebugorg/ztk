@@ -30,6 +30,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const geom = @import("../base/geom.zig");
 const items = @import("items.zig");
 const pathitem = @import("pathitem.zig");
@@ -170,7 +171,7 @@ fn insideArea(parts: []const []const f64, rule: items.FillRule) ?f64 {
         ys[corners] = c[2 * i + 1];
         corners += 1;
     };
-    std.mem.sort(f64, ys[0..corners], {}, std.sort.asc(f64));
+    sort.stable(f64, ys[0..corners], {}, std.sort.asc(f64));
     const most = (ys[corners - 1] - ys[0]) / rows;
     const Cross = struct {
         x: f64,
@@ -209,7 +210,7 @@ fn insideArea(parts: []const []const f64, rule: items.FillRule) ?f64 {
             buf[n] = .{ .x = a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]), .turn = if (b[1] > a[1]) 1 else -1 };
             n += 1;
         };
-        std.mem.sort(Cross, buf[0..n], {}, Cross.before);
+        sort.stable(Cross, buf[0..n], {}, Cross.before);
         var turns: i32 = 0;
         for (buf[0..n], 1..) |s, next| {
             turns += s.turn;

@@ -25,6 +25,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const ztcl = @import("ztcl");
 const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
@@ -1420,7 +1421,7 @@ fn cmdDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
         const z = if (i + 1 < argv.len) try getIndex(w, it, argv[i + 1]) else d.buf.forward(p, 1);
         if (p.lt(z)) try ranges.append(a, .{ .a = p, .z = z });
     }
-    std.mem.sort(Range, ranges.items, {}, rangeLess);
+    sort.stable(Range, ranges.items, {}, rangeLess);
     // Merge the ranges that overlap, then delete from the last range, so
     // that the positions of the earlier ranges stay valid.
     var merged: std.ArrayList(Range) = .empty;

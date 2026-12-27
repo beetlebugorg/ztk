@@ -36,6 +36,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const Allocator = std.mem.Allocator;
 const Sha256 = std.crypto.hash.sha2.Sha256;
 const ecdsa = std.crypto.sign.ecdsa;
@@ -437,7 +438,7 @@ pub fn signedData(a: Allocator, image_hash: [Sha256.digest_length]u8, certs: []c
         try tlv(a, 0x30, &.{ try tlv(a, 0x06, &.{&oid_spc_sp_opus_info}), try tlv(a, 0x31, &.{&[_]u8{ 0x30, 0x00 }}) }),
         try tlv(a, 0x30, &.{ try tlv(a, 0x06, &.{&oid_message_digest}), try tlv(a, 0x31, &.{try tlv(a, 0x04, &.{&content_hash})}) }),
     };
-    std.mem.sort([]const u8, &attrs, {}, lessBytes);
+    sort.stable([]const u8, &attrs, {}, lessBytes);
     // The signature covers the attributes as a SET, and the signer has
     // them with the tag [0].
     const signature = try signBytes(a, key, try tlv(a, 0x31, &attrs));

@@ -32,6 +32,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const P = @import("pathdata.zig").P;
 
 pub const Kind = enum { edge, center, gap, size, angle };
@@ -143,7 +144,7 @@ fn axis(gpa: std.mem.Allocator, ax: usize, boxes: []const [4]f64, qr: Query) !?A
                 return s.bs[x][s.ax] < s.bs[y][s.ax];
             }
         };
-        std.mem.sort(u32, row.items, S{ .bs = boxes, .ax = ax }, S.less);
+        sort.stable(u32, row.items, S{ .bs = boxes, .ax = ax }, S.less);
         // The neighbors of the box in the row.
         var left: ?u32 = null;
         var right: ?u32 = null;
