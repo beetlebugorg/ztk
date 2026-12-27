@@ -10,7 +10,12 @@
 #   zig-out/bin/ztk --headless --allow file,channels,exec tools/wasm-size.tcl check ?FILE?
 #     exits with 1 when the file or its gzip is larger than the budget in
 #     tools/wasm-size.txt. A change that needs more bytes raises the
-#     budget in its own commit, so that the growth is a decision.
+#     budget in its own commit, so that the growth is a decision. From 98%
+#     of the budget on, it prints a warning and exits 0, so the growth
+#     shows before it fails; in GitHub Actions the warning is yellow.
+#
+# The check web of tools/land.tcl runs `check` after its own build of the
+# module, and the night run of ci.yml runs it each night.
 
 set mode [lindex $argv 0]
 set files [lrange $argv 1 end]
@@ -52,6 +57,10 @@ foreach have [sizes [lindex $files 0]] {name most} $budget {
     if {$have > $most} {
         puts "FAIL: $name: $have bytes, over the budget of $most in tools/wasm-size.txt"
         set bad 1
+    } elseif {$have * 100 >= $most * 98} {
+        set line "$name: $have bytes, [expr {$have * 100 / $most}]% of the budget of $most in tools/wasm-size.txt"
+        puts "WARN: $line"
+        if {[info exists ::env(GITHUB_ACTIONS)]} { puts "::warning title=ztk.wasm::$line" }
     } else {
         puts "ok: $name: $have bytes, budget $most"
     }
