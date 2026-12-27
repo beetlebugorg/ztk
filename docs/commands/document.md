@@ -160,10 +160,10 @@ pack .l
 
 ```zig
 const Files = struct {
-    fn read(_: *Files, e: ztk.Data) void {
+    fn read(_: *Files, e: ztk.Path) void {
         std.debug.print("read {s}\n", .{e.data});
     }
-    fn write(_: *Files, e: ztk.Data) void {
+    fn write(_: *Files, e: ztk.Path) void {
         std.debug.print("write {s}\n", .{e.data});
     }
 };
