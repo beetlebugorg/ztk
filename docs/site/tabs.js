@@ -192,15 +192,20 @@ if (hasCode) {
     if (s && langs.includes(s) && s !== menu.value) { menu.value = s; choose(s); }
   });
   choose(start);
-  // A block can start or stop to scroll when the window changes its width.
-  let wait = 0;
-  window.addEventListener("resize", () => { clearTimeout(wait); wait = setTimeout(scrollers, 200); });
 }
 // A page with no tab group and no menu still gets its scrolling blocks in
 // the tab order.
 if (!hasCode) scrollers();
 // A block in a <details> gets its place in the tab order when it opens.
 document.addEventListener("toggle", (e) => { if (e.target.open) scrollers(); }, true);
+// A block can start or stop to scroll when its own width changes: with the
+// window, or when any part of the page around it gets narrow or wide. So the
+// observer looks at each block that can scroll, not at the column.
+{
+  let wait = 0;
+  const sizes = new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(scrollers, 100); });
+  for (const e of document.querySelectorAll("main pre, main div.table")) sizes.observe(e);
+}
 // A web font changes the width of the code, so the check runs again when
 // the fonts are in.
 document.fonts?.ready.then(scrollers);
