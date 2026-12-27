@@ -435,9 +435,15 @@ pub const ImageSrc = struct { key: u64, width: u32, height: u32, rgba: []const u
 /// page: 128 with its border, so a page holds 8 by 8 tiles.
 pub const tile_texels = 126;
 
-/// The most tiles of one image in one frame, half of a page, so the
-/// other images of the frame have room.
-pub const max_tiles = 32;
+/// The most texels that the tiles of one image take in one frame: half of
+/// the largest image page, so the other images of the frame have room. An
+/// image with more in view is drawn at a half, a quarter, and so on of its
+/// size (`Builder.tiles`).
+pub const max_image_texels = atlas_mod.ImagePage.page_size * atlas_mod.ImagePage.max_rows / 2;
+
+/// The most tiles of one image in one frame: three quarters of the largest
+/// image page. The tiles at the edges of the view are whole in the page.
+const max_image_tiles = 3 * (atlas_mod.ImagePage.page_size / 128) * (atlas_mod.ImagePage.max_rows / 128) / 4;
 
 pub const BoxStyle = struct {
     fill: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 },
@@ -1154,8 +1160,10 @@ pub const Builder = struct {
     /// Adds an image stretched to `rect` in device pixels. An image that
     /// the image page holds is one image quad. A larger image is tiles of
     /// `tile_texels`, each an image quad with its own place in the page,
-    /// for the tiles in the clip only. False, with no quad, when the tiles
-    /// in the clip are more than `max_tiles` or the page cannot hold one.
+    /// for the tiles in the clip only. With more than `max_image_texels` in
+    /// the clip, the tiles have the image at a half of its size, or a
+    /// quarter, and so on. False, with no quad, when the page has no room
+    /// for one of them.
     pub fn imageTiles(b: *Builder, atlas: *atlas_mod.Atlas, src: ImageSrc, rect: [4]f32, opacity: f32, nearest: bool) !bool {
         if (b.failed) return error.NestingTooDeep;
         const rec = b.hold();
@@ -1178,40 +1186,142 @@ pub const Builder = struct {
             try b.scene.quads.append(b.gpa, b.imageQuad(rect, uv, opacity, nearest));
             return true;
         }
-        // The texels for each device pixel, and the tiles in the clip.
-        const sx = rect[2] / @as(f32, @floatFromInt(src.width));
-        const sy = rect[3] / @as(f32, @floatFromInt(src.height));
-        const nx = (src.width + tile_texels - 1) / tile_texels;
-        const ny = (src.height + tile_texels - 1) / tile_texels;
         const area = if (b.cull) vis else rect;
-        const tx0 = tileOf((area[0] - rect[0]) / sx, nx);
-        const tx1 = @min(tileOf((area[0] + area[2] - rect[0]) / sx, nx) + 1, nx);
-        const ty0 = tileOf((area[1] - rect[1]) / sy, ny);
-        const ty1 = @min(tileOf((area[1] + area[3] - rect[1]) / sy, ny) + 1, ny);
-        if ((tx1 - tx0) * (ty1 - ty0) > max_tiles) return false;
-        var ty = ty0;
-        while (ty < ty1) : (ty += 1) {
-            var tx = tx0;
-            while (tx < tx1) : (tx += 1) {
-                const part = [4]u32{ tx * tile_texels, ty * tile_texels, @min(tile_texels, src.width - tx * tile_texels), @min(tile_texels, src.height - ty * tile_texels) };
-                const key = std.hash.Wyhash.hash(src.key, std.mem.asBytes(&[2]u32{ tx, ty }));
-                const uv = atlas.imageAt(key) orelse (try atlas.imagePart(key, src.width, src.height, src.rgba, part)) orelse return false;
+        const first = b.scene.quads.items.len;
+        var level: u5 = 0;
+        const g = while (true) : (level += 1) {
+            const g = TileGrid.of(src, rect, area, level);
+            if (g.fits(area)) break g;
+        };
+        // A texel that covers more than one device pixel loses detail that
+        // the screen could show.
+        if (level > 0 and @max(g.sx, g.sy) > 1.001) atlas.images_reduced +%= 1;
+        var ty = g.y0;
+        while (ty < g.y1) : (ty += 1) {
+            var tx = g.x0;
+            while (tx < g.x1) : (tx += 1) {
+                const part = [4]u32{ tx * tile_texels, ty * tile_texels, @min(tile_texels, g.w - tx * tile_texels), @min(tile_texels, g.h - ty * tile_texels) };
+                const key = if (level == 0) std.hash.Wyhash.hash(src.key, std.mem.asBytes(&[2]u32{ tx, ty })) else std.hash.Wyhash.hash(src.key, std.mem.asBytes(&[3]u32{ tx, ty, level }));
+                const uv = atlas.imageAt(key) orelse (try placeTile(atlas, key, src, part, level)) orelse {
+                    b.scene.quads.shrinkRetainingCapacity(first);
+                    return false;
+                };
                 // An edge between two tiles is at a whole device pixel, so
                 // each pixel is in one tile on each renderer. The place in
                 // the page moves with it: a pixel reads the texels of the
                 // whole image at its center.
-                const x0 = tileEdge(rect[0], rect[2], sx, part[0], src.width);
-                const x1 = tileEdge(rect[0], rect[2], sx, part[0] + part[2], src.width);
-                const y0 = tileEdge(rect[1], rect[3], sy, part[1], src.height);
-                const y1 = tileEdge(rect[1], rect[3], sy, part[1] + part[3], src.height);
+                const x0 = tileEdge(rect[0], rect[2], g.sx, part[0], g.w);
+                const x1 = tileEdge(rect[0], rect[2], g.sx, part[0] + part[2], g.w);
+                const y0 = tileEdge(rect[1], rect[3], g.sy, part[1], g.h);
+                const y1 = tileEdge(rect[1], rect[3], g.sy, part[1] + part[3], g.h);
                 if (!(x1 > x0 and y1 > y0)) continue;
-                const du = (x0 - rect[0]) / sx - @as(f32, @floatFromInt(part[0]));
-                const dv = (y0 - rect[1]) / sy - @as(f32, @floatFromInt(part[1]));
-                const tuv = [4]f32{ uv[0] + du, uv[1] + dv, (x1 - x0) / sx, (y1 - y0) / sy };
+                const du = (x0 - rect[0]) / g.sx - @as(f32, @floatFromInt(part[0]));
+                const dv = (y0 - rect[1]) / g.sy - @as(f32, @floatFromInt(part[1]));
+                const tuv = [4]f32{ uv[0] + du, uv[1] + dv, (x1 - x0) / g.sx, (y1 - y0) / g.sy };
                 try b.scene.quads.append(b.gpa, b.imageQuad(.{ x0, y0, x1 - x0, y1 - y0 }, tuv, opacity, nearest));
             }
         }
         return true;
+    }
+
+    /// The tiles of an image at 1 / 2^level of its size.
+    const TileGrid = struct {
+        /// The size of the image at this level, in texels.
+        w: u32,
+        h: u32,
+        /// The device pixels of one texel.
+        sx: f32,
+        sy: f32,
+        /// The tiles in view.
+        x0: u32,
+        x1: u32,
+        y0: u32,
+        y1: u32,
+
+        fn of(src: ImageSrc, rect: [4]f32, area: [4]f32, level: u5) TileGrid {
+            const w = levelSize(src.width, level);
+            const h = levelSize(src.height, level);
+            // The last texel of a side that is no multiple of 2^level
+            // covers less of the image.
+            const n: f32 = @floatFromInt(@as(u32, 1) << level);
+            const sx = rect[2] * n / @as(f32, @floatFromInt(src.width));
+            const sy = rect[3] * n / @as(f32, @floatFromInt(src.height));
+            const nx = (w + tile_texels - 1) / tile_texels;
+            const ny = (h + tile_texels - 1) / tile_texels;
+            return .{
+                .w = w,
+                .h = h,
+                .sx = sx,
+                .sy = sy,
+                .x0 = tileOf((area[0] - rect[0]) / sx, nx),
+                .x1 = @min(tileOf((area[0] + area[2] - rect[0]) / sx, nx) + 1, nx),
+                .y0 = tileOf((area[1] - rect[1]) / sy, ny),
+                .y1 = @min(tileOf((area[1] + area[3] - rect[1]) / sy, ny) + 1, ny),
+            };
+        }
+
+        /// 1 when one frame can have the texels in `area`. The place of the
+        /// image in the view changes nothing here, so an image does not
+        /// change its level while it scrolls.
+        fn fits(g: TileGrid, area: [4]f32) bool {
+            const w = inView(area[2] / g.sx, g.w);
+            const h = inView(area[3] / g.sy, g.h);
+            return @as(u64, w) * h <= max_image_texels and
+                @as(u64, tilesFor(w, g.w)) * tilesFor(h, g.h) <= max_image_tiles;
+        }
+
+        fn inView(n: f32, side: u32) u32 {
+            return @intFromFloat(@min(@ceil(@max(n - 0.01, 1)), @as(f32, @floatFromInt(side))));
+        }
+
+        /// The most tiles that `n` texels of a side can touch.
+        fn tilesFor(n: u32, side: u32) u32 {
+            return @min(n / tile_texels + 2, (side + tile_texels - 1) / tile_texels);
+        }
+    };
+
+    fn levelSize(n: u32, level: u5) u32 {
+        return ((n - 1) >> level) + 1;
+    }
+
+    /// Puts one tile in the image page: `part` of the image at the level.
+    fn placeTile(atlas: *atlas_mod.Atlas, key: u64, src: ImageSrc, part: [4]u32, level: u5) !?[4]f32 {
+        if (level == 0) return atlas.imagePart(key, src.width, src.height, src.rgba, part);
+        if (src.rgba.len < @as(usize, src.width) * src.height * 4) return null;
+        // The tile with its border of one texel, from the image around it.
+        const side = tile_texels + 2;
+        var px: [side * side * 4]u8 = undefined;
+        const last_x: i64 = levelSize(src.width, level) - 1;
+        const last_y: i64 = levelSize(src.height, level) - 1;
+        const w = part[2] + 2;
+        const h = part[3] + 2;
+        for (0..h) |y| for (0..w) |x| {
+            const lx: u32 = @intCast(std.math.clamp(@as(i64, part[0]) + @as(i64, @intCast(x)) - 1, 0, last_x));
+            const ly: u32 = @intCast(std.math.clamp(@as(i64, part[1]) + @as(i64, @intCast(y)) - 1, 0, last_y));
+            px[(y * w + x) * 4 ..][0..4].* = meanTexel(src, lx, ly, level);
+        };
+        return atlas.imagePart(key, w, h, px[0 .. @as(usize, w) * h * 4], .{ 1, 1, part[2], part[3] });
+    }
+
+    /// The mean of the texels that a texel of the level covers, each color
+    /// by its alpha, so a clear texel gives no color.
+    fn meanTexel(src: ImageSrc, lx: u32, ly: u32, level: u5) [4]u8 {
+        const x0 = lx << level;
+        const y0 = ly << level;
+        const x1 = @min(x0 + (@as(u32, 1) << level), src.width);
+        const y1 = @min(y0 + (@as(u32, 1) << level), src.height);
+        var sum: [4]u64 = @splat(0);
+        for (y0..y1) |y| for (x0..x1) |x| {
+            const p = src.rgba[(y * src.width + x) * 4 ..][0..4];
+            for (0..3) |k| sum[k] += @as(u64, p[k]) * p[3];
+            sum[3] += p[3];
+        };
+        const n = @as(u64, x1 - x0) * (y1 - y0);
+        if (sum[3] == 0) return @splat(0);
+        var out: [4]u8 = undefined;
+        for (0..3) |k| out[k] = @intCast((sum[k] + sum[3] / 2) / sum[3]);
+        out[3] = @intCast((sum[3] + n / 2) / n);
+        return out;
     }
 
     /// The device position of the texel edge `texel` of an image at

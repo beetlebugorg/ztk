@@ -1,0 +1,2 @@
+<!-- area: Images and icons -->
+- **Fix a large photo that showed at half of its resolution** (ztk#2530): a photo with a side of more than 1,022 pixels and more than about 700 by 700 pixels in view lost each second pixel on a dense screen. It now shows each pixel, up to 2,097,152 in view, such as 1920 by 1080. Above that, it shows at a half of its size with the mean of its pixels, and a warning says so.

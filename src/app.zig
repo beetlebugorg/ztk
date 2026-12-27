@@ -2700,6 +2700,11 @@ pub const App = struct {
             std.log.warn("ztk: {d} images of a frame are not drawn: the image page of {d} x {d} pixels has no room for them", .{ dropped, Page.page_size, Page.max_rows });
         }
         top.images_dropped = dropped;
+        const reduced = app.atlas.images_reduced;
+        if (reduced > 0 and top.images_reduced == 0) {
+            std.log.warn("ztk: {d} images of a frame are drawn with less detail: one image shows at most {d} of its pixels", .{ reduced, @import("scene.zig").max_image_texels });
+        }
+        top.images_reduced = reduced;
         // `update geometry`: the paint ran, with the scroll commands and the
         // other scripts of a redisplay. The toplevel owes a picture, and
         // the loop paints and shows it. It is not dirty: a second `update

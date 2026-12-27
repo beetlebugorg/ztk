@@ -171,7 +171,7 @@ command image {
             default 1
             summary {The count of pixels of the data for each logical pixel, from 1 to 4.}
             description {
-                An image for a screen with a high density has 2 or 3 pixels for each logical pixel. With `-density 2`, a photo of 64 by 64 pixels has the size 32 by 32 in the layout, and the screen shows each pixel of the data. This option is part of ztk and is not in Tk.
+                An image for a screen with a high density has 2 or 3 pixels for each logical pixel. With `-density 2`, a photo of 64 by 64 pixels has the size 32 by 32 in the layout, and the screen shows each pixel of the data. The screen shows at most 2,097,152 pixels of one photo at a time, such as a view of 1920 by 1080 on a larger photo. A view that is much longer than wide has room for a little less. With more in view, it shows the photo at a half of its resolution, or less, and a warning goes to the error output. This option is part of ztk and is not in Tk.
             }
             example {
                 image create photo sharp -density 2 -width 64 -height 64

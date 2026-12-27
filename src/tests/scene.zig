@@ -584,23 +584,112 @@ test "scene: golden image-tiles at scale 1 and 2" {
     try imageTilesGolden(2, "@2");
 }
 
-test "scene: an image larger than the page with more tiles in view than max_tiles is no quad" {
-    var atlas = atlas_mod.Atlas.init(t.allocator);
+test "scene: an image larger than the page shows each of its texels (ztk#2530)" {
+    const gpa = t.allocator;
+    var atlas = atlas_mod.Atlas.init(gpa);
     defer atlas.deinit();
-    const tall = try t.allocator.alloc(u8, 1100 * 1100 * 4);
-    defer t.allocator.free(tall);
-    @memset(tall, 200);
+    const side = 1400;
+    const texels = try gpa.alloc(u8, side * side * 4);
+    defer gpa.free(texels);
+    for (0..side) |y| for (0..side) |x| {
+        texels[(y * side + x) * 4 ..][0..4].* = bigTexel(@intCast(x), @intCast(y));
+    };
     var s: Scene = .{};
-    defer s.deinit(t.allocator);
-    s.reset(1100, 1100);
-    var b = Builder.init(t.allocator, &s, 1);
-    const src: scene_mod.ImageSrc = .{ .key = 7, .width = 1100, .height = 1100, .rgba = tall };
-    try t.expect(!try b.imageTiles(&atlas, src, .{ 0, 0, 1100, 1100 }, 1, false));
-    try t.expectEqual(@as(usize, 0), s.quads.items.len);
+    defer s.deinit(gpa);
+    s.reset(side, side);
+    var b = Builder.init(gpa, &s, 1);
+    const src: scene_mod.ImageSrc = .{ .key = 7, .width = side, .height = side, .rgba = texels };
+    atlas.beginPaint();
+    while (true) {
+        s.reset(side, side);
+        b = Builder.init(gpa, &s, 1);
+        try t.expect(try b.imageTiles(&atlas, src, .{ 0, 0, side, side }, 1, false));
+        if (!atlas.paintAgain()) break;
+    }
+    try t.expectEqual(0, atlas.images_reduced);
+    var img = try newImage(gpa, side, side);
+    defer gpa.free(img.pixels);
+    cpu.render(&s, &atlas, &img);
+    for (0..side) |y| for (0..side) |x| try t.expectEqual(bigTexel(@intCast(x), @intCast(y)), px(img, @intCast(x), @intCast(y)));
     // A corner of it in view is 4 tiles.
+    s.reset(side, side);
+    b = Builder.init(gpa, &s, 1);
     b.clip = .{ 0, 0, 200, 200 };
-    try t.expect(try b.imageTiles(&atlas, src, .{ 0, 0, 1100, 1100 }, 1, false));
-    try t.expectEqual(@as(usize, 4), s.quads.items.len);
+    try t.expect(try b.imageTiles(&atlas, src, .{ 0, 0, side, side }, 1, false));
+    try t.expectEqual(4, s.quads.items.len);
+}
+
+test "scene: an image with more texels in view than the page has room for is at half of its size (ztk#2530)" {
+    const gpa = t.allocator;
+    var atlas = atlas_mod.Atlas.init(gpa);
+    defer atlas.deinit();
+    const w = 2101;
+    const h = 1001;
+    const texels = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(texels);
+    // Blocks of 2 by 2: a red texel and three clear ones with another color.
+    for (0..h) |y| for (0..w) |x| {
+        texels[(y * w + x) * 4 ..][0..4].* = if (x % 2 == 0 and y % 2 == 0) .{ 200, 0, 0, 255 } else .{ 0, 255, 0, 0 };
+    };
+    var s: Scene = .{};
+    defer s.deinit(gpa);
+    s.reset(w, h);
+    var b = Builder.init(gpa, &s, 1);
+    const src: scene_mod.ImageSrc = .{ .key = 7, .width = w, .height = h, .rgba = texels };
+    try t.expect(try b.imageTiles(&atlas, src, .{ 0, 0, w, h }, 1, true));
+    try t.expectEqual(1, atlas.images_reduced);
+    // 1051 by 501 texels in tiles of 126, and the mean takes no color of a
+    // clear texel.
+    try t.expectEqual(9 * 4, s.quads.items.len);
+    const uv = s.quads.items[0].uv;
+    const page = atlas.imagePage();
+    const at = (@as(usize, @intFromFloat(uv[1])) * atlas_mod.Atlas.page_size + @as(usize, @intFromFloat(uv[0]))) * 4;
+    try t.expectEqual([4]u8{ 200, 0, 0, 64 }, page[at..][0..4].*);
+    // The tiles cover the whole rect, up to its far corner.
+    const q = s.quads.items[s.quads.items.len - 1].rect;
+    try t.expectEqual([2]f32{ w, h }, [2]f32{ q[0] + q[2], q[1] + q[3] });
+    // On a small place the screen could not show more: no word about it.
+    atlas.beginPaint();
+    try t.expect(try b.imageTiles(&atlas, src, .{ 0, 0, 800, 400 }, 1, false));
+    try t.expectEqual(0, atlas.images_reduced);
+}
+
+test "scene: a photo larger than its window keeps each texel while it scrolls (ztk#2530)" {
+    const gpa = t.allocator;
+    const w = 4000;
+    const h = 2400;
+    const texels = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(texels);
+    @memset(texels, 200);
+    var s: Scene = .{};
+    defer s.deinit(gpa);
+    const src: scene_mod.ImageSrc = .{ .key = 7, .width = w, .height = h, .rgba = texels };
+    for ([_][2]u32{ .{ 1920, 1080 }, .{ 1680, 1050 }, .{ 1080, 1920 }, .{ 1440, 1440 } }) |view| {
+        var atlas = atlas_mod.Atlas.init(gpa);
+        defer atlas.deinit();
+        for ([_]f32{ 0, 1, 50, 63.5, 125, 126, 410 }) |off| {
+            atlas.beginPaint();
+            while (true) {
+                s.reset(view[0], view[1]);
+                var b = Builder.init(gpa, &s, 1);
+                b.clip = .{ 0, 0, @floatFromInt(view[0]), @floatFromInt(view[1]) };
+                try t.expect(try b.imageTiles(&atlas, src, .{ -off, -off, w, h }, 1, false));
+                if (!atlas.paintAgain()) break;
+            }
+            try t.expectEqual(0, atlas.images_reduced);
+            try t.expectEqual(0, atlas.images_dropped);
+        }
+    }
+    // A view with more texels than the limit has the half size at each place.
+    for ([_]f32{ 0, 1, 63.5, 125 }) |off| {
+        var atlas = atlas_mod.Atlas.init(gpa);
+        defer atlas.deinit();
+        s.reset(2560, 1440);
+        var b = Builder.init(gpa, &s, 1);
+        b.clip = .{ 0, 0, 2560, 1440 };
+        try t.expect(try b.imageTiles(&atlas, src, .{ -off, -off, w, h }, 1, false));
+        try t.expectEqual(1, atlas.images_reduced);
+    }
 }
 
 /// The scene of the golden draw-commands: box rects with radii, smooth
