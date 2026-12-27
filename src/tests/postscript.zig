@@ -312,3 +312,53 @@ test "postscript: an item with an opacity and an outline leaves the page around 
         try t.expect(mid[0] > 100 and mid[1] < 30 and mid[2] > 100);
     }
 }
+
+test "postscript: -clip cuts an item, and the clip does not draw" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Four clips: only a fill, a -transform, an outline (its item is an
+    // image), and a clip with no color, which leaves nothing.
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100 -highlightthickness 0 -borderwidth 0 -background white; pack .c; update
+        \\.c create polygon 10 10 60 10 10 60 -fill gold -tags a
+        \\.c create rectangle 0 0 100 90 -fill red -outline {} -clip a
+        \\.c create rectangle 0 0 10 10 -fill gold -outline {} -transform {4 0 0 4 70 10} -tags b
+        \\.c create line 60 30 130 30 -width 10 -fill blue -clip b
+        \\.c create rectangle 145 15 175 45 -fill gold -outline black -width 10 -tags c
+        \\.c create rectangle 120 30 200 100 -fill green1 -outline {} -clip c
+        \\.c create rectangle 60 60 200 100 -fill {} -outline {} -tags d
+        \\.c create rectangle 60 60 130 100 -fill red -outline {} -clip d
+    );
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [512]u8 = undefined;
+    const dir = buf[0..try tmp.dir.realPathFile(t.io, ".", &buf)];
+    var arena_state = std.heap.ArenaAllocator.init(t.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_][]const u8{ "ztk", "tk" }) |dialect| {
+        const text = try h.eval(try std.fmt.allocPrint(arena, ".c postscript -dialect {s} -pagewidth 200 -pageanchor sw -pagex 0 -pagey 0", .{dialect}));
+        try tmp.dir.writeFile(t.io, .{ .sub_path = "page.eps", .data = text });
+        const r = std.process.run(arena, t.io, .{ .argv = &.{
+            "gs",              "-q",   "-dBATCH",   "-dNOPAUSE",                                                        "-dSAFER",
+            "-sDEVICE=ppmraw", "-r72", "-g200x100", try std.fmt.allocPrint(arena, "-sOutputFile={s}/page.ppm", .{dir}), try std.fmt.allocPrint(arena, "{s}/page.eps", .{dir}),
+        } }) catch return tst.skip("no gs", .{});
+        try t.expectEqualStrings("", r.stdout);
+        const ppm = try tmp.dir.readFileAlloc(t.io, "page.ppm", arena, .limited(1 << 20));
+        const page = ppm[ppm.len - 200 * 100 * 3 ..];
+        const white: [3]u8 = .{ 255, 255, 255 };
+        const red: [3]u8 = .{ 255, 0, 0 };
+        const blue: [3]u8 = .{ 0, 0, 255 };
+        const green: [3]u8 = .{ 0, 255, 0 };
+        for ([_]struct { [2]usize, [3]u8 }{
+            .{ .{ 20, 20 }, red },    .{ .{ 5, 20 }, white },   .{ .{ 50, 50 }, white },
+            .{ .{ 90, 30 }, blue },   .{ .{ 64, 30 }, white },  .{ .{ 120, 30 }, white },
+            .{ .{ 90, 15 }, white },  .{ .{ 142, 40 }, green }, .{ .{ 160, 40 }, green },
+            .{ .{ 160, 20 }, white }, .{ .{ 190, 40 }, white }, .{ .{ 90, 80 }, white },
+        }) |c| {
+            const at = (c[0][1] * 200 + c[0][0]) * 3;
+            try t.expectEqualSlices(u8, &c[1], page[at..][0..3]);
+        }
+    }
+}

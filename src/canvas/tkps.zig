@@ -204,22 +204,31 @@ const Pen = struct {
             const bx: [4]f64 = .{ @floatFromInt(bb[0]), @floatFromInt(bb[1]), @floatFromInt(bb[2]), @floatFromInt(bb[3]) };
             if (bx[2] < area[0] or bx[0] > area[2] or bx[3] < area[1] or bx[1] > area[3]) continue;
             if (item.type == .window or psitem.flat(item)) continue;
-            if (psitem.needed(p.w, item)) {
-                if (try psitem.write(p.w, p.it, p.o, item, area, p.top, &out.buf)) out.level3 = true;
-                continue;
+            const cut = try psitem.cutOf(p.w, item);
+            if (cut == .clip) continue;
+            if (cut == .path) {
+                try out.put("gsave\n");
+                try psitem.beginCut(p.w, item, cut.path, p.top, &out.buf);
             }
-            try out.put("gsave\n");
-            // An item with -transform draws under it (ztk#1282). The page
-            // flips y about p.top, so the matrix goes in flipped the same
-            // way: F T F with F = [1 0 0 -1 0 top].
-            if (item.style.attr.transform) |t| {
-                const m = [6]f64{ t[0], -t[1], -t[2], t[3], t[2] * p.top + t[4], p.top - t[3] * p.top - t[5] };
-                try out.put("[");
-                for (m) |v| try out.g(v);
-                try out.put("] concat\n");
+            draw: {
+                if (psitem.needed(p.w, item, cut)) {
+                    if (try psitem.write(p.w, p.it, p.o, item, cut, area, p.top, &out.buf)) out.level3 = true;
+                    break :draw;
+                }
+                try out.put("gsave\n");
+                // An item with -transform draws under it (ztk#1282). The page
+                // flips y about p.top, so the matrix goes in flipped the same
+                // way: F T F with F = [1 0 0 -1 0 top].
+                if (item.style.attr.transform) |t| {
+                    const m = [6]f64{ t[0], -t[1], -t[2], t[3], t[2] * p.top + t[4], p.top - t[3] * p.top - t[5] };
+                    try out.put("[");
+                    for (m) |v| try out.g(v);
+                    try out.put("] concat\n");
+                }
+                try p.draw(item);
+                try out.put("grestore\n");
             }
-            try p.draw(item);
-            try out.put("grestore\n");
+            if (cut == .path) try out.put("grestore\n");
         }
     }
 

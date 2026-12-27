@@ -16,6 +16,12 @@
 //! image to its path, and another one to the boxes of its pixels
 //! (`changedBoxes`).
 //!
+//! An item with `-clip` draws inside the shape of its clip, and a clip
+//! does not draw (`Cut`). A clip that has only a fill is a clip path of
+//! the page. A clip with an outline or with layers has no such path, so
+//! its item becomes an image, which the painter cuts. A text, an image,
+//! and a bitmap are cut by the box of the clip, as on the screen.
+//!
 //! The page of the Tk form has y up. Its items here get a matrix that
 //! turns y down first, so both forms have the same operators.
 //! Copyright (c) 2026 Jeremy Collins
@@ -54,8 +60,78 @@ pub fn flat(item: *const ItemT) bool {
     return !(@abs(xform.det(m)) > 1e-12);
 }
 
+/// What `-clip` does to an item of the page.
+pub const Cut = union(enum) {
+    none,
+    /// The item is a clip of another one: it does not draw.
+    clip,
+    /// The fill of this item is the clip path.
+    path: *ItemT,
+    /// Only an image has the cut.
+    image,
+};
+
+pub fn cutOf(w: *Widget, item: *const ItemT) !Cut {
+    const target = switch (try painter.clipOf(w, item)) {
+        .none => return .none,
+        .clip => return .clip,
+        .by => |t| t,
+    };
+    const a = &target.style.attr;
+    const col = colorsOf(w, target);
+    return if (fillOnly(target, col) and a.fills.len == 0 and col.fill != null) .{ .path = target } else .image;
+}
+
+/// Whether the item draws only the inside of its path.
+fn fillOnly(item: *const ItemT, col: painter.Colors) bool {
+    const a = &item.style.attr;
+    return switch (item.type) {
+        .rectangle, .oval, .polygon, .path => true,
+        .arc => a.arc_style != .arc,
+        else => false,
+    } and a.strokes.len == 0 and (col.outline == null or !(col.width > 0));
+}
+
+/// Makes the path of `item` the clip of the page, in canvas units.
+fn clipTo(tw: *std.Io.Writer, item: *const ItemT, segs: anytype) !void {
+    const a = &item.style.attr;
+    if (a.transform) |m| {
+        try tw.writeAll("matrix currentmatrix\n");
+        try dps.concat(tw, m);
+    }
+    try dps.path(tw, segs);
+    try tw.writeAll(if (item.type == .path and a.fill_rule == .nonzero) "clip newpath\n" else "eoclip newpath\n");
+    if (a.transform != null) try tw.writeAll("setmatrix\n");
+}
+
+/// Begins the clip of `item` by the fill of `target`, for the operators
+/// up to the next `grestore`. `top` is as for `write`.
+pub fn beginCut(w: *Widget, item: *const ItemT, target: *ItemT, top: ?f64, out: *std.ArrayListUnmanaged(u8)) !void {
+    const gpa = w.app.gpa;
+    var text: std.Io.Writer.Allocating = .init(gpa);
+    defer text.deinit();
+    const tw = &text.writer;
+    try tw.writeAll("matrix currentmatrix\n");
+    if (top) |y| try dps.concat(tw, .{ 1, 0, 0, -1, 0, y });
+    // The item before can leave its path.
+    try tw.writeAll("newpath\n");
+    switch (item.type) {
+        .text, .image, .bitmap => if (canvas.itemBox(w, target)) |b| {
+            try dps.boxPath(tw, .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) });
+            try tw.writeAll("clip newpath\n");
+        },
+        else => if (try pathitem.segsOf(gpa, target)) |segs| {
+            defer gpa.free(segs);
+            try clipTo(tw, target, segs);
+        },
+    }
+    try tw.writeAll("setmatrix\n");
+    try out.appendSlice(gpa, text.written());
+}
+
 /// Whether an item is not one of Tk, so `write` draws it.
-pub fn needed(w: *Widget, item: *const ItemT) bool {
+pub fn needed(w: *Widget, item: *const ItemT, cut: Cut) bool {
+    if (cut == .image) return true;
     const a = &item.style.attr;
     switch (item.type) {
         .picture => return true,
@@ -81,7 +157,7 @@ fn colorsOf(w: *Widget, item: *const ItemT) painter.Colors {
 /// Writes `item` into `out`, in its own `gsave`. `area` is the part of
 /// the canvas on the page, and `top` the canvas y of its bottom when the
 /// page has y up. Gives whether the operators need the level 3.
-pub fn write(w: *Widget, it: *ztcl.Interp, o: Opts, item: *ItemT, area: [4]f64, top: ?f64, out: *std.ArrayListUnmanaged(u8)) !bool {
+pub fn write(w: *Widget, it: *ztcl.Interp, o: Opts, item: *ItemT, cut: Cut, area: [4]f64, top: ?f64, out: *std.ArrayListUnmanaged(u8)) !bool {
     const gpa = w.app.gpa;
     var arena_state = std.heap.ArenaAllocator.init(gpa);
     defer arena_state.deinit();
@@ -107,7 +183,7 @@ pub fn write(w: *Widget, it: *ztcl.Interp, o: Opts, item: *ItemT, area: [4]f64, 
     try tw.writeAll("gsave\n");
     if (top) |y| try dps.concat(tw, .{ 1, 0, 0, -1, 0, y });
     const t = item.style.attr.transform;
-    if (!layers.pattern and item.type != .text and try dps.vector(opts, &pic)) {
+    if (cut != .image and !layers.pattern and item.type != .text and try dps.vector(opts, &pic)) {
         if (t) |m| {
             // The strokes of a picture count from the page, also under
             // the transform of the item: it is a part of the picture.
@@ -225,20 +301,9 @@ fn image(w: *Widget, item: *ItemT, col: painter.Colors, mode: dps.Mode, area: [4
     img.pixels = pixels;
     cpu.render(&sc, app.atlas, &img);
 
-    const fill_only = switch (item.type) {
-        .rectangle, .oval, .polygon, .path => true,
-        .arc => a.arc_style != .arc,
-        else => false,
-    } and a.strokes.len == 0 and (col.outline == null or !(col.width > 0));
-    if (fill_only) if (try pathitem.segsOf(gpa, item)) |segs| {
+    if (fillOnly(item, col)) if (try pathitem.segsOf(gpa, item)) |segs| {
         defer gpa.free(segs);
-        if (a.transform) |m| {
-            try tw.writeAll("matrix currentmatrix\n");
-            try dps.concat(tw, m);
-        }
-        try dps.path(tw, segs);
-        try tw.writeAll(if (item.type == .path and a.fill_rule == .nonzero) "clip newpath\n" else "eoclip newpath\n");
-        if (a.transform != null) try tw.writeAll("setmatrix\n");
+        try clipTo(tw, item, segs);
         return dps.image(tw, mode, pixels, wd, ht, .{ x0, y0, @as(f64, @floatFromInt(wd)) / s, @as(f64, @floatFromInt(ht)) / s });
     };
     var boxes: std.ArrayListUnmanaged([4]u32) = .empty;

@@ -421,20 +421,29 @@ fn drawPage(w: *Widget, it: *ztcl.Interp, o: Opts, page: Page, out: *Out) !void 
         const bx: [4]f64 = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
         if (bx[2] < area[0] or bx[0] > area[2] or bx[3] < area[1] or bx[1] > area[3]) continue;
         if (psitem.flat(item)) continue;
+        const cut = try psitem.cutOf(w, item);
+        if (cut == .clip) continue;
         try out.print("% item {d}\n", .{item.id});
-        if (psitem.needed(w, item)) {
-            if (try psitem.write(w, it, o, item, area, null, &out.buf)) out.level3 = true;
-            continue;
+        if (cut == .path) {
+            try out.put("gsave\n");
+            try psitem.beginCut(w, item, cut.path, null, &out.buf);
         }
-        // An item with -transform draws under it (ztk#1282): the page is
-        // in canvas units here, so the matrix goes in as it is.
-        if (item.style.attr.transform) |t| {
-            try out.put("gsave [");
-            for (t, 0..) |v, i| try out.print("{s}{d}", .{ if (i > 0) " " else "", v });
-            try out.put("] concat\n");
+        draw: {
+            if (psitem.needed(w, item, cut)) {
+                if (try psitem.write(w, it, o, item, cut, area, null, &out.buf)) out.level3 = true;
+                break :draw;
+            }
+            // An item with -transform draws under it (ztk#1282): the page is
+            // in canvas units here, so the matrix goes in as it is.
+            if (item.style.attr.transform) |t| {
+                try out.put("gsave [");
+                for (t, 0..) |v, i| try out.print("{s}{d}", .{ if (i > 0) " " else "", v });
+                try out.put("] concat\n");
+            }
+            try pen.draw(item);
+            if (item.style.attr.transform != null) try out.put("grestore\n");
         }
-        try pen.draw(item);
-        if (item.style.attr.transform != null) try out.put("grestore\n");
+        if (cut == .path) try out.put("grestore\n");
     }
 }
 
