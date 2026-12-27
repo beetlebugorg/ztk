@@ -405,10 +405,9 @@ fn stateCmd(w: *Widget, it: *ztcl.Interp, argv: []const Value, instate: bool) zt
     }
     const sp = try ttk_style.parseSpec(it, argv[2]);
     var next = (now | sp.on) & ~sp.off;
-    // `active` and `hover` share one flag.
-    if (next & 1 != 0 or next & (1 << 9) != 0) {
-        if ((sp.off & 1 != 0) or (sp.off & (1 << 9) != 0)) next &= ~@as(u16, 1 | (1 << 9)) else next |= 1 | (1 << 9);
-    }
+    // A widget with `hover` is always `active` here, and a script that sets
+    // `active` alone gets no `hover`, as in Tk (ztk#2515).
+    if (sp.off & 1 != 0) next &= ~@as(u16, 1 << 9) else if (next & (1 << 9) != 0) next |= 1;
     for (ttk_style.state_names, 0..) |n, i| {
         const bit = @as(u16, 1) << @intCast(i);
         if ((sp.on | sp.off) & bit == 0 or (now & bit) == (next & bit)) continue;

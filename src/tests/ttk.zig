@@ -98,6 +98,11 @@ test "ttk: state and instate" {
         .{ ".b configure -state normal; .b state", "" },
         .{ ".b state disabled; .b cget -state", "normal" },
         .{ ".b identify 200 200", "" },
+        .{ ".b state {!disabled active}; .b state", "active" },
+        .{ ".b state hover; .b state", "active hover" },
+        .{ ".b state !hover; .b state", "active" },
+        .{ ".b state hover; .b state !active; .b state", "" },
+        .{ ".b state disabled", "!disabled" },
         .{ "ttk::entry .e; .e state readonly; .e insert end abc; .e get", "" },
     });
     try expectErrors(&h, &.{

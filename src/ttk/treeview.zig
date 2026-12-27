@@ -162,7 +162,10 @@ pub const Item = struct {
     /// The text of `-values` and of `-tags`. Owned.
     values: []u8 = &.{},
     tags: []u8 = &.{},
-    /// The kinds of `-values` (`kinds.zig`). Owned.
+    /// The kinds of the id, of `-text`, and of `-values` (`kinds.zig`).
+    /// Owned.
+    id_kinds: []u8 = &.{},
+    text_kinds: []u8 = &.{},
     values_kinds: []u8 = &.{},
     open: bool = false,
     sel: bool = false,
@@ -199,7 +202,8 @@ const Column = struct {
     minwidth_given: ?i32 = null,
     /// The heading.
     h_text: []u8 = &.{},
-    /// The kinds of `h_command` (`kinds.zig`). Owned.
+    /// The kinds of `h_text` and `h_command` (`kinds.zig`). Owned.
+    h_text_kinds: []u8 = &.{},
     h_command_kinds: []u8 = &.{},
     h_image: []u8 = &.{},
     h_anchor: options.Anchor = .center,
@@ -335,6 +339,8 @@ fn freeItem(gpa: std.mem.Allocator, it: *Item) void {
     gpa.free(it.image);
     gpa.free(it.values);
     gpa.free(it.tags);
+    gpa.free(it.id_kinds);
+    gpa.free(it.text_kinds);
     gpa.free(it.values_kinds);
     gpa.free(it.imageanchor);
     it.children.deinit(gpa);
@@ -346,6 +352,7 @@ fn freeColumn(gpa: std.mem.Allocator, c: *Column) void {
     gpa.free(c.h_text);
     gpa.free(c.h_image);
     gpa.free(c.h_command);
+    gpa.free(c.h_text_kinds);
     gpa.free(c.h_command_kinds);
     gpa.free(c.h_state);
     gpa.destroy(c);
@@ -390,8 +397,16 @@ pub fn setKept(gpa: std.mem.Allocator, it: *ztcl.Interp, text: *[]u8, word: *[]u
     word.* = k;
 }
 
-/// The values of an item, each with its type. The id and the text of an
-/// item stay text: a program of tkinter compares them with its own strings.
+/// The id of an item, with the type that the script gave.
+pub fn idValue(it: *ztcl.Interp, item: *const Item) ztcl.Error!Value {
+    return kinds.restore(it, item.id, item.id_kinds);
+}
+
+/// The value of the tree column of an item, and the list of the others.
+pub fn itemText(it: *ztcl.Interp, item: *const Item) ztcl.Error!Value {
+    return kinds.restore(it, item.text, item.text_kinds);
+}
+
 pub fn itemValues(it: *ztcl.Interp, item: *const Item) ztcl.Error![]const Value {
     return it.list(try kinds.restoreList(it, item.values, item.values_kinds));
 }
@@ -1121,14 +1136,14 @@ fn optIndex(it: *ztcl.Interp, names: []const []const u8, t: []const u8) ztcl.Err
 fn itemValue(w: *Widget, it: *ztcl.Interp, item: *const Item, name: []const u8) ztcl.Error!Value {
     _ = w;
     const eq = std.mem.eql;
-    if (eq(u8, name, "-text")) return .{ .str = item.text };
+    if (eq(u8, name, "-text")) return itemText(it, item);
     if (eq(u8, name, "-image")) return kinds.restoreList(it, item.image, "");
     if (eq(u8, name, "-values")) return kinds.restoreList(it, item.values, item.values_kinds);
     if (eq(u8, name, "-open")) return .{ .int = @intFromBool(item.open) };
     if (eq(u8, name, "-tags")) return kinds.restoreList(it, item.tags, "");
     if (eq(u8, name, "-height")) return .{ .int = item.height };
     if (eq(u8, name, "-hidden")) return .{ .int = @intFromBool(item.hidden) };
-    if (eq(u8, name, "-id")) return Value{ .str = item.id };
+    if (eq(u8, name, "-id")) return idValue(it, item);
     if (eq(u8, name, "-imageanchor")) return .{ .str = item.imageanchor };
     var out: std.ArrayListUnmanaged(Value) = .empty;
     for (ttk_style.state_names, 0..) |n, k| if (item.state & (@as(u16, 1) << @intCast(k)) != 0) try out.append(it.alloc(), .{ .str = n });
@@ -1177,7 +1192,7 @@ fn applyItem(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value) ztc
         const n = names[optIndex(it, names, try it.str(args[i])) catch unreachable];
         const v = try it.str(args[i + 1]);
         if (eq(u8, n, "-text")) {
-            setOwned(gpa, &item.text, v) catch return error.OutOfMemory;
+            setKept(gpa, it, &item.text, &item.text_kinds, args[i + 1], false) catch return error.OutOfMemory;
         } else if (eq(u8, n, "-image")) {
             setOwned(gpa, &item.image, v) catch return error.OutOfMemory;
         } else if (eq(u8, n, "-values")) {
@@ -1452,7 +1467,7 @@ pub fn clearSel(w: *Widget) void {
 
 pub fn selection(w: *Widget, out: *std.ArrayList(Value), item: *Item, a: std.mem.Allocator) ztcl.Error!void {
     for (item.children.items) |c| {
-        if (c.sel) try out.append(a, Value{ .str = c.id });
+        if (c.sel) try out.append(a, try idValue(w.app.it, c));
         try selection(w, out, c, a);
     }
 }
@@ -1467,13 +1482,18 @@ pub fn insertItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     const at = try indexArg(it, argv[3], parent.children.items.len);
     var rest = argv[4..];
     var id_buf: ?[]u8 = null;
+    var id_kinds: []u8 = &.{};
     if (rest.len >= 2 and eq(u8, try it.str(rest[0]), "-id")) {
         const id = try it.str(rest[1]);
         if (d.items.get(id) != null) return it.fail("Item {s} already exists", .{id});
         id_buf = try gpa.dupe(u8, id);
+        // Tk 8.6 gives a text here.
+        errdefer gpa.free(id_buf.?);
+        if (it.tcl9()) id_kinds = try kinds.of(gpa, rest[1]);
         rest = rest[2..];
     }
     errdefer if (id_buf) |b| gpa.free(b);
+    errdefer gpa.free(id_kinds);
     const id = id_buf orelse blk: {
         while (true) {
             d.serial += 1;
@@ -1483,8 +1503,9 @@ pub fn insertItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         }
     };
     const item = try gpa.create(Item);
-    item.* = .{ .id = id };
+    item.* = .{ .id = id, .id_kinds = id_kinds };
     id_buf = null;
+    id_kinds = &.{};
     applyItem(w, it, item, rest) catch |e| {
         freeItem(gpa, item);
         return e;
@@ -1493,7 +1514,7 @@ pub fn insertItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     try d.items.put(gpa, item.id, item);
     try link(gpa, item, parent, at);
     rowsChanged(w);
-    return Value{ .str = item.id };
+    return idValue(it, item);
 }
 
 // ---- The subcommands ----
@@ -1523,7 +1544,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const item = try find(w, it, argv[2]);
         if (argv.len == 3) {
             const out = try a.alloc(Value, item.children.items.len);
-            for (item.children.items, out) |c, *o| o.* = Value{ .str = c.id };
+            for (item.children.items, out) |c, *o| o.* = try idValue(it, c);
             return try ztcl.value.newList(a, out);
         }
         const full = try findList(w, it, argv[3]);
@@ -1556,8 +1577,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const p = item.parent orelse return if (name[0] == 'i') Value{ .int = 0 } else Value.empty;
         const k = std.mem.indexOfScalar(*Item, p.children.items, item).?;
         switch (name[0]) {
-            'p' => if (name[1] == 'a') return Value{ .str = p.id } else return if (k > 0) Value{ .str = p.children.items[k - 1].id } else Value.empty,
-            'n' => return if (k + 1 < p.children.items.len) Value{ .str = p.children.items[k + 1].id } else Value.empty,
+            'p' => if (name[1] == 'a') return try idValue(it, p) else return if (k > 0) try idValue(it, p.children.items[k - 1]) else Value.empty,
+            'n' => return if (k + 1 < p.children.items.len) try idValue(it, p.children.items[k + 1]) else Value.empty,
             else => return .{ .int = @intCast(k) },
         }
     }
@@ -1650,7 +1671,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len == 2) {
             // A focus cell is the answer of `cellfocus` only.
             const f = if (d.cell_focus == null) d.focus else null;
-            return if (f) |x| Value{ .str = x.id } else Value.empty;
+            return if (f) |x| try idValue(it, x) else Value.empty;
         }
         const t = try it.str(argv[2]);
         const item = if (t.len == 0) null else try find(w, it, argv[2]);
@@ -1737,7 +1758,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
     const valueOf = struct {
         fn f(ip: *ztcl.Interp, col: *const Column, h: bool, i: usize) ztcl.Error!Value {
             if (h) return switch (i) {
-                0 => .{ .str = col.h_text },
+                0 => kinds.restore(ip, col.h_text, col.h_text_kinds),
                 // Tk 9.1 gives a list, also for no image.
                 1 => if (ip.tcl9() and col.h_image.len == 0) ztcl.value.newList(ip.alloc(), &.{}) else kinds.restoreList(ip, col.h_image, ""),
                 2 => .{ .str = @tagName(col.h_anchor) },
@@ -1770,7 +1791,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
             const v = try it.str(argv[i + 1]);
             const apply = pass == 1;
             if (heading) switch (n) {
-                0 => if (apply) setOwned(w.app.gpa, &c.h_text, v) catch return error.OutOfMemory,
+                0 => if (apply) setKept(w.app.gpa, it, &c.h_text, &c.h_text_kinds, argv[i + 1], false) catch return error.OutOfMemory,
                 1 => {
                     // Tk 9.1 takes the name of any image here.
                     if (v.len > 0) @import("../tkicons.zig").ensure(w.app, v);
@@ -2141,10 +2162,10 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
             const item = h.item orelse return Value.empty;
             if (h.col == null) return Value.empty;
             const col = try std.fmt.allocPrint(a, "#{d}", .{shownNumber(w, h)});
-            return try ztcl.value.newList(a, &.{ Value{ .str = item.id }, .{ .str = col } });
+            return try ztcl.value.newList(a, &.{ try idValue(it, item), .{ .str = col } });
         },
         0 => return .{ .str = @tagName(h.region) },
-        1, 3 => return if (h.item) |x| Value{ .str = x.id } else Value.empty,
+        1, 3 => return if (h.item) |x| try idValue(it, x) else Value.empty,
         2 => return if (h.col != null) Value{ .str = try std.fmt.allocPrint(a, "#{d}", .{shownNumber(w, h)}) } else Value.empty,
         else => {
             if (h.item == null) return Value.empty;
@@ -2381,7 +2402,7 @@ fn tagConfigure9(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
 
 fn tagged(it: *ztcl.Interp, item: *Item, tn: []const u8, out: *std.ArrayList(Value), a: std.mem.Allocator) !void {
     for (item.children.items) |c| {
-        if (hasTag(it, c, tn)) try out.append(a, Value{ .str = c.id });
+        if (hasTag(it, c, tn)) try out.append(a, try idValue(it, c));
         try tagged(it, c, tn, out, a);
     }
 }

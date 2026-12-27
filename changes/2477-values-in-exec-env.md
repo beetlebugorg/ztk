@@ -1,0 +1,1 @@
+- **The key `exec_env` of a project takes `NAME=VALUE` in `ztk run` and `ztk bundle` too,** also with a space in the value.

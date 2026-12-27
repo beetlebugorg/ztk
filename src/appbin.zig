@@ -56,9 +56,9 @@ pub fn payload(a: std.mem.Allocator, files: []const File, allow: []const u8, roo
 /// `payload` for the Tcl release `tcl` and the limit flags of threads
 /// `limits`. The manifest names a release other than the default
 /// (`tcl 8.6`) and the limits, as the one of `ztcl build` does. `exec_env`
-/// has the names of the variables that a program of `exec` gets, joined by
-/// spaces (the key `exec_env` of a project). Null gives it each variable.
-pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, root: ?[]const u8, tcl: TclVersion, limits: []const u8, exec_env: ?[]const u8) Error![]u8 {
+/// has the variables that a program of `exec` gets, a name or `NAME=VALUE`
+/// (the key `exec_env` of a project). Null gives it each variable.
+pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, root: ?[]const u8, tcl: TclVersion, limits: []const u8, exec_env: ?[]const []const u8) Error![]u8 {
     if (files.len == 0) return error.NoFiles;
     if (allow.len > 0 and Capability.parse(allow) == null) return error.BadCapability;
     var zips: std.ArrayList(ztcl.zipwrite.Entry) = .empty;
@@ -88,7 +88,7 @@ pub fn build(a: std.mem.Allocator, runtime: []const u8, files: []const File, all
 
 /// `build` for the Tcl release `tcl`, the limit flags `limits`, and the
 /// variables `exec_env` of `payloadFor`.
-pub fn buildFor(a: std.mem.Allocator, runtime: []const u8, files: []const File, allow: []const u8, root: ?[]const u8, ident: []const u8, tcl: TclVersion, limits: []const u8, exec_env: ?[]const u8) (Error || bn.Error)![]u8 {
+pub fn buildFor(a: std.mem.Allocator, runtime: []const u8, files: []const File, allow: []const u8, root: ?[]const u8, ident: []const u8, tcl: TclVersion, limits: []const u8, exec_env: ?[]const []const u8) (Error || bn.Error)![]u8 {
     return bn.bundle(a, runtime, try payloadFor(a, files, allow, root, tcl, limits, exec_env), ident, &.{});
 }
 
@@ -139,7 +139,7 @@ pub const App = struct {
     /// The limit flags of threads of the manifest, or "".
     limits: []const u8 = "",
     /// The variables that a program of `exec` gets, or null for each one.
-    exec_env: ?[]const u8 = null,
+    exec_env: ?[]const []const u8 = null,
 };
 
 /// Mounts `bytes` at `//zipfs:/app` in `it` and reads the manifest.
@@ -263,14 +263,16 @@ test "appbin: an app runs on Tcl 9.1, or on the release of its manifest" {
     defer arena.deinit();
     const a = arena.allocator();
     for ([_]TclVersion{ .v9_1, .v8_6 }) |release| {
-        const zip = try payloadFor(a, &.{.{ .name = "app.tcl", .data = "" }}, "", null, release, "--threads 16", "PATH LANG");
+        const zip = try payloadFor(a, &.{.{ .name = "app.tcl", .data = "" }}, "", null, release, "--threads 16", &.{ "PATH", "A=b c" });
         var it: ztcl.Interp = undefined;
         try it.init(t.allocator);
         defer it.deinit();
         // The limit flags of threads and the variables of `exec` come back.
         const app = try mount(&it, a, zip);
         try t.expectEqualStrings("--threads 16", app.limits);
-        try t.expectEqualStrings("PATH LANG", app.exec_env.?);
+        try t.expectEqual(2, app.exec_env.?.len);
+        try t.expectEqualStrings("PATH", app.exec_env.?[0]);
+        try t.expectEqualStrings("A=b c", app.exec_env.?[1]);
         try t.expectEqualStrings(release.version(), try it.str(try it.eval("info tclversion")));
     }
 }

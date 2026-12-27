@@ -432,22 +432,23 @@ test "options: an option that Tk keeps as an object gives back a double or a lis
         .{ "radiobutton", "-value", "list a b", "list a b", "list a b" },
         .{ "ttk::radiobutton", "-value", "expr 1+2", "int 3", "int 3" },
         .{ "ttk::checkbutton", "-onvalue", "string cat 3", "text 3", "text 3" },
-        // The text of a script that is an integer stays text, as in Tk
-        // (`b["text"]` of tkinter). ztcl gives an int for the literal, so
-        // the int of `expr`, where Tk gives an int, is text too.
-        .{ "button", "-text", "set v 7", "text 7", "text 7" },
+        // `b["text"] = 0` of tkinter gives 0, and `b["text"] = "0"` gives
+        // "0". ztcl gives an int for the literal of a script, where Tk has
+        // a text (docs/differences.md).
+        .{ "button", "-text", "string cat 7", "text 7", "text 7" },
+        .{ "button", "-text", "set v 7", "int 7", "int 7" },
         .{ "checkbutton", "-onvalue", "string cat -1", "text -1", "text -1" },
         .{ "entry", "-show", "expr 1+1.5", "text 2.5", "double 2.5" },
-        .{ "button", "-text", "expr 1+2", "text 3", "text 3" },
+        .{ "button", "-text", "expr 1+2", "int 3", "int 3" },
         .{ "button", "-command", "list a b", "list a b", "list a b" },
-        .{ "labelframe", "-text", "expr 1+2", "text 3", "text 3" },
-        .{ "scale", "-takefocus", "expr 0+0", "text 0", "text 0" },
-        .{ "scale", "-label", "expr 1+2", "text 3", "text 3" },
-        .{ "listbox", "-takefocus", "expr 0+0", "text 0", "text 0" },
+        .{ "labelframe", "-text", "expr 1+2", "int 3", "int 3" },
+        .{ "scale", "-takefocus", "expr 0+0", "int 0", "int 0" },
+        .{ "scale", "-label", "expr 1+2", "text 3", "int 3" },
+        .{ "listbox", "-takefocus", "expr 0+0", "text 0", "int 0" },
         .{ "listbox", "-yscrollcommand", "list a b", "text a b", "list a b" },
-        .{ "entry", "-show", "expr 1+2", "text 3", "text 3" },
-        .{ "ttk::entry", "-show", "expr 1+2", "text 3", "text 3" },
-        .{ "menu", "-title", "expr 1+2", "text 3", "text 3" },
+        .{ "entry", "-show", "expr 1+2", "text 3", "int 3" },
+        .{ "ttk::entry", "-show", "expr 1+2", "text 3", "int 3" },
+        .{ "menu", "-title", "expr 1+2", "int 3", "int 3" },
         .{ "message", "-text", "expr 1+2", "text 3", "text 3" },
         .{ "canvas", "-takefocus", "expr 0+0", "text 0", "text 0" },
         .{ "canvas", "-xscrollcommand", "list a b", "text a b", "text a b" },
@@ -494,7 +495,7 @@ test "options: an option that Tk reads as a list is a list (ztk#885)" {
         // The string form of the script stays.
         .{ "ttk::label", "-padding", "string cat {1  2}", "list 1  2", "list 1  2" },
         .{ "ttk::combobox", "-values", "string cat {a {b c}}", "list a {b c}", "list a {b c}" },
-        .{ "ttk::combobox", "-values", "expr 1+2", "list 3", "list 3" },
+        .{ "ttk::combobox", "-values", "expr 1+2", "list 3", "int 3" },
         .{ "ttk::combobox", "-values", "", "text ", "text " },
         .{ "spinbox", "-values", "list a b", "text a b", "list a b" },
         .{ "text", "-tabs", "string cat {10 20}", "list 10 20", "list 10 20" },
@@ -709,13 +710,13 @@ test "options: the state of a ttk widget is one text (ztk#2515)" {
     });
 }
 
-test "options: the values of a treeview keep their types, and its ids and texts are text (ztk#2515)" {
-    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v,
+test "options: the values of a treeview keep their types (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }, .{ "text 7", "int 7" }) |v, id| try expectAll(v,
         \\ttk::treeview .t -columns {a b}
         \\set i [.t insert {} end -text [expr {1+2}] -values [list [expr {1+2}] {x y}] -tags {p q}]
         \\.t heading a -text [expr {1+3}]
     , &.{
-        .{ ".t item $i -text", "text 3" },
+        .{ ".t item $i -text", "int 3" },
         .{ ".t item $i -values", "list 3 {x y}" },
         .{ "lindex [.t item $i -values] 0", "int 3" },
         .{ ".t set $i a", "int 3" },
@@ -725,9 +726,14 @@ test "options: the values of a treeview keep their types, and its ids and texts 
         .{ ".t item $i -tags", "list p q" },
         .{ ".t item $i -text {}; .t item $i -text", "text " },
         .{ ".t item $i -values {1  2}; .t item $i -values", "list 1  2" },
-        .{ ".t heading a -text", "text 4" },
-        .{ ".t insert {} end -id [expr {3+4}]", "text 7" },
-        .{ ".t selection set 7; lindex [.t selection] 0", "text 7" },
+        .{ ".t heading a -text", "int 4" },
+        .{ ".t insert {} end -id [expr {3+4}]", id },
+        .{ ".t selection set 7; lindex [.t selection] 0", id },
+    });
+    // The bytes of an id come back as bytes in Tk 9.1.
+    try expectAll(.v9_1, "ttk::treeview .t; .t insert {} end -id [binary format H* 62ff]; .t selection set [list [binary format H* 62ff]]", &.{
+        .{ "regexp bytearray [::tcl::unsupported::representation [lindex [.t selection] 0]]", "int 1" },
+        .{ "regexp bytearray [::tcl::unsupported::representation [lindex [.t children {}] 0]]", "int 1" },
     });
 }
 

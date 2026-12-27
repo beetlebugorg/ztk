@@ -66,6 +66,22 @@ got = (t2.selection(), t2.get_children(), t2.item("1")["text"], t2.item("1", "te
        t2.heading("a", "text"), t2.next("1"), menu.entrycget(0, "label"))
 want = (("1",), ("1",), "7", "7", "9", "", "3")
 assert got == want, f"the texts of a program: {got!r}, not {want!r}"
+# An int stays an int, and the string "3" stays a string (ztk#2515).
+check(ttk.Label(f1, text=0), "text", 0)
+check(tk.Checkbutton(f1, onvalue="3"), "onvalue", "3")
+check(ttk.Combobox(f1, height="5"), "height", "5")
+assert t2.insert("", "end", iid=0) == 0
+# So do bytes: in a call and back, in an image, and in the id of a row.
+raw = b"a\xff\x00\xe2"
+assert root.tk.call("set", "raw", raw) == raw and root.tk.call("set", "raw") == raw
+ppm = b"P6\n1 1\n255\n\xff\x01\x80"
+check(tk.PhotoImage(master=root, data=ppm), "data", ppm)
+t2.insert("", "end", iid=b"b\xff")
+t2.selection_set((b"b\xff",))
+assert t2.selection() == (b"b\xff",)
+b = ttk.Button(f1)
+b.state(["active"])
+assert b.state() == ("active",)
 print("types ok", file=sys.stderr)
 if "--exit" in sys.argv:
     root.destroy()

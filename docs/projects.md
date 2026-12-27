@@ -45,7 +45,7 @@ With no `-o`, the key `name` gives the output, as the project writes it: `csv-wi
 
 The bundle gets `main`, the paths of `files` and `data`, and the keys `name`, `id`, `version`, `tcl`, `icon`, and `allow`. A flag such as `--allow` or `--name` replaces its key. With an empty `allow`, the app has no capability.
 
-The key `exec_env` lists the variables of the environment that a program of `exec` gets, for example `exec_env {PATH HOME LANG}`. It gets no other variable. Without the key it gets each one. `ztk run` follows the key too. On Android a program of `exec` gets no variable at all, and a card of `--target pi-zero2` refuses the key.
+The key `exec_env` lists the variables of the environment that a program of `exec` gets, for example `exec_env {PATH HOME LANG=C}`. A word `NAME=VALUE` sets the variable. It gets no other variable. Without the key it gets each one. `ztk run` follows the key too. On Android a program of `exec` gets no variable at all, and a card of `--target pi-zero2` refuses the key.
 
 ### Document types
 
