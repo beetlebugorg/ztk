@@ -428,8 +428,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (std.mem.eql(u8, sub, "set") and w.class.ttk) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set value\"", .{w.path});
-        entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(argv[2])));
-        return Value.empty;
+        return try entry.setCommand(w, try it.alloc().dupe(u8, try it.str(argv[2])));
     }
     if (std.mem.eql(u8, sub, "set")) {
         if (argv.len != 2 and argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set ?string?\"", .{w.path});

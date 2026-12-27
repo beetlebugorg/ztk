@@ -3212,6 +3212,18 @@ pub const App = struct {
         _ = dispatch.cmdEvent(app.it, vals, null) catch {};
     }
 
+    /// Runs the events of `event generate -when`, as Tk puts them on the
+    /// queue of Tcl, and tells if there was one. An event that one of them
+    /// queues waits for the next call.
+    fn runQueue(app: *App) bool {
+        const had_focus = app.focus_queue.items.len > 0;
+        focus_mod.runQueued(app);
+        var queued = app.gen_queue.items.len;
+        const had = queued > 0 or had_focus;
+        while (queued > 0 and app.gen_queue.items.len > 0) : (queued -= 1) app.runQueued();
+        return had;
+    }
+
     pub fn freeWords(gpa: std.mem.Allocator, words: [][]u8) void {
         for (words) |w| gpa.free(w);
         gpa.free(words);
@@ -3234,23 +3246,20 @@ pub const App = struct {
         for (app.events.items[app.event_head..]) |ev| {
             if (ev != .frame) had_events = true;
         }
+        var had_queued = false;
         app.stats.begin(.events, app.wall());
         while (app.event_head < app.events.items.len) {
             // Copy the event: a callback can poll and move the queue.
             const ev = app.events.items[app.event_head];
             app.event_head += 1;
+            // The layout and the Map events of a frame come after the events
+            // that a script queued, as the idle callbacks of Tk do.
+            if (ev == .frame and app.runQueue()) had_queued = true;
             app.handleEvent(ev);
         }
         app.events.clearRetainingCapacity();
         app.event_head = 0;
-        // The events of `event generate -when`, as Tk puts them on the
-        // queue of Tcl. An event that one of them queues waits for the
-        // next pass.
-        const had_focus = app.focus_queue.items.len > 0;
-        focus_mod.runQueued(app);
-        var queued = app.gen_queue.items.len;
-        const had_queued = queued > 0 or had_focus;
-        while (queued > 0 and app.gen_queue.items.len > 0) : (queued -= 1) app.runQueued();
+        if (app.runQueue()) had_queued = true;
         app.stats.end(.events, app.wall());
         const timers = try app.loop.runTimers();
         var ran = had_events or timers or had_queued;
