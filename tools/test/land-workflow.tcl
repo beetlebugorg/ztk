@@ -576,7 +576,8 @@ proc runParts {h names} {
 proc ghCount {what} {regexp -all -line $what [readFile $::tmp/gh.log]}
 
 check "parts: no check has two parts" [inLand {set all [concat {*}[dict values $parts]]; expr {[llength $all] == [llength [lsort -unique $all]]}}] 1
-check "parts: a check in no part is in main" [inLand {ofPart {build unit new-check web} main}] {build unit new-check}
+check "parts: a check in no part is in main" [inLand {ofPart {build unit new-check web} main}] {build new-check}
+check "parts: unit makes its own programs, so its part has no build" [inLand {ofPart {build unit repo} unit}] unit
 check "parts: a check with its own program, beside another, builds" [inLand {set ownBuild {speed web}; set parts {x {speed site}}; ofPart {build speed site} x}] {build speed site}
 check "parts: a part with none of the checks runs none" [inLand {ofPart {build unit} web}] {}
 
@@ -590,7 +591,7 @@ foreach {p names} $ran {
     if {[lindex $names 0] ne "build"} {lappend noBuild $p}
     lappend all {*}[lmap n $names {if {$n eq "build"} continue; set n}]
 }
-check "parts: each one builds first, but not the one with its own program" $noBuild speed
+check "parts: each one builds first, but not the ones with their own programs" $noBuild {unit speed}
 check "parts: together each check of a deep file, one time" [lsort $all] [lsort [lrange $deepChecks 1 end]]
 lassign [land -publish $h] rc out
 check "parts: all passed, it lands" [list $rc [mainSha]] [list 0 $tip]
@@ -604,7 +605,7 @@ foreach p $parts {
     lassign [land -full -watch -once -handoff $h -part $p] rc out
     lappend ran {*}[lindex [runs $out] 0 1]
 }
-check "parts, quiet: only the first has checks" $ran {build unit repo bloat}
+check "parts, quiet: only main and unit have checks" $ran {build repo bloat unit}
 lassign [land -publish $h] rc out
 check "parts, quiet: it lands" [mainSha] $tip
 
