@@ -418,6 +418,12 @@ check "merge-main: no check runs" [runs $out] {}
 check "merge-main: the words" [has $out "merges main into itself"] 1
 check "merge-main: the branch stays" [heads] x-mergemain
 
+# A merge of REF into the branch with its list of commits (ztk#2602).
+proc listedMerge {title ref} {
+    set list [g log --reverse --no-merges "--format=- %h %s (%an)" HEAD..$ref]
+    g merge -q --no-ff -m "$title\n\n$list" $ref
+}
+
 # 9b. A train: two branches from an older main, each merged into the newest
 # main. Main is the first parent, so it lands, and both commits stay as they
 # are.
@@ -434,7 +440,7 @@ foreach n {one two} {
     lappend tips [g rev-parse HEAD]
 }
 g checkout -q -B work [mainSha]
-foreach n {one two} {g merge -q --no-ff -m "Merge train-$n: Change train $n" train-$n}
+foreach n {one two} {listedMerge "Merge train-$n: Change train $n" train-$n}
 g push -q -f origin work:refs/heads/land/x-train
 g fetch -q origin
 lassign [land -watch -once] rc out
@@ -545,6 +551,69 @@ set new [branch land/z-new [list src/z-new.zig "// z\n"]]
 lassign [land -watch -once] rc out
 check "on main: a new branch beside them lands" [list [onMain src/z-new.zig] [lsort [heads]]] {1 {z-old z-older}}
 reset
+
+# 9f. A merge lists the commits that it merges (ztk#2602): with no list the
+# train does not land, in a pass and in -publish. With more than 50
+# commits the first 50 are enough.
+# LISTED is the number of lines of the list, 0 for none.
+proc unlistedTrain {name n {listed 0}} {
+    reset
+    set old [mainSha]
+    toMain "Main moved for $name" [list src/$name.zig "// $name\n"]
+    g fetch -q origin
+    g checkout -q -B side-$name $old
+    for {set i 1} {$i <= $n} {incr i} {
+        wfile $::wc/src/$name-$i.zig "// $i\n"
+        g add -A
+        g commit -q -m "Change $name $i"
+    }
+    g checkout -q -B work [mainSha]
+    if {$listed} {
+        set list [lrange [split [g log --reverse --no-merges "--format=- %h %s (%an)" HEAD..side-$name] \n] 0 $listed-1]
+        g merge -q --no-ff -m "Merge side-$name: Change $name\n\n[join $list \n]\n- and [expr {$n - $listed}] more" side-$name
+    } else {
+        g merge -q --no-ff -m "Merge side-$name: Change $name" side-$name
+    }
+    g push -q -f origin work:refs/heads/land/$name
+    g fetch -q origin
+    g rev-parse origin/land/$name
+}
+set tip [unlistedTrain x-nolist 2]
+set base [mainSha]
+lassign [land -watch -once] rc out
+check "no list: it does not land" [list [mainSha] [onMain src/x-nolist-1.zig]] [list $base 0]
+check "no list: the words" [has $out "a merge does not list the commits that it merges: [string range [g rev-parse $tip] 0 9] (2 not named)"] 1
+check "no list: how to write it" [has $out {--format="- %h %s (%an)"}] 1
+set tip [unlistedTrain x-nolist-gh 2]
+set base [mainSha]
+set h [file join $tmp h-nolist]
+lassign [land -watch -once -handoff $h] rc out
+check "no list, at GitHub: the checks pass" [lindex [events $h] 0 0] landed
+lassign [land -publish $h] rc out
+check "no list, at GitHub: main stays" [mainSha] $base
+check "no list, at GitHub: the reason" [has $out "a merge does not list the commits that it merges"] 1
+check "no list, at GitHub: in the file failed" [failedList] $tip
+g checkout -q main
+# A list that names only some of them.
+reset
+set old [mainSha]
+toMain "Main moved for the half list" [list src/half.zig "// half\n"]
+g fetch -q origin
+g checkout -q -B side-half $old
+foreach i {1 2 3} {wfile $wc/src/half-$i.zig "// $i\n"; g add -A; g commit -q -m "Change half $i"}
+g checkout -q -B work [mainSha]
+set first [g log --reverse --no-merges "--format=- %h %s (%an)" HEAD..side-half]
+g merge -q --no-ff -m "Merge side-half: Change half\n\n[lindex [split $first \n] 0]" side-half
+g push -q -f origin work:refs/heads/land/x-half
+g fetch -q origin
+lassign [land -watch -once] rc out
+check "half list: it does not land" [onMain src/half-1.zig] 0
+check "half list: the number" [has $out "(2 not named)"] 1
+# 51 commits: the first 50 in the list are enough.
+unlistedTrain x-many 51 50
+lassign [land -watch -once] rc out
+check "51 commits, 50 listed: it lands" [list [onMain src/x-many-1.zig] [onMain src/x-many-51.zig]] {1 1}
+g checkout -q main
 
 # 10. land.yml runs one at a time, and its jobs run in a row: the whole
 # workflow has one concurrency group, no job has its own, and check-full
