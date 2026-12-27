@@ -274,18 +274,8 @@ fn listOf(it: *ztcl.Interp, sp: Spec, text: []const u8) ztcl.Error!?Value {
     return kinds.listOf(it, text);
 }
 
-/// True for an option of `keepsValue` that gives an int back for an int.
-/// ztcl reads the literal `3` of a script as an int, and so the string "3"
-/// of a C caller when each word of its command is a string. So `-text`,
-/// `-label`, and the other options of text stay text, because
-/// `widget["text"]` of tkinter must give the string of the program. An
-/// option for a value gives an int, as in Tk (docs/differences.md).
-fn keepsInt(sp: Spec) bool {
-    return matchExact(sp.name, &.{ "-height", "-offvalue", "-onvalue", "-tristatevalue", "-value" }) != null;
-}
-
 /// True for an option where Tk keeps the object of the script, so `cget`
-/// gives back a double or a list. Tk 8.6 keeps only the text of many
+/// gives back a number or a list. Tk 8.6 keeps only the text of many
 /// options. The name of a variable (`-textvariable`) is always text here;
 /// Tk keeps the object of some, but a name is seldom a number. The table
 /// is the output of `tcl::unsupported::representation` for each option in
@@ -1503,8 +1493,7 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         const given = pairs[k + 1];
         const command = specs[i].type == .script and it.holdsCommandValue(given);
         const keep = command or switch (given) {
-            .int => keepsInt(specs[i]) and keepsValue(w, it, specs[i]),
-            .double, .bytes => keepsValue(w, it, specs[i]),
+            .int, .double, .bytes => keepsValue(w, it, specs[i]),
             .list => keepsValue(w, it, specs[i]) or (numbersOf(specs[i]) == null and isList(w, it, specs[i])),
             else => false,
         };

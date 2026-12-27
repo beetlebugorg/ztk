@@ -1,0 +1,1 @@
+- **In Python, a read of an option gives the value that the program set, with its type.** `label["text"] = 7` gives 7, the text and the id of a row of a `Treeview` keep their type, and `bytes` come back as `bytes`. Before, many came back as strings.
