@@ -89,7 +89,8 @@ jobs:
   # between runs (setup-zig), so a land with no change of the program
   # builds in seconds. A red run opens one issue with the priority P1, or
   # comments on the open one, with the commit and its author; a green
-  # run closes it.
+  # run closes it. Only an issue that this workflow opened counts: the
+  # lookup has --app github-actions, here and in release.yml.
   speed:
     name: Speed against the floor
     runs-on: ubuntu-latest
@@ -124,12 +125,12 @@ jobs:
           repo=${{ github.repository }}
           sha=${{ github.sha }}
           url="${{ github.server_url }}/$repo/actions/runs/${{ github.run_id }}"
-          n=$(gh issue list -R "$repo" --state open --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
+          n=$(gh issue list -R "$repo" --state open --app github-actions --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
           if [ "$RESULT" = success ]; then
             [ -z "$n" ] || gh issue close "$n" -R "$repo" --comment "The check passes again at $sha. Log: $url"
             exit 0
           fi
-          body="The check of the speed fails on main at $sha, \"$(git log -1 --format=%s "$sha")\" by $(git log -1 --format=%an "$sha"). Fix it on main at once, or record a new floor with its reason. No release goes out while it is red. Log: $url"
+          body="The build or the check of the speed fails on main at $sha, \"$(git log -1 --format=%s "$sha")\" by $(git log -1 --format=%an "$sha"). Look at the log: fix it on main at once, or record a new floor with its reason. No release goes out while it is red. Log: $url"
           if [ -n "$n" ]; then
             gh issue comment "$n" -R "$repo" --body "$body"
           else

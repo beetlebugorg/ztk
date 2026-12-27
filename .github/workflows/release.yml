@@ -91,7 +91,8 @@ jobs:
           test -n "$v"
           echo "version=$v" >> "$GITHUB_OUTPUT"
       # The job speed of main-check.yml keeps this issue open while the
-      # renderer of main is slower than tools/speed-floor.txt allows.
+      # renderer of main is slower than tools/speed-floor.txt allows. An
+      # issue counts only when a run of a workflow opened it.
       - name: No release while the check of the speed is red
         if: inputs.dry_run != true
         env:
@@ -99,7 +100,7 @@ jobs:
         run: |
           set -eu
           title="The check of the speed fails on main"
-          n=$(gh issue list -R "${{ github.repository }}" --state open --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
+          n=$(gh issue list -R "${{ github.repository }}" --state open --app github-actions --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
           if [ -n "$n" ]; then echo "::error::issue #$n is open: $title"; exit 1; fi
 
   test:
