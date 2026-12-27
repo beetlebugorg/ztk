@@ -73,22 +73,38 @@ ztk::announce
 <!-- tab: Zig -->
 
 ```zig
-try ui.announce(.{ .text = "Milk is already on the list." });
-try ui.announce(.{ .text = "The connection is lost.", .politeness = "assertive" });
+const List = struct {
+    fn add(ui_: *ztk.Ui, _: ztk.Press) void {
+        ui_.announce(.{ .text = "Milk is already on the list." }) catch {};
+    }
+};
+const add = try ztk.Button.create(&ui, ui.root(), .{ .text = "Add", .command = .from(&ui, List.add) });
+try add.pack(.{});
+try add.widget.invoke();
 ```
 
 <!-- tab: Go -->
 
 ```go
-app.Announce("Milk is already on the list.", ztk.Announce{})
-app.Announce("The connection is lost.", ztk.Announce{Politeness: ztk.Ptr("assertive")})
+add, _ := ztk.NewButton(ztk.Root(), ztk.ButtonOptions{
+	Text:    ztk.Ptr("Add"),
+	Command: func(ztk.Widget) { ztk.NewAnnounce("Milk is already on the list.", ztk.Announce{}) },
+})
+add.Pack(ztk.Pack{})
+add.Invoke()
 ```
 
 <!-- tab: Rust -->
 
 ```rust
-ztk.announce("Milk is already on the list.", Announce::default())?;
-ztk.announce("The connection is lost.", Announce { politeness: Some("assertive".into()) })?;
+let z = ztk.clone();
+let add = ztk.button(&ztk.root(), ButtonOptions {
+    text: Some("Add".into()),
+    command: Some(Box::new(move |_| { let _ = z.announce("Milk is already on the list.", Announce::default()); })),
+    ..Default::default()
+})?;
+add.w.pack(Pack::default())?;
+add.w.invoke()?;
 ```
 
 <!-- end tabs -->
