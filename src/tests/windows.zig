@@ -496,6 +496,10 @@ test "windows: a frame moves into the work area, and no larger than it (ztk#2597
     const left: w32.RECT = .{ .left = -1920, .top = 0, .right = 0, .bottom = 1040 };
     f = be.Win32.fitWork(.{ .left = -300, .top = 900, .right = 100, .bottom = 1200 }, left);
     try t.expectEqual(w32.RECT{ .left = -400, .top = 740, .right = 0, .bottom = 1040 }, f);
+    // A taskbar at the left, 60 wide: the frame starts right of it.
+    const bar: w32.RECT = .{ .left = 60, .top = 0, .right = 1920, .bottom = 1080 };
+    f = be.Win32.fitWork(.{ .left = 0, .top = 100, .right = 500, .bottom = 400 }, bar);
+    try t.expectEqual(w32.RECT{ .left = 60, .top = 100, .right = 560, .bottom = 400 }, f);
 }
 
 test "windows: a window with a size and no place lies in the work area, and a placed one stays (ztk#2597)" {
@@ -556,6 +560,29 @@ test "windows: a popup of a popover is a window with no activation that a press 
     const c = has(events.items, .close) orelse return error.NoClose;
     try t.expectEqual(pw, c.close.window);
     p.destroyWindow(pw);
+}
+
+test "windows: a popup near the bottom of the work area keeps its place when it grows (ztk#2597)" {
+    if (!enabled()) return;
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    const p = o.b.platform();
+    const pw = try p.createWindow(.{ .size = .{ .w = 120, .h = 80 }, .popup = .{ .parent = o.w, .anchor = .{ .x = 10, .y = 20, .w = 100, .h = 24 }, .offset = .{ .x = 0, .y = 2 } } });
+    defer p.destroyWindow(pw);
+    const ph = o.b.hwndOf(pw).?;
+    var mi: MonitorInfo = .{};
+    try t.expect(GetMonitorInfoW(MonitorFromWindow(ph, 2), &mi) != 0);
+    // As the list of a combobox at the bottom of the screen.
+    const x = mi.work.left + 40;
+    const y = mi.work.bottom - 100;
+    _ = w32.SetWindowPos(ph, null, x, y, 120, 80, w32.SWP_NOZORDER | w32.SWP_NOACTIVATE);
+    p.requestSize(pw, .{ .w = 120, .h = 300 });
+    var r: w32.RECT = .{};
+    _ = w32.GetWindowRect(ph, &r);
+    try t.expectEqual(x, r.left);
+    try t.expectEqual(y, r.top);
 }
 
 fn keyLparam(scan: u32, extended: bool, up: bool) w32.LPARAM {

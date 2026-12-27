@@ -493,9 +493,10 @@ pub const Win32 = struct {
     /// Keeps a window that nobody placed in the work area of its monitor.
     /// Windows places a new window for the size that it has then, and a
     /// larger size later can reach under the taskbar or past the screen
-    /// (ztk#2597).
+    /// (ztk#2597). A popup keeps the place at its anchor, and a fullscreen or
+    /// maximized window keeps its own.
     fn fitInWork(rec: *WinRec) void {
-        if (rec.placed) return;
+        if (rec.placed or rec.popup != null or rec.fullscreen != null or winstate.zoomed(rec.hwnd, rec.zoom_wanted)) return;
         var r: w32.RECT = .{};
         if (w32.GetWindowRect(rec.hwnd, &r) == 0) return;
         var mi: w32.MONITORINFO = .{};
