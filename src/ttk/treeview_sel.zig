@@ -22,6 +22,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const ttk_style = @import("style.zig");
@@ -225,7 +226,7 @@ pub fn treeOrder(w: *Widget, a: std.mem.Allocator, keys: []const Cell) ![]Cell {
             return if (ox != oy) ox < oy else x.col < y.col;
         }
     };
-    std.mem.sort(Cell, out.items, Ctx{ .order = &order }, Ctx.less);
+    sort.stable(Cell, out.items, Ctx{ .order = &order }, Ctx.less);
     return out.items;
 }
 

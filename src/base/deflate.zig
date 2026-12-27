@@ -15,6 +15,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("sort.zig");
 
 const min_match = 3;
 const max_match = 258;
@@ -119,7 +120,7 @@ fn tryLengths(f: []const u32, lens: []u8) u8 {
             return c.f[a] < c.f[b] or (c.f[a] == c.f[b] and a < b);
         }
     };
-    std.mem.sort(u16, leaves[0..nl], Ctx{ .f = f }, Ctx.lt);
+    sort.stable(u16, leaves[0..nl], Ctx{ .f = f }, Ctx.lt);
     for (leaves[0..nl], 0..) |s, i| weight[i] = f[s];
     var li: usize = 0; // next leaf
     var qi: usize = nl; // next inner node

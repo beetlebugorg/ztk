@@ -48,6 +48,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const options = @import("options.zig");
 const geom = @import("base/geom.zig");
 const plat = @import("platform/platform.zig");
@@ -323,12 +324,12 @@ const Labels = struct {
         const rows = try gpa.dupe(Label, list.items);
         errdefer gpa.free(rows);
         const bottoms = try gpa.dupe(Label, list.items);
-        std.mem.sort(Label, rows, {}, struct {
+        sort.stable(Label, rows, {}, struct {
             fn less(_: void, a: Label, b: Label) bool {
                 return a.mid < b.mid;
             }
         }.less);
-        std.mem.sort(Label, bottoms, {}, struct {
+        sort.stable(Label, bottoms, {}, struct {
             fn less(_: void, a: Label, b: Label) bool {
                 return a.bottom < b.bottom;
             }

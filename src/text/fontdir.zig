@@ -23,6 +23,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const ttf = @import("ttf.zig");
 const seg = @import("ztcl").text;
 
@@ -306,7 +307,7 @@ pub const Index = struct {
         var list: std.ArrayListUnmanaged([]const u8) = .empty;
         var it = ix.by_family.valueIterator();
         while (it.next()) |ids| try list.append(a, ix.entries.items[ids.items[0]].family);
-        std.mem.sort([]const u8, list.items, {}, lessName);
+        sort.stable([]const u8, list.items, {}, lessName);
         ix.names = list.items;
     }
 

@@ -13,6 +13,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const options = @import("options.zig");
 const menu_w = @import("widgets/menu.zig");
 const host = @import("sys/host.zig");
@@ -483,7 +484,7 @@ pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         for ([_][]const Entry{ l.timers.items, l.idleItems() }) |list| {
             for (list) |e| if (e.native == null) try ids.append(a, e.id);
         }
-        std.mem.sort(u64, ids.items, {}, std.sort.desc(u64));
+        sort.stable(u64, ids.items, {}, std.sort.desc(u64));
         const items = try a.alloc(Value, ids.items.len);
         for (ids.items, items) |id, *slot| slot.* = .{ .str = try idName(it, id) };
         return ztcl.value.wrapList(a, items);

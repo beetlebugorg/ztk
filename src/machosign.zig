@@ -25,6 +25,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const Allocator = std.mem.Allocator;
 const Sha256 = std.crypto.hash.sha2.Sha256;
 const Sha1 = std.crypto.hash.Sha1;
@@ -180,7 +181,7 @@ fn derLen(len: usize) usize {
 pub fn entitlementsDer(a: Allocator, keys: []const []const u8) ![]u8 {
     const sorted = try a.dupe([]const u8, keys);
     defer a.free(sorted);
-    std.mem.sort([]const u8, sorted, {}, struct {
+    sort.stable([]const u8, sorted, {}, struct {
         fn lt(_: void, x: []const u8, y: []const u8) bool {
             return std.mem.lessThan(u8, x, y);
         }
@@ -336,7 +337,7 @@ pub const Resource = struct { path: []const u8, data: []const u8 };
 pub fn codeResources(a: Allocator, res: []const Resource) ![]u8 {
     const sorted = try a.dupe(Resource, res);
     defer a.free(sorted);
-    std.mem.sort(Resource, sorted, {}, struct {
+    sort.stable(Resource, sorted, {}, struct {
         fn lt(_: void, x: Resource, y: Resource) bool {
             return std.mem.lessThan(u8, x.path, y.path);
         }

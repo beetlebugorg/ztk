@@ -37,6 +37,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const num = @import("base/num.zig");
 const ztcl = @import("ztcl");
 const geom = @import("base/geom.zig");
@@ -260,7 +261,7 @@ pub fn sync(w: *Widget) void {
     // keeps its place among its siblings (#944).
     if (c.unsorted) {
         c.unsorted = false;
-        std.mem.sort(*Widget, c.list.items, {}, bySerial);
+        sort.stable(*Widget, c.list.items, {}, bySerial);
         c.stale = true;
         w.dirty.layout = true;
     }

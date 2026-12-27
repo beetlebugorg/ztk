@@ -29,6 +29,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const ztcl = @import("ztcl");
 const pi = ztcl.pi;
 const ztk = @import("ztk.zig");
@@ -508,7 +509,7 @@ fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
     const k = @min(touch_n, touch_delays.len);
     var d: [256]u32 = undefined;
     @memcpy(d[0..k], touch_delays[0..k]);
-    std.mem.sort(u32, d[0..k], {}, std.sort.asc(u32));
+    sort.stable(u32, d[0..k], {}, std.sort.asc(u32));
     const at = struct {
         fn f(xs: []const u32, q: usize) u32 {
             if (xs.len == 0) return 0;

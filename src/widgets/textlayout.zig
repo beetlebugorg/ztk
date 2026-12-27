@@ -42,6 +42,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const geom = @import("../base/geom.zig");
 const options = @import("../options.zig");
 const paint = @import("../paint.zig");
@@ -275,7 +276,7 @@ fn runsOf(w: *Widget, line: u32, a: std.mem.Allocator) ![]Run {
         }
     }
     try edges.append(a, n);
-    std.mem.sort(u32, edges.items, {}, std.sort.asc(u32));
+    sort.stable(u32, edges.items, {}, std.sort.asc(u32));
     const sel_colors = selColors(w);
     var runs: std.ArrayList(Run) = .empty;
     var b0: usize = 0;
