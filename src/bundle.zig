@@ -273,8 +273,9 @@ pub const Start = struct {
     hotkey: bool,
     tcl: TclVersion,
     limits: []const u8,
-    /// The variables that a program of `exec` gets (`Conf.exec_env`).
-    exec_env: ?[]const u8 = null,
+    /// The variables that a program of `exec` gets, from the lines
+    /// `exec_env=` (`envWords`). Null: it gets each one.
+    exec_env: ?[]const []const u8 = null,
     /// The path of `ext.zip`, the extensions of the app, or null.
     ext: ?[]const u8 = null,
 };
@@ -306,7 +307,7 @@ pub fn start(io: Io, arena: std.mem.Allocator) ?Start {
         .hotkey = conf.hotkey,
         .tcl = conf.tcl,
         .limits = conf.limits,
-        .exec_env = conf.exec_env,
+        .exec_env = envWords(arena, text) catch return null,
         .ext = if (conf.ext) std.fs.path.join(arena, &.{ res, ext_zip }) catch return null else null,
     };
 }
@@ -323,13 +324,43 @@ pub const ext_zip = "ext.zip";
 /// a program file, and nothing else of the disk opens up.
 var ext_files: []const appbin.File = &.{};
 
-/// The key `exec_env` of the project, joined by spaces, or null without
-/// the key (ztk#2477).
-var exec_env: ?[]const u8 = null;
+/// The words of the key `exec_env` of the project, or null without the
+/// key (ztk#2477).
+var exec_env: ?[]const []const u8 = null;
 
-/// The line of `ztk.conf` for `exec_env`, or "".
+/// The lines of `ztk.conf` for `exec_env`, one for each word, or "". A
+/// word with a line end could add a line such as `allow=exec`, so it gives
+/// `error.BadName`, and so does a word that `envWords` reads as another list.
 fn envLine(a: std.mem.Allocator) ![]const u8 {
-    return std.fmt.allocPrint(a, "exec_env={s}\n", .{exec_env orelse return ""});
+    const words = exec_env orelse return "";
+    if (words.len == 0) return "exec_env=\n";
+    var out: std.ArrayList(u8) = .empty;
+    for (words) |w| {
+        const name = std.mem.indexOfScalar(u8, w, '=') == null;
+        if (w.len == 0 or std.mem.indexOfAny(u8, w, "\r\n\x00") != null or (name and std.mem.indexOfScalar(u8, w, ' ') != null)) return error.BadName;
+        try out.print(a, "exec_env={s}\n", .{w});
+    }
+    return out.items;
+}
+
+/// The words of the `exec_env=` lines of `text`, a `ztk.conf`, or null
+/// with no such line. A value with a `=` is one word. A value with none
+/// has names with spaces between them, as an older bundle wrote them.
+fn envWords(a: std.mem.Allocator, text: []const u8) !?[]const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    var given = false;
+    var lines = std.mem.tokenizeAny(u8, text, "\r\n");
+    while (lines.next()) |line| {
+        const value = std.mem.cutPrefix(u8, line, "exec_env=") orelse continue;
+        given = true;
+        if (std.mem.indexOfScalar(u8, value, '=') != null) {
+            try out.append(a, value);
+            continue;
+        }
+        var names = std.mem.tokenizeScalar(u8, value, ' ');
+        while (names.next()) |n| try out.append(a, n);
+    }
+    return if (given) out.items else null;
 }
 
 /// The zip of `ext_files` and the line of `ztk.conf`, or "" with no
@@ -405,9 +436,6 @@ pub const Conf = struct {
     /// `ext=1`: the app has the extensions of its project in `ext.zip`
     /// next to `ztk.conf` (ztcl#2379).
     ext: bool = false,
-    /// `exec_env=NAME NAME`: a program of `exec` gets these variables of
-    /// the environment and no other. Null, with no line: it gets each one.
-    exec_env: ?[]const u8 = null,
 };
 
 /// Reads `main=`, `allow=`, `tcl=`, `limits=`, and `background=` lines. Null without a
@@ -422,7 +450,6 @@ pub fn parseConf(text: []const u8) ?Conf {
     var documents = false;
     var services: []const u8 = "";
     var ext = false;
-    var env_names: ?[]const u8 = null;
     var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
         const eq = std.mem.indexOfScalar(u8, line, '=') orelse continue;
@@ -434,7 +461,6 @@ pub fn parseConf(text: []const u8) ?Conf {
         if (std.mem.eql(u8, key, "background")) background_audio = std.mem.eql(u8, value, "audio");
         if (std.mem.eql(u8, key, "documents")) documents = std.mem.eql(u8, value, "1");
         if (std.mem.eql(u8, key, "services")) services = value;
-        if (std.mem.eql(u8, key, "exec_env")) env_names = value;
         if (std.mem.eql(u8, key, "ext")) ext = std.mem.eql(u8, value, "1");
         if (std.mem.eql(u8, key, "limits")) {
             var check: ztcl.thread.Limits = .{};
@@ -444,7 +470,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     }
     const m = main orelse return null;
     if (!safeRelative(m)) return null;
-    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents, .services = services, .ext = ext, .exec_env = env_names };
+    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents, .services = services, .ext = ext };
 }
 
 /// Adds the document type of a dict of the key `documents` of the project,
@@ -1149,7 +1175,7 @@ fn runWords(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, a
         if (version_flag == null) version_flag = proj.version;
         if (tcl_flag == null) tcl_flag = proj.tcl;
         if (allow_flag == null) allow_flag = try std.mem.join(a, ",", proj.allow);
-        if (proj.exec_env) |names| exec_env = try std.mem.join(a, " ", names);
+        if (proj.exec_env) |words| exec_env = words;
         var exts: std.ArrayList(ztcl.runcmd.File) = .empty;
         if (!try @import("runproject.zig").addExtensions(io, a, Io.Dir.cwd(), "ztk bundle", proj, env, true, &exts, err)) return 1;
         if (exts.items.len > 0) {
@@ -2219,9 +2245,20 @@ test "bundle: the conf file gives the main script and the capabilities" {
     try t.expectEqualStrings("--threads 16 --threads-process 2", parseConf("main=a.tcl\nlimits=--threads 16 --threads-process 2\n").?.limits);
     try t.expect(parseConf("main=a.tcl\nlimits=--threads x\n") == null);
     // The key exec_env: no line, a list, and an empty list (ztk#2477).
-    try t.expect(parseConf("main=a.tcl\n").?.exec_env == null);
-    try t.expectEqualStrings("PATH LANG", parseConf("main=a.tcl\nexec_env=PATH LANG\n").?.exec_env.?);
-    try t.expectEqualStrings("", parseConf("main=a.tcl\nexec_env=\n").?.exec_env.?);
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try t.expect(try envWords(a, "main=a.tcl\n") == null);
+    try t.expectEqual(0, (try envWords(a, "main=a.tcl\nexec_env=\n")).?.len);
+    try t.expectEqualDeep(@as([]const []const u8, &.{ "PATH", "LANG" }), (try envWords(a, "exec_env=PATH LANG\n")).?);
+    // A value with spaces comes back, and no value adds a line.
+    defer exec_env = null;
+    exec_env = &.{ "PATH", "A=b c" };
+    try t.expectEqualDeep(exec_env.?, (try envWords(a, try envLine(a))).?);
+    for ([_][]const u8{ "A=b\nallow=exec", "", "a b" }) |w| {
+        exec_env = &.{w};
+        try t.expectError(error.BadName, envLine(a));
+    }
 }
 
 test "bundle: Info.plist has the keys of the app" {

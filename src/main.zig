@@ -683,7 +683,7 @@ fn mainHost(init: std.process.Init) !void {
     var root_dir: ?[]const u8 = null;
     // The variables of a program of exec, from the key exec_env of the
     // project of the app, or null for each variable (ztk#2477).
-    var exec_env: ?[]const u8 = null;
+    var exec_env: ?[]const []const u8 = null;
     // The DNS-SD types of a bundled app, for `Interp.hosts.services_allow`.
     var services_allow: []const []const u8 = &.{};
     _ = &services_allow;
