@@ -53,7 +53,8 @@ echo "$out" | grep -q '^a11y: Water||1|' || fail "no button Water"
 bits() { echo "$out" | grep -E "^a11y: $1\\|" | head -1 | cut -d'|' -f3; }
 has() { python3 -I -c "import sys; sys.exit(0 if int(sys.argv[1]) & int(sys.argv[2]) == int(sys.argv[2]) else 1)" "$1" "$2"; }
 has "$(bits Daily)" 9 || fail "Daily is no selected button"
-echo "$out" | grep -q '^a11y: |Fern|' || fail "no entry with the value Fern"
+# An entry with no name takes the text of the label next to it (ztk#2337).
+echo "$out" | grep -q '^a11y: Plants|Fern|' || fail "no entry Plants with the value Fern"
 has "$(bits Off)" 256 || fail "Off is enabled"
 echo "$out" | grep -q '^a11y: activated' || fail "the activation of Water failed"
 echo "$out" | grep -q '^ztk-ios: pressed' || fail "the button Water did not run its command"
