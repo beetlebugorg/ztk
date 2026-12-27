@@ -2229,7 +2229,7 @@ pub const App = struct {
             }
         }
         if (!w.alive()) return;
-        if (mapped and w.class == &@import("widgets/text.zig").class) @import("widgets/text.zig").viewData(w).shown_serial = w.content_serial;
+        if (mapped and @import("widgets/text.zig").isText(w)) @import("widgets/text.zig").viewData(w).shown_serial = w.content_serial;
         const g = w.geom;
         const c = w.cfg_geom;
         // A toplevel that moves on the screen gets Configure too, as the

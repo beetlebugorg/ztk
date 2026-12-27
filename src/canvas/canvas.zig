@@ -677,7 +677,11 @@ pub fn dataOf(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
 }
 
-pub fn isCanvas(w: *const Widget) bool {
+/// True when `w` is a canvas. In a build with `-Ddrop=canvas` it is
+/// false at comptime, so the caller leaves out its canvas branch, and
+/// `class` with each of its methods stays out of the program (ztk#2565).
+pub inline fn isCanvas(w: *const Widget) bool {
+    if (comptime !@import("../features.zig").on("canvas")) return false;
     return w.class == &class;
 }
 
