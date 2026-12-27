@@ -3001,11 +3001,51 @@ export async function start(firstCanvas, options = {}) {
   const follow = () => { if (pops.length > 0 || tops.length > 0) { popPlace = ""; wake(); } };
   addEventListener("scroll", follow, { capture: true, passive: true, signal });
   addEventListener("resize", follow, { passive: true, signal });
+  // Set below: the part of the window that the keyboard of a phone covers.
+  let keyboard = null;
   const setScreen = () => {
     const r = canvas.getBoundingClientRect();
     const q = shownK(r);
     ex.ztk_screen(Math.round(-r.left / q), Math.round(-r.top / q), Math.round(innerWidth / q), Math.round(innerHeight / q));
+    // The canvas can move or change its size with no event of the
+    // viewport, as when its host does: each frame measures again.
+    keyboard?.(r);
   };
+
+  // The keyboard of a phone covers the foot of the page, and the page keeps
+  // its size: only the visual viewport gets lower. The part of the window
+  // below it is the keyboard of `tk insets` (ztk#2589). A page that a
+  // person zoomed in has a smaller visual viewport too, and no keyboard.
+  // A canvas in a long page can go on below the window: that part is out of
+  // sight and under no keyboard. So a viewport that reaches the foot of the
+  // window has none. With the bar of the browser hidden, a phone shows more
+  // than clientHeight, and innerHeight has that part.
+  const view = window.visualViewport;
+  let covered = -1;
+  const measure = (at) => {
+    if (!view || !ex.ztk_keyboard_inset) return;
+    const r = at || canvas.getBoundingClientRect();
+    const q = shownK(r);
+    const zoomed = Math.abs((view.scale || 1) - 1) > 0.01;
+    const foot = view.offsetTop + view.height;
+    const { clientHeight } = document.documentElement;
+    const up = !zoomed && foot < clientHeight - 1;
+    const below = up ? Math.min(r.height, Math.min(r.bottom, Math.max(clientHeight, innerHeight)) - foot) : 0;
+    const now = Math.max(0, Math.round(below / q));
+    if (now === covered) return;
+    covered = now;
+    ex.ztk_keyboard_inset(now);
+    wake();
+  };
+  if (view) {
+    const changed = () => measure();
+    view.addEventListener("resize", changed, { passive: true, signal });
+    view.addEventListener("scroll", changed, { passive: true, signal });
+    addEventListener("resize", changed, { passive: true, signal });
+    // A page that opens with the keyboard up has no event of the
+    // viewport: the first frame measures.
+    keyboard = measure;
+  }
 
   let raf = 0;
   // A frame that can suspend, for a dialog in a binding. It gives -1 at
