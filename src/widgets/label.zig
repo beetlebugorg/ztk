@@ -667,8 +667,8 @@ pub fn drawImage(b: *scene.Builder, atlas: *Atlas, ph: *const image_mod.Photo, x
 /// Draws a photo at its size in logical pixels. The pixels go in the
 /// image page of the atlas once for each version, and the photo is one
 /// image quad, or tiles of the page for a photo larger than the page
-/// (`scene.Builder.imageTiles`). Tiles that the page cannot hold in one
-/// frame leave the photo as boxes of runs of pixels.
+/// (`scene.Builder.imageTiles`). When the other images of the frame leave
+/// no room for its tiles, the photo is boxes of runs of pixels.
 pub fn drawPhoto(b: *scene.Builder, atlas: *Atlas, ph: *const image_mod.Photo, x: i32, y: i32, opacity: f32) !void {
     if (ph.width == 0 or ph.height == 0) return;
     const key = (@as(u64, ph.serial) << 32) | ph.version;

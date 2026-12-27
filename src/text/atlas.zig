@@ -141,6 +141,9 @@ pub const Atlas = struct {
     /// Counts the images that a try of a paint left out because the
     /// largest image page was full. The frame writes a line about them.
     images_dropped: u32 = 0,
+    /// The images of this paint that the screen shows with less detail than
+    /// they have (`scene.max_image_texels`).
+    images_reduced: u32 = 0,
     images: ImagePage = .{},
     /// The app that paints, in each key of the page: 0, or the number of a
     /// guest (`guest.zig`). Two apps can give one key to two images.
@@ -600,6 +603,7 @@ pub const Atlas = struct {
         a.glyph_restarted = false;
         a.image_restarted = false;
         a.images_dropped = 0;
+        a.images_reduced = 0;
         a.tries = 0;
     }
 
@@ -614,6 +618,7 @@ pub const Atlas = struct {
         a.tries += 1;
         if (a.tries >= max_tries) return false;
         a.images_dropped = 0;
+        a.images_reduced = 0;
         return true;
     }
 
