@@ -210,14 +210,22 @@ ztk.DocumentsOpen("/tmp/a.skt")
 <!-- tab: Rust -->
 
 ```rust
-let z = ztk.clone();
-let n = std::cell::Cell::new(0);
-ztk.documents_set_types("{name Drawing ext skt role editor}")?;
-ztk.documents_set_open_command(Box::new(move |_, _path| {
-    n.set(n.get() + 1);
-    let _ = z.document_create(&format!("doc{}", n.get()), DocumentOptions { app: Some("Sketch".into()), ..Default::default() });
-}))?;
-ztk.documents_open("/tmp/a.skt")?;
+use ztk::*;
+
+fn main() -> Result<()> {
+    // The open command uses the app, so the app must live as long as the
+    // program: Box::leak gives it that life.
+    let ztk: &'static Ztk = Box::leak(Box::new(Ztk::new(Options::default())?));
+    let n = std::cell::Cell::new(0);
+    ztk.documents_set_types("{name Drawing ext skt role editor}")?;
+    ztk.documents_set_open_command(Box::new(move |_, _path| {
+        n.set(n.get() + 1);
+        let _ = ztk.document_create(&format!("doc{}", n.get()), DocumentOptions { app: Some("Sketch".into()), ..Default::default() });
+    }))?;
+    ztk.documents_open("/tmp/a.skt")?;
+    ztk.run();
+    Ok(())
+}
 ```
 
 <!-- end tabs -->
