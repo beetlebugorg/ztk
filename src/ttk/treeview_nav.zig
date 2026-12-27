@@ -5,10 +5,11 @@
 //! view, Home and End go to the first and the last sibling, and
 //! Control-Home and Control-End go to the first and the last row. A move
 //! selects the new focus. With Shift the focus stays, the move starts at
-//! the end of the last range, and the selection is the range from the
-//! anchor to the row of the move. With no anchor, Shift has no effect. Up
-//! in the first row and Down in the last row change nothing. With no
-//! focus item, a move starts at the first row. Left and Right with Control
+//! the row of the last move or click of the user, and the selection is the
+//! range from the anchor to the row of the move. With no anchor, a move
+//! with Shift starts there too and selects its row, as with no Shift. Up
+//! in the first row and Down in the last row change nothing. With no last
+//! row and no focus item, a move starts at the first row. Left and Right with Control
 //! select the focus item and change no open state. With Shift and an
 //! anchor, Left keeps the range, and Right opens the item at the end of
 //! the range, or extends the range to its first child.
@@ -122,7 +123,7 @@ pub fn key(w: *Widget, it: *ztcl.Interp, name: []const u8, state: i64) ztcl.Erro
     const rs = try tv.rows(w, arena.allocator());
     if (rs.len == 0) return true;
     if (side and (still or extend)) {
-        const from = (if (extend) d.range_end orelse d.anchor else d.focus) orelse rs[0];
+        const from = (if (shift) d.range_end orelse d.focus else d.focus) orelse rs[0];
         // `see` below shows a focus item that a closed item hides.
         const at = std.mem.indexOfScalar(*Item, rs, from);
         if (at == null and (extend or !still)) return true;
@@ -141,29 +142,29 @@ pub fn key(w: *Widget, it: *ztcl.Interp, name: []const u8, state: i64) ztcl.Erro
             if (try tv.selectRange(w, an, item)) tv.data(w).range_end = item;
             tv.repaint(w);
         } else {
-            tv.setFocus(w, item);
-            if (tv.selectMode(w) != 0) try tv.choose(w, item, .set);
+            try tv.choose(w, item, .set);
         }
         return true;
     }
     if (side) {
         // Left on a leaf does nothing. The other cases select the first
-        // row, or its first child, and change its open state.
-        const first = rs[0];
+        // row, or its first child, and change its open state. Shift-Right
+        // begins at the row of the last move.
+        const k = if (shift) (if (d.range_end) |x| std.mem.indexOfScalar(*Item, rs, x) else null) orelse 0 else 0;
+        const first = rs[k];
         const kids = first.children.items.len > 0;
-        const into = name[0] == 'r' and first.open and rs.len > 1 and rs[1].parent == first;
+        const into = name[0] == 'r' and first.open and k + 1 < rs.len and rs[k + 1].parent == first;
         if (name[0] == 'l' and !(kids and first.open)) return true;
-        const item = if (into) rs[1] else first;
+        const item = if (into) rs[k + 1] else first;
         const flip = kids and !into;
         const id = try it.alloc().dupe(u8, item.id);
-        tv.setFocus(w, item);
-        if (tv.selectMode(w) != 0) try tv.choose(w, item, .set);
+        _ = tv.see(w, item);
+        try tv.choose(w, item, .set);
         if (flip) if (tv.data(w).items.get(id)) |x| try tv.toggle(w, x);
         return true;
     }
-    var at = if (d.focus) |f| std.mem.indexOfScalar(*Item, rs, f) orelse return true else 0;
-    if (extend) at = std.mem.indexOfScalar(*Item, rs, d.range_end orelse d.anchor.?) orelse
-        std.mem.indexOfScalar(*Item, rs, d.anchor.?) orelse at;
+    const last = if (shift) (if (d.range_end) |x| std.mem.indexOfScalar(*Item, rs, x) else null) else null;
+    const at = last orelse if (d.focus) |f| std.mem.indexOfScalar(*Item, rs, f) orelse return true else 0;
     const to = target(w, rs, at, name, ctrl) orelse return false;
     if (to == at and updown and !ctrl) return true;
     const item = rs[to];
@@ -173,8 +174,7 @@ pub fn key(w: *Widget, it: *ztcl.Interp, name: []const u8, state: i64) ztcl.Erro
         tv.repaint(w);
         return true;
     }
-    tv.setFocus(w, item);
-    if (tv.selectMode(w) != 0) try tv.choose(w, item, .set);
+    try tv.choose(w, item, .set);
     return true;
 }
 
@@ -190,10 +190,9 @@ fn cellKey(w: *Widget, it: *ztcl.Interp, name: []const u8, ctrl: bool, shift: bo
     const fc: Cell = d.cell_focus orelse .{ .item = d.focus orelse rs[0], .col = cols[0] };
     const extend = shift and tv.selectMode(w) == 2 and d.cell_anchor != null;
     var start = fc;
-    if (extend) {
-        start = d.cell_range_end orelse d.cell_anchor.?;
-        if (std.mem.indexOfScalar(*Item, rs, start.item) == null) start = fc;
-    }
+    if (shift) if (d.cell_range_end) |x| if (std.mem.indexOfScalar(*Item, rs, x.item) != null) {
+        start = x;
+    };
     const row = std.mem.indexOfScalar(*Item, rs, start.item) orelse return true;
     const col = std.mem.indexOfScalar(usize, cols, start.col) orelse 0;
     var r = row;

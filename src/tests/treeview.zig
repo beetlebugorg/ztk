@@ -151,9 +151,9 @@ test "treeview: identify, bbox, the keys, the pointer, the events, and a column 
         .{ "event generate .t <Button-1> -x 80 -y [expr {$qy + 2}]; event generate .t <ButtonRelease-1> -x 80 -y [expr {$qy + 2}]; update; .t selection", "q" },
         .{ "set ev", "select" },
         .{ "focus -force .t; event generate .t <Key-Down>; update; list [.t focus] [.t selection]", "p p" },
-        .{ "event generate .t <Key-Right>; update; list [.t item p -open] $ev", "1 {select select open0 select}" },
+        .{ "event generate .t <Key-Right>; update; list [.t item p -open] $ev", "true {select select open0 select}" },
         .{ "event generate .t <Key-Right>; event generate .t <Shift-Key-Down>; update; .t selection", "c1 c2" },
-        .{ "set ev {}; .t focus p; event generate .t <Key-Left>; update; list [.t item p -open] $ev", "0 {close0 select}" },
+        .{ "set ev {}; .t focus p; event generate .t <Key-Left>; update; list [.t item p -open] $ev", "false {closefalse select}" },
         .{ ".t configure -selectmode browse; .t selection set q; event generate .t <Control-Button-1> -x 80 -y [expr {$py + 2}]; update; .t selection", "p" },
         .{ ".t column a -width 120 -stretch 0; .t column #0 -stretch 0; .t column b -stretch 0; .t column a -width", "120" },
         .{ "set x0 [lindex [.t bbox q #2] 0]; event generate .t <Button-1> -x $x0 -y $hy; event generate .t <B1-Motion> -x [expr {$x0 + 30}] -y $hy; event generate .t <ButtonRelease-1> -x [expr {$x0 + 30}] -y $hy; update; .t column a -width", "150" },
@@ -604,8 +604,8 @@ test "treeview: Return and a double click do not open an item with no children (
         try expectEvals(&h, &.{
             .{ ".t focus a; k Return Return; list $ev [.t item a -open]", "{} 0" },
             .{ "click a; click a {} 50; list $ev [.t item a -open]", "{} 0" },
-            .{ ".t focus b; k Return; list $ev [.t item b -open]", "Open 1" },
-            .{ "k Return; click b; click b {} 50; list $ev [.t item b -open]", "{Open Close Open} 1" },
+            .{ ".t focus b; k Return; list $ev [.t item b -open]", if (nine) "Open 1" else "Open true" },
+            .{ "k Return; click b; click b {} 50; list $ev [.t item b -open]", if (nine) "{Open Close Open} 1" else "{Open Close Open} true" },
             // A fast pair with Control toggles the selection twice.
             .{ ".t item b -open 0; set ev {}; click a; click b Control-; click b Control- 50; list $ev [.t selection]", "{} a" },
         });
@@ -648,14 +648,14 @@ test "treeview: Shift with Up and Down goes on from the end of the range in 9.1 
         // A script that sets the focus or the selection keeps the range.
         .{ ".t focus f; k Shift-Down", "c f" },
         .{ ".t selection set d; k Shift-Down", "{c d} f" },
-        .{ ".t focus a; .t selection anchor e; k Shift-Up", "{d e} a" },
+        .{ ".t focus a; .t selection anchor e; k Shift-Up", "{c d e} a" },
         // Up in the first row and Down in the last row change nothing.
-        .{ "k Up", "{d e} a" },
-        .{ "k Shift-Down", "e a" },
+        .{ "k Up", "{c d e} a" },
+        .{ "k Shift-Down", "{d e} a" },
         .{ ".t focus f; .t selection set b; k Down End", "b f f f" },
         .{ "click b; click d Shift-; k Shift-Down", "{b c d e} b" },
         .{ "click b; click d Control-; k Shift-Down", "{d e} d" },
-        // The item at the end goes away: the move starts at the anchor.
+        // The item at the end goes away: the move starts at the focus item.
         .{ "click b; click d Shift-; .t delete d; k Shift-Down", "{b c} b" },
     });
 }
@@ -698,7 +698,7 @@ test "treeview: Shift with an arrow goes on from the end of the cell range in 9.
         .{ "c Control-Return", "{{c x} {d x}} {c x}" },
         .{ "c Shift-Right", "{{c x} {c y} {d x} {d y}} {c x}" },
         .{ "c Down", "{{d x}} {d x}" },
-        .{ ".t cellselection anchor {e y}; c Shift-Up", "{{d y} {e y}} {d x}" },
+        .{ ".t cellselection anchor {e y}; c Shift-Up", "{{c x} {c y} {d x} {d y} {e x} {e y}} {d x}" },
         .{ ".t cellfocus {a #0}; .t cellselection set {{c x}}; c Up", "{{c x}} {a #0}" },
         .{ ".t cellfocus {f y}; c Down", "{{c x}} {f y}" },
     });
@@ -736,7 +736,7 @@ test "treeview: 8.6 has Home, End, and the range of Shift, as docs/differences.m
         // wish: a a {} 1 0
         .{ "n Up a", "a a S 1 0" },
         // As in wish.
-        .{ "n Return a", "a a C 0 0" },
+        .{ "n Return a", "a a C false 0" },
         .{ "n Return f", "f f {} 1 0" },
     });
 }
@@ -1206,4 +1206,53 @@ test "treeview: only a plain click on a heading runs its -command in 9.1 (#2523)
         .{ "head Shift-", "{} {{a x} {b x} {c x} {d x} {e x} {f x} {g x} {h x} {i x} {j x}} S a" },
         .{ "mk cell browse; .t heading x -command {lappend ev C}; head Control-", "{} {} {} a" },
     });
+}
+
+test "treeview: Shift with an arrow goes on from the row of the last move in 9.1 (#2542)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc mk {type mode} {
+        \\  catch {destroy .t}; ttk::treeview .t -columns {one two} -selecttype $type -selectmode $mode -height 4; pack .t
+        \\  for {set i 0} {$i < 12} {incr i} {.t insert {} end -id r$i -values {a b}}
+        \\  update; focus -force .t; update
+        \\}
+        \\proc k {key} {event generate .t <$key>; update; if {[.t cget -selecttype] eq "cell"} {list [.t cellfocus] [.t cellselection]} else {list [.t focus] [.t selection]}}
+        \\proc none {} {.t focus {}; .t selection anchor {}; .t selection set {}; .t cellfocus {}; .t cellselection anchor {}; .t cellselection set {}; .t yview moveto .5; update}
+    );
+    // The results of wish 9.1.0.
+    try expectEvals(&h, &.{
+        // With no move before, the first row is the start.
+        .{ "mk item extended; none; k Shift-Down", "r1 r1" },
+        .{ "mk item extended; .t focus r2; k Down; none; k Shift-Down", "r4 r4" },
+        .{ "mk item extended; .t focus r2; k Down; none; k Shift-Right", "r3 r3" },
+        .{ "mk item none; .t focus r2; k Down; none; k Shift-Up", "r2 {}" },
+        .{ "mk cell extended; none; k Shift-Down", "{r1 #0} {{r1 #0}}" },
+        .{ "mk cell extended; .t cellfocus {r5 one}; k Down; none; k Shift-Down", "{r7 one} {{r7 one}}" },
+        // The anchor of a script is one end of the range, and not the start
+        // of the move.
+        .{ "mk item extended; .t focus r8; .t selection anchor r6; k Shift-Down", "r8 {r6 r7 r8 r9}" },
+        .{ "mk cell extended; .t cellfocus {r8 one}; .t cellselection anchor {r7 one}; k Shift-Down", "{r8 one} {{r7 one} {r8 one} {r9 one}}" },
+        // Right with no focus shows the row that it selects.
+        .{ "mk item extended; none; k Right; .t yview", "0.0 0.3333333333333333" },
+    });
+}
+
+test "treeview: -open gives the word of the script, and true or false after a key at 8.6 (#2542)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval("ttk::treeview .t; pack .t; .t insert {} end -id a; .t insert a end -id b; focus -force .t; .t focus a; update; proc k {key} {event generate .t <$key>; update; .t item a -open}");
+        try expectEvals(&h, &.{
+            .{ ".t item a -open", "0" },
+            .{ "k Return", if (nine) "1" else "true" },
+            .{ "k Return", if (nine) "0" else "false" },
+            .{ ".t item a -open yes; dict get [.t item a] -open", "yes" },
+            .{ ".t see b; .t item a -open", "yes" },
+            .{ ".t item a -open 1; .t item a -open", "1" },
+            .{ ".t item a -open 0; .t see b; .t item a -open", "1" },
+        });
+    }
 }

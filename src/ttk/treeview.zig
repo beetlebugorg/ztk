@@ -153,6 +153,11 @@ const open_us: i64 = 200_000;
 
 // ---- The data ----
 
+/// The word that `-open` gives: the one of the script, as in wish, and at 8.6
+/// `true` or `false` after a key or a click. `number` is 1 or 0, also for
+/// each other word, such as `True`.
+const OpenWord = enum(u8) { number, true, false, yes, no, on, off };
+
 pub const Item = struct {
     id: []u8,
     parent: ?*Item = null,
@@ -168,6 +173,7 @@ pub const Item = struct {
     text_kinds: []u8 = &.{},
     values_kinds: []u8 = &.{},
     open: bool = false,
+    open_word: OpenWord = .number,
     sel: bool = false,
     detached: bool = false,
     /// `-hidden` of Tk 9.1: the item and its children have no row.
@@ -1139,7 +1145,7 @@ fn itemValue(w: *Widget, it: *ztcl.Interp, item: *const Item, name: []const u8) 
     if (eq(u8, name, "-text")) return itemText(it, item);
     if (eq(u8, name, "-image")) return kinds.restoreList(it, item.image, "");
     if (eq(u8, name, "-values")) return kinds.restoreList(it, item.values, item.values_kinds);
-    if (eq(u8, name, "-open")) return .{ .int = @intFromBool(item.open) };
+    if (eq(u8, name, "-open")) return if (item.open_word == .number) .{ .int = @intFromBool(item.open) } else .{ .str = @tagName(item.open_word) };
     if (eq(u8, name, "-tags")) return kinds.restoreList(it, item.tags, "");
     if (eq(u8, name, "-height")) return .{ .int = item.height };
     if (eq(u8, name, "-hidden")) return .{ .int = @intFromBool(item.hidden) };
@@ -1202,6 +1208,7 @@ fn applyItem(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value) ztc
             // A value that a script gives always goes to the root item.
             if (item == data(w).root) data(w).root_open = !on;
             setOpen(w, item, on);
+            item.open_word = std.meta.stringToEnum(OpenWord, v) orelse .number;
         } else if (eq(u8, n, "-hidden")) {
             item.hidden = options.parseBool(v).?;
         } else if (eq(u8, n, "-height")) {
@@ -1230,6 +1237,7 @@ pub fn setOpen(w: *Widget, item: *Item, open: bool) void {
     if (item.open == open) return;
     const shown = openShown(w, item);
     item.open = open;
+    item.open_word = .number;
     if (item.children.items.len > 0 and !anim.reduced(w.app) and item.parent != null) {
         item.anim_from = shown;
         item.anim_start = w.app.platform.nowUs();
@@ -2946,11 +2954,11 @@ pub fn choose(w: *Widget, item: *Item, how: Choose) ztcl.Error!void {
         };
     }
     setFocus(w, item);
+    d.range_end = item;
     if (mode == 0) return;
     clearSel(w);
     setSel(w, item, true);
     d.anchor = item;
-    d.range_end = item;
 }
 
 /// Selects the items from one row to another, with the hidden items below
@@ -2993,8 +3001,10 @@ pub fn toggle(w: *Widget, item: *Item) ztcl.Error!void {
         if (!w.alive()) return;
         const again = data(w).items.get(id) orelse return;
         setOpen(w, again, true);
+        if (!it.tcl9()) again.open_word = .true;
     } else {
         setOpen(w, item, false);
+        if (!it.tcl9()) item.open_word = .false;
         _ = try it.eval(try std.fmt.allocPrint(it.alloc(), "event generate {{{s}}} <<TreeviewClose>>{s}", .{ path_s, try dataArg(it, id) }));
     }
 }
@@ -3007,6 +3017,7 @@ pub fn openAt(w: *Widget, item: *Item) ztcl.Error!void {
     if (!w.alive()) return;
     const again = data(w).items.get(id) orelse return;
     setOpen(w, again, true);
+    if (!it.tcl9()) again.open_word = .true;
 }
 
 /// ` -data ID` for a virtual event of Tk 9.1, as a list word.

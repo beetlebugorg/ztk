@@ -578,11 +578,11 @@ fn containerWidget(c: *const Widget) ?*Widget {
 
 // ---- The selection ----
 
-/// Queues `<<NotebookTabChanged>>` for the idle callbacks.
+/// Queues `<<NotebookTabChanged>>` at the tail of the events, as
+/// TtkSendVirtualEvent of Tk does: it comes before the idle callbacks, and
+/// `update idletasks` sends none.
 fn queueChanged(w: *Widget) void {
-    const script = std.fmt.allocPrint(w.app.gpa, "if {{[winfo exists {{{s}}}]}} {{event generate {{{s}}} <<NotebookTabChanged>>}}", .{ w.path, w.path }) catch return;
-    defer w.app.gpa.free(script);
-    _ = w.app.loop.addIdle(script) catch {};
+    @import("../dispatch.zig").queueVirtual(w, "<<NotebookTabChanged>>") catch {};
 }
 
 /// The shown place of the indicator: x and width.
@@ -613,6 +613,23 @@ const fade_us: i64 = 150_000;
 fn selectAt(w: *Widget, i: ?usize) void {
     const d = data(w);
     if (std.meta.eql(d.current, i)) return;
+    setCurrent(w, i);
+    // The new page is placed and mapped now, as NotebookPlaceContent in
+    // SelectTab of Tk's ttkNotebook.c does, so `winfo ismapped` is 1
+    // before the next layout pass.
+    if (w.mapped) arrange(w);
+    queueChanged(w);
+}
+
+/// Selects the next tab after the current one went away, or no tab. The next
+/// layout pass maps the new page, as SelectNearestTab of Tk does.
+fn selectNext(w: *Widget, i: ?usize) void {
+    setCurrent(w, i);
+    queueChanged(w);
+}
+
+fn setCurrent(w: *Widget, i: ?usize) void {
+    const d = data(w);
     const app = w.app;
     const now = app.platform.nowUs();
     if (d.current != null and i != null and d.ind_valid and !anim.reduced(app)) {
@@ -628,12 +645,7 @@ fn selectAt(w: *Widget, i: ?usize) void {
     if (d.current) |old| if (old < d.tabs.items.len) layout.setMapped(d.tabs.items[old].w, false);
     d.current = i;
     if (i) |k| d.tabs.items[k].state = if (d.tabs.items[k].state == .hidden) .normal else d.tabs.items[k].state;
-    // The new page is placed and mapped now, as NotebookPlaceContent in
-    // SelectTab of Tk's ttkNotebook.c does, so `winfo ismapped` is 1
-    // before the next layout pass.
-    if (w.mapped) arrange(w);
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
-    queueChanged(w);
 }
 
 /// `selectAt` for a click, a key, and `select`: the page of before gets its
@@ -643,10 +655,17 @@ fn showTab(w: *Widget, i: usize) void {
     const d = data(w);
     if (d.current == i) return;
     const old: ?*Widget = if (d.current) |k| (if (k < d.tabs.items.len) d.tabs.items[k].w else null) else null;
-    selectAt(w, i);
-    if (!w.mapped or !w.cfg_mapped) return;
-    if (old) |o| w.app.reportGeometry(o);
-    if (!w.alive()) return;
+    const page = d.tabs.items[i].w;
+    const shown = w.mapped and w.cfg_mapped;
+    // The page of before is off the screen when its <Unmap> comes, and the
+    // new page is not on it yet.
+    if (shown) if (old) |o| {
+        layout.setMapped(o, false);
+        w.app.reportGeometry(o);
+        if (!w.alive()) return;
+    };
+    selectAt(w, indexOf(d, page) orelse return);
+    if (!shown) return;
     const now = d.current orelse return;
     if (now < d.tabs.items.len) w.app.reportGeometry(d.tabs.items[now].w);
 }
@@ -676,10 +695,17 @@ fn removeTab(w: *Widget, i: usize) void {
             d.current = null;
             d.sliding = false;
             const next = nearest(d, i);
-            if (next) |n| selectAt(w, n) else queueChanged(w);
+            selectNext(w, next);
         } else if (cur > i) d.current = cur - 1;
     }
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// Gives a page that is no longer the current one its <Unmap> now, as in Tk.
+/// A binding can destroy the notebook.
+fn unmapNow(w: *Widget, page: *Widget) void {
+    layout.setMapped(page, false);
+    if (w.mapped and w.cfg_mapped) w.app.reportGeometry(page);
 }
 
 /// Hides or disables a tab. When it is the current tab, the nearest normal
@@ -688,11 +714,10 @@ fn turnOff(w: *Widget, i: usize, state: TabState) void {
     const d = data(w);
     d.tabs.items[i].state = state;
     if (d.current != null and d.current.? == i) {
-        if (nearest(d, i)) |n| selectAt(w, n) else {
-            d.current = null;
-            layout.setMapped(d.tabs.items[i].w, false);
-            queueChanged(w);
-        }
+        const old = d.tabs.items[i].w;
+        selectNext(w, nearest(d, i));
+        unmapNow(w, old);
+        if (!w.alive()) return;
     }
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
 }
@@ -1012,6 +1037,7 @@ fn applyTab(w: *Widget, t: *Tab, o: TabOptions) error{OutOfMemory}!void {
     if (o.state) |st| {
         if (st != .normal) {
             if (indexOf(data(w), t.w)) |idx| turnOff(w, idx, st) else t.state = st;
+            if (!w.alive()) return;
         } else t.state = st;
     }
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
@@ -1266,7 +1292,10 @@ pub fn insert(nb: *Widget, at: usize, page: *Widget, opts: TabOptions) Error!voi
 /// Takes `page` out of the notebook. The widget stays, hidden.
 pub fn forget(nb: *Widget, page: *Widget) Error!void {
     const d = try check(nb);
-    removeTab(nb, indexOf(d, page) orelse return error.NotAPage);
+    const i = indexOf(d, page) orelse return error.NotAPage;
+    const current = d.current == i;
+    removeTab(nb, i);
+    if (current) unmapNow(nb, page);
 }
 
 /// Hides the tab of `page`. `add` shows it again.

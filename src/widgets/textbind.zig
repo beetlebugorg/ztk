@@ -623,8 +623,16 @@ const bindings =
     \\bind Text <FocusOut> {::ztk::priv::text focusout %W}
 ;
 
-/// The keys with Meta that a text of Tk has on X11 (ztk#2522), for Linux.
+/// The keys that a text of Tk has on X11 and a text of ztk has only on
+/// Linux: those with Meta (ztk#2522), Control-d, Control-h, and Control-k,
+/// which delete at the insert cursor and keep the selection, and Control-o,
+/// which opens a line, and Control-t, which swaps two characters (ztk#2542).
 const linux_bindings =
+    \\bind Text <Control-Key-d> {if {!$tk_strictMotif && [%W compare end != insert+1c]} {%W delete insert}}
+    \\bind Text <Control-Key-h> {if {!$tk_strictMotif && [%W compare insert != 1.0]} {%W delete insert-1c; %W see insert}}
+    \\bind Text <Control-Key-k> {if {!$tk_strictMotif && [%W compare end != insert+1c]} {if {[%W compare insert == {insert lineend}]} {%W delete insert} else {%W delete insert {insert lineend}}}}
+    \\bind Text <Control-Key-o> {if {!$tk_strictMotif} {%W insert insert \n; %W mark set insert insert-1c}}
+    \\bind Text <Control-Key-t> {if {!$tk_strictMotif} {::tk::TextTranspose %W}}
     \\bind Text <Meta-Key-b> {::ztk::priv::text move %W wordleft 0}
     \\bind Text <Meta-Key-f> {::ztk::priv::text move %W wordright 0}
     \\bind Text <Meta-Key-less> {::ztk::priv::text move %W docstart 0}

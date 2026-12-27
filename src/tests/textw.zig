@@ -1877,3 +1877,26 @@ test "textw: a drag takes the last letter of a line that wraps inside a word" {
     );
     try expectEvals(&h, &.{ .{ "to 0.2", "1.2 1.9" }, .{ "to 0.8", "1.2 1.10" } });
 }
+
+test "text: Control-d, h, k, o, and t edit at the insert cursor on Linux (#2542)" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t; pack .t; update; focus -force .t; update
+        \\proc k {key at} {.t delete 1.0 end; .t insert 1.0 "ab\ncd ef"; .t tag add sel 1.1 2.4; .t mark set insert $at; event generate .t <Control-$key>; update; list [string map {\n |} [.t get 1.0 end-1c]] [.t index insert] [.t tag ranges sel]}
+    );
+    // The results of wish 8.6.14 and 9.1.0. The selection stays.
+    try expectEvals(&h, &.{
+        .{ "k d 2.2", "ab|cdef 2.2 {1.1 2.3}" },
+        .{ "k d 2.5", "{ab|cd ef} 2.5 {1.1 2.4}" },
+        .{ "k h 2.2", "{ab|c ef} 2.1 {1.1 2.3}" },
+        .{ "k h 1.0", "{ab|cd ef} 1.0 {1.1 2.4}" },
+        .{ "k k 2.2", "ab|cd 2.2 {1.1 2.2}" },
+        .{ "k k 1.2", "{abcd ef} 1.2 {1.1 1.6}" },
+        .{ "k o 2.2", "{ab|cd| ef} 2.2 {1.1 3.2}" },
+        .{ "k t 2.2", "{ab|c def} 2.3 {1.1 2.4}" },
+        .{ "set tk_strictMotif 1; k d 2.2", "{ab|cd ef} 2.2 {1.1 2.4}" },
+    });
+}
