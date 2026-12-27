@@ -5831,3 +5831,174 @@ test "canvas: a snap and a paint with the most guides (ztk#1274)" {
     try t.expectEqualStrings("-3.0 -4.0", try h.eval("set d [.c snap 0 0 -box {40003 6994 40023 7014}]; list [dict get $d dx] [dict get $d dy]"));
     try t.expectEqualStrings("999 {} 49900.0", try h.eval(".c guide delete guide801; list [llength [.c guide names]] [.c snap 40003 6950] [.c guide cget guide1000 -y]"));
 }
+
+/// Fails when the canvas window does not show `want` at (x, y).
+fn expectPixel(h: *Harness, x: usize, y: usize, want: [3]u8) !void {
+    const img = h.head.image(h.win).?;
+    const px = img.pixels[(y * @as(usize, @intCast(img.width)) + x) * 4 ..][0..3];
+    if (!std.mem.eql(u8, px, &want)) {
+        std.debug.print("pixel {d} {d}: {any}, not {any}\n", .{ x, y, px.*, want });
+        return error.TestExpectedEqual;
+    }
+}
+
+const px_red: [3]u8 = .{ 255, 0, 0 };
+const px_green: [3]u8 = .{ 0, 255, 0 };
+const px_blue: [3]u8 = .{ 0, 0, 255 };
+const px_white: [3]u8 = .{ 255, 255, 255 };
+
+test "canvas: a photo that changes shows its new pixels, also after the canvas keeps its paint (#2615)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x100
+        \\canvas .c -width 100 -height 100 -highlightthickness 0 -background white -borderwidth 0
+        \\canvas .d -width 100 -height 100 -highlightthickness 0 -background white -borderwidth 0
+        \\pack .c .d -side left
+        \\image create photo p -width 40 -height 40
+        \\p put #ff0000 -to 0 0 40 40
+        \\.c create image 0 0 -image p -anchor nw
+        \\.c create image 50 50 -image ::p -anchor nw
+        \\.d create image 0 0 -image p -anchor nw
+        \\update; .c yview scroll 0 units; .d yview scroll 0 units; update
+    );
+    const cv = @import("../canvas/canvas.zig");
+    const d = cv.dataOf(h.app.find(".c").?);
+    const steps = [_]struct { []const u8, [3]u8 }{
+        .{ "p put #00ff00 -to 0 0 40 40", px_green },
+        .{ "p put #0000ff -to 0 0 40 40", px_blue },
+        .{ "p put #ff0000 -to 0 0 40 40", px_red },
+        .{ "p blank", px_white },
+        .{ "image create photo q -width 40 -height 40; q put #00ff00 -to 0 0 40 40; p copy q", px_green },
+        .{ "image delete p", px_white },
+        .{ "image create photo p -width 40 -height 40; p put #0000ff -to 0 0 40 40", px_blue },
+        // The same size, name, and count of changes, maybe at the same address.
+        .{ "image delete p; image create photo p -width 40 -height 40; p put #ff0000 -to 0 0 40 40", px_red },
+        .{ "image delete p; image create photo p -width 40 -height 40; p put #00ff00 -to 0 0 40 40", px_green },
+    };
+    for (steps) |s| {
+        // With a kept paint, and with one that is not kept yet.
+        for (0..2) |_| {
+            _ = try h.eval(".c yview scroll 0 units; .d yview scroll 0 units");
+            cv.scrolled(h.app.find(".c").?);
+            cv.scrolled(h.app.find(".d").?);
+            _ = try h.eval("update");
+        }
+        try t.expect(d.retained.valid);
+        _ = try h.eval(s[0]);
+        _ = try h.eval("update");
+        for ([_][2]usize{ .{ 10, 10 }, .{ 60, 60 }, .{ 110, 10 } }) |at| {
+            errdefer std.debug.print("after: {s}\n", .{s[0]});
+            try expectPixel(&h, at[0], at[1], s[1]);
+        }
+    }
+}
+
+test "canvas: a change of a photo paints only the canvases that show it (#2615)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x100
+        \\canvas .c -width 100 -height 100 -highlightthickness 0
+        \\canvas .d -width 100 -height 100 -highlightthickness 0
+        \\pack .c .d -side left
+        \\image create photo p -width 20 -height 20
+        \\image create photo q -width 20 -height 20
+        \\.c create rectangle 5 5 50 50 -fill red
+        \\.d create image 0 0 -image q -anchor nw
+        \\update
+    );
+    const cv = @import("../canvas/canvas.zig");
+    const c = h.app.find(".c").?;
+    const d = h.app.find(".d").?;
+    for (0..2) |_| {
+        cv.scrolled(c);
+        cv.scrolled(d);
+        _ = try h.eval("update");
+    }
+    try t.expect(cv.dataOf(c).retained.valid and cv.dataOf(d).retained.valid);
+    const before = [2]u32{ cv.dataOf(c).retained.paints, cv.dataOf(d).retained.paints };
+    _ = try h.eval("for {set i 0} {$i < 5} {incr i} {p put #00ff00 -to 0 0 5 5; update}; image delete p; update");
+    try t.expectEqual(before, [2]u32{ cv.dataOf(c).retained.paints, cv.dataOf(d).retained.paints });
+    _ = try h.eval("q put #00ff00 -to 0 0 5 5; update");
+    try t.expectEqual([2]u32{ before[0], before[1] + 1 }, [2]u32{ cv.dataOf(c).retained.paints, cv.dataOf(d).retained.paints });
+}
+
+test "canvas: a pattern paint and the box of an image item follow the photo (#2615)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 100x100
+        \\canvas .c -width 100 -height 100 -highlightthickness 0 -background white -borderwidth 0
+        \\pack .c
+        \\image create photo p -width 10 -height 10
+        \\p put #ff0000 -to 0 0 10 10
+        \\.c paint create g -type pattern -image p
+        \\.c create path {M 0 0 L 30 0 L 30 30 L 0 30 Z} -fills {{paint g}} -outline {}
+        \\image create photo b -width 10 -height 10
+        \\b put #ff0000 -to 0 0 10 10
+        \\.c create image 40 40 -image b -anchor nw -tags b
+        \\image create photo late -width 2 -height 2
+        \\.c create image 95 -30 -image late -anchor ne -tags late
+        \\image delete late
+        \\update
+    );
+    const cv = @import("../canvas/canvas.zig");
+    const w = h.app.find(".c").?;
+    cv.scrolled(w);
+    _ = try h.eval("update");
+    try expectPixel(&h, 15, 15, px_red);
+    _ = try h.eval("p put #0000ff -to 0 0 10 10; update");
+    try expectPixel(&h, 15, 15, px_blue);
+    try t.expectEqualStrings("40 40 50 50", try h.eval(".c bbox b"));
+    // A larger photo, and a photo that reaches into the view from outside.
+    _ = try h.eval("b configure -width 40 -height 40; b put #00ff00 -to 0 0 40 40; image create photo late -width 20 -height 50; late put #0000ff -to 0 0 20 50; update");
+    try t.expectEqualStrings("40 40 80 80", try h.eval(".c bbox b"));
+    try expectPixel(&h, 70, 70, px_green);
+    try expectPixel(&h, 85, 5, px_blue);
+}
+
+test "canvas: a pattern in a fill, a stroke, and a clipped shape follows its photo (#2615)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x100
+        \\canvas .c -width 200 -height 100 -highlightthickness 0 -background white -borderwidth 0
+        \\pack .c
+        \\image create photo p -width 10 -height 10
+        \\p put #ff0000 -to 0 0 10 10
+        \\.c paint create g -type pattern -image p
+        \\.c create rectangle 0 0 30 30 -fills {{paint g}} -outline {}
+        \\.c create path {M 40 15 L 80 15} -strokes {{paint g width 20}} -fill {} -outline {}
+        \\.c create rectangle 100 0 130 30 -tags hole
+        \\.c create rectangle 90 0 140 40 -fills {{paint g}} -outline {} -clip hole
+        \\.c create rectangle 190 90 195 95 -fill black -tags other
+        \\update
+    );
+    const cv = @import("../canvas/canvas.zig");
+    const w = h.app.find(".c").?;
+    const steps = [_]struct { []const u8, [3]u8 }{
+        .{ "p put #00ff00 -to 0 0 10 10", px_green },
+        .{ "p put #ff0000 -to 0 0 10 10", px_red },
+        .{ "image delete p; image create photo p -width 10 -height 10; p put #0000ff -to 0 0 10 10", px_blue },
+        .{ "image delete p; image create photo p -width 10 -height 10; p put #00ff00 -to 0 0 10 10", px_green },
+    };
+    for (steps) |s| {
+        // The shapes replay their quads in this paint, and the canvas
+        // keeps the one after it.
+        _ = try h.eval(".c move other -1 0; update");
+        cv.scrolled(w);
+        _ = try h.eval("update");
+        try t.expect(cv.dataOf(w).retained.valid);
+        _ = try h.eval(s[0]);
+        _ = try h.eval("update");
+        for ([_][2]usize{ .{ 15, 15 }, .{ 60, 15 }, .{ 115, 15 } }) |at| {
+            errdefer std.debug.print("after: {s}\n", .{s[0]});
+            try expectPixel(&h, at[0], at[1], s[1]);
+        }
+    }
+}

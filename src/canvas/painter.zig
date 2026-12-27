@@ -495,6 +495,31 @@ pub const Painter = struct {
     xf: Xf,
     fg: geom.Color,
     gpa: std.mem.Allocator,
+    /// The photos of a paint that the canvas keeps, or null.
+    photos: ?*@import("photouse.zig").PhotoUse = null,
+    /// `patternKey` of this paint, at its first use.
+    pattern_key: ?u64 = null,
+
+    /// The photo of `name`, noted for the paint that the canvas keeps.
+    fn photo(p: *Painter, name: []const u8) !?*image_mod.Photo {
+        const ph = p.w.app.images.find(name);
+        if (p.photos) |u| try u.note(p.gpa, name, ph);
+        return ph;
+    }
+
+    /// The photos of the pattern paints of the canvas as one number. It
+    /// notes them, because a shape that keeps its quads looks up none.
+    fn patternKey(p: *Painter) u64 {
+        if (p.pattern_key) |k| return k;
+        var h: Key = .{};
+        for (dataOf(p.w).paints.values()) |pt| {
+            if (pt.kind != .pattern) continue;
+            const ph = p.photo(pt.image) catch null;
+            h.add(if (ph) |x| @as(u64, x.serial) << 32 | x.version else 0);
+        }
+        p.pattern_key = h.v;
+        return h.v;
+    }
 
     fn add(p: *Painter, q: scene.Quad) !void {
         if (!visibleClip(q.rect, p.xf.clip)) return;
@@ -607,6 +632,7 @@ pub const Painter = struct {
         if (ph.pixels.len < @as(usize, ph.width) * ph.height * 4) return false;
         var h = std.hash.Wyhash.init(0x9a77);
         h.update(ph.name);
+        h.update(std.mem.asBytes(&ph.serial));
         h.update(std.mem.asBytes(&ph.version));
         h.update(std.mem.asBytes(&ph.width));
         h.update(std.mem.asBytes(&ph.height));
@@ -810,7 +836,7 @@ pub const Painter = struct {
         const op: f32 = @floatCast(std.math.clamp(opacity, 0, 1));
         if (name.len > 0) if (dataOf(p.w).paints.get(name)) |pt| {
             if (pt.kind == .pattern) {
-                const ph = p.w.app.images.find(pt.image) orelse return;
+                const ph = try p.photo(pt.image) orelse return;
                 if (ph.width == 0 or ph.height == 0) return;
                 const inv = deviceToPaint(p, pt, sp) orelse return;
                 if (try p.patternMesh(sh, pt, ph, inv, op)) return;
@@ -1098,10 +1124,14 @@ pub const Painter = struct {
         for (c, 0..) |v, i| h.add(v - c[i & 1]);
         const style = it.style;
         // A shape with paint layers paints again after a change of a paint.
-        if (style.attr.fills.len > 0 or style.attr.strokes.len > 0) h.add(dataOf(p.w).paint_epoch);
-        // A ramp quad has the place of its row in the image page, which a
-        // restart of the atlas moves.
-        if (style.attr.fills.len > 0) h.add(p.w.app.atlas.epoch());
+        // The same holds for the photo of a pattern. A ramp quad has the
+        // place of its row in the image page, and a pattern that of its
+        // photo, which a restart of the atlas moves.
+        if (style.attr.fills.len > 0 or style.attr.strokes.len > 0) {
+            h.add(dataOf(p.w).paint_epoch);
+            h.add(p.patternKey());
+            h.add(p.w.app.atlas.epoch());
+        }
         // The commands of a path: equal points can be other curves.
         if (it.type == .path) for (it.ex().segs) |sg| {
             h.add(@backingInt(sg));
@@ -1612,7 +1642,7 @@ pub const Painter = struct {
             .picture => try p.picture(it),
             .image => {
                 const name = imageName(w, it);
-                const ph = w.app.images.find(name) orelse return;
+                const ph = try p.photo(name) orelse return;
                 if (c.len < 2) return;
                 if (ph.tst != null) testDisplay(w, it, ph, c);
                 // The item has the logical size of the photo, or of the
@@ -1624,7 +1654,9 @@ pub const Painter = struct {
                 const o = items.anchorPixel(it.style.attr.anchor, c[0], c[1], @floatFromInt((cb[2] + den - 1) / den), @floatFromInt((cb[3] + den - 1) / den));
                 const src: PixSrc = if (it.style.attr.crop == null) .{ .photo = ph } else .{ .part = .{ .ph = ph, .x = cb[0], .y = cb[1] } };
                 if (it.style.attr.transform) |t| return p.mappedPixels(t, src, cb[2], cb[3], ph.density, o);
-                var key = std.hash.Wyhash.hash(ph.version, ph.name) ^ (@as(u64, @intFromPtr(ph)) << 1) ^ (@as(u64, ph.density) << 56);
+                // The serial, and not the address: a new photo can get the
+                // address, the name, and the version of a deleted one.
+                var key = std.hash.Wyhash.hash(@as(u64, ph.serial) << 32 | ph.version, ph.name) ^ (@as(u64, ph.density) << 56);
                 if (it.style.attr.crop != null) key = std.hash.Wyhash.hash(key, std.mem.asBytes(&cb));
                 if (try p.pixImage(key, cb[2], cb[3], ph.density, src, o)) return;
                 const qs = try p.pixQuads(key, cb[2], cb[3], ph.density, src);
@@ -1736,6 +1768,20 @@ pub const Painter = struct {
         const scale: f32 = @floatCast(p.xf.s);
         const s: f32 = scale / @as(f32, @floatFromInt(density));
         for (d.pix_cache.items) |pc| if (pc.key == key and pc.scale == scale) return pc.quads;
+        const ph: ?*const image_mod.Photo = switch (src) {
+            .photo => |x| x,
+            .part => |k| k.ph,
+            .bits => null,
+        };
+        // No paint asks for the quads of an old version of the photo.
+        if (ph) |x| {
+            var i = d.pix_cache.items.len;
+            while (i > 0) {
+                i -= 1;
+                const pc = d.pix_cache.items[i];
+                if (pc.serial == x.serial and pc.version != x.version) p.gpa.free(d.pix_cache.swapRemove(i).quads);
+            }
+        }
         if (d.pix_cache.items.len > 64) freePix(p.gpa, d);
         var out: std.ArrayListUnmanaged(scene.Quad) = .empty;
         errdefer out.deinit(p.gpa);
@@ -1760,7 +1806,7 @@ pub const Painter = struct {
             }
         }
         const qs = try out.toOwnedSlice(p.gpa);
-        try d.pix_cache.append(p.gpa, .{ .key = key, .scale = scale, .quads = qs });
+        try d.pix_cache.append(p.gpa, .{ .key = key, .scale = scale, .quads = qs, .serial = if (ph) |x| x.serial else 0, .version = if (ph) |x| x.version else 0 });
         return qs;
     }
 

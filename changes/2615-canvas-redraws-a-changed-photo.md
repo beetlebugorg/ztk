@@ -1,0 +1,1 @@
+- **`canvas` shows the new picture of a photo after a change** (#2615). A canvas that was painted twice went on with the old picture after `put`, `copy`, `blank`, or `configure -file`, and after the photo was deleted and made again. The box of an image item now follows the size of its photo.

@@ -176,6 +176,15 @@ fn removeAt(app: *App, i: usize) void {
     p.deleted = true;
     if (p.holds == 0) destroy(app, p);
     app.images.generation +%= 1;
+    paintAll(app);
+}
+
+/// Each toplevel paints again, so each widget that shows an image draws it.
+fn paintAll(app: *App) void {
+    var it = app.widgets.valueIterator();
+    while (it.next()) |w| if (w.*.isToplevel() and w.*.alive()) {
+        w.*.dirty.paint = true;
+    };
 }
 
 /// Deletes the image `name` and its command. Gives false for no image.
@@ -825,7 +834,7 @@ pub const Registry = struct {
 /// The key of the command of an image in the command table of ztcl,
 /// which has no leading `::`: `::img::test` is the command `test` of the
 /// namespace `img`.
-fn key(name: []const u8) []const u8 {
+pub fn key(name: []const u8) []const u8 {
     return std.mem.trimStart(u8, name, ":");
 }
 
@@ -922,11 +931,7 @@ pub fn commandGone(it: *ztcl.Interp, c: *ztcl.interp.Command) void {
 pub fn changed(app: *App, p: *Photo) void {
     p.version +%= 1;
     app.images.generation +%= 1;
-    // Each toplevel paints again, so each widget that shows the image draws it.
-    var it = app.widgets.valueIterator();
-    while (it.next()) |w| if (w.*.isToplevel() and w.*.alive()) {
-        w.*.dirty.paint = true;
-    };
+    paintAll(app);
     // A widget that shows the image asks for its size again, as the
     // image-changed callback of a label does in Tk.
     // A change of the pixels alone, as in each frame of an animation,
@@ -938,8 +943,14 @@ pub fn changed(app: *App, p: *Photo) void {
         while (all.next()) |w| if (w.*.alive() and showsImage(w.*, p)) {
             w.*.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         };
+        canvasSized(app, p.name);
     }
     app.requestFrame();
+}
+
+/// The items of each canvas that show the image `name` get its size again.
+fn canvasSized(app: *App, name: []const u8) void {
+    if (comptime @import("features.zig").on("canvas")) @import("canvas/canvas.zig").imageSized(app, name);
 }
 
 /// True when `-image` of the widget names the photo `p`.
@@ -2197,6 +2208,9 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         // The name is in the memory of the interpreter, as for a widget
         // (`widget.zig`): `image delete` frees `p.name`.
         try addCommand(it, p, if (is_bitmap) cmdBitmap else if (is_icon) icon_mod.cmd else cmdPhoto);
+        // The items that named the image before it was there show it now.
+        reg.generation +%= 1;
+        canvasSized(app, p.name);
         return .{ .str = try a.dupe(u8, name) };
     }
     if (std.mem.eql(u8, sub, "delete")) {
