@@ -235,6 +235,29 @@ test "a11y json: the rows of a listbox, a tree, and the tabs of a notebook are i
     try t.expect(tr.node(".n.b") != null and tr.node(".n.a") == null);
 }
 
+test "a11y json: a press on a row follows -selectmode of the listbox (ztk#1224)" {
+    var h: Harness = .unset;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\listbox .l -selectmode multiple; .l insert end a b c d; pack .l
+        \\.l selection set 0; .l selection set 2; set n 0; bind .l <<ListboxSelect>> {incr n}; update
+    );
+    // The mode, the row, and the selection after the press.
+    for ([_][3][]const u8{
+        .{ "multiple", "3", "0 2 3" }, .{ "multiple", "3", "0 2" },
+        .{ "multiple", "0", "2" },     .{ "multiple", "9", "2" },
+        .{ "extended", "1", "1" },     .{ "browse", "3", "3" },
+        .{ "single", "0", "0" },
+    }) |c| {
+        try h.app.it.setVar("m", .{ .str = c[0] });
+        _ = try h.eval(".l configure -selectmode $m; update");
+        try t.expect(a11y_json.press(h.app, ".l", c[1]));
+        try t.expectEqualStrings(c[2], try h.eval("update; .l curselection"));
+    }
+    try t.expectEqualStrings("6", try h.eval("set n"));
+}
+
 test "a11y json: a menu bar, a posted menu, and the list of a combobox have nodes (ztk#1224)" {
     var h: Harness = .unset;
     try h.init();
