@@ -1500,7 +1500,7 @@ pub fn wrapWith(a: std.mem.Allocator, text: []const u8, m: anytype, max_w: i32) 
                 // A line that is not much longer than the start that fits is
                 // measured, and mostly fits. A longer one is too wide when
                 // one of its starts is, see `measuredRest`.
-                const short = bar <= 0 or measuredRest(line_end - line_start, fit_end - line_start);
+                const short = !@hasDecl(@TypeOf(m), "slack") or measuredRest(line_end - line_start, fit_end - line_start);
                 if (short and m.width(para[line_start..line_end]) <= max_w) break;
                 var cut = line_start + (std.unicode.utf8ByteSequenceLength(para[line_start]) catch 1);
                 var k = cut;
@@ -1765,7 +1765,7 @@ test "paint: the work of a wrap grows with the length of the text, not with its 
     @memset(word, 'm');
     // A short line and a long one: the work for a line must not grow with
     // the square of its length either.
-    for ([_]i32{ 200, 20_000 }) |limit| for ([_][]const u8{ words, word }) |text| {
+    for ([_]i32{ 1, 8, 30, 200, 20_000 }) |limit| for ([_][]const u8{ words, word }) |text| {
         errdefer std.debug.print("limit {d}, {d} bytes measured for {d}\n", .{ limit, measured, text.len });
         measured = 0;
         const out = try wrapTextWith(gpa, text, m, limit);
