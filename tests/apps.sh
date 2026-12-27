@@ -50,6 +50,9 @@ cp -R "$root/examples/vector" "$work/vector"
 cat > "$work/vector/svg.tcl" <<'EOF'
 source [file join [file dirname [info script]] main.tcl]
 update
+# The sample has no text, so the export of a text gets a shape of its own.
+vector::doc::add $::vector::c text {320 200} [vector::panel::style] Hello
+update
 puts -nonewline [vector::files::render svg]
 exit
 EOF
@@ -72,7 +75,7 @@ try:
 except Exception as e:
     print(f"FAIL: the SVG export does not parse: {e}"); sys.exit(1)
 tags = [e.tag.replace(ns, "") for e in root.iter()]
-ok = root.tag == ns + "svg" and root.get("viewBox") == "0 0 640 440" and tags.count("path") >= 8 and "text" in tags
+ok = root.tag == ns + "svg" and root.get("viewBox") == "0 0 640 400" and tags.count("path") >= 8 and "text" in tags
 print(("ok" if ok else "FAIL") + f": the SVG of examples/vector parses as XML, {len(tags)} elements")
 sys.exit(0 if ok else 1)
 PY
