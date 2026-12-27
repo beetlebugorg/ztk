@@ -634,8 +634,10 @@ fn fittingStart(text: []const u8, bar: i32, hint: usize, ctx: anytype, comptime 
         if (hi == text.len) return lo;
         // The next try: where the mean width of a byte so far puts the bar,
         // less a little, and some bytes on at least.
+        // It is at most four times as long, as a start with many letters of
+        // no width puts the bar far too late.
         const guess: u64 = if (w > 0) @as(u64, hi) * @as(u64, @intCast(bar - @divTrunc(bar, 32))) / @as(u64, @intCast(w)) else 0;
-        hi = charStart(text, @max(std.math.cast(usize, guess) orelse text.len, hi +| step));
+        hi = charStart(text, @max(@min(guess, 4 *| hi), hi +| step));
         step *|= 2;
     }
     if (hi <= lo) return lo;
@@ -645,6 +647,64 @@ fn fittingStart(text: []const u8, bar: i32, hint: usize, ctx: anytype, comptime 
         if (wide(ctx, text[0..mid]) > bar) hi = mid else lo = mid;
     }
     return lo;
+}
+
+/// The search for the first start of `text` that is wider than `limit`, one
+/// character after the other, so each break is exact. No start up to `fits`
+/// is too wide, and `over` measures none of them.
+///
+/// Letters with no width, such as accents, joiners, and zero-width spaces,
+/// bring the line no nearer to its end. With thousands of them, a measure of
+/// each start took seconds. So after `max_tries` starts that fit, `over` looks
+/// for the end by halves, and goes on with single starts just before it.
+fn LineEnd(comptime Ctx: type, comptime wide: fn (Ctx, []const u8) i32) type {
+    return struct {
+        text: []const u8,
+        ctx: Ctx,
+        limit: i32,
+        fits: usize,
+        tries: u32 = 0,
+
+        const max_tries = 64;
+        /// The bytes before the end that `over` still measures one by one:
+        /// more than the letters of a join.
+        const near = 32;
+
+        fn tooWide(e: *const @This(), end: usize) bool {
+            return wide(e.ctx, e.text[0..end]) > e.limit;
+        }
+
+        /// True when the start of the text up to `next` is too wide.
+        fn over(e: *@This(), next: usize) bool {
+            if (next <= e.fits) return false;
+            if (e.tooWide(next)) return true;
+            e.tries += 1;
+            if (e.tries == max_tries) {
+                e.tries = 0;
+                e.fits = charStart(e.text, e.lastFit(next) -| near);
+            }
+            return false;
+        }
+
+        /// The length of a long start that fits, and at most four bytes
+        /// before one that does not. The start up to `from` fits.
+        fn lastFit(e: *const @This(), from: usize) usize {
+            var lo = from;
+            var hi = from;
+            while (true) {
+                hi = charStart(e.text, hi *| 2);
+                if (hi <= lo) return lo;
+                if (e.tooWide(hi)) break;
+                lo = hi;
+            }
+            while (hi - lo > 4) {
+                const mid = charStart(e.text, lo + (hi - lo) / 2);
+                if (mid <= lo) break;
+                if (e.tooWide(mid)) hi = mid else lo = mid;
+            }
+            return lo;
+        }
+    };
 }
 
 /// The slack of `fittingStart` for the widths `m`, or a bar of zero: then the
@@ -697,6 +757,7 @@ fn wrapTextWith(gpa: std.mem.Allocator, text: []const u8, m: anytype, limit: i32
             // No start up to here is too wide, so the loop measures none.
             const fits = fittingStart(line, bar, hint, m, Trimmed.wide);
             hint = fits;
+            var end: LineEnd(@TypeOf(m), Trimmed.wide) = .{ .text = line, .ctx = m, .limit = limit, .fits = fits };
             var i: usize = 0;
             while (i < line.len) {
                 const n = std.unicode.utf8ByteSequenceLength(line[i]) catch 1;
@@ -704,7 +765,7 @@ fn wrapTextWith(gpa: std.mem.Allocator, text: []const u8, m: anytype, limit: i32
                 // A zero-width space has no width, so it is a break also
                 // when the part before it fills the line.
                 if (i > 0 and next < line.len and std.mem.eql(u8, line[i..next], "\u{200B}")) soft = .{ i, next };
-                if (next > fits and Trimmed.wide(m, line[0..next]) > limit) {
+                if (end.over(next)) {
                     if (line[i] == '\t') tab_end = next;
                     over = next;
                     break;
@@ -1443,14 +1504,18 @@ pub fn wrapWith(a: std.mem.Allocator, text: []const u8, m: anytype, max_w: i32) 
                 if (short and m.width(para[line_start..line_end]) <= max_w) break;
                 var cut = line_start + (std.unicode.utf8ByteSequenceLength(para[line_start]) catch 1);
                 var k = cut;
+                var end: LineEnd(@TypeOf(m), Whole.wide) = .{ .text = para[line_start..line_end], .ctx = m, .limit = max_w, .fits = fit_end - line_start };
                 while (k < line_end) {
                     const next = k + (std.unicode.utf8ByteSequenceLength(para[k]) catch 1);
-                    if (next > line_end or (next > fit_end and m.width(para[line_start..next]) > max_w)) break;
+                    if (next > line_end or end.over(next - line_start)) break;
                     k = next;
                     cut = k;
                 }
                 // All of the line fits: its last start is the whole line.
-                if (cut >= line_end) break;
+                if (cut >= line_end) {
+                    fit_end = line_end;
+                    break;
+                }
                 if (!short and measuredRest(line_end - line_start, cut - line_start) and m.width(para[line_start..line_end]) <= max_w) break;
                 try out.append(a, para[line_start..cut]);
                 line_start = cut;
@@ -1606,6 +1671,7 @@ const TestWidths = struct {
             '-' => 5,
             0x80...0xBF => 0, // a later byte of a character
             0xE2 => 0, // the zero-width space, the only character of three bytes here
+            0xCC => 0, // an accent on the letter before
             else => 8,
         };
     }
@@ -1708,6 +1774,44 @@ test "paint: the work of a wrap grows with the length of the text, not with its 
         measured = 0;
         _ = try wrapWith(arena.allocator(), text, m, limit);
         try std.testing.expect(measured < 64 * text.len);
+    };
+}
+
+test "paint: thousands of letters with no width do not hold a wrap, and it breaks at the same places" {
+    const gpa = std.testing.allocator;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var measured: usize = 0;
+    const m: TestWidths = .{ .measured = &measured };
+    // Thin letters up to just under the limit, then the letters with no
+    // width, then wide ones: one time, and again and again.
+    const none = [_][]const u8{ "\u{200B}", "\u{301}" };
+    for ([_]i32{ 8, 30, 200, 2000 }) |limit| for (none) |z| for ([_]usize{ 70, 1000, 20_000 }) |run| {
+        var text: std.ArrayListUnmanaged(u8) = .empty;
+        while (text.items.len < 2 * run) {
+            try text.appendNTimes(a, 'i', @intCast(@divTrunc(limit, 3) -| 1));
+            for (0..run) |_| try text.appendSlice(a, z);
+            try text.appendSlice(a, "mfimAVm");
+        }
+        errdefer std.debug.print("limit {d}, {d} letters with no width, {d} bytes measured for {d}\n", .{ limit, run, measured, text.items.len });
+        measured = 0;
+        const got = try wrapTextWith(gpa, text.items, m, limit);
+        defer gpa.free(got);
+        try std.testing.expect(measured < 300 * text.items.len);
+        measured = 0;
+        const got_lines = try wrapWith(a, text.items, m, limit);
+        try std.testing.expect(measured < 300 * text.items.len);
+        // The old wraps are too slow for the long texts.
+        if (run <= 1000) {
+            const want = try slowWrapText(gpa, text.items, m, limit);
+            defer gpa.free(want);
+            try std.testing.expectEqualStrings(want, got);
+            const want_lines = try slowWrapWith(a, text.items, m, limit);
+            try std.testing.expectEqual(want_lines.len, got_lines.len);
+            for (want_lines, got_lines) |w, g| try std.testing.expectEqualStrings(w, g);
+        }
+        _ = arena.reset(.retain_capacity);
     };
 }
 
