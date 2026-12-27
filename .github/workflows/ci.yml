@@ -176,6 +176,12 @@ jobs:
         with:
           version: ${{ env.ZIG_VERSION }}
       - run: zig build -Dbackends=headless -Dvulkan=false
+      # tools/site.tcl runs `zig build bindings`, and its program api-gen
+      # builds with the Vulkan renderer, which needs glslc.
+      - name: Install glslc
+        run: |
+          grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update -qq
+          sudo apt-get install -y -qq glslc > /dev/null
       # The pictures of tools/pictures.py. The key of each picture in the
       # folder is the hash of the ztk program and of its inputs, so an old
       # cache is safe: a picture with a new key is made again.
