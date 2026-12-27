@@ -238,7 +238,8 @@ proc runFile {f} {
     cd $dir
     # A fixed DISPLAY gives the same constraint haveDISPLAY on each
     # machine, so the counts do not depend on the shell of the run.
-    set ch [open |[list env {*}$bgenv HOME=$dir DISPLAY=:0 ZTK_FILE_DIALOGS=0 ZTK_HEADLESS_DISPLAY=$disp ZTK_TEST_INTERPRETER=$bg timeout -k 5 600 $ztk {*}$flags \
+    # Tk skips the tests of failsOnUbuntu when CI is set, as GitHub does.
+    set ch [open |[list env -u CI {*}$bgenv HOME=$dir DISPLAY=:0 ZTK_FILE_DIALOGS=0 ZTK_HEADLESS_DISPLAY=$disp ZTK_TEST_INTERPRETER=$bg timeout -k 5 600 $ztk {*}$flags \
         [file join $here tktest.tcl] $f < $::null 2>@1] r]
     cd $old
     fconfigure $ch -translation binary -blocking 0

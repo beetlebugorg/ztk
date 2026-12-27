@@ -286,11 +286,11 @@ proc buildRust {bs} {
             program map [file join $dir src bin $name.rs] $name.rs $b
             continue
         }
-        emit map $file "fn ${name}(ztk: &Ztk) -> Result<()> \{\n[dict get $b setup]\n[dict get $b body]\n    Ok(())\n\}\n\n" $b
+        emit map $file "fn ${name}(ztk: &std::rc::Rc<Ztk>) -> Result<()> \{\n[dict get $b setup]\n[dict get $b body]\n    Ok(())\n\}\n\n" $b
         lappend names $name
     }
     set cases [join [lmap n $names { string cat "        \"$n\" => ${n}(&ztk)?,\n" }] ""]
-    emit map $file "fn main() -> Result<()> \{\n    let ztk = Ztk::new(Options { webview: true, ..Default::default() })?;\n    match std::env::args().nth(1).unwrap_or_default().as_str() \{\n$cases        _ => std::process::exit(2),\n    \}\n    ztk.run();\n    Ok(())\n\}\n"
+    emit map $file "fn main() -> Result<()> \{\n    let ztk = std::rc::Rc::new(Ztk::new(Options { webview: true, ..Default::default() })?);\n    match std::env::args().nth(1).unwrap_or_default().as_str() \{\n$cases        _ => std::process::exit(2),\n    \}\n    ztk.run();\n    Ok(())\n\}\n"
     writeFile [file join $dir src bin $file] [dict get $map $file:text]
     set lib [file join $top zig-out lib]
     set ::env(ZTK_LIB_DIR) $lib
