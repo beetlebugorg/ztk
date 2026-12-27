@@ -301,9 +301,16 @@ test "tk systray, tk sysnotify, and wm iconbadge of Tk 9 (ztk#1065)" {
     try t.expectEqualStrings("hi", h.head.tray(1).?.tooltip.items);
     try t.expectEqual(@as(u32, 16), h.head.tray(1).?.width);
     // `double` is the middle button of Linux, and a second click of macOS.
-    for ([_]@import("../base/event.zig").TrayAction{ .click, .double, .menu }) |act| h.head.trayAction(h.win, 1, act);
-    try h.update();
-    try t.expectEqualStrings("one three", try h.eval("set ::hits"));
+    for ([_][2][]const u8{
+        .{ "set ::ztk::priv::windowingsystem x11; set ::hits {}", "one three" },
+        .{ "set ::ztk::priv::windowingsystem aqua; set ::hits {}", "one one three" },
+    }) |system| {
+        _ = try h.eval(system[0]);
+        for ([_]@import("../base/event.zig").TrayAction{ .click, .double, .menu }) |act| h.head.trayAction(h.win, 1, act);
+        try h.update();
+        try t.expectEqualStrings(system[1], try h.eval("set ::hits"));
+    }
+    _ = try h.eval("unset ::ztk::priv::windowingsystem");
     _ = try h.eval("tk systray configure -button1 {} -button3 {}");
     try t.expectEqualStrings("1 hi", try h.eval("list [tk systray exists] [tk systray configure -text]"));
     try t.expectEqualStrings("-image book -text new -button1 {} -button3 {}", try h.eval("tk systray configure -text new; tk systray configure"));
