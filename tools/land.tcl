@@ -1778,8 +1778,8 @@ proc land::todo {lines failed} {
 # failed that tools/land-hold.txt does not hold and main does not have
 # (a train of the lead can bring it to main). Gives a list of {NAME SHA WHY}, oldest
 # first; WHY is the newest reason of the file why for the tip, else "".
-# A pass skips such a tip with no word, so the workflow Land goes red on
-# this list (-waiting).
+# A pass skips such a tip with no word, so the workflow Land gives a
+# warning for each one (-waiting).
 proc land::waiting {} {
     set dir [file join [gitdir] ztk-land]
     set failed {}
