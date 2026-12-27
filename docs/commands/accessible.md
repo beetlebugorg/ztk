@@ -104,7 +104,7 @@ pack .fav .status
 <!-- tab: Zig -->
 
 ```zig
-const fav = try ztk.Label.create(&ui, ui.root(), .{
+const fav = try ztk.Button.create(&ui, ui.root(), .{
     .text = "★",
     .a11y = .{ .name = "Favorite", .description = "Marks the item" },
 });
@@ -118,7 +118,7 @@ try status.widget.configure(.{ .text = "Added to the favorites." });
 <!-- tab: Go -->
 
 ```go
-fav, _ := ztk.NewLabel(ztk.Root(), ztk.LabelOptions{Text: ztk.Ptr("★")})
+fav, _ := ztk.NewButton(ztk.Root(), ztk.ButtonOptions{Text: ztk.Ptr("★")})
 fav.AccessibleName(ztk.Accessible{Name: ztk.Ptr("Favorite"), Description: ztk.Ptr("Marks the item")})
 status, _ := ztk.NewLabel(ztk.Root(), ztk.LabelOptions{Text: ztk.Ptr("")})
 status.AccessibleName(ztk.Accessible{Role: ztk.Ptr("status")})
@@ -130,7 +130,7 @@ status.Set(ztk.LabelOptions{Text: ztk.Ptr("Added to the favorites.")})
 <!-- tab: Rust -->
 
 ```rust
-let fav = ztk.label(&ztk.root(), LabelOptions { text: Some("★".into()), ..Default::default() })?;
+let fav = ztk.button(&ztk.root(), ButtonOptions { text: Some("★".into()), ..Default::default() })?;
 fav.w.accessible_name(Accessible { name: Some("Favorite".into()), description: Some("Marks the item".into()), ..Default::default() })?;
 let status = ztk.label(&ztk.root(), LabelOptions { text: Some("".into()), ..Default::default() })?;
 status.w.accessible_name(Accessible { role: Some("status".into()), ..Default::default() })?;
