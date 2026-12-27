@@ -364,7 +364,7 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     if (argv.len < 3) return it.wrongArgs("::ztk::priv::text action window ?arg ...?");
     const act = std.meta.stringToEnum(Action, try it.str(argv[1])) orelse return it.fail("bad action \"{s}\"", .{try it.str(argv[1])});
     const w = app.find(try it.str(argv[2])) orelse return Value.empty;
-    if (w.class != &text.class) return Value.empty;
+    if (!text.isText(w)) return Value.empty;
     const d = text.data(w);
     const a = it.alloc();
     const xy: [2]i64 = if (argv.len >= 5) .{

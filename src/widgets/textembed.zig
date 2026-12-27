@@ -177,7 +177,7 @@ fn findOpt(it: *ztcl.Interp, k: Kind, s: []const u8) ztcl.Error!Opt {
 
 /// True when the text `w` has an embed of the image `name`.
 pub fn usesImage(w: *Widget, name: []const u8) bool {
-    if (w.class != &text.class or w.data == null) return false;
+    if (!text.isText(w) or w.data == null) return false;
     for (text.data(w).embeds.items) |e| if (e.kind == .image and std.mem.eql(u8, e.image, name)) return true;
     return false;
 }

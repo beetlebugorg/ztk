@@ -112,6 +112,14 @@ pub const specs = [_]Spec{
     .{ .name = "-yscrollcommand", .db_name = "yScrollCommand", .db_class = "ScrollCommand", .type = .script, .allow_empty = true },
 } ++ @import("entry.zig").spell_specs;
 
+/// True when `w` is a text widget. In a build with `-Ddrop=text` it is
+/// false at comptime, so `class` with each of its methods stays out of
+/// the program (ztk#2565).
+pub inline fn isText(w: *const Widget) bool {
+    if (comptime !@import("../features.zig").on("text")) return false;
+    return w.class == &class;
+}
+
 pub const class: widget.Class = .{
     .drag_items = @import("../dragimage.zig").text,
     .command = "text",
