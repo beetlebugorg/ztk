@@ -163,3 +163,36 @@ test "label: -spans follows the wrap, the ellipsis, the clusters, and the state 
         try t.expect(e[3] + 6 < gw);
     }
 }
+
+test "label: -spans draws each letter one time where spans overlap (ztk#631)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add { Label::red { color: #ff0000 } Label::blue { color: #0000ff; text-decoration: underline } Label::green { color: #008000 } }
+        \\label .l -text {Find the match} -font {Helvetica 14} -background white -foreground black
+        \\pack .l
+        \\update
+    );
+    // The spans on the left look the same as the spans on the right, which
+    // do not overlap.
+    for ([_][2][]const u8{
+        .{ "0 9 red 0 9 red", "0 9 red" },
+        .{ "0 9 red 5 14 blue", "0 5 red 5 14 blue" },
+        .{ "0 14 red 5 8 blue", "0 5 red 5 8 blue 8 14 red" },
+        .{ "5 8 blue 0 14 red", "0 14 red" },
+        .{ "0 14 red 2 6 blue 4 10 green", "0 2 red 2 4 blue 4 10 green 10 14 red" },
+        .{ "0 14 red 9 12 blue 2 6 green", "0 2 red 2 6 green 6 9 red 9 12 blue 12 14 red" },
+    }) |c| {
+        errdefer std.debug.print("spans: {s}\n", .{c[0]});
+        var px: [2][]u8 = undefined;
+        for (c, &px) |spans, *out| {
+            var buf: [200]u8 = undefined;
+            _ = try h.eval(try std.fmt.bufPrint(&buf, ".l configure -spans {{{s}}}; update", .{spans}));
+            try h.update();
+            out.* = try pixels(&h, ".l");
+        }
+        defer for (px) |x| t.allocator.free(x);
+        try t.expectEqualSlices(u8, px[1], px[0]);
+    }
+}

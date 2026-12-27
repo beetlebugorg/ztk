@@ -800,7 +800,8 @@ fn clusterEnd(run: *const shape.Run, at: usize, limit: usize) usize {
 
 /// The text of a line with spans: the run of the whole line once in the
 /// color of the label outside the boxes of the spans, and once in the
-/// color of each span inside its box, with its `text-decoration`.
+/// color of each span inside its box, with its `text-decoration`. Where
+/// two spans overlap, only the later one draws.
 fn spanText(app: *App, b: *scene.Builder, run: *const shape.Run, m: font_mod.Metrics, boxes: []const SpanBox, lx: i32, y: i32, lw: i32, lift: f32, style: *const Style) !void {
     const top = y - 2 * m.line_height;
     const tall = 4 * m.line_height;
@@ -818,11 +819,35 @@ fn spanText(app: *App, b: *scene.Builder, run: *const shape.Run, m: font_mod.Met
         from = @max(from, x[1]);
     }
     try clipped(app, b, run, .{ .x = lx + from, .y = top, .w = 2 * lw + 8 * m.line_height, .h = tall }, lx, y, lift, ink(style));
-    for (boxes) |bx| {
+    for (boxes, 0..) |bx, k| {
         const st = &bx.span.style;
-        try decorate(b, st, m, lx + bx.x0, y - @as(i32, @intFromFloat(@round(lift))), bx.x1 - bx.x0);
-        try clipped(app, b, run, .{ .x = lx + bx.x0, .y = top, .w = bx.x1 - bx.x0, .h = tall }, lx, y, lift, ink(st));
+        var at = bx.x0;
+        while (freePart(boxes[k + 1 ..], &at, bx.x1)) |w| : (at += w) {
+            try decorate(b, st, m, lx + at, y - @as(i32, @intFromFloat(@round(lift))), w);
+            try clipped(app, b, run, .{ .x = lx + at, .y = top, .w = w, .h = tall }, lx, y, lift, ink(st));
+        }
     }
+}
+
+/// The width of the next part of a box, from `at` up to `end`, that no box
+/// of `later` covers. It moves `at` to the start of the part. Null at the
+/// end of the box. So each letter is drawn one time: a letter drawn twice
+/// has edges that are too dark, and shows two colors there.
+fn freePart(later: []const SpanBox, at: *i32, end: i32) ?i32 {
+    var stop = end;
+    var k: usize = 0;
+    while (k < later.len) {
+        const bx = later[k];
+        k += 1;
+        if (bx.x1 <= at.* or bx.x0 >= bx.x1) continue;
+        if (bx.x0 <= at.*) {
+            // The boxes that begin after the new start count again.
+            at.* = bx.x1;
+            stop = end;
+            k = 0;
+        } else stop = @min(stop, bx.x0);
+    }
+    return if (at.* < end) stop - at.* else null;
 }
 
 fn clipped(app: *App, b: *scene.Builder, run: *const shape.Run, clip: geom.Rect, x: i32, y: i32, lift: f32, color: geom.Color) !void {
