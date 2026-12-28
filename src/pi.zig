@@ -1300,12 +1300,13 @@ fn run() u32 {
     // The firmware does not clear the buffer: black at once, so the screen
     // shows no white before the first frame.
     @memset(@as([*]volatile u8, @ptrFromInt(f.base))[0..f.size], 0);
-    // The app gets the rows above the chrome of the OS (`chrome.zig`).
-    const app_h = f.height - chrome.height;
+    // The app gets the rows above the chrome of the OS (`chrome.zig`), or
+    // all rows with `-Dpi-strip=false`.
+    const app_h = f.height - (if (build_options.pi_strip) chrome.height else 0);
     pi_fb.buffer = .{ .base = f.base, .size = @as(usize, f.pitch) * app_h, .width = f.width, .height = app_h, .pitch = f.pitch, .xrgb = f.format == .xrgb8888 };
     chrome_rows = .{ .mem = @as([*]u8, @ptrFromInt(f.base))[0..f.size], .pitch = f.pitch, .width = f.width, .y0 = app_h };
     screen_h = f.height;
-    chrome.init(gpa);
+    if (build_options.pi_strip) chrome.init(gpa);
     fb = fbdev.Fbdev.open(gpa, "pi", .r0, &pi_fb.host) catch |e| return fail(@errorName(e));
     it.init(gpa) catch return fail("no memory for the interpreter");
     // A collection at least each 64 MB: the board has little RAM.
@@ -1458,7 +1459,8 @@ fn run() u32 {
     }
 }
 
-/// The rows of the framebuffer below the view of the app.
+/// The rows of the framebuffer below the view of the app: none with
+/// `-Dpi-strip=false`.
 var chrome_rows: struct { mem: []u8, pitch: u32, width: u32, y0: u32 } = undefined;
 /// A pushed kernel runs on trial for this time. When it works to the
 /// end, it keeps its image on the card: the next boot starts it, and a
@@ -1511,6 +1513,7 @@ fn task() ?chrome.Task {
 fn cardProgress() pi.bootfile.Progress {
     return .{ .ctx = undefined, .f = struct {
         fn f(_: *anyopaque, done: usize, total: usize) void {
+            if (!build_options.pi_strip) return;
             const k: f32 = @as(f32, @floatFromInt(done)) / @as(f32, @floatFromInt(@max(total, 1)));
             var b: [24]u8 = undefined;
             const t = std.fmt.bufPrint(&b, "card {d}%", .{@as(u32, @intFromFloat(k * 100))}) catch "card";
@@ -1527,6 +1530,10 @@ var chrome_last: struct { total: i64 = 0, busy: i64 = 0, frames: u32 = 0, script
 /// use of core 0, the heap, the ms of a frame (script, draw, copy), and
 /// the packets of the Wi-Fi.
 fn drawChrome() void {
+    if (!build_options.pi_strip) {
+        chrome_last.total = total_us;
+        return;
+    }
     const l = chrome_last;
     const dt = total_us - l.total;
     const nf = fresh -% l.frames;

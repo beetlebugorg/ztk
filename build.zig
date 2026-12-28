@@ -1342,6 +1342,8 @@ pub fn build(b: *std.Build) void {
         // scale is their ratio (0: the scale is 1).
         pi_opts.addOption(u32, "pi_view_width", b.option(u32, "pi-view-width", "The width of the window of zig build pi in its own pixels (0: the framebuffer width)") orelse 0);
         pi_opts.addOption([]const u8, "pi_label", b.option([]const u8, "pi-label", "The name of the build that the chrome of TclOS shows, such as a test version") orelse "");
+        // An app that is a product shows no strip of the OS, and has each row.
+        pi_opts.addOption(bool, "pi_strip", b.option(bool, "pi-strip", "Show the strip of TclOS with its counts below the app of zig build pi (default); false gives the app the whole screen") orelse true);
         // ReleaseSafe keeps the safety checks; ReleaseFast is the speed of a demo.
         const pi_fast = b.option(bool, "pi-fast", "Build zig build pi as ReleaseFast, with no safety checks") orelse false;
         const pi_debug = b.option(bool, "pi-debug", "Build zig build pi as Debug: a fast build with each safety check, for work on drivers") orelse false;
