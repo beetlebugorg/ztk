@@ -1140,7 +1140,14 @@ pub const Headless = struct {
                 return;
             };
             if (h.wake) |w| {
-                _ = w.wait(@intCast(@divFloor(@max(t, 0) + 999, 1000)));
+                // A wait on Windows can end before the clock of `nowUs`
+                // moved by `t`, as a sleep can (host.sleepUs), so with no
+                // signal it waits again for the rest.
+                const end = host.nowUs() + t;
+                while (true) {
+                    const left = end - host.nowUs();
+                    if (left <= 0 or w.wait(@intCast(@divFloor(left + 999, 1000)))) break;
+                }
             } else host.sleepUs(t);
             h.now_us = host.nowUs();
             return;
