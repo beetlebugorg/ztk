@@ -598,6 +598,17 @@ extern "kernel32" fn SetDefaultDllDirectories(flags: u32) callconv(.winapi) i32;
 
 /// The script that sources the scripts of an app that run before its
 /// main, then the main script.
+/// The text of a script file as `source` and tclsh read it: a byte order
+/// mark at the start is no part of it, the ^Z character ends it, and a CR
+/// LF or a CR alone is a newline. A line that ends with a backslash then
+/// goes on in the next one also in a file with the line ends of Windows.
+fn scriptText(a: std.mem.Allocator, raw: []const u8) ![]const u8 {
+    var text = raw;
+    if (std.mem.startsWith(u8, text, "\xEF\xBB\xBF")) text = text[3..];
+    if (std.mem.indexOfScalar(u8, text, 0x1a)) |end| text = text[0..end];
+    return ztcl.Interp.scriptLines(a, text);
+}
+
 fn sourceAll(it: *ztcl.Interp, a: std.mem.Allocator, before: []const []const u8, main_path: []const u8) ![]const u8 {
     var text: std.ArrayList(u8) = .empty;
     for (before) |b| {
@@ -1330,9 +1341,10 @@ fn mainHost(init: std.process.Init) !void {
         // A WebAssembly app: the module is the app, with the interface tk.
         ztk.wasmapp.launch_script
     else blk: {
-        const body = Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(64 << 20)) catch |e| {
+        const raw = Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(64 << 20)) catch |e| {
             fail(err, "ztk: {s}: {s}\n", .{ path, @errorName(e) });
         };
+        const body = try scriptText(arena, raw);
         break :blk if (bundle_ext) try std.mem.concat(arena, u8, &.{ "source //zipfs:/app/" ++ ztcl.extensions.loader_name ++ "; ", body }) else body;
     };
     // `info script` gives the file, as in wish. The app of a macOS app

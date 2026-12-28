@@ -63,6 +63,19 @@ case "$out" in *"frames: 3"*"paint: count 3"*) echo "ok: the frame statistics" ;
 printf 'label .l; pack .l\nproc tick {} { .l configure -text [incr ::n]; after 50 tick }\ntick\n' >"$work/term.tcl"
 out="$(ZTK_FRAME_STATS=1 $cap timeout -s TERM 2 "$ztk" --headless "$work/term.tcl" 2>&1)"
 case "$out" in *"paint: count"*) echo "ok: the frame statistics after a SIGTERM" ;; *) echo "FAIL: no statistics after a SIGTERM: $out"; fail=1 ;; esac
+# A script file has the line ends of `source`: CR LF and a CR alone are a
+# newline, so a backslash at the end of a line goes on in the next one, and
+# the ^Z character ends the script. A byte order mark at the start is no
+# part of it.
+printf 'set a [list x \\\r\n    y]\r\nputs [llength $a]\r\n' >"$work/crlf.tcl"
+check "a script with CR LF goes on after a backslash" "$($cap "$ztk" --headless "$work/crlf.tcl" 2>/dev/null)" "2"
+printf 'puts a\rputs b\n' >"$work/cr.tcl"
+check "a CR alone ends a line" "$($cap "$ztk" --headless "$work/cr.tcl" 2>/dev/null | tr '\n' ' ')" "a b "
+printf 'puts one\n\032puts two\n' >"$work/eof.tcl"
+out="$($cap "$ztk" --headless "$work/eof.tcl" 2>/dev/null)"; code=$?
+check "the ^Z character ends a script" "$out $code" "one 0"
+printf '\357\273\277puts bom\n' >"$work/bom.tcl"
+check "a byte order mark is no command" "$($cap "$ztk" --headless "$work/bom.tcl" 2>/dev/null)" "bom"
 echo 'exit 3' >"$work/exit.tcl"
 $cap "$ztk" --headless "$work/exit.tcl" >/dev/null 2>&1; check "exit status" "$?" "3"
 printf 'set f [open out.txt w]; puts $f hi; close $f; set f [open out.txt]; puts [read -nonewline $f]; close $f\n' >"$work/f.tcl"
