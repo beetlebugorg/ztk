@@ -55,8 +55,10 @@ server=$!
 trap 'kill $server 2>/dev/null; wait $server 2>/dev/null; rm -rf "$work"' EXIT
 sleep 1
 # The flags of tests/web.sh. WebGPU needs Vulkan, on macOS it is Metal.
+# --enable-unsafe-swiftshader lets Chrome use SwiftShader on a computer
+# with no graphics card, as the other tests of the web build ask.
 gpu=""
-[ "$(uname -s)" = Darwin ] || gpu="--use-angle=vulkan --enable-features=Vulkan --use-vulkan=swiftshader"
+[ "$(uname -s)" = Darwin ] || gpu="--use-angle=vulkan --enable-features=Vulkan --use-vulkan=swiftshader --enable-unsafe-swiftshader"
 for run in webgpu webgl2 cpu worker; do
     case $run in worker) q="worker=1" ;; *) q="renderer=$run" ;; esac
     # $gpu has several flags on purpose.
@@ -91,7 +93,7 @@ for run in ("webgpu", "webgl2", "cpu", "worker"):
         continue
     if r.get("browserHas") is False:
         if os.environ.get("CI"):
-            check(False, "%s: the browser does not have it, and at GitHub it must" % run)
+            check(False, "%s: the browser does not have it, and at GitHub it must (%s)" % (run, r.get("browser", "")))
         else:
             print("SKIP: %s: the browser does not have it" % run)
         continue
