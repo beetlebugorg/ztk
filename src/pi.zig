@@ -28,6 +28,7 @@
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
+const touch = @import("pi_touch.zig");
 const std = @import("std");
 const sort = @import("base/sort.zig");
 const ztcl = @import("ztcl");
@@ -526,7 +527,11 @@ fn cmdHvs(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
 }
 
 fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    if (argv.len != 1) return i.wrongArgs("tclos::touch");
+    if (argv.len == 6 and std.mem.eql(u8, try i.str(argv[1]), "map")) {
+        for (&touch_map, argv[2..6]) |*m, v| m.* = @floatCast(try i.real(v));
+        return .{ .str = "" };
+    }
+    if (argv.len != 1) return i.wrongArgs("tclos::touch ?map XSCALE XSHIFT YSCALE YSHIFT?");
     const k = @min(touch_n, touch_delays.len);
     var d: [256]u32 = undefined;
     @memcpy(d[0..k], touch_delays[0..k]);
@@ -537,11 +542,12 @@ fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
             return xs[@min(xs.len - 1, xs.len * q / 100)];
         }
     }.f;
-    return .{ .str = try std.fmt.allocPrint(i.alloc(), "n {d} med {d} p99 {d} max {d} drops {d}", .{ touch_n, at(d[0..k], 50), at(d[0..k], 99), if (k == 0) 0 else d[k - 1], touch_drops }) };
+    return .{ .str = try std.fmt.allocPrint(i.alloc(), "n {d} med {d} p99 {d} max {d} drops {d} ghosts {d}", .{ touch_n, at(d[0..k], 50), at(d[0..k], 99), if (k == 0) 0 else d[k - 1], touches.drops, touches.ghosts }) };
 }
 
-/// The state of the touch panel on the USB port, for `pollInput`.
-var touch_down = false;
+/// The glass does not lie exactly over the picture: the scale and the shift
+/// in pixels of X, then of Y. `tclos::touch map` sets them.
+var touch_map: [4]f32 = .{ 1, 0, 1, 0 };
 
 /// One report of the touch panel: the tip bit (a finger on the glass),
 /// and X and Y from 0 to 4095. This is the layout of the report
@@ -953,15 +959,28 @@ fn cmdCursor(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) zt
     return .{ .str = "" };
 }
 
-/// Reads the USB port and gives each new report of the touch panel to
-/// the first window as a touch: began when the tip goes down, moved
-/// while it stays down, and ended when it goes up.
-/// A lift of the finger waits `lift_hold_us`: the panel sends a short
-/// "up" report now and then in the middle of a drag, and a touch that
-/// comes back within the hold goes on as the same drag.
-const lift_hold_us: i64 = 40_000;
-var lift_at: ?struct { t: i64, x: f32, y: f32 } = null;
-var touch_drops: u32 = 0;
+/// The reports of the panel, each with its time, from the core that polls
+/// the USB port to this one. With only the newest report, a picture that
+/// takes long hid a lift between two touches.
+var touch_ring: [128]touch.Sample = undefined;
+var touch_in: u32 = 0;
+var touch_out: u32 = 0;
+
+/// Runs in the loop of the Wi-Fi core.
+fn pollTouch() void {
+    pi.usb.pollReports();
+    if (!pi.usb.isReportDevice()) return;
+    var buf: [64]u8 = undefined;
+    const n = pi.usb.takeReport(&buf);
+    if (n == 0) return;
+    const r = parseTouch(buf[0..n]) orelse return;
+    const in = touch_in;
+    if (in -% @atomicLoad(u32, &touch_out, .acquire) >= touch_ring.len) return;
+    touch_ring[in % touch_ring.len] = .{ .t = pi.usb.pub_us, .tip = r.tip, .x = @floatFromInt(@min(r.x, 4095)), .y = @floatFromInt(@min(r.y, 4095)) };
+    @atomicStore(u32, &touch_in, in +% 1, .release);
+}
+
+var touches: touch.Filter = .{};
 
 /// The entropy of `ztcl::crypto random`: the RNG of the Pi, which any
 /// core can call (`rng.fill` holds a lock).
@@ -970,48 +989,45 @@ fn randomFill(_: ?*anyopaque, buf: []u8) bool {
     return true;
 }
 
+/// Gives the touches of the panel to the first window.
 fn pollInput() void {
-    if (!pi.usb.isReportDevice()) return;
-    if (lift_at) |l| if (now() - l.t >= lift_hold_us) {
-        lift_at = null;
-        if (head.windows.items.len > 0) head.touch(head.windows.items[0].win, 0, .ended, l.x, l.y);
-        touch_down = false;
-        smokeMove(null);
-    };
-    // The Wi-Fi core polls the port (`usb.pollReports`); this core takes
-    // the newest report only.
-    var buf: [64]u8 = undefined;
-    const n = pi.usb.takeReport(&buf);
-    if (n == 0) return;
-    noteTouchDelay(now() - @atomicLoad(i64, &pi.usb.pub_us, .monotonic));
-    const r = parseTouch(buf[0..n]) orelse return;
+    // A move that a newer one follows has no work.
+    var last: ?touch.Filter.Out = null;
+    while (touch_out != @atomicLoad(u32, &touch_in, .acquire)) {
+        const s = touch_ring[touch_out % touch_ring.len];
+        @atomicStore(u32, &touch_out, touch_out +% 1, .release);
+        noteTouchDelay(now() - s.t);
+        for (touches.sample(s)) |o| {
+            if (last) |l| if (o.phase != .moved) giveTouch(l);
+            if (o.phase == .moved) last = o else {
+                last = null;
+                giveTouch(o);
+            }
+        }
+    }
+    if (last) |l| giveTouch(l);
+    touches.tick(now());
+    for (touches.out[0..touches.n]) |o| giveTouch(o);
+}
+fn giveTouch(o: touch.Filter.Out) void {
     if (head.windows.items.len == 0) return;
     const w = head.windows.items[0].win;
     // The panel covers the whole screen; the app has the rows above the
     // status bar, at the scale of its view (see `run`).
     const sw: f32 = @floatFromInt(fb.width);
-    const sx = @as(f32, @floatFromInt(@min(r.x, 4095))) * sw / 4096.0;
-    const sy = @as(f32, @floatFromInt(@min(r.y, 4095))) * @as(f32, @floatFromInt(fb.height)) / 4096.0;
+    const sh: f32 = @floatFromInt(fb.height);
+    const sx = std.math.clamp(o.x * sw / 4096.0 * touch_map[0] + touch_map[1], 0, sw - 1);
+    const sy = std.math.clamp(o.y * sh / 4096.0 * touch_map[2] + touch_map[3], 0, sh - 1);
     const vw = build_options.pi_view_width;
     const k: f32 = if (vw != 0) sw / @as(f32, @floatFromInt(vw)) else 1;
     const app_h: f32 = @floatFromInt(chrome_rows.y0);
-    const x = sx / k;
-    const y = @min(sy, app_h - 1) / k;
-    // The dot follows the finger at once, before the app draws its next
-    // frame. The firmware cursor (`pi.cursor`) takes the calls but this
-    // display shows nothing of it (measured on the board), so the dot
-    // goes into the frame buffer here.
-    if (r.tip) {
-        if (lift_at != null) {
-            lift_at = null;
-            touch_drops +%= 1;
-        }
-        if (cursor_on) smokeMove(.{ @intFromFloat(sx), @intFromFloat(sy) });
-        head.touch(w, 0, if (touch_down) .moved else .began, x, y);
-        touch_down = true;
-    } else if (touch_down and lift_at == null) {
-        lift_at = .{ .t = now(), .x = x, .y = y };
-    }
+    if (o.phase == .ended) smokeMove(null) else if (cursor_on) smokeMove(.{ @intFromFloat(sx), @intFromFloat(sy) });
+    // With the time of the report: a lift comes later than it was.
+    head.push(.{ .touch = .{ .window = w, .id = 0, .phase = switch (o.phase) {
+        .began => .began,
+        .moved => .moved,
+        .ended => .ended,
+    }, .x = sx / k, .y = @min(sy, app_h - 1) / k, .time_ms = @truncate(@as(u64, @intCast(@max(o.t, 0))) / 1000) } });
 }
 
 test "the report of the touch panel" {
@@ -1360,6 +1376,9 @@ fn run() u32 {
         ztk.renderer.Damage.limit = 64;
     }
     head = Headless.init(gpa) catch return fail("no memory for the backend");
+    // The screen shows the main window only, so menus, lists, and tooltips
+    // draw in it. As windows of their own they were open and never seen.
+    head.popups = false;
     head.now_us = now();
     // The clock of the board, read at each call: a script that waits
     // (`after 200`) inside one frame sees the time go on.
@@ -1371,7 +1390,7 @@ fn run() u32 {
     pi.usb.init() catch {};
     // The Wi-Fi core polls the port all the time, so a touch reaches the
     // app in a few ms, also while this core draws a frame.
-    pi.wifi.extra_poll = pi.usb.pollReports;
+    pi.wifi.extra_poll = pollTouch;
     // The observe service in push mode: 4 snapshots a second go over the
     // Wi-Fi to a relay on the host, which serves the panel.
     ztcl.observe.clock_hook = observeClock;
