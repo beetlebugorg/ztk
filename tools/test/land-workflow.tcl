@@ -126,7 +126,7 @@ proc greenOnMain {names} {
     foreach n $names {append text "$n ok\n"}
     wfile $::state/main-[mainSha].tsv $text
 }
-set core {build unit repo bloat cli cli-doc refcheck commands api-index api-parity debug}
+set core {build unit repo bloat cli cli-doc refcheck commands samples api-index api-parity debug}
 
 # 1. The fast path: the branch is on main. The lander moves main forward to
 # the tip. No merge commit: main becomes the tip, with its own author and

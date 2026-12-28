@@ -136,12 +136,12 @@ namespace eval land {
     variable areas {
         core {
             {src/** tests/** tools/*.zig tools/*.sh tools/*.py tools/*.tcl examples/** assets/**}
-            {cli cli-doc refcheck commands api-index api-parity debug}
+            {cli cli-doc refcheck commands samples api-index api-parity debug}
         }
         docs {
             {docs/** *.md changes/** examples/** assets/** tools/site* tools/ref* tools/check-commands.tcl
              tools/doc-style.py tools/pictures.py tools/samples.tcl tools/api-index.tcl}
-            {cli-doc refcheck commands api-index site}
+            {cli-doc refcheck commands samples api-index site}
             {docs/dev/**}
         }
         bindings {
@@ -191,6 +191,7 @@ namespace eval land {
         cli-doc    {{} {sh tools/cli-doc.sh zig-out/bin/ztk > /dev/null}}
         refcheck   {{} {sh tools/ref-check.sh}}
         commands   {{} {zig-out/bin/ztk --headless --allow file,channels,exec tools/check-commands.tcl zig-out/bin/ztk}}
+        samples    {{} {zig-out/bin/ztk --headless --allow exec,file,channels,event tools/samples.tcl -check}}
         api-index  {{} {sh tests/api-index.sh}}
         api-parity {{} {zig build bindings && zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl check}}
         debug      {{} {sh tests/debug-examples.sh}}

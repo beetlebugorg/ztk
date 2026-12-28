@@ -7,6 +7,13 @@
 # gives the same bytes at each run.
 #
 #   ztk --headless --allow exec,file,channels,event tools/samples.tcl OUT ?-repeat? ?-only NAME,NAME?
+#   ztk --headless --allow exec,file,channels,event tools/samples.tcl -check
+#
+# With -check it draws no picture: it only checks that each widget of the
+# reference has its sample script, also a widget that came after the last
+# release. The lander runs it (tools/land.tcl), so a new widget with no
+# sample fails on the day it comes, and not in the build of the site
+# after its release.
 #
 # The looks:
 #
@@ -56,26 +63,34 @@ set schemes {light dark}
 
 proc usage {} {
     puts stderr "usage: ztk --headless --allow exec,file,channels,event tools/samples.tcl OUT ?-repeat? ?-only NAME,NAME?"
+    puts stderr "       ztk --headless --allow exec,file,channels,event tools/samples.tcl -check"
     exit 2
 }
 
 set out ""
 set repeat 0
+set check 0
 set only {}
 for {set i 0} {$i < [llength $argv]} {incr i} {
     set a [lindex $argv $i]
     switch -- $a {
         -repeat { set repeat 1 }
+        -check { set check 1 }
         -only { set only [split [lindex $argv [incr i]] ,] }
         default { if {$out ne "" || [string match -* $a]} usage; set out $a }
     }
 }
-if {$out eq ""} usage
+if {$check ? $out ne "" || $repeat || [llength $only] : $out eq ""} usage
 
 set ztk [info nameofexecutable]
 set root [file dirname [file dirname [file normalize [info script]]]]
-set tmp [file join [file dirname [file normalize $out]] samples-tmp-[pid]]
-file mkdir $out $tmp
+if {$check} {
+    set tmp [file join [pwd] .samples-tmp-[pid]]
+    file mkdir $tmp
+} else {
+    set tmp [file join [file dirname [file normalize $out]] samples-tmp-[pid]]
+    file mkdir $out $tmp
+}
 
 # The samples: name, size, dialog, and body.
 set samples {}
@@ -234,7 +249,7 @@ proc runAll {dir} {
     vwait ::finished
 }
 
-runAll $out
+if {!$check} { runAll $out }
 
 # The checks.
 set fh [open |[list $ztk --headless --allow interp,exec [file join $root tools refdoc.tcl] looks [file join $tmp looks.txt]] r]
@@ -252,6 +267,12 @@ if {![llength $only]} {
     foreach w $widgets {
         if {$w ni $names && $w ni $skipped} { lappend missing "docs/samples/$w.tcl" }
     }
+}
+if {$check} {
+    file delete -force $tmp
+    foreach m $missing { puts stderr "samples: missing $m" }
+    puts "samples: [llength $widgets] widgets, [llength $missing] with no sample"
+    exit [expr {[llength $missing] ? 1 : 0}]
 }
 set bytes {}
 set count 0
