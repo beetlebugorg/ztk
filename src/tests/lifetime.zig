@@ -373,6 +373,60 @@ test "gc: a long loop at the top of a script file stays under a cap" {
     try t.expect(h.it.memUsed() < 16 << 20);
 }
 
+test "gc: a script that an event calls gives its memory back" {
+    const ways = [_][]const u8{ "tail", "head", "mark", "motion", "key", "click", "button", "wheel", "parts", "focus", "configure" };
+    for (ways) |way| {
+        const is = struct {
+            fn f(a: []const u8, b: []const u8) bool {
+                return std.mem.eql(u8, a, b);
+            }
+        }.f;
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        _ = try h.eval(
+            \\proc W args { set s [string repeat x 200000]; incr ::n }
+            \\frame .a -takefocus 1 -width 50 -height 50; frame .b -takefocus 1 -width 50 -height 50
+            \\button .c -text c -command W; pack .a .b .c; focus -force .; update; set n 0
+        );
+        _ = try h.eval(if (is(way, "motion")) "bind . <Motion> W" else if (is(way, "key")) "bind . <Key> W" else if (is(way, "click")) "bind .a <Button-1> W" else if (is(way, "wheel")) "bind . <MouseWheel> W" else if (is(way, "parts")) "bind . <MouseWheel> +W; bind . <MouseWheel> {+W %D}" else if (is(way, "focus")) "bind .a <FocusIn> W; bind .b <FocusIn> W" else if (is(way, "configure")) "bind .a <Configure> W" else "bind . <<B>> W");
+        const c = h.app.find(if (is(way, "button")) ".c" else ".a").?;
+        const x: f32 = @floatFromInt(c.geom.x + 5);
+        const y: f32 = @floatFromInt(c.geom.y + 5);
+        // 300 texts of 200 kB are 60 MB. The events run from the loop: an
+        // `update` in a script has a scan range around it.
+        for (0..300) |i| {
+            if (i % 2 == 0 and is(way, "motion")) h.head.pointerMove(h.win, x, y) else if (is(way, "motion")) h.head.pointerMove(h.win, x + 2, y);
+            if (is(way, "key")) try h.head.press(h.win, "a");
+            if (is(way, "click") or is(way, "button")) h.head.click(h.win, x, y);
+            if (is(way, "wheel") or is(way, "parts")) h.head.pointerScroll(h.win, 0, 1);
+            if (is(way, "focus")) _ = try h.eval(if (i % 2 == 0) "focus -force .a" else "focus -force .b");
+            if (is(way, "configure")) _ = try h.eval(if (i % 2 == 0) ".a configure -width 60" else ".a configure -width 50");
+            if (is(way, "tail")) _ = try h.eval("event generate . <<B>> -when tail");
+            if (is(way, "head")) _ = try h.eval("event generate . <<B>> -when head");
+            if (is(way, "mark")) _ = try h.eval("event generate . <<B>> -when mark");
+            for (0..3) |_| _ = try h.app.doOneEvent(false);
+        }
+        const n = try std.fmt.parseInt(u32, try h.eval("set n"), 10);
+        errdefer std.debug.print("{s}: {d} calls, {d} MB\n", .{ way, n, h.it.memUsed() >> 20 });
+        try t.expect(n >= 300);
+        try t.expect(h.it.memUsed() < 16 << 20);
+    }
+}
+
+// A cancel in a binding ends that event, and the next one runs.
+test "gc: a cancel in a binding does not hold for the next event" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set n 0; proc bgerror args {}; bind . <Key> { incr n; if {$n == 1} { interp cancel -unwind {}; after 0; set never 1 } }; focus -force .; update");
+    for (0..3) |_| {
+        try h.head.press(h.win, "a");
+        for (0..4) |_| _ = try h.app.doOneEvent(false);
+    }
+    try t.expectEqualStrings("3", try h.eval("set n"));
+}
+
 test "compact M-F: a top-level vwait compacts, and its memory stays flat" {
     var h: Harness = undefined;
     try h.init();
