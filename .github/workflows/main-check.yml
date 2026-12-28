@@ -110,7 +110,10 @@ jobs:
       - name: Build with ReleaseFast
         run: |
           ulimit -v 12000000
-          zig build -Doptimize=ReleaseFast -p .speed
+          # For each x86-64, as the program that people download. A build for
+          # the processor of the runner had another speed on each kind: with
+          # AVX-512 a gradient passed, without it the check was red (ztk#2616).
+          zig build -Doptimize=ReleaseFast -Dcpu=baseline -p .speed
       - name: Check the speed and the start
         run: |
           .speed/bin/ztk --headless --allow file,channels tools/speed-guard.tcl check tools/speed-floor.txt
