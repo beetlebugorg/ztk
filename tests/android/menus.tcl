@@ -28,8 +28,8 @@ after 500 {
     puts "ztk-test: button [winfo rootx .mb] [winfo rooty .mb] [winfo width .mb] [winfo height .mb]"
 }
 # The drawn bar is the top of ".", above its first child, with its first
-# entry at the left. The status bar covers its top (ztk#726), so the
-# point is in the part of the bar below the top inset.
+# entry at the left. It starts below the status bar, at the top inset
+# (ztk#726), so the point is in the bar below the top inset.
 proc bar {} {
     update
     set top [dict get [tk insets] top]
