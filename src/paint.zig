@@ -637,16 +637,158 @@ pub fn textSize(app: *App, text: []const u8, desc: font_mod.FontDesc) geom.Size 
 /// starts with its first word, and a break at the end of the text adds
 /// no empty line. The caller frees the result with `gpa`.
 pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_mod.FontDesc, limit: i32) ![]u8 {
+    const font = measureFont(app, desc) orelse return gpa.dupe(u8, text);
+    return wrapTextWith(gpa, text, LineWidths{ .app = app, .font = font }, limit);
+}
+
+/// The widths of `wrapText`: lines in one font, with tab stops.
+const LineWidths = struct {
+    app: *App,
+    font: *font_mod.Font,
+
+    pub fn advance(m: LineWidths, line: []const u8) i32 {
+        return lineAdvance(m.app, m.font, line);
+    }
+
+    pub fn slack(m: LineWidths) i32 {
+        return 2 * font_mod.Fonts.metrics(m.font).line_height;
+    }
+};
+
+/// The byte at `at` or the first byte of its character: a place to cut.
+fn charStart(text: []const u8, at: usize) usize {
+    var i = @min(at, text.len);
+    while (i > 0 and i < text.len and text[i] & 0xC0 == 0x80) i -= 1;
+    return i;
+}
+
+/// The length of a start of `text` that is no wider than `bar`, and long:
+/// the search for the end of a line begins there, and does not measure each
+/// shorter start. `bar` is the limit of the line less a slack of two line
+/// heights, as a shorter start can be wider by the join of two letters, and
+/// by no more. `hint` is the result for the line before, which is mostly
+/// near. `wide(ctx, START)` is the width.
+fn fittingStart(text: []const u8, bar: i32, hint: usize, ctx: anytype, comptime wide: fn (@TypeOf(ctx), []const u8) i32) usize {
+    if (bar <= 0 or text.len == 0) return 0;
+    var lo: usize = 0;
+    var hi = charStart(text, @max(hint -| hint / 8, 16));
+    var step: usize = 8;
+    while (hi > lo) {
+        const w = wide(ctx, text[0..hi]);
+        if (w > bar) break;
+        lo = hi;
+        if (hi == text.len) return lo;
+        // The next try: where the mean width of a byte so far puts the bar,
+        // less a little, and some bytes on at least.
+        // It is at most four times as long, as a start with many letters of
+        // no width puts the bar far too late.
+        const guess: u64 = if (w > 0) @as(u64, hi) * @as(u64, @intCast(bar - @divTrunc(bar, 32))) / @as(u64, @intCast(w)) else 0;
+        hi = charStart(text, @max(@min(guess, 4 *| hi), hi +| step));
+        step *|= 2;
+    }
+    if (hi <= lo) return lo;
+    while (hi - lo > 4) {
+        const mid = charStart(text, lo + (hi - lo) / 2);
+        if (mid <= lo) break;
+        if (wide(ctx, text[0..mid]) > bar) hi = mid else lo = mid;
+    }
+    return lo;
+}
+
+/// The search for the first start of `text` that is wider than `limit`, one
+/// character after the other, so each break is exact. No start up to `fits`
+/// is too wide, and `over` measures none of them.
+///
+/// Letters with no width, such as accents, joiners, and zero-width spaces,
+/// bring the line no nearer to its end. With thousands of them, a measure of
+/// each start took seconds. So after `max_tries` starts that fit, `over` looks
+/// for the end by halves, and goes on with single starts just before it.
+fn LineEnd(comptime Ctx: type, comptime wide: fn (Ctx, []const u8) i32) type {
+    return struct {
+        text: []const u8,
+        ctx: Ctx,
+        limit: i32,
+        fits: usize,
+        tries: u32 = 0,
+
+        const max_tries = 64;
+        /// The bytes before the end that `over` still measures one by one:
+        /// more than the letters of a join.
+        const near = 32;
+
+        fn tooWide(e: *const @This(), end: usize) bool {
+            return wide(e.ctx, e.text[0..end]) > e.limit;
+        }
+
+        /// True when the start of the text up to `next` is too wide.
+        fn over(e: *@This(), next: usize) bool {
+            if (next <= e.fits) return false;
+            if (e.tooWide(next)) return true;
+            e.tries += 1;
+            if (e.tries == max_tries) {
+                e.tries = 0;
+                e.fits = charStart(e.text, e.lastFit(next) -| near);
+            }
+            return false;
+        }
+
+        /// The length of a long start that fits, and at most four bytes
+        /// before one that does not. The start up to `from` fits.
+        fn lastFit(e: *const @This(), from: usize) usize {
+            var lo = from;
+            var hi = from;
+            while (true) {
+                hi = charStart(e.text, hi *| 2);
+                if (hi <= lo) return lo;
+                if (e.tooWide(hi)) break;
+                lo = hi;
+            }
+            while (hi - lo > 4) {
+                const mid = charStart(e.text, lo + (hi - lo) / 2);
+                if (mid <= lo) break;
+                if (e.tooWide(mid)) hi = mid else lo = mid;
+            }
+            return lo;
+        }
+    };
+}
+
+/// The slack of `fittingStart` for the widths `m`, or a bar of zero: then the
+/// search measures each start, as for a text of several fonts.
+fn barOf(m: anytype, limit: i32) i32 {
+    return if (@hasDecl(@TypeOf(m), "slack")) limit -| m.slack() else 0;
+}
+
+/// When a start of a text is wider than the limit, the whole text is wider
+/// too, so nobody has to measure it: more text makes a line no narrower.
+/// Only the join of two letters can take a pixel away, so a text that is not
+/// much longer than that start is measured. `rest` is the length of the text
+/// and `start` the length of the start that is too wide, in bytes. Without
+/// this, a wrap measured the rest of the text for each line, and a label with
+/// 100,000 letters held the window for 13 s.
+fn measuredRest(rest: usize, start: usize) bool {
+    return rest <= 2 * start + 64;
+}
+
+/// `wrapText` with the widths of `m.advance(LINE)` in logical pixels, where
+/// LINE is a slice of `text` and each of its spaces counts.
+fn wrapTextWith(gpa: std.mem.Allocator, text: []const u8, m: anytype, limit: i32) ![]u8 {
     var out: std.ArrayListUnmanaged(u8) = .empty;
     errdefer out.deinit(gpa);
-    const font = measureFont(app, desc) orelse return gpa.dupe(u8, text);
+    const Trimmed = struct {
+        fn wide(w: @TypeOf(m), start: []const u8) i32 {
+            return w.advance(std.mem.trimEnd(u8, start, " "));
+        }
+    };
+    const bar = barOf(m, limit);
+    var hint: usize = 0;
     var lines = textLines(text);
     var first_line = true;
     while (lines.next()) |line_in| {
         if (!first_line) try out.append(gpa, '\n');
         first_line = false;
         var line = line_in;
-        while (lineWidth(app, font, line) > limit) {
+        while (true) {
             // The longest start of the line that fits. A break goes at a
             // space (the spaces around it go away) or after a tab. A tab
             // can pass the limit: the line then ends after it.
@@ -656,6 +798,12 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
             // A place inside of a word where it can break: the end of the
             // first part, and where the next part starts.
             var soft: ?[2]usize = null;
+            // The length of the first start of the line that is too wide.
+            var over: ?usize = null;
+            // No start up to here is too wide, so the loop measures none.
+            const fits = fittingStart(line, bar, hint, m, Trimmed.wide);
+            hint = fits;
+            var end: LineEnd(@TypeOf(m), Trimmed.wide) = .{ .text = line, .ctx = m, .limit = limit, .fits = fits };
             var i: usize = 0;
             while (i < line.len) {
                 const n = std.unicode.utf8ByteSequenceLength(line[i]) catch 1;
@@ -663,8 +811,9 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
                 // A zero-width space has no width, so it is a break also
                 // when the part before it fills the line.
                 if (i > 0 and next < line.len and std.mem.eql(u8, line[i..next], "\u{200B}")) soft = .{ i, next };
-                if (lineWidth(app, font, line[0..next]) > limit) {
+                if (end.over(next)) {
                     if (line[i] == '\t') tab_end = next;
+                    over = next;
                     break;
                 }
                 // After a hyphen between two letters, as in a name of two parts.
@@ -674,6 +823,11 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
                 i = next;
                 cut = i;
             }
+            // The line breaks only when all of it is too wide. The last start
+            // of the loop above is the whole line, so a line with no start
+            // that is too wide fits.
+            const start = over orelse break;
+            if (measuredRest(line.len, start) and m.advance(std.mem.trimEnd(u8, line, " ")) <= limit) break;
             const tab_cut: ?usize = if (tab_end) |te| (if (te < line.len) te else null) else null;
             const sp_cut: ?usize = if (last_space) |sp| (if (sp > 0) sp else null) else null;
             if (tab_cut != null and (sp_cut == null or tab_cut.? > sp_cut.?)) {
@@ -704,7 +858,7 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
         }
         // The spaces at the end of the line stay when the whole line fits,
         // and else go away, as in wish.
-        if (lineAdvance(app, font, line) > limit) line = std.mem.trimEnd(u8, line, " ");
+        if (m.advance(line) > limit) line = std.mem.trimEnd(u8, line, " ");
         try out.appendSlice(gpa, line);
     }
     return out.toOwnedSlice(gpa);
@@ -1330,11 +1484,180 @@ const FontWidths = struct {
     pub fn width(m: FontWidths, line: []const u8) i32 {
         return shape.measure(m.fonts, m.font, line);
     }
+
+    pub fn slack(m: FontWidths) i32 {
+        return 2 * font_mod.Fonts.metrics(m.font).line_height;
+    }
 };
 
 /// `wrapLines` with the widths of `m.width(LINE)` in logical pixels, where
 /// LINE is a slice of `text`: a text of several fonts has its own.
 pub fn wrapWith(a: std.mem.Allocator, text: []const u8, m: anytype, max_w: i32) ![]const []const u8 {
+    var out: std.ArrayListUnmanaged([]const u8) = .empty;
+    const Whole = struct {
+        fn wide(w: @TypeOf(m), start: []const u8) i32 {
+            return w.width(start);
+        }
+    };
+    const bar = barOf(m, max_w);
+    var hint: usize = 0;
+    var paras = textLines(text);
+    while (paras.next()) |para| {
+        // Each line is the longest run of whole words that fits.
+        var line_start: usize = 0;
+        var line_end: usize = 0;
+        var pos: usize = 0;
+        // The spaces at the start of a paragraph stay, as in Tk
+        // (Tk_ComputeTextLayout of generic/tkFont.c); a wrapped line
+        // starts at its first word.
+        var first = true;
+        // No start of the line from `fit_from` that ends at or before
+        // `fit_end` is too wide, so nobody measures it.
+        var fit_from: usize = std.math.maxInt(usize);
+        var fit_end: usize = 0;
+        while (pos < para.len) {
+            while (pos < para.len and para[pos] == ' ') pos += 1;
+            if (pos >= para.len) break;
+            const ws = pos;
+            while (pos < para.len and para[pos] != ' ') pos += 1;
+            const we = pos;
+            if (line_end > line_start) {
+                if (fit_from != line_start) {
+                    hint = fittingStart(para[line_start..], bar, hint, m, Whole.wide);
+                    fit_from = line_start;
+                    fit_end = line_start + hint;
+                }
+                if (we > fit_end and m.width(para[line_start..we]) > max_w) {
+                    try out.append(a, para[line_start..line_end]);
+                    line_start = ws;
+                    first = false;
+                }
+            } else if (!first) line_start = ws;
+            line_end = we;
+            // A word wider than the line breaks between characters: each
+            // line takes the most characters that fit, and one at least.
+            while (line_end > line_start) {
+                if (fit_from != line_start) {
+                    hint = fittingStart(para[line_start..], bar, hint, m, Whole.wide);
+                    fit_from = line_start;
+                    fit_end = line_start + hint;
+                }
+                if (line_end <= fit_end) break;
+                // A line that is not much longer than the start that fits is
+                // measured, and mostly fits. A longer one is too wide when
+                // one of its starts is, see `measuredRest`.
+                const short = !@hasDecl(@TypeOf(m), "slack") or measuredRest(line_end - line_start, fit_end - line_start);
+                if (short and m.width(para[line_start..line_end]) <= max_w) break;
+                var cut = line_start + (std.unicode.utf8ByteSequenceLength(para[line_start]) catch 1);
+                var k = cut;
+                var end: LineEnd(@TypeOf(m), Whole.wide) = .{ .text = para[line_start..line_end], .ctx = m, .limit = max_w, .fits = fit_end - line_start };
+                while (k < line_end) {
+                    const next = k + (std.unicode.utf8ByteSequenceLength(para[k]) catch 1);
+                    if (next > line_end or end.over(next - line_start)) break;
+                    k = next;
+                    cut = k;
+                }
+                // All of the line fits: its last start is the whole line.
+                if (cut >= line_end) {
+                    fit_end = line_end;
+                    break;
+                }
+                if (!short and measuredRest(line_end - line_start, cut - line_start) and m.width(para[line_start..line_end]) <= max_w) break;
+                try out.append(a, para[line_start..cut]);
+                line_start = cut;
+                first = false;
+            }
+        }
+        try out.append(a, para[line_start..line_end]);
+    }
+    return out.items;
+}
+
+/// The size of wrapped lines.
+pub fn linesSize(app: *App, lines: []const []const u8, desc: font_mod.FontDesc) geom.Size {
+    const font = measureFont(app, desc) orelse return .{};
+    var w: i32 = 0;
+    for (lines) |l| w = @max(w, shape.measure(&app.fonts, font, l));
+    return .{ .w = w, .h = num.px(@as(i64, @intCast(lines.len)) * font_mod.Fonts.metrics(font).line_height) };
+}
+
+/// `wrapTextWith` as it was before ztk measured only as much as a line
+/// needs: the definition of the breaks, for the test below.
+fn slowWrapText(gpa: std.mem.Allocator, text: []const u8, m: anytype, limit: i32) ![]u8 {
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    errdefer out.deinit(gpa);
+    var lines = textLines(text);
+    var first_line = true;
+    while (lines.next()) |line_in| {
+        if (!first_line) try out.append(gpa, '\n');
+        first_line = false;
+        var line = line_in;
+        while (m.advance(std.mem.trimEnd(u8, line, " ")) > limit) {
+            // The longest start of the line that fits. A break goes at a
+            // space (the spaces around it go away) or after a tab. A tab
+            // can pass the limit: the line then ends after it.
+            var cut: usize = 0;
+            var last_space: ?usize = null;
+            var tab_end: ?usize = null;
+            // A place inside of a word where it can break: the end of the
+            // first part, and where the next part starts.
+            var soft: ?[2]usize = null;
+            var i: usize = 0;
+            while (i < line.len) {
+                const n = std.unicode.utf8ByteSequenceLength(line[i]) catch 1;
+                const next = @min(i + n, line.len);
+                // A zero-width space has no width, so it is a break also
+                // when the part before it fills the line.
+                if (i > 0 and next < line.len and std.mem.eql(u8, line[i..next], "\u{200B}")) soft = .{ i, next };
+                if (m.advance(std.mem.trimEnd(u8, line[0..next], " ")) > limit) {
+                    if (line[i] == '\t') tab_end = next;
+                    break;
+                }
+                // After a hyphen between two letters, as in a name of two parts.
+                if (line[i] == '-' and i > 0 and next < line.len and wordByte(line[i - 1]) and wordByte(line[next])) soft = .{ next, next };
+                if (line[i] == ' ') last_space = i;
+                if (line[i] == '\t') tab_end = next;
+                i = next;
+                cut = i;
+            }
+            const tab_cut: ?usize = if (tab_end) |te| (if (te < line.len) te else null) else null;
+            const sp_cut: ?usize = if (last_space) |sp| (if (sp > 0) sp else null) else null;
+            if (tab_cut != null and (sp_cut == null or tab_cut.? > sp_cut.?)) {
+                try out.appendSlice(gpa, line[0..tab_cut.?]);
+                try out.append(gpa, '\n');
+                line = line[tab_cut.?..];
+                continue;
+            }
+            if (sp_cut) |sp| {
+                try out.appendSlice(gpa, std.mem.trimEnd(u8, line[0..sp], " "));
+                line = std.mem.trimStart(u8, line[sp + 1 ..], " ");
+                if (line.len == 0) break;
+                try out.append(gpa, '\n');
+                continue;
+            }
+            if (tab_end != null and tab_cut == null) break;
+            if (soft) |s| {
+                try out.appendSlice(gpa, line[0..s[0]]);
+                try out.append(gpa, '\n');
+                line = line[s[1]..];
+                continue;
+            }
+            if (cut == 0) cut = @min(line.len, std.unicode.utf8ByteSequenceLength(line[0]) catch 1);
+            try out.appendSlice(gpa, line[0..cut]);
+            line = line[cut..];
+            if (line.len == 0) break;
+            try out.append(gpa, '\n');
+        }
+        // The spaces at the end of the line stay when the whole line fits,
+        // and else go away, as in wish.
+        if (m.advance(line) > limit) line = std.mem.trimEnd(u8, line, " ");
+        try out.appendSlice(gpa, line);
+    }
+    return out.toOwnedSlice(gpa);
+}
+
+/// `wrapWith` as it was before, for the same test.
+fn slowWrapWith(a: std.mem.Allocator, text: []const u8, m: anytype, max_w: i32) ![]const []const u8 {
     var out: std.ArrayListUnmanaged([]const u8) = .empty;
     var paras = textLines(text);
     while (paras.next()) |para| {
@@ -1380,12 +1703,162 @@ pub fn wrapWith(a: std.mem.Allocator, text: []const u8, m: anytype, max_w: i32) 
     return out.items;
 }
 
-/// The size of wrapped lines.
-pub fn linesSize(app: *App, lines: []const []const u8, desc: font_mod.FontDesc) geom.Size {
-    const font = measureFont(app, desc) orelse return .{};
-    var w: i32 = 0;
-    for (lines) |l| w = @max(w, shape.measure(&app.fonts, font, l));
-    return .{ .w = w, .h = num.px(@as(i64, @intCast(lines.len)) * font_mod.Fonts.metrics(font).line_height) };
+/// Widths for the tests of the wraps: a width for each byte, tab stops, and
+/// two pairs of letters that are narrower together, as a font has them.
+const TestWidths = struct {
+    /// The bytes that the wrap asked to measure.
+    measured: *usize,
+
+    fn of(c: u8) i32 {
+        return switch (c) {
+            ' ' => 4,
+            'i' => 3,
+            'm' => 11,
+            '-' => 5,
+            0x80...0xBF => 0, // a later byte of a character
+            0xE2 => 0, // the zero-width space, the only character of three bytes here
+            0xCC => 0, // an accent on the letter before
+            else => 8,
+        };
+    }
+
+    fn plain(seg: []const u8) i32 {
+        var x: i32 = 0;
+        for (seg, 0..) |c, i| {
+            x += of(c);
+            if (i > 0 and seg[i - 1] == 'A' and c == 'V') x -= 2;
+            if (i > 0 and seg[i - 1] == 'f' and c == 'i') x -= 5; // narrower than the "f" alone
+        }
+        return x;
+    }
+
+    pub fn advance(m: TestWidths, line: []const u8) i32 {
+        m.measured.* += line.len;
+        var x: i32 = 0;
+        var parts = std.mem.splitScalar(u8, line, '\t');
+        var first = true;
+        while (parts.next()) |seg| {
+            if (!first) x = @divTrunc(x + 56, 56) * 56;
+            first = false;
+            x += plain(seg);
+        }
+        return x;
+    }
+
+    pub fn width(m: TestWidths, line: []const u8) i32 {
+        m.measured.* += line.len;
+        return plain(line);
+    }
+
+    /// More than a pair of letters can take away.
+    pub fn slack(_: TestWidths) i32 {
+        return 8;
+    }
+};
+
+test "paint: a wrap that measures only what a line needs breaks as the wrap that measures all" {
+    const gpa = std.testing.allocator;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    var measured: usize = 0;
+    const m: TestWidths = .{ .measured = &measured };
+    const parts = [_][]const u8{ "m", "m", "i", "i", " ", " ", "A", "V", "f", "-", "\t", "\n", "\r", "\u{200B}", "\u{E9}", "  " };
+    var prng = std.Random.DefaultPrng.init(0x77726170);
+    const r = prng.random();
+    var buf: std.ArrayListUnmanaged(u8) = .empty;
+    defer buf.deinit(gpa);
+    for (0..4000) |_| {
+        buf.clearRetainingCapacity();
+        const n = r.uintLessThan(usize, 160);
+        // Some texts have long words, and some have many spaces.
+        const letters = r.uintLessThan(usize, 4);
+        for (0..n) |_| try buf.appendSlice(gpa, parts[if (letters == 0) r.uintLessThan(usize, 4) else r.uintLessThan(usize, parts.len)]);
+        const limit: i32 = switch (r.uintLessThan(u8, 8)) {
+            0 => 1,
+            1 => 11,
+            else => 12 + @as(i32, r.uintLessThan(u8, 200)),
+        };
+        errdefer std.debug.print("limit {d}, text '{f}'\n", .{ limit, std.zig.fmtString(buf.items) });
+        const want = try slowWrapText(gpa, buf.items, m, limit);
+        defer gpa.free(want);
+        const got = try wrapTextWith(gpa, buf.items, m, limit);
+        defer gpa.free(got);
+        try std.testing.expectEqualStrings(want, got);
+        const want_lines = try slowWrapWith(arena.allocator(), buf.items, m, limit);
+        const got_lines = try wrapWith(arena.allocator(), buf.items, m, limit);
+        try std.testing.expectEqual(want_lines.len, got_lines.len);
+        for (want_lines, got_lines) |w, g| {
+            try std.testing.expectEqualStrings(w, g);
+            try std.testing.expectEqual(w.ptr, g.ptr);
+        }
+        _ = arena.reset(.retain_capacity);
+    }
+}
+
+test "paint: the work of a wrap grows with the length of the text, not with its square" {
+    const gpa = std.testing.allocator;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    var measured: usize = 0;
+    const m: TestWidths = .{ .measured = &measured };
+    // 100,000 letters in words of five, and in one word. A line of 200 pixels
+    // has 18 letters. The wrap that measured the rest of the text for each
+    // line asked for more than 200 million bytes for a label of each text and
+    // for a message of the one word.
+    const words = try arena.allocator().alloc(u8, 120_000);
+    for (words, 0..) |*c, i| c.* = if (i % 6 == 5) ' ' else 'm';
+    const word = try arena.allocator().alloc(u8, 100_000);
+    @memset(word, 'm');
+    // A short line and a long one: the work for a line must not grow with
+    // the square of its length either.
+    for ([_]i32{ 1, 8, 30, 200, 20_000 }) |limit| for ([_][]const u8{ words, word }) |text| {
+        errdefer std.debug.print("limit {d}, {d} bytes measured for {d}\n", .{ limit, measured, text.len });
+        measured = 0;
+        const out = try wrapTextWith(gpa, text, m, limit);
+        gpa.free(out);
+        try std.testing.expect(measured < 64 * text.len);
+        measured = 0;
+        _ = try wrapWith(arena.allocator(), text, m, limit);
+        try std.testing.expect(measured < 64 * text.len);
+    };
+}
+
+test "paint: thousands of letters with no width do not hold a wrap, and it breaks at the same places" {
+    const gpa = std.testing.allocator;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var measured: usize = 0;
+    const m: TestWidths = .{ .measured = &measured };
+    // Thin letters up to just under the limit, then the letters with no
+    // width, then wide ones: one time, and again and again.
+    const none = [_][]const u8{ "\u{200B}", "\u{301}" };
+    for ([_]i32{ 8, 30, 200, 2000 }) |limit| for (none) |z| for ([_]usize{ 70, 1000, 20_000 }) |run| {
+        var text: std.ArrayListUnmanaged(u8) = .empty;
+        while (text.items.len < 2 * run) {
+            try text.appendNTimes(a, 'i', @intCast(@divTrunc(limit, 3) -| 1));
+            for (0..run) |_| try text.appendSlice(a, z);
+            try text.appendSlice(a, "mfimAVm");
+        }
+        errdefer std.debug.print("limit {d}, {d} letters with no width, {d} bytes measured for {d}\n", .{ limit, run, measured, text.items.len });
+        measured = 0;
+        const got = try wrapTextWith(gpa, text.items, m, limit);
+        defer gpa.free(got);
+        try std.testing.expect(measured < 300 * text.items.len);
+        measured = 0;
+        const got_lines = try wrapWith(a, text.items, m, limit);
+        try std.testing.expect(measured < 300 * text.items.len);
+        // The old wraps are too slow for the long texts.
+        if (run <= 1000) {
+            const want = try slowWrapText(gpa, text.items, m, limit);
+            defer gpa.free(want);
+            try std.testing.expectEqualStrings(want, got);
+            const want_lines = try slowWrapWith(a, text.items, m, limit);
+            try std.testing.expectEqual(want_lines.len, got_lines.len);
+            for (want_lines, got_lines) |w, g| try std.testing.expectEqualStrings(w, g);
+        }
+        _ = arena.reset(.retain_capacity);
+    };
 }
 
 test "paint: centerRest is the half pixel that the middle of a space drops" {
