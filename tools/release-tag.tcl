@@ -33,6 +33,15 @@ set version [string trimleft [lindex $argv 0] v]
 set tags [list v$version bindings/go/v$version]
 cd [file dirname [file dirname [file normalize [info script]]]]
 
+# A tag cannot be taken back, so a slip of a key must not make one.
+set f [open build.zig.zon]
+regexp -line {^ *\.version = "([^"]+)"} [read $f] -> code
+close $f
+if {$version ne $code} {
+    puts stderr "release-tag: build.zig.zon has the version $code, and not $version"
+    exit 1
+}
+
 if {[out git status --porcelain --untracked-files=no] ne ""} {
     puts stderr "release-tag: the tree has changes: commit or stash them first"
     exit 1
