@@ -87,12 +87,19 @@ fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
     times.copy += now() - t1;
 }
 
+/// Waits a moment, and takes the reports of the glass meanwhile: a report has the
+/// time at which it is taken, and the speed of the finger comes from that.
+fn waitForChip() void {
+    pi5.usb.poll();
+    asm volatile ("wfe");
+}
+
 /// Copies the changed parts to the screen, with its 16 or 32 bits a pixel.
 fn show(ctx: *anyopaque) void {
     if (full) |p| {
         // The picture to fill is free when the screen shows the other one.
         const t0 = now();
-        while (!p.shows(next_picture ^ 1) and now() - t0 < 50_000) asm volatile ("wfe");
+        while (!p.shows(next_picture ^ 1) and now() - t0 < 50_000) waitForChip();
         times.wait += now() - t0;
         const len = @as(usize, p.width) * p.height * 4;
         _ = Headless.copyTo(ctx, @as([*]u8, @ptrFromInt(p.base[next_picture]))[0..len], p.width, p.height, &seen[next_picture]);
@@ -135,6 +142,10 @@ var touch_reports: u32 = 0;
 var touch_first: i64 = 0;
 var touch_worst: i64 = 0;
 
+fn note(comptime fmt: []const u8, args: anytype) void {
+    var b: [120]u8 = undefined;
+    pi5.board.note(std.fmt.bufPrint(&b, fmt, args) catch return);
+}
 fn pollInput() void {
     pi5.usb.poll();
     // A move that a newer one follows has no work.
@@ -146,6 +157,8 @@ fn pollInput() void {
         const at: i64 = @intCast(r.us);
         const x = @min(std.mem.readInt(u16, b[2..4], .little), 4095);
         const y = @min(std.mem.readInt(u16, b[4..6], .little), 4095);
+        // One line for each report: ms, tip, place. `log.py` gives them back.
+        if (build_options.pi5_touch_log) note("r {d} {d} {d} {d}\n", .{ @divTrunc(at, 100), b[0], x, y });
         for (touches.sample(.{ .t = at, .tip = b[0] & 1 != 0, .x = @floatFromInt(x), .y = @floatFromInt(y) })) |o| {
             if (last) |l| if (o.phase != .moved) giveTouch(l);
             if (o.phase == .moved) last = o else {
@@ -160,6 +173,7 @@ fn pollInput() void {
 }
 fn giveTouch(o: touch.Filter.Out) void {
     if (head.windows.items.len == 0) return;
+    if (build_options.pi5_touch_log) note("t {d} {s} {d:.0} {d:.0} now {d}\n", .{ @divTrunc(o.t, 100), @tagName(o.phase), o.x, o.y, @divTrunc(now(), 100) });
     if (touch_first == 0 and o.phase != .ended) touch_first = o.t;
     const w = head.windows.items[0].win;
     const sw: f32 = @floatFromInt(screen.width);
@@ -195,7 +209,10 @@ fn step() void {
     head.now_us = t0;
     pollInput();
     _ = app.doOneEvent(false) catch {};
-    app.flush() catch {};
+    // One frame, and not `flush`: that draws up to 8 frames of an animation, and
+    // each of them waits for the screen, so a finger had no answer for 122 ms.
+    _ = app.frameAll();
+    @import("textinput.zig").sync(app);
     const t = now() - t0;
     times.step += t;
     times.worst = @max(times.worst, t);
@@ -291,8 +308,7 @@ fn run() !void {
     while (true) {
         const free = now() + 50_000;
         while (!pictureFree() and now() < free) {
-            pi5.usb.poll();
-            asm volatile ("wfe");
+            waitForChip();
         }
         step();
         if (now() > next) {

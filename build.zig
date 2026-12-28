@@ -1342,6 +1342,7 @@ pub fn build(b: *std.Build) void {
         // scale is their ratio (0: the scale is 1).
         pi_opts.addOption(u32, "pi_view_width", b.option(u32, "pi-view-width", "The width of the window of zig build pi in its own pixels (0: the framebuffer width)") orelse 0);
         pi_opts.addOption([]const u8, "pi_label", b.option([]const u8, "pi-label", "The name of the build that the chrome of TclOS shows, such as a test version") orelse "");
+        pi_opts.addOption(bool, "pi5_touch_log", b.option(bool, "pi5-touch-log", "The image of zig build pi5 keeps each report of the touch panel in its log in memory") orelse false);
         pi_opts.addOption(i64, "pi5_seconds", b.option(i64, "pi5-seconds", "The seconds until the image of zig build pi5 ends and the board starts again (default 120)") orelse 120);
         pi_opts.addOption(bool, "pi5_gpu", b.option(bool, "pi5-gpu", "Draw the image of zig build pi5 with the GPU (default)") orelse true);
         // An app that is a product shows no strip of the OS, and has each row.

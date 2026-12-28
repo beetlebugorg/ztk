@@ -14,12 +14,17 @@ pub const Sample = struct { t: i64, tip: bool, x: f32, y: f32 };
 ///   that comes back within `hold` goes on. A drag can lose the finger for
 ///   longer (measured: 60 to 111 ms), so it waits for `hold_drag`. The lift
 ///   keeps its own time, for the speed of a throw.
+/// - A finger that lands during a move can touch for some ms, lose the glass, and
+///   touch again (measured: 6 ms, then 56 ms of nothing). A touch shorter than
+///   `brief` waits for `hold_brief`, so that it is one drag and no tap before it.
 /// - After a lift the panel can say "down" once more for a moment, near the
 ///   same place (measured: 15 to 60 ms). A touch that begins there must
 ///   last `short`, or move, before it counts. No finger taps so quickly.
 pub const Filter = struct {
     const hold: i64 = 40_000;
     const hold_drag: i64 = 120_000;
+    const brief: i64 = 10_000;
+    const hold_brief: i64 = 80_000;
     const drag: f32 = 120;
     const after: i64 = 150_000;
     const short: i64 = 35_000;
@@ -60,7 +65,7 @@ pub const Filter = struct {
         f.pass(t);
     }
     fn pass(f: *Filter, t: i64) void {
-        if (f.state == .lifting and t - f.lift >= @as(i64, if (f.long) hold_drag else hold)) {
+        if (f.state == .lifting and t - f.lift >= @as(i64, if (f.long) hold_drag else if (f.lift - f.t0 < brief) hold_brief else hold)) {
             f.state = .up;
             f.say(.ended, f.x, f.y);
         } else if (f.state == .maybe and t - f.t0 >= short) f.count();
@@ -137,6 +142,9 @@ test "a touch is a touch, and the panel makes no tap of its own" {
     try T.run(&.{ .{ 0, 1, 500 }, .{ 20, 1, 700 }, .{ 30, 0, 700 }, .{ 50, 1, 900 }, .{ 70, 0, 900 } }, "bmme");
     // A drag that loses the finger for 110 ms, and a tap that does not wait so.
     try T.run(&.{ .{ 0, 1, 500 }, .{ 20, 1, 700 }, .{ 30, 0, 700 }, .{ 140, 1, 1300 }, .{ 170, 0, 1300 } }, "bmme");
+    // A finger that lands during a move, and an own touch 100 ms after a brief one.
+    try T.run(&.{ .{ 0, 1, 2540 }, .{ 6, 0, 2540 }, .{ 62, 1, 2190 }, .{ 80, 1, 1900 }, .{ 200, 0, 1900 } }, "bmme");
+    try T.run(&.{ .{ 0, 1, 500 }, .{ 6, 0, 500 }, .{ 106, 1, 2000 }, .{ 160, 0, 2000 } }, "bebe");
     // The false tap after a lift, near it: 60 ms later, for 27 ms.
     try T.run(&.{ .{ 0, 1, 500 }, .{ 20, 1, 700 }, .{ 100, 0, 700 }, .{ 230, 1, 800 }, .{ 257, 0, 800 } }, "bme");
     // Two real taps, quick, at one place.
