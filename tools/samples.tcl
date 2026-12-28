@@ -268,6 +268,13 @@ if {![llength $only]} {
         if {$w ni $names && $w ni $skipped} { lappend missing "docs/samples/$w.tcl" }
     }
 }
+# With no widget, each check passes and tests no sample: a broken
+# tools/refdoc.tcl fails here.
+if {![llength $widgets]} {
+    file delete -force $tmp
+    puts stderr "samples: tools/refdoc.tcl looks gave no widget"
+    exit 1
+}
 if {$check} {
     file delete -force $tmp
     foreach m $missing { puts stderr "samples: missing $m" }
