@@ -399,6 +399,7 @@ test {
     _ = @import("tests/spell.zig");
     _ = @import("tests/materials.zig");
     _ = @import("tests/inset_shadow.zig");
+    _ = @import("tests/fluent_login.zig");
     _ = @import("tests/corner_flare.zig");
     _ = @import("tests/badge.zig");
     _ = @import("tests/tray.zig");
