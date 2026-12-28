@@ -453,36 +453,98 @@ fn arcPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(P), from: P, a
 
 /// The segments of each subpath in the other direction. The curves stay
 /// curves: a cubic swaps its control points, and an arc flips its sweep.
+/// A close can stand anywhere. What follows it with no move begins at the
+/// start of the closed subpath, and gets a move of its own here.
 pub fn reverse(gpa: std.mem.Allocator, segs: []const Seg) ![]Seg {
     var out: std.ArrayListUnmanaged(Seg) = .empty;
     errdefer out.deinit(gpa);
+    var start: P = .{ 0, 0 };
     var i: usize = 0;
     while (i < segs.len) {
-        // One subpath: a move, its segments, and a close.
-        var j = i + 1;
-        while (j < segs.len and segs[j] != .move) j += 1;
-        const sub = segs[i..j];
-        const closed = sub[sub.len - 1] == .close;
-        const body = if (closed) sub[0 .. sub.len - 1] else sub;
-        // The start point of each segment.
-        const last = body[body.len - 1].end().?;
-        try out.append(gpa, .{ .move = last });
+        const moved = segs[i] == .move;
+        if (moved) {
+            start = segs[i].move;
+            i += 1;
+        }
+        // The body: the segments up to the next move or close.
+        var j = i;
+        while (j < segs.len and segs[j] != .move and segs[j] != .close) j += 1;
+        const body = segs[i..j];
+        const closed = j < segs.len and segs[j] == .close;
+        i = if (closed) j + 1 else j;
+        // A close after a close draws nothing.
+        if (body.len == 0 and !moved) continue;
+        try out.append(gpa, .{ .move = if (body.len > 0) body[body.len - 1].end() orelse start else start });
         var k = body.len;
-        while (k > 1) {
+        while (k > 0) {
             k -= 1;
-            const prev = body[k - 1].end().?;
+            // The start point of the segment.
+            const prev = if (k > 0) body[k - 1].end() orelse start else start;
             try out.append(gpa, switch (body[k]) {
                 .line => .{ .line = prev },
                 .cubic => |c| .{ .cubic = .{ c[1], c[0], prev } },
                 .quad => |q| .{ .quad = .{ q[0], prev } },
                 .arc => |a| .{ .arc = .{ .rx = a.rx, .ry = a.ry, .rot = a.rot, .large = a.large, .sweep = !a.sweep, .to = prev } },
-                else => .{ .line = prev },
+                .move, .close => unreachable,
             });
         }
         if (closed) try out.append(gpa, .close);
-        i = j;
     }
     return out.toOwnedSlice(gpa);
+}
+
+test "pathdata: a reverse of a path with a close at any place" {
+    const gpa = std.testing.allocator;
+    const cases = [_][2][]const u8{
+        .{ "M 1 2 L 3 4 L 5 6 Z", "M 5 6 L 3 4 L 1 2 Z" },
+        .{ "M 1 2 Z", "M 1 2 Z" },
+        .{ "M 1 2 Z Z", "M 1 2 Z" },
+        .{ "M 1 2 Z L 3 4", "M 1 2 Z M 3 4 L 1 2" },
+        .{ "M 1 2 L 3 4 Z Z Z L 5 6 L 7 8 Z M 9 9", "M 3 4 L 1 2 Z M 7 8 L 5 6 L 1 2 Z M 9 9" },
+        .{ "M 1 2 M 3 4 L 5 6", "M 1 2 M 5 6 L 3 4" },
+    };
+    for (cases) |c| {
+        const segs = try parse(gpa, c[0]);
+        defer gpa.free(segs);
+        const want = try parse(gpa, c[1]);
+        defer gpa.free(want);
+        const got = try reverse(gpa, segs);
+        defer gpa.free(got);
+        try std.testing.expectEqualDeep(want, got);
+    }
+}
+
+test "pathdata: random paths keep each segment in a reverse, and a third one is as the first" {
+    const gpa = std.testing.allocator;
+    var prng = std.Random.DefaultPrng.init(2901);
+    const r = prng.random();
+    for (0..3000) |_| {
+        var segs: [12]Seg = undefined;
+        const n = 1 + r.uintLessThan(usize, segs.len);
+        for (segs[0..n], 0..) |*s, i| {
+            const p: P = .{ @floatFromInt(i), @floatFromInt(r.uintLessThan(u8, 9)) };
+            s.* = switch (if (i == 0) 0 else r.uintLessThan(u8, 8)) {
+                0 => .{ .move = p },
+                1, 2, 3 => .close,
+                4 => .{ .cubic = .{ .{ 1, p[1] }, .{ p[0], 2 }, p } },
+                5 => .{ .quad = .{ .{ 1, p[1] }, p } },
+                6 => .{ .arc = .{ .rx = 3, .ry = 2, .rot = 10, .large = false, .sweep = r.boolean(), .to = p } },
+                else => .{ .line = p },
+            };
+        }
+        const one = try reverse(gpa, segs[0..n]);
+        defer gpa.free(one);
+        const two = try reverse(gpa, one);
+        defer gpa.free(two);
+        const three = try reverse(gpa, two);
+        defer gpa.free(three);
+        try std.testing.expectEqualDeep(one, three);
+        var a: usize = 0;
+        var b: usize = 0;
+        for (segs[0..n]) |s| a += @intFromBool(s != .move and s != .close);
+        for (one) |s| b += @intFromBool(s != .move and s != .close);
+        try std.testing.expectEqual(a, b);
+    }
 }
 
 /// The length of a list of points, with the closing side when `closed`.
