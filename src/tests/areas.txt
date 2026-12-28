@@ -34,7 +34,7 @@ style       src/tests/style.zig src/tests/css.zig src/tests/appearance.zig
 style       src/tests/density.zig src/tests/materials.zig
 style       src/tests/inset_shadow.zig src/tests/corner_flare.zig
 style       src/tests/aqua_look.zig src/tests/aqua_pixels.zig
-style       src/tests/fluent_look.zig src/tests/dwrite_look.zig
+style       src/tests/fluent_login.zig src/tests/fluent_look.zig src/tests/dwrite_look.zig
 
 anim        src/anim.zig src/animate.zig src/lamplight.zig src/lift.zig
 anim        src/tests/anim.zig src/tests/anim2.zig
