@@ -2500,6 +2500,36 @@ test "canvas: a photo that the full image page cannot hold draws the same pixels
     }
 }
 
+test "canvas: two photos side by side have no line between them at a zoom" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\canvas .c -width 400 -height 300 -highlightthickness 0 -borderwidth 0
+        \\pack .c -fill both -expand 1
+        \\image create photo part -width 26 -height 26
+        \\part put red -to 0 0 26 26
+        \\foreach x {1 27 53 79} { .c create image $x 1 -image part -anchor nw }
+    );
+    for ([_][]const u8{ "0.4", "0.55", "0.76", "1.1", "1.25", "1.6" }) |zoom| {
+        var buf: [64]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c configure -zoom {s}; update", .{zoom}));
+        // A GPU draws the pixels whose center is in the quad, so the whole
+        // pixels of one quad end where the next starts, or after it.
+        var end: ?f32 = null;
+        var n: usize = 0;
+        for (h.app.lastScene().quads.items) |q| {
+            if (q.kind != @backingInt(scene.Kind.image)) continue;
+            for (q.rect) |v| try t.expectEqual(@round(v), v);
+            if (end) |e| try t.expect(q.rect[0] <= e and q.rect[0] >= e - 1);
+            end = q.rect[0] + q.rect[2];
+            n += 1;
+        }
+        try t.expectEqual(@as(usize, 4), n);
+    }
+}
+
 test "canvas: 24 photos at a zoom are 24 image quads, also after a zoom (#2573)" {
     // The speed of a paint is in the count of its quads: a photo that the
     // image page cannot hold is thousands of boxes.

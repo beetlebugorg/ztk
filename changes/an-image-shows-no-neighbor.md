@@ -1,0 +1,3 @@
+<!-- area: Fixes -->
+- **A shrunk image no longer shows a line of another image at its edge.** ztk keeps the images of a window side by side in one page of memory. Without a GPU, an image at a place between two pixels read past its edge, so its last column or row could have the color of its neighbor there. The CPU now draws the same pixels as the GPU, and an image looks the same at each place in the page, also when it is turned.
+- **Canvas images side by side have no line between them at a zoom.** On a GPU, the last pixel of an image could stay empty at a zoom such as 0.4. An image on a canvas now covers whole pixels, up to the last one that it touches.

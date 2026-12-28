@@ -298,6 +298,19 @@ pub fn bounds(q: *const Quad, pad: f32, img: Image) [4]i32 {
     return .{ std.math.clamp(pxFloor(x0), 0, w), std.math.clamp(pxFloor(y0), 0, h), std.math.clamp(pxCeil(x1), 0, w), std.math.clamp(pxCeil(y1), 0, h) };
 }
 
+/// Pixel bounds of an image quad: the pixels whose center is in its
+/// rectangle, as the GPU draws them. A pixel past the edge would read a
+/// texel past the image, which is another image of the page.
+pub fn imageBounds(q: *const Quad, img: Image) [4]i32 {
+    var b = bounds(q, 0, img);
+    for (0..2) |k| {
+        const start: f64 = q.rect[k];
+        b[k] = @max(b[k], pxCeil(start - 0.5));
+        b[k + 2] = @min(b[k + 2], pxCeil(start + q.rect[k + 2] - 0.5));
+    }
+    return b;
+}
+
 /// One pixel of a box on the slow path: the coverage comes from the distance math.
 inline fn boxPixel(comptime alpha: bool, q: *const Quad, dst: []u8, x: i32, y: i32, flat: bool) void {
     const px = @as(f32, @floatFromInt(x)) + 0.5;
@@ -1587,11 +1600,13 @@ pub const Tex = struct { pixels: []const u8, w: usize, h: usize, edge: bool = fa
 fn drawImage(comptime alpha: bool, q: *const Quad, tex: Tex, img: Image) void {
     const page = tex.pixels;
     if (page.len == 0 or tex.w < 2 or tex.h < 2) return;
-    const b = bounds(q, 0, img);
+    const b = imageBounds(q, img);
     if (b[2] <= b[0] or b[3] <= b[1]) return;
     const stride: usize = @as(usize, img.width) * 4;
-    const sx = q.uv[2] / q.rect[2];
-    const sy = q.uv[3] / q.rect[3];
+    // In 64 bits, so the weights are the same at each place of the image in
+    // the page.
+    const sx = @as(f64, q.uv[2]) / q.rect[2];
+    const sy = @as(f64, q.uv[3]) / q.rect[3];
     const tw: f32 = @floatFromInt(tex.w);
     const th: f32 = @floatFromInt(tex.h);
     // The last texel that a read starts at, and the end of a 1:1 read.
@@ -1610,11 +1625,11 @@ fn drawImage(comptime alpha: bool, q: *const Quad, tex: Tex, img: Image) void {
     var y = b[1];
     while (y < b[3]) : (y += 1) {
         const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
-        const v = q.uv[1] + (@as(f32, @floatFromInt(y)) + 0.5 - q.rect[1]) * sy - 0.5;
+        const v = q.uv[1] + (@as(f64, @floatFromInt(y)) + 0.5 - q.rect[1]) * sy - 0.5;
         const ty = std.math.clamp(v, 0, ly);
         const y0: usize = @intFromFloat(@floor(ty));
         const y1: usize = @min(y0 + 1, tex.h - 1);
-        const fy = ty - @floor(ty);
+        const fy: f32 = @floatCast(ty - @floor(ty));
         var x = b[0];
         if (whole) {
             // One texel for each pixel: the weights are 1, 0, 0, 0.
@@ -1625,9 +1640,9 @@ fn drawImage(comptime alpha: bool, q: *const Quad, tex: Tex, img: Image) void {
         }
         if (q.params[0] > 0.5) {
             // Nearest: the one texel under the center of each pixel.
-            const ny: usize = @intFromFloat(std.math.clamp(@floor(q.uv[1] + (@as(f32, @floatFromInt(y)) + 0.5 - q.rect[1]) * sy), 0, th - 1));
+            const ny: usize = @intFromFloat(std.math.clamp(@floor(q.uv[1] + (@as(f64, @floatFromInt(y)) + 0.5 - q.rect[1]) * sy), 0, th - 1));
             while (x < b[2]) : (x += 1) {
-                const nx: usize = @intFromFloat(std.math.clamp(@floor(q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx), 0, tw - 1));
+                const nx: usize = @intFromFloat(std.math.clamp(@floor(q.uv[0] + (@as(f64, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx), 0, tw - 1));
                 const t = page[(ny * tex.w + nx) * 4 ..][0..4];
                 if (t[3] == 0) continue;
                 if (t[3] == 255 and q.params[3] == 1) {
@@ -1643,10 +1658,10 @@ fn drawImage(comptime alpha: bool, q: *const Quad, tex: Tex, img: Image) void {
             continue;
         }
         while (x < b[2]) : (x += 1) {
-            const u = q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx - 0.5;
+            const u = q.uv[0] + (@as(f64, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx - 0.5;
             const tx = std.math.clamp(u, 0, lx);
             const x0: usize = @intFromFloat(@floor(tx));
-            const fx = tx - @floor(tx);
+            const fx: f32 = @floatCast(tx - @floor(tx));
             const x1: usize = @min(x0 + 1, tex.w - 1);
             var c: [4]f32 = .{ 0, 0, 0, 0 };
             const taps = [_]struct { usize, usize, f32 }{
@@ -2135,12 +2150,14 @@ fn mappedPixel(comptime alpha: bool, q: *const Quad, pages: Pages, dst: []u8, px
 /// 0..1: the nearest texel when params[0] is set, else a bilinear read,
 /// as `drawImage` reads.
 fn texelAt(q: *const Quad, tex: Tex, px: f32, py: f32) [4]f32 {
-    const sx = q.uv[2] / q.rect[2];
-    const sy = q.uv[3] / q.rect[3];
-    const tw: f32 = @floatFromInt(tex.w);
-    const th: f32 = @floatFromInt(tex.h);
-    const u = q.uv[0] + (px - q.rect[0]) * sx;
-    const v = q.uv[1] + (py - q.rect[1]) * sy;
+    // In 64 bits, so the weights are the same at each place of the image in
+    // the page.
+    const sx = @as(f64, q.uv[2]) / q.rect[2];
+    const sy = @as(f64, q.uv[3]) / q.rect[3];
+    const tw: f64 = @floatFromInt(tex.w);
+    const th: f64 = @floatFromInt(tex.h);
+    const u = q.uv[0] + (@as(f64, px) - q.rect[0]) * sx;
+    const v = q.uv[1] + (@as(f64, py) - q.rect[1]) * sy;
     var c: [4]f32 = .{ 0, 0, 0, 0 };
     if (q.params[0] > 0.5) {
         const nx: usize = @intFromFloat(std.math.clamp(@floor(u), 0, tw - 1));
@@ -2149,16 +2166,16 @@ fn texelAt(q: *const Quad, tex: Tex, px: f32, py: f32) [4]f32 {
         inline for (0..4) |k| c[k] = @as(f32, @floatFromInt(t[k])) / 255;
         return c;
     }
-    const lx: f32 = if (tex.edge) tw - 1 else tw - 2;
-    const ly: f32 = if (tex.edge) th - 1 else th - 2;
+    const lx: f64 = if (tex.edge) tw - 1 else tw - 2;
+    const ly: f64 = if (tex.edge) th - 1 else th - 2;
     const tx = std.math.clamp(u - 0.5, 0, lx);
     const ty = std.math.clamp(v - 0.5, 0, ly);
     const x0: usize = @intFromFloat(@floor(tx));
     const y0: usize = @intFromFloat(@floor(ty));
     const x1: usize = @min(x0 + 1, tex.w - 1);
     const y1: usize = @min(y0 + 1, tex.h - 1);
-    const fx = tx - @floor(tx);
-    const fy = ty - @floor(ty);
+    const fx: f32 = @floatCast(tx - @floor(tx));
+    const fy: f32 = @floatCast(ty - @floor(ty));
     const taps = [_]struct { usize, usize, f32 }{
         .{ x0, y0, (1 - fx) * (1 - fy) }, .{ x1, y0, fx * (1 - fy) },
         .{ x0, y1, (1 - fx) * fy },       .{ x1, y1, fx * fy },
@@ -2168,6 +2185,59 @@ fn texelAt(q: *const Quad, tex: Tex, px: f32, py: f32) [4]f32 {
         inline for (0..4) |k| c[k] += @as(f32, @floatFromInt(t[k])) / 255 * tap[2];
     }
     return c;
+}
+
+test "raster: an image looks the same at each place of the page, with other images around it" {
+    // One image of 24 by 20 with a border of its own edge texels, at two
+    // places of the page, with noise around it. Shrunk, enlarged, and
+    // turned, at free positions.
+    const S = 256;
+    const w = 24;
+    const h = 20;
+    const at = [2][2]usize{ .{ 3, 5 }, .{ 201, 187 } };
+    const gpa = std.testing.allocator;
+    var prng = std.Random.DefaultPrng.init(0x5e1);
+    const rnd = prng.random();
+    const pages = [2][]u8{ try gpa.alloc(u8, S * S * 4), try gpa.alloc(u8, S * S * 4) };
+    defer for (pages) |p| gpa.free(p);
+    var own: [w * h * 4]u8 = undefined;
+    rnd.bytes(&own);
+    for (pages, at) |page, o| {
+        rnd.bytes(page);
+        for (0..h + 2) |y| for (0..w + 2) |x| {
+            const sx = std.math.clamp(x, 1, w) - 1;
+            const sy = std.math.clamp(y, 1, h) - 1;
+            page[((o[1] + y - 1) * S + o[0] + x - 1) * 4 ..][0..4].* = own[(sy * w + sx) * 4 ..][0..4].*;
+        };
+    }
+    var out: [2][64 * 48 * 4]u8 = undefined;
+    for (0..600) |round| {
+        const scale = if (round % 3 == 0) 0.1 + rnd.float(f32) * 0.8 else 0.5 + rnd.float(f32) * 2;
+        const x = rnd.float(f32) * 30;
+        const y = rnd.float(f32) * 20;
+        const turn = rnd.float(f32) * 6;
+        for (pages, at, &out) |page, o, *px| {
+            var q = std.mem.zeroes(Quad);
+            q.kind = @backingInt(Kind.image);
+            q.rect = .{ x, y, w * scale, h * scale };
+            q.clip = .{ 0, 0, 1e6, 1e6 };
+            q.uv = .{ @floatFromInt(o[0]), @floatFromInt(o[1]), w, h };
+            q.params = .{ if (round % 2 == 0) 1 else 0, 0, 0, 1 };
+            @memset(px, 128);
+            const img: Image = .{ .width = 64, .height = 48, .pixels = px };
+            const p: Pages = .{ .images = page, .size = S };
+            if (round % 4 < 2) {
+                drawImage(false, &q, p.imageTex(), img);
+            } else {
+                const c = @cos(turn);
+                const n = @sin(turn);
+                q.rect[0] = 0;
+                q.rect[1] = 0;
+                drawMapped(false, &q, .{ c, n, -n, c, 32, 24 }, .{ c, -n, n, c, -32 * c - 24 * n, 32 * n - 24 * c }, .{ 0, 0, 64, 48 }, p, img);
+            }
+        }
+        try std.testing.expectEqualSlices(u8, &out[0], &out[1]);
+    }
 }
 
 test "raster: a tile of a mesh of many triangles has the coverage of the same columns of the whole mesh" {

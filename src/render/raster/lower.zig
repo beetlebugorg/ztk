@@ -676,7 +676,7 @@ fn glyph(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) void
 /// border texel (an external image).
 fn image(q: *const Quad, tex: usize, w: usize, h: usize, edge: bool, img: raster.Image, out: *Out) void {
     if (w < 2 or h < 2) return;
-    const b = raster.bounds(q, 0, img);
+    const b = raster.imageBounds(q, img);
     if (b[2] <= b[0] or b[3] <= b[1]) return;
     const sx: f64 = q.uv[2] / q.rect[2];
     const sy: f64 = q.uv[3] / q.rect[3];

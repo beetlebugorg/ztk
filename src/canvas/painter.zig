@@ -1729,7 +1729,7 @@ pub const Painter = struct {
         const atlas = p.w.app.atlas;
         if (wd == 0 or ht == 0) return true;
         const s: f32 = @as(f32, @floatCast(p.xf.s)) / @as(f32, @floatFromInt(density));
-        const rect = [4]f32{ @round(p.xf.x(o[0])), @round(p.xf.y(o[1])), @as(f32, @floatFromInt(wd)) * s, @as(f32, @floatFromInt(ht)) * s };
+        const rect = [4]f32{ @round(p.xf.x(o[0])), @round(p.xf.y(o[1])), pixSize(wd, s), pixSize(ht, s) };
         if (wd + 2 > atlas_mod.Atlas.page_size or ht + 2 > atlas_mod.Atlas.page_size) {
             // Tiles of the page for a photo larger than it.
             const ph = switch (src) {
@@ -1810,16 +1810,22 @@ pub const Painter = struct {
         return qs;
     }
 
-    /// The place of the edge before texel `i` of `n` at `s` device pixels
-    /// for each texel: the first device pixel whose center is in the texel
-    /// or after it, so a pixel shows the texel that `pixImage` shows. The
-    /// last edge is after each pixel that the image touches, as an image
-    /// quad draws it, so no line is open between two images side by side.
-    fn pixEdge(i: u32, n: u32, s: f32) f32 {
+    /// The size of an image of `n` texels at `s` device pixels for each
+    /// texel: whole pixels, up to the last one that the image touches, so
+    /// no line is open between two images side by side. The boxes and the
+    /// image quad have this size, and each renderer draws the same pixels.
+    fn pixSize(n: u32, s: f32) f32 {
         // Less than a rounding error of `n * s` touches no pixel.
-        const end = @max(@ceil(@as(f32, @floatFromInt(n)) * s - 1.0 / 1024.0), 1);
-        if (i >= n) return end;
-        return @min(@ceil(@as(f32, @floatFromInt(i)) * s - 0.5), end);
+        return @max(@ceil(@as(f32, @floatFromInt(n)) * s - 1.0 / 1024.0), 1);
+    }
+
+    /// The place of the edge before texel `i` of `n` in an image of
+    /// `pixSize`: the first device pixel whose center is in the texel or
+    /// after it, so a pixel shows the texel that `pixImage` shows.
+    fn pixEdge(i: u32, n: u32, s: f32) f32 {
+        const size = pixSize(n, s);
+        if (i >= n) return size;
+        return @min(@ceil(@as(f32, @floatFromInt(i)) * (size / @as(f32, @floatFromInt(n))) - 0.5), size);
     }
 
     fn blit(p: *Painter, qs: []const scene.Quad, o: [2]f64) !void {
