@@ -35,6 +35,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("sort.zig");
 const Image = @import("../render/renderer.zig").Image;
 const Budget = @import("budget.zig").Budget;
 
@@ -248,7 +249,7 @@ const Raster = struct {
             var j = i;
             while (j > 0 and e.x < edges[j - 1].x) : (j -= 1) edges[j] = edges[j - 1];
             edges[j] = e;
-            if (i - j > room) return std.mem.sort(Edge, edges, {}, crossLess);
+            if (i - j > room) return sort.stable(Edge, edges, {}, crossLess);
             room -= i - j;
         }
     }
@@ -307,7 +308,7 @@ const Raster = struct {
         const ya: usize = @intFromFloat(std.math.clamp(@floor(y0), 0, @as(f32, @floatFromInt(r.h))));
         const yb: usize = @intFromFloat(std.math.clamp(@ceil(y1), 0, @as(f32, @floatFromInt(r.h))));
         r.live.clearRetainingCapacity();
-        std.mem.sort(Edge, r.edges.items, {}, Edge.less);
+        sort.stable(Edge, r.edges.items, {}, Edge.less);
         var next: usize = 0;
         var y = ya;
         while (y < yb) : (y += 1) {

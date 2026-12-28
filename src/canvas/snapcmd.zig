@@ -49,6 +49,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const ztcl = @import("ztcl");
 const Widget = @import("../widget.zig").Widget;
 const canvas = @import("canvas.zig");
@@ -388,7 +389,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             return snap.better({}, x.c, y.c);
         }
     };
-    std.mem.sort(Hit, hits.items, {}, S.less);
+    sort.stable(Hit, hits.items, {}, S.less);
     const with_d = box != null;
     const query: smartguide.Query = .{
         .q = q,

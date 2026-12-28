@@ -171,6 +171,26 @@ if {[llength $stale]} {
     puts stderr "error: a README of src/ names a file that does not exist: [join $stale {, }]"
     set rc 1
 }
+# Each call of the sort of Zig makes a copy of about 10 KB for its type and
+# its compare function, and ztk had 2 MB of them (ztk#2565). A call of
+# base/sort.zig shares one copy.
+set sorts {}
+foreach f [lsearch -all -inline -glob $tracked src/*.zig] {
+    if {[string match src/tests/* $f] || $f eq "src/base/sort.zig"} continue
+    set ch [open $f r]
+    fconfigure $ch -translation binary
+    set n 0
+    foreach line [split [read $ch] \n] {
+        incr n
+        if {[regexp {^\s*//} $line]} continue
+        if {[regexp {\mstd\.(mem\.sort|sort\.(block|heap|pdq))\w*\(} $line]} { lappend sorts $f:$n }
+    }
+    close $ch
+}
+if {[llength $sorts]} {
+    puts stderr "error: the sort of Zig makes 10 KB of code for each call. Use stable of src/base/sort.zig: [join $sorts {, }]"
+    set rc 1
+}
 if {$rc == 0} {
     puts "check-repo: no local path, no restricted name, one version ($zon), and a row of docs/sdks.md for each file of a release"
 }

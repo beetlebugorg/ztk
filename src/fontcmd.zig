@@ -11,6 +11,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const font_mod = @import("text/font.zig");
@@ -618,7 +619,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         const both = try a.alloc([]const u8, installed.len + loaded.len);
         @memcpy(both[0..installed.len], installed);
         @memcpy(both[installed.len..], loaded);
-        std.mem.sort([]const u8, both, {}, struct {
+        sort.stable([]const u8, both, {}, struct {
             fn lt(_: void, x: []const u8, y: []const u8) bool {
                 return std.mem.lessThan(u8, x, y);
             }

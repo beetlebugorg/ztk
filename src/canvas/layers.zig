@@ -33,6 +33,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const ztcl = @import("ztcl");
 const Widget = @import("../widget.zig").Widget;
 const canvas = @import("canvas.zig");
@@ -349,7 +350,7 @@ pub fn sortSlice(w: *Widget, all: []*ItemT) bool {
     };
     if (std.sort.isSorted(*ItemT, all, C{ .rank = s.rank.items }, C.less)) return false;
     // std.mem.sort is stable.
-    std.mem.sort(*ItemT, all, C{ .rank = s.rank.items }, C.less);
+    sort.stable(*ItemT, all, C{ .rank = s.rank.items }, C.less);
     return true;
 }
 

@@ -30,6 +30,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const pathdata = @import("pathdata.zig");
 const crossings = @import("crossings.zig");
 const Allocator = std.mem.Allocator;
@@ -178,7 +179,7 @@ fn select(w: *Work) ![]Outline {
         spokes[fill[v]] = .{ .side = @intCast(i), .back = k == 1 };
         fill[v] += 1;
     };
-    for (0..w.verts.count()) |v| std.mem.sort(Spoke, spokes[starts[v]..starts[v + 1]], @as(*const Work, w), struct {
+    for (0..w.verts.count()) |v| sort.stable(Spoke, spokes[starts[v]..starts[v + 1]], @as(*const Work, w), struct {
         fn less(ww: *const Work, x: Spoke, y: Spoke) bool {
             const d = direction(ww, x);
             const e = direction(ww, y);

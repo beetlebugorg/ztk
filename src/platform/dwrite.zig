@@ -33,6 +33,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const com = @import("../sys/com.zig");
 const system = @import("../text/system.zig");
 const FontDesc = @import("../text/font.zig").FontDesc;
@@ -565,7 +566,7 @@ fn shapeLine(d: *DWrite, gpa: std.mem.Allocator, f: u32, em_px: f32, text: []con
     var source: Source = .{ .text = units.items.ptr, .len = n_units };
     var sink: Sink = .{ .gpa = &gpa, .runs = &runs };
     if (com.call(HRESULT, an, analyzer_script, .{ &source, @as(u32, 0), n_units, &sink }) < 0) return error.Shape;
-    std.mem.sort(Run, runs.items, {}, struct {
+    sort.stable(Run, runs.items, {}, struct {
         fn less(_: void, a: Run, b: Run) bool {
             return a.pos < b.pos;
         }

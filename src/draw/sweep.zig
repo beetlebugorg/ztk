@@ -20,6 +20,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const pathdata = @import("pathdata.zig");
 const Vertex = @import("stroke.zig").Vertex;
 
@@ -75,7 +76,7 @@ fn slab(gpa: std.mem.Allocator, m: Mesh, edges: []const Edge, act: []const usize
     const ym = (ya + yb) / 2;
     cuts.clearRetainingCapacity();
     for (act) |k| try cuts.append(gpa, .{ .x = edges[k].xAt(ym), .k = k });
-    std.mem.sort(Cut, cuts.items, {}, lessCut);
+    sort.stable(Cut, cuts.items, {}, lessCut);
     var wind: [max_sets]i32 = @splat(0);
     for (cuts.items, 0..) |c, i| {
         wind[edges[c.k].set] += edges[c.k].dir;
@@ -127,7 +128,7 @@ pub fn fillSets(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList
         }
     };
     if (edges.items.len < 2) return;
-    std.mem.sort(f64, ys.items, {}, lessF);
+    sort.stable(f64, ys.items, {}, lessF);
     // The edges in the order of their tops, for the active list.
     const order = try gpa.alloc(usize, edges.items.len);
     defer gpa.free(order);
@@ -137,7 +138,7 @@ pub fn fillSets(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList
             return es[a].y0 < es[b].y0;
         }
     };
-    std.mem.sort(usize, order, @as([]const Edge, edges.items), E.less);
+    sort.stable(usize, order, @as([]const Edge, edges.items), E.less);
     const m: Mesh = .{ .verts = verts, .indices = indices };
     var act: std.ArrayListUnmanaged(usize) = .empty;
     defer act.deinit(gpa);
@@ -168,7 +169,7 @@ pub fn fillSets(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList
         try sub.append(gpa, ya);
         byb.clearRetainingCapacity();
         for (act.items) |e| try byb.append(gpa, .{ .x = edges.items[e].xAt(ya), .k = e });
-        std.mem.sort(Cut, byb.items, {}, lessCut);
+        sort.short(Cut, byb.items, {}, lessCut);
         for (byb.items) |*c| c.x = edges.items[c.k].xAt(yb);
         var a: usize = 1;
         while (a < byb.items.len) : (a += 1) {
@@ -188,7 +189,7 @@ pub fn fillSets(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList
             }
         }
         try sub.append(gpa, yb);
-        std.mem.sort(f64, sub.items, {}, lessF);
+        sort.short(f64, sub.items, {}, lessF);
         for (sub.items[0 .. sub.items.len - 1], sub.items[1..]) |s0, s1| try slab(gpa, m, edges.items, act.items, &cuts, s0, s1, sets);
     }
 }

@@ -24,6 +24,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 pub const vary = @import("vary.zig");
 const morx_mod = @import("morx.zig");
 const cff_mod = @import("cff.zig");
@@ -1099,7 +1100,7 @@ pub const Face = struct {
                 }
             }
         }
-        std.mem.sort(u16, lookups[0..nl], {}, std.sort.asc(u16));
+        sort.stable(u16, lookups[0..nl], {}, std.sort.asc(u16));
         for (lookups[0..nl]) |lidx| {
             const lo: usize = lookup_list + try be16(g, lookup_list + 2 + @as(usize, lidx) * 2);
             const ltype = try be16(g, lo);

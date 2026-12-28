@@ -34,6 +34,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const tseg = @import("ztcl").text;
 
 /// A position: the line from 0 and the count of characters before it in
@@ -734,7 +735,7 @@ pub const Buffer = struct {
             moved.append(b.gpa, m) catch break false;
         } else true;
         if (listed) {
-            std.mem.sort(*Mark, moved.items, {}, struct {
+            sort.stable(*Mark, moved.items, {}, struct {
                 fn less(_: void, x: *Mark, y: *Mark) bool {
                     return markLess(x.*, y.*);
                 }

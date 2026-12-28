@@ -21,6 +21,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const builtin = @import("builtin");
 const build_options = @import("build_options");
 const release = @import("ztcl").release;
@@ -111,7 +112,7 @@ pub fn installed(comptime p: Info, io: Io, a: std.mem.Allocator, env: *const std
         if (!R.exists(io, m)) continue;
         try out.append(a, try a.dupe(u8, e.name));
     }
-    std.mem.sort([]const u8, out.items, {}, struct {
+    sort.stable([]const u8, out.items, {}, struct {
         fn lt(_: void, x: []const u8, y: []const u8) bool {
             return R.newer(x, y);
         }

@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const ztcl = @import("ztcl");
 const geom = @import("base/geom.zig");
 const plat = @import("platform/platform.zig");
@@ -1022,7 +1023,7 @@ fn badAttr(app: *App, name: []const u8) ztcl.Error {
     const set = tkAttrs(app);
     var sorted = try a.alloc([]const u8, set.len);
     for (set, 0..) |at, i| sorted[i] = at.name;
-    if (set.ptr == &win32_attrs9) std.mem.sort([]const u8, sorted, {}, struct {
+    if (set.ptr == &win32_attrs9) sort.stable([]const u8, sorted, {}, struct {
         fn lt(_: void, x: []const u8, y: []const u8) bool {
             return std.mem.lessThan(u8, x, y);
         }
@@ -1615,7 +1616,7 @@ pub fn restackNextTo(app: *App, w: *Widget, other: *Widget, up: bool) !void {
     defer list.deinit(app.gpa);
     if (app.root) |r| if (r.alive() and r != w) try list.append(app.gpa, r);
     for (app.tops.items) |t| if (t.alive() and t != w) try list.append(app.gpa, t);
-    std.mem.sort(*Widget, list.items, app, stackLess);
+    sort.stable(*Widget, list.items, app, stackLess);
     const k = std.mem.indexOfScalar(*Widget, list.items, other) orelse return restackTop(app, w, up);
     try list.insert(app.gpa, if (up) k + 1 else k, w);
     const over = stackKey(app, other)[0] == 1;
@@ -1692,7 +1693,7 @@ fn stackorder(app: *App, it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl
     // An embedded toplevel is a window in its container. The stacking
     // order lists only the toplevels of the screen.
     for (app.tops.items) |t| if (inTree(w, t) and onScreen(app, t) and !embedded(app.wmOf(t))) try list.append(a, t);
-    std.mem.sort(*Widget, list.items, app, stackLess);
+    sort.stable(*Widget, list.items, app, stackLess);
     const out = try a.alloc(Value, list.items.len);
     for (list.items, out) |t, *v| v.* = .{ .str = try a.dupe(u8, t.path) };
     return ztcl.value.wrapList(a, out);

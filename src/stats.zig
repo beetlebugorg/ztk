@@ -11,6 +11,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 
 pub const Stage = enum { events, style, layout, paint, render };
 const stage_count = @typeInfo(Stage).@"enum".field_names.len;
@@ -142,7 +143,7 @@ pub fn percentileOf(samples: []const i64, p: u32) i64 {
     if (n == 0) return 0;
     var buf: [ring_size]i64 = undefined;
     @memcpy(buf[0..n], samples);
-    std.mem.sort(i64, buf[0..n], {}, std.sort.asc(i64));
+    sort.stable(i64, buf[0..n], {}, std.sort.asc(i64));
     return buf[@min((n * p) / 100, n - 1)];
 }
 

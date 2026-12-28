@@ -29,6 +29,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const ztcl = @import("ztcl");
 const app_mod = @import("app.zig");
 const widget_mod = @import("widget.zig");
@@ -315,7 +316,7 @@ pub fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         var names: std.ArrayList(Value) = .empty;
         var iter = app.dbg.marks.keyIterator();
         while (iter.next()) |k| try names.append(it.alloc(), .{ .str = try it.alloc().dupe(u8, k.*) });
-        std.mem.sort(Value, names.items, {}, lessStr);
+        sort.stable(Value, names.items, {}, lessStr);
         return ztcl.value.wrapList(it.alloc(), names.items);
     }
     if (std.mem.eql(u8, sub, "forget")) {

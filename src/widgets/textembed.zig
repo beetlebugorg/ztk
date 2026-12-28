@@ -27,6 +27,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const ztcl = @import("ztcl");
 const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
@@ -262,7 +263,7 @@ pub fn getText(w: *Widget, a: Pos, z: Pos, out: *std.ArrayList(u8), gpa: std.mem
     var cuts: std.ArrayList(Pos) = .empty;
     defer cuts.deinit(gpa);
     for (d.embeds.items) |e| if (!e.pos.lt(a) and e.pos.lt(z)) try cuts.append(gpa, e.pos);
-    std.mem.sort(Pos, cuts.items, {}, struct {
+    sort.stable(Pos, cuts.items, {}, struct {
         fn f(_: void, x: Pos, y: Pos) bool {
             return x.lt(y);
         }
