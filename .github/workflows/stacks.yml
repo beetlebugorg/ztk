@@ -28,7 +28,12 @@ jobs:
       - uses: ./.github/actions/setup-zig
         with:
           version: ${{ env.ZIG_VERSION }}
-      - uses: beetlebugorg/flight-manual/.github/actions/setup-ztcl@f2f164fcd5f0c21dadafad574871624cbfb4d395
+      # The version that fetches the packages first, and builds once more
+      # after a crash of Zig itself (as when codeberg.org hangs). The commit
+      # of ztcl stays the one of the version before.
+      - uses: beetlebugorg/flight-manual/.github/actions/setup-ztcl@0f62d992edf056903b676e22a388d0144a5769b6
+        with:
+          commit: d69094ebea80d00b8b8bb9caf9aba2b0b42a028c
       # ztcl::vm needs /dev/kvm and /dev/vhost-vsock.
       - name: Open KVM and vsock
         run: |
