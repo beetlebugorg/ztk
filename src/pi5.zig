@@ -103,10 +103,85 @@ fn showDue() void {
     times.copy += shown_at - t0;
 }
 
+// ---- The windows above the view ----
+//
+// The board has one screen and no window system. Each toplevel other than ".",
+// such as the question of `tk_messageBox`, stands above the view, in the order of
+// `app.tops`. One with no place from the script goes in the middle.
+
+/// The pictures that have windows above the view in them
+var layered: [2]bool = .{ false, false };
+/// The window that has the finger until it lifts
+var touched: ?*ztk.platform.Window = null;
+
+fn layerOf(t: *ztk.widget.Widget) ?*ztk.platform.Window {
+    if (app.wmOf(t).withdrawn) return null;
+    const win = app.winOf(t) orelse return null;
+    return if (win == app.window) null else win;
+}
+
+/// Gives each window its scale and its place. True when there is one.
+fn placeLayers() bool {
+    const main = app.window orelse return false;
+    var any = false;
+    for (app.tops.items) |t| {
+        const win = layerOf(t) orelse continue;
+        any = true;
+        if (win.scale != main.scale) head.setScale(win, main.scale);
+        const wms = app.wmOf(t);
+        var at = wms.pos;
+        if (at.x == 0 and at.y == 0) at = .{ .x = @divTrunc(main.size.w - win.size.w, 2), .y = @divTrunc(main.size.h - win.size.h, 2) };
+        win.pos = .{
+            .x = std.math.clamp(at.x, 0, @max(main.size.w - win.size.w, 0)),
+            .y = std.math.clamp(at.y, 0, @max(main.size.h - win.size.h, 0)),
+        };
+    }
+    return any;
+}
+
+/// Draws the windows above the view into a picture with 32 bits for each pixel.
+fn drawLayers(to: []u8, width: u32, height: u32) bool {
+    const main = app.window orelse return false;
+    if (!placeLayers()) return false;
+    var any = false;
+    for (app.tops.items) |t| {
+        const win = layerOf(t) orelse continue;
+        const im = head.image(win) orelse continue;
+        any = true;
+        const left: usize = @intFromFloat(@round(@as(f32, @floatFromInt(win.pos.x)) * main.scale));
+        const top: usize = @intFromFloat(@round(@as(f32, @floatFromInt(win.pos.y)) * main.scale));
+        // A line of 2 pixels around it, as there is no title bar.
+        for (top -| 2..@min(top + im.height + 2, height)) |y| for (left -| 2..@min(left + im.width + 2, width)) |x| {
+            const d = to[(y * width + x) * 4 ..][0..4];
+            if (y < top or x < left or y >= top + im.height or x >= left + im.width) {
+                d.* = .{ 0x60, 0x60, 0x60, 0xff };
+                continue;
+            }
+            const s = im.pixels[((y - top) * im.width + (x - left)) * 4 ..][0..4];
+            const rest: u32 = 255 - @as(u32, s[3]);
+            inline for (.{ 2, 1, 0 }, 0..) |from, i| d[i] = @intCast(@min(255, s[from] + @as(u32, d[i]) * rest / 255));
+        };
+    }
+    return any;
+}
+
+/// The window at a place of the view: the last one above it, or the view itself.
+fn windowAt(x: f32, y: f32) *ztk.platform.Window {
+    var found = head.windows.items[0].win;
+    for (app.tops.items) |t| {
+        const win = layerOf(t) orelse continue;
+        const dx = x - @as(f32, @floatFromInt(win.pos.x));
+        const dy = y - @as(f32, @floatFromInt(win.pos.y));
+        if (dx >= 0 and dy >= 0 and dx < @as(f32, @floatFromInt(win.size.w)) and dy < @as(f32, @floatFromInt(win.size.h))) found = win;
+    }
+    return found;
+}
+
 /// Waits a moment, and takes the reports of the glass meanwhile: a report has the
 /// time at which it is taken, and the speed of the finger comes from that.
 fn waitForChip() void {
     pi5.usb.poll();
+    pi5.lan.poll();
     asm volatile ("wfe");
 }
 
@@ -118,7 +193,11 @@ fn show(ctx: *anyopaque) void {
         while (!p.shows(next_picture ^ 1) and now() - t0 < 50_000) waitForChip();
         times.wait += now() - t0;
         const len = @as(usize, p.width) * p.height * 4;
-        _ = Headless.copyTo(ctx, @as([*]u8, @ptrFromInt(p.base[next_picture]))[0..len], p.width, p.height, &seen[next_picture]);
+        const to = @as([*]u8, @ptrFromInt(p.base[next_picture]))[0..len];
+        // The windows above changed this picture, so it needs the whole view again.
+        if (layered[next_picture]) seen[next_picture] = 0;
+        _ = Headless.copyTo(ctx, to, p.width, p.height, &seen[next_picture]);
+        layered[next_picture] = drawLayers(to, p.width, p.height);
         p.show(next_picture);
         next_picture ^= 1;
         if (touch_first != 0) touch_worst = @max(touch_worst, now() - touch_first);
@@ -164,6 +243,7 @@ fn note(comptime fmt: []const u8, args: anytype) void {
 }
 fn pollInput() void {
     pi5.usb.poll();
+    pi5.lan.poll();
     // A move that a newer one follows has no work.
     var last: ?touch.Filter.Out = null;
     while (pi5.usb.take()) |r| {
@@ -191,18 +271,27 @@ fn giveTouch(o: touch.Filter.Out) void {
     if (head.windows.items.len == 0) return;
     if (build_options.pi5_touch_log) note("t {d} {s} {d:.0} {d:.0} now {d}\n", .{ @divTrunc(o.t, 100), @tagName(o.phase), o.x, o.y, @divTrunc(now(), 100) });
     if (touch_first == 0 and o.phase != .ended) touch_first = o.t;
-    const w = head.windows.items[0].win;
     const sw: f32 = @floatFromInt(screen.width);
     const sh: f32 = @floatFromInt(screen.height);
     const sx = std.math.clamp(o.x * sw / 4096.0 * touch_map[0] + touch_map[1], 0, sw - 1);
     const sy = std.math.clamp(o.y * sh / 4096.0 * touch_map[2] + touch_map[3], 0, sh - 1);
     const k: f32 = sw / @as(f32, @floatFromInt(view_width));
+    // A window can go while the finger is on it.
+    if (touched) |old| {
+        for (head.windows.items) |rec| {
+            if (rec.win == old) break;
+        } else touched = null;
+    }
+    if (touched == null or o.phase == .began) touched = windowAt(sx / k, sy / k);
+    const w = touched.?;
+    if (o.phase == .ended) touched = null;
+    const at: ztk.geom.Point = if (w == app.window) .{} else w.pos;
     // With the time of the report: a lift comes later than it was.
     head.push(.{ .touch = .{ .window = w, .id = 0, .phase = switch (o.phase) {
         .began => .began,
         .moved => .moved,
         .ended => .ended,
-    }, .x = sx / k, .y = sy / k, .time_ms = @truncate(@as(u64, @intCast(@max(o.t, 0))) / 1000) } });
+    }, .x = sx / k - @as(f32, @floatFromInt(at.x)), .y = sy / k - @as(f32, @floatFromInt(at.y)), .time_ms = @truncate(@as(u64, @intCast(@max(o.t, 0))) / 1000) } });
 }
 fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len == 6 and std.mem.eql(u8, try i.str(argv[1]), "map")) {
@@ -228,6 +317,9 @@ fn step() void {
     // each of them waits for the screen, so a finger had no answer for 122 ms.
     _ = app.frameAll();
     @import("textinput.zig").sync(app);
+    // A window above the view draws for itself. While there is one, and for the two
+    // pictures after it, each step shows a picture.
+    if (placeLayers() or layered[0] or layered[1]) due = window_target.ctx;
     showDue();
     const t = now() - t0;
     times.step += t;
@@ -280,6 +372,50 @@ fn loadedApp() ?[]const u8 {
     return out[0..len];
 }
 
+/// HTTPS to the servers of NOAA with chart files, and to nothing else.
+const https_only = [_]ztcl.sock.Rule{
+    .{ .host = "charts.noaa.gov", .port_lo = 443, .port_hi = 443 },
+    .{ .host = "www.charts.noaa.gov", .port_lo = 443, .port_hi = 443 },
+};
+
+fn randomFill(_: ?*anyopaque, buf: []u8) bool {
+    pi5.rng.fill(buf);
+    return true;
+}
+
+/// `tclos::net`: the state of the network, in words.
+fn cmdNet(i: *ztcl.Interp, _: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    var b: [120]u8 = undefined;
+    return .{ .str = try i.alloc().dupe(u8, pi5.lan.describe(&b)) };
+}
+
+/// `tclos::picture`: writes the picture on the screen to the log, one pixel of
+/// four, as lines of base64 with 3 bytes for each pixel. So a test on the board
+/// sees what a person sees.
+fn cmdPicture(_: *ztcl.Interp, _: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    const p = full orelse return .{ .str = "" };
+    const px: [*]const [4]u8 = @ptrFromInt(p.base[next_picture ^ 1]);
+    var row: [120 * 3]u8 = undefined;
+    var text: [120 * 4]u8 = undefined;
+    var y: usize = 0;
+    while (y < p.height) : (y += 2) {
+        var x: usize = 0;
+        while (x < p.width) {
+            var n: usize = 0;
+            while (n < row.len and x < p.width) : (x += 2) {
+                const c = px[y * p.width + x];
+                row[n..][0..3].* = .{ c[2], c[1], c[0] };
+                n += 3;
+            }
+            // Only in memory: the serial line needs longer than the watchdog waits.
+            pi5.board.note("P ");
+            pi5.board.note(std.base64.standard.Encoder.encode(&text, row[0..n]));
+            pi5.board.note("\n");
+        }
+    }
+    return .{ .str = "" };
+}
+
 fn startFull() !void {
     const data = pi5.hdmi.edid() orelse return error.NoData;
     const t = pi5.hdmi.Timing.of(&data) orelse return error.NoTiming;
@@ -303,14 +439,22 @@ fn run() !void {
     @memset(@as([*]volatile u8, @ptrFromInt(screen.base))[0 .. screen.pitch * screen.height], 0);
     startFull() catch |e| pi5.printf("tclos: the screen stays at the size of the firmware: {s}\n", .{@errorName(e)});
     pi5.printf("tclos: picture {d} by {d}, {d} bits, ARM at {d} MHz\n", .{ screen.width, screen.height, screen.depth, pi5.board.clockMax(3) / 1_000_000 });
+    if (pi5.usb.init()) |_| pi5.printf("tclos: usb device {x:0>8}\n", .{pi5.usb.id}) else |e| pi5.printf("tclos: usb: {s}\n", .{@errorName(e)});
+    // After the way to the RP1 is open, and before the first interpreter.
+    pi5.lan.init() catch |e| pi5.printf("tclos: no network: {s}\n", .{@errorName(e)});
     try it.init(gpa);
     try it.setTclVersion(ztcl.interp.TclVersion.host_default);
     it.output = .{ .ctx = null, .write = write };
     it.hosts.clock = pi5.timer.clock;
     it.hosts.event = pi5.event;
+    if (pi5.lan.on) {
+        it.hosts.random = .{ .fill = &randomFill };
+        it.hosts.net = .{ .allow = &https_only };
+    }
     const Cap = ztcl.interp.Capability;
     // `file` reaches only the files in memory and those of the app.
     try it.allow(@backingInt(Cap.clock) | @backingInt(Cap.event) | @backingInt(Cap.channels) | @backingInt(Cap.file));
+    if (pi5.lan.on) try it.allow(@backingInt(Cap.socket) | @backingInt(Cap.random));
     head = try Headless.init(gpa);
     head.popups = false;
     head.now_us = now();
@@ -321,7 +465,8 @@ fn run() !void {
     pi5.printf("tclos: gpu: {s}, {d} MHz\n", .{ gpu.status, pi5.v3d.clock_hz / 1_000_000 });
     try it.register("tclos::gpu", cmdGpu);
     try it.register("tclos::touch", cmdTouch);
-    if (pi5.usb.init()) |_| pi5.printf("tclos: usb device {x:0>8}\n", .{pi5.usb.id}) else |e| pi5.printf("tclos: usb: {s}\n", .{@errorName(e)});
+    try it.register("tclos::picture", cmdPicture);
+    try it.register("tclos::net", cmdNet);
     const win = app.window orelse return error.NoWindow;
     head.fixed_size = true;
     head.damage_only = true;
