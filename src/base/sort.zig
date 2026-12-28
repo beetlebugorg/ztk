@@ -49,7 +49,7 @@ fn Sorter(comptime Item: type) type {
         /// The items that an insertion sort takes at once.
         const small = 12;
         /// The items that fit into the space for a merge.
-        const room = @max(8, 2048 / @sizeOf(Item));
+        const room = @max(8, 8192 / @sizeOf(Item));
 
         noinline fn sort(s: Self, items: []Item) void {
             var at: usize = 0;
