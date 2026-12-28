@@ -438,7 +438,10 @@ test "document: a late event of an own save asks nothing (ztk#2475)" {
     try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
     h.it.fs.host = true;
     h.app.io = t.io;
-    if (@import("builtin").os.tag == .macos) h.head.real_clock = true;
+    // On macOS and Windows the event of `ztcl::watch` comes some time after
+    // the write: with the clock of the test the waits end before it, under
+    // the load of a full run of the tests.
+    if (@import("builtin").os.tag == .macos or @import("builtin").os.tag == .windows) h.head.real_clock = true;
     var tmp = t.tmpDir(.{});
     defer tmp.cleanup();
     var buf: [std.fs.max_path_bytes]u8 = undefined;
