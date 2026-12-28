@@ -1342,6 +1342,8 @@ pub fn build(b: *std.Build) void {
         // scale is their ratio (0: the scale is 1).
         pi_opts.addOption(u32, "pi_view_width", b.option(u32, "pi-view-width", "The width of the window of zig build pi in its own pixels (0: the framebuffer width)") orelse 0);
         pi_opts.addOption([]const u8, "pi_label", b.option([]const u8, "pi-label", "The name of the build that the chrome of TclOS shows, such as a test version") orelse "");
+        pi_opts.addOption(i64, "pi5_seconds", b.option(i64, "pi5-seconds", "The seconds until the image of zig build pi5 ends and the board starts again (default 120)") orelse 120);
+        pi_opts.addOption(bool, "pi5_gpu", b.option(bool, "pi5-gpu", "Draw the image of zig build pi5 with the GPU (default)") orelse true);
         // An app that is a product shows no strip of the OS, and has each row.
         pi_opts.addOption(bool, "pi_strip", b.option(bool, "pi-strip", "Show the strip of TclOS with its counts below the app of zig build pi (default); false gives the app the whole screen") orelse true);
         // ReleaseSafe keeps the safety checks; ReleaseFast is the speed of a demo.
@@ -1393,6 +1395,33 @@ pub fn build(b: *std.Build) void {
         pi_mod.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
         for (tk_font_files) |tf| pi_mod.addAnonymousImport(tf[0], .{ .root_source_file = b.path(b.pathJoin(&.{ "assets/fonts", tf[1] })) });
         pi_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(b) });
+        {
+            // `zig build pi5`: the image for the Raspberry Pi 5 (src/pi5.zig).
+            const target5 = b.resolveTargetQuery(.{ .cpu_arch = .aarch64, .os_tag = .freestanding, .abi = .none, .cpu_model = .{ .explicit = &std.Target.aarch64.cpu.cortex_a76 } });
+            const dep5 = b.dependency("ztcl", .{ .target = target5, .optimize = pi_optimize, .drop = drop.ztcl, .memfs = true });
+            const mod5 = b.createModule(.{
+                .root_source_file = b.path("src/pi5.zig"),
+                .target = target5,
+                .optimize = pi_optimize,
+                .single_threaded = true,
+                .stack_check = false,
+                .pic = false,
+                .imports = &.{.{ .name = "ztcl", .module = dep5.module("ztcl") }},
+            });
+            for (pi_mod.import_table.keys(), pi_mod.import_table.values()) |name, m| {
+                if (!std.mem.eql(u8, name, "ztcl") and !std.mem.eql(u8, name, "raster")) mod5.addImport(name, m);
+            }
+            mod5.addImport("raster", rasterModule(b, target5, pi_optimize));
+            const exe5 = b.addExecutable(.{ .name = "kernel5", .root_module = mod5 });
+            exe5.pie = false;
+            exe5.entry = .{ .symbol_name = "_start" };
+            exe5.setLinkerScript(dep5.path("src/uk/pi/link.ld"));
+            exe5.bundle_compiler_rt = true;
+            const img5 = b.addObjCopy(exe5.getEmittedBin(), .{ .format = .binary });
+            const step5 = b.step("pi5", "Build the image of ztk for the Raspberry Pi 5 with no operating system into zig-out/pi5");
+            step5.dependOn(&b.addInstallFileWithDir(img5.getOutput(), .{ .custom = "pi5" }, "ztk5.img").step);
+            step5.dependOn(&b.addInstallFileWithDir(exe5.getEmittedBin(), .{ .custom = "pi5" }, "ztk5.elf").step);
+        }
         const pi_exe = b.addExecutable(.{ .name = "kernel8", .root_module = pi_mod });
         pi_exe.pie = false;
         pi_exe.entry = .{ .symbol_name = "_start" };

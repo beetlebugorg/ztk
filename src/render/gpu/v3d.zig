@@ -9,6 +9,7 @@
 const std = @import("std");
 const v3d = @import("ztcl").pi.v3d;
 const dev = @import("device.zig");
+const inputs = @import("inputs.zig");
 const Image = @import("raster").Image;
 
 comptime {
@@ -56,43 +57,10 @@ fn tiles(_: ?*anyopaque, out: Image, clear: [4]u8, prims: []const rprim.Prim, li
         const copy = rprim.copies(p, alpha);
         const nu = if (copy) rprim.copyUniforms(p, Bus{}, sh, &unis[n]) else rprim.uniforms(p, Bus{}, sh, @intFromBool(alpha), &unis[n]);
         items[n] = .{ .rect = .{ p.x0, p.y0, p.x1, p.y1 }, .program = if (copy) rprim.copy_program else @backingInt(p.kind), .uniforms = unis[n][0..nu] };
-        cleanInputs(p);
+        inputs.clean(p, v3d.cleanRange);
         n += 1;
     }
     return v3d.submitTiles(@intFromPtr(out.pixels.ptr), out.width, out.height, clear, items[0..n], list);
-}
-
-/// The bytes that the primitive P reads from its mask and its texture go
-/// to memory, where the QPU reads them.
-fn cleanInputs(p: *const rprim.Prim) void {
-    const w: usize = p.x1 -| p.x0;
-    const h: usize = p.y1 -| p.y0;
-    if (w == 0 or h == 0) return;
-    switch (p.kind) {
-        .fill, .rbox => {},
-        .mask, .lcd, .erase => {
-            // Row by row: a mask with sy 0 is one row.
-            const row = (w - 1) * p.m_sx + 3;
-            var y: usize = 0;
-            while (y < h) : (y += 1) {
-                v3d.cleanRange(@as(usize, @intCast(p.m_addr)) + y * p.m_sy, row + 1);
-                if (p.m_sy == 0) break;
-            }
-        },
-        .tex, .texmask, .bilin => {
-            // Only the texels that it reads: the texture of a picture is
-            // the image page of the atlas, with 4 MB.
-            const t = p.texels();
-            for (t.y0..t.y1 + 1) |y| v3d.cleanRange(@as(usize, @intCast(p.t_addr)) + y * p.t_stride + t.x0 * 4, (t.x1 - t.x0 + 1) * 4);
-            if (p.kind == .texmask) {
-                var y: usize = 0;
-                while (y < h) : (y += 1) {
-                    v3d.cleanRange(@as(usize, @intCast(p.m_addr)) + y * p.m_sy, (w - 1) * p.m_sx + 4);
-                    if (p.m_sy == 0) break;
-                }
-            }
-        },
-    }
 }
 
 fn wait(_: ?*anyopaque) bool {

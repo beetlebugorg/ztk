@@ -3,7 +3,7 @@
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
-const Program = @import("ztcl").pi.v3d7.Program;
+const Program = @import("ztcl").pi5.v3d7.Program;
 
 pub const vertex: Program = .{
     .code = &.{

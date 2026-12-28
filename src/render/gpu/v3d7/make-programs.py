@@ -60,7 +60,7 @@ print("""//! The programs of `prim.glsl` as words of the V3D 7.1. `make-programs
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
-const Program = @import("ztcl").pi.v3d7.Program;
+const Program = @import("ztcl").pi5.v3d7.Program;
 """)
 env = dict(os.environ, V3D_DEBUG="cl,qpu,shaderdb", MESA_SHADER_CACHE_DISABLE="1")
 for n, k in enumerate(KINDS):
