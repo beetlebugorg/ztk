@@ -19,7 +19,14 @@ if (q.get("worker")) {
   w.onmessage = (e) => done({ renderer: "worker", ...e.data });
   w.onerror = (e) => done({ error: String(e.message) });
 } else {
-  const res = {};
+  // Whether the browser itself has the renderer, asked without ztk.
+  const want = q.get("renderer");
+  const has = async () => {
+    if (want === "webgpu") return Boolean(await (await navigator.gpu?.requestAdapter())?.requestDevice());
+    if (want === "webgl2") return Boolean(document.createElement("canvas").getContext("webgl2"));
+    return true;
+  };
+  const res = { browserHas: await has().catch(() => false) };
   try {
     const app = await mount(document.getElementById("host"), { renderer: q.get("renderer"), log: () => {} });
     res.renderer = app.renderer;

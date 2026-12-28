@@ -5,7 +5,12 @@
 # answers as on the desktop. The snapshot draws the scene with the CPU
 # renderer of the module, so its PNG is the same bytes. On the page, the
 # calls picture() and widgets() of ztk.js give the PNG and the tree too.
-# A renderer that the browser does not have is a skip.
+# On Linux Chrome draws with SwiftShader, which it brings with it, so a
+# machine with no graphics card has WebGPU and WebGL 2 too. The page asks
+# the browser itself, without ztk, for the renderer. A renderer that the
+# browser does not have is a skip with one line, and a failure at GitHub
+# (CI=true), where the browser has all of them. A renderer that the
+# browser has and ztk does not get is a failure.
 #
 #   tests/web-snapshot.sh
 #
@@ -49,10 +54,15 @@ port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0));
 server=$!
 trap 'kill $server 2>/dev/null; wait $server 2>/dev/null; rm -rf "$work"' EXIT
 sleep 1
+# The flags of tests/web.sh. WebGPU needs Vulkan, on macOS it is Metal.
+gpu=""
+[ "$(uname -s)" = Darwin ] || gpu="--use-angle=vulkan --enable-features=Vulkan --use-vulkan=swiftshader"
 for run in webgpu webgl2 cpu worker; do
     case $run in worker) q="worker=1" ;; *) q="renderer=$run" ;; esac
+    # $gpu has several flags on purpose.
+    # shellcheck disable=SC2086
     ZTK_BROWSER_VIEWPORT=400x300x1 ZTK_BROWSER_TIMEOUT_MS=60000 timeout 90 node "$root/tests/browser.mjs" "$browser" "$work/profile-$run" \
-        "http://127.0.0.1:$port/page.html?$q" --enable-unsafe-webgpu > "$work/$run.json"
+        "http://127.0.0.1:$port/page.html?$q" --enable-unsafe-webgpu $gpu > "$work/$run.json"
 done
 
 python3 -I - "$work" <<'PY'
@@ -79,14 +89,17 @@ for run in ("webgpu", "webgl2", "cpu", "worker"):
     if not r:
         check(False, "%s: the page gave no result" % run)
         continue
-    if r.get("error") and "renderer" in r.get("error", "") and run != "worker":
-        print("SKIP: %s: %s" % (run, r["error"]))
+    if r.get("browserHas") is False:
+        if os.environ.get("CI"):
+            check(False, "%s: the browser does not have it, and at GitHub it must" % run)
+        else:
+            print("SKIP: %s: the browser does not have it" % run)
         continue
     if r.get("error"):
         check(False, "%s: %s" % (run, r["error"]))
         continue
     if run != "worker" and r.get("renderer") != run:
-        print("SKIP: %s: the page has the renderer %s" % (run, r.get("renderer")))
+        check(False, "%s: the page has the renderer %s" % (run, r.get("renderer")))
         continue
     for k in ("snap", "snapf", "tree", "geometry", "pixel", "diff"):
         check(r.get(k) == native[k], "%s: %s as on the desktop%s" % (run, k, "" if r.get(k) == native[k] else ": %r" % (r.get(k) or "")[:120]))
