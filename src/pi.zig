@@ -444,6 +444,27 @@ fn cmdProfile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
     return .{ .str = out.written() };
 }
 
+/// `tclos::clock ID ?HZ?`: the rate of a clock of the firmware in Hz now,
+/// its least and its greatest rate. With HZ it sets the clock first. The
+/// numbers of the firmware: 3 the ARM, 4 the core with its L2 cache, 5 the
+/// V3D, 8 the SDRAM.
+fn cmdClock(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len < 2 or argv.len > 3) return i.wrongArgs("tclos::clock ID ?HZ?");
+    const id: u32 = @intFromFloat(std.math.clamp(try i.real(argv[1]), 0, 15));
+    if (argv.len == 3) {
+        const hz: u32 = @intFromFloat(std.math.clamp(try i.real(argv[2]), 0, 2e9));
+        var s: [9]u32 align(16) = .{ 9 * 4, 0, 0x0003_8002, 12, 0, id, hz, 0, 0 };
+        if (!pi.mailbox.call(&s)) return i.fail("the firmware did not set clock {d}", .{id});
+    }
+    var v: [4]u32 = undefined;
+    // The rate that was set, the least, the greatest, and the measured one.
+    for ([_]u32{ 0x0003_0002, 0x0003_0007, 0x0003_0004, 0x0003_0047 }, &v) |tag, *o| {
+        var g: [8]u32 align(16) = .{ 8 * 4, 0, tag, 8, 0, id, 0, 0 };
+        o.* = if (pi.mailbox.call(&g)) g[6] else 0;
+    }
+    return .{ .str = try std.fmt.allocPrint(i.alloc(), "now {d} least {d} greatest {d} measured {d}", .{ v[0], v[1], v[2], v[3] }) };
+}
+
 /// `tclos::counters`: a dict of the counts of the CPU since the start:
 /// cycles, then the events of `probe.events`.
 fn cmdCounters(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
@@ -1366,6 +1387,7 @@ fn run() u32 {
     pi.printf("tclos: {d} cores, ARM at {d} MHz\n", .{ n, pi.arm_hz / 1_000_000 });
     pi.printf("tclos: gpu: {s}\n", .{pi.v3d.status});
     it.register("tclos::stats", cmdStats) catch return fail("no memory for tclos::stats");
+    it.register("tclos::clock", cmdClock) catch return fail("no memory for tclos::clock");
     it.register("tclos::damage", cmdDamage) catch return fail("no memory for tclos::damage");
     it.register("tclos::servo", cmdServo) catch return fail("no memory for tclos::servo");
     it.register("tclos::gpu", cmdGpu) catch return fail("no memory for tclos::gpu");
