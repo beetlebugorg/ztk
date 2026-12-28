@@ -248,6 +248,12 @@ pub fn fromColorref(v: u32) geom.Color {
     return .{ .r = @truncate(v), .g = @truncate(v >> 8), .b = @truncate(v >> 16) };
 }
 
+/// The color of the system for an index of GetSysColor, such as 15 for
+/// COLOR_BTNFACE. A contrast theme changes them.
+pub fn sysColor(index: u8) geom.Color {
+    return fromColorref(GetSysColor(index));
+}
+
 /// The colors of the high contrast theme: GetSysColor gives them while
 /// the theme is on.
 pub fn contrastColors() plat.Appearance.ContrastColors {

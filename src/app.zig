@@ -210,6 +210,10 @@ pub const App = struct {
     /// The sheet of the colors of a contrast theme (0: none), and the colors.
     contrast_sheet: u32 = 0,
     contrast_colors: ?platform_mod.Appearance.ContrastColors = null,
+    /// The colors of the system of Windows at the last appearance event,
+    /// by index of GetSysColor (ztk#2521). A change parses again the
+    /// options that name one of them.
+    system_colors: [25]?geom.Color = @splat(null),
     classic_look: bool = false,
     /// The answer of `wm.windowingOf`, kept until ::ztk::priv::windowingsystem
     /// changes (`ws_flag`): the canvas asks it for each box. null: not
@@ -608,7 +612,7 @@ pub const App = struct {
         // system colors are valid. The app of a child interpreter with Tk
         // follows it, and its end leaves the setting as it was.
         const names = &@import("base/tkcolors.zig").system_names;
-        if (names.* == null) names.* = .{ .ctx = app, .on = systemNamesOn };
+        if (names.* == null) names.* = .{ .ctx = app, .on = systemNamesOn, .read = systemColorRead };
         app.start(opts) catch |e| {
             app.deinit();
             return e;
@@ -619,6 +623,14 @@ pub const App = struct {
     fn systemNamesOn(ctx: *anyopaque) bool {
         const app: *App = @ptrCast(@alignCast(ctx));
         return std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32");
+    }
+
+    /// A color of the system of Windows as the platform gives it now
+    /// (ztk#2521).
+    fn systemColorRead(ctx: *anyopaque, index: u8) ?[3]u8 {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        const c = app.platform.systemColor(index) orelse return null;
+        return .{ c.r, c.g, c.b };
     }
 
     /// Runs the native `trace` command. The name is not used, so a script that
@@ -666,6 +678,7 @@ pub const App = struct {
         if (opts.hub == null and opts.platform.touch) hub.focus_shown = false;
         // With no --dark, the scheme follows the system when the backend gives it.
         if (!opts.dark) app.followSystem();
+        app.followSystemColors();
         app.followMotion();
         app.followFontRender();
         app.style_root = root_dir;
@@ -1288,6 +1301,29 @@ pub const App = struct {
 
     /// Reads the dark mode and the accent color of the system, and restyles
     /// each widget when the scheme changed.
+    /// Follows a change of the colors of the system of Windows, as Tk does
+    /// when it paints: each option that names one, such as `-background
+    /// SystemHighlight`, gets the new color, and the styles compute again,
+    /// with the colors of classic.css (ztk#2521).
+    pub fn followSystemColors(app: *App) void {
+        var now: [25]?geom.Color = undefined;
+        for (&now, 0..) |*c, i| c.* = app.platform.systemColor(@intCast(i));
+        if (std.meta.eql(now, app.system_colors)) return;
+        app.system_colors = now;
+        const tkcolors = @import("base/tkcolors.zig");
+        var it = app.widgets.valueIterator();
+        while (it.next()) |w| {
+            for (w.*.opts) |*slot| {
+                if (!slot.set or slot.value != .color or !tkcolors.isSystemName(slot.text)) continue;
+                if (geom.Color.parseTk(slot.text)) |c| slot.value = .{ .color = c };
+            }
+        }
+        app.styles.generation +%= 1;
+        const dirty: widget.Dirty = .{ .style = true, .measure = false, .layout = false, .paint = true };
+        if (app.root) |r| r.invalidate(dirty);
+        for (app.tops.items) |t| t.invalidate(dirty);
+    }
+
     pub fn followSystem(app: *App) void {
         const a = app.platform.appearance() orelse return;
         const scale: f64 = std.math.clamp(a.font_scale, 0.5, 4);
@@ -3045,6 +3081,7 @@ pub const App = struct {
             },
             .lifecycle => {},
             .appearance => {
+                app.followSystemColors();
                 app.followSystem();
                 app.followMotion();
                 app.followFontRender();

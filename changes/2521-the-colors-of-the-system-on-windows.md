@@ -1,0 +1,1 @@
+- **The colors of the system on Windows, such as `SystemButtonFace`, follow the settings of the system** (#2521). ztk read them from a table of the light mode of Windows. It reads each one from the system when a color is parsed now, and a change of the colors, such as a contrast theme, gives the options that name one and the classic look the new colors at once.

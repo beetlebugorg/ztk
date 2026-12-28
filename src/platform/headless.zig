@@ -193,6 +193,9 @@ pub const Headless = struct {
     sel_calls: u32 = 0,
     /// The appearance of the system that a test sets. Null: light, with no accent.
     system: ?plat.Appearance = null,
+    /// The colors of the system by index of GetSysColor that a test sets
+    /// (ztk#2521). Null: the backend reads none.
+    system_colors: [25]?geom.Color = @splat(null),
     /// The trays: the last call of `traySet` for each, and the count of the ids.
     trays: std.ArrayListUnmanaged(TrayRec) = .empty,
     /// The recent documents: the paths of `recentAdd` since the last
@@ -440,6 +443,7 @@ pub const Headless = struct {
         .windowAction = vWindowAction,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
+        .systemColor = vSystemColor,
         .reducedMotion = vReducedMotion,
         .fileDialog = vFileDialog,
         .menuSet = vMenuSet,
@@ -833,6 +837,11 @@ pub const Headless = struct {
         return self(ptr).system orelse .{ .dark = false };
     }
 
+    fn vSystemColor(ptr: *anyopaque, index: u8) ?geom.Color {
+        const h = self(ptr);
+        return if (index < h.system_colors.len) h.system_colors[index] else null;
+    }
+
     fn vReducedMotion(ptr: *anyopaque) bool {
         return self(ptr).reduced_motion;
     }
@@ -857,6 +866,13 @@ pub const Headless = struct {
     /// Sets the appearance of the system and queues the event of the change.
     pub fn setAppearance(h: *Headless, w: *Window, a: plat.Appearance) void {
         h.system = a;
+        h.push(.{ .appearance = .{ .window = w } });
+    }
+
+    /// Sets a color of the system by index of GetSysColor and queues the
+    /// event of the change, as WM_SYSCOLORCHANGE does on Windows.
+    pub fn setSystemColor(h: *Headless, w: *Window, index: u8, c: ?geom.Color) void {
+        h.system_colors[index] = c;
         h.push(.{ .appearance = .{ .window = w } });
     }
 

@@ -354,6 +354,7 @@ pub const Win32 = struct {
         .textContext = vTextContext,
         .textCaret = vTextCaret,
         .appearance = vAppearance,
+        .systemColor = vSystemColor,
         .menuSet = vMenuSet,
         .menuEntrySet = vMenuEntrySet,
         .menuDrop = vMenuDrop,
@@ -1419,6 +1420,10 @@ pub const Win32 = struct {
     /// The dark mode from `AppsUseLightTheme` of the user (0 is dark), the
     /// accent from `DwmGetColorizationColor`, the color of the window
     /// frames, and the settings of accessibility (ztk#1226).
+    fn vSystemColor(_: *anyopaque, index: u8) ?geom.Color {
+        return winstate.sysColor(index);
+    }
+
     fn vAppearance(_: *anyopaque) plat.Appearance {
         var light: u32 = 1;
         var size: u32 = @sizeOf(u32);

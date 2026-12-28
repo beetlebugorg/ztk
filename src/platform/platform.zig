@@ -980,6 +980,11 @@ pub const Platform = struct {
         /// The dark mode and the accent color of the system. A backend
         /// gives an `appearance` event when they change.
         appearance: ?*const fn (ptr: *anyopaque) Appearance = null,
+        /// The color of the system now for an index of GetSysColor of
+        /// Windows, for the names of Tk such as SystemButtonFace
+        /// (ztk#2521). A backend gives an `appearance` event when the
+        /// colors change.
+        systemColor: ?*const fn (ptr: *anyopaque, index: u8) ?geom.Color = null,
         /// The font render settings of the desktop (ztk#2170): the dpi, the
         /// anti-aliasing, and the hinting. A backend gives an `appearance`
         /// event when they change.
@@ -1573,6 +1578,13 @@ pub const Platform = struct {
     pub fn appearance(p: Platform) ?Appearance {
         const f = p.vtable.appearance orelse return null;
         return f(p.ptr);
+    }
+
+    /// The color of the system for an index of GetSysColor, or null when
+    /// the backend reads none.
+    pub fn systemColor(p: Platform, index: u8) ?geom.Color {
+        const f = p.vtable.systemColor orelse return null;
+        return f(p.ptr, index);
     }
 
     /// The font render settings of the desktop, or null when the backend

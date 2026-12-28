@@ -7,7 +7,10 @@
 //! tools/oracle-colors.tcl compares each name with wish. The names that
 //! start with System are the colors of the system of Tk on Windows, with
 //! the values of the light mode of Windows 10 and 11 with the default
-//! settings, as wish 9.1.0 gives them; ztk#2521 reads them live.
+//! settings, as wish 9.1.0 gives them. On Windows the app reads each one
+//! from the system when it is parsed (ztk#2521), so it follows the colors
+//! that a person sets and the contrast themes; the table stays for the
+//! other systems and for a read that fails.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -808,16 +811,74 @@ pub const table = [_]Entry{
 /// Whether the names of the colors of the system of Windows count: only
 /// with the windowing system win32, as in Tk, where X11 and macOS give
 /// "unknown color name". The app sets it; with none set the names count.
-pub threadlocal var system_names: ?struct { ctx: *anyopaque, on: *const fn (*anyopaque) bool } = null;
+/// `read` gives the color of the system now for the index of GetSysColor,
+/// or null to keep the value of the table.
+pub threadlocal var system_names: ?struct {
+    ctx: *anyopaque,
+    on: *const fn (*anyopaque) bool,
+    read: ?*const fn (*anyopaque, index: u8) ?[3]u8 = null,
+} = null;
+
+/// The index of GetSysColor of Windows for each name of the system, in
+/// lower case. Three names share COLOR_GRAYTEXT, and SystemBackground is
+/// the color of the desktop.
+const system_index = [_]struct { []const u8, u8 }{
+    .{ "system3ddarkshadow", 21 }, // COLOR_3DDKSHADOW
+    .{ "system3dlight", 22 }, // COLOR_3DLIGHT
+    .{ "systemactiveborder", 10 },
+    .{ "systemactivecaption", 2 },
+    .{ "systemappworkspace", 12 },
+    .{ "systembackground", 1 },
+    .{ "systembuttonface", 15 },
+    .{ "systembuttonhighlight", 20 },
+    .{ "systembuttonshadow", 16 },
+    .{ "systembuttontext", 18 },
+    .{ "systemcaptiontext", 9 },
+    .{ "systemdisabledtext", 17 },
+    .{ "systemgraytext", 17 },
+    .{ "systemhighlight", 13 },
+    .{ "systemhighlighttext", 14 },
+    .{ "systeminactiveborder", 11 },
+    .{ "systeminactivecaption", 3 },
+    .{ "systeminactivecaptiontext", 19 },
+    .{ "systeminfobackground", 24 },
+    .{ "systeminfotext", 23 },
+    .{ "systemmenu", 4 },
+    .{ "systemmenutext", 7 },
+    .{ "systemplaceholdertext", 17 },
+    .{ "systemscrollbar", 0 },
+    .{ "systemwindow", 5 },
+    .{ "systemwindowframe", 6 },
+    .{ "systemwindowtext", 8 },
+};
+
+/// The index of GetSysColor of a name of the system in lower case.
+pub fn systemIndex(low: []const u8) ?u8 {
+    for (system_index) |e| if (std.mem.eql(u8, e[0], low)) return e[1];
+    return null;
+}
+
+/// True for a name of a color of the system, such as SystemButtonFace, in
+/// any case.
+pub fn isSystemName(name: []const u8) bool {
+    return name.len > 6 and std.ascii.eqlIgnoreCase(name[0..6], "system");
+}
 
 /// The value of a color name of Tk. The case does not matter.
 pub fn find(name: []const u8) ?[3]u8 {
-    if (name.len > 6 and std.ascii.eqlIgnoreCase(name[0..6], "system")) {
-        if (system_names) |s| if (!s.on(s.ctx)) return null;
-    }
     var buf: [64]u8 = undefined;
     if (name.len > buf.len) return null;
     const low = std.ascii.lowerString(&buf, name);
+    if (isSystemName(name)) {
+        if (system_names) |s| {
+            if (!s.on(s.ctx)) return null;
+            if (s.read) |read| {
+                if (systemIndex(low)) |i| {
+                    if (read(s.ctx, i)) |c| return c;
+                }
+            }
+        }
+    }
     var lo: usize = 0;
     var hi: usize = table.len;
     while (lo < hi) {
@@ -842,4 +903,39 @@ test "color names of Tk" {
     try std.testing.expect(find("agua") == null and find("crymson") == null);
     // `winfo rgb . PaleVioletRed3` of wish 8.6.16 is 52685 26728 35209.
     try std.testing.expectEqual([3]u8{ 205, 104, 137 }, find("PaleVioletRed3").?);
+}
+
+test "a color of the system comes from the system, and else from the table" {
+    const saved = system_names;
+    defer system_names = saved;
+    const Sys = struct {
+        var dark: bool = true;
+        fn on(_: *anyopaque) bool {
+            return true;
+        }
+        // A contrast theme with a black face, and no read for index 13.
+        fn read(_: *anyopaque, index: u8) ?[3]u8 {
+            if (!dark or index == 13) return null;
+            return .{ index, 0, 0 };
+        }
+    };
+    var ctx: u8 = 0;
+    system_names = .{ .ctx = &ctx, .on = Sys.on, .read = Sys.read };
+    try std.testing.expectEqual([3]u8{ 15, 0, 0 }, find("SystemButtonFace").?);
+    try std.testing.expectEqual([3]u8{ 17, 0, 0 }, find("systemdisabledtext").?);
+    try std.testing.expectEqual([3]u8{ 0, 120, 215 }, find("SystemHighlight").?);
+    Sys.dark = false;
+    try std.testing.expectEqual([3]u8{ 240, 240, 240 }, find("SystemButtonFace").?);
+    // A name of the table is no name of the system.
+    try std.testing.expectEqual([3]u8{ 100, 149, 237 }, find("CornflowerBlue").?);
+}
+
+test "each name of the system has an index of GetSysColor" {
+    var n: usize = 0;
+    for (table) |e| {
+        if (!isSystemName(e[0])) continue;
+        try std.testing.expect(systemIndex(e[0]) != null);
+        n += 1;
+    }
+    try std.testing.expectEqual(system_index.len, n);
 }
