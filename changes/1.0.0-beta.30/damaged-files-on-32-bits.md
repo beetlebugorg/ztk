@@ -1,0 +1,1 @@
+- **Fix a crash with some damaged pictures and fonts on 32 bits, also in the web build.** Such a file is now an error, or the font is read without the damaged part.

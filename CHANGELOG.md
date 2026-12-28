@@ -2,6 +2,245 @@
 
 ## Unreleased
 
+## v1.0.0-beta.30 (2026-12-28)
+
+- **A check of the dependencies, the sizes, and the start** (#180): `tools/bloat.tcl` compares the packages and their licenses, the dynamic libraries of each program, the size of each file of a release, and the instructions of the start to the first frame with the list `ci/bloat.txt`. It fails when one is not in the list or is over its budget.
+- **`ztk::snapshot PATH -format pdf` gives a PDF file of one page with the picture of a widget** (ztk#181): the page has 0.75 point for each logical pixel, as `CANVAS pdf`, and the pixels are those of the PNG. The new call `snapshot_as` gives a PNG, a WebP, or a PDF in Zig, C, Go, and Rust.
+- **The Inspect panel of a live demo works with the keyboard** (ztk#205): a click on a widget moves the focus into the panel, and Escape closes it and gives the focus back. A value that the reader typed and did not enter stays out of the widget.
+- **`ztk::style get` gives a script a computed CSS value or a CSS variable of a widget (#624).** `ztk::style get PATH background-color` and `ztk::style get PATH --accent` read the style after the cascade and the options of the widget. A color is `#rrggbb` or `#rrggbbaa`, which an item of a canvas takes, and a length is a number of logical pixels. The Zig API has `styleGet`, and C, Go, and Rust have the same call.
+- **`ztk::style scheme PATH light|dark|inherit` gives a window a color scheme of its own, and `:scheme(dark)` matches it (#625).** The rules of `@media (prefers-color-scheme: dark)`, the variables of `:root`, the title bar, and the toplevels below the window follow the scheme of the window. An app that forces a scheme needs no second copy of its variables. The Zig API has `styleGetWindowScheme` and `styleSetWindowScheme`, and C, Go, and Rust have the same calls.
+- **Add a face of symbols** (ztk#630): the signs that Inter and JetBrains Mono lack, such as ◐ ❚ ↻ ⌕ ▾ ✕ ⚙, come from a bundled subset of the Noto symbol fonts (167 KB, SIL Open Font License 1.1) in the desktop and Raspberry Pi builds. It is the first fallback face, so these signs keep the color of the text and are the same on each platform. It has no emoji such as ⭐ or ⚽, which keep their color form. On Linux, the search of the installed fonts for a missing sign with a text form takes a face of outlines before a color emoji face. A sign with the emoji selector, such as ⚙️, takes its color form from an installed font when one has it, and shows this outline when no installed font has its color form, and not an empty box. A font that an app adds comes after this face, so the app gets these signs from ztk.
+- **A label shows spans of its text in the look of a CSS part** (#631): `-spans {START END PART ...}` of `label` and `ttk::label` draws those characters with the color, the background, and the `text-decoration` of the rule `Label::PART`, as the matched letters of a search. The size of the label stays the same.
+- **checkbutton, radiobutton, button, and label options** (#744): a checkbutton and a radiobutton wrap their text at `-wraplength`, as a button and a label do. A button, a label, a checkbutton, and a radiobutton draw the ring of a `-highlightthickness` of the script, in `-highlightbackground` with no focus, as in Tk. A `-selectcolor` of the script fills the indicator of a selected checkbutton or radiobutton.
+- **`ztk::debug access` of an open submenu gives its lines** (#770), where it gave an empty list.
+- **`ztk::debug access ?PATHNAME?`** (#770): a script reads what a screen reader gets: the role, the name, the description, the state, the range, the box, and the parent of each widget and of each line of an open menu. A test of an app can check that each button has a name.
+- **A disabled `scale` on macOS looks like a disabled slider of the system** (#775). Its knob stays white, and the bar on its left is gray in place of the accent color. Before, the whole slider was half transparent.
+- **`aspect-ratio` for the items of a flex and a grid layout (#835).** `aspect-ratio: 16 / 9` gives an item its height from its width, or its width from its height. The container asks for the height of such items at its width, so a grid of square cards or a video in a column keeps its shape at each size of the window.
+- **`@container` rules, with `container-type` and `container-name` (#835).** A rule can follow the size of a container around the widget, such as `@container (min-width: 320px)`, in place of the size of the window. The content of a container does not size it, as in CSS, so a query ends. A window with no `@container` rule does no work for it.
+- **`@media (min-height: ...)` and `(max-height: ...)` (#835).** A rule can follow the height of the window, as it follows the width: `@media (max-height: 480px)`. A resize that crosses the limit applies the rules again.
+- **A new widget can fade in: `@starting-style`** (#836): a widget that
+  appeared took its style at once, as it had no old style for its
+  `transition` to start from. The rules in `@starting-style { ... }` are
+  that start: `Label { transition: opacity 150ms } @starting-style {
+  Label { opacity: 0 } }` fades each new label in. Less motion
+  (`ztk::animate reduce`) gives the true style at once. A widget that
+  the program hid and shows again starts from the block once more; a
+  scroll in a text or a canvas, and a window that comes back from an
+  icon, do not count. A widget
+  that goes away has no transition yet.
+- **Add a web build in parts** (ztk#845): `zig build wasm-split`, and `ztk bundle --target web --split` after `ztk runtime install web`, give a smaller `ztk.wasm`, and the page loads the terminal (`ztk::terminal`, `ztcl::vt`) at its first use from `parts/`. The first download is 166 KB smaller with brotli. `zig build wasm`, the release archives, the npm package, and `ztk bundle` with no `--split` keep one file.
+- **Fonts with CFF outlines** (ztk#1035): ztk now draws the `.otf` files and the `.ttc` collections that have cubic outlines, such as Noto Sans CJK and Source Han Sans. An installed family of such files no longer selects Inter, `font load` and `@font-face` read them, and on Linux the Chinese, Japanese, and Korean letters that no other face has come from an installed CJK font. A glyph with bad data in a font file, with CFF or TrueType outlines, draws nothing and no longer stops the frame.
+- **An underline and an overstrike have the place and the thickness of the font** (ztk#1043): ztk reads them from the tables `post` and `OS/2`, with the values of the weight in a variable font, and rounds them to whole pixels. The underline of Inter at 13 pixels is now 2 pixels under the baseline in place of 1, and the thickness follows the weight and the size of the font. This applies to `-underline` of a widget, a menu entry, a tab, and a canvas text, to the tags of a `text`, to the styles `underline` and `overstrike` of a font, and to `text-decoration`. The fonts of macOS and of the browser keep a line of a sixteenth of the line height.
+- **Text with the variable Inter measures and draws faster** (ztk#1055): the kerning of a pair reads flat tables of the coverage and the classes, built once for each face, in place of a search in each table of `GPOS`. The sizes of one weight share one table of advances, and a glyph gets its advance at its first use. The widths and the pixels are the same.
+- **Show the icon of `tk systray` and the notification of `tk sysnotify`
+  (Tk 9).** The icon has its text and runs the scripts of buttons 1 and
+  3. Both commands checked their arguments before and showed nothing. A
+  notification needs the capability `notify`.
+- **Add the tray icon on Linux with X11** (`ztk::tray`), as on Wayland.
+- **A page calls Tcl and Tk commands as JavaScript methods** (ztk#1138): `app.tcl.label(".foo", "-text", "Hello World")` and `app.call(...)` run one command with each argument as one word, and no script text. A function is a callback, and its command ends with its widgets. The `%` fields of `-validatecommand`, the `-command` of `spinbox` and `ztk::tray`, and the `-create` of a text window are also replaced inside a longer word of a command value. A command that waits, such as `tkwait` or `tk_messageBox`, gives a promise, and `app.callAsync(...)` does this for any command. An error throws a `TclError`.
+- **A screen reader reads each widget of a web app** (#1224): the page has one hidden element for each widget, with its role, name, value, and states from WAI-ARIA, and the rows, the tabs, and the menu entries. An element stays while its widget lives. The focus of the page follows the focus of ztk, an entry and a text have a real text field with the caret and the selection, and a screen reader can press a button, choose a row, and type.
+- **Tab leaves a web app** (#1224): at the last widget of the main window, Tab goes to the next element of the page, and Shift-Tab at the first widget to the one before it. Before, an app kept the keyboard of the page.
+- **The action of a switch and of a menubutton for a screen reader** (#1224): a press of a screen reader on the desktop changes a `ttk::toggleswitch` and posts the menu of a menubutton. Before, the menubutton gave a background error.
+- **Tab stays in its window** (#1224, #1227): Tab in the last widget of a toplevel, such as the message box, goes to the first widget of the same toplevel, as in Tk. Before, it went to the widgets of the main window. Shift-Tab in a text goes to the widget before it, as in Tk, and types no tab. Tab in a disabled text goes to the next widget.
+- **A guide to accessible apps** (#1227): [Accessible apps with ztk](docs/accessibility.md) has what ztk does for a screen reader and the keyboard, the names and the live regions that a script adds, and a checklist.
+- **A `ttk::notebook` shows the focus of the keyboard** (#1227): the selected tab has a ring while the notebook has the focus. Before, no part of it changed.
+- **The commands of Tk edit a path of the canvas (#1249):** `index`, `insert`, `dchars`, `rchars`, and `imove` work on the points of a `path` item, `scale` with two factors turns an arc into curves, and a mirror also turns the axis of an arc. `postscript` writes a path with `moveto`, `lineto`, `curveto`, and `closepath` in both dialects, where it left the item out before.
+- **`-clip` on canvas items.** `-clip TAGORID` clips an item by the shape of another item, which then does not draw. The edge of the clip has no anti-aliasing yet, and a text or an image is cut by the box of the clip.
+- **Add `CANVAS view bind`** (#1265): `-wheel 1` zooms with the wheel around
+  the pointer, `-pinch 1` zooms with two fingers, and `-drag BUTTON` moves
+  the view.
+- **`CANVAS artboard`** (ztk#1267) makes named boxes, such as pages, that draw under the items: `-size` A3, A4, A5, Letter, Legal, or a free size, at `-origin` and in `-orientation`, or `-box`; with `-fill` and `-visible`, and `at X Y` for the artboard under a point. `svg -artboard NAME` and `pdf -artboard NAME` export the box of an artboard: an A4 artboard gives an A4 page.
+- **A canvas paints an item under one device pixel as one box** (#1269): at a zoom below 1, an item whose box is under one device pixel on both sides is one quad on its pixel, in the color of its outline and its fill, with the alpha times the area that it covers. It makes no triangles and shapes no text. A small rectangle, circle, or text is lighter than before, because its paint covered more than its area. `bbox`, `find`, and `pick` do not change.
+- **`CANVAS guide` makes guides, and `CANVAS snap` snaps to them and to the artboards** (ztk#1274): a guide is a line at an x, at a y, or at an angle through a point. The targets `guide` and `artboard` of `snap` are on by default, and a guide on one axis leaves the other axis to the smart guides or to `-grid`. `guide layer NAME` draws the guides as thin lines in a layer with `-space screen`.
+- **`canvas postscript` prints pictures, gradients, and opacities** (#1282): a picture item prints as vectors in both dialects, and a linear or radial gradient of `-fills` and `-strokes` is a `shfill` of PostScript level 3. An item with an opacity, a pattern, or a conic gradient prints as an image. Before, a picture was absent, and the other items printed with `-fill` and no opacity. An item with `-clip` prints inside its clip.
+- **`canvas postscript` prints `-transform` and `-crop`** (#1282): an item with `-transform` prints under its matrix, and an image item with `-crop` prints only its part of the photo, in both dialects.
+- **Fix the first scripts of a web bundle, which the page did not run (#2351).** A bundle with a script `ext/load.tcl` runs it before the main script, in the page and in `ztk bundle --target web --check`, as each other target does. The compiled extensions of a project still give an error for the web, as the web build has no `ztcl::wasm` yet (ztcl#2379).
+- **The scales of the coming chart widget**: nice ticks of a value
+  axis, the short form of a number such as 1.2K, and the step of the
+  labels of a time axis for its width (#2377).
+- **`ztk::chart`**: a chart of bars and lines with a value axis of round
+  ticks, a category axis, a title, and a legend, with the series in the
+  native API of Zig, C, Go, and Rust (#2377).
+- **On macOS a script knows the screen, and places and zooms a window** (#2469, #68): `winfo screenwidth` and `winfo screenheight` give the size of the main screen, where they gave 1920 and 1080 on each Mac. `wm geometry WINDOW +X+Y` moves the window. `wm state WINDOW zoomed` and `wm attributes WINDOW -zoomed 1` zoom it, and they give the state of the window now, also after a click on the green button.
+- **Fix `ztk::document`, which could ask to reload a file that only the app itself had saved** (ztk#2475): on a busy Mac the system tells of a save some seconds later. The document compares the time of the file in nanoseconds now, so it sees that nothing changed. New permissions of a file bring no question either.
+- **Fix `ztk bundle` and `ztk run`, which ignored the key `exec_env` of `ztcl.project`** (ztk#2477): a program of `exec` gets the variables of the list and no other, as in a program of `ztcl build`. Before, it got the whole environment of the user, with no message. `--target pi-zero2` stops with an error that names the key.
+- **The key `exec_env` of a project takes `NAME=VALUE` in `ztk run` and `ztk bundle` too,** also with a space in the value.
+- **Fix an endless recursion in the web build, which ended the app** (ztk#2479): a proc that calls itself with no end gives the error `too many nested evaluations`, as in the desktop program, and the app goes on. Before, the module stopped with "memory access out of bounds", and each later call failed too. It holds for a script that JavaScript runs from inside another script as well.
+- **Fix a font with one bad glyph, which stopped the whole frame** (ztk#2485): the bad glyph draws nothing, and the rest of the window draws. Before, `frame failed: BadFont` came at each paint. A bad color image was read again in each frame, and is read one time.
+- **Fix `bbox` and `find` of a path with a sharp corner** (#2486): they left
+  out the tip of the miter. They also left out a layer of `-strokes` on an
+  item with an empty `-outline`.
+- **Fix the corners of a chord and a slice:** they have a bevel, as in Tk,
+  and no long spike.
+- **Add the `path` commands of a canvas to Zig, C, Go, and Rust** (#2487):
+  `flatten`, `reverse`, `point`, `outline`, `fromtext`, `unite`,
+  `subtract`, `intersect`, and `exclude`. Only `path data` was there.
+  The flags `-keep` and `-canvas` have no form there yet.
+- **The SVG, PDF, and PostScript of a canvas put the text after a tab at its tab stop,** as on the screen. The tabs were lost there. (ztk#2492)
+- **A carriage return ends a line in a canvas text, a label, a button, and a message, as in `wish`.** (ztk#2492)
+- **A tab after a letter with a combining mark goes to its tab stop.** (ztk#2492)
+- **Fix bold and italic text in the PDF of a canvas** (#2507): text of the
+  built-in font was regular and upright in it, also in `ztk::draw pdf`.
+- **A handler of background errors that runs the event loop** (ztk#2514): an error in the event loop of a handler of `interp bgerror` waits for the end of the handler, and the errors that wait come first, as in Tk. The handler was entered again. An error of the handler goes to the error output with the line `error in background error handler:` and its trace, also when the handler deleted its own interpreter.
+- **`<Map>` before the `<Unmap>` that it interrupts** (ztk#2514): when a binding of the content maps its container again and calls `update`, the container gets `<Map>` there and its `<Unmap>` after it, as in Tk. A window whose `<Map>` binding hides it again gets `<Unmap>`, and its content gets no events.
+- **A read of an option gives the type of Tk** (ztk#2515). In Python, `label["width"]` of a `ttk` label gives the int 402. It gave the string `'402'`.
+  - `-width`, `-height`, `-length`, and `-wraplength` of a `ttk` widget keep the text of the script, such as `403.4` and `10c`. ztk rounded it to pixels.
+  - `-padding`, `-tabs`, and `-displaycolumns` are lists of numbers.
+  - A check button, a radio button, a `ttk` scale, and a menu entry write a number to their variable for a number.
+  - `panedwindow panecget`, `grid info`, `pack info`, `wm resizable`, `wm minsize`, and `wm attributes` give numbers and lists. `place info` and the `state` of a `ttk` widget give one text.
+  - `-exportselection` of a `ttk` widget and `-striped` of a tree view give 0 or 1.
+  - The values, the text, and the ids of a tree view keep their types, also in `set` and `selection`.
+  - `cget -width` of a photo gives text, and `configure -width` gives one text. `-data` and `-format` keep their types.
+- **In Python, a read of an option gives the value that the program set, with its type.** `label["text"] = 7` gives 7, the text and the id of a row of a `Treeview` keep their type, and `bytes` come back as `bytes`. Before, many came back as strings.
+- **Option values follow Tk 9.1** (#2516): `cget` gives the value that Tk stores. A `-width` or `-height` below 0 of a `button`, `label`, `checkbutton`, or `radiobutton` reads as 0, and a `text` has at least one column. `-underline 5+2` reads as 7, and an index below 0 as an empty string. `-startline 0` and `-endline 0` of a `text` read as an empty string. A shortened word of a `ttk` widget reads in full, such as `vertical` for `-orient v`. A `ttk::panedwindow` refuses a new `-orient` after its create, and the `-width` and `-height` of a `ttk` widget refuse an empty value. The `-style` of an arc of a `canvas` reads as `pieslice` by default.
+- **The colors of the system on Windows, such as `SystemButtonFace`, follow the settings of the system** (#2521). ztk read them from a table of the light mode of Windows. It reads each one from the system when a color is parsed now, and a change of the colors, such as a contrast theme, gives the new colors at once to the options that name one, to the settings of `ttk::style`, and to the classic look.
+- **The Fluent Login goldens on Windows follow the integer raster**:
+  the edges of glyphs and rounded corners moved by 1 level (#2528).
+- **Fix a large photo that showed at half of its resolution** (ztk#2530): a photo with a side of more than 1,022 pixels and more than about 700 by 700 pixels in view lost each second pixel on a dense screen. It now shows each pixel, up to 2,097,152 in view, such as 1920 by 1080. Above that, it shows at a half of its size with the mean of its pixels, and a warning says so.
+- **A `text` on Linux has Control-d, Control-h, Control-k, Control-o, and Control-t, as in `wish`.** They did nothing before.
+- **`insert` and `delete` of a `ttk::entry` give the answer of `-validatecommand`,** and `set` of a `ttk::combobox` or a `ttk::spinbox` gives the error text of a trace of its variable that fails, as in `wish`.
+- **`hide` and `forget` of a `ttk::notebook` tab send `<Unmap>` to the page before they return,** and `<<NotebookTabChanged>>` comes as an event and not as an idle callback, as in `wish`.
+- **Shift with an arrow in a `ttk::treeview` at the level of Tk 9.1 goes on from the row of the last key or click,** also with no focus item, as in `wish` 9.1.
+- **`item -open` of a `ttk::treeview` gives the word that the script gave, such as `yes`,** and at the level of Tk 8.6 `true` or `false` after a key or a click.
+- **Fix `event info` and `event delete` for the standard virtual events,**
+  such as `<<Copy>>`, `<<SelectAll>>`, and `<<NextWindow>>` (#2557).
+  `event info` lists them with their keys, and `event delete` takes a key
+  from each widget. `bind all <Key-Tab> {}` no longer stops the Tab key.
+- **Add keys of Tk on X11 for Linux:** Control with `b`, `f`, `n`, and `p`
+  moves in a text, and the middle button puts the selection into it.
+  When the app binds one of these keys, the text leaves the key to the app.
+- **Remove Control with `b` and `f` from a text and an entry on Windows,**
+  as in Tk. They moved the insert cursor there.
+- **A touch that begins while the script of the last tap waits gets its own press and release** (#2560). A `<ButtonRelease-1>` binding with a `vwait` held the state of its finger until it ended, so the next touch counted as a second finger: its moves came, and its `<ButtonPress-1>` and `<ButtonRelease-1>` did not.
+- **A long word breaks after its hyphen** (#2561): with `-wraplength`, a
+  word that is wider than the line broke at any letter. It breaks after a
+  hyphen of it now, or at a zero-width space (U+200B), and only a part that
+  is still too wide breaks at a letter. A word that fits stays whole.
+- **The program is smaller** (#2565): all lists of ztk use one sort. Each list had its own copy of about 10 KB before.
+- **A rule for the width of the window works at the same resize** (#2566):
+  in `@media (max-width: 300px)`, a `display`, a `font-size`, or a size
+  took effect only at the next resize, and at the start of the program it
+  used the width from before the first layout. Colors were right.
+- **A canvas that changes in many places draws faster on a web page with
+  WebGL 2** (ztk#2572): the page built and uploaded the whole scene again
+  for each place. With 400 curves and 16 places, a frame needs 9 ms of
+  the module and WebGL, and not 69 ms.
+- **A canvas with many pictures in the window is fast** (ztk#2573). ztk
+  draws pictures from one image page of 1024 rows. From the tenth picture of
+  256 by 256 on, it drew each one as thousands of small boxes. The page now
+  grows to 2048 and 4096 rows when a paint needs it: 45 such pictures fit. An
+  app with few pictures uses no more memory than before.
+- **`ztk::draw image` draws all of its photos** (ztk#2574). Of 16 photos of
+  256 by 256 it drew 9, with no error. Now 45 fit, and a line on stderr says
+  how many photos found no room.
+- **A photo of a canvas is sharp on a Mac at a zoom** (ztk#2573). Metal
+  drew it soft, and each other renderer drew whole pixels.
+- **`vwait` and `tkwait` end when a script in a frame ends them** (ztk#2575), such as a `<Configure>` binding that writes the variable, or a timer that runs in an `update` of that binding. With no other event to come, the wait raised "would wait forever" although the variable was written, or slept on until the next event. It also raised while the frame with the binding was still due.
+- **A running `ttk::progressbar` moves on when another widget changes** (ztk#2576). An indeterminate bar stood still after the first change of a label next to it.
+- **A `ttk::progressbar` glides to a new `-value`** (ztk#2577), as it does for `step` and for a linked variable. A new value in the middle of a glide starts at the place that the bar shows, with no leap.
+- **A child with a `box-shadow` or a focus outline stays in its frame** (ztk#2578). Its ground, its text, and its own children were painted past the edge of the frame, as far as the shadow reaches. Only the shadow and the outline go past an edge now, and only past an edge that the child itself does not cross.
+- **The on-screen keyboard types capitals with accents in each layout** (ztk#2579): a long press on `A` of `es` shows `Á`, and one on `Ε` of `el` shows `Έ`. The layouts `en-US`, `de`, `fr`, `es`, `sv`, and `el` lacked them. A dead key joins with a capital too: `´` then `E` types `É`. The shift of one letter ends with a dead key, so shift, `¨`, and `u` type `ü`.
+- **The on-screen keyboard has a globe key only with two languages or more** (ztk#2580): with one language the key did nothing. The space bar takes its room.
+- **The on-screen keyboard begins each text field with its letters** (#2583): after a sign or a digit in one field, the next field opened with the page of the signs.
+- **`ztk --direct`: a panel that opens after a small move no longer misses a refresh** (#2587). With KMS, a frame starts shortly before the blank, and that time followed the cost of the last frame. After some cheap frames it was too short for a dear one. It now follows the dearest of the last 64 to 128 frames.
+- **`tk insets` knows the keyboard of a phone in a browser** (#2589): on
+  the web, `tk insets` gave `keyboard 0` while the keyboard covered the
+  foot of the page, so a text field stayed under it. The page reads its
+  visual viewport now: the part of the window below it is the keyboard,
+  with an `<<Insets>>` event as it comes and goes. A page that a person
+  zoomed in has no keyboard.
+- **Fix an APK that Android refused to install when a folder argument held the main script** (#2591). `ztk bundle -o App.apk main.tcl .` wrote `assets/app/main.tcl` twice. Now each name is in the APK once, the first one given.
+- **Fix an app that ends on x86_64 Android at its first wait** (#2592).
+  The event loop waited with `poll`, which Android refuses there. It
+  waits with `ppoll` now, as on arm64.
+- **Fix empty boxes in a text with `letter-spacing`, `line-height`, or tabular digits** (ztk#2595): such a text now shows a letter of an installed font also when ztk found that font after it drew the text for the first time.
+- **A canvas item with `-clip` is cut in `canvas svg` and `canvas pdf` too** (#2605), and the clip item is left out. Before, both drew whole. The clips of a page of a PDF also stay in an export.
+- **A wide line ends along the edge of its `-clip`** (#2605). Before, the cut went straight across the line.
+- **The time of a finger** (ztk#2613): `<<TouchBegan>>`, `<<TouchMoved>>`, and `<<TouchEnded>>` now give the time of the event as `%t`. It was 0.
+- **`canvas` shows the new picture of a photo after a change** (#2615). A canvas that was painted twice went on with the old picture after `put`, `copy`, `blank`, or `configure -file`, and after the photo was deleted and made again. The box of an image item now follows the size of its photo.
+- **A canvas text that the edge cuts shows its own letters while `ztk::animate -coords` moves it** (#2586). The canvas showed letters of the end place on the way: a column of digits that rolled by one line showed the next digit in the place of the first one.
+- **`ztk::animate -width` gives no width below 0** (#2585). A curve that passes its end, or a spring, took the width of a canvas item below 0 on the way to 0, and an outline of one pixel showed for a moment.
+- **A child app with `-use` draws on the canvas of its host**: a program that a host loads into one of its frames, for example with `safe::loadTk p -use [winfo id .f]`, has no window of the system anymore. ztk paints it as a group in the picture of the host, clipped to the frame, with its own focus, menus, and animations. It works on systems with one window for each app, such as a phone or the web, and screen readers find its widgets.
+- **The limits of `interp limit` hold in the events of a child app**: a loop with no end in a binding, a button, or a timer of the child stopped the whole program. Now the child gets the error of its limit, and the host goes on.
+- **A finger that drags from a text field scrolls the page and opens no keyboard** (#2584). An `entry`, a `spinbox`, a `combobox`, and their ttk forms took the focus at the press of each drag, so a scroll of a long form that began on a field opened the on-screen keyboard. The field now takes the focus at the lift of a tap. A drag of a finger in such a field no longer selects text: a long press and the handles do. With `set ::ztk::magnifier 0`, the drag selects as before.
+- **The on-screen keyboard has a page for a position on the earth**: `ztk::keyboard field .e -inputtype position` shows the digits, `N`, `S`, `E`, `W`, `°`, `'`, `"`, `-`, a period, a comma, and a space on one page with high keys.
+- **The on-screen keyboard has no emoji key when no font of the system has emoji**: the key and the picker showed empty boxes there.
+- **A long text that wraps no longer holds the window.** A `label`, `button`, or `ttk::label` with `-wraplength` and 100,000 letters took 13 seconds for one layout, and a `message` with no `-width` took 45 seconds. For each line, ztk measured all of the text that was left. Now it measures only as much as the line needs, and a `message` keeps its lines between its layout and its paint. The same texts take under 100 ms, and the breaks are where they were. A `message` with `-width` and a canvas text item with `-width` had the same fault for one very long word.
+- **A press of a screen reader in a listbox with `-selectmode multiple`** keeps the other rows, as a press of the mouse does (#1224).
+- **A screen reader on Linux hears what changes.** A new name, description, value, or state of the widget with the focus, a new title, a move of a scale or a spinbox, a check box that changes, and the text deleted in an entry were silent. A scale, a progress bar, and a spinbox also have their value, so Orca says it. A clock in the title or in the widget with the focus is said twice and then only when it rests for 10 seconds, or at a key.
+- **A large window speaks to a screen reader at once, and needs no CPU while it rests.** On Linux, each question of Orca collected all the widgets of the window again, and each field with no name of its own was compared with each widget beside it. With 1,000 labels and 1,000 entries, Orca was silent and the program used a full core. Now the tree is kept until a widget changes, and Orca gets all the widgets in one answer. An empty panel is between a window and its widgets when it has more than 64 of them directly in it.
+- **A screen reader on Linux hears of a widget that is added to an open window, and `ttk::toggleswitch` is a toggle button.** The switch had an unknown role and no state. Of many widgets that come at once, the first 16 are told one by one, and then one for each parent.
+- **Orca reads the `text` widget.** It gave no text to a screen reader on Linux. Now the arrow keys say the letter, the word, or the line on the screen, and the selection and each typed letter are told. Only the part that the reader asks for is copied, so a log of 50,000 lines stays quick.
+- **`ztk::accessible` tells the screen reader the description, the lines of a menu that ztk draws are in its tree, and a frame with the role of a control takes its press.** The text of `-description` was kept and went to no screen reader. A posted menu and a menu bar had no nodes, so the arrows in a menu said nothing. A press of the screen reader on a frame with `-role button` did nothing; now the frame gets a click. On Wayland, a menu that a press of the screen reader opens stays open.
+- **A screen reader hears each window on Wayland.** Only the main window went to Orca, so a dialog such as "Save changes?" was silent. Each toplevel has its own tree now, from its opening to its close. A toplevel of the class `Dialog` or with a master of `wm transient` is a dialog, and Orca says its text when it opens. After a dialog closes, Orca says the widget that has the focus again.
+- **Orca reads an entry letter by letter.** The caret of an entry, a combobox, and a spinbox was always at 0 for a screen reader on Linux, so the arrow keys said nothing. Left and Right say the letter at the caret, Left and Right with Control say the word, and a selection is said. A password field still gives no text and no place of its caret.
+- **A screen reader hears a window on X11.** The AT-SPI bridge ran only on Wayland. An X11 window gives Orca the same tree, the focus, the active window, and the texts of `ztk::announce`, also when Orca starts after the program.
+- **The press of a screen reader on the menu bar does what a click does.** A second press on the open entry closes its menu, and an entry with no menu runs its command.
+- **A child with a shadow that `scale` or `rotate` moves past the edge of its frame ends at that edge** (#2578): its ground and its shadow went past it, as far as the shadow reaches.
+- **An animation with `-delay` no longer stands still at the end of its delay.** In `ztk --headless` on Linux, about one animation in ten with a delay never started: its state said `running`, and no frame came. Two frames that drew nothing could read the same microsecond of the clock, and the second one then asked for no next frame. It asks for it now. (ztk#2588)
+- **A program can give functions of its own to a WebAssembly app**: `ztk::wasm::run -interface {WIT PREFIX}` reads a WIT file and calls your proc for each of its functions, with no generated code. With `-sandbox 1` in a child interpreter, code of a stranger has its panel in your window and these functions, and nothing else ([run](docs/commands/wasm/run.md#an-interface-of-your-program)). `-data BYTES` runs a module that is not a file. [`ztk::wasm::worker`](docs/commands/wasm/worker.md) does the same in a thread with no window, so a slow module does not hold up the screen.
+- Fix a crash when the app closes while a text field has the focus.
+- **`ztk::animate next SCRIPT` runs a script one time at the start of the next frame, with the time of that frame in milliseconds.** A motion that a script computes, such as a card that follows a finger and then glides, calls it again from inside the script and so moves one step for each frame of the screen, on each platform. Before, such a motion used a timer of `after`, which does not follow the screen, so some frames showed no new place. It costs nothing when no script asks, and with `--headless` it follows `ztk::clock set`.
+  A script of `ztk::animate next` can call `update`: the frame outside goes on with its own time and its own calls after it.
+  With more than one window, a script that calls `next` again runs one time for each frame of the screen, and not one time for each window.
+- **A program in Zig can say its name to a desktop on Linux**: `ztk.Ui.init` takes `.app_id`, such as `.app_id = "org.example.Notes"`. It is the app id of Wayland and the WM_CLASS of X11, so the task bar shows the name and the icon of `org.example.Notes.desktop`. Before, each such program was `ztk` there.
+- **The background of a canvas no longer shows through its pictures at a zoom.** With 10 or more pictures of 256 by 256 in the window, some had stripes with the color of the background, at a zoom such as 0.4 or 1.1. The same was so on a screen with a scale such as 1.5.
+- **`ztk bundle` no longer builds an app with an old ztk in it.** It took a runtime from `lib/ztk/runtime/` beside the program also when that was of an older version, and the app then failed with a strange error of Tcl. It uses its own program now, or stops for another target, and names the old runtime. (New in this version: a runtime names its version, so a runtime of an earlier version counts as old.)
+- **A canvas text draws the underline and the overstrike of its font.** `-font {Helvetica 24 underline}` and a named font with `-overstrike 1` drew no line in a text item, and a label drew it. (ztk#2490)
+- **`index @x,y` of a canvas text item follows its `-transform`.** A click on a text with a transform put the caret at the character of the place before the transform. (ztk#2483)
+- **A tab in a canvas text draws an empty gap.** With a font that has no glyph for a tab, the box of a missing glyph stood at the start of the gap. (ztk#2492)
+- **Changed:** the full set of CI runs on main each night, and a failed night opens an issue. A person can still start a run at any time. The jobs run on our cloud runners only while the repository variable `CLOUD_CI` is on, and on the machines of GitHub otherwise.
+- **`ztk::class` with no change draws nothing**: `ztk::class W add NAME`
+  for a class that the widget has, `remove` for one that it does not
+  have, and `set` to the same list ask for no style, no layout, and no
+  frame. An app that says its state again at each tick of a timer, as
+  Lookout does with a position at anchor, then draws nothing at rest.
+- **A click in another window no longer runs an entry of an open menu.** With a menu open in one window, ztk took a click in a second window of the app as if it was at the same place of the first one. So the entry there lit up, and its command ran. The same was wrong for each `grab`: `%x`, `%y`, `%X`, and `%Y` of an event from another window are now the place of the pointer, as in Tk. On Wayland the place of a window is not known, and nothing changes there.
+- **Fix a crash with some damaged pictures and fonts on 32 bits, also in the web build.** Such a file is now an error, or the font is read without the damaged part.
+- **A code block of the docs that starts to scroll gets its place for the Tab key**: before, it got it only when the window changed its width, and not when a part beside the text came or went.
+- **The download page has 1.0.0-beta.29**: its links and commands named
+  beta.28, and the website is built with beta.29 of ztk and ztcl.
+- **Each finger can hold a control of its own.** Two fingers now move two scales at the same time, and hold two buttons that have a binding for the press. Before, the pointer was one: a second finger on another control did nothing. The control of each more finger gets the press, the drag, and the release of button 1 of that finger. See [Phones](docs/platforms/phones.md).
+- **An app keeps its memory level while a person uses it.** What a script made for a key, a click, a move of the pointer, the focus, a new size, or an event of `event generate -when` stayed in memory. An app that ran for hours grew without end.
+- **A program in Zig can show a texture that it draws with the GPU itself, with no copy of the pixels**, on macOS and on Linux with Wayland and Vulkan: `app.atlas.ext.show` takes a `ztk.external.Texture`, an `MTLTexture` or the memory of a Vulkan image. A widget paints it with `Builder.external`, as an image of pixels. Where the renderer cannot show it, such as on X11 and on Windows, it sets `Texture.refused`, and the program gives the pixels as before.
+- **The file window that ztk draws has no place `//zipfs:/` any more.** These are the files in the program itself. A person who looked for a file saw the name on the left side, and it helped nobody.
+- **A menu that closes under a finger does not block the next tap**: when
+  the menu closed at the same moment as the finger went up, the gesture
+  stayed open, and the next tap did nothing.
+- **A finger moves a text that is longer than its entry.** A drag across the field moves the text, and a drag down still scrolls the page.
+- **A drag scrolls the view that goes the way of the finger.** With views inside each other, a drag down that began on a view that only scrolls across did nothing. It now moves the page around it.
+- **A second finger no longer ends a scroll.** A thumb that rested on the screen stopped the scroll of the first finger. Only a widget with a binding for a pinch still takes two fingers as a pinch.
+- **Two thumbs tap two buttons one after the other.** The tap of the second thumb was lost when it came down before the first one was up. The on-screen keyboard lost the letter of the first thumb in the same case. Both now act in the order of the presses.
+- **`examples/gallery.tcl` fits each screen.** Its window was 1402 points high, so a laptop showed neither the dialogs nor the tree, and cut the text. The cards scroll now, and the two scrollbars of the gallery stay in sight.
+- **A label with a long text scrolls as fast as many short labels**:
+  each step painted all lines of the text, also those outside the view,
+  and broke the text for `-wraplength` two times. A label now paints only
+  the lines near the view, and keeps its line breaks until the text, the
+  font, or the width changes. A button, a menubutton, and a tab of a
+  notebook paint their text in the same way.
+- **The check of a disabled box and the dash of a mixed one show in Ember, Blueprint, Deck, Mono, Phosphor, and Pixel.** Both were in the color of the box, so a mixed box looked empty, and a disabled box that is on looked like one that is off. A disabled radio button shows its dot too.
+- **The outline of a widget stays below a widget that lies above it.** With `outline` in a style, the line was drawn over a panel that `raise` or `place` put on top. It still shows over a neighbor at the same level, such as a label next to an entry with the focus.
+- **`canvas path reverse` takes a path with a close at any place.** With two closes in a row, or a line after a close, the program ended with a crash.
+- **Pictures cost less on a Raspberry Pi with no operating system.** Before each picture, the program wrote the whole image page of 4 MB from the cache to the memory. It writes only the pixels of the picture now.
+- **The Raspberry Pi with no operating system draws more frames in a second.** Each frame waited 16.7 ms after the last one, also when it was late. The wait now counts from the start of the last frame. The masks of the round corners, the borders, and the shadows stay from frame to frame while nothing changes them.
+- **Fix the parts of a text that a screen reader on Linux reads backward.** A letter with its own accent is one character from both sides. A sentence is a sentence and no longer the whole paragraph, and the end of a word or a sentence is a border of its own.
+- **Fix `series delete` and `series names` of a chart, which ignored more words** (ztk#2604): `.c series delete a b` deleted only `a` and gave no error. With a wrong number of words, both give an error now, and nothing changes.
+- **The docs site shows the colors of code.** A code block had the marks for its colors, and the style of the site had no rule for them, so each block was plain.
+- **`CANVAS svg import` reads a text with a very large `font-size`.** A size such as `1e19` stopped a debug build, and gave an error for the font in a release build. The size now stops at the largest size of a font.
+- **An SVG that asks for too much work is an error, and no longer holds the program.** A file of some KB could take many seconds or not end, in `image create photo` and in `CANVAS svg import`. The limit of a photo is about four layers over a whole image of 8,192 by 8,192 pixels, or 16 layers at 4,096 by 4,096.
+- **Breaking: `ztk test` gives a test file no capability that you did not name.** A line `#: allow exec` at the top of a test file gave it `exec` when the project allowed it, with no question, so the tests of a foreign project could start programs. The line now only says what the file needs. Give it with `ztk test --allow exec`.
+- **A `text` widget with `-wrap word` keeps the words after a tab whole** (ztk#2581). The line broke inside a word when the text after the tab was too long for it. It breaks before the word now, as in Tk.
+- **Two fingers scroll two views, and the finger that is left scrolls on.** One finger on each of two lists moved only one of them: the second finger ended the first one as a tap and took its place. Each finger now scrolls its own view, with its own glide, and neither is a tap. Two fingers on one view scroll it as one finger does, and when the first lifts, the other goes on from where the view is. After a pinch on a widget with a binding for it, the finger that is left scrolls the view again. Before, it did nothing until it was lifted and put down again. When the second of two fingers drags and the first is still, the view scrolls and no row is pressed. A touch on a list that another finger drags selects nothing.
+- **`update geometry` gives the sizes with no picture**: a layout that needs a
+  size, as `winfo reqheight` or the count of a text, called
+  `update idletasks`, which draws and shows a whole picture each time.
+  `update geometry` runs the same style, layout, and paint, with the scroll
+  commands of a redisplay, and leaves the picture to the loop.
+  `update idletasks` is as in Tk. On a desk, a report of Lookout shows
+  after 21 to 28 ms with it, and after 45 to 56 with `update idletasks`.
+- **Fix a web app that ended with "Maximum call stack size exceeded" on ARM** when a button pressed itself without an end. The script gets the error "too many nested evaluations" now, as on x86-64. Endless recursion of each kind stops an eighth earlier in a web app.
+- **`wm geometry . +X+Y` moves a window on X11, and `winfo rootx` and `rooty` give its place on the screen there.** Before, the window stayed where the window manager put it, and a script got the place that it asked for.
+
 ## v1.0.0-beta.29 (2026-12-24)
 
 This release moves ztk closer to Tk. More keys and defaults follow Tk, a finger
