@@ -151,7 +151,7 @@ set spec::covers {
     label {label ttk::label} labelframe {labelframe ttk::labelframe} menubutton {menubutton ttk::menubutton}
     menu menu message message paned {panedwindow ttk::panedwindow} separator ttk::separator
     sizegrip ttk::sizegrip canvas {canvas ztk::pdfview} window toplevel
-    badge ztk::badge terminal ztk::terminal switch ttk::toggleswitch
+    badge ztk::badge terminal ztk::terminal chart ztk::chart switch ttk::toggleswitch
 }
 set spec::radiusUse {s "check boxes, list rows" m "controls, panels, tabs" l "the outer edge of the ring of a panel" flare "the concave foot of a folder tab, where its line turns into the line of the page" full "badges, radio buttons, switches"}
 # The smallest target of a finger, in CSS pixels: the height of each
@@ -596,6 +596,23 @@ spec::widget canvas name Canvas cmd canvas \
     } \
     parts {} \
     behavior {"A canvas is a field for drawing. The app gives the color of each item; use the roles of the palette."}
+
+spec::widget chart name Chart cmd ztk::chart \
+    make {
+        ztk::chart $w -width 240 -height 130 -categories {Mon Tue Wed Thu Fri} \
+            -title "Tickets per day" -summary "Open tickets peak on Thursday."
+        $w series add open -label Open -values {3 5 2 6 4}
+        $w series add average -label Average -kind line -dash 1 -values {4 4 4 4 4}
+    } \
+    states {rest {}} \
+    rules {} \
+    parts {} \
+    behavior {
+        "A chart shows a few numbers next to each other. Bars compare the values of the categories; a line shows a trend, or a target over the bars."
+        "The series take the colors of a fixed palette, in order, so a series keeps its color. Use -color only when a color has a meaning."
+        "Give it a -title, and a -summary that says what the numbers show: a screen reader reads both."
+        "It takes no focus and has no action."
+    }
 
 spec::widget window name Window cmd toplevel \
     make {ttk::label $w -text "The window behind the panels"} \
