@@ -1,6 +1,7 @@
 //! The entry of the image of ztk for the Raspberry Pi 5 with no operating
 //! system. It is smaller than the one of the Pi Zero 2 (`pi.zig`): one core, a
-//! picture on HDMI, and the GPU. It has no touch, no network, and no card yet.
+//! picture on HDMI, the GPU, and a touch panel on a USB plug. It has no network
+//! and no card yet.
 //! The image runs the script or the app that the build puts in it, and the
 //! watchdog ends it after `-Dpi5-seconds`: the board then starts its usual
 //! system again.
@@ -55,6 +56,9 @@ var it: ztcl.Interp = undefined;
 var head: *Headless = undefined;
 var app: *ztk.App = undefined;
 var screen: pi5.board.Screen = undefined;
+/// The screen at its own size, with two pictures. Null: the picture of the
+/// firmware, `screen`, stays.
+var full: ?pi5.hdmi.Picture = null;
 var end_us: i64 = 0;
 
 fn now() i64 {
@@ -66,10 +70,12 @@ fn write(_: ?*anyopaque, text: []const u8) void {
 }
 
 /// The frames since the last line of the log, and their times.
-const Times = struct { frames: u32 = 0, draw: i64 = 0, copy: i64 = 0, step: i64 = 0, worst: i64 = 0, chip: i64 = 0, jobs: u64 = 0 };
+const Times = struct { frames: u32 = 0, draw: i64 = 0, copy: i64 = 0, step: i64 = 0, worst: i64 = 0, chip: i64 = 0, jobs: u64 = 0, wait: i64 = 0 };
 var times: Times = .{};
 var window_target: ztk.render_thread.Target = undefined;
-var seen: u64 = 0;
+/// The frame that each of the two pictures has, and the one to fill next.
+var seen: [2]u64 = .{ 0, 0 };
+var next_picture: u1 = 1;
 
 fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
     const t0 = now();
@@ -83,10 +89,23 @@ fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
 
 /// Copies the changed parts to the screen, with its 16 or 32 bits a pixel.
 fn show(ctx: *anyopaque) void {
+    if (full) |p| {
+        // The picture to fill is free when the screen shows the other one.
+        const t0 = now();
+        while (!p.shows(next_picture ^ 1) and now() - t0 < 50_000) asm volatile ("wfe");
+        times.wait += now() - t0;
+        const len = @as(usize, p.width) * p.height * 4;
+        _ = Headless.copyTo(ctx, @as([*]u8, @ptrFromInt(p.base[next_picture]))[0..len], p.width, p.height, &seen[next_picture]);
+        p.show(next_picture);
+        next_picture ^= 1;
+        if (touch_first != 0) touch_worst = @max(touch_worst, now() - touch_first);
+        touch_first = 0;
+        return;
+    }
     const f = screen;
     if (f.depth == 32 and f.pitch == f.width * 4) {
-        _ = Headless.copyTo(ctx, @as([*]u8, @ptrFromInt(f.base))[0 .. f.pitch * f.height], f.width, f.height, &seen);
-    } else if (Headless.drawn(ctx, &seen)) |d| {
+        _ = Headless.copyTo(ctx, @as([*]u8, @ptrFromInt(f.base))[0 .. f.pitch * f.height], f.width, f.height, &seen[0]);
+    } else if (Headless.drawn(ctx, &seen[0])) |d| {
         const im = d.image;
         if (im.width != f.width or im.height != f.height) return;
         const src: [*]const [4]u8 = @ptrCast(im.pixels.ptr);
@@ -104,10 +123,77 @@ fn show(ctx: *anyopaque) void {
     pi5.board.barrier();
 }
 
+/// The touches of a panel on a USB plug: 0 to 4095 on each axis of its glass.
+const touch = @import("pi_touch.zig");
+var touches: touch.Filter = .{};
+/// The glass does not lie exactly over the picture: the scale and the shift in
+/// pixels of X, then of Y. `tclos::touch map` sets them.
+var touch_map: [4]f32 = .{ 1, 0, 1, 0 };
+/// The reports since the last line of the log, and the longest time from a
+/// report to the frame that shows it.
+var touch_reports: u32 = 0;
+var touch_first: i64 = 0;
+var touch_worst: i64 = 0;
+
+fn pollInput() void {
+    pi5.usb.poll();
+    // A move that a newer one follows has no work.
+    var last: ?touch.Filter.Out = null;
+    while (pi5.usb.take()) |r| {
+        const b = r.bytes[0..r.len];
+        if (b.len < 6) continue;
+        touch_reports += 1;
+        const at: i64 = @intCast(r.us);
+        const x = @min(std.mem.readInt(u16, b[2..4], .little), 4095);
+        const y = @min(std.mem.readInt(u16, b[4..6], .little), 4095);
+        for (touches.sample(.{ .t = at, .tip = b[0] & 1 != 0, .x = @floatFromInt(x), .y = @floatFromInt(y) })) |o| {
+            if (last) |l| if (o.phase != .moved) giveTouch(l);
+            if (o.phase == .moved) last = o else {
+                last = null;
+                giveTouch(o);
+            }
+        }
+    }
+    if (last) |l| giveTouch(l);
+    touches.tick(now());
+    for (touches.out[0..touches.n]) |o| giveTouch(o);
+}
+fn giveTouch(o: touch.Filter.Out) void {
+    if (head.windows.items.len == 0) return;
+    if (touch_first == 0 and o.phase != .ended) touch_first = o.t;
+    const w = head.windows.items[0].win;
+    const sw: f32 = @floatFromInt(screen.width);
+    const sh: f32 = @floatFromInt(screen.height);
+    const sx = std.math.clamp(o.x * sw / 4096.0 * touch_map[0] + touch_map[1], 0, sw - 1);
+    const sy = std.math.clamp(o.y * sh / 4096.0 * touch_map[2] + touch_map[3], 0, sh - 1);
+    const vw = build_options.pi_view_width;
+    const k: f32 = if (vw != 0) sw / @as(f32, @floatFromInt(vw)) else 1;
+    // With the time of the report: a lift comes later than it was.
+    head.push(.{ .touch = .{ .window = w, .id = 0, .phase = switch (o.phase) {
+        .began => .began,
+        .moved => .moved,
+        .ended => .ended,
+    }, .x = sx / k, .y = sy / k, .time_ms = @truncate(@as(u64, @intCast(@max(o.t, 0))) / 1000) } });
+}
+fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len == 6 and std.mem.eql(u8, try i.str(argv[1]), "map")) {
+        for (&touch_map, argv[2..6]) |*m, v| m.* = @floatCast(try i.real(v));
+        return .{ .str = "" };
+    }
+    return i.wrongArgs("tclos::touch map XSCALE XSHIFT YSCALE YSHIFT");
+}
+
+/// True when the screen shows the newest picture, so that the other one is free.
+/// The work of a frame begins only then, with the newest place of the finger.
+fn pictureFree() bool {
+    return if (full) |p| p.shows(next_picture ^ 1) else true;
+}
+
 fn step() void {
     if (now() < end_us) pi5.board.watchdog(10_000_000);
     const t0 = now();
     head.now_us = t0;
+    pollInput();
     _ = app.doOneEvent(false) catch {};
     app.flush() catch {};
     const t = now() - t0;
@@ -145,10 +231,23 @@ fn cmdGpu(i: *ztcl.Interp, _: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     return .{ .str = try std.fmt.allocPrint(i.alloc(), "state {s} jobs {d} miss {{{any}}}", .{ gpu.status, gpu.jobs, @import("render/cpu.zig").split_miss }) };
 }
 
+fn startFull() !void {
+    const data = pi5.hdmi.edid() orelse return error.NoData;
+    const t = pi5.hdmi.Timing.of(&data) orelse return error.NoTiming;
+    for (pi5.pictures) |a| @memset(@as([*]volatile u8, @ptrFromInt(a))[0 .. t.width * t.height * 4], 0);
+    full = try pi5.hdmi.start(t, screen, pi5.pictures);
+    screen = .{ .base = pi5.pictures[0], .width = t.width, .height = t.height, .pitch = t.width * 4, .depth = 32 };
+}
+
+/// The seconds of a trial, as a text that a script can change in the image.
+const end_text: *const [13]u8 = std.fmt.comptimePrint("SECONDS={d:0>5}", .{@as(u32, seconds)});
+
 fn run() !void {
-    end_us = now() + seconds * 1_000_000;
+    const end: [13]u8 = @as(*const volatile [13]u8, end_text).*;
+    end_us = now() + (std.fmt.parseInt(i64, end[8..], 10) catch seconds) * 1_000_000;
     screen = pi5.board.screen() orelse return error.NoPicture;
     @memset(@as([*]volatile u8, @ptrFromInt(screen.base))[0 .. screen.pitch * screen.height], 0);
+    startFull() catch |e| pi5.printf("tclos: the screen stays at the size of the firmware: {s}\n", .{@errorName(e)});
     pi5.printf("tclos: picture {d} by {d}, {d} bits, ARM at {d} MHz\n", .{ screen.width, screen.height, screen.depth, pi5.board.clockMax(3) / 1_000_000 });
     try it.init(gpa);
     try it.setTclVersion(ztcl.interp.TclVersion.host_default);
@@ -167,6 +266,8 @@ fn run() !void {
     if (build_options.pi5_gpu) ztk.gpu.device = gpu.open();
     pi5.printf("tclos: gpu: {s}, {d} MHz\n", .{ gpu.status, pi5.v3d.clock_hz / 1_000_000 });
     try it.register("tclos::gpu", cmdGpu);
+    try it.register("tclos::touch", cmdTouch);
+    if (pi5.usb.init()) |_| pi5.printf("tclos: usb device {x:0>8}\n", .{pi5.usb.id}) else |e| pi5.printf("tclos: usb: {s}\n", .{@errorName(e)});
     const win = app.window orelse return error.NoWindow;
     head.fixed_size = true;
     head.damage_only = true;
@@ -188,14 +289,21 @@ fn run() !void {
     pi5.printf("tclos: the script ran in {d} ms\n", .{@divTrunc(now() - t0, 1000)});
     var next = now() + 5_000_000;
     while (true) {
+        const free = now() + 50_000;
+        while (!pictureFree() and now() < free) {
+            pi5.usb.poll();
+            asm volatile ("wfe");
+        }
         step();
         if (now() > next) {
             const t = times;
             const n = @max(t.frames, 1);
-            pi5.printf("{d} s: {d} frames, each: draw {d} us (chip {d} us), copy {d} us; longest step {d} us; gpu {s}, {d} jobs, not taken {any}; heap {d} MB\n", .{
-                @divTrunc(now(), 1_000_000), t.frames, @divTrunc(t.draw, n), @divTrunc(gpu.chip_us - t.chip, n), @divTrunc(t.copy, n), t.worst, gpu.status, gpu.jobs - t.jobs, @import("render/cpu.zig").split_miss, pi5.heap.used >> 20,
+            pi5.printf("{d} s: {d} frames, each: draw {d} us (chip {d} us), copy {d} us (wait {d} us); longest step {d} us; gpu {s}, {d} jobs, not taken {any}; heap {d} MB; {d} touch reports, to the picture at most {d} us\n", .{
+                @divTrunc(now(), 1_000_000), t.frames, @divTrunc(t.draw, n), @divTrunc(gpu.chip_us - t.chip, n), @divTrunc(t.copy, n), @divTrunc(t.wait, n), t.worst, gpu.status, gpu.jobs - t.jobs, @import("render/cpu.zig").split_miss, pi5.heap.used >> 20, touch_reports, touch_worst,
             });
             times = .{ .chip = gpu.chip_us, .jobs = gpu.jobs };
+            touch_reports = 0;
+            touch_worst = 0;
             next = now() + 5_000_000;
         }
         pi5.sleep(null, @min(app.loop.nextTimeoutUs() orelse 1000, 1000));
