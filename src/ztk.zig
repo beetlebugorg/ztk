@@ -329,6 +329,7 @@ test {
     _ = @import("text/font.zig");
     _ = @import("text/shape.zig");
     _ = @import("tests/gradband.zig");
+    _ = @import("widgets/menudraw.zig");
     _ = @import("widgets/textlines.zig");
     _ = @import("tests/combobox_list.zig");
     _ = @import("draw/earcut.zig");
