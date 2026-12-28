@@ -44,7 +44,7 @@ arc -disabledwidth {} {} 0.0
 arc -extent {} {} 90
 arc -fill {} {} {}
 arc -offset {} {} 0,0
-arc -outline {} {} black
+arc -outline {} {} {#000000}
 arc -outlineoffset {} {} 0,0
 arc -outlinestipple {} {} {}
 arc -start {} {} 0
@@ -62,7 +62,7 @@ bitmap -bitmap {} {} {}
 bitmap -disabledbackground {} {} {}
 bitmap -disabledbitmap {} {} {}
 bitmap -disabledforeground {} {} {}
-bitmap -foreground {} {} black
+bitmap -foreground {} {} {#000000}
 bitmap -state {} {} {}
 bitmap -tags {} {} {}
 image -activeimage {} {} {}
@@ -78,7 +78,7 @@ line -activewidth {} {} 0.0
 line -arrow {} {} none
 line -arrowshape {} {} {8 10 3}
 line -capstyle {} {} butt
-line -fill {} {} black
+line -fill {} {} {#000000}
 line -dash {} {} {}
 line -dashoffset {} {} 0
 line -disableddash {} {} {}
@@ -109,7 +109,7 @@ oval -disabledstipple {} {} {}
 oval -disabledwidth {} {} 0.0
 oval -fill {} {} {}
 oval -offset {} {} 0,0
-oval -outline {} {} black
+oval -outline {} {} {#000000}
 oval -outlineoffset {} {} 0,0
 oval -outlinestipple {} {} {}
 oval -state {} {} {}
@@ -130,7 +130,7 @@ polygon -disabledoutline {} {} {}
 polygon -disabledoutlinestipple {} {} {}
 polygon -disabledstipple {} {} {}
 polygon -disabledwidth {} {} 0.0
-polygon -fill {} {} black
+polygon -fill {} {} {#000000}
 polygon -joinstyle {} {} round
 polygon -offset {} {} 0,0
 polygon -outline {} {} {}
@@ -158,7 +158,7 @@ rectangle -disabledstipple {} {} {}
 rectangle -disabledwidth {} {} 0.0
 rectangle -fill {} {} {}
 rectangle -offset {} {} 0,0
-rectangle -outline {} {} black
+rectangle -outline {} {} {#000000}
 rectangle -outlineoffset {} {} 0,0
 rectangle -outlinestipple {} {} {}
 rectangle -state {} {} {}
@@ -171,7 +171,7 @@ text -anchor {} {} center
 text -angle {} {} 0.0
 text -disabledfill {} {} {}
 text -disabledstipple {} {} {}
-text -fill {} {} black
+text -fill {} {} {#000000}
 text -font {} {} TkDefaultFont
 text -justify {} {} left
 text -offset {} {} 0,0

@@ -4,8 +4,8 @@ canvas .c
 proc show {what list} {
     foreach o $list {
         # Tk on Windows gives the color of the system where Tk on X11
-        # gives black, and ztk writes that black as #000000.
-        set d [string map {SystemButtonText black #000000 black} [lindex $o 3]]
+        # gives #000000.
+        set d [string map {SystemButtonText #000000} [lindex $o 3]]
         puts "$what [lrange $o 0 2] [list $d]"
     }
 }
