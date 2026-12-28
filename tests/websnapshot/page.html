@@ -26,7 +26,8 @@ if (q.get("worker")) {
     if (want === "webgl2") return Boolean(document.createElement("canvas").getContext("webgl2"));
     return true;
   };
-  const res = { browserHas: await has().catch(() => false) };
+  // The browser by its user agent, for the line of a failure.
+  const res = { browserHas: await has().catch(() => false), browser: navigator.userAgent };
   try {
     const app = await mount(document.getElementById("host"), { renderer: q.get("renderer"), log: () => {} });
     res.renderer = app.renderer;
