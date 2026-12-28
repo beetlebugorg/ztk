@@ -504,3 +504,47 @@ test "appearance: a dark window has the colors of the dark scheme of its theme (
         try t.expectEqualStrings(try h.eval("set light"), try h.eval("list [look .] [look .b] [look .e]"));
     }
 }
+
+test "appearance: the colors of the system of Windows follow a change of the system (ztk#2521)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; ztk::style theme classic");
+    _ = try h.eval("button .b -text b -background SystemHighlight; button .c -text c; button .d -text d -background #102030; pack .b .c .d");
+    // The settings of ttk::style keep a color as #rrggbb in their sheet.
+    _ = try h.eval("ttk::style configure P.TLabel -background SystemHighlight; ttk::style map Q.TLabel -foreground {!disabled SystemHighlight}");
+    _ = try h.eval("ttk::label .p -text p -style P.TLabel; ttk::label .q -text q -style Q.TLabel; pack .p .q; update");
+    const b = h.app.find(".b").?;
+    const c = h.app.find(".c").?;
+    const d = h.app.find(".d").?;
+    const p = h.app.find(".p").?;
+    const q = h.app.find(".q").?;
+    // The values of the table while the backend reads none.
+    try t.expectEqualStrings("0 30840 55255", try h.eval("winfo rgb . SystemHighlight"));
+    try t.expectEqual(@as(u8, 215), b.style.background.b);
+    try t.expectEqual(@as(u8, 240), c.style.background.r);
+    try t.expectEqual(@as(u8, 215), p.style.background.b);
+    try t.expectEqual(@as(u8, 215), q.style.color.b);
+    // A contrast theme: COLOR_HIGHLIGHT 13 and COLOR_BTNFACE 15 change.
+    h.head.setSystemColor(h.win, 13, .{ .r = 1, .g = 2, .b = 3 });
+    h.head.setSystemColor(h.win, 15, .{ .r = 4, .g = 5, .b = 6 });
+    try h.update();
+    try t.expectEqualStrings("257 514 771", try h.eval("winfo rgb . SystemHighlight"));
+    // The option that names a color of the system, and the default of the
+    // classic look, get the new color; the text stays the name.
+    try t.expectEqual(@as(u8, 3), b.style.background.b);
+    try t.expectEqualStrings("SystemHighlight", try h.eval(".b cget -background"));
+    try t.expectEqual(@as(u8, 4), c.style.background.r);
+    // Another color stays.
+    try t.expectEqual(@as(u8, 0x30), d.style.background.b);
+    // The settings of ttk::style configure and map follow too.
+    try t.expectEqual(@as(u8, 3), p.style.background.b);
+    try t.expectEqual(@as(u8, 3), q.style.color.b);
+    // Back to the colors of the table when the backend reads none.
+    h.head.setSystemColor(h.win, 13, null);
+    h.head.setSystemColor(h.win, 15, null);
+    try h.update();
+    try t.expectEqual(@as(u8, 215), b.style.background.b);
+    try t.expectEqual(@as(u8, 240), c.style.background.r);
+    try t.expectEqual(@as(u8, 215), p.style.background.b);
+}

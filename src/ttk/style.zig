@@ -784,6 +784,20 @@ pub fn fontChanged(app: *App) void {
     };
 }
 
+/// A change of the colors of the system of Windows (ztk#2521): the sheet
+/// holds each color of a setting as #rrggbb, so a setting that names a
+/// color of the system, such as `-background SystemHighlight`, needs the
+/// sheet made again. A seed is no part of the sheet.
+pub fn systemColorsChanged(app: *App) void {
+    const d = data(app);
+    for (d.themes.items) |t| for ([_][]const Setting{ t.conf.items, t.map.items }) |list| for (list) |s| {
+        if (s.seed or std.ascii.findIgnoreCase(s.value, "system") == null) continue;
+        d.gen +%= 1;
+        rebuild(app) catch {};
+        return;
+    };
+}
+
 /// Makes the sheet of the settings again, and the theme sheets when the look changed.
 pub fn rebuild(app: *App) !void {
     const d = data(app);

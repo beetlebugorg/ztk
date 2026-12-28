@@ -354,6 +354,7 @@ pub const Win32 = struct {
         .textContext = vTextContext,
         .textCaret = vTextCaret,
         .appearance = vAppearance,
+        .systemColor = vSystemColor,
         .menuSet = vMenuSet,
         .menuEntrySet = vMenuEntrySet,
         .menuDrop = vMenuDrop,
@@ -1415,6 +1416,11 @@ pub const Win32 = struct {
     }
 
     // ---- Appearance ----
+
+    /// A color of the system by index of GetSysColor (ztk#2521).
+    fn vSystemColor(_: *anyopaque, index: u8) ?geom.Color {
+        return winstate.sysColor(index);
+    }
 
     /// The dark mode from `AppsUseLightTheme` of the user (0 is dark), the
     /// accent from `DwmGetColorizationColor`, the color of the window
