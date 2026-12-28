@@ -1,0 +1,1 @@
+- **`canvas path reverse` takes a path with a close at any place.** With two closes in a row, or a line after a close, the program ended with a crash.

@@ -3892,6 +3892,19 @@ test "canvas: a path keeps its own segments when a command reads it after coords
     _ = try h.eval(".c delete 1");
 }
 
+test "canvas: path reverse takes a path with a close at any place" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c create path {M 0 0}");
+    try expectAll(&h, &.{
+        .{ ".c itemconfigure 1 -d {M 0 0 Z Z}; .c path reverse 1; .c path data 1", "M 0 0 Z" },
+        .{ ".c itemconfigure 1 -d {M 0 0 Z L 1 1}; .c path reverse 1; .c path data 1", "M 0 0 Z M 1 1 L 0 0" },
+        .{ ".c coords 1", "0.0 0.0 1.0 1.0 0.0 0.0" },
+        .{ ".c itemconfigure 1 -d {M 5 5 h 9 v 9 z l -3 0 l 0 -3 z}; .c path reverse 1; .c path data 1", "M 14 14 L 14 5 L 5 5 Z M 2 2 L 2 5 L 5 5 Z" },
+    });
+}
+
 test "canvas fault: a paint with an empty -stops makes no stop" {
     var h: Harness = undefined;
     try h.init();
