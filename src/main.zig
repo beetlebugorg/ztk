@@ -596,8 +596,6 @@ fn iosBody() u8 {
 /// ztcl checks the list in CI).
 extern "kernel32" fn SetDefaultDllDirectories(flags: u32) callconv(.winapi) i32;
 
-/// The script that sources the scripts of an app that run before its
-/// main, then the main script.
 /// The text of a script file as `source` and tclsh read it: a byte order
 /// mark at the start is no part of it, the ^Z character ends it, and a CR
 /// LF or a CR alone is a newline. A line that ends with a backslash then
@@ -609,6 +607,8 @@ fn scriptText(a: std.mem.Allocator, raw: []const u8) ![]const u8 {
     return ztcl.Interp.scriptLines(a, text);
 }
 
+/// The script that sources the scripts of an app that run before its
+/// main, then the main script.
 fn sourceAll(it: *ztcl.Interp, a: std.mem.Allocator, before: []const []const u8, main_path: []const u8) ![]const u8 {
     var text: std.ArrayList(u8) = .empty;
     for (before) |b| {
