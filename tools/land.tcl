@@ -136,7 +136,7 @@ namespace eval land {
     variable areas {
         core {
             {src/** tests/** tools/*.zig tools/*.sh tools/*.py tools/*.tcl examples/** assets/**}
-            {cli cli-doc refcheck commands api-index api-parity}
+            {cli cli-doc refcheck commands api-index api-parity debug}
         }
         docs {
             {docs/** *.md changes/** examples/** assets/** tools/site* tools/ref* tools/check-commands.tcl
@@ -179,6 +179,9 @@ namespace eval land {
     # The check unit is red when the tests pass and a test writes on
     # stderr: Zig names such a test with "failed command:", and the run looks
     # red. Other lines of zig build, such as "info: fetching", stay.
+    # The check debug runs the examples of the debugging pages, which print
+    # pixel counts and places of widgets: a change of the look, of a debug
+    # command, or of an example changes them. It needs seconds.
     variable checks {
         build      {{} {zig build}}
         unit       {{} {e=$(mktemp); zig build test 2>"$e"; r=$?; cat "$e" >&2; if [ $r = 0 ] && grep -q "^failed command: " "$e"; then echo "land: the tests passed, and a test wrote on stderr"; r=1; fi; rm -f "$e"; exit $r}}
@@ -190,6 +193,7 @@ namespace eval land {
         commands   {{} {zig-out/bin/ztk --headless --allow file,channels,exec tools/check-commands.tcl zig-out/bin/ztk}}
         api-index  {{} {sh tests/api-index.sh}}
         api-parity {{} {zig build bindings && zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl check}}
+        debug      {{} {sh tests/debug-examples.sh}}
         bindings   {{go cargo} {zig build bindings && zig build libztk && tclsh tests/kitpaths.tcl zig-out/lib && L=$PWD/zig-out/lib && (cd bindings/go && PKG_CONFIG_PATH=$L/pkgconfig go test ./...) && (cd bindings/rust && ZTK_LIB_DIR=$L cargo test -q) && zig build widget-examples && zig-out/bin/ztk --headless --allow file,channels,exec,env tools/widget-langs.tcl -strict}}
         web        {{node} {zig build wasm && zig-out/bin/ztk --headless --allow file,channels,exec tools/wasm-size.tcl check && sh tests/web-bundle.sh && sh tests/web-extension.sh && sh tests/wasm-split.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-field.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-recursion.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs && node tests/web-zoom.mjs zig-out/web/ztk.wasm}}
         ztcl-package {{} {zig build --fetch && tclsh tools/ztcl-package.tcl}}
