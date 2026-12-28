@@ -4,9 +4,12 @@
 # ztk::snapshot of a window of 800 by 1280 in each case below, and gives
 # each time as a ratio to the time of a flat frame of the same size. A
 # ratio does not depend on the speed of the machine, so one floor file
-# serves each machine. Run it with a ReleaseFast build for each processor
-# (-Dcpu=baseline), as a release is: the ratios depend on the instructions
-# that the build may use.
+# serves each machine. But `photo` and `fill` also read a picture of 4 MB,
+# and their ratio goes from 1.4 to 2.7 with the machine and the moment. The
+# floors of these two are the middle of the first measurements of eight runs
+# at GitHub, so write them by hand after a `record`.
+# Run it with a ReleaseFast build for each processor (-Dcpu=baseline), as a
+# release is: the ratios depend on the instructions that the build may use.
 #
 #   ztk --headless tools/speed-guard.tcl show            prints the ratios
 #   ztk --headless --allow file,channels tools/speed-guard.tcl check FLOOR
