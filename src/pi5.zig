@@ -80,11 +80,27 @@ var next_picture: u1 = 1;
 fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
     const t0 = now();
     try window_target.draw(ctx, frame);
-    const t1 = now();
-    show(ctx);
     times.frames += 1;
-    times.draw += t1 - t0;
-    times.copy += now() - t1;
+    times.draw += now() - t0;
+    due = ctx;
+    // A script that works for long shows how far it is.
+    if (now() - shown_at > 250_000) showDue();
+}
+
+/// The window with a picture that the screen does not show yet. An app draws
+/// some pictures only to measure, with `update idletasks` in a script: a card in
+/// its place, then outside, and then on its way in. Here each picture on the
+/// screen stays for 15 ms, so all of them showed as a flicker. Only the last one
+/// of a step goes to the screen.
+var due: ?*anyopaque = null;
+var shown_at: i64 = 0;
+fn showDue() void {
+    const ctx = due orelse return;
+    due = null;
+    const t0 = now();
+    show(ctx);
+    shown_at = now();
+    times.copy += shown_at - t0;
 }
 
 /// Waits a moment, and takes the reports of the glass meanwhile: a report has the
@@ -180,8 +196,7 @@ fn giveTouch(o: touch.Filter.Out) void {
     const sh: f32 = @floatFromInt(screen.height);
     const sx = std.math.clamp(o.x * sw / 4096.0 * touch_map[0] + touch_map[1], 0, sw - 1);
     const sy = std.math.clamp(o.y * sh / 4096.0 * touch_map[2] + touch_map[3], 0, sh - 1);
-    const vw = build_options.pi_view_width;
-    const k: f32 = if (vw != 0) sw / @as(f32, @floatFromInt(vw)) else 1;
+    const k: f32 = sw / @as(f32, @floatFromInt(view_width));
     // With the time of the report: a lift comes later than it was.
     head.push(.{ .touch = .{ .window = w, .id = 0, .phase = switch (o.phase) {
         .began => .began,
@@ -213,6 +228,7 @@ fn step() void {
     // each of them waits for the screen, so a finger had no answer for 122 ms.
     _ = app.frameAll();
     @import("textinput.zig").sync(app);
+    showDue();
     const t = now() - t0;
     times.step += t;
     times.worst = @max(times.worst, t);
@@ -248,6 +264,22 @@ fn cmdGpu(i: *ztcl.Interp, _: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     return .{ .str = try std.fmt.allocPrint(i.alloc(), "state {s} jobs {d} miss {{{any}}}", .{ gpu.status, gpu.jobs, @import("render/cpu.zig").split_miss }) };
 }
 
+/// The app that the firmware put into memory with the line
+/// `initramfs ztk5.app 0x38000000` of its settings, or null. So another version
+/// of an app needs no new image. The file is "TCLOSAPP", the count of bytes as 8
+/// bytes, and the zip. A second start finds the old bytes, so the word goes.
+fn loadedApp() ?[]const u8 {
+    const m: [*]volatile u64 = @ptrFromInt(0x3800_0000);
+    if (m[0] != std.mem.readInt(u64, "TCLOSAPP", .little)) return null;
+    m[0] = 0;
+    const len = m[1];
+    if (len < 22 or len > 32 << 20) return null;
+    const out = gpa.alignedAlloc(u8, .@"8", (len + 7) & ~@as(usize, 7)) catch return null;
+    for (@as([]u64, @ptrCast(out)), 0..) |*w, i| w.* = m[2 + i];
+    pi5.printf("tclos: app from the file, {d} bytes\n", .{len});
+    return out[0..len];
+}
+
 fn startFull() !void {
     const data = pi5.hdmi.edid() orelse return error.NoData;
     const t = pi5.hdmi.Timing.of(&data) orelse return error.NoTiming;
@@ -258,6 +290,11 @@ fn startFull() !void {
 
 /// The seconds of a trial, as a text that a script can change in the image.
 const end_text: *const [13]u8 = std.fmt.comptimePrint("SECONDS={d:0>5}", .{@as(u32, seconds)});
+
+/// The points of the view from left to right, in the same way. 0 is one point for
+/// each pixel. With fewer points, all of the app is larger.
+const view_text: *const [10]u8 = std.fmt.comptimePrint("VIEW={d:0>5}", .{@as(u32, build_options.pi_view_width)});
+var view_width: u32 = 1;
 
 fn run() !void {
     const end: [13]u8 = @as(*const volatile [13]u8, end_text).*;
@@ -291,15 +328,19 @@ fn run() !void {
     window_target = app.render.target;
     app.render.retarget(.{ .ctx = window_target.ctx, .draw = drawAndShow });
     // A view wider than the picture draws at a scale below 1.
-    const vw: u32 = if (build_options.pi_view_width == 0) screen.width else build_options.pi_view_width;
+    const wide: [10]u8 = @as(*const volatile [10]u8, view_text).*;
+    const asked = std.fmt.parseInt(u32, wide[5..], 10) catch 0;
+    view_width = if (asked == 0) screen.width else asked;
+    const vw = view_width;
     const k = @as(f32, @floatFromInt(screen.width)) / @as(f32, @floatFromInt(vw));
     head.setScale(win, k);
     head.resize(win, .{ .w = @intCast(vw), .h = @intFromFloat(@round(@as(f32, @floatFromInt(screen.height)) / k)) });
     runScript("ztk::style theme deck; ztk::style scheme dark");
     step();
     const t0 = now();
-    if (app_zip.len > 0) {
-        const m = try ztk.appbin.mount(&it, gpa, app_zip);
+    const zip = loadedApp() orelse app_zip;
+    if (zip.len > 0) {
+        const m = try ztk.appbin.mount(&it, gpa, zip);
         for (m.before) |path| try sourceApp(path);
         try sourceApp(m.main);
     } else runScript(script);
