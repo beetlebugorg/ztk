@@ -38,7 +38,7 @@ run() { timeout 120 "$ztk" --headless "$@" 2>&1; }
 
 # ---- visual-diff.tcl ----
 out="$(run --scale 2 "$ex/visual-diff.tcl" "$work")"
-check "visual diff: the pixels" "$out" "pixels 9658"
+check "visual diff: the pixels" "$out" "pixels 8990"
 check "visual diff: the box" "$out" "box 64 0 170 176"
 check "visual diff: the size" "$out" "size {456 352} {468 352}"
 check "visual diff: the field moved" "$out" "moved .f.e2 {64 71 152 27} {70 71 152 27}"
@@ -51,7 +51,8 @@ done
 out="$(run "$ex/golden.tcl")"
 check "golden: the window equals the golden picture" "$out" "ok: the window equals golden-order.png"
 out="$(run "$ex/golden.tcl" bug)"
-check "golden: the change fails the test" "$out" "FAIL: 4456 pixels changed in 9,14 212x154"
+check "golden: the change fails the test" "$out" "FAIL: size 228x176 -> 234x176"
+check "golden: the pixels of the change" "$out" "3833 pixels changed in 64,0 170x176"
 
 # ---- dead-button.tcl ----
 out="$(run "$ex/dead-button.tcl")"
@@ -96,6 +97,12 @@ if printf '%s\n' "$out" | grep '"id":4,' | grep -qF 'moved .f.e2 64,71 152x27 ->
     echo "ok: mcp: the diff names the moved field"
 else
     echo "FAIL: mcp: the diff:"; printf '%s\n' "$out" | tail -3 | cut -c1-400; fail=1
+fi
+
+if printf '%s\n' "$out" | grep '"id":4,' | grep -qF '\n2371 pixels changed in 64,0 170x176\n'; then
+    echo "ok: mcp: the pixels of the change"
+else
+    echo "FAIL: mcp: the pixels of the change:"; printf '%s\n' "$out" | tail -3 | cut -c1-400; fail=1
 fi
 
 # ---- the pictures ----
