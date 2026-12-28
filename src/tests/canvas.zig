@@ -6002,3 +6002,28 @@ test "canvas: a pattern in a fill, a stroke, and a clipped shape follows its pho
         }
     }
 }
+
+test "canvas: a photo has the mark of an opaque picture only when each pixel is opaque" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\image create photo full -width 8 -height 8
+        \\full put red -to 0 0 8 8
+        \\image create photo hole -width 8 -height 8
+        \\hole put red -to 0 0 8 7
+        \\canvas .c -width 80 -height 40 -highlightthickness 0
+        \\pack .c
+        \\.c create image 10 10 -image full
+        \\.c create image 40 10 -image hole
+        \\update
+    );
+    var marks: [2]u32 = undefined;
+    var n: usize = 0;
+    for (h.app.lastScene().quads.items) |q| if (q.kind == @backingInt(@import("../scene.zig").Kind.image)) {
+        if (n < 2) marks[n] = q.mesh[1];
+        n += 1;
+    };
+    try t.expectEqual(@as(usize, 2), n);
+    try t.expectEqual([2]u32{ 1, 0 }, marks);
+}

@@ -102,6 +102,53 @@ pub const Prim = extern struct {
     pub const texels = texelsOf;
 };
 
+/// The primitives that a draw of the whole target needs: an opaque fill
+/// over all of it hides each one before it, and its color takes the place
+/// of CLEAR. A window and a canvas in it each paint such a fill, and a tile
+/// device clears for free.
+pub fn afterCover(prims: []const Prim, width: u32, height: u32, clear: *[4]u8) []const Prim {
+    var i = prims.len;
+    while (i > 0) : (i -= 1) {
+        const p = &prims[i - 1];
+        if (p.kind != .fill or p.a != 255 or p.x0 != 0 or p.y0 != 0 or p.x1 < width or p.y1 < height) continue;
+        clear.* = .{ p.color[0], p.color[1], p.color[2], 255 };
+        return prims[i..];
+    }
+    return prims;
+}
+
+test "afterCover drops what an opaque fill of the whole target hides, and the bytes stay" {
+    const W = 12;
+    const H = 9;
+    var prng = std.Random.DefaultPrng.init(48);
+    const rnd = prng.random();
+    var dropped: usize = 0;
+    for (0..400) |_| {
+        var list: [6]Prim = undefined;
+        for (&list) |*p| {
+            const x = rnd.uintLessThan(u16, W);
+            const y = rnd.uintLessThan(u16, H);
+            p.* = .{ .x0 = x, .y0 = y, .x1 = W, .y1 = H, .kind = .fill, .a = if (rnd.boolean()) 255 else rnd.int(u8), .color = .{ rnd.int(u8), rnd.int(u8), rnd.int(u8), 0 } };
+            if (rnd.boolean()) {
+                p.x0 = 0;
+                p.y0 = 0;
+            }
+        }
+        var clear: [4]u8 = .{ 1, 2, 3, 255 };
+        var a: [W * H * 4]u8 = undefined;
+        var b: [W * H * 4]u8 = undefined;
+        for (0..W * H) |i| a[i * 4 ..][0..4].* = clear;
+        const rest = afterCover(&list, W, H, &clear);
+        for (0..W * H) |i| b[i * 4 ..][0..4].* = clear;
+        const all: [4]i32 = .{ 0, 0, W, H };
+        for (&list) |*p| refRun(false, p, .{ .pixels = &a, .width = W, .height = H }, all);
+        for (rest) |*p| refRun(false, p, .{ .pixels = &b, .width = W, .height = H }, all);
+        try std.testing.expectEqualSlices(u8, &a, &b);
+        dropped += list.len - rest.len;
+    }
+    try std.testing.expect(dropped > 100);
+}
+
 /// The target of the primitives: RGBA bytes, rows of `width` pixels.
 pub const Target = struct { pixels: []u8, width: u32, height: u32 };
 
