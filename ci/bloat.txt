@@ -125,7 +125,7 @@ size ztk-runtime-sdk-aarch64-macos.gz 11485160
 size ztk-runtime-sdk-x86_64-linux.gz 12983024
 size ztk-runtime-sdk-x86_64-macos.gz 12223293
 size ztk-runtime-sdk-x86_64-windows.gz 12588927
-size ztk-runtime-web.gz 6018286
+size ztk-runtime-web.gz 10700277
 size ztk-runtime-x86_64-ios-simulator.gz 11483645
 size ztk-runtime-x86_64-linux-android.gz 11874419
 size ztk-runtime-x86_64-linux.gz 13009364

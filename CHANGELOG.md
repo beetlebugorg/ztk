@@ -4,6 +4,7 @@
 
 ## v1.0.0-beta.30 (2026-12-28)
 
+- **Each file of this release is signed, and you can check it.** `SHA256SUMS.sig` is the signature of Jeremy Collins, the owner of ztk, over the checksum of each file, and GitHub keeps a record of the build. The steps are in [Check a download](https://beetlebug.org/ztk/download/#check-a-download).
 - **A check of the dependencies, the sizes, and the start** (#180): `tools/bloat.tcl` compares the packages and their licenses, the dynamic libraries of each program, the size of each file of a release, and the instructions of the start to the first frame with the list `ci/bloat.txt`. It fails when one is not in the list or is over its budget.
 - **`ztk::snapshot PATH -format pdf` gives a PDF file of one page with the picture of a widget** (ztk#181): the page has 0.75 point for each logical pixel, as `CANVAS pdf`, and the pixels are those of the PNG. The new call `snapshot_as` gives a PNG, a WebP, or a PDF in Zig, C, Go, and Rust.
 - **The Inspect panel of a live demo works with the keyboard** (ztk#205): a click on a widget moves the focus into the panel, and Escape closes it and gives the focus back. A value that the reader typed and did not enter stays out of the widget.

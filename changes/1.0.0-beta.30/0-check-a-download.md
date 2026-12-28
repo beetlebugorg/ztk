@@ -1,0 +1,1 @@
+- **Each file of this release is signed, and you can check it.** `SHA256SUMS.sig` is the signature of Jeremy Collins, the owner of ztk, over the checksum of each file, and GitHub keeps a record of the build. The steps are in [Check a download](https://beetlebug.org/ztk/download/#check-a-download).

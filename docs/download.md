@@ -68,6 +68,44 @@ Run a script with `ztk script.tcl`. The [quick start](quickstart.md) has a first
 
 You need no download for the web. The [playground](https://beetlebug.org/ztk/play/index.html) runs ztk in the browser, and `npm install @beetlebug/ztk` puts it in your page ([On the web](web.md)).
 
+## Check a download
+
+GitHub builds the files of a release from the commit of its tag, and Jeremy Collins, the owner of ztk, signs them before they are published. You can check both.
+
+**Where a file was built.** With the [GitHub command line tool](https://cli.github.com), in the folder of the download:
+
+```sh
+gh attestation verify ztk-VERSION-TARGET.tar.gz --repo beetlebugorg/ztk
+```
+
+It succeeds only when the workflows of the repository built this file, byte for byte.
+
+**Who signed the release.** Download `SHA256SUMS` and `SHA256SUMS.sig` from the same release. `SHA256SUMS.sig` is an Ed25519 signature in hex. The public key of the owner is
+
+```text
+16324a5faddaffa1f7d857d826dbe737f439ccd3ae22ac27688cd0c5a8628f9e
+```
+
+It is in the repository too, in [src/bundle/runtime-key.txt](https://github.com/beetlebugorg/ztk/blob/main/src/bundle/runtime-key.txt), and ztcl and ztk have the same one. This needs OpenSSL 3 or later. The `openssl` of macOS is another program, so use `brew install openssl` there.
+
+```sh
+cat > release-key.pem <<'EOF'
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAFjJKX63a/6H32FfYJtvnN/Q5zNOuIqwnaIzQxahij54=
+-----END PUBLIC KEY-----
+EOF
+xxd -r -p SHA256SUMS.sig > SHA256SUMS.bin
+openssl pkeyutl -verify -pubin -inkey release-key.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.bin
+```
+
+It prints `Signature Verified Successfully`. Then compare your download with the list:
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+On macOS, the command is `shasum -a 256 -c SHA256SUMS --ignore-missing`.
+
 ## The other files of a release
 
 A release has about 45 files. You need none of these to run ztk:
@@ -77,4 +115,4 @@ A release has about 45 files. You need none of these to run ztk:
 | `ztk-VERSION-TARGET.symbols.tar.gz` | The debug symbols. They decode a crash report ([Install](install.md)). |
 | `libztk-…` and `libztk-tcl8.6-…` | The library, for an app in C, Go, or Rust, or for Python tkinter ([Programs and SDKs](sdks.md)). `ztk sdk install` gets it for you. |
 | `ztk-runtime-…` and `ztk-runtimes-….json` | The runtimes for `ztk bundle`. `ztk bundle` and `ztk runtime install` download them for you ([Runtimes](runtimes.md)). |
-| `SHA256SUMS` | The SHA-256 of each file. Check a download with `sha256sum -c SHA256SUMS --ignore-missing` (on macOS, `shasum -a 256 -c SHA256SUMS --ignore-missing`). |
+| `SHA256SUMS`, `SHA256SUMS.sig` | The SHA-256 of each file, and the signature of the owner ([Check a download](#check-a-download)). |
