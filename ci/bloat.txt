@@ -132,9 +132,10 @@ size ztk-runtime-x86_64-linux.gz 13009364
 size ztk-runtime-x86_64-macos.gz 12221184
 size ztk-runtime-x86_64-windows.gz 12443962
 size beetlebug-ztk.tgz 6124379
-# The program of `zig build -Doptimize=ReleaseFast` on x86-64 Linux, with no
-# symbols. The check of main looks at it after each landing (#2565).
-size ztk-program-x86_64-linux.gz 13882151
+# The program of `zig build -Doptimize=ReleaseFast -Dcpu=baseline` on x86-64
+# Linux, with no symbols. The check of main looks at it after each landing
+# (#2565).
+size ztk-program-x86_64-linux.gz 13761459
 # The symbols: no user needs them to run ztk.
 nosize *.symbols.tar.gz
 nosize SHA256SUMS*
