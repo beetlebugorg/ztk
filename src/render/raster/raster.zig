@@ -74,6 +74,7 @@ pub const Quad = extern struct {
     /// A mesh: the first index and the count of indices of its triangles
     /// in `Pages.mesh_idx`. `uv[0]` has the bits of a hash of its points,
     /// so two meshes with other points are two other quads.
+    /// An image: `mesh[1]` 1 when each texel of it is opaque.
     mesh: [2]u32 = .{ 0, 0 },
 };
 
