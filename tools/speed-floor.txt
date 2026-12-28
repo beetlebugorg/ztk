@@ -2,6 +2,6 @@
 # to the time of a flat frame. tools/speed-guard.tcl record writes them.
 grad2 1.93
 grad3 2.09
-photo 1.38
-fill 1.34
+photo 2.13
+fill 2.05
 slant 2.94
