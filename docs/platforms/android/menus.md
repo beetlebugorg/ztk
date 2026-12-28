@@ -29,7 +29,7 @@ An option menu of `tk_optionMenu` opens the same menu at its button, with the cu
 
 ## In place of a menu bar
 
-`-menu` gives a toplevel a menu bar as a row at the top of the window, as on Linux, and a tap on an entry of the bar opens its cascade as a menu of Android. The status bar covers the row for now (ztk#726). A phone has little room, so put the commands of an app in a `ttk::menubutton` or in buttons. One script can do both:
+`-menu` gives a toplevel a menu bar as a row at the top of the window, as on Linux, and a tap on an entry of the bar opens its cascade as a menu of Android. The row starts below the status bar, at the top of `tk insets`, and the widgets of the toplevel start below the row: a script with a menu bar does not pad the top with `tk insets`. A phone has little room, so put the commands of an app in a `ttk::menubutton` or in buttons. One script can do both:
 
 ```tcl
 if {[tk touchscreen]} {
