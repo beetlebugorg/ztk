@@ -46,6 +46,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../../base/sort.zig");
 const builtin = @import("builtin");
 const linux = std.os.linux;
 
@@ -302,7 +303,7 @@ fn readConf(list: *std.ArrayList([]const u8), path: []const u8, depth: u32) void
             };
             var names: std.ArrayList([]const u8) = .empty;
             listDir(dir, &names);
-            std.mem.sort([]const u8, names.items, {}, struct {
+            sort.stable([]const u8, names.items, {}, struct {
                 fn lt(_: void, x: []const u8, y: []const u8) bool {
                     return std.mem.lessThan(u8, x, y);
                 }

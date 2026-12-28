@@ -23,6 +23,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const Allocator = std.mem.Allocator;
 
 pub const android_uri = "http://schemas.android.com/apk/res/android";
@@ -137,7 +138,7 @@ fn texts(a: Allocator, n: Node, p: *Pool) !void {
 fn element(a: Allocator, n: Node, p: *Pool, uri: u32, out: *std.ArrayList(u8), line: *u32) Error!void {
     const attrs = try a.dupe(Attr, n.attrs);
     defer a.free(attrs);
-    std.mem.sort(Attr, attrs, {}, attrLess);
+    sort.stable(Attr, attrs, {}, attrLess);
     line.* += 1;
     try put16(out, a, 0x0102);
     try put16(out, a, 0x10);
@@ -187,7 +188,7 @@ pub fn encode(a: Allocator, root: Node) Error![]u8 {
 
     var names: std.ArrayList([]const u8) = .empty;
     try androidNames(ar, root, &names);
-    std.mem.sort([]const u8, names.items, {}, lessId);
+    sort.stable([]const u8, names.items, {}, lessId);
     var pool: Pool = .{};
     for (names.items) |n| _ = try pool.index(ar, n);
     const prefix = try pool.index(ar, "android");

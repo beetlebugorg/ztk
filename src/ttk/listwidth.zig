@@ -16,6 +16,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const ztcl = @import("ztcl");
 const paint = @import("../paint.zig");
 const shape = @import("../text/shape.zig");
@@ -165,7 +166,7 @@ pub fn widest(app: *App, desc: font_mod.FontDesc, rows: []const Value, limit: i3
     const order = app.gpa.alloc(Row, rows.len) catch return limit;
     defer app.gpa.free(order);
     for (rows, order, 0..) |v, *o, i| o.* = .{ .most = table.estimate(start(try app.it.str(v))), .index = @intCast(i) };
-    std.mem.sort(Row, order, {}, Row.wider);
+    sort.stable(Row, order, {}, Row.wider);
     var best: i32 = 0;
     for (order, 0..) |o, i| {
         const now: f32 = @floatFromInt(best);

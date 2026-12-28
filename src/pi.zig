@@ -29,6 +29,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const ztcl = @import("ztcl");
 const pi = ztcl.pi;
 const ztk = @import("ztk.zig");
@@ -428,7 +429,7 @@ fn cmdProfile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
     const list = try gpa.alloc(pi.probe.Sample, @intCast(last - from));
     defer gpa.free(list);
     for (list, 0..) |*s, k| s.* = pi.probe.sample(core, from + k);
-    std.mem.sortUnstable(pi.probe.Sample, list, {}, struct {
+    sort.stable(pi.probe.Sample, list, {}, struct {
         fn less(_: void, a: pi.probe.Sample, b: pi.probe.Sample) bool {
             return if (a.pc != b.pc) a.pc < b.pc else a.lr < b.lr;
         }
@@ -508,7 +509,7 @@ fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
     const k = @min(touch_n, touch_delays.len);
     var d: [256]u32 = undefined;
     @memcpy(d[0..k], touch_delays[0..k]);
-    std.mem.sort(u32, d[0..k], {}, std.sort.asc(u32));
+    sort.stable(u32, d[0..k], {}, std.sort.asc(u32));
     const at = struct {
         fn f(xs: []const u32, q: usize) u32 {
             if (xs.len == 0) return 0;

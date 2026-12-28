@@ -19,6 +19,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 
 pub const Box = [4]i32;
 
@@ -293,7 +294,7 @@ test "spatial: a query gives the same items as a scan, after moves and removes" 
         defer all.deinit(gpa);
         try brute(items, boxes, r, &all, gpa);
         for (all.items) |k| if (!removed[k]) try want.append(gpa, k);
-        std.mem.sortUnstable(u32, gn.items, {}, lessU32);
+        sort.stable(u32, gn.items, {}, lessU32);
         try testing.expectEqualSlices(u32, want.items, gn.items);
     }
 }

@@ -17,6 +17,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 // The web build has no folders: no recovery file is written or found.
 const no_fs = @import("builtin").os.tag == .freestanding;
 /// The errors of the calls that write: the same in each build.
@@ -143,7 +144,7 @@ pub fn list(a: std.mem.Allocator, io: Io, dir: []const u8, taken: []const []cons
         r.access(io, entry.data, .{}) catch continue;
         try out.append(a, entry);
     }
-    std.mem.sort(Entry, out.items, {}, lessThan);
+    sort.stable(Entry, out.items, {}, lessThan);
     return out.items;
 }
 

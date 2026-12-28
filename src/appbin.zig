@@ -19,6 +19,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("base/sort.zig");
 const Io = std.Io;
 const ztcl = @import("ztcl");
 const bn = ztcl.buildnative;
@@ -76,7 +77,7 @@ pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, 
     const scripts: []const []const u8 = if (has_loader) &.{ ztcl.extensions.loader_name, files[0].name } else &.{files[0].name};
     const manifest: bn.Manifest = .{ .scripts = scripts, .allow = allow, .root = root, .tcl = tcl, .limits = limits, .exec_env = exec_env };
     try zips.append(a, .{ .name = bn.manifest_name, .data = try manifest.write(a) });
-    std.mem.sort(ztcl.zipwrite.Entry, zips.items, {}, lessThan);
+    sort.stable(ztcl.zipwrite.Entry, zips.items, {}, lessThan);
     return ztcl.zipwrite.write(a, zips.items, false);
 }
 

@@ -30,6 +30,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const Allocator = std.mem.Allocator;
 
 pub const nil: u32 = std.math.maxInt(u32);
@@ -477,7 +478,7 @@ pub const Tess = struct {
         }
 
         const queue = self.scratch.items;
-        std.mem.sort(u32, queue, self, cmpLeftmost);
+        sort.stable(u32, queue, self, cmpLeftmost);
 
         for (queue) |q| outer = try self.eliminateHole(q, outer);
         return outer;
@@ -590,7 +591,7 @@ pub const Tess = struct {
         // again on every split. Charge it, or the budget misses the cost it
         // most needs to bound.
         self.recovery_work += @as(u64, arr.len) * (std.math.log2_int_ceil(usize, @max(2, arr.len)) + 1);
-        std.mem.sort(u32, arr, self, cmpZ);
+        sort.stable(u32, arr, self, cmpZ);
 
         var prev: u32 = nil;
         for (arr) |node| {

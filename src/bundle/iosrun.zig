@@ -23,6 +23,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const builtin = @import("builtin");
 const bundle = @import("../bundle.zig");
 const ztcl = @import("ztcl");
@@ -191,7 +192,7 @@ fn pickSimulator(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.M
 fn choose(a: std.mem.Allocator, runtimes: std.StringArrayHashMapUnmanaged([]const Device), want: ?[]const u8) !?Device {
     var keys: std.ArrayList([]const u8) = .empty;
     for (runtimes.keys()) |k| if (std.mem.indexOf(u8, k, ".iOS-") != null) try keys.append(a, k);
-    std.mem.sort([]const u8, keys.items, {}, lessRuntime);
+    sort.stable([]const u8, keys.items, {}, lessRuntime);
     var first: ?Device = null;
     var i = keys.items.len;
     while (i > 0) {

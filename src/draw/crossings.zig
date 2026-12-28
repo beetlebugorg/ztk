@@ -30,6 +30,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const sort = @import("../base/sort.zig");
 const pathdata = @import("pathdata.zig");
 const Allocator = std.mem.Allocator;
 const P = pathdata.P;
@@ -513,7 +514,7 @@ fn pieces(a: Allocator, meter: *Meter, g: Grid, curves: []const Curve, paths: []
             _ = try ends.of(a, v);
         }
     }
-    if (curved) std.mem.sort(P, list.items, {}, struct {
+    if (curved) sort.stable(P, list.items, {}, struct {
         fn less(_: void, x: P, y: P) bool {
             return x[0] < y[0];
         }
@@ -545,7 +546,7 @@ fn pieces(a: Allocator, meter: *Meter, g: Grid, curves: []const Curve, paths: []
             if (t <= 0 or t >= 1 or dist(c.at(t), e) > eps) continue;
             try cuts.append(a, .{ .t = t, .v = try ends.of(a, g.snap(e)) });
         }
-        std.mem.sort(Stop, cuts.items, {}, struct {
+        sort.stable(Stop, cuts.items, {}, struct {
             fn less(_: void, x: Stop, y: Stop) bool {
                 return x.t < y.t;
             }
@@ -717,7 +718,7 @@ fn settle(a: Allocator, meter: *Meter, sides: *Sides, uses: *std.ArrayList(Use))
             o.* = @intCast(i);
             y.* = .{ @min(e.a[1], e.b[1]) - 1, @max(e.a[1], e.b[1]) + 1 };
         }
-        std.mem.sort(u32, order, es, struct {
+        sort.stable(u32, order, es, struct {
             fn less(list: []const Side, x: u32, y: u32) bool {
                 return @min(list[x].a[0], list[x].b[0]) < @min(list[y].a[0], list[y].b[0]);
             }
@@ -743,7 +744,7 @@ fn settle(a: Allocator, meter: *Meter, sides: *Sides, uses: *std.ArrayList(Use))
             }
         }
         if (cuts.items.len == 0) return true;
-        std.mem.sort(Cut, cuts.items, {}, Cut.less);
+        sort.stable(Cut, cuts.items, {}, Cut.less);
         var next: Sides = .{};
         var c: usize = 0;
         for (es, 0..) |e, i| {
