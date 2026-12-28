@@ -3252,11 +3252,31 @@ pub const App = struct {
         _ = dispatch.cmdEvent(app.it, vals, null) catch {};
     }
 
+    /// Ends the scan range that `enterHost` opened around the scripts of an
+    /// event. The collector runs only inside a range, and `evalScript`,
+    /// which runs a binding, opens none: all that a binding made stayed. The
+    /// range starts in the loop, so the collector also sees what the frames
+    /// of the dispatch hold. At its end a cancel is over, as at the end of
+    /// a script that the loop runs with no range.
+    fn leaveRange(app: *App) void {
+        const it = app.it;
+        it.leaveHost();
+        if (it.nest != 0 or it.heap.scopes != 0) return;
+        it.cancel_unwinding = false;
+        // ztcl knows which cancel ends with a script of the loop: an empty
+        // one, with no range, ends it.
+        if (it.cancel_flags.load(.acquire) == 0) return;
+        _ = it.evalScript(it.scriptOfText("") catch return) catch {};
+    }
+
     /// Runs the events of `event generate -when`, as Tk puts them on the
     /// queue of Tcl, and tells if there was one. An event that one of them
     /// queues waits for the next call.
     fn runQueue(app: *App) bool {
         const had_focus = app.focus_queue.items.len > 0;
+        if (!had_focus and app.gen_queue.items.len == 0) return false;
+        app.it.enterHost();
+        defer app.leaveRange();
         focus_mod.runQueued(app);
         var queued = app.gen_queue.items.len;
         const had = queued > 0 or had_focus;
@@ -3295,6 +3315,8 @@ pub const App = struct {
             // The layout and the Map events of a frame come after the events
             // that a script queued, as the idle callbacks of Tk do.
             if (ev == .frame and app.runQueue()) had_queued = true;
+            app.it.enterHost();
+            defer app.leaveRange();
             app.handleEvent(ev);
         }
         app.events.clearRetainingCapacity();
