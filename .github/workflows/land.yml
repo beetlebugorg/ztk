@@ -8,8 +8,9 @@ concurrency:
 # on a desk machine. Each 5 minutes, at each push of land/NAME, and by
 # hand (gh workflow run land.yml), one pass lands the branches land/*.
 #
-# One run at a time (the group ztk-land above), and its four jobs in a row
-# (ztk#2568): check-fast, publish-fast, check-full, publish-full. So the
+# One run at a time (the group ztk-land above), and its jobs in a row
+# (ztk#2568): check-fast, state-fast, publish-fast, check-full,
+# state-full, publish-full. So the
 # fast lane pushes before the full check of the same run begins, the full
 # check takes the newest main as its base, and it lands by a fast-forward
 # with no rebase. A second run of Land waits for this one, so no full check
@@ -146,9 +147,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # The state of the lander for publish-fast. A cache can come from a job
+  # that runs the code of the branches, and its unpack (tar -P) can write
+  # any file. So the job with the key restores no cache: this one, with no
+  # key and no right to write, hands the state on as an artifact.
+  state-fast:
+    name: The state of the lander for the fast path
+    needs: check-fast
+    runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud-small' || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Restore the state of the lander
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/ztk-land
+          key: ztk-land-fast-${{ github.run_id }}
+          restore-keys: ztk-land-
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: land-state-fast
+          path: .git/ztk-land
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 3
+
   publish-fast:
     name: Push and comment (the fast path)
-    needs: check-fast
+    needs: [check-fast, state-fast]
     runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     timeout-minutes: 15
     # The key of the lander: only main may use the environment, and only
@@ -187,12 +214,17 @@ jobs:
           name: land-handoff-fast
           path: handoff
         continue-on-error: true
-      - name: Restore the state of the lander
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The state of the job state-fast: an artifact unpacks only into a
+      # folder of its own.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: .git/ztk-land
-          key: ztk-land-fast-${{ github.run_id }}
-          restore-keys: ztk-land-
+          name: land-state-fast
+          path: ${{ runner.temp }}/land-state
+        continue-on-error: true
+      - name: Take the state of the lander
+        run: |
+          mkdir -p .git/ztk-land
+          if [ -d "$RUNNER_TEMP/land-state" ]; then cp -R "$RUNNER_TEMP/land-state/." .git/ztk-land/; fi
       # The deploy key of the lander pushes main and deletes a landed branch;
       # the fetch keeps the token of the job. GitHub's host key is fixed
       # here, and the key file is gone at the end of the job.
@@ -324,9 +356,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # The state of the lander for publish-full. A cache can come from a job
+  # that runs the code of the branches, and its unpack (tar -P) can write
+  # any file. So the job with the key restores no cache: this one, with no
+  # key and no right to write, hands the state on as an artifact.
+  state-full:
+    name: The state of the lander for a full run
+    needs: check-full
+    runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud-small' || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Restore the state of the lander
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .git/ztk-land
+          key: ztk-land-full-${{ github.run_id }}
+          restore-keys: ztk-land-
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: land-state-full
+          path: .git/ztk-land
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 3
+
   publish-full:
     name: Push and comment (a full run)
-    needs: check-full
+    needs: [check-full, state-full]
     runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     timeout-minutes: 15
     # The key of the lander: only main may use the environment, and only
@@ -367,12 +425,17 @@ jobs:
           path: handoff
           merge-multiple: true
         continue-on-error: true
-      - name: Restore the state of the lander
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The state of the job state-full: an artifact unpacks only into a
+      # folder of its own.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: .git/ztk-land
-          key: ztk-land-full-${{ github.run_id }}
-          restore-keys: ztk-land-
+          name: land-state-full
+          path: ${{ runner.temp }}/land-state
+        continue-on-error: true
+      - name: Take the state of the lander
+        run: |
+          mkdir -p .git/ztk-land
+          if [ -d "$RUNNER_TEMP/land-state" ]; then cp -R "$RUNNER_TEMP/land-state/." .git/ztk-land/; fi
       # The deploy key of the lander pushes main and deletes a landed branch;
       # the fetch keeps the token of the job. GitHub's host key is fixed
       # here, and the key file is gone at the end of the job.
