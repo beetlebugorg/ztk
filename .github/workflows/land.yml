@@ -272,11 +272,24 @@ jobs:
           path: .git/ztk-land
           key: ztk-land-${{ github.run_id }}
           restore-keys: ztk-land-
+      # The part site keeps the model of the search by meaning and the WebP
+      # of each picture for the next run (SITE_CACHE of tools/site.tcl):
+      # without them a run trains the model and encodes each picture again.
+      # The key has the scope land, as the Zig cache: no job of main
+      # restores what the code of a branch made.
+      - name: Restore the cache of the site
+        if: matrix.part == 'site'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/site-cache
+          key: site-land-${{ github.run_id }}
+          restore-keys: site-land-
       - name: One pass of the checks
         env:
           DEV_WORKTREES: ${{ runner.temp }}/wt
           ZTK_ZIG_CACHE: ${{ runner.temp }}/ztk-zig
           DEV_LAND_EVENTS: ${{ runner.temp }}/lander-events.log
+          SITE_CACHE: ${{ matrix.part == 'site' && format('{0}/site-cache', runner.temp) || '' }}
         run: |
           git config user.name "Jeremy Collins"
           git config user.email jeremy.collins@beetlebug.org
