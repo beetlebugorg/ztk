@@ -27,6 +27,13 @@
 #   zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock \
 #       tools/site.tcl ?-fm DIR? ?-runner FILE? ?-fm-runner FILE? ?-keep? OUT
 #
+# With SITE_CACHE=DIR in the environment, the two slow steps keep what
+# they made in DIR for the next build, such as the next check of a land:
+# the model of the search by meaning in DIR/fm, which the build copies
+# into .fm-cache of the root and back, and the WebP files in DIR/webp
+# (tools/site-webp.tcl). Flight Manual trains the model again when its
+# inputs changed by more than a tenth.
+#
 # The model of the search by meaning trains in the runner, so a release
 # build is faster. For the live examples, the games, and play/, build the
 # web build first: `zig build wasm`.
@@ -115,12 +122,32 @@ if {!$keep || ![file isfile [file join $root zig-out fm sizes.txt]]} {
         [file join $root tools site-prepare.tcl] [file join $root zig-out fm]]
 }
 
+# The cache of SITE_CACHE, or "".
+set cache ""
+if {[info exists ::env(SITE_CACHE)] && $::env(SITE_CACHE) ne ""} {
+    set cache [file normalize $::env(SITE_CACHE)]
+    file mkdir [file join $cache fm] [file join $cache webp]
+    set ::env(SITE_WEBP_CACHE) [file join $cache webp]
+}
+
+# Copies the files of the folder `from` into the folder `to`, in place
+# of the files there.
+proc copyFiles {from to} {
+    file mkdir $to
+    foreach f [glob -nocomplain -types f -directory $to *] { file delete $f }
+    foreach f [glob -nocomplain -types f -directory $from *] {
+        file copy -force $f [file join $to [file tail $f]]
+    }
+}
+
 # The site. The plugin gets the capability `file` of the site file, so
 # Flight Manual needs no exec.
+if {$cache ne ""} { copyFiles [file join $cache fm] [file join $root .fm-cache] }
 if {$fmRunner eq ""} { set fmRunner $runner }
 # The ztk program gets --headless, and a ztcl program --tclsh, for argv.
 set mode [expr {[string match ztk* [file tail $fmRunner]] ? "--headless" : "--tclsh"}]
 puts [run $fmRunner --allow interp,file,channels,package,clock $mode [file join $fm main.tcl] \
     build -site [file join $root docs site fm site.fm] -root $root $out]
+if {$cache ne ""} { copyFiles [file join $root .fm-cache] [file join $cache fm] }
 puts [run $runner --headless --allow file,channels,env,exec [file join $root tools site-webp.tcl] $out -jobs 4]
 exit
