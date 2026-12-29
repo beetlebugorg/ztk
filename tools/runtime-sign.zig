@@ -70,7 +70,8 @@ pub fn main(init: std.process.Init) !void {
     const out = &out_w.interface;
     defer out.flush() catch {};
     if (args.len == 2 and std.mem.eql(u8, args[1], "keygen")) {
-        const kp = Ed25519.KeyPair.generate(io);
+        var kp = Ed25519.KeyPair.generate(io);
+        defer clear(&kp);
         const seed = std.fmt.bytesToHex(kp.secret_key.seed(), .lower);
         const public = std.fmt.bytesToHex(kp.public_key.toBytes(), .lower);
         try out.print("secret key (ZTK_RUNTIME_SIGNING_KEY): {s}\npublic key (src/bundle/runtime-key.txt): {s}\n", .{ seed, public });
@@ -78,9 +79,11 @@ pub fn main(init: std.process.Init) !void {
     }
     if (args.len == 3 and std.mem.eql(u8, args[1], "sign-file")) {
         var in_buf: [256]u8 = undefined;
+        defer std.crypto.secureZero(u8, &in_buf);
         var in_r = Io.File.stdin().reader(io, &in_buf);
         const line = (try in_r.interface.takeDelimiter('\n')) orelse "";
-        const kp = try keyOf(line);
+        var kp = try keyOf(line);
+        defer clear(&kp);
         const bytes = try Io.Dir.cwd().readFileAlloc(io, args[2], a, .limited(256 << 20));
         const sig = try kp.sign(bytes, null);
         const sig_hex = std.fmt.bytesToHex(sig.toBytes(), .lower);
@@ -100,10 +103,11 @@ pub fn main(init: std.process.Init) !void {
     const version = args[2];
     const rt_dir = args[3];
     const dist = args[4];
-    const kp: ?Ed25519.KeyPair = if (unsigned) null else try keyOf(init.environ_map.get("ZTK_RUNTIME_SIGNING_KEY") orelse {
+    var kp: ?Ed25519.KeyPair = if (unsigned) null else try keyOf(init.environ_map.get("ZTK_RUNTIME_SIGNING_KEY") orelse {
         try out.writeAll("runtime-sign: no ZTK_RUNTIME_SIGNING_KEY\n");
         std.process.exit(1);
     });
+    defer if (kp) |*k| clear(k);
 
     var json: Io.Writer.Allocating = .init(a);
     const w = &json.writer;
@@ -127,7 +131,7 @@ pub fn main(init: std.process.Init) !void {
     const text = json.written();
     const name = try std.fmt.allocPrint(a, "ztk-runtimes-{s}.json", .{version});
     try Io.Dir.cwd().writeFile(io, .{ .sub_path = try std.fs.path.join(a, &.{ dist, name }), .data = text });
-    const key = kp orelse {
+    const key = if (kp) |*k| k else {
         try out.print("runtime-sign: {s} with {d} runtimes, not signed\n", .{ name, n });
         return;
     };
@@ -137,10 +141,16 @@ pub fn main(init: std.process.Init) !void {
     try out.print("runtime-sign: {s} with {d} runtimes, key {s}\n", .{ name, n, std.fmt.bytesToHex(key.public_key.toBytes(), .lower) });
 }
 
+/// Clears the secret key of a pair, which begins with the seed.
+fn clear(kp: *Ed25519.KeyPair) void {
+    std.crypto.secureZero(u8, &kp.secret_key.bytes);
+}
+
 /// The key pair of a secret key: the seed in 64 hex digits.
 fn keyOf(text: []const u8) !Ed25519.KeyPair {
     const secret_hex = std.mem.trim(u8, text, " \t\r\n");
     var seed: [Ed25519.KeyPair.seed_length]u8 = undefined;
+    defer std.crypto.secureZero(u8, &seed);
     if (secret_hex.len != 2 * seed.len) return error.BadKey;
     _ = try std.fmt.hexToBytes(&seed, secret_hex);
     return Ed25519.KeyPair.generateDeterministic(seed);
