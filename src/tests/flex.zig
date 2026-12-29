@@ -533,6 +533,26 @@ test "flex: a scroll step moves the items with no new solve" {
     try t.expectEqualStrings("0 480", try h.eval("flex scroll .f"));
 }
 
+test "flex: the wheel and the touchpad over a canvas with nothing to scroll scroll the page" {
+    var h: Harness = undefined;
+    try scroller(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .f.c1.c -width 100 -height 150 -highlightthickness 0 -bd 0; place .f.c1.c -x 0 -y 0
+        \\proc over {args} {
+        \\    flex scroll .f 0 0; .f.c1.c yview moveto 0; update
+        \\    ztk::inject . {*}$args; update
+        \\    list [flex scroll .f] [.f.c1.c canvasy 0]
+        \\}
+    );
+    try t.expectEqualStrings("{0 48} 0.0", try h.eval("over wheel 50 50 -120"));
+    try t.expectEqualStrings("{0 40} 0.0", try h.eval("over pan 50 50 0 40"));
+    // A canvas with a region, and a binding of the app, take the wheel.
+    try t.expectEqualStrings("{0 0} 30.0", try h.eval(".f.c1.c configure -scrollregion {0 0 100 900}; update; over wheel 50 50 -120"));
+    try t.expectEqualStrings("{0 0} 40.0", try h.eval("over pan 50 50 0 40"));
+    try t.expectEqualStrings("{{0 0} 0.0} x", try h.eval(".f.c1.c configure -scrollregion {}; set got {}; bind .f.c1.c <MouseWheel> {lappend got x}; set r [over wheel 50 50 -120]; list $r $got"));
+}
+
 test "flex: the wheel over a field of a form scrolls the form, except in the themes of Tk (#2503)" {
     var h: Harness = undefined;
     try scroller(&h);

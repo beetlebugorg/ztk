@@ -156,6 +156,7 @@ pub const class: widget.Class = .{
     .measure = measure,
     .paint = paintCanvas,
     .pan = pan,
+    .idle_wheel = idleWheel,
     .subcommand = subcommand,
     .bad_option_list = subcommand_list,
     .event = itemEvent,
@@ -1273,12 +1274,23 @@ pub fn register(app: *App) !void {
     // `-scrollregion` by the wheel and the touchpad. A canvas with no
     // region has no range, so a wheel or a flick leaves it as it is
     // (ztk#950).
-    _ = try it.eval(
-        \\bind Canvas <MouseWheel> {if {[%W cget -scrollregion] ne ""} {%W yview scroll [expr {-%D / 60.0}] units}}
-        \\bind Canvas <Shift-MouseWheel> {if {[%W cget -scrollregion] ne ""} {%W xview scroll [expr {-%D / 60.0}] units}}
-        \\bind Canvas <TouchpadScroll> {if {[%W cget -scrollregion] ne ""} {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}}
-    );
+    _ = try it.eval("bind Canvas <MouseWheel> {" ++ wheel_scripts[0] ++ "}; bind Canvas <Shift-MouseWheel> {" ++ wheel_scripts[1] ++ "}; bind Canvas <TouchpadScroll> {" ++ wheel_scripts[2] ++ "}");
     _ = try it.eval(@import("viewcmd.zig").bindings);
+}
+
+/// The class bindings of the wheel, of Shift with the wheel, and of the touchpad.
+const wheel_scripts = [_][]const u8{
+    "if {[%W cget -scrollregion] ne \"\"} {%W yview scroll [expr {-%D / 60.0}] units}",
+    "if {[%W cget -scrollregion] ne \"\"} {%W xview scroll [expr {-%D / 60.0}] units}",
+    "if {[%W cget -scrollregion] ne \"\"} {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}",
+};
+
+/// With no `-scrollregion` these bindings do nothing, so a page around the
+/// canvas scrolls.
+fn idleWheel(w: *Widget, script: []const u8) bool {
+    if (dataOf(w).region != null) return false;
+    for (wheel_scripts) |own| if (std.mem.eql(u8, script, own)) return true;
+    return false;
 }
 
 /// The views that a finger drags (`gesture.zig`): none with no

@@ -1391,12 +1391,19 @@ pub fn bound(app: *App, ev: *const WidgetEvent) bool {
     var buf: [4][]const u8 = undefined;
     for (tagsOf(ev.widget, &buf)) |tag| {
         const e = app.bindings.matchEntry(tag, ev) orelse continue;
-        if (ev.type == .mouse_wheel and std.mem.eql(u8, tag, ev.widget.tk_class)) {
-            if (ev.widget.class.idle_wheel) |idle| if (idle(ev.widget, e.script)) continue;
-        }
+        if (idleWheel(ev, tag, e)) continue;
         return true;
     }
     return false;
+}
+
+/// True when `e` is the wheel or touchpad binding of the class of the
+/// widget, and it does nothing for the widget now.
+fn idleWheel(ev: *const WidgetEvent, tag: []const u8, e: *const Entry) bool {
+    if (ev.type != .mouse_wheel and ev.type != .touchpad_scroll) return false;
+    if (!std.mem.eql(u8, tag, ev.widget.tk_class)) return false;
+    const idle = ev.widget.class.idle_wheel orelse return false;
+    return idle(ev.widget, e.script);
 }
 
 /// True when a tag of the widget of `ev` other than a tag of `classes`
@@ -1429,14 +1436,15 @@ pub fn boundBeside(app: *App, ev: *const WidgetEvent, skip: []const u8) bool {
 /// of the widget that binds `<TouchpadScroll>` (`touch`) or `<MouseWheel>`
 /// (`wheel`) decides, so a `<MouseWheel>` binding of the widget comes
 /// before a `<TouchpadScroll>` binding of its class. A tag that binds
-/// both takes the event as `<TouchpadScroll>`.
+/// both takes the event as `<TouchpadScroll>`. A binding of the class that
+/// does nothing now does not count.
 pub const ScrollForm = enum { touch, wheel, none };
 
 pub fn scrollForm(app: *App, touch: *const WidgetEvent, wheel: *const WidgetEvent) ScrollForm {
     var buf: [4][]const u8 = undefined;
     for (tagsOf(touch.widget, &buf)) |tag| {
-        if (app.bindings.matchEntry(tag, touch) != null) return .touch;
-        if (app.bindings.matchEntry(tag, wheel) != null) return .wheel;
+        if (app.bindings.matchEntry(tag, touch)) |e| if (!idleWheel(touch, tag, e)) return .touch;
+        if (app.bindings.matchEntry(tag, wheel)) |e| if (!idleWheel(wheel, tag, e)) return .wheel;
     }
     return .none;
 }
