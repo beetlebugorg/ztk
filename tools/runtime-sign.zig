@@ -78,6 +78,7 @@ pub fn main(init: std.process.Init) !void {
     }
     if (args.len == 3 and std.mem.eql(u8, args[1], "sign-file")) {
         var in_buf: [256]u8 = undefined;
+        defer std.crypto.secureZero(u8, &in_buf);
         var in_r = Io.File.stdin().reader(io, &in_buf);
         const line = (try in_r.interface.takeDelimiter('\n')) orelse "";
         const kp = try keyOf(line);
@@ -141,6 +142,7 @@ pub fn main(init: std.process.Init) !void {
 fn keyOf(text: []const u8) !Ed25519.KeyPair {
     const secret_hex = std.mem.trim(u8, text, " \t\r\n");
     var seed: [Ed25519.KeyPair.seed_length]u8 = undefined;
+    defer std.crypto.secureZero(u8, &seed);
     if (secret_hex.len != 2 * seed.len) return error.BadKey;
     _ = try std.fmt.hexToBytes(&seed, secret_hex);
     return Ed25519.KeyPair.generateDeterministic(seed);
