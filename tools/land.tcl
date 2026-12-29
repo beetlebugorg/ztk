@@ -1,6 +1,10 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
+# Whoever makes this file load, run, or believe a file that is new to it
+# adds that file to the list of the door of the hub first
+# (server/locked.tcl there), and then to lockGlobs below.
+#
 # The only way to main of ztk (AGENTS.md). It checks a branch on the
 # newest main, and pushes it to main only when each check passes. There
 # are no pull requests. It runs in tclsh 8.6 or later, and in ztcl.
@@ -33,9 +37,10 @@
 # passed for the same tip, main, and tree. A part that is missing lands
 # nothing. The publish job also makes the list of the checks of the branch
 # itself, and pushes only when the parts have a result for each of them.
-# -publish lands no branch that changes `.github/` or tools/land.tcl
-# (lockGlobs): such a change moves the power of the lander, and lands
-# only by hand. A merge of the branch lists the commits that it merges,
+# -publish lands no branch that changes the guard of the lander
+# (lockGlobs): `.github/`, tools/land.tcl, and the rest of the list of
+# the door of the hub. Such a change moves the power of the lander, and
+# lands only by hand. A merge of the branch lists the commits that it merges,
 # or the branch does not land (land::unlisted).
 # A part builds in a new empty Zig cache: in a kept one, zig takes the
 # result of an earlier run of the unit tests and runs no test.
@@ -121,7 +126,11 @@ namespace eval land {
     # The lock of the publish job: a change of these files changes the power
     # of the lander itself (a workflow, or the code that pushes with its
     # rights), so -publish never lands it. They land only by hand (ztk#2601).
-    variable lockGlobs {.github/** tools/land.tcl}
+    # The list is the one of the door of the hub (server/locked.tcl there):
+    # also handoff/, the folder of the results that -publish reads, which
+    # comes from main when a check job gave none, and zig-out/, .dev/, and
+    # the files of ./dev, which ztk has none of today.
+    variable lockGlobs {.github/** tools/land.tcl handoff/** zig-out/** .dev/** dev dev.cmd tools/dev.tcl tools/dev/**}
     # The paths of the quiet files. The flag quiet above is no list of
     # paths: a run sets it to 0 or 1.
     variable quietPaths {
@@ -1541,7 +1550,7 @@ proc land::publish {hdir} {
                 # through -publish.
                 set lock [locked $base [dict get [lindex $items 0] commit]]
                 if {[llength $lock]} {
-                    refused [lindex $items 0] $res "it changes [join [lmap f $lock {string cat `$f`}] {, }]. A change of `.github/` or of `tools/land.tcl` lands only by hand, after a read for security"
+                    refused [lindex $items 0] $res "it changes [join [lmap f $lock {string cat `$f`}] {, }]. A change of the guard of the lander (`.github/`, `tools/land.tcl`, `handoff/`, `zig-out/`, `.dev/`, `dev`, `dev.cmd`, `tools/dev.tcl`, `tools/dev/`) lands only by hand, after a read for security"
                     continue
                 }
                 if {[catch {forward $wt $items $base} sha opts]} {

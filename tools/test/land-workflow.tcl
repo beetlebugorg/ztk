@@ -487,9 +487,10 @@ lassign [land -watch -once -handoff $h -only full] rc out
 unset env(ZTK_LAND_FAKE_FAIL)
 check "pass: a failed check ends the pass" [lmap e [events $h] {list [lindex $e 0] [dict get [lindex $e 1] ref]}] {{refused land/s-bad}}
 
-# 9d. The lock of -publish (ztk#2601): a branch that changes .github/ or
-# tools/land.tcl does not land at GitHub, also when its checks pass. A
-# workflow with a new name, and one that is only deleted, count too.
+# 9d. The lock of -publish (ztk#2601): a branch that changes .github/,
+# tools/land.tcl, or another file of the guard of the door of the hub
+# does not land at GitHub, also when its checks pass. A workflow with a
+# new name, and one that is only deleted, count too.
 reset
 toMain "Two workflows, landed by hand" [list .github/workflows/old.yml "name: old\n" .github/workflows/two.yml "name: two\n"]
 proc changed {name script} {
@@ -512,6 +513,11 @@ foreach {label script file} {
     "a workflow with a new name" {g mv .github/workflows/two.yml .github/workflows/three.yml} .github/workflows/three.yml
     "a workflow with a letter outside of ASCII" {wfile $::wc/.github/workflows/\u00e9.yml "name: e\n"} .github/workflows/\u00e9.yml
     "a workflow with a quote in its name" {wfile $::wc/.github/workflows/a\"b.yml "name: q\n"} .github/workflows/a\"b.yml
+    "a file of handoff/" {wfile $::wc/handoff/events "landed\n"} handoff/events
+    "a program in zig-out/, which .gitignore names" {wfile $::wc/zig-out/bin/ztk "#!/bin/sh\n"; g add -f zig-out/bin/ztk} zig-out/bin/ztk
+    "a file of .dev/" {wfile $::wc/.dev/lander/x "x\n"} .dev/lander/x
+    "dev" {wfile $::wc/dev "#!/bin/sh\n"} dev
+    "a file of tools/dev/" {wfile $::wc/tools/dev/x.tcl "# x\n"} tools/dev/x.tcl
 } {
     incr i
     reset
