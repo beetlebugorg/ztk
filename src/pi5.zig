@@ -419,6 +419,9 @@ fn cmdPicture(_: *ztcl.Interp, _: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl
 fn startFull() !void {
     const data = pi5.hdmi.edid() orelse return error.NoData;
     const t = pi5.hdmi.Timing.of(&data) orelse return error.NoTiming;
+    // The size comes from the screen. A picture that is larger than its room would
+    // go over the memory behind it.
+    if (t.width * t.height * 4 > pi5.pictures[1] - pi5.pictures[0]) return error.TooLarge;
     for (pi5.pictures) |a| @memset(@as([*]volatile u8, @ptrFromInt(a))[0 .. t.width * t.height * 4], 0);
     full = try pi5.hdmi.start(t, screen, pi5.pictures);
     screen = .{ .base = pi5.pictures[0], .width = t.width, .height = t.height, .pitch = t.width * 4, .depth = 32 };
