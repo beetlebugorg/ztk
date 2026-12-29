@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes programs.zig: the words of the programs of prim.glsl for the V3D 7.1.
 
-Run it on a Raspberry Pi 5 with Mesa, gcc, and the EGL and GLES headers:
+Run it on a Raspberry Pi 5 with Mesa and Zig 0.17.0:
     python3 -I make-programs.py > programs.zig
 Mesa compiles each program, and prints its words and the name of each constant.
 Copyright (c) 2026 Jeremy Collins, SPDX-License-Identifier: BSD-2-Clause
@@ -54,7 +54,7 @@ def show(words, consts, last=0):
 
 tmp = tempfile.mkdtemp()
 exe = os.path.join(tmp, "compile")
-subprocess.run(["gcc", "-w", "-O1", "-o", exe, os.path.join(HERE, "compile.c"), "-lEGL", "-lGLESv2"], check=True)
+subprocess.run(["zig", "build-exe", os.path.join(HERE, "compile.zig"), "-lc", "-O", "ReleaseSafe", "-femit-bin=" + exe, "--cache-dir", tmp], check=True)
 print("""//! The programs of `prim.glsl` as words of the V3D 7.1. `make-programs.py`
 //! writes this file.
 //! Copyright (c) 2026 Jeremy Collins
