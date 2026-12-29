@@ -26,6 +26,12 @@
 # ended well.
 #
 # It prints the count of pictures and the bytes of the PNG and the WebP.
+#
+# With SITE_WEBP_CACHE=DIR in the environment, the WebP of each picture
+# is kept in DIR under the SHA-256 of its PNG and of the encoder, and a
+# later run copies it from there: a site build encodes only the pictures
+# that changed. The hash of the encoder is the one of the WebP of a fixed
+# picture, so a cache of an older encoder goes unused.
 
 set jobs 1
 set share {}
@@ -46,6 +52,25 @@ if {[catch {probe data -format webp}]} {
     exit
 }
 image delete probe
+
+# The cache of WebP files, or "".
+set cache ""
+if {[info exists ::env(SITE_WEBP_CACHE)] && $::env(SITE_WEBP_CACHE) ne ""} {
+    package require ztcl::crypto
+    image create photo probe -width 64 -height 64
+    for {set y 0} {$y < 64} {incr y} {
+        set row {}
+        for {set x 0} {$x < 64} {incr x} {
+            lappend row [format #%02x%02x%02x [expr {$x * 4}] [expr {$y * 4}] [expr {($x ^ $y) * 4}]]
+        }
+        probe put [list $row] -to 0 $y
+    }
+    binary scan [ztcl::crypto hash sha256 [probe data -format webp]] H16 encoder
+    image delete probe
+    set cache [file join [file normalize $::env(SITE_WEBP_CACHE)] $encoder]
+    file mkdir $cache
+}
+set nkept 0
 
 proc walk {dir pattern} {
     set found [lsort [glob -nocomplain -types f -directory $dir $pattern]]
@@ -75,27 +100,47 @@ foreach png [walk $out *.png] {
         exit 1
     }
     set webp [file rootname $png].webp
-    image create photo pic -file $png
-    pic write $webp -format webp
-    image delete pic
+    set kept ""
+    if {$cache ne ""} {
+        set f [open $png rb]
+        binary scan [ztcl::crypto hash sha256 [read $f]] H* hash
+        close $f
+        set kept [file join $cache $hash.webp]
+    }
+    if {$kept ne "" && [file isfile $kept]} {
+        file copy -force $kept $webp
+        incr nkept
+    } else {
+        image create photo pic -file $png
+        pic write $webp -format webp
+        image delete pic
+        # A copy under a new name, then a rename: a process of another
+        # build reads no half-written file.
+        if {$kept ne ""} {
+            set part $kept.$mine.[clock microseconds]
+            file copy -force $webp $part
+            file rename -force $part $kept
+        }
+    }
     incr npng
     incr pngBytes [file size $png]
     incr webpBytes [file size $webp]
 }
 
 if {[llength $share]} {
-    puts "$npng $pngBytes $webpBytes"
+    puts "$npng $pngBytes $webpBytes $nkept"
     exit
 }
 foreach ch $children {
     set text [string trim [read $ch]]
-    if {[catch {close $ch} err] || ![regexp {(\d+) (\d+) (\d+)(?:\nframes: \d+)?$} $text -> n a b]} {
+    if {[catch {close $ch} err] || ![regexp {(\d+) (\d+) (\d+) (\d+)(?:\nframes: \d+)?$} $text -> n a b k]} {
         puts stderr "site-webp: a process of -jobs failed: $text"
         exit 1
     }
     incr npng $n
     incr pngBytes $a
     incr webpBytes $b
+    incr nkept $k
 }
 
 # The file of the URL `url` in the page `page`, or "" for a URL that is
@@ -168,5 +213,5 @@ foreach page [walk $out *.html] {
         incr npages
     }
 }
-puts "site-webp: $npng pictures, PNG $pngBytes bytes, WebP $webpBytes bytes; $nsources WebP sources in $npages pages"
+puts "site-webp: $npng pictures ($nkept from the cache), PNG $pngBytes bytes, WebP $webpBytes bytes; $nsources WebP sources in $npages pages"
 exit
