@@ -130,7 +130,7 @@ fn placeLayers() bool {
         if (win.scale != main.scale) head.setScale(win, main.scale);
         const wms = app.wmOf(t);
         var at = wms.pos;
-        if (at.x == 0 and at.y == 0) at = .{ .x = @divTrunc(main.size.w - win.size.w, 2), .y = @divTrunc(main.size.h - win.size.h, 2) };
+        if (!wms.pos_set and at.x == 0 and at.y == 0) at = .{ .x = @divTrunc(main.size.w - win.size.w, 2), .y = @divTrunc(main.size.h - win.size.h, 2) };
         win.pos = .{
             .x = std.math.clamp(at.x, 0, @max(main.size.w - win.size.w, 0)),
             .y = std.math.clamp(at.y, 0, @max(main.size.h - win.size.h, 0)),

@@ -9,6 +9,44 @@ const std = @import("std");
 /// place, 0 to 4095 on each axis.
 pub const Sample = struct { t: i64, tip: bool, x: f32, y: f32 };
 
+/// The samples from the core that polls the panel to the core of the app.
+/// One core puts, the other one takes. When a step of the app takes long
+/// and the list gets full, only moves are lost: a change between a finger
+/// and none has the last places for itself. The newest sample that has no
+/// place waits for one, so the app always gets the end of a touch.
+pub const List = struct {
+    const for_changes = 32;
+    ring: [128]Sample = undefined,
+    in: u32 = 0,
+    out: u32 = 0,
+    // These two belong to the core that puts.
+    tip: bool = false,
+    waiting: ?Sample = null,
+
+    pub fn put(l: *List, s: Sample) void {
+        const used = l.in -% @atomicLoad(u32, &l.out, .acquire);
+        const keep: u32 = if (s.tip == l.tip) for_changes else 0;
+        if (used + keep >= l.ring.len) {
+            l.waiting = s;
+            return;
+        }
+        l.waiting = null;
+        l.tip = s.tip;
+        l.ring[l.in % l.ring.len] = s;
+        @atomicStore(u32, &l.in, l.in +% 1, .release);
+    }
+    /// Each poll calls it, also one with no new report.
+    pub fn again(l: *List) void {
+        if (l.waiting) |s| l.put(s);
+    }
+    pub fn take(l: *List) ?Sample {
+        if (l.out == @atomicLoad(u32, &l.in, .acquire)) return null;
+        const s = l.ring[l.out % l.ring.len];
+        @atomicStore(u32, &l.out, l.out +% 1, .release);
+        return s;
+    }
+};
+
 /// Makes touches from the samples, by the times of the samples only.
 /// - The panel says "up" now and then in the middle of a drag: a touch
 ///   that comes back within `hold` goes on. A drag can lose the finger for
@@ -162,4 +200,43 @@ test "a touch is a touch, and the panel makes no tap of its own" {
     try std.testing.expectEqual(@as(usize, 0), f.n);
     f.tick(151_000);
     try std.testing.expectEqual(@as(i64, 30_000), f.out[0].t);
+}
+test "a full list loses moves, and never the lift" {
+    var l: List = .{};
+    const at = struct {
+        fn at(t: i64, tip: bool) Sample {
+            return .{ .t = t, .tip = tip, .x = @floatFromInt(t), .y = 0 };
+        }
+    }.at;
+    // A drag of 300 reports in one long step, then the lift, and a tap.
+    for (0..300) |t| l.put(at(@intCast(t), true));
+    l.put(at(300, false));
+    l.put(at(310, true));
+    l.put(at(360, false));
+    var last: Sample = undefined;
+    var changes: usize = 0;
+    var tip = false;
+    var n: usize = 0;
+    while (l.take()) |s| : (n += 1) {
+        if (s.tip != tip) changes += 1;
+        if (n > 0) try std.testing.expect(s.t > last.t);
+        tip = s.tip;
+        last = s;
+    }
+    try std.testing.expectEqual(@as(usize, 4), changes);
+    try std.testing.expectEqual(@as(i64, 360), last.t);
+    // So many taps that no place is left: the end waits, and it comes.
+    for (0..401) |t| l.put(at(@intCast(1000 + t), t % 2 == 0));
+    l.put(at(2000, false));
+    while (l.take()) |s| last = s;
+    try std.testing.expect(last.t < 2000);
+    l.again();
+    try std.testing.expectEqual(at(2000, false), l.take().?);
+    l.again();
+    try std.testing.expectEqual(null, l.take());
+    // The last place of a finger that stays on the glass comes too.
+    for (0..300) |t| l.put(at(@intCast(3000 + t), true));
+    while (l.take()) |s| last = s;
+    l.again();
+    try std.testing.expectEqual(@as(i64, 3299), l.take().?.t);
 }

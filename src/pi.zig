@@ -962,22 +962,18 @@ fn cmdCursor(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) zt
 /// The reports of the panel, each with its time, from the core that polls
 /// the USB port to this one. With only the newest report, a picture that
 /// takes long hid a lift between two touches.
-var touch_ring: [128]touch.Sample = undefined;
-var touch_in: u32 = 0;
-var touch_out: u32 = 0;
+var touch_list: touch.List = .{};
 
 /// Runs in the loop of the Wi-Fi core.
 fn pollTouch() void {
     pi.usb.pollReports();
+    touch_list.again();
     if (!pi.usb.isReportDevice()) return;
     var buf: [64]u8 = undefined;
     const n = pi.usb.takeReport(&buf);
     if (n == 0) return;
     const r = parseTouch(buf[0..n]) orelse return;
-    const in = touch_in;
-    if (in -% @atomicLoad(u32, &touch_out, .acquire) >= touch_ring.len) return;
-    touch_ring[in % touch_ring.len] = .{ .t = pi.usb.pub_us, .tip = r.tip, .x = @floatFromInt(@min(r.x, 4095)), .y = @floatFromInt(@min(r.y, 4095)) };
-    @atomicStore(u32, &touch_in, in +% 1, .release);
+    touch_list.put(.{ .t = pi.usb.pub_us, .tip = r.tip, .x = @floatFromInt(@min(r.x, 4095)), .y = @floatFromInt(@min(r.y, 4095)) });
 }
 
 var touches: touch.Filter = .{};
@@ -993,9 +989,7 @@ fn randomFill(_: ?*anyopaque, buf: []u8) bool {
 fn pollInput() void {
     // A move that a newer one follows has no work.
     var last: ?touch.Filter.Out = null;
-    while (touch_out != @atomicLoad(u32, &touch_in, .acquire)) {
-        const s = touch_ring[touch_out % touch_ring.len];
-        @atomicStore(u32, &touch_out, touch_out +% 1, .release);
+    while (touch_list.take()) |s| {
         noteTouchDelay(now() - s.t);
         for (touches.sample(s)) |o| {
             if (last) |l| if (o.phase != .moved) giveTouch(l);
