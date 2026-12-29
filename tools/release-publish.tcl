@@ -15,7 +15,8 @@
 #    attestation of release.yml for this tag at COMMIT, so the signed
 #    files of another release do not pass. SHA256SUMS.sig and
 #    ztk-runtimes-VERSION.json.sig must be signatures of the owner, and
-#    each file must match SHA256SUMS (tools/release-verify.zig).
+#    each file must match SHA256SUMS (tools/release-verify.zig). Each
+#    name in SHA256SUMS must be a file of VERSION.
 # 4. It publishes the draft as the latest release. It compares the files
 #    of the release and the tag with what it checked, before and after.
 #    After a difference, the release is a draft again.
@@ -62,6 +63,7 @@ foreach f [list SHA256SUMS $manifest] {
 }
 attested $dl $repo $tag $commit
 run zig run tools/release-verify.zig -- $dl
+namesFit $dl $version
 
 set checked [filesOf $dl]
 if {![sameDraft $repo $tag $commit $checked "before the publish"]} { die "the draft $tag is not what was checked: it stays a draft" }
