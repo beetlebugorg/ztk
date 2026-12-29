@@ -648,7 +648,18 @@ proc jobsOf {yml} {
 }
 set jobs [jobsOf $yml]
 proc jobsWith {jobs pattern} {lsort [dict keys [dict filter $jobs script {k v} {regexp -- $pattern $v}]]}
-check "workflow: the jobs" [lsort [dict keys $jobs]] {check-fast check-full publish-fast publish-full waiting waits}
+check "workflow: the jobs" [lsort [dict keys $jobs]] {check-fast check-full publish-fast publish-full state-fast state-full waiting waits}
+# A cache can come from a job that runs the code of a branch, and its
+# unpack can write any file: no job with the key restores one, or sets up
+# Zig (its cache). The state comes from a job with no key, as an artifact.
+check "workflow: no job with the key restores a cache" [jobsWith $jobs {\n    environment: lander\n.*actions/cache(/restore)?@}] {}
+check "workflow: no job with the key sets up Zig" [jobsWith $jobs {\n    environment: lander\n.*setup-zig}] {}
+check "workflow: the jobs of the state can only read" [jobsWith $jobs {\n    permissions:\n      contents: read\n    steps:\n      - name: Restore the state of the lander\n}] {state-fast state-full}
+foreach j {fast full} {
+    set v [dict get $jobs publish-$j]
+    check "workflow: publish-$j needs state-$j" [regexp "\n    needs: \\\[check-$j, state-$j\\\]\n" $v] 1
+    check "workflow: publish-$j loads the state into a folder of its own" [regexp {name: land-state-[a-z]+\n          path: \$\{\{ runner\.temp \}\}/land-state\n} $v] 1
+}
 check "workflow: only the publish jobs have the environment lander" [jobsWith $jobs {\n    environment: lander\n}] {publish-fast publish-full}
 check "workflow: only the publish jobs read LANDER_KEY" [jobsWith $jobs {LANDER_KEY}] {publish-fast publish-full}
 check "workflow: LANDER_KEY comes from the secrets" [regexp -all {\$\{\{ secrets\.LANDER_KEY \}\}} $yml] 2
