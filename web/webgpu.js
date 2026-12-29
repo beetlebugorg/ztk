@@ -584,7 +584,11 @@ export async function createWebGPU(canvas, ex, options = {}) {
     new Float32Array(u, 0, 2).set([w, h]);
     new Uint32Array(u, 8, 1)[0] = p3 ? 1 : 0;
     device.queue.writeBuffer(uniforms, 0, u);
-    if (n > 0) device.queue.writeBuffer(quadBuf, 0, ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES);
+    if (n > 0) {
+      // The call can make the memory grow, so it comes before the buffer.
+      const at = ex.ztk_quads();
+      device.queue.writeBuffer(quadBuf, 0, ex.memory.buffer, at, n * QUAD_BYTES);
+    }
     let c = Array.from(new Float32Array(ex.memory.buffer, ex.ztk_clear_color(), 4));
     // An opaque canvas clears with alpha 1. A transparent one clears
     // with the alpha of the toplevel, premultiplied as the canvas takes it.
