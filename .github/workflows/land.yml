@@ -37,9 +37,11 @@ concurrency:
 # - publish, with rights: it believes only that. It takes the tips of
 #   the branches from its own fetch, makes the stack itself with the code
 #   of main, pushes it when its tree is the checked tree and main is
-#   still the base, and writes the comments (-publish). A push of the token of the job
-#   starts no workflow, so it starts Main check and Docs of main, and
-#   one more pass when branches still wait.
+#   still the base, and writes the comments (-publish). It pushes with the
+#   deploy key of the lander, the secret LANDER_KEY of the environment
+#   lander, which only main can reach; the rule of main lets only that key
+#   and the owner move it. A push of the key starts Main check and Docs of
+#   main; the job starts one more pass when branches still wait.
 on:
   schedule:
     - cron: '*/5 * * * *'
@@ -149,6 +151,9 @@ jobs:
     needs: check-fast
     runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     timeout-minutes: 15
+    # The key of the lander: only main may use the environment, and only
+    # the two publish jobs name it.
+    environment: lander
     permissions:
       contents: write
       issues: write
@@ -188,6 +193,20 @@ jobs:
           path: .git/ztk-land
           key: ztk-land-fast-${{ github.run_id }}
           restore-keys: ztk-land-
+      # The deploy key of the lander pushes main and deletes a landed branch;
+      # the fetch keeps the token of the job. GitHub's host key is fixed
+      # here, and the key file is gone at the end of the job.
+      - name: Push with the key of the lander
+        env:
+          LANDER_KEY: ${{ secrets.LANDER_KEY }}
+        run: |
+          set -eu
+          if [ -z "$LANDER_KEY" ]; then echo "::error::the environment lander has no LANDER_KEY"; exit 1; fi
+          k="$RUNNER_TEMP/lander-key"
+          (umask 077; printf '%s\n' "$LANDER_KEY" > "$k")
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/lander-hosts"
+          git config core.sshCommand "ssh -i $k -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/lander-hosts"
+          git remote set-url --push origin "git@github.com:${{ github.repository }}.git"
       - name: Push the stack and comment
         env:
           GH_TOKEN: ${{ github.token }}
@@ -197,10 +216,6 @@ jobs:
           before=$(git rev-parse origin/main)
           tclsh tools/land.tcl -publish handoff
           git fetch -q origin main
-          if [ "$(git rev-parse origin/main)" != "$before" ]; then
-            gh workflow run main-check.yml --ref main
-            gh workflow run docs.yml --ref main
-          fi
           n=$(gh api "repos/${{ github.repository }}/git/matching-refs/heads/land/" --jq length)
           if [ "$n" != 0 ] && [ "$(git rev-parse origin/main)" != "$before" ]; then
             gh workflow run land.yml --ref main
@@ -211,6 +226,11 @@ jobs:
         with:
           path: .git/ztk-land
           key: ztk-land-fast-${{ github.run_id }}
+      - name: Remove the key of the lander
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/lander-key" "$RUNNER_TEMP/lander-hosts"
+          git config --unset core.sshCommand || true
 
   check-full:
     # The end "(a full run)" stays: land::fullInFlight finds the job by it.
@@ -309,6 +329,9 @@ jobs:
     needs: check-full
     runs-on: ${{ vars.CLOUD_CI != 'off' && 'ztcl-cloud-small' || 'ubuntu-latest' }}
     timeout-minutes: 15
+    # The key of the lander: only main may use the environment, and only
+    # the two publish jobs name it.
+    environment: lander
     permissions:
       contents: write
       issues: write
@@ -350,6 +373,20 @@ jobs:
           path: .git/ztk-land
           key: ztk-land-full-${{ github.run_id }}
           restore-keys: ztk-land-
+      # The deploy key of the lander pushes main and deletes a landed branch;
+      # the fetch keeps the token of the job. GitHub's host key is fixed
+      # here, and the key file is gone at the end of the job.
+      - name: Push with the key of the lander
+        env:
+          LANDER_KEY: ${{ secrets.LANDER_KEY }}
+        run: |
+          set -eu
+          if [ -z "$LANDER_KEY" ]; then echo "::error::the environment lander has no LANDER_KEY"; exit 1; fi
+          k="$RUNNER_TEMP/lander-key"
+          (umask 077; printf '%s\n' "$LANDER_KEY" > "$k")
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/lander-hosts"
+          git config core.sshCommand "ssh -i $k -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/lander-hosts"
+          git remote set-url --push origin "git@github.com:${{ github.repository }}.git"
       - name: Push the stack and comment
         env:
           GH_TOKEN: ${{ github.token }}
@@ -359,10 +396,6 @@ jobs:
           before=$(git rev-parse origin/main)
           tclsh tools/land.tcl -publish handoff
           git fetch -q origin main
-          if [ "$(git rev-parse origin/main)" != "$before" ]; then
-            gh workflow run main-check.yml --ref main
-            gh workflow run docs.yml --ref main
-          fi
           n=$(gh api "repos/${{ github.repository }}/git/matching-refs/heads/land/" --jq length)
           if [ "$n" != 0 ] && [ "$(git rev-parse origin/main)" != "$before" ]; then
             gh workflow run land.yml --ref main
@@ -373,6 +406,11 @@ jobs:
         with:
           path: .git/ztk-land
           key: ztk-land-full-${{ github.run_id }}
+      - name: Remove the key of the lander
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/lander-key" "$RUNNER_TEMP/lander-hosts"
+          git config --unset core.sshCommand || true
 
   # A pass skips a refused tip with no word: a branch with no test, or one
   # that another land left behind main, stood for hours while the runs were
