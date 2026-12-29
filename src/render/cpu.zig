@@ -456,12 +456,13 @@ pub fn gpuAreas(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, 
         if (!lowerQuad(kept, q, pages, out.*, arena, &used, &n, max)) return false;
     }
     const cl = scene.clear;
-    const clear = [4]u8{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
+    var clear = [4]u8{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
     // A frame with a kind of primitive that `gpu_kinds` leaves out draws
     // on the CPU: a test on the board finds the kind of a job that does
     // not end.
     for (gpu_prims[0..n]) |p| if (gpu_kinds & (@as(u32, 1) << @intCast(@backingInt(p.kind))) == 0) return miss(6);
-    if (!tiles_fn(d.ptr, out.*, clear, gpu_prims[0..n], gpu_tiles[0..k], false)) return miss(6);
+    const prims = @import("raster").prim.afterCover(gpu_prims[0..n], out.width, out.height, &clear);
+    if (!tiles_fn(d.ptr, out.*, clear, prims, gpu_tiles[0..k], false)) return miss(6);
     gpu.frames += 1;
     if (wait_fn(d.ptr)) return true;
     // The device failed: the CPU draws the areas.

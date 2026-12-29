@@ -1754,6 +1754,7 @@ pub const Painter = struct {
         var q = quad(rect, p.xf.clip, .{ 0, 0, 0, 0 });
         q.kind = @backingInt(scene.Kind.image);
         q.uv = uv;
+        q.mesh[1] = @intFromBool(atlas.imageSolid(key));
         q.params = .{ 1, 0, 0, 1 };
         try p.add(q);
         return true;

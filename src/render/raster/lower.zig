@@ -92,8 +92,8 @@ pub fn lower(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) 
         .ramp => return pages.images.len == 0 or ramp(q, pages, img, out),
         .mesh => return pages.mesh_idx.len == 0 or mesh(q, pages, img, out),
         .glyph => glyph(q, pages, img, out),
-        .image => if (pages.images.len > 0) image(q, @intFromPtr(pages.images.ptr), pages.size, pages.imageTex().h, false, img, out),
-        .ext => if (pages.ext(q.mesh[0])) |e| image(q, @intFromPtr(e.pixels.ptr), e.w, e.h, true, img, out),
+        .image => if (pages.images.len > 0) image(q, @intFromPtr(pages.images.ptr), pages.size, pages.imageTex().h, false, q.mesh[1] == 1, img, out),
+        .ext => if (pages.ext(q.mesh[0])) |e| image(q, @intFromPtr(e.pixels.ptr), e.w, e.h, true, false, img, out),
     }
     return true;
 }
@@ -674,7 +674,7 @@ fn glyph(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) void
 
 /// An image quad: the texture TEX of W by H texels; EDGE when it has no
 /// border texel (an external image).
-fn image(q: *const Quad, tex: usize, w: usize, h: usize, edge: bool, img: raster.Image, out: *Out) void {
+fn image(q: *const Quad, tex: usize, w: usize, h: usize, edge: bool, solid: bool, img: raster.Image, out: *Out) void {
     if (w < 2 or h < 2) return;
     const b = raster.imageBounds(q, img);
     if (b[2] <= b[0] or b[3] <= b[1]) return;
@@ -689,20 +689,30 @@ fn image(q: *const Quad, tex: usize, w: usize, h: usize, edge: bool, img: raster
     const ay = raster.pxFloor(q.rect[1]);
     const ua = fixed(q.uv[0] + (@as(f64, @floatFromInt(ax)) + 0.5 - q.rect[0]) * sx - half);
     const va = fixed(q.uv[1] + (@as(f64, @floatFromInt(ay)) + 0.5 - q.rect[1]) * sy - half);
+    const tu0 = fromAnchor(ua, ax, 0, step(sx), .{}, b[0], 0);
+    const tv0 = fromAnchor(va, 0, ay, .{}, step(sy), 0, b[1]);
+    // A picture at its own size, on whole pixels: the bilinear sample is
+    // the texel, so one read gives it. The last texel stays before the
+    // place where a bilinear read stops.
+    const own = step(sx).mag == 1 << 16 and step(sy).mag == 1 << 16 and sx > 0 and sy > 0;
+    const last: i64 = if (edge) 1 else 2;
+    const inside = tu0 >= 0 and tv0 >= 0 and (tu0 >> 16) + (b[2] - b[0] - 1) <= @as(i64, @intCast(w)) - last and (tv0 >> 16) + (b[3] - b[1] - 1) <= @as(i64, @intCast(h)) - last;
+    const whole = own and inside and tu0 & 0xffff == 0 and tv0 & 0xffff == 0;
     out.add(.{
         .x0 = @intCast(b[0]),
         .y0 = @intCast(b[1]),
         .x1 = @intCast(b[2]),
         .y1 = @intCast(b[3]),
-        .kind = if (nearest) .tex else .bilin,
+        .kind = if (nearest or whole) .tex else .bilin,
         .a = byte(q.params[3] * 255),
         .edge = @intFromBool(edge),
+        .solid = @intFromBool(solid and own and inside and (nearest or whole)),
         .t_addr = tex,
         .t_w = @intCast(w),
         .t_h = @intCast(h),
         .t_stride = @intCast(w * 4),
-        .tu0 = fromAnchor(ua, ax, 0, step(sx), .{}, b[0], 0),
-        .tv0 = fromAnchor(va, 0, ay, .{}, step(sy), 0, b[1]),
+        .tu0 = tu0,
+        .tv0 = tv0,
         .ux = step(sx),
         .vy = step(sy),
     });
@@ -1006,6 +1016,51 @@ test "the lowered ramps are within 2 levels of the float raster" {
             return error.TestUnexpectedResult;
         }
     }
+}
+
+test "a picture at its own size on whole pixels reads one texel, with the bytes of the bilinear sample" {
+    const S = 64;
+    const W = 48;
+    const H = 32;
+    var page: [S * S * 4]u8 = undefined;
+    var a: [W * H * 4]u8 = undefined;
+    var b: [W * H * 4]u8 = undefined;
+    var prng = std.Random.DefaultPrng.init(2441);
+    const rnd = prng.random();
+    rnd.bytes(&page);
+    const pages: raster.Pages = .{ .images = &page, .size = S };
+    var one: usize = 0;
+    for (0..600) |n| {
+        rnd.bytes(&a);
+        b = a;
+        var q = quadOf(.image);
+        const w: f32 = @floatFromInt(rnd.intRangeAtMost(u32, 1, 40));
+        const h: f32 = @floatFromInt(rnd.intRangeAtMost(u32, 1, 40));
+        q.rect = .{ @floatFromInt(rnd.intRangeAtMost(i32, -20, 30)), @floatFromInt(rnd.intRangeAtMost(i32, -20, 20)), w, h };
+        q.uv = .{ @floatFromInt(rnd.intRangeAtMost(u32, 0, 30)), @floatFromInt(rnd.intRangeAtMost(u32, 0, 30)), w, h };
+        q.params[3] = if (n % 3 == 0) rnd.float(f32) else 1;
+        q.mesh[1] = @intCast(n % 2);
+        // A half pixel, or another size: the four texels count.
+        if (n % 5 == 3) q.rect[0] += 0.5;
+        if (n % 5 == 4) q.uv[3] += 1;
+        const img: raster.Image = .{ .width = W, .height = H, .pixels = &a };
+        var o: Out = .{};
+        try std.testing.expect(lower(&q, pages, img, &o));
+        if (o.n == 0) continue;
+        const p = o.slice()[0];
+        const fits = q.uv[0] + w <= S - 1 and q.uv[1] + h <= S - 1;
+        if (n % 5 < 3 and fits) try std.testing.expectEqual(prim.Kind.tex, p.kind);
+        if (n % 5 >= 3) try std.testing.expectEqual(prim.Kind.bilin, p.kind);
+        try std.testing.expectEqual(p.kind == .tex and n % 2 == 1, p.solid == 1);
+        var smooth = p;
+        smooth.kind = .bilin;
+        const all: [4]i32 = .{ 0, 0, W, H };
+        prim.refRun(false, &p, .{ .pixels = &a, .width = W, .height = H }, all);
+        prim.refRun(false, &smooth, .{ .pixels = &b, .width = W, .height = H }, all);
+        try std.testing.expectEqualSlices(u8, &b, &a);
+        one += @intFromBool(p.kind == .tex);
+    }
+    try std.testing.expect(one > 100);
 }
 
 test "a sharp flat box on whole pixels lowers to one fill, as the rbox gives" {

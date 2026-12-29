@@ -73,7 +73,9 @@ pub const Prim = extern struct {
     /// that repeats its edge (a bilinear read starts at most 2 texels
     /// before the end); 1 for a texture with no border.
     edge: u8 = 0,
-    _pad: u8 = 0,
+    /// tex: 1 for a copy (`copies`): each texel is opaque, the picture has
+    /// its own size, and each texel that it reads is in the texture.
+    solid: u8 = 0,
     /// The color bytes of fill, mask, and lcd. The fourth is not used.
     color: [4]u8 = .{ 0, 0, 0, 0 },
     /// mask, lcd, texmask: the address of the texel of (x0, y0), and the
@@ -99,6 +101,53 @@ pub const Prim = extern struct {
 
     pub const texels = texelsOf;
 };
+
+/// The primitives that a draw of the whole target needs: an opaque fill
+/// over all of it hides each one before it, and its color takes the place
+/// of CLEAR. A window and a canvas in it each paint such a fill, and a tile
+/// device clears for free.
+pub fn afterCover(prims: []const Prim, width: u32, height: u32, clear: *[4]u8) []const Prim {
+    var i = prims.len;
+    while (i > 0) : (i -= 1) {
+        const p = &prims[i - 1];
+        if (p.kind != .fill or p.a != 255 or p.x0 != 0 or p.y0 != 0 or p.x1 < width or p.y1 < height) continue;
+        clear.* = .{ p.color[0], p.color[1], p.color[2], 255 };
+        return prims[i..];
+    }
+    return prims;
+}
+
+test "afterCover drops what an opaque fill of the whole target hides, and the bytes stay" {
+    const W = 12;
+    const H = 9;
+    var prng = std.Random.DefaultPrng.init(48);
+    const rnd = prng.random();
+    var dropped: usize = 0;
+    for (0..400) |_| {
+        var list: [6]Prim = undefined;
+        for (&list) |*p| {
+            const x = rnd.uintLessThan(u16, W);
+            const y = rnd.uintLessThan(u16, H);
+            p.* = .{ .x0 = x, .y0 = y, .x1 = W, .y1 = H, .kind = .fill, .a = if (rnd.boolean()) 255 else rnd.int(u8), .color = .{ rnd.int(u8), rnd.int(u8), rnd.int(u8), 0 } };
+            if (rnd.boolean()) {
+                p.x0 = 0;
+                p.y0 = 0;
+            }
+        }
+        var clear: [4]u8 = .{ 1, 2, 3, 255 };
+        var a: [W * H * 4]u8 = undefined;
+        var b: [W * H * 4]u8 = undefined;
+        for (0..W * H) |i| a[i * 4 ..][0..4].* = clear;
+        const rest = afterCover(&list, W, H, &clear);
+        for (0..W * H) |i| b[i * 4 ..][0..4].* = clear;
+        const all: [4]i32 = .{ 0, 0, W, H };
+        for (&list) |*p| refRun(false, p, .{ .pixels = &a, .width = W, .height = H }, all);
+        for (rest) |*p| refRun(false, p, .{ .pixels = &b, .width = W, .height = H }, all);
+        try std.testing.expectEqualSlices(u8, &a, &b);
+        dropped += list.len - rest.len;
+    }
+    try std.testing.expect(dropped > 100);
+}
 
 /// The target of the primitives: RGBA bytes, rows of `width` pixels.
 pub const Target = struct { pixels: []u8, width: u32, height: u32 };
@@ -319,6 +368,25 @@ pub const programs = blk: {
     for (names, 0..) |n, k| list[k] = @field(texts, n);
     break :blk list;
 };
+
+/// The programs of the V3D: the one of each kind, then the copy, which
+/// draws a `tex` with `solid` on an opaque target.
+pub const gpu_programs = programs ++ [_][]const u8{@embedFile("shaders/prim_copy.tcl")};
+pub const copy_program = programs.len;
+
+/// True when the copy program gives the bytes of the primitive P.
+pub fn copies(p: *const Prim, alpha: bool) bool {
+    return p.kind == .tex and p.solid != 0 and p.a == 255 and !alpha;
+}
+
+/// The uniforms of the copy program for P, and their count.
+pub fn copyUniforms(p: *const Prim, bus: anytype, sh: [4]u32, out: *[max_uniforms]u32) usize {
+    const u: u32 = @bitCast((p.tu0 >> 16) - @as(i32, p.x0));
+    const v: u32 = @bitCast((p.tv0 >> 16) - @as(i32, p.y0));
+    const t: [6]u32 = .{ bus.of(p.t_addr) +% v *% p.t_stride +% u *% 4, p.t_stride, sh[0], sh[1], sh[2], sh[3] };
+    out[0..t.len].* = t;
+    return t.len;
+}
 
 /// The uniforms of the shader of P, and their count. BUS gives the
 /// address that a shader reads for an address of memory: the address of

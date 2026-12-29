@@ -25,7 +25,7 @@ const vtable: dev.Device.VTable = .{ .name = "v3d", .fill = fill, .tiles = tiles
 pub fn open() ?dev.Device {
     v3d.init();
     if (!v3d.ready()) return null;
-    if (!v3d.loadPrograms(&rprim.programs)) return null;
+    if (!v3d.loadPrograms(&rprim.gpu_programs)) return null;
     return .{ .vtable = &vtable };
 }
 
@@ -53,8 +53,9 @@ fn tiles(_: ?*anyopaque, out: Image, clear: [4]u8, prims: []const rprim.Prim, li
     for (prims) |*p| {
         // A primitive of weight 0 changes no pixel.
         if (p.a == 0) continue;
-        const nu = rprim.uniforms(p, Bus{}, sh, @intFromBool(alpha), &unis[n]);
-        items[n] = .{ .rect = .{ p.x0, p.y0, p.x1, p.y1 }, .program = @backingInt(p.kind), .uniforms = unis[n][0..nu] };
+        const copy = rprim.copies(p, alpha);
+        const nu = if (copy) rprim.copyUniforms(p, Bus{}, sh, &unis[n]) else rprim.uniforms(p, Bus{}, sh, @intFromBool(alpha), &unis[n]);
+        items[n] = .{ .rect = .{ p.x0, p.y0, p.x1, p.y1 }, .program = if (copy) rprim.copy_program else @backingInt(p.kind), .uniforms = unis[n][0..nu] };
         cleanInputs(p);
         n += 1;
     }

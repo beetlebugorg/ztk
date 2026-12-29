@@ -209,6 +209,11 @@ pub const Atlas = struct {
         return a.images.map.get(a.ownKey(key));
     }
 
+    /// True when the page has the image `key` and each texel is opaque.
+    pub fn imageSolid(a: *const Atlas, key: u64) bool {
+        return a.images.solid.contains(a.ownKey(key));
+    }
+
     /// Keeps `key` as an image with no texels, for an image that cannot be
     /// decoded: `imageAt` then gives a width of 0, and the next frame does
     /// not decode it again. It goes when the image page starts again.
@@ -647,6 +652,8 @@ pub const ImagePage = struct {
     /// rows that no image reaches take no memory of the system (#2449).
     zeroed: u32 = 0,
     map: std.AutoHashMapUnmanaged(u64, [4]f32) = .empty,
+    /// The images of `map` whose texels all have the alpha 255.
+    solid: std.AutoHashMapUnmanaged(u64, void) = .empty,
     shelf_y: u32 = 0,
     shelf_h: u32 = 0,
     cursor_x: u32 = 0,
@@ -658,6 +665,7 @@ pub const ImagePage = struct {
 
     fn deinit(p: *ImagePage, gpa: std.mem.Allocator) void {
         p.map.deinit(gpa);
+        p.solid.deinit(gpa);
         p.pending.deinit(gpa);
         gpa.free(p.pixels);
     }
@@ -687,6 +695,7 @@ pub const ImagePage = struct {
     fn empty(p: *ImagePage) void {
         p.restarts +%= 1;
         p.map.clearRetainingCapacity();
+        p.solid.clearRetainingCapacity();
         p.shelf_y = 0;
         p.shelf_h = 0;
         p.cursor_x = 0;
@@ -724,6 +733,7 @@ pub const ImagePage = struct {
         const x0 = p.cursor_x;
         const y0 = p.shelf_y;
         zeroRows(p.pixels, &p.zeroed, y0 + h, page_size * 4);
+        var least: u8 = 255;
         var y: u32 = 0;
         while (y < h) : (y += 1) {
             const sy = std.math.clamp(@as(i64, part[1]) + y - 1, 0, height - 1);
@@ -733,8 +743,10 @@ pub const ImagePage = struct {
                 const src: usize = @intCast((sy * width + sx) * 4);
                 const dst = ((y0 + y) * page_size + x0 + x) * 4;
                 @memcpy(p.pixels[dst..][0..4], rgba[src..][0..4]);
+                least = @min(least, rgba[src + 3]);
             }
         }
+        if (least == 255) try p.solid.put(gpa, key, {});
         try p.pending.append(gpa, .{ x0, y0, w, h });
         p.cursor_x += w;
         p.shelf_h = @max(p.shelf_h, h);
@@ -884,6 +896,21 @@ test "atlas: the image page grows when one paint fills it two times, and its cop
 fn putSquare(a: *Atlas, glyph: u16, n: u32, bytes: []u8) !AtlasGlyph {
     const font: *const Font = @ptrFromInt(0x1000);
     return a.put(.{ .font = font, .glyph = glyph, .sub = 0, .owner = 0 }, .{ .width = n, .height = n, .left = 0, .top = 0, .pixels = bytes[0 .. n * n] });
+}
+
+test "atlas: the page knows which images are opaque, until it starts again" {
+    const gpa = std.testing.allocator;
+    var a = Atlas.init(gpa);
+    defer a.deinit();
+    var px: [4 * 4 * 4]u8 = @splat(255);
+    _ = (try a.image(1, 4, 4, &px)).?;
+    px[4 * 9 + 3] = 254;
+    _ = (try a.image(2, 4, 4, &px)).?;
+    try std.testing.expect(a.imageSolid(1));
+    try std.testing.expect(!a.imageSolid(2));
+    try std.testing.expect(!a.imageSolid(3));
+    a.images.empty();
+    try std.testing.expect(!a.imageSolid(1));
 }
 
 test "atlas: a glyph taller or wider than the page has no place, also after a restart" {

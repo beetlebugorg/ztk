@@ -28,6 +28,7 @@
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
+const touch = @import("pi_touch.zig");
 const std = @import("std");
 const sort = @import("base/sort.zig");
 const ztcl = @import("ztcl");
@@ -444,6 +445,27 @@ fn cmdProfile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
     return .{ .str = out.written() };
 }
 
+/// `tclos::clock ID ?HZ?`: the rate of a clock of the firmware in Hz now,
+/// its least and its greatest rate. With HZ it sets the clock first. The
+/// numbers of the firmware: 3 the ARM, 4 the core with its L2 cache, 5 the
+/// V3D, 8 the SDRAM.
+fn cmdClock(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len < 2 or argv.len > 3) return i.wrongArgs("tclos::clock ID ?HZ?");
+    const id: u32 = @intFromFloat(std.math.clamp(try i.real(argv[1]), 0, 15));
+    if (argv.len == 3) {
+        const hz: u32 = @intFromFloat(std.math.clamp(try i.real(argv[2]), 0, 2e9));
+        var s: [9]u32 align(16) = .{ 9 * 4, 0, 0x0003_8002, 12, 0, id, hz, 0, 0 };
+        if (!pi.mailbox.call(&s)) return i.fail("the firmware did not set clock {d}", .{id});
+    }
+    var v: [4]u32 = undefined;
+    // The rate that was set, the least, the greatest, and the measured one.
+    for ([_]u32{ 0x0003_0002, 0x0003_0007, 0x0003_0004, 0x0003_0047 }, &v) |tag, *o| {
+        var g: [8]u32 align(16) = .{ 8 * 4, 0, tag, 8, 0, id, 0, 0 };
+        o.* = if (pi.mailbox.call(&g)) g[6] else 0;
+    }
+    return .{ .str = try std.fmt.allocPrint(i.alloc(), "now {d} least {d} greatest {d} measured {d}", .{ v[0], v[1], v[2], v[3] }) };
+}
+
 /// `tclos::counters`: a dict of the counts of the CPU since the start:
 /// cycles, then the events of `probe.events`.
 fn cmdCounters(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
@@ -505,7 +527,11 @@ fn cmdHvs(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
 }
 
 fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    if (argv.len != 1) return i.wrongArgs("tclos::touch");
+    if (argv.len == 6 and std.mem.eql(u8, try i.str(argv[1]), "map")) {
+        for (&touch_map, argv[2..6]) |*m, v| m.* = @floatCast(try i.real(v));
+        return .{ .str = "" };
+    }
+    if (argv.len != 1) return i.wrongArgs("tclos::touch ?map XSCALE XSHIFT YSCALE YSHIFT?");
     const k = @min(touch_n, touch_delays.len);
     var d: [256]u32 = undefined;
     @memcpy(d[0..k], touch_delays[0..k]);
@@ -516,11 +542,12 @@ fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
             return xs[@min(xs.len - 1, xs.len * q / 100)];
         }
     }.f;
-    return .{ .str = try std.fmt.allocPrint(i.alloc(), "n {d} med {d} p99 {d} max {d} drops {d}", .{ touch_n, at(d[0..k], 50), at(d[0..k], 99), if (k == 0) 0 else d[k - 1], touch_drops }) };
+    return .{ .str = try std.fmt.allocPrint(i.alloc(), "n {d} med {d} p99 {d} max {d} drops {d} ghosts {d}", .{ touch_n, at(d[0..k], 50), at(d[0..k], 99), if (k == 0) 0 else d[k - 1], touches.drops, touches.ghosts }) };
 }
 
-/// The state of the touch panel on the USB port, for `pollInput`.
-var touch_down = false;
+/// The glass does not lie exactly over the picture: the scale and the shift
+/// in pixels of X, then of Y. `tclos::touch map` sets them.
+var touch_map: [4]f32 = .{ 1, 0, 1, 0 };
 
 /// One report of the touch panel: the tip bit (a finger on the glass),
 /// and X and Y from 0 to 4095. This is the layout of the report
@@ -932,15 +959,28 @@ fn cmdCursor(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) zt
     return .{ .str = "" };
 }
 
-/// Reads the USB port and gives each new report of the touch panel to
-/// the first window as a touch: began when the tip goes down, moved
-/// while it stays down, and ended when it goes up.
-/// A lift of the finger waits `lift_hold_us`: the panel sends a short
-/// "up" report now and then in the middle of a drag, and a touch that
-/// comes back within the hold goes on as the same drag.
-const lift_hold_us: i64 = 40_000;
-var lift_at: ?struct { t: i64, x: f32, y: f32 } = null;
-var touch_drops: u32 = 0;
+/// The reports of the panel, each with its time, from the core that polls
+/// the USB port to this one. With only the newest report, a picture that
+/// takes long hid a lift between two touches.
+var touch_ring: [128]touch.Sample = undefined;
+var touch_in: u32 = 0;
+var touch_out: u32 = 0;
+
+/// Runs in the loop of the Wi-Fi core.
+fn pollTouch() void {
+    pi.usb.pollReports();
+    if (!pi.usb.isReportDevice()) return;
+    var buf: [64]u8 = undefined;
+    const n = pi.usb.takeReport(&buf);
+    if (n == 0) return;
+    const r = parseTouch(buf[0..n]) orelse return;
+    const in = touch_in;
+    if (in -% @atomicLoad(u32, &touch_out, .acquire) >= touch_ring.len) return;
+    touch_ring[in % touch_ring.len] = .{ .t = pi.usb.pub_us, .tip = r.tip, .x = @floatFromInt(@min(r.x, 4095)), .y = @floatFromInt(@min(r.y, 4095)) };
+    @atomicStore(u32, &touch_in, in +% 1, .release);
+}
+
+var touches: touch.Filter = .{};
 
 /// The entropy of `ztcl::crypto random`: the RNG of the Pi, which any
 /// core can call (`rng.fill` holds a lock).
@@ -949,48 +989,45 @@ fn randomFill(_: ?*anyopaque, buf: []u8) bool {
     return true;
 }
 
+/// Gives the touches of the panel to the first window.
 fn pollInput() void {
-    if (!pi.usb.isReportDevice()) return;
-    if (lift_at) |l| if (now() - l.t >= lift_hold_us) {
-        lift_at = null;
-        if (head.windows.items.len > 0) head.touch(head.windows.items[0].win, 0, .ended, l.x, l.y);
-        touch_down = false;
-        smokeMove(null);
-    };
-    // The Wi-Fi core polls the port (`usb.pollReports`); this core takes
-    // the newest report only.
-    var buf: [64]u8 = undefined;
-    const n = pi.usb.takeReport(&buf);
-    if (n == 0) return;
-    noteTouchDelay(now() - @atomicLoad(i64, &pi.usb.pub_us, .monotonic));
-    const r = parseTouch(buf[0..n]) orelse return;
+    // A move that a newer one follows has no work.
+    var last: ?touch.Filter.Out = null;
+    while (touch_out != @atomicLoad(u32, &touch_in, .acquire)) {
+        const s = touch_ring[touch_out % touch_ring.len];
+        @atomicStore(u32, &touch_out, touch_out +% 1, .release);
+        noteTouchDelay(now() - s.t);
+        for (touches.sample(s)) |o| {
+            if (last) |l| if (o.phase != .moved) giveTouch(l);
+            if (o.phase == .moved) last = o else {
+                last = null;
+                giveTouch(o);
+            }
+        }
+    }
+    if (last) |l| giveTouch(l);
+    touches.tick(now());
+    for (touches.out[0..touches.n]) |o| giveTouch(o);
+}
+fn giveTouch(o: touch.Filter.Out) void {
     if (head.windows.items.len == 0) return;
     const w = head.windows.items[0].win;
     // The panel covers the whole screen; the app has the rows above the
     // status bar, at the scale of its view (see `run`).
     const sw: f32 = @floatFromInt(fb.width);
-    const sx = @as(f32, @floatFromInt(@min(r.x, 4095))) * sw / 4096.0;
-    const sy = @as(f32, @floatFromInt(@min(r.y, 4095))) * @as(f32, @floatFromInt(fb.height)) / 4096.0;
+    const sh: f32 = @floatFromInt(fb.height);
+    const sx = std.math.clamp(o.x * sw / 4096.0 * touch_map[0] + touch_map[1], 0, sw - 1);
+    const sy = std.math.clamp(o.y * sh / 4096.0 * touch_map[2] + touch_map[3], 0, sh - 1);
     const vw = build_options.pi_view_width;
     const k: f32 = if (vw != 0) sw / @as(f32, @floatFromInt(vw)) else 1;
     const app_h: f32 = @floatFromInt(chrome_rows.y0);
-    const x = sx / k;
-    const y = @min(sy, app_h - 1) / k;
-    // The dot follows the finger at once, before the app draws its next
-    // frame. The firmware cursor (`pi.cursor`) takes the calls but this
-    // display shows nothing of it (measured on the board), so the dot
-    // goes into the frame buffer here.
-    if (r.tip) {
-        if (lift_at != null) {
-            lift_at = null;
-            touch_drops +%= 1;
-        }
-        if (cursor_on) smokeMove(.{ @intFromFloat(sx), @intFromFloat(sy) });
-        head.touch(w, 0, if (touch_down) .moved else .began, x, y);
-        touch_down = true;
-    } else if (touch_down and lift_at == null) {
-        lift_at = .{ .t = now(), .x = x, .y = y };
-    }
+    if (o.phase == .ended) smokeMove(null) else if (cursor_on) smokeMove(.{ @intFromFloat(sx), @intFromFloat(sy) });
+    // With the time of the report: a lift comes later than it was.
+    head.push(.{ .touch = .{ .window = w, .id = 0, .phase = switch (o.phase) {
+        .began => .began,
+        .moved => .moved,
+        .ended => .ended,
+    }, .x = sx / k, .y = @min(sy, app_h - 1) / k, .time_ms = @truncate(@as(u64, @intCast(@max(o.t, 0))) / 1000) } });
 }
 
 test "the report of the touch panel" {
@@ -1300,12 +1337,13 @@ fn run() u32 {
     // The firmware does not clear the buffer: black at once, so the screen
     // shows no white before the first frame.
     @memset(@as([*]volatile u8, @ptrFromInt(f.base))[0..f.size], 0);
-    // The app gets the rows above the chrome of the OS (`chrome.zig`).
-    const app_h = f.height - chrome.height;
+    // The app gets the rows above the chrome of the OS (`chrome.zig`), or
+    // all rows with `-Dpi-strip=false`.
+    const app_h = f.height - (if (build_options.pi_strip) chrome.height else 0);
     pi_fb.buffer = .{ .base = f.base, .size = @as(usize, f.pitch) * app_h, .width = f.width, .height = app_h, .pitch = f.pitch, .xrgb = f.format == .xrgb8888 };
     chrome_rows = .{ .mem = @as([*]u8, @ptrFromInt(f.base))[0..f.size], .pitch = f.pitch, .width = f.width, .y0 = app_h };
     screen_h = f.height;
-    chrome.init(gpa);
+    if (build_options.pi_strip) chrome.init(gpa);
     fb = fbdev.Fbdev.open(gpa, "pi", .r0, &pi_fb.host) catch |e| return fail(@errorName(e));
     it.init(gpa) catch return fail("no memory for the interpreter");
     // A collection at least each 64 MB: the board has little RAM.
@@ -1338,6 +1376,9 @@ fn run() u32 {
         ztk.renderer.Damage.limit = 64;
     }
     head = Headless.init(gpa) catch return fail("no memory for the backend");
+    // The screen shows the main window only, so menus, lists, and tooltips
+    // draw in it. As windows of their own they were open and never seen.
+    head.popups = false;
     head.now_us = now();
     // The clock of the board, read at each call: a script that waits
     // (`after 200`) inside one frame sees the time go on.
@@ -1349,7 +1390,7 @@ fn run() u32 {
     pi.usb.init() catch {};
     // The Wi-Fi core polls the port all the time, so a touch reaches the
     // app in a few ms, also while this core draws a frame.
-    pi.wifi.extra_poll = pi.usb.pollReports;
+    pi.wifi.extra_poll = pollTouch;
     // The observe service in push mode: 4 snapshots a second go over the
     // Wi-Fi to a relay on the host, which serves the panel.
     ztcl.observe.clock_hook = observeClock;
@@ -1365,6 +1406,7 @@ fn run() u32 {
     pi.printf("tclos: {d} cores, ARM at {d} MHz\n", .{ n, pi.arm_hz / 1_000_000 });
     pi.printf("tclos: gpu: {s}\n", .{pi.v3d.status});
     it.register("tclos::stats", cmdStats) catch return fail("no memory for tclos::stats");
+    it.register("tclos::clock", cmdClock) catch return fail("no memory for tclos::clock");
     it.register("tclos::damage", cmdDamage) catch return fail("no memory for tclos::damage");
     it.register("tclos::servo", cmdServo) catch return fail("no memory for tclos::servo");
     it.register("tclos::gpu", cmdGpu) catch return fail("no memory for tclos::gpu");
@@ -1458,7 +1500,8 @@ fn run() u32 {
     }
 }
 
-/// The rows of the framebuffer below the view of the app.
+/// The rows of the framebuffer below the view of the app: none with
+/// `-Dpi-strip=false`.
 var chrome_rows: struct { mem: []u8, pitch: u32, width: u32, y0: u32 } = undefined;
 /// A pushed kernel runs on trial for this time. When it works to the
 /// end, it keeps its image on the card: the next boot starts it, and a
@@ -1511,6 +1554,7 @@ fn task() ?chrome.Task {
 fn cardProgress() pi.bootfile.Progress {
     return .{ .ctx = undefined, .f = struct {
         fn f(_: *anyopaque, done: usize, total: usize) void {
+            if (!build_options.pi_strip) return;
             const k: f32 = @as(f32, @floatFromInt(done)) / @as(f32, @floatFromInt(@max(total, 1)));
             var b: [24]u8 = undefined;
             const t = std.fmt.bufPrint(&b, "card {d}%", .{@as(u32, @intFromFloat(k * 100))}) catch "card";
@@ -1527,6 +1571,10 @@ var chrome_last: struct { total: i64 = 0, busy: i64 = 0, frames: u32 = 0, script
 /// use of core 0, the heap, the ms of a frame (script, draw, copy), and
 /// the packets of the Wi-Fi.
 fn drawChrome() void {
+    if (!build_options.pi_strip) {
+        chrome_last.total = total_us;
+        return;
+    }
     const l = chrome_last;
     const dt = total_us - l.total;
     const nf = fresh -% l.frames;

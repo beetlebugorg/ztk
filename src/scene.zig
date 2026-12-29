@@ -1183,7 +1183,7 @@ pub const Builder = struct {
         const page = atlas_mod.Atlas.page_size;
         if (src.width + 2 <= page and src.height + 2 <= page) {
             const uv = (try atlas.image(src.key, src.width, src.height, src.rgba)) orelse return false;
-            try b.scene.quads.append(b.gpa, b.imageQuad(rect, uv, opacity, nearest));
+            try b.scene.quads.append(b.gpa, b.imageQuad(rect, uv, opacity, nearest, atlas.imageSolid(src.key)));
             return true;
         }
         const area = if (b.cull) vis else rect;
@@ -1218,7 +1218,7 @@ pub const Builder = struct {
                 const du = (x0 - rect[0]) / g.sx - @as(f32, @floatFromInt(part[0]));
                 const dv = (y0 - rect[1]) / g.sy - @as(f32, @floatFromInt(part[1]));
                 const tuv = [4]f32{ uv[0] + du, uv[1] + dv, (x1 - x0) / g.sx, (y1 - y0) / g.sy };
-                try b.scene.quads.append(b.gpa, b.imageQuad(.{ x0, y0, x1 - x0, y1 - y0 }, tuv, opacity, nearest));
+                try b.scene.quads.append(b.gpa, b.imageQuad(.{ x0, y0, x1 - x0, y1 - y0 }, tuv, opacity, nearest, atlas.imageSolid(key)));
             }
         }
         return true;
@@ -1341,11 +1341,12 @@ pub const Builder = struct {
         return k;
     }
 
-    fn imageQuad(b: *Builder, rect: [4]f32, uv: [4]f32, opacity: f32, nearest: bool) Quad {
+    fn imageQuad(b: *Builder, rect: [4]f32, uv: [4]f32, opacity: f32, nearest: bool, solid: bool) Quad {
         var q = b.base(.image, rect);
         q.uv = uv;
         q.params[0] = if (nearest) 1 else 0;
         q.params[3] = opacity;
+        q.mesh[1] = @intFromBool(solid);
         return q;
     }
 

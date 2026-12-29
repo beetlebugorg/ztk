@@ -143,3 +143,66 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
         }
     }
 }
+
+test "the copy of an opaque picture gives the bytes of the tex primitive" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var diag: ztcl.subset.Diag = .{};
+    const code = (ztcl.qpu.gen.compile(arena.allocator(), prim.gpu_programs[prim.copy_program], &diag) catch |e| {
+        std.debug.print("line {d}: {s}\n", .{ diag.line, diag.msg });
+        return e;
+    }).code;
+    var prng = std.Random.DefaultPrng.init(2440);
+    const rnd = prng.random();
+    rnd.bytes(&mem);
+    for (0..mem.len / 4) |i| mem[i * 4 + 3] = 255;
+    const W = 40;
+    const H = 24;
+    var cpu: [W * H * 4]u8 = undefined;
+    for (0..200) |n| {
+        rnd.bytes(&cpu);
+        var gpu = cpu;
+        const w = rnd.intRangeAtMost(u16, 1, 20);
+        const h = rnd.intRangeAtMost(u16, 1, 14);
+        const x0 = rnd.intRangeAtMost(u16, 0, W - 20);
+        const y0 = rnd.intRangeAtMost(u16, 0, H - 14);
+        // The fraction of the first texel changes no pixel.
+        const p: prim.Prim = .{
+            .x0 = x0,
+            .y0 = y0,
+            .x1 = x0 + w,
+            .y1 = y0 + h,
+            .kind = .tex,
+            .a = 255,
+            .solid = 1,
+            .t_addr = @intFromPtr(&mem) + 64,
+            .t_w = 32,
+            .t_h = 24,
+            .t_stride = 128,
+            .tu0 = (rnd.intRangeAtMost(i32, 0, 12) << 16) + rnd.intRangeAtMost(i32, 0, 0xffff),
+            .tv0 = (rnd.intRangeAtMost(i32, 0, 10) << 16) + rnd.intRangeAtMost(i32, 0, 0xffff),
+            .ux = .{ .mag = 1 << 16 },
+            .vy = .{ .mag = 1 << 16 },
+        };
+        try std.testing.expect(prim.copies(&p, false) and !prim.copies(&p, true));
+        prim.refRun(false, &p, .{ .pixels = &cpu, .width = W, .height = H }, .{ 0, 0, W, H });
+        // The order of the channels in a word of the tile, and another one.
+        const sh: [4]u32 = if (n % 2 == 0) .{ 0, 8, 16, 24 } else .{ 16, 8, 0, 24 };
+        var unis: [prim.max_uniforms]u32 = undefined;
+        const nu = prim.copyUniforms(&p, Bus{}, sh, &unis);
+        for (y0..p.y1) |y| {
+            var x: u32 = x0;
+            while (x < p.x1) : (x += 16) {
+                var b: sim.Batch = .{ .x = undefined, .y = @splat(@intCast(y)), .color = @splat(0), .uniforms = unis[0..nu], .mem = &mem, .mem_base = bus_base };
+                for (0..16) |l| b.x[l] = @min(x + @as(u32, @intCast(l)), p.x1 - 1);
+                try sim.run(code, &b);
+                for (0..16) |l| {
+                    const lx = x + l;
+                    if (lx >= p.x1) break;
+                    for (0..4) |c| gpu[(y * W + lx) * 4 + c] = @truncate(b.color[l] >> @intCast(sh[c]));
+                }
+            }
+        }
+        try std.testing.expectEqualSlices(u8, &cpu, &gpu);
+    }
+}
