@@ -1099,7 +1099,9 @@ function webgl2(canvas, ex, alpha = false) {
     runs = 0;
     if (n === 0) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES), gl.STREAM_DRAW);
+    // The call can make the memory grow, and then a view from before it is empty.
+    const at = ex.ztk_quads();
+    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, at, n * QUAD_BYTES), gl.STREAM_DRAW);
     runs = ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
     if (runs === 0) return;
     r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
@@ -1186,7 +1188,8 @@ function webgl2(canvas, ex, alpha = false) {
           gl.bindTexture(gl.TEXTURE_2D, tex);
         }
       }
-      const c = new Float32Array(ex.memory.buffer, ex.ztk_clear_color(), 4);
+      // A copy: the memory can grow before the clear.
+      const c = new Float32Array(ex.memory.buffer, ex.ztk_clear_color(), 4).slice();
       gl.viewport(0, 0, w, h);
       gl.disable(gl.SCISSOR_TEST);
       // The damage of the frame (ztk#689): the canvas keeps its pixels, so
