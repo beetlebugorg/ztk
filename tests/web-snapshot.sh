@@ -91,7 +91,9 @@ for run in ("webgpu", "webgl2", "cpu", "worker"):
     if not r:
         check(False, "%s: the page gave no result" % run)
         continue
-    if r.get("browserHas") is False:
+    # The question can fail once and ztk still get the renderer: then the
+    # answers count.
+    if r.get("browserHas") is False and not r.get("renderer"):
         if os.environ.get("CI"):
             check(False, "%s: the browser does not have it, and at GitHub it must (%s)" % (run, r.get("browser", "")))
         else:
