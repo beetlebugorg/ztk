@@ -631,6 +631,37 @@ check "workflow: the group is ztk-land" [regexp -line {^  group: ztk-land$} $yml
 check "workflow: no per-job concurrency group" [regexp {group: ztk-land-} $yml] 0
 check "workflow: check-full needs publish-fast" [regexp {needs: \[waits, publish-fast\]} $yml] 1
 
+# The key of the lander: only the two publish jobs name the environment
+# lander and read LANDER_KEY, each pushes over SSH with GitHub's host key
+# fixed, and removes the key at its end. The push of the key starts Main
+# check and Docs, so no job starts them.
+proc jobsOf {yml} {
+    set body [string range $yml [string first "\njobs:\n" $yml] end]
+    set at [regexp -all -inline -indices -line {^  ([a-z-]+):$} $body]
+    set jobs {}
+    for {set k 0} {$k < [llength $at]} {incr k 2} {
+        set from [lindex $at $k 0]
+        set to [expr {$k + 2 < [llength $at] ? [lindex $at $k+2 0] - 1 : "end"}]
+        dict set jobs [string range $body {*}[lindex $at $k+1]] [string range $body $from $to]
+    }
+    return $jobs
+}
+set jobs [jobsOf $yml]
+proc jobsWith {jobs pattern} {lsort [dict keys [dict filter $jobs script {k v} {regexp -- $pattern $v}]]}
+check "workflow: the jobs" [lsort [dict keys $jobs]] {check-fast check-full publish-fast publish-full waiting waits}
+check "workflow: only the publish jobs have the environment lander" [jobsWith $jobs {\n    environment: lander\n}] {publish-fast publish-full}
+check "workflow: only the publish jobs read LANDER_KEY" [jobsWith $jobs {LANDER_KEY}] {publish-fast publish-full}
+check "workflow: LANDER_KEY comes from the secrets" [regexp -all {\$\{\{ secrets\.LANDER_KEY \}\}} $yml] 2
+check "workflow: no job starts Main check or Docs" [regexp {gh workflow run (main-check|docs)\.yml} $yml] 0
+foreach j {publish-fast publish-full} {
+    set v [dict get $jobs $j]
+    check "workflow: $j pushes over SSH" [regexp {git remote set-url --push origin "git@github\.com:} $v] 1
+    check "workflow: $j knows the host key of GitHub" [list [regexp {StrictHostKeyChecking=yes} $v] [regexp {github\.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl} $v]] {1 1}
+    set key [string first "Push with the key of the lander" $v]
+    check "workflow: $j has the key before its push" [expr {$key >= 0 && $key < [string first "Push the stack and comment" $v]}] 1
+    check "workflow: $j removes the key at its end" [regexp {Remove the key of the lander\n        if: always\(\)\n[^\n]*\n[^\n]*rm -f "\$RUNNER_TEMP/lander-key"} $v] 1
+}
+
 # 11. A full run in parts (-part): jobs of the workflow at the same time,
 # each with a file NAME.PART.land, that the publish job puts together.
 set landTcl [file join $wc tools land.tcl]
