@@ -842,7 +842,8 @@ fn tree(w: *Widget, recs: []const Rec, undo: bool) !void {
         if (late == all.len) break;
         // The rest of a tree that has no way from the top.
         root = late + 1;
-        detach(nodes, root);
+        // A walk that started again finds it with no group above it.
+        if (nodes[root].up != 0) detach(nodes, root);
     }
     _ = layers.sortSlice(w, out);
     d.order.rebuild(gpa, out);

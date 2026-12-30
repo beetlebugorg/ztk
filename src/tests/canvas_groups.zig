@@ -1056,3 +1056,30 @@ test "canvas groups: three levels, raised, deleted, and brought back" {
         .{ ".c history undo; .c history undo; .c history undo; expr {[st] eq $a}", "1" },
     });
 }
+
+test "canvas groups: a redo ends with a circle of groups and a chain that is too deep" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The two quiet changes put A in B, which goes into A in the redo, and
+    // make the place of E too deep.
+    _ = try h.eval(
+        \\canvas .c
+        \\set B [.c create group]; set A [.c create group]
+        \\proc chain {g n} {for {set i 0} {$i < $n} {incr i} {set g [.c create group -parent $g]}; return $g}
+        \\set last [chain $A 600]
+        \\set E [.c create group]; set D [.c create group]; chain $D 600
+        \\.c history on
+        \\.c group add $A $B
+        \\.c group add $E $D
+        \\.c history mark s
+        \\.c history undo
+        \\.c history quiet {.c group add $B $A; .c group add $last $E}
+        \\.c history redo
+        \\proc st {} {list [llength [lsort -unique [.c find all]]] [llength [.c find all]] [expr {[.c group parent $::A] eq $::B}] [.c group parent $::B]}
+    );
+    try expectAll(&h, &.{
+        .{ "st", "1204 1204 1 {}" },
+        .{ ".c history undo; st", "1204 1204 1 {}" },
+    });
+}
