@@ -10,7 +10,7 @@ permissions: {}
 
 jobs:
   probe:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
@@ -20,7 +20,7 @@ jobs:
       - name: A small program, with the own backend and incremental
         run: |
           set -x
-          uname -a; sysctl -n hw.ncpu hw.memsize
+          uname -a; nproc; free -g | head -2
           mkdir -p "$RUNNER_TEMP/h" && cd "$RUNNER_TEMP/h"
           printf 'const std = @import("std");\npub fn main() void { std.debug.print("one\\n", .{}); }\n' > h.zig
           zig build-exe h.zig -fno-llvm -fno-lld && ./h || echo "OWN BACKEND: no"
@@ -34,7 +34,7 @@ jobs:
           export ZIG_GLOBAL_CACHE_DIR="$RUNNER_TEMP/zg"
           zig build --fetch=all || zig build --fetch=all
           # The step dev of build.zig is for x86-64 Linux; here it is opened to the Mac.
-          sed -i '' 's/if (t.os.tag == .linux and t.cpu.arch == .x86_64 and runner_optimize == .debug and optimize == .debug)/if (runner_optimize == .debug and optimize == .debug)/' build.zig
+          sed -i 's/if (t.os.tag == .linux and t.cpu.arch == .x86_64 and runner_optimize == .debug and optimize == .debug)/if (runner_optimize == .debug and optimize == .debug)/' build.zig
           grep -c 'if (runner_optimize == .debug and optimize == .debug)' build.zig
           mkdir -p zig-out/dev && echo 1 > zig-out/dev/ask
           s=$(date +%s); zig build dev 2>&1 | tail -25; echo "first dev build: exit ${PIPESTATUS[0]} in $(( $(date +%s) - s )) s"
