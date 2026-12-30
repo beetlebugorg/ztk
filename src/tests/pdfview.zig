@@ -80,3 +80,30 @@ test "pdfview: shows a document, builds the pages in view, zooms, and scrolls (z
     try t.expectEqualStrings("", try h.eval("info commands .v"));
     try t.expectEqualStrings("", try h.eval("lsearch -all -inline [ztk::draw names] *pdfview*"));
 }
+
+test "pdfview: shows a page with a picture (ztk#1756)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The photo of a picture has a name with four colons in a row.
+    _ = try h.eval(
+        \\package require ztcl::pdf
+        \\image create photo red -width 4 -height 4
+        \\red put #ff0000 -to 0 0 4 4
+        \\set d [ztcl::pdf create]
+        \\set p [ztcl::pdf page $d 200 200]
+        \\lassign [ztcl::pdf image $d [red data -format png]] img
+        \\ztcl::pdf place $d $p $img 20 20 160 160
+        \\set doc [ztcl::pdf open [ztcl::pdf bytes $d]]
+        \\ztk::pdfview .v -document $doc -zoom 100 -width 240 -height 240
+        \\pack .v
+        \\update
+    );
+    try t.expectEqual([3]u8{ 255, 0, 0 }, pixel(&h, 120, 110));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 30, 20));
+    _ = try h.eval("destroy .v");
+    // The same name from a script, and its delete.
+    try t.expectEqualStrings("a::::b", try h.eval("image create photo a::::b -width 7"));
+    try t.expectEqualStrings("7", try h.eval("a::b cget -width"));
+    try t.expectEqualStrings("", try h.eval("image delete a::::b; info commands a::b"));
+}

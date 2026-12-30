@@ -871,9 +871,21 @@ pub fn commandPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cm
     return App.of(it).images.find(name);
 }
 
+/// The name of a command for the image `name`: with no `::` at its start,
+/// and each run of more than two colons as `::`, as the lookup of a command
+/// reads it. The name of a picture inside another name can have such a run.
+fn commandName(a: std.mem.Allocator, name: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    for (key(name)) |c| {
+        if (c == ':' and std.mem.endsWith(u8, out.items, "::")) continue;
+        try out.append(a, c);
+    }
+    return out.toOwnedSlice(a);
+}
+
 /// Registers the command of `p` at its name.
 fn addCommand(it: *ztcl.Interp, p: *Photo, f: ztcl.interp.NativeFn) !void {
-    const k = try it.alloc().dupe(u8, key(p.name));
+    const k = try commandName(it.alloc(), p.name);
     try it.register(k, f);
     const c = it.findCommand(k).?;
     c.ctx = p;
