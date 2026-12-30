@@ -469,8 +469,7 @@ fn optEntry(it: *ztcl.Interp, item: *const ItemT, i: usize) ztcl.Error!Value {
 /// (src/api/edit_calls.zig).
 pub fn coordsOf(w: *Widget, it: *ztcl.Interp, item: *ItemT, words: []const Value) ztcl.Error!void {
     var cs: std.ArrayListUnmanaged(f64) = .empty;
-    // An undo puts back a line of which `dchars` left one point.
-    const check = !dataOf(w).history.busy;
+    const check = !try @import("create.zig").onePoint(w, it, item.type, words);
     if (check and item.type != .path) try @import("create.zig").checkCoordWords(it, item.type, words);
     try readCoords(w, it, words, &cs);
     if (check) try expectCoords(it, item.type, cs.items.len);

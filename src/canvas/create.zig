@@ -657,6 +657,14 @@ pub fn checkCoordWords(it: *ztcl.Interp, t: items.Type, words: []const Value) zt
     }
 }
 
+/// True for a line with one point in an undo: `dchars` leaves such a line,
+/// and a script gets an error for it. A trace can run a script in an undo,
+/// so all other counts are checked there too.
+pub fn onePoint(w: *Widget, it: *ztcl.Interp, t: items.Type, words: []const Value) ztcl.Error!bool {
+    if (t != .line or !dataOf(w).history.busy) return false;
+    return (if (words.len == 1) (try it.list(words[0])).len else words.len) == 2;
+}
+
 /// Reads coordinates: separate words, or one list.
 pub fn readCoords(w: *Widget, it: *ztcl.Interp, args: []const Value, out: *std.ArrayListUnmanaged(f64)) ztcl.Error!void {
     var vals = args;
@@ -761,12 +769,10 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         try cs.resize(it.alloc(), 2 * pathdata.pointCount(segs));
         pathdata.points(segs, cs.items);
     } else {
-        if (!dataOf(w).history.busy) try checkCoordWords(it, t, argv[3..end]);
+        if (!try onePoint(w, it, t, argv[3..end])) try checkCoordWords(it, t, argv[3..end]);
         try readCoords(w, it, argv[3..end], &cs);
     }
-    // An undo brings back a path with no point, and a line of which
-    // `dchars` left one point.
-    if (!dataOf(w).history.busy) try expectCoords(it, t, cs.items.len);
+    if ((t != .path or segs.len > 0) and !(t == .line and cs.items.len == 2)) try expectCoords(it, t, cs.items.len);
     const opts = try takeParent(w, it, argv[end..]);
     if (t == .group and opts.parent != 0) try groups.checkLevels(d, it, null, d.store.get(opts.parent).?);
     // Before the item has coordinates in the pool: a script can delete

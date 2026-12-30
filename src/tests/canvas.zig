@@ -4226,6 +4226,25 @@ test "canvas fault: undo and redo of dchars that leaves a line with one point" {
         .{ ".c delete 1; .c history mark; .c history undo; set x [.c coords 1]; .c history undo; list $x [.c coords 1]", "{10.0 10.0} {0.0 0.0 10.0 10.0}" },
         .{ "list [catch {.c coords 1 5 5} m] $m [catch {.c create line 5 5}]", "1 {wrong # coordinates: expected at least 4, got 2} 1" },
     });
+    // A script that a trace runs in an undo gets the errors of the counts.
+    _ = try h.eval(
+        \\destroy .c; canvas .c; .c create line 0 0 9 9; .c history on
+        \\.c itemconfigure 1 -fill red; .c history mark
+        \\set out {}
+        \\proc cb args {
+        \\    if {[info exists ::in] || [lindex [lindex $args 0] 1] eq "history"} return
+        \\    set ::in 1
+        \\    foreach c {{rectangle 5} {oval 1 2} {arc 1 2 3} {line 1} {line 1 2 3} {polygon 1} {text 1} {image 1}} {lappend ::out [catch {.c create {*}$c}]}
+        \\    foreach c {5 {1 2 3} {}} {lappend ::out [catch {.c coords 1 $c}]}
+        \\}
+        \\trace add execution .c enter cb
+        \\.c history undo
+        \\trace remove execution .c enter cb
+    );
+    try expectAll(&h, &.{
+        .{ "set out", "1 1 1 1 1 1 1 1 1 1 1" },
+        .{ "list [.c find closest 3 3] [.c find all] [.c coords 1]", "1 1 {0.0 0.0 9.0 9.0}" },
+    });
 }
 
 test "canvas fault: a script that runs during an undo clears the history" {

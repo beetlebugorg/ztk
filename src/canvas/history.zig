@@ -51,6 +51,10 @@
 //! command. The item can then have changed, and it is not gone, so its
 //! record stays `stale`, and `mark` reads the state.
 //!
+//! In an undo, `create` also takes a path with no point, and `create` and
+//! `coords` a line with one point. The canvas refuses these two shapes of
+//! a script, but `rchars` and `dchars` can leave them.
+//!
 //! The record pauses while the history reads a snapshot or applies a
 //! step. A new change after an undo drops the steps to redo. With
 //! `-limit N`, the oldest step goes when a mark makes N + 1 steps.
