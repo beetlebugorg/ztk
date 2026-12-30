@@ -282,7 +282,7 @@ fn ndkIncludes(b: *std.Build, t: std.Target) ?[2][]const u8 {
 /// `cext`: the ztcl of the module has the C API of Tcl (libztk).
 /// `tcl_api`: the Tcl C API level of the ztcl of libztk (`-Dtcl-api` of
 /// ztcl, ztk#883).
-const Config = struct { backends: []const u8, vulkan: bool, test_filters: []const []const u8 = &.{}, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
+const Config = struct { backends: []const u8, vulkan: bool, loop: bool = false, test_filters: []const []const u8 = &.{}, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
 
 /// The full GUI backend of each platform: Wayland, X11, and the direct
 /// backend with Vulkan on Linux, AppKit with Metal on macOS, and Win32
@@ -710,6 +710,10 @@ fn addProgram(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.bui
     // Space after the load commands, for the code signature that
     // `ztk bundle --target` adds to a Mach-O file.
     if (target.result.os.tag == .macos) exe.headerpad_size = 0x1000;
+    // `-Dloop`: the incremental compile of Zig, for `zig build --watch`.
+    // Only this program: a tool of the build that it links incrementally
+    // stays open, and its run fails with FileBusy.
+    if (cfg.loop and !m.use_llvm) exe.incremental = true;
     // The controls of version 6, the DPI, and UTF-8 for the ztk program
     // on Windows, as an app of `ztk bundle` gets them.
     if (target.result.os.tag == .windows) exe.win32_manifest = b.path("packaging/windows/ztk.manifest");
@@ -1233,7 +1237,11 @@ pub fn build(b: *std.Build) void {
     const test_fast = b.option(bool, "test-fast", "Compile the unit tests with no LLVM and no Vulkan, on x86_64 Linux only (default: false)") orelse false;
     const full = fullConfig(target.result);
     const backends = b.option([]const u8, "backends", "The backends to build, separated by commas: wayland, direct, appkit, uikit, headless (default: wayland, direct, and headless on Linux, appkit and headless on macOS, uikit and headless on iOS, headless elsewhere)") orelse full.backends;
-    const vulkan_on = b.option(bool, "vulkan", "Build the Vulkan renderer (default: true on Linux)") orelse full.vulkan;
+    // `zig build --watch -Dloop` keeps the compiler awake, and an edit is
+    // in zig-out/bin/ztk after about a second. The own backend of Zig does
+    // it on x86_64 Linux only, and with no Vulkan, so Vulkan is off.
+    const loop = b.option(bool, "loop", "Build the ztk program with the incremental compile of Zig, for `zig build --watch -Dloop` (x86_64 Linux; no Vulkan by default)") orelse false;
+    const vulkan_on = b.option(bool, "vulkan", "Build the Vulkan renderer (default: true on Linux)") orelse (if (loop) false else full.vulkan);
     const strip = b.option(bool, "strip", "Remove the debug sections from the program");
     // `-Ddrop=a,b` leaves out features: the widget classes of
     // src/features_table.zig, and the features of ztcl, which go to the
@@ -1244,7 +1252,11 @@ pub fn build(b: *std.Build) void {
     const heif_on = b.option(bool, "heif", "Compile in libheif and libde265 (LGPL-3.0) for HEIC where the system has no decoder (default: false)") orelse false;
     // `-Dtcl-api`: the Tcl and Tk level of `zig build libztk` (ztk#883).
     const tcl_api = b.option([]const u8, "tcl-api", "The Tcl and Tk level of libztk: 9.1 (the default), 9.0, or 8.6") orelse "9.1";
-    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_filters = filter orelse &.{} };
+    const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .loop = loop, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_filters = filter orelse &.{} };
+    if (loop and (target.result.os.tag != .linux or target.result.cpu.arch != .x86_64 or vulkan_on)) {
+        const fail = b.addFail("-Dloop needs x86_64 Linux and no Vulkan: Zig 0.17 compiles incrementally only there");
+        b.getInstallStep().dependOn(&fail.step);
+    }
     const shaders: Shaders = .{
         .vert = shader(b, target, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),
         .frag = shader(b, target, "fragment", "src/render/shaders/quad.frag", "quad.frag.spv"),
