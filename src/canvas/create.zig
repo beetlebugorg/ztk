@@ -737,10 +737,12 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         try cs.resize(it.alloc(), 2 * pathdata.pointCount(segs));
         pathdata.points(segs, cs.items);
     } else {
-        try checkCoordWords(it, t, argv[3..end]);
+        if (!dataOf(w).history.busy) try checkCoordWords(it, t, argv[3..end]);
         try readCoords(w, it, argv[3..end], &cs);
     }
-    if (t != .path or segs.len > 0) try expectCoords(it, t, cs.items.len);
+    // An undo brings back a path with no point, and a line of which
+    // `dchars` left one point.
+    if (!dataOf(w).history.busy) try expectCoords(it, t, cs.items.len);
     // Before the item has coordinates in the pool: a script can delete
     // other items, and the pool then moves.
     var files: BitmapFiles = .{};

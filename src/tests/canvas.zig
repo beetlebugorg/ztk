@@ -4159,6 +4159,75 @@ test "canvas fault: a failed subcommand leaves the history as it is" {
     });
 }
 
+test "canvas fault: a limit at each place of a command keeps the undo and the redo exact" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // `sweep LIMIT PRE CMD` runs CMD with a growing limit until it passes.
+    // After each run, an undo gives the state before PRE, and a redo the
+    // state after CMD. It gives two flags: a limit stopped CMD, and a limit
+    // stopped it after it changed items.
+    _ = try h.eval(
+        \\canvas .c
+        \\proc st {} {lmap i [.c find all] {list $i [.c coords $i] [.c gettags $i] [.c itemcget $i -width]}}
+        \\proc sweep {limit pre cmd} {
+        \\    set failed 0
+        \\    set changed 0
+        \\    for {set n 0} 1 {set n [expr {$limit eq "-compute" ? $n + 1 : $n + 1 + $n / 8}]} {
+        \\        .c history off; .c delete all
+        \\        foreach t {a b c d} {.c create line 0 0 1 1 -tags $t}
+        \\        .c history on
+        \\        set old [st]
+        \\        foreach c $pre {.c {*}$c}
+        \\        set mid [st]
+        \\        set run [subst $cmd]
+        \\        set e [catch {ztk::limit $limit $n {.c {*}$run}}]
+        \\        set now [st]
+        \\        if {$e} {set failed 1; if {$now ne $mid} {set changed 1}}
+        \\        .c history mark
+        \\        .c history undo
+        \\        if {[st] ne $old} {error "undo of \"$cmd\" with $limit $n: [st]\nand it was $old"}
+        \\        .c history redo
+        \\        if {[st] ne $now} {error "redo of \"$cmd\" with $limit $n: [st]\nand it was $now"}
+        \\        if {!$e} break
+        \\        if {$n > 100000000} {error "\"$cmd\" does not pass"}
+        \\    }
+        \\    list $failed $changed
+        \\}
+        \\set cmds {
+        \\    {} {raise a||b||c}
+        \\    {} {move a||b||c 5 5}
+        \\    {} {delete a||b}
+        \\    {} {create line 0 0 5 5 -tags z}
+        \\    {} {bulk create line {0 0 5 5 1 1 6 6 2 2 7 7}}
+        \\    {} {bulk configure {[.c find withtag a||b||c]} -width {2 3 4}}
+        \\    {} {svg import {<svg><rect width="5" height="5"/><rect width="6" height="6"/></svg>}}
+        \\    {{raise a} {move a 1 1}} {raise a||b||c}
+        \\    {{itemconfigure a -width 3} {lower b}} {raise a||c}
+        \\    {{move a 1 1} {raise a}} {delete a||b}
+        \\    {{create line 1 1 2 2 -tags y} {raise a y}} {raise y||b}
+        \\}
+    );
+    try expectAll(&h, &.{
+        // The history reads no state of an item that is gone.
+        .{ "foreach {pre cmd} $cmds {if {[set r [sweep -compute $pre $cmd]] ne [list 1 [expr {![string match delete* $cmd]}]]} {error \"$pre, $cmd: $r\"}}", "" },
+        .{ "foreach {pre cmd} $cmds {sweep -memory $pre $cmd}", "" },
+        // A command that a limit stops with no change is no step.
+        .{ ".c history clear; catch {ztk::limit -compute 14 {.c move a||b||c 0 0}}; .c history mark; .c history steps", "{} 0" },
+    });
+}
+
+test "canvas fault: undo and redo of dchars that leaves a line with one point" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "canvas .c; .c create line 0 0 10 10; .c history on; .c dchars 1 0 1; .c history mark; .c history undo; set x [.c coords 1]; .c history redo; list $x [.c coords 1]", "{0.0 0.0 10.0 10.0} {10.0 10.0}" },
+        .{ ".c delete 1; .c history mark; .c history undo; set x [.c coords 1]; .c history undo; list $x [.c coords 1]", "{10.0 10.0} {0.0 0.0 10.0 10.0}" },
+        .{ "list [catch {.c coords 1 5 5} m] $m [catch {.c create line 5 5}]", "1 {wrong # coordinates: expected at least 4, got 2} 1" },
+    });
+}
+
 test "canvas fault: a script that runs during an undo clears the history" {
     for ([_][]const u8{ "clear", "off", "undo", "redo", "mark x", "on -limit 1" }) |op| {
         for ([_][]const u8{ ".c history undo", ".c history undo; .c history redo", ".c itemconfigure 1 -fill blue", ".c create line 1 1 2 2" }) |act| {
