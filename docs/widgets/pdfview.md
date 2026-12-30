@@ -50,7 +50,7 @@ for {set i 1} {$i <= 5} {incr i} {
     ztcl::pdf rect $d $p 20 20 160 [expr {40 * $i}] -fill {0.15 0.39 0.92}
 }
 frame .bar
-button .bar.prev -text "Previous" -command {.v page [expr {max(1, [.v page] - 1)}]}
+button .bar.prev -text "Previous" -command {.v page [expr {max([.v page] - 1, 1)}]}
 button .bar.next -text "Next" -command {.v page [expr {min([.v pages], [.v page] + 1)}]}
 label .bar.n -width 12
 button .bar.fit -text "Fit page" -command {.v configure -zoom fitpage}
