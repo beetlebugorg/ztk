@@ -478,6 +478,9 @@ pub const Data = struct {
     /// An item had `-strokescale 0`: a zoom marks the boxes of those items
     /// stale, as their width in canvas units follows the zoom.
     fixed_strokes: bool = false,
+    /// The id of the group of each item that is in one (`groups.zig`).
+    /// Empty for a canvas with no item in a group.
+    parents: std.AutoHashMapUnmanaged(u32, u32) = .empty,
     /// The items in their slots, and the map of ids (`store.zig`).
     store: store_mod.Store(ItemT) = .{},
     /// The coordinates of the items (`coords.zig`).
@@ -721,6 +724,7 @@ pub fn deinit(w: *Widget) void {
     d.artboards.deinit(gpa);
     d.guides.deinit(gpa);
     d.arc_chords.deinit(gpa);
+    d.parents.deinit(gpa);
     d.styles.deinit(gpa);
     d.tagsets.deinit(gpa);
     d.tag_index.deinit(gpa);

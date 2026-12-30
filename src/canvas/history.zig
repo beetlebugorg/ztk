@@ -22,6 +22,14 @@
 //! layer. So `place` takes the items of the step out of the order, sorts
 //! the rest by the layers, and puts each item back above its item below.
 //!
+//! With an item in a group (`groups.zig`), the order holds a tree, and
+//! the item below can be deep in another group. So a record also has the
+//! group of its item and the sibling below it, and `tree` puts each item
+//! of the step above that sibling. The others keep their order in their
+//! group. The groups that a step deletes give up their items first, as a
+//! delete takes all that is under a group. So `place` runs before the
+//! commands and after them. A canvas with no group pays one test.
+//!
 //! A command that changes the layers keeps the table of the layers of
 //! before and after it in the step (`layers.Table`). The current layer is
 //! no change of the drawing: `layer current` makes no step.
@@ -70,6 +78,7 @@ const widget = @import("../widget.zig");
 const canvas = @import("canvas.zig");
 const changes = @import("changes.zig");
 const create = @import("create.zig");
+const groups = @import("groups.zig");
 const items = @import("items.zig");
 const layers = @import("layers.zig");
 const Widget = widget.Widget;
@@ -92,6 +101,10 @@ pub const Snap = struct {
     opts: []u8,
     /// The id of the item below, or 0 at the bottom.
     below: u32,
+    /// The id of the group, and of the item just below in the same group,
+    /// or 0 for none.
+    group: u32 = 0,
+    prev: u32 = 0,
     /// The id of the layer.
     layer: u8,
     /// Bit i is 1 when the option i of the type has no text: it has the
@@ -284,6 +297,8 @@ pub const History = struct {
         const now: ?layers.Table = if (h.open_tab != null) try layers.Table.of(w) else null;
         errdefer if (now) |t| t.deinit(gpa);
         try h.steps.ensureUnusedCapacity(gpa, 1);
+        // The last part that can fail and that only writes into the records.
+        if (h.open_order) |o| try siblings(w, o, h.open.items, &h.open_at);
         const recs = try h.open.toOwnedSlice(gpa);
         const moved = h.open_order != null;
         if (h.open_order) |o| {
@@ -317,6 +332,44 @@ pub const History = struct {
         };
     }
 };
+
+/// Gives each record the sibling below its item in the old order O and in
+/// the order of now. An item with no record has the group of now at both
+/// times.
+fn siblings(w: *Widget, o: []const u32, recs: []Rec, at: *const std.AutoHashMapUnmanaged(u32, u32)) !void {
+    const d = canvas.dataOf(w);
+    if (!treed(d, recs)) return;
+    const gpa = w.app.gpa;
+    // The last item of each group on the way up.
+    var last: std.AutoHashMapUnmanaged(u32, u32) = .empty;
+    defer last.deinit(gpa);
+    for (o) |id| {
+        const r: ?*Rec = if (at.get(id)) |i| &recs[i] else null;
+        const g = if (r) |x| (x.before orelse continue).group else d.parents.get(id) orelse 0;
+        const got = try last.getOrPutValue(gpa, g, 0);
+        if (r) |x| x.before.?.prev = got.value_ptr.*;
+        got.value_ptr.* = id;
+    }
+    last.clearRetainingCapacity();
+    var it = d.order.iterator();
+    while (it.next()) |x| {
+        const got = try last.getOrPutValue(gpa, groups.parentId(d, x), 0);
+        if (at.get(x.id)) |i| if (recs[i].after) |*s| {
+            s.prev = got.value_ptr.*;
+        };
+        got.value_ptr.* = x.id;
+    }
+}
+
+/// True when the canvas or a record has an item in a group.
+fn treed(d: *const canvas.Data, recs: []const Rec) bool {
+    if (d.parents.count() > 0) return true;
+    for (recs) |r| {
+        if (r.before) |s| if (s.group != 0) return true;
+        if (r.after) |s| if (s.group != 0) return true;
+    }
+    return false;
+}
 
 fn eval(it: *ztcl.Interp, words: []const Value) ztcl.Error!Value {
     return it.evalWords(words);
@@ -362,13 +415,15 @@ pub fn snap(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!?Snap {
     if (now.deleted) return null;
     const below: u32 = if (d.order.below(now)) |b| b.id else 0;
     const layer = now.pos.layer;
+    const group = groups.parentId(d, now);
+    const prev: u32 = if (d.parents.count() == 0) below else if (groups.prevSibling(d, now)) |b| b.id else 0;
     var unset: Unset = .empty;
     for (now.style.vals, 0..) |v, i| if (v == null) unset.set(i);
     const t = try gpa.dupe(u8, ty);
     errdefer gpa.free(t);
     const c = try gpa.dupe(u8, coords);
     errdefer gpa.free(c);
-    return .{ .type = t, .coords = c, .opts = try gpa.dupe(u8, opts), .below = below, .layer = layer, .unset = unset };
+    return .{ .type = t, .coords = c, .opts = try gpa.dupe(u8, opts), .below = below, .group = group, .prev = prev, .layer = layer, .unset = unset };
 }
 
 /// Keeps the order and the layers for the first command of the open step
@@ -501,7 +556,7 @@ fn same(x: ?Snap, y: ?Snap) bool {
     const a = x orelse return y == null;
     const b = y orelse return false;
     const eql = std.mem.eql;
-    return a.below == b.below and a.unset.eql(b.unset) and a.layer == b.layer and eql(u8, a.type, b.type) and eql(u8, a.coords, b.coords) and eql(u8, a.opts, b.opts);
+    return a.below == b.below and a.group == b.group and a.unset.eql(b.unset) and a.layer == b.layer and eql(u8, a.type, b.type) and eql(u8, a.coords, b.coords) and eql(u8, a.opts, b.opts);
 }
 
 /// The position of the history of the canvas `w`.
@@ -568,6 +623,7 @@ fn place(w: *Widget, step: Step, undo: bool) !void {
     var any = step.order or step.tabs != null;
     for (step.recs) |r| any = any or (if (undo) r.after else r.before) == null;
     if (!any) return;
+    if (treed(d, step.recs)) return tree(w, step.recs, undo);
     // Each item of the step by the id of the item below it.
     var above: std.AutoHashMapUnmanaged(u32, *canvas.ItemT) = .empty;
     defer above.deinit(gpa);
@@ -613,11 +669,181 @@ fn place(w: *Widget, step: Step, undo: bool) !void {
     d.order.rebuild(gpa, out.items);
     @import("along.zig").sorted(w);
     canvas.changed(w);
-    for (step.recs) |r| {
+    moves(w, step.recs);
+}
+
+/// Records the new places of the items of a step for `changes`.
+fn moves(w: *Widget, recs: []const Rec) void {
+    for (recs) |r| {
         const b = r.before orelse continue;
         const f = r.after orelse continue;
+        if (b.group != f.group) changes.record(w, r.id, .group);
         if (b.layer != f.layer) changes.record(w, r.id, .layer) else if (b.below != f.below) changes.record(w, r.id, .order);
     }
+}
+
+/// One item of `tree`: its last and first child, and the sibling above it,
+/// as places in the list of all items. The place 0 is the canvas itself.
+const Node = struct {
+    item: ?*canvas.ItemT = null,
+    first: u32 = 0,
+    last: u32 = 0,
+    next: u32 = 0,
+    up: u32 = 0,
+};
+
+/// Takes the node I out of the children of its group.
+fn detach(nodes: []Node, i: u32) void {
+    const g = &nodes[nodes[i].up];
+    var below: u32 = 0;
+    var k = g.first;
+    while (k != i) : (k = nodes[k].next) below = k;
+    if (below == 0) g.first = nodes[i].next else nodes[below].next = nodes[i].next;
+    if (g.last == i) g.last = below;
+    nodes[i].next = 0;
+}
+
+/// `place` for a canvas with groups. Each item goes under its group, the
+/// items of the step above their sibling, and the order is then the tree
+/// from its root. Each item has the layer of the group at the top above
+/// it, so the sort by the layers keeps each group in one piece.
+///
+/// Changes that no step has (`quiet`) can have deleted a group or a
+/// sibling, or put a group into its own item. An item then goes to the
+/// top of its group, or of the canvas.
+fn tree(w: *Widget, recs: []const Rec, undo: bool) !void {
+    const d = canvas.dataOf(w);
+    const gpa = w.app.gpa;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const all = try d.order.toSlice(a);
+    const nodes = try a.alloc(Node, all.len + 1);
+    nodes[0] = .{};
+    var at: std.AutoHashMapUnmanaged(u32, u32) = .empty;
+    try at.ensureTotalCapacity(a, @intCast(all.len + 1));
+    at.putAssumeCapacity(0, 0);
+    for (all, nodes[1..], 1..) |x, *n, i| {
+        n.* = .{ .item = x };
+        at.putAssumeCapacity(x.id, @intCast(i));
+    }
+    // The items of the step by their sibling below, or by their group for
+    // the first one in it.
+    const Key = struct { group: u32, prev: u32 };
+    var above: std.AutoHashMapUnmanaged(Key, u32) = .empty;
+    var moved = try std.DynamicBitSetUnmanaged.initEmpty(a, nodes.len);
+    const snaps = try a.alloc(?*const Snap, nodes.len);
+    @memset(snaps, null);
+    for (recs) |*r| {
+        const s = if (if (undo) r.before else r.after) |*x| x else continue;
+        const i = at.get(r.id) orelse continue;
+        const g = at.get(s.group) orelse 0;
+        const got = try above.getOrPut(a, .{ .group = g, .prev = at.get(s.prev) orelse 0 });
+        // Of two items with one place, the second goes to the top.
+        if (!got.found_existing) got.value_ptr.* = i;
+        nodes[i].up = g;
+        moved.set(i);
+        snaps[i] = s;
+        layers.put(w, nodes[i].item.?, s.layer);
+    }
+    const Put = struct {
+        nodes: []Node,
+        above: *std.AutoHashMapUnmanaged(Key, u32),
+        moved: *std.DynamicBitSetUnmanaged,
+
+        /// The items of the step that follow the item `prev` of the group G.
+        fn follow(p: @This(), g: u32, prev: u32) void {
+            var k = prev;
+            while (p.above.fetchRemove(.{ .group = g, .prev = k })) |e| {
+                p.add(g, e.value);
+                p.moved.unset(e.value);
+                k = e.value;
+            }
+        }
+
+        fn add(p: @This(), g: u32, i: u32) void {
+            const n = &p.nodes[g];
+            if (n.last == 0) n.first = i else p.nodes[n.last].next = i;
+            n.last = i;
+            p.nodes[i].up = g;
+        }
+    };
+    const put: Put = .{ .nodes = nodes, .above = &above, .moved = &moved };
+    for (0..nodes.len) |g| put.follow(@intCast(g), 0);
+    for (all, 1..) |x, i| {
+        if (snaps[i] != null) continue;
+        const g = at.get(groups.parentId(d, x)) orelse 0;
+        put.add(g, @intCast(i));
+        put.follow(g, @intCast(i));
+    }
+    // The ones whose sibling is not there.
+    for (1..nodes.len) |i| if (moved.isSet(i)) {
+        moved.unset(i);
+        put.add(nodes[i].up, @intCast(i));
+    };
+
+    // The walk of the tree, with no recursion. When a group is too deep,
+    // the item of the step that brought it there goes to the top of the
+    // canvas, and the walk starts again. A group that holds itself is not
+    // on the way of the walk: it goes to the top after it.
+    try d.parents.ensureTotalCapacity(gpa, @intCast(all.len));
+    const out = try a.alloc(*canvas.ItemT, all.len);
+    var n: usize = 0;
+    var seen = try std.DynamicBitSetUnmanaged.initEmpty(a, nodes.len);
+    var late: u32 = 0;
+    var root: u32 = nodes[0].first;
+    walk: while (true) {
+        while (root != 0) : (root = nodes[root].next) {
+            var i = root;
+            nodes[i].up = 0;
+            const layer = nodes[i].item.?.pos.layer;
+            var levels: usize = 1;
+            while (true) {
+                const x = nodes[i].item.?;
+                seen.set(i);
+                out[n] = x;
+                n += 1;
+                layers.put(w, x, layer);
+                if (nodes[i].up == 0) {
+                    _ = d.parents.remove(x.id);
+                } else d.parents.putAssumeCapacity(x.id, nodes[nodes[i].up].item.?.id);
+                if (nodes[i].first != 0 and levels < groups.max_levels + 1) {
+                    levels += 1;
+                    i = nodes[i].first;
+                    continue;
+                }
+                if (nodes[i].first != 0) {
+                    var v = i;
+                    while (v != root and snaps[v] == null) v = nodes[v].up;
+                    if (v != root) {
+                        detach(nodes, v);
+                        put.add(0, v);
+                        layers.put(w, nodes[v].item.?, snaps[v].?.layer);
+                        seen.unsetAll();
+                        n = 0;
+                        late = 0;
+                        root = nodes[0].first;
+                        continue :walk;
+                    }
+                }
+                while (i != root and nodes[i].next == 0) {
+                    levels -= 1;
+                    i = nodes[i].up;
+                }
+                if (i == root) break;
+                i = nodes[i].next;
+            }
+        }
+        while (late < all.len and seen.isSet(late + 1)) late += 1;
+        if (late == all.len) break;
+        // The rest of a tree that has no way from the top.
+        root = late + 1;
+        detach(nodes, root);
+    }
+    _ = layers.sortSlice(w, out);
+    d.order.rebuild(gpa, out);
+    @import("along.zig").sorted(w);
+    canvas.changed(w);
 }
 
 /// Puts the item ID back in the selection of the editor, or out of it,
@@ -646,6 +872,7 @@ fn recsValue(it: *ztcl.Interp, recs: []const Rec, tabs: ?[2]layers.Table) ztcl.E
             const s = (r.before orelse r.after) orelse continue;
             const kind = if (r.before == null) "create" else "delete";
             try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = kind }, idv, .{ .str = s.type }, .{ .str = s.coords }, .{ .str = s.opts } }));
+            if (r.before == null and s.group != 0) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "group" }, idv, .{ .int = 0 }, .{ .int = s.group } }));
             continue;
         }
         const b = r.before.?;
@@ -660,6 +887,7 @@ fn recsValue(it: *ztcl.Interp, recs: []const Rec, tabs: ?[2]layers.Table) ztcl.E
             if (!std.mem.eql(u8, ov, nv)) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "config" }, idv, bo[k], bo[k + 1], fo[k + 1] }));
         }
         if (b.layer != f.layer) if (tabs) |tb| try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "layer" }, idv, .{ .str = tb[0].nameOf(b.layer) }, .{ .str = tb[1].nameOf(f.layer) } }));
+        if (b.group != f.group) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "group" }, idv, .{ .int = b.group }, .{ .int = f.group } }));
         if (b.below != f.below) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "order" }, idv, .{ .int = b.below }, .{ .int = f.below } }));
     }
     return ztcl.value.wrapList(a, out.items);
@@ -732,6 +960,8 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         h.busy = true;
         defer h.endWork(w, false);
         if (step.tabs) |t| try layers.restore(w, t[if (undo) 1 else 0], t[if (undo) 0 else 1]);
+        // The items leave the groups that go away.
+        if (treed(canvas.dataOf(w), step.recs)) try place(w, step, undo);
         if (undo) {
             var i = step.recs.len;
             while (i > 0) {
@@ -744,6 +974,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             h.done += 1;
         }
         try place(w, step, undo);
+        if (treed(canvas.dataOf(w), step.recs)) moves(w, step.recs);
         w.app.historyChanged(w);
         if (canvas.dataOf(w).editor) |e| try @import("editor.zig").refresh(w, it, e);
         return .{ .int = 1 };

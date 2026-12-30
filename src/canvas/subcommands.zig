@@ -15,6 +15,7 @@ const items = @import("items.zig");
 const along = @import("along.zig");
 const xform = @import("xform.zig");
 const tcmd = @import("transformcmd.zig");
+const groups = @import("groups.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const ItemT = @import("canvas.zig").ItemT;
@@ -74,6 +75,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "pdf")) return try @import("export.zig").pdfCommand(w, it, args);
     if (std.mem.eql(u8, sub, "snap")) return try @import("snapcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "pick")) return try @import("pickcmd.zig").command(w, it, args);
+    if (std.mem.eql(u8, sub, "group")) return try groups.command(w, it, args);
     if (std.mem.eql(u8, sub, "path")) return try @import("pathcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "paint")) return try @import("paintcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "view")) return try @import("viewcmd.zig").command(w, it, args);
@@ -141,7 +143,8 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (std.mem.eql(u8, sub, "delete")) {
         for (args) |v| {
-            const list = try matching(w, it, v);
+            // A group goes with each item under it.
+            const list = try groups.expand(d, a, try matching(w, it, v));
             for (list) |item| if (!item.deleted) {
                 item.deleted = true;
                 deleteItem(w, item);
@@ -161,11 +164,14 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             // lowest item goes to the point, and the others move with it.
             const tx: ?f64 = if ((try it.str(args[1])).len > 0) try dist(w, it, args[1]) else null;
             const ty: ?f64 = if ((try it.str(args[2])).len > 0) try dist(w, it, args[2]) else null;
-            if (list.len == 0) return Value.empty;
+            // A group has no place and no coordinates.
+            const low = for (list) |item| {
+                if (item.type != .group) break item;
+            } else return Value.empty;
             // An item with no area, such as an image item with no image,
             // has its corner at its point, and at -1, -1 with no point.
-            const c = list[0].coords();
-            const at: [2]f64 = if (itemBox(w, list[0])) |b|
+            const c = low.coords();
+            const at: [2]f64 = if (itemBox(w, low)) |b|
                 .{ @floatFromInt(b[0]), @floatFromInt(b[1]) }
             else if (c.len >= 2) .{ c[0], c[1] } else .{ -1, -1 };
             if (tx) |x| dx = x - at[0];
@@ -279,9 +285,10 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "bbox")) {
         if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bbox tagOrId ?tagOrId ...?\"", .{w.path});
         var r: ?items.Box = null;
-        for (args) |v| for (try matching(w, it, v)) |item| {
-            if (effState(w, item) == .hidden) continue;
-            const b = itemBox(w, item) orelse continue;
+        for (args) |v| for (try groups.tops(d, a, try matching(w, it, v))) |item| {
+            // The state of a group does not go to its items yet.
+            if (item.type != .group and effState(w, item) == .hidden) continue;
+            const b = (if (item.type == .group) groups.box(w, item) else itemBox(w, item)) orelse continue;
             r = if (r) |o| .{ @min(o[0], b[0]), @min(o[1], b[1]), @max(o[2], b[2]), @max(o[3], b[3]) } else b;
         };
         const b = r orelse return Value.empty;
@@ -300,6 +307,11 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 return it.failCode("TK CANVAS ITEM", "tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
             }
             ref = if (up) r[r.len - 1] else r[0];
+        }
+        if (d.parents.count() > 0) {
+            try groups.restack(w, it, try matching(w, it, args[0]), ref, up);
+            changed(w);
+            return Value.empty;
         }
         const layers = @import("layers.zig");
         // One item by its ID moves with no pass over the other items.
