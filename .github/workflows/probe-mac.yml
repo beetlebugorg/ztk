@@ -1,0 +1,49 @@
+name: Probe the incremental compile of Zig on a Mac
+
+# A one-time measure on a branch: does Zig 0.17 build incrementally, with
+# its own backend, on Apple silicon? It runs only on a push of its branch.
+on:
+  push:
+    branches: [tool/probe-the-incremental-compile-on-a-mac]
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.0
+          use-cache: false
+      - name: A small program, with the own backend and incremental
+        run: |
+          set -x
+          uname -a; sysctl -n hw.ncpu hw.memsize
+          mkdir -p "$RUNNER_TEMP/h" && cd "$RUNNER_TEMP/h"
+          printf 'const std = @import("std");\npub fn main() void { std.debug.print("one\\n", .{}); }\n' > h.zig
+          zig build-exe h.zig -fno-llvm -fno-lld && ./h || echo "OWN BACKEND: no"
+          zig build-exe h.zig -fno-llvm -fno-lld -fincremental && ./h || echo "INCREMENTAL: no"
+      - name: ztcl with the own backend
+        run: |
+          set -x
+          git clone -q --depth 1 https://github.com/beetlebugorg/ztcl.git "$RUNNER_TEMP/ztcl"
+          cd "$RUNNER_TEMP/ztcl"
+          git log -1 --format=%h
+          export ZIG_GLOBAL_CACHE_DIR="$RUNNER_TEMP/zg"
+          zig build --fetch=all || zig build --fetch=all
+          # The step dev of build.zig is for x86-64 Linux; here it is opened to the Mac.
+          sed -i '' 's/if (t.os.tag == .linux and t.cpu.arch == .x86_64 and runner_optimize == .debug and optimize == .debug)/if (runner_optimize == .debug and optimize == .debug)/' build.zig
+          grep -c 'if (runner_optimize == .debug and optimize == .debug)' build.zig
+          mkdir -p zig-out/dev && echo 1 > zig-out/dev/ask
+          s=$(date +%s); zig build dev 2>&1 | tail -25; echo "first dev build: exit ${PIPESTATUS[0]} in $(( $(date +%s) - s )) s"
+          ls -la zig-out/dev/ || true
+      - name: ztcl in Debug with LLVM, a change of one line
+        run: |
+          cd "$RUNNER_TEMP/ztcl"
+          git checkout -q build.zig
+          export ZIG_GLOBAL_CACHE_DIR="$RUNNER_TEMP/zg"
+          s=$(date +%s); zig build 2>&1 | tail -5; echo "Debug from empty: ${PIPESTATUS[0]} in $(( $(date +%s) - s )) s"
+          f=src/value.zig; echo "// probe" >> $f
+          s=$(date +%s); zig build 2>&1 | tail -5; echo "Debug after one line: ${PIPESTATUS[0]} in $(( $(date +%s) - s )) s"
