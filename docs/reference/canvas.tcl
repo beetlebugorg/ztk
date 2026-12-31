@@ -819,6 +819,8 @@ command canvas {
         } {30 {0.0 0.0}}
         error {canvas .cr12; .cr12 create text 0 0 -alongoffset x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {canvas .cr13; .cr13 create text 0 0 -alongalign up} {bad alignment "up": must be none or tangent} {NONE}
+        example {
+            canvas .cr14
             .cr14 create group -tags house
             .cr14 create rectangle 0 20 40 50 -parent house
             .cr14 group children house
