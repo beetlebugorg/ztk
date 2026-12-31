@@ -121,7 +121,7 @@ pub fn ink(gpa: std.mem.Allocator, item: *ItemT, col: Colors) !?Ink {
             const e = item.ex().extent;
             return .{ .color = col.fill, .area = (e[2] - e[0]) * (e[3] - e[1]) * k * text_ink };
         },
-        .image, .bitmap, .picture, .window => return null,
+        .image, .bitmap, .picture, .window, .group => return null,
     }
 }
 

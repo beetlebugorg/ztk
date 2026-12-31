@@ -10,7 +10,10 @@
 //! text subcommands on an item with no text), `config` (itemconfigure
 //! with a value, addtag, dtag, and the text subcommands on a text item),
 //! `order` (raise, lower), and `layer` (`layer set`, and `layer delete`
-//! with `-into`). `move` and `moveto` of a text along a path give
+//! with `-into`), and `group` (the group of the item, or its place in it:
+//! `group add`, `remove`, and `ungroup`, and a raise, a lower, or a `layer
+//! set` that takes the item to another group). A delete of a group records
+//! each item under it. `move` and `moveto` of a text along a path give
 //! `config`, as only `-alongoffset` changes; `coords` when the text has
 //! no base line and its point moves; and no record when the text moves
 //! with its base line and keeps both. A change of a paint
@@ -24,6 +27,7 @@ const ztcl = @import("ztcl");
 const Value = ztcl.Value;
 const Widget = @import("../widget.zig").Widget;
 const canvas = @import("canvas.zig");
+const groups = @import("groups.zig");
 const history = @import("history.zig");
 const along = @import("along.zig");
 const layers = @import("layers.zig");
@@ -126,7 +130,8 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
 
 /// The items that the subcommand of ARGV changes and the kind of the
 /// change, found before it runs: a delete takes its items away.
-const Plan = struct { items: []*ItemT, kind: Kind, text: bool = false, move: bool = false };
+/// `gone` is the group that `group ungroup` deletes.
+const Plan = struct { items: []*ItemT, kind: Kind, text: bool = false, move: bool = false, gone: ?*ItemT = null };
 
 fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
     const sub = try it.str(argv[1]);
@@ -135,7 +140,11 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
     if (eql(u8, sub, "delete")) {
         var all: std.ArrayList(*ItemT) = .empty;
         for (args) |v| for (try search.matching(w, it, v)) |item| if (!item.deleted) try all.append(it.alloc(), item);
-        return .{ .items = all.items, .kind = .delete };
+        const d = canvas.dataOf(w);
+        if (d.parents.count() == 0) return .{ .items = all.items, .kind = .delete };
+        // Each item one time, with all that is under a group.
+        try search.sortByOrder(d, it.alloc(), all.items);
+        return .{ .items = try groups.expand(d, it.alloc(), all.items), .kind = .delete };
     }
     if (args.len == 0) return null;
     const one = struct {
@@ -153,6 +162,22 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
     if (eql(u8, sub, "itemconfigure")) return if (args.len >= 3) try one(w, it, args[0], .config) else null;
     if (eql(u8, sub, "dtag")) return try one(w, it, args[0], .config);
     if (eql(u8, sub, "addtag")) return if (args.len >= 2) .{ .items = try search.findItems(w, it, args[1..], "addtag"), .kind = .config } else null;
+    if (eql(u8, sub, "group")) {
+        // A command that fails for its words has no plan: INNER gives the
+        // error.
+        if (args.len < 2) return null;
+        const d = canvas.dataOf(w);
+        const op = try it.str(args[0]);
+        if (eql(u8, op, "add") and args.len >= 3) return .{ .items = try groups.tops(d, it.alloc(), try search.matching(w, it, args[2])), .kind = .group };
+        if (eql(u8, op, "remove")) return .{ .items = try groups.removed(w, it, args[1]), .kind = .group };
+        if (eql(u8, op, "ungroup")) {
+            const g = for (try search.matching(w, it, args[1])) |x| {
+                if (x.type == .group) break x;
+            } else return null;
+            return .{ .items = try std.mem.concat(it.alloc(), *ItemT, &.{ try groups.children(d, it.alloc(), g), &.{g} }), .kind = .group, .gone = g };
+        }
+        return null;
+    }
     if (eql(u8, sub, "raise") or eql(u8, sub, "lower")) return try one(w, it, args[0], .order);
     if (eql(u8, sub, "insert") or eql(u8, sub, "dchars") or eql(u8, sub, "rchars") or eql(u8, sub, "imove")) {
         var p = try one(w, it, args[0], .coords);
@@ -286,7 +311,11 @@ pub fn around(
         if (err) |e| return e;
         return r;
     }
-    const p = try plan(w, it, argv);
+    var p = try plan(w, it, argv);
+    // A group has no coordinates, so a move changes nothing of it.
+    if (p) |*pl| if (pl.kind == .coords and d.parents.count() > 0) {
+        pl.items = try groups.leaves(it.alloc(), pl.items);
+    };
     // The ids before the run: a deleted item can go back to a free list.
     const ids: []u32 = if (p) |pl| try it.alloc().alloc(u32, pl.items.len) else &.{};
     var kinds: []Kind = &.{};
@@ -294,9 +323,15 @@ pub fn around(
         kinds = try it.alloc().alloc(Kind, pl.items.len);
         for (pl.items, ids, kinds) |item, *id, *k| {
             id.* = item.id;
-            k.* = if (pl.text and item.type == .text) .config else pl.kind;
+            k.* = if (pl.text and item.type == .text) .config else if (pl.gone == item) .delete else pl.kind;
         }
     }
+    // The groups before a command that can change them with the order.
+    var up: []u32 = &.{};
+    if (p) |pl| if ((pl.kind == .order or pl.kind == .layer) and d.parents.count() > 0) {
+        up = try it.alloc().alloc(u32, pl.items.len);
+        for (pl.items, up) |item, *u| u.* = groups.parentId(d, item);
+    };
     // The points of the texts along a path before a move.
     var points: std.AutoHashMapUnmanaged(u32, [3]f64) = .empty;
     if (p) |pl| if (pl.move and d.changes.on) for (pl.items) |item| {
@@ -307,7 +342,7 @@ pub fn around(
     if (tabs) {
         try history.beforeOrder(w, true);
     } else if (hist and ids.len > 0) switch (kinds[0]) {
-        .delete, .order => try history.beforeOrder(w, false),
+        .delete, .order, .group => try history.beforeOrder(w, false),
         else => {},
     };
     errdefer if (tabs and w.alive()) history.afterLayers(w);
@@ -326,6 +361,7 @@ pub fn around(
             if (new[0] != old[0] or new[1] != old[1]) record(w, id, .coords);
         } else record(w, id, k);
     }
+    if (up.len > 0) for (ids, up) |id, u| if (u != d.parents.get(id) orelse 0) record(w, id, .group);
     if (hist) for (ids) |id| try history.after(w, it, id, false);
     return r;
 }

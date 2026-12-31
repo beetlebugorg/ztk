@@ -24,6 +24,7 @@ const Value = ztcl.Value;
 const canvas = @import("canvas.zig");
 const items = @import("items.zig");
 const create = @import("create.zig");
+const groups = @import("groups.zig");
 
 const dataOf = canvas.dataOf;
 
@@ -52,7 +53,7 @@ fn bulkCreate(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Valu
     const d = dataOf(w);
     // The type, by the rules of `create`, then the numbers.
     const t = try create.typeArg(it, args[0]);
-    if (t == .path) return it.fail("bulk create does not make path items", .{});
+    if (t == .path or t == .group) return it.fail("bulk create does not make {s} items", .{@tagName(t)});
     var cs: std.ArrayListUnmanaged(f64) = .empty;
     try create.readCoords(w, it, &.{args[1]}, &cs);
     // The options, with -stride taken out.
@@ -108,7 +109,9 @@ fn bulkCreate(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Valu
         create.orderCorners(item);
         @import("extent.zig").markStale(w, item);
         try d.order.append(gpa, item);
-        try @import("layers.zig").placeNew(w, item);
+        // The first item took the group of `-parent`.
+        const gid = groups.parentId(d, first);
+        if (gid != 0) try groups.placeNew(w, item, gid) else try @import("layers.zig").placeNew(w, item);
         try d.store.bind(gpa, item);
         @import("along.zig").placed(w, item);
         last_id = id;

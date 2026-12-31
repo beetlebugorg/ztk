@@ -676,6 +676,7 @@ test {
     _ = @import("canvas/spans.zig");
     _ = @import("canvas/psitem.zig");
     _ = @import("tests/canvas_path.zig");
+    _ = @import("tests/canvas_groups.zig");
     _ = @import("canvas/pathedit.zig");
     _ = @import("tests/canvas_items.zig");
     _ = @import("canvas/tags.zig");
