@@ -242,10 +242,16 @@ pub fn around(
                 const ends = try it.list(v);
                 if (ends.len != 2) return r;
                 var id = try it.int(ends[0]);
-                while (id <= try it.int(ends[1])) : (id += 1) {
+                const last = try it.int(ends[1]);
+                var err: ?ztcl.Error = null;
+                while (id <= last) : (id += 1) {
                     record(w, @intCast(id), .create);
-                    if (hist) try history.after(w, it, @intCast(id), true);
+                    if (hist) history.after(w, it, @intCast(id), true) catch |e| {
+                        if (!w.alive()) return e;
+                        err = err orelse e;
+                    };
                 }
+                if (err) |e| return e;
             }
         } else if (conf) {
             for (conf_ids) |v| {
@@ -266,12 +272,18 @@ pub fn around(
         d.quiet = false;
         // An import that fails keeps the items before the error.
         if (hist) history.afterLayers(w);
+        var err: ?ztcl.Error = null;
         for (from..d.next_id) |id| {
             const item = d.store.get(@intCast(id)) orelse continue;
             if (item.deleted) continue;
             record(w, @intCast(id), .create);
-            if (hist) try history.after(w, it, @intCast(id), true);
+            // Each new item gets a record, also after a limit.
+            if (hist) history.after(w, it, @intCast(id), true) catch |e| {
+                if (!w.alive()) return e;
+                err = err orelse e;
+            };
         }
+        if (err) |e| return e;
         return r;
     }
     const p = try plan(w, it, argv);

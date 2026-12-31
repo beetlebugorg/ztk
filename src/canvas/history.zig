@@ -39,6 +39,14 @@
 //! snapshot or applies a step. A `clear` or an `off` of that script waits
 //! for the end of the work, and `mark`, `undo`, and `redo` do nothing.
 //!
+//! A limit of the interpreter can stop the read of a state after a
+//! command. The item can then have changed, and it is not gone, so its
+//! record stays `stale`, and `mark` reads the state.
+//!
+//! In an undo, `create` also takes a path with no point, and `create` and
+//! `coords` a line with one point. The canvas refuses these two shapes of
+//! a script, but `rchars` and `dchars` can leave them.
+//!
 //! The record pauses while the history reads a snapshot or applies a
 //! step. A new change after an undo drops the steps to redo. With
 //! `-limit N`, the oldest step goes when a mark makes N + 1 steps.
@@ -105,6 +113,9 @@ const Rec = struct {
     id: u32,
     before: ?Snap,
     after: ?Snap,
+    /// `after` is not the state after the last command: nobody has read
+    /// it, or the read failed.
+    stale: bool = false,
 
     fn deinit(r: Rec, gpa: std.mem.Allocator) void {
         if (r.before) |s| s.deinit(gpa);
@@ -219,9 +230,57 @@ pub const History = struct {
         h.steps.shrinkRetainingCapacity(h.done);
     }
 
-    /// Closes the open step with LABEL. An empty open step makes no step.
-    fn mark(h: *History, w: *Widget, label: []const u8) !void {
+    /// Reads the states that no command could read, and drops the records
+    /// of the items that did not change. A trace can run a script here, so
+    /// each turn finds its record again.
+    fn refresh(h: *History, w: *Widget, it: *ztcl.Interp) ztcl.Error!void {
         const gpa = w.app.gpa;
+        var in_order: ?bool = null;
+        var i = h.open.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (i >= h.open.items.len or !h.open.items[i].stale) continue;
+            const id = h.open.items[i].id;
+            const s = try snap(w, it, id);
+            const k = if (w.alive()) h.open_at.get(id) else null;
+            const at = k orelse {
+                if (s) |x| x.deinit(gpa);
+                if (!w.alive()) return;
+                continue;
+            };
+            const r = &h.open.items[at];
+            if (r.after) |old| old.deinit(gpa);
+            r.after = s;
+            r.stale = false;
+            // In a new order, an item can move and keep the item below it.
+            if (!same(r.before, s)) continue;
+            if (in_order == null) in_order = h.inOrder(w);
+            if (in_order.?) h.drop(gpa, at);
+        }
+    }
+
+    /// True when the items have the order of the start of the open step.
+    fn inOrder(h: *const History, w: *Widget) bool {
+        const o = h.open_order orelse return true;
+        const d = canvas.dataOf(w);
+        if (o.len != d.order.count) return false;
+        var it = d.order.iterator();
+        for (o) |id| if (it.next().?.id != id) return false;
+        return true;
+    }
+
+    /// Takes the record at the place I out of the open step.
+    fn drop(h: *History, gpa: std.mem.Allocator, i: usize) void {
+        const r = h.open.orderedRemove(i);
+        r.deinit(gpa);
+        _ = h.open_at.remove(r.id);
+        for (h.open.items[i..], i..) |x, k| h.open_at.getPtr(x.id).?.* = @intCast(k);
+    }
+
+    /// Closes the open step with LABEL. An empty open step makes no step.
+    fn mark(h: *History, w: *Widget, it: *ztcl.Interp, label: []const u8) !void {
+        const gpa = w.app.gpa;
+        try h.refresh(w, it);
         if (!h.isOpen()) return h.dropOrder(gpa);
         h.dropRedo(gpa);
         const l = try gpa.dupe(u8, label);
@@ -242,8 +301,8 @@ pub const History = struct {
                 under = id;
             }
             under = 0;
-            var it = canvas.dataOf(w).order.iterator();
-            while (it.next()) |x| {
+            var up = canvas.dataOf(w).order.iterator();
+            while (up.next()) |x| {
                 if (h.open_at.get(x.id)) |i| if (recs[i].after) |*s| {
                     s.below = under;
                 };
@@ -347,7 +406,10 @@ pub fn afterLayers(w: *Widget) void {
 /// the first change of the item in the step keeps it.
 pub fn before(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!void {
     const h = &canvas.dataOf(w).history;
-    if (h.open_at.contains(id)) return;
+    if (h.open_at.get(id)) |i| {
+        h.open.items[i].stale = true;
+        return;
+    }
     const s = try snap(w, it, id);
     errdefer if (s) |x| x.deinit(w.app.gpa);
     if (!h.on) {
@@ -355,7 +417,7 @@ pub fn before(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!void {
         if (s) |x| x.deinit(w.app.gpa);
         return;
     }
-    try h.add(w.app.gpa, .{ .id = id, .before = s, .after = null });
+    try h.add(w.app.gpa, .{ .id = id, .before = s, .after = null, .stale = true });
 }
 
 /// Keeps the state of the item ID after a change. A change after an
@@ -364,7 +426,10 @@ pub fn after(w: *Widget, it: *ztcl.Interp, id: u32, new: bool) ztcl.Error!void {
     const gpa = w.app.gpa;
     const h = &canvas.dataOf(w).history;
     // The snapshot first: a script in it can clear the history.
-    const s = try snap(w, it, id);
+    const s = snap(w, it, id) catch |e| {
+        if (w.alive()) try unread(w, id, new);
+        return e;
+    };
     errdefer if (s) |x| x.deinit(gpa);
     h.dropRedo(gpa);
     const i = h.open_at.get(id) orelse blk: {
@@ -379,6 +444,23 @@ pub fn after(w: *Widget, it: *ztcl.Interp, id: u32, new: bool) ztcl.Error!void {
     const r = &h.open.items[i];
     if (r.after) |old| old.deinit(gpa);
     r.after = s;
+    r.stale = false;
+    h.serial += 1;
+    h.open_id = h.serial;
+    w.app.historyChanged(w);
+}
+
+/// Notes a change of the item ID whose state no command could read.
+fn unread(w: *Widget, id: u32, new: bool) !void {
+    const h = &canvas.dataOf(w).history;
+    if (!h.on) return;
+    const gpa = w.app.gpa;
+    if (h.open_at.get(id)) |i| {
+        h.open.items[i].stale = true;
+    } else if (new) {
+        try h.add(gpa, .{ .id = id, .before = null, .after = null, .stale = true });
+    } else return;
+    h.dropRedo(gpa);
     h.serial += 1;
     h.open_id = h.serial;
     w.app.historyChanged(w);
@@ -400,21 +482,22 @@ pub fn failed(w: *Widget, it: *ztcl.Interp, ids: []const u32) void {
         it.err = err;
     }
     for (ids) |id| {
-        const s = snap(w, it, id) catch null;
+        const s = snap(w, it, id) catch {
+            if (!w.alive()) return;
+            unread(w, id, false) catch {};
+            continue;
+        };
         defer if (s) |x| x.deinit(gpa);
         const i = h.open_at.get(id) orelse continue;
-        const r = h.open.items[i];
+        const r = &h.open.items[i];
         // A record of an earlier subcommand has its state after it. A
         // record with none is new, or is of a deleted item, which no
         // subcommand finds.
         if (!same(if (r.after) |x| x else r.before, s)) {
             after(w, it, id, false) catch {};
         } else if (r.after == null and (s != null or r.before == null)) {
-            r.deinit(gpa);
-            _ = h.open.orderedRemove(i);
-            _ = h.open_at.remove(id);
-            for (h.open.items[i..], i..) |x, k| h.open_at.getPtr(x.id).?.* = @intCast(k);
-        }
+            h.drop(gpa, i);
+        } else r.stale = false;
     }
 }
 
@@ -638,14 +721,14 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     if (eql(u8, op, "mark")) {
         if (args.len > 2) return it.fail(usage, .{w.path});
         if (h.busy) return Value.empty;
-        try h.mark(w, if (args.len == 2) try it.str(args[1]) else "");
+        try h.mark(w, it, if (args.len == 2) try it.str(args[1]) else "");
         return Value.empty;
     }
     if (eql(u8, op, "undo") or eql(u8, op, "redo")) {
         if (args.len != 1) return it.fail(usage, .{w.path});
         if (h.busy) return .{ .int = 0 };
         // Changes after the last mark are a step of their own.
-        try h.mark(w, "");
+        try h.mark(w, it, "");
         const undo = eql(u8, op, "undo");
         if (undo and h.done == 0) return .{ .int = 0 };
         if (!undo and h.done == h.steps.items.len) return .{ .int = 0 };
