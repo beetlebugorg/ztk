@@ -46,9 +46,14 @@ set kinds {}
 foreach w [dict get [ztcl::json parse [slurp $root/bindings/langs.json]] widgets] {
     dict set kinds [dict get $w command] [dict get $w kind]
 }
-# The calls: a list of {NAME HEAD ON}.
+# The calls: a list of {NAME HEAD ON}. Each call is one line, and its fields
+# can stand in any order, such as `.f` or `.old` before `.head`.
 set calls {}
-foreach {- name head on} [regexp -all -inline {Call\(\.\{ \.name = "([a-z0-9_]+)", (?:\.old = &\.\{[^\}]*\}, )?\.head = &\.\{ ?([^\}]*)\}(?:, \.on = &\.\{ ?([^\}]*)\})?} [slurp $root/src/api/calls.zig]] {
+foreach line [split [slurp $root/src/api/calls.zig] \n] {
+    if {![regexp {Call\(\.\{ \.name = "([a-z0-9_]+)"} $line -> name]} continue
+    if {![regexp {\.head = &\.\{ ?([^\}]*)\}} $line -> head]} continue
+    set on ""
+    regexp {\.on = &\.\{ ?([^\}]*)\}} $line -> on
     lappend calls [list $name [regexp -all -inline {[^", ]+} $head] [regexp -all -inline {[^", ]+} $on]]
 }
 
