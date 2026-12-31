@@ -103,8 +103,8 @@ test "flick: a page is at the sum of the steps in each frame" {
     h.head.pointerMove(h.win, 50, 100);
     try step(&h, 0, .may_begin);
     var sum: f64 = 0;
-    for (fingers) |d| {
-        try step(&h, d, .changed);
+    for (fingers, 0..) |d, k| {
+        try step(&h, d, if (k == 0) .began else .changed);
         sum += d;
         try t.expectApproxEqAbs(sum, try at(&h, ".p"), 0.51);
     }
@@ -115,6 +115,7 @@ test "flick: a page is at the sum of the steps in each frame" {
         sum += d;
         try t.expectApproxEqAbs(sum, try at(&h, ".p"), 0.51);
     }
+    try step(&h, 0, .momentum_ended);
     // Nothing comes on top of the momentum of the system.
     h.head.advance(1000);
     try h.update();
