@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A native menu belongs to the app that made it, also with `load {} Tk child`.** The menus of an app and of its child interpreters had the same ids and one shared handler, so after a child loaded Tk, a menu of the parent did not run its `-postcommand`, and a choice could go to the wrong app or to none. A native menu now also opens as it should after the child ends.
+
 ## v1.0.0-beta.30 (2026-12-28)
 
 - **Each file of this release is signed, and you can check it.** `SHA256SUMS.sig` is the signature of Jeremy Collins, the owner of ztk, over the checksum of each file, and GitHub keeps a record of the build. The steps are in [Check a download](https://beetlebug.org/ztk/download/#check-a-download).

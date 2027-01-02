@@ -585,9 +585,8 @@ pub const App = struct {
     popovers: @import("popover.zig").Pops = .{},
     /// The atlas takes that the surface of the window of "." has.
     atlas_seen: u32 = 0,
-    /// The menu widget of each native menu id, and the next id.
+    /// The menu widget of each native menu id. The ids come from the hub.
     menu_ids: std.AutoHashMapUnmanaged(u32, *Widget) = .empty,
-    menu_next: u32 = 1,
     tooltips: std.StringHashMapUnmanaged([]u8) = .empty,
     /// The browser build: the text of a file of the page by its name, or null.
     virtual_file: ?*const fn (name: []const u8) ?[]const u8 = null,
@@ -688,6 +687,7 @@ pub const App = struct {
             app.platform.setLiveResize(.{ .ctx = app.hub, .call = Hub.liveResize, .tick = Hub.liveTick });
             app.platform.setAccessTree(.{ .ctx = app.hub, .call = Hub.accessTree, .root = Hub.accessRoot, .act = Hub.accessAct, .value = Hub.accessValue, .edit = Hub.accessEdit, .span = Hub.accessSpan, .set_value = Hub.accessSetValue });
             app.platform.setDropTest(.{ .ctx = app.hub, .call = Hub.dropTest });
+            app.platform.setMenuHandler(.{ .ctx = app.hub, .call = Hub.menuCall });
         }
         return app;
     }
@@ -2974,6 +2974,9 @@ pub const App = struct {
         if (ev == .lifecycle) return app.lifecycle(ev.lifecycle.state);
         if (ev == .open) return app.openEvent(ev.open.text, ev.open.file);
         if (ev == .shared) return @import("share.zig").handleEvent(app, ev.shared);
+        // The menu decides, and not the window: it can be the key window, of
+        // another app of the hub.
+        if (ev == .menu) return @import("widgets/menu.zig").handleEvent(app, ev.menu.menu, ev.menu.entry, ev.menu.action);
         if (ev == .font_panel) return @import("dialogs.zig").handlePanel(app, ev.font_panel);
         if (ev == .native) return if (app.on_native) |f| f(app, ev.native.handle, ev.native.kind);
         // A window that is gone has no events. Compare the pointer only.
@@ -3097,8 +3100,7 @@ pub const App = struct {
             .hotkey => |hk| if (comptime !@import("builtin").cpu.arch.isWasm()) @import("hotkey.zig").handleEvent(app, hk.id),
             .thumb => |th| @import("winapi.zig").handleThumb(app, th.window, th.index),
             .drop => |dr| @import("dnd.zig").handleEvent(app, dr, top),
-            .menu => |m| @import("widgets/menu.zig").handleEvent(app, m.menu, m.entry, m.action),
-            .app_command, .native, .open, .shared, .font_panel => {},
+            .app_command, .menu, .native, .open, .shared, .font_panel => {},
         }
     }
 

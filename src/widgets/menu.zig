@@ -1049,11 +1049,10 @@ fn nativeId(w: *Widget) !plat.MenuId {
     const app = w.app;
     const d = data(w);
     if (d.native_id != 0) return d.native_id;
-    if (app.menu_next == 0) app.menu_next = 1;
-    d.native_id = app.menu_next;
-    app.menu_next +%= 1;
-    try app.menu_ids.put(app.gpa, d.native_id, w);
-    return d.native_id;
+    const id = app.hub.nextMenuId();
+    try app.menu_ids.put(app.gpa, id, w);
+    d.native_id = id;
+    return id;
 }
 
 /// The native menu of a menu widget for a use other than a bar or a
@@ -1164,8 +1163,8 @@ pub fn selectEvent(w: *Widget) void {
     w.app.virtualEvent(w, "MenuSelect");
 }
 
-fn handlerCall(ctx: ?*anyopaque, id: plat.MenuId, entry: i32, action: event.MenuAction) void {
-    const app: *App = @ptrCast(@alignCast(ctx.?));
+/// A call of the backend for a menu of `app`, from `Hub.menuCall`.
+pub fn handlerCall(app: *App, id: plat.MenuId, entry: i32, action: event.MenuAction) ztcl.Error!void {
     app.enter();
     defer app.leave();
     handleEvent(app, id, entry, action);
@@ -1504,7 +1503,6 @@ fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.E
 pub fn register(app: *App) !void {
     try app.it.register("menu", widget.classCommand(&class));
     try app.classes.put(app.gpa, "menu", &class);
-    app.platform.setMenuHandler(.{ .ctx = app, .call = handlerCall });
     try drawn.register(app);
     _ = try app.it.eval(
         \\proc ::tk_popup {menu x y {entry {}}} {

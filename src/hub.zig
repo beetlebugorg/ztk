@@ -38,6 +38,9 @@ pub const Hub = struct {
     /// widget that gets the focus shows it (`focus.zig`). The apps share
     /// one keyboard and one pointer, so they share this.
     focus_shown: bool = true,
+    /// The id of the next native menu. The backend has one table of menus
+    /// for all the apps, so no two apps can have the same id.
+    menu_next: platform_mod.MenuId = 1,
     /// The class bindings that the apps share, from the first app, read
     /// only (`bind.Table.share`). Null until the first app has its
     /// commands.
@@ -75,15 +78,38 @@ pub const Hub = struct {
         return null;
     }
 
-    /// Moves each event of `from.events` with a window of another app to
-    /// the queue of that app. An event with no window stays.
+    /// A new id for a native menu. It is never 0, which means no menu.
+    pub fn nextMenuId(h: *Hub) platform_mod.MenuId {
+        if (h.menu_next == 0) h.menu_next = 1;
+        defer h.menu_next +%= 1;
+        return h.menu_next;
+    }
+
+    /// The app with the native menu `id`, or null.
+    fn appOfMenu(h: *Hub, id: platform_mod.MenuId) ?*App {
+        for (h.apps.items) |a| if (a.menu_ids.contains(id)) return a;
+        return null;
+    }
+
+    /// The app that an event is for, or null when no other app than the
+    /// one that polled it has a claim. The window of a `menu` event can be
+    /// the key window, of another app, so there the menu decides.
+    fn appOfEvent(h: *Hub, from: *App, ev: event.Event) ?*App {
+        if (ev == .menu) if (h.appOfMenu(ev.menu.menu)) |a| return a;
+        const win = ev.window() orelse return null;
+        if (from.topOfWindow(win) != null) return null;
+        return h.appOfWindow(win);
+    }
+
+    /// Moves each event of `from.events` for another app to the queue of
+    /// that app. An event with no window stays.
     pub fn route(h: *Hub, from: *App) void {
         if (h.apps.items.len < 2) return;
         var keep = from.event_head;
         var i = from.event_head;
         while (i < from.events.items.len) : (i += 1) {
             const ev = from.events.items[i];
-            if (ev.window()) |win| if (from.topOfWindow(win) == null) if (h.appOfWindow(win)) |to| {
+            if (h.appOfEvent(from, ev)) |to| if (to != from) {
                 to.events.append(to.gpa, ev) catch {};
                 continue;
             };
@@ -107,6 +133,14 @@ pub const Hub = struct {
     fn appFor(ctx: *anyopaque, w: *const Window) *App {
         const h: *Hub = @ptrCast(@alignCast(ctx));
         return h.appOfWindow(w) orelse h.apps.items[0];
+    }
+
+    /// `opening` and `select` of a native menu go to the app of the menu. A
+    /// menu of an app that ended gets nothing.
+    pub fn menuCall(ctx: ?*anyopaque, id: platform_mod.MenuId, entry: i32, action: event.MenuAction) void {
+        const h: *Hub = @ptrCast(@alignCast(ctx.?));
+        const to = h.appOfMenu(id) orelse return;
+        @import("childapp.zig").call(h.apps.items[0], to, {}, @import("widgets/menu.zig").handlerCall, .{ to, id, entry, action });
     }
 
     pub fn liveResize(ctx: *anyopaque, w: *Window, size: geom.Size) void {

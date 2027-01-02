@@ -318,3 +318,96 @@ test "child: the pass of one app can delete the interpreter of the next one" {
     try t.expectEqual(@as(usize, 3), h.app.hub.apps.items.len);
     try t.expectEqualStrings("0 1 1 0", try h.eval("lmap n {a b c d} {interp exists $n}"));
 }
+
+/// Two apps on a backend with native menus, each with the menu `.m`. The
+/// log `::log` of each app gets a word for each call of its own menu.
+fn nativePair(h: *Harness) !void {
+    try allowInterp(h);
+    h.head.native_menus = true;
+    h.app.platform.native_menus = true;
+    const menus =
+        \\set log {}
+        \\menu .m -tearoff 0 -postcommand {lappend ::log post}
+        \\.m add command -label One -command {lappend ::log invoke}
+        \\bind .m <<MenuSelect>> {lappend ::log select}
+        \\.m post 1 1
+        \\set log {}
+    ;
+    _ = try h.eval(menus);
+    _ = try h.eval("interp create kid; load {} Tk kid");
+    _ = try h.eval("kid eval {" ++ menus ++ "}");
+}
+
+/// The id of the native menu of `.m` in the app `app`.
+fn nativeIdOf(app: *@import("../app.zig").App) !u32 {
+    const m = app.find(".m") orelse return error.TestUnexpectedResult;
+    return @import("../widgets/menu.zig").nativeMenuOf(m) orelse error.TestUnexpectedResult;
+}
+
+fn kidApp(h: *Harness) !*@import("../app.zig").App {
+    const kid = (try childapp.childOf(&h.it, &.{.{ .str = "kid" }})).?;
+    return @ptrCast(@alignCast(kid.user.?));
+}
+
+test "child: the native menus of two apps have ids of their own" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try nativePair(&h);
+    // The backend has one table of menus for the process.
+    try t.expect(try nativeIdOf(h.app) != try nativeIdOf(try kidApp(&h)));
+}
+
+test "child: a call of a native menu goes to the app of the menu" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try nativePair(&h);
+    const mine = try nativeIdOf(h.app);
+    const its = try nativeIdOf(try kidApp(&h));
+    h.head.menuAction(h.win, mine, -1, .opening);
+    h.head.menuAction(h.win, mine, 0, .select);
+    try t.expectEqualStrings("post select", try h.eval("set log"));
+    try t.expectEqualStrings("", try h.eval("kid eval {set log}"));
+    _ = try h.eval("set log {}");
+    h.head.menuAction(h.win, its, -1, .opening);
+    h.head.menuAction(h.win, its, 0, .select);
+    try t.expectEqualStrings("", try h.eval("set log"));
+    try t.expectEqualStrings("post select", try h.eval("kid eval {set log}"));
+    // The window of a queued event is the key window, which can be one of
+    // another app.
+    _ = try h.eval("kid eval {set log {}}");
+    h.head.menuEvent(h.win, its, 0, .invoke);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval("set log"));
+    try t.expectEqualStrings("invoke", try h.eval("kid eval {set log}"));
+}
+
+test "child: a native menu opens after the app of a child ended" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try nativePair(&h);
+    const mine = try nativeIdOf(h.app);
+    const its = try nativeIdOf(try kidApp(&h));
+    _ = try h.eval("interp delete kid; update");
+    try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
+    h.head.menuAction(h.win, mine, -1, .opening);
+    try t.expectEqualStrings("post", try h.eval("set log"));
+    // A late call for a menu of the ended app does nothing.
+    h.head.menuAction(h.win, its, -1, .opening);
+    h.head.menuEvent(h.win, its, 0, .invoke);
+    try h.update();
+    try t.expectEqualStrings("post", try h.eval("set log"));
+}
+
+test "child: the postcommand of a native menu can delete its own interpreter" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try nativePair(&h);
+    _ = try h.eval("proc endkid {} {interp delete kid}; interp alias kid endkid {} endkid; kid eval {.m configure -postcommand endkid}");
+    h.head.menuAction(h.win, try nativeIdOf(try kidApp(&h)), -1, .opening);
+    try h.update();
+    try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
+}
