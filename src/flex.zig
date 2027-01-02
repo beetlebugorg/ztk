@@ -119,7 +119,7 @@ pub const Container = struct {
     /// The views of the x axis and the y axis of a container that
     /// scrolls, in the pixels of the widget, and two views that never
     /// move, for an axis that the user does not scroll.
-    views: [2]scroll.View = .{ .{}, .{} },
+    views: [2]scroll.View = .{ .{ .elastic = true }, .{ .elastic = true } },
     still: [2]scroll.View = .{ .{}, .{} },
     /// The offsets of the last placement of the items.
     placed: [2]i32 = .{ 0, 0 },
@@ -705,21 +705,51 @@ pub const Step = struct { axis: u1, px: f64, fine: bool };
 /// Scrolls the first container from `under` up to its toplevel that
 /// the user scrolls on the axis and that is not at the end in the way of
 /// `d` pixels, so an inner container takes the wheel until its end.
-/// `fine` is a step of a touchpad: it moves at once. True when a
-/// container took the step.
+/// `fine` is a step of a touchpad: it moves at once. In a gesture with
+/// phases (`dispatch.Latch`), that container keeps the axis until the next
+/// gesture, and when each container is at its end, the outermost one
+/// stretches past it. True when a container took the step.
 pub fn wheel(under: *Widget, a: u1, d: f64, fine: bool) bool {
     if (d == 0) return false;
+    const app = under.app;
+    const latch = &app.dispatch.latch;
+    const phased = fine and latch.live;
+    const stretches = phased and app.platform.systemMomentum() and !@import("anim.zig").reduced(app);
+    var found: ?*Widget = null;
     var cur: ?*Widget = under;
     while (cur) |w| : (cur = if (w.isToplevel()) null else w.parent) {
         if (!userScrolls(w, a)) continue;
-        const c = containerOf(w) orelse continue;
-        if (!canMove(&c.views[a], d)) continue;
-        if (fine) c.views[a].scrollPixels(w, d) else c.views[a].scrollBy(w, d, false);
-        c.flash_us = w.app.platform.nowUs();
-        w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true, .scroll = true });
-        return true;
+        const v = &(containerOf(w) orelse continue).views[a];
+        if (canMove(v, d)) {
+            found = w;
+            break;
+        }
+        if (stretches and v.total > v.visible) found = w;
     }
-    return false;
+    const w = found orelse return false;
+    if (phased) latch.pages[a] = .{ .taken = true, .widget = w };
+    move(w, a, d, fine);
+    return true;
+}
+
+/// Gives a step of a gesture to the container `w` that has its axis, also
+/// at an end.
+pub fn wheelOn(w: *Widget, a: u1, d: f64) void {
+    if (d != 0 and userScrolls(w, a)) move(w, a, d, true);
+}
+
+fn move(w: *Widget, a: u1, d: f64, fine: bool) void {
+    const app = w.app;
+    const c = containerOf(w) orelse return;
+    if (fine) {
+        // Only a gesture with phases stretches a container.
+        const saved = app.in_touchpad;
+        app.in_touchpad = app.dispatch.latch.live;
+        defer app.in_touchpad = saved;
+        c.views[a].scrollPixels(w, d);
+    } else c.views[a].scrollBy(w, d, false);
+    c.flash_us = app.platform.nowUs();
+    w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true, .scroll = true });
 }
 
 /// The keys Up, Down, Prior, and Next with no binding scroll the
@@ -787,8 +817,9 @@ pub fn paintThumbs(w: *Widget, b: *@import("scene.zig").Builder) !void {
     const c = containerOf(w) orelse return;
     if (!clips(w)) return;
     const app = w.app;
-    // A smooth move places the items again in each frame.
-    if (c.views[0].moving or c.views[1].moving) {
+    // A smooth move, and the band past an end, place the items again in
+    // each frame.
+    if (c.views[0].moving or c.views[1].moving or c.views[0].stretch != 0 or c.views[1].stretch != 0) {
         w.dirty.layout = true;
         if (app.part_move != .blocked) app.part_move = .mixed;
     }
@@ -1135,6 +1166,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             for (0..2) |k| if (scrolls(w, @intCast(k))) {
                 c.views[k].pos = @max(p[k], 0);
                 c.views[k].moving = false;
+                c.views[k].stretch = 0;
                 c.views[k].setSize(c.views[k].total, c.views[k].visible);
             };
             w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true, .scroll = true });

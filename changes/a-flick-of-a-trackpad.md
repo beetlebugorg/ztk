@@ -1,0 +1,2 @@
+<!-- area: Fixes -->
+- **A page that scrolls feels like a native one on a Mac.** A flex or grid container with `overflow` stretches softly past its end under the fingers and springs back after the lift, as a list does. A flick stays with the page or the list where it began, also when another one comes under the pointer. A list bounces once at its end, where it bounced a second time. A slow turn of a mouse wheel glides, where it jumped.

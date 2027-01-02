@@ -34,7 +34,27 @@ const Value = ztcl.Value;
 /// events of its kind for any button.
 const Last = struct { win: u64 = 0, detail: u32 = 0, x: i32 = 0, y: i32 = 0, time_ms: u32 = 0, count: u8 = 0, any: u8 = 0 };
 
+/// The widget of a scroll gesture with phases (AppKit). The gesture and its
+/// momentum stay with the widget where the first step came, also when the
+/// pointer or the content moves, as in a native view. A touch of the
+/// trackpad starts a new one.
+pub const Latch = struct {
+    /// True while a step with a phase runs.
+    live: bool = false,
+    taken: bool = false,
+    /// Null when the widget and all above it are deleted.
+    target: ?*Widget = null,
+    /// The flex or grid container that scrolls, across and down.
+    pages: [2]Page = .{ .{}, .{} },
+
+    /// `widget` is null for a container that was deleted: the rest of the
+    /// gesture moves nothing.
+    pub const Page = struct { taken: bool = false, widget: ?*Widget = null };
+};
+
 pub const State = struct {
+    /// The gesture of a trackpad that scrolls now.
+    latch: Latch = .{},
     /// The widget that has the hover bit.
     hover: ?*Widget = null,
     /// The widget that holds the pointer during a press.
@@ -100,6 +120,10 @@ pub const State = struct {
         s.gesture.forget(w);
         for (&s.sides) |*sd| if (sd.target == w or sd.top == w) {
             sd.* = .{};
+        };
+        if (s.latch.target == w) s.latch.target = heir(w);
+        for (&s.latch.pages) |*p| if (p.widget == w) {
+            p.widget = null;
         };
         if (s.hover == w) s.hover = null;
         if (s.grab == w) s.grab = null;
@@ -815,7 +839,10 @@ fn notePhase(app: *App, phase: event.ScrollPhase) void {
     switch (phase) {
         .none => {},
         .may_begin, .began, .changed => {
-            if (phase != .changed) app.touch_axis = 0;
+            if (phase != .changed) {
+                app.touch_axis = 0;
+                app.dispatch.latch = .{};
+            }
             app.touch_held = true;
             app.touch_held_us = app.platform.nowUs();
         },
@@ -980,17 +1007,38 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
             notePhase(app, sc.phase);
             if (sc.dx == 0 and sc.dy == 0) return;
             // A wheel event goes to the widget under the pointer, or to the grab.
-            const target = d.grab orelse grab.redirect(app, widgetAt(root, num.pxFloor(sc.x), num.pxFloor(sc.y)));
+            // A gesture with phases stays with the widget of its first step.
+            const latch = &d.latch;
+            const phased = sc.phase != .none;
+            const target = if (phased and latch.taken) blk: {
+                const w = latch.target orelse return;
+                // A grab of another window stops the rest of the gesture.
+                if (!w.alive() or (d.grab == null and grab.redirect(app, w) != w)) return;
+                break :blk w;
+            } else d.grab orelse grab.redirect(app, widgetAt(root, num.pxFloor(sc.x), num.pxFloor(sc.y)));
             if (!target.alive()) return;
+            if (phased and !latch.taken) {
+                latch.taken = true;
+                latch.target = target;
+            }
+            latch.live = phased;
+            defer latch.live = false;
             // A vertical step and a horizontal step are two events. A
             // horizontal step is Shift with the wheel, as in Tk 8.7.
             if (sc.pixels) {
+                var dx = sc.dx;
+                var dy = sc.dy;
+                if (phased) for ([2]*f32{ &dx, &dy }, 0..) |s, a| if (latch.pages[a].taken) {
+                    if (latch.pages[a].widget) |w| flex.wheelOn(w, @intCast(a), s.*);
+                    s.* = 0;
+                };
+                if (dx == 0 and dy == 0) return;
                 // Tk 9: one event with both deltas, toward the start of the
                 // view positive. The fraction of a pixel waits for the next event.
                 noteAxis(app, sc.dx, sc.dy, sc.time_ms, sc.phase);
                 const rest = &app.touch_rest;
-                rest[0] -= sc.dx;
-                rest[1] -= sc.dy;
+                rest[0] -= dx;
+                rest[1] -= dy;
                 const px = [2]i32{ @intFromFloat(@trunc(rest[0])), @intFromFloat(@trunc(rest[1])) };
                 rest[0] -= @floatFromInt(px[0]);
                 rest[1] -= @floatFromInt(px[1]);
@@ -1000,8 +1048,8 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 // (ztk#2426): a <MouseWheel> zoom of the widget comes
                 // before the <TouchpadScroll> of the class Canvas.
                 var probe = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
-                probe.delta = if (sc.dy != 0) -sc.dy else -sc.dx;
-                if (sc.dy == 0) probe.mods.shift = true;
+                probe.delta = if (dy != 0) -dy else -dx;
+                if (dy == 0) probe.mods.shift = true;
                 if (bind.scrollForm(app, &e, &probe) == .touch) {
                     if (px[0] != 0 or px[1] != 0) {
                         app.in_touchpad = true;
@@ -1015,7 +1063,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 }
                 // A script for Tk 8.6 gets MouseWheel: 120 for each 100
                 // pixels, as a browser counts a step of a wheel.
-                for ([2]f32{ sc.dy, sc.dx }, 0..) |s, i| {
+                for ([2]f32{ dy, dx }, 0..) |s, i| {
                     if (s == 0 or !target.alive()) continue;
                     var w = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
                     if (i == 1) w.mods.shift = true;
@@ -1030,7 +1078,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 var e = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
                 if (i == 1) e.mods.shift = true;
                 e.delta = -s * 120;
-                deliverWheel(app, &e, .{ .axis = if (i == 1 or sc.mods.shift) 0 else 1, .px = @as(f64, s) * flex.wheelStep(app.platform.wheelLines()), .fine = s != @trunc(s) });
+                deliverWheel(app, &e, .{ .axis = if (i == 1 or sc.mods.shift) 0 else 1, .px = @as(f64, s) * flex.wheelStep(app.platform.wheelLines()), .fine = s != @trunc(s) and !app.platform.systemMomentum() });
             }
         },
         .leave => {

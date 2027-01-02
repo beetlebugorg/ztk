@@ -19,9 +19,9 @@
 //! script, of `event generate`, or of a timer is at once, as in Tk, so
 //! the geometry is final when the command returns.
 //!
-//! A view with `elastic` (a list, a text, a tree, a canvas) stretches past
+//! A view with `elastic` (a list, a text, a tree, a canvas, a flex container) stretches past
 //! an end under the pixel steps of a trackpad whose system gives the
-//! momentum (`<TouchpadScroll>`, or a fine step of a wheel), as the elastic edge of AppKit does: `stretch` sums the pixels
+//! momentum (`<TouchpadScroll>`, or pixels as a `<MouseWheel>`), as the elastic edge of AppKit does: `stretch` sums the pixels
 //! past the end, and the view shows `band(stretch)`, which grows slower
 //! than the stretch and never reaches the length of the window. When no
 //! step comes for `settle_us`, the band springs back to the end in
@@ -34,6 +34,14 @@
 //! is slower than half of the fastest step of the stretch does not start
 //! the wait of `settle_us` again, so the band springs back soon after
 //! the speed falls (ztk#2378). Reduce motion turns the band off.
+//!
+//! After the band springs back, the late steps of the same momentum do not
+//! stretch the view again: a flick bounces one time. The stretch starts
+//! again with the fingers on the trackpad, after `rest_us` with no step,
+//! or, with no phases, with a step that is faster than the slowest one.
+//!
+//! On a system that gives the momentum, a step in lines is the wheel of a
+//! mouse (`App.wheel_step`), and it eases for a part of a line too.
 //!
 //! A drag of a scrollbar thumb sets `App.scroll_link`. The view that the
 //! thumb scrolls jumps with no ease during the drag, and its paint adds
@@ -69,6 +77,8 @@ pub const settle_us: i64 = 80_000;
 /// of the stretch: a flick gives a short bounce, as a native view does.
 pub const bounce_k: f64 = 6;
 pub const spring_us: i64 = 300_000;
+/// The steps of one momentum come closer together than this.
+const rest_us: i64 = 200_000;
 /// The longest hold of the band with the fingers down and no event: an
 /// end of the gesture that never comes does not keep the band.
 pub const hold_us: i64 = 5_000_000;
@@ -114,6 +124,16 @@ pub const View = struct {
     stretch_us: i64 = 0,
     /// The pixels of the fastest step of the stretch.
     stretch_peak: f64 = 0,
+    /// The fingers are on the trackpad (`App.touch_held`): the band follows
+    /// them with no bound.
+    held: bool = false,
+    /// The way of the momentum whose band sprang back: -1, 1, or 0 for none.
+    bounced: f64 = 0,
+    /// The time of the last step of `stretchBy`, and the pixels of the
+    /// slowest step since the band sprang back. Whole pixels round the slow
+    /// steps up and down, so only a step that is clearly faster counts.
+    step_last_us: i64 = 0,
+    step_least: f64 = 0,
 
     /// True for the view of a canvas: content shorter than the window
     /// can move inside the window, as in wish, so `pos` can be negative.
@@ -171,6 +191,7 @@ pub const View = struct {
         app.anim_more = true;
         if (since <= 0) return p + v.band();
         if (since >= spring_us) {
+            v.bounced = std.math.sign(v.stretch);
             v.stretch = 0;
             return p;
         }
@@ -227,7 +248,6 @@ pub const View = struct {
         v.pos = to;
     }
 
-    /// Scrolls by `d` pixels. A fine step adds momentum.
     /// Moves the view by `d` pixels at once, with no glide: the pixels
     /// of a trackpad, whose system gives the momentum in its steps (#830).
     pub fn scrollPixels(v: *View, w: *Widget, d: f64) void {
@@ -238,11 +258,19 @@ pub const View = struct {
         v.speed = 0;
         const app = w.app;
         if (v.elastic and app.in_touchpad and app.platform.systemMomentum() and !anim.reduced(app))
-            return stretchBy(v, base, d, app.platform.nowUs());
+            return v.stretchStep(app, base, d);
         v.jump(v.clampPos(base + d));
     }
 
-    pub fn scrollBy(v: *View, w: *Widget, d: f64, fine: bool) void {
+    fn stretchStep(v: *View, app: *App, base: f64, d: f64) void {
+        v.held = app.touch_held;
+        stretchBy(v, base, d, app.platform.nowUs());
+    }
+
+    /// Scrolls by `d` pixels. A fine step adds momentum.
+    pub fn scrollBy(v: *View, w: *Widget, d: f64, part: bool) void {
+        const lines = if (w.app.wheel_step) |s| !s.fine else false;
+        const fine = part and !(lines and w.app.platform.systemMomentum());
         const now = w.app.platform.nowUs();
         _ = v.shown(w);
         // A fine step during a glide counts from the end of the steps.
@@ -260,7 +288,7 @@ pub const View = struct {
             v.last_us = -1;
             v.speed = 0;
             if (!v.elastic or anim.reduced(w.app)) return v.jump(base + d);
-            return stretchBy(v, base, d, now);
+            return v.stretchStep(w.app, base, d);
         }
         const dt = now - v.last_us;
         const inst = if (v.last_us >= 0 and dt > 0 and dt < 100_000) d / (@as(f64, @floatFromInt(dt)) / 1e6) else d / 0.016;
@@ -282,6 +310,9 @@ pub const View = struct {
 /// not slower than half of the fastest step starts the wait of
 /// `settle_us` again: the steps of a momentum slow down.
 pub fn stretchBy(v: *View, base: f64, d: f64, now: i64) void {
+    if (v.held or std.math.sign(d) != v.bounced or now - v.step_last_us > rest_us or @abs(d) > v.step_least * 1.5 + 2) v.bounced = 0;
+    v.step_last_us = now;
+    v.step_least = if (v.bounced != 0) @min(v.step_least, @abs(d)) else @abs(d);
     if (v.stretch != 0) {
         // The band shows now: the step changes it.
         const s = v.stretch + d;
@@ -289,7 +320,8 @@ pub fn stretchBy(v: *View, base: f64, d: f64, now: i64) void {
             const a = @abs(d);
             if (a * 2 >= v.stretch_peak) v.stretch_us = now;
             v.stretch_peak = @max(v.stretch_peak, a);
-            const bound = v.stretch_peak * bounce_k;
+            // The pull of the fingers can be past the bound of a flick.
+            const bound = if (v.held) std.math.inf(f64) else @max(v.stretch_peak * bounce_k, @abs(v.stretch));
             v.stretch = std.math.clamp(s, -bound, bound);
             return;
         }
@@ -300,7 +332,7 @@ pub fn stretchBy(v: *View, base: f64, d: f64, now: i64) void {
     const to = base + d;
     v.jump(to);
     const past = to - v.pos;
-    if (past != 0) {
+    if (past != 0 and v.bounced == 0) {
         v.stretch_peak = @abs(d);
         const bound = v.stretch_peak * bounce_k;
         v.stretch = std.math.clamp(past, -bound, bound);

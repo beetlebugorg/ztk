@@ -554,6 +554,93 @@ test "scroll: the momentum of a flick at an end gives a short band that springs 
     try std.testing.expectEqual(@as(f64, 0), v.pos);
 }
 
+test "scroll: a flick with no phases bounces once, and a new push stretches again" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    h.head.system_momentum = true;
+    h.app.input += 1;
+    defer h.app.input -= 1;
+    _ = try h.eval("listbox .l; pack .l; update");
+    const w = h.app.find(".l").?;
+    var v: scroll.View = .{ .total = 1000, .visible = 100, .elastic = true };
+    // The momentum of a browser in whole pixels, down to one pixel.
+    var d: f64 = -30;
+    for (0..60) |_| {
+        v.scrollBy(w, @min(@round(d), -1), true);
+        _ = v.shown(w);
+        d *= 0.93;
+        h.head.advance(16);
+    }
+    try t.expectEqual(@as(f64, 0), v.shown(w));
+    // The next flick comes with no pause.
+    v.scrollBy(w, -20, true);
+    try t.expect(v.shown(w) < -5);
+}
+
+test "scroll: the fingers pull a view past the bound of a flick, and the lift does not jump" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    h.head.system_momentum = true;
+    _ = try h.eval("listbox .l -height 10 -borderwidth 0 -highlightthickness 0; pack .l; for {set i 0} {$i < 50} {incr i} {.l insert end item$i}; update");
+    const ink = firstInk(&h, ".l");
+    h.head.pointerMove(h.win, 10, 10);
+    h.head.pointerPanPhase(h.win, 0, 0, .may_begin);
+    for (0..30) |i| {
+        h.head.pointerPanPhase(h.win, 0, -3, if (i == 0) .began else .changed);
+        try h.update();
+        h.head.advance(16);
+    }
+    const down = firstInk(&h, ".l");
+    try t.expect(down > ink + 25);
+    h.head.pointerPanPhase(h.win, 0, 0, .ended);
+    h.head.pointerPanPhase(h.win, 0, -2, .momentum);
+    try h.update();
+    try t.expect(firstInk(&h, ".l") + 1 >= down);
+    h.head.advance(1000);
+    try h.update();
+    try t.expectEqual(ink, firstInk(&h, ".l"));
+}
+
+test "scroll: the wheel of a mouse in parts of a line glides in a list and does not stretch it" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    h.head.system_momentum = true;
+    _ = try h.eval("listbox .l -height 5; pack .l; for {set i 0} {$i < 50} {incr i} {.l insert end item$i}; update");
+    h.head.pointerMove(h.win, 10, 10);
+    h.head.pointerScroll(h.win, 0, -0.3);
+    try h.update();
+    const d: *@import("../widgets/listbox.zig").Data = @ptrCast(@alignCast(h.app.find(".l").?.data));
+    const v = &d.vy;
+    try t.expectEqual(@as(f64, 0), v.stretch);
+    h.head.pointerScroll(h.win, 0, 0.3);
+    try h.update();
+    try t.expect(v.moving);
+}
+
+test "scroll: a flick goes on when the row under the pointer is deleted" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    h.head.system_momentum = true;
+    _ = try h.eval(
+        \\ztk::style add {.page { display: flex; flex-direction: column; overflow-y: auto; } .page > Frame { flex-shrink: 0; }}
+        \\frame .p; ztk::class .p add page; place .p -x 0 -y 0 -width 200 -height 200
+        \\for {set i 0} {$i < 40} {incr i} { frame .p.r$i -height 50 -width 100 }
+        \\update
+    );
+    h.head.pointerMove(h.win, 50, 100);
+    h.head.pointerPanPhase(h.win, 0, 0, .may_begin);
+    h.head.pointerPanPhase(h.win, 0, 10, .began);
+    try h.update();
+    _ = try h.eval("destroy .p.r2");
+    h.head.pointerPanPhase(h.win, 0, 10, .changed);
+    try h.update();
+    try t.expectEqualStrings("0 20", try h.eval("flex scroll .p"));
+}
+
 test "ttk::scrollbar: the size of each theme of Tk 9.1 (ztk#2387)" {
     var h: Harness = undefined;
     try h.init();
