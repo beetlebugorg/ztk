@@ -81,7 +81,7 @@ layout      src/grid.zig src/grid_solve.zig src/flex.zig src/flex_solve.zig
 layout      src/segments.zig src/compact.zig src/scroll.zig
 layout      src/tests/pack.zig src/tests/grid.zig src/tests/flex.zig
 layout      src/tests/fuzz.zig src/tests/resize.zig src/tests/segments.zig
-layout      src/tests/align.zig
+layout      src/tests/align.zig src/tests/flick.zig
 
 button      src/widgets/button.zig src/widgets/check.zig src/widgets/badge.zig
 button      src/widgets/label.zig src/widgets/message.zig

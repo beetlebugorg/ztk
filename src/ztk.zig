@@ -634,6 +634,7 @@ test {
     _ = @import("tests/notebook.zig");
     _ = @import("tests/treeview.zig");
     _ = @import("tests/scrollbar.zig");
+    _ = @import("tests/flick.zig");
     _ = @import("tests/complete.zig");
     _ = @import("tests/listbox.zig");
     _ = @import("text_widget/buffer.zig");
